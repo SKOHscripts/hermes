@@ -181,7 +181,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   recorded on the day it was left, those left more than 550 days ago left out (R20), and those of a work item closed
   without being done (`product.md` R12); and records the time of the
   reading. An item whose events cannot be read is skipped and counted. When the tracker cannot be reached, has
-  no token (`skeleton.md` R8), refuses it, denies the access or does not know the project, the reading fails with that
+  no token (`skeleton.md` R8) or one that a request cannot carry (`providers.md` R5), refuses it, denies the access or
+  does not know the project, the reading fails with that
   error and nothing is written; nothing is written either when no item was read. A second reading gives the same store
   (PRV-06, PRV-26). The events read also go to the record of the learning base, when there is one, which keeps
   them with their real days (`machine-learning.md` R6) and never fails the reading.
@@ -278,7 +279,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   the item does not hold, nothing conclusive, a state added twice, a stay of 0 day, no event
   (`EntryDaysTest.kt::readsTheHistoryOfAnItem`).
 - R25: the days of the items named and the durations replaced, the bound of 550 days, the time of the reading,
-  another project untouched (`StorageTest.kt::replacesTheRecordedHistory`); an empty cache, a refused token that
+  another project untouched (`StorageTest.kt::replacesTheRecordedHistory`); an empty cache, a token refused, missing or
+  that a request cannot carry, which
   writes nothing, the days settled and those that stay, the blocked day cleared, an item skipped, a second
   reading (`StoreTest.kt::readsTheHistoryOfTheTracker`); the stays of an item closed without being done, left out
   (`StoreTest.kt::leavesTheStaysOfWhatWasNotDelivered`).

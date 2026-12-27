@@ -69,7 +69,7 @@ class TokenTest {
         assertTrue((out + err).none { TEST_TOKEN in it })
     }
 
-    /** links R7: the key of the request tracker comes from the environment, then the keyring, and may be missing; `hermes token set --request-tracker` stores it beside the token. */
+    /** links R7: the key of the request tracker comes from the environment, then the keyring, without the white space around it, and may be missing; `hermes token set --request-tracker` stores it beside the token. */
     @Test
     fun keepsTheRequestTrackerKey() = runTest {
         assertEquals("from-env", resolveRequestKey(mapOf("HERMES_REQUEST_TRACKER_KEY" to "from-env"), keyring, "example"))
@@ -84,9 +84,34 @@ class TokenTest {
         assertTrue((out + err).none { TEST_TOKEN in it })
         assertEquals(TEST_TOKEN, resolveRequestKey(emptyMap(), keyring, "example"))
         assertEquals("from-env", resolveRequestKey(mapOf("HERMES_REQUEST_TRACKER_KEY" to "from-env"), keyring, "example"))
+        assertEquals("from-env", resolveRequestKey(mapOf("HERMES_REQUEST_TRACKER_KEY" to " from-env\r\n"), keyring, "example"))
+        keyring.secrets["example/request-tracker"] = "$TEST_TOKEN\r\n"
+        assertEquals(TEST_TOKEN, resolveRequestKey(mapOf("HERMES_REQUEST_TRACKER_KEY" to " \n"), keyring, "example"))
         // A keyring that cannot be read is no key: the application starts without it.
         keyring.failure = "Secret Service unavailable"
         assertEquals(null, resolveRequestKey(emptyMap(), keyring, "example"))
+    }
+
+    /** skeleton R8, R9: the white space around a token is not part of it, wherever it comes from, and white space only is no token. */
+    @Test
+    fun leavesOutTheWhiteSpaceAroundAToken() = runTest {
+        for (around in listOf("\r", "\n", "\r\n", " ", "\t", "\u00A0")) {
+            val given = around + TEST_TOKEN + around
+            assertEquals(TEST_TOKEN, resolveToken(mapOf(TOKEN_VARIABLE to given), keyring, alone("example")))
+            // A variable of white space only gives nothing: the keyring is asked.
+            val kept = MemoryKeyring().apply { secrets["example/delivery-tracker"] = given }
+            assertEquals(TEST_TOKEN, resolveToken(mapOf(TOKEN_VARIABLE to around), kept, alone("example")))
+            val blank = MemoryKeyring().apply { secrets["example/delivery-tracker"] = around }
+            assertFailsWith<TokenException> { resolveToken(emptyMap(), blank, alone("example")) }
+
+            val err = mutableListOf<String>()
+            suspend fun set(line: String) = launch(listOf("token", "set", "--profile", exampleProfile()), emptyMap(), blank, {}, err::add) { line }
+            assertEquals(Launch.Exit(0), set(given))
+            assertEquals(TEST_TOKEN, blank.secrets["example/delivery-tracker"])
+            assertEquals(Launch.Exit(2), set(around))
+            assertEquals(listOf("empty token: nothing stored"), err)
+            assertEquals(TEST_TOKEN, blank.secrets["example/delivery-tracker"])
+        }
     }
 
     /** product R6: with several delivery trackers each token has its own account and its own variable, never those of a product of one; `token set` names the tracker, and `--check-keyring` lists them all; one without its token is said by its name. */

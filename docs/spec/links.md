@@ -92,7 +92,8 @@ Once an administrator exists, reading the links and changing them each need thei
 
 - **R7.** When the application starts with a profile that names a request tracker, it takes the tracker's key from
   the environment variable `HERMES_REQUEST_TRACKER_KEY` when it is set and not empty, otherwise from the system
-  keyring (service "HERMES", account "<profile name>/request-tracker"), and starts without one when neither holds
+  keyring (service "HERMES", account "<profile name>/request-tracker"), without the white space around it as for the
+  token (`skeleton.md` R8), and starts without one when neither holds
   it or the keyring cannot be read: the page of links then says "No key for the request tracker: run `hermes token
   set --request-tracker` or set HERMES_REQUEST_TRACKER_KEY." and offers no sync (LNK-27). When the owner runs
   `hermes token set --request-tracker [--profile PATH]`, HERMES stores the line read as that key, as `skeleton.md`
@@ -123,7 +124,8 @@ Once an administrator exists, reading the links and changing them each need thei
   for a link without status that was never read; the batch or the target version (R3); the followed fields as
   "<name>: <value>", followed by "(was <old>)", or "(was empty)", when the value changed at the last sync; the time
   of the last sync in the machine's time zone, in the monospace; and, for a link whose last read or write failed,
-  the red chip "failed" after the status, with the message on a line under it. When the key is known, "Synchronise
+  the red chip "failed" after the status, with the message on a line under it, without a cause that is not plain text
+  (`history.md` R5). When the key is known, "Synchronise
   the requests", the button of R8, stands beside the title of the page.
 
 #### What the sync writes on the work items
@@ -357,7 +359,8 @@ Once an administrator exists, reading the links and changing them each need thei
 - R6: a deletion with the box, without it, an unknown request, and no request to either tracker
   (`LinksPageTest.kt::deletesALink`).
 
-- R7: the environment, the keyring, neither, the command and its sentence (`TokenTest.kt::keepsTheRequestTrackerKey`);
+- R7: the environment, the keyring, neither, the white space around the key, the command and its sentence
+  (`TokenTest.kt::keepsTheRequestTrackerKey`);
   the page without the key (`LinksPageTest.kt::synchronisesTheRequests`).
 - R8: the data kept, the followed fields and their previous values, an error and its clearing, the date of the
   last sync (`LinksTest.kt::keepsWhatARequestSays`, `LinkSyncTest.kt::synchronisesTheLinks`); the route, its notice, a
@@ -368,7 +371,9 @@ Once an administrator exists, reading the links and changing them each need thei
   (`LinksPageTest.kt::discoversAfterAForm`).
 - R10: the cells of a synchronised link, of a sub-request with its mark and of a failed one with its chip
   (`LinksPageTest.kt::synchronisesTheRequests`); the error of a write, said with the status
-  (`LinksPageTest.kt::writesAtSync`); a link never read (`LinksPageTest.kt::showsTheDashboard`).
+  (`LinksPageTest.kt::writesAtSync`); a link never read (`LinksPageTest.kt::showsTheDashboard`); a cause that is not
+  plain text, left out of the page (`LinksPageTest.kt::leavesOutACauseThatIsNotPlainText`) and of a shared view
+  (`SharePagesTest.kt::leavesOutACauseThatIsNotPlainText`).
 
 - R11: a status that triggers, by prefix, without case or accents (`LinksTest.kt::tellsASolvableStatus`, and the
   replay of `conformance.md`); the state given, an item with a workflow state,

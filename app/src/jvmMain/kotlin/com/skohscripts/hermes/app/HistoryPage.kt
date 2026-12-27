@@ -63,6 +63,11 @@ internal class Journal(private val store: LocalStore, profile: Profile, private 
     }
 }
 
+private val UNPLAIN_CAUSE = Regex("(cannot reach \\S+): .*\\p{Cntrl}.*", RegexOption.DOT_MATCHES_ALL)
+
+/** [text], cut after the host when the cause it gives for a tracker that could not be reached holds a control character (history R5, links R10). */
+internal fun plainCause(text: String): String = text.replace(UNPLAIN_CAUSE, "$1")
+
 /** The chip of each outcome (history R5): green for what was done, an outline for a note, red for a failure. */
 private val OUTCOME_TONES = mapOf(Outcome.OK to "done", Outcome.INFO to "short", Outcome.ERROR to "error")
 
@@ -113,7 +118,7 @@ internal fun Application.historyPage(profile: Profile, store: LocalStore) {
                                                 entry.request?.let { linked(message("history.request", "$it"), profile.dependencies?.requestAddress?.replace("{id}", "$it")) }
                                             }
                                             td { chip(message("history.outcome.${entry.outcome.name}"), OUTCOME_TONES[entry.outcome]) }
-                                            td { +entry.text }
+                                            td { +plainCause(entry.text) }
                                         }
                                     }
                                 }

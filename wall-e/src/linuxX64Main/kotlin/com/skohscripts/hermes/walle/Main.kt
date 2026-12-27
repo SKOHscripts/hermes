@@ -96,7 +96,7 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
         "TRIAGE_DRY_RUN=\"$variable\" is not recognised: 1, true, yes, y or on simulate; 0, false, no, n, off, empty or absent write. Nothing was written.",
     )
     val path = values["--profile"]
-    val token = env["GITLAB_TRIAGE_TOKEN"]?.takeIf { it.isNotEmpty() }
+    val token = env["GITLAB_TRIAGE_TOKEN"]?.trim()?.takeIf { it.isNotEmpty() }
     if (path == null || token == null) {
         return fail(err, "missing " + listOfNotNull("--profile".takeIf { path == null }, "GITLAB_TRIAGE_TOKEN".takeIf { token == null }).joinToString(", "))
     }

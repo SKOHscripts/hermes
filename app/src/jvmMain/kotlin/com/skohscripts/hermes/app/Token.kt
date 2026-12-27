@@ -23,10 +23,13 @@ const val TOKEN_VARIABLE = "HERMES_DELIVERY_TRACKER_TOKEN"
 
 fun tokenAccount(profileName: String) = "$profileName/delivery-tracker"
 
+/** This text as a secret: without the white space around it, which a copy or a file adds, or `null` when nothing is left (skeleton R8). */
+internal fun String?.asSecret(): String? = this?.trim()?.ifEmpty { null }
+
 /** The token of the delivery tracker [name] of [product]: the environment first, then the keyring, where its own place is (skeleton R8, product R6). */
 internal fun resolveToken(env: Map<String, String>, keyring: Keyring, product: Product, name: String = product.trackers.first().deliveryTracker.name): String {
     val secret = tokenOf(product, name)
-    env[secret.variable]?.takeIf { it.isNotEmpty() }?.let { return it }
+    env[secret.variable].asSecret()?.let { return it }
     val alone = product.trackers.size == 1
     val missing = "no token for ${if (alone) "the delivery tracker" else name} of profile ${product.name}: give it on the page \"Settings\", " +
         "run `hermes token set${if (alone) "" else " --tracker $name"}` or set ${secret.variable}"
@@ -35,7 +38,7 @@ internal fun resolveToken(env: Map<String, String>, keyring: Keyring, product: P
     } catch (e: KeyringException) {
         throw TokenException("$missing\nkeyring: ${e.message}")
     }
-    return stored?.takeIf { it.isNotEmpty() } ?: throw TokenException(missing)
+    return stored.asSecret() ?: throw TokenException(missing)
 }
 
 const val REQUEST_KEY_VARIABLE = "HERMES_REQUEST_TRACKER_KEY"
@@ -47,9 +50,9 @@ fun requestKeyAccount(profileName: String) = "$profileName/request-tracker"
  * failure counts as no key, since the application starts without one.
  */
 fun resolveRequestKey(env: Map<String, String>, keyring: Keyring, profileName: String): String? {
-    env[REQUEST_KEY_VARIABLE]?.takeIf { it.isNotEmpty() }?.let { return it }
+    env[REQUEST_KEY_VARIABLE].asSecret()?.let { return it }
     return try {
-        keyring.get(requestKeyAccount(profileName))?.takeIf { it.isNotEmpty() }
+        keyring.get(requestKeyAccount(profileName)).asSecret()
     } catch (e: KeyringException) {
         null
     }
@@ -67,8 +70,8 @@ internal fun storeToken(product: Product, tracker: String?, requestTracker: Bool
         err("--tracker must name a delivery tracker of the profile: ${names.filter(String::isNotEmpty).joinToString().ifEmpty { "it names none" }}")
         return 2
     }
-    val line = readToken()
-    if (line.isNullOrEmpty()) {
+    val line = readToken().asSecret()
+    if (line == null) {
         err("empty token: nothing stored")
         return 2
     }

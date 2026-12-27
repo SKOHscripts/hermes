@@ -45,7 +45,7 @@ class LaunchTest {
         assertEquals(listOf("HERMES $version"), out)
     }
 
-    /** settings R6: `hermes --check-keyring` says where each secret of the profile comes from, with its length and never its value, and what the keyring answered when it gave none. */
+    /** settings R6: `hermes --check-keyring` says where each secret of the profile comes from, with its length, the white space around it not counted, and never its value, and what the keyring answered when it gave none. */
     @Test
     fun checksTheKeyring() = runTest {
         val path = exampleProfile()
@@ -59,10 +59,10 @@ class LaunchTest {
             listOf("Profile: $path", "Session bus: DBUS_SESSION_BUS_ADDRESS is not set", "example/delivery-tracker: not in the keyring", "example/request-tracker: not in the keyring"),
             lines(),
         )
-        keyring.set("example/delivery-tracker", "glpat-secret")
+        keyring.set("example/delivery-tracker", "glpat-secret\r\n")
         assertEquals(
             listOf("Session bus: DBUS_SESSION_BUS_ADDRESS is set", "example/delivery-tracker: present in the keyring (12 characters)", "example/request-tracker: given by the variable HERMES_REQUEST_TRACKER_KEY"),
-            lines(mapOf("DBUS_SESSION_BUS_ADDRESS" to "unix:path=/run/user/1000/bus", "HERMES_REQUEST_TRACKER_KEY" to "key")).drop(1),
+            lines(mapOf("DBUS_SESSION_BUS_ADDRESS" to "unix:path=/run/user/1000/bus", "HERMES_REQUEST_TRACKER_KEY" to "key", "HERMES_DELIVERY_TRACKER_TOKEN" to " ")).drop(1),
         )
         keyring.failure = "no Secret Service"
         assertEquals(listOf("example/delivery-tracker: not in the keyring (the keyring answered: no Secret Service)"), lines().drop(2).take(1))
@@ -494,6 +494,31 @@ class LaunchTest {
                 next.stop()
             }
         }
+    }
+
+    /** providers R5: with secrets that a request cannot carry, the pages open and say to copy them again; nothing of them is in a page, in an output or in the data folder. */
+    @Test
+    fun keepsNothingOfASecretItCannotSend() = runTest {
+        val refused = "the token holds a line break or another character that a request cannot carry, copy it again"
+        val parts = listOf("LEFT-of-the-token", "RIGHT-of-the-token", "LEFT-of-the-key", "RIGHT-of-the-key")
+        val running = assertIs<Launch.Running>(run("--profile", exampleProfile(), env = env + mapOf(TOKEN_VARIABLE to "${parts[0]}\r${parts[1]}", REQUEST_KEY_VARIABLE to "${parts[2]}\n${parts[3]}")))
+        val pages = mutableListOf<String>()
+        try {
+            HttpClient { followRedirects = false }.use { client ->
+                val address = "http://127.0.0.1:${running.port}"
+                client.submitForm("$address/links", Parameters.build { append("request", "101"); append("workItems", "12") })
+                for (action in listOf("/refresh?back=/work-items", "/refresh/history", "/sync")) client.post("$address$action")
+                // The synchronisation keeps its entries when it ends, which the answer may not wait for.
+                while (refused !in client.get("$address/history").bodyAsText()) Thread.sleep(50)
+                for (path in listOf("/", "/links", "/history", "/sync", "/work-items", "/milestones", "/learning", "/settings")) pages += client.get("$address$path").bodyAsText()
+            }
+        } finally {
+            running.stop()
+        }
+        assertTrue(refused in pages[1] && err.any { refused in it })
+        val kept = Files.walk(Path.of(env["XDG_DATA_HOME"]!!)).use { all -> all.toList().filter(Files::isRegularFile).map { String(Files.readAllBytes(it), Charsets.ISO_8859_1) } }
+        assertTrue(kept.any { refused in it })
+        assertEquals(emptyList(), parts.filter { part -> (pages + out + err + kept).any { part in it } })
     }
 
     /** skeleton R6, R10, R24: an invalid profile stops the start with every problem; a profile that is named and missing stops it with how to make one, as it stops the commands that are no start, and nothing is created. */

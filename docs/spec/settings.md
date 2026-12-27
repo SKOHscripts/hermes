@@ -81,7 +81,8 @@ changes without opening a specification.
   request tracker when the profile names one. For each it says, under its name, "defined in the keyring", "given by the
   variable <name>" when the environment gives it, or "not defined", with what the keyring answered when it gave
   no secret; then a field that never shows the secret, and a box "Clear". `POST /settings/secrets`, for "own
-  settings", stores in the keyring each secret typed, deletes from it each secret whose box is ticked, and
+  settings", stores in the keyring each secret typed, without the white space around it (`skeleton.md` R8), deletes from
+  it each secret whose box is ticked, and
   leaves the others; it says what it did and "restart HERMES to apply", or what the keyring refused. The accounts are
   those of the name that the profile file gives, which the next start reads. A secret
   is never written to a file by HERMES (CFG-03, CFG-10, CFG-27).
@@ -91,7 +92,8 @@ changes without opening a specification.
 - **R6.** `hermes --check-keyring [--profile PATH]` starts nothing. It prints the profile file, whether the
   variable of the session bus is set, then for each secret of R5, and for the token of each delivery tracker of a
   product (`product.md` R6), one line: "given by the variable <name>",
-  "present in the keyring (<n> characters)", or "not in the keyring" with what the keyring answered. It never
+  "present in the keyring (<n> characters)", the white space around it not counted, or "not in the keyring" with what
+  the keyring answered. It never
   prints a secret, and exits 0, or 2 when the profile cannot be read (CFG-04). On an encrypted installation it adds
   the line of the passphrase (`encryption.md` R17).
 
@@ -141,7 +143,8 @@ changes without opening a specification.
 - R8: the value of each key, its default and its refusal (`ProfileTest.kt::readsTheWindowsOfThePages`); the pages that
   use and name them (`BacklogPageTest.kt::followsTheWindowsOfTheProfile`,
   `MilestonesPageTest.kt::saysTheWeeksOfTheProfile`, `ToDoPageTest.kt::switchesTheDueDatesOff`).
-- R5: the three states, a secret stored, cleared and left, the keyring that refuses, and no secret in any page
+- R5: the three states, a secret stored, cleared and left, the white space around it, the keyring that refuses, and no
+  secret in any page
   (`SettingsPageTest.kt::keepsTheSecrets`).
 - R3, R5: the secrets of a profile saved under another name, one typed afterwards, and an account that holds another
   (`SettingsPageTest.kt::keepsTheSecretsOfARenamedProfile`).

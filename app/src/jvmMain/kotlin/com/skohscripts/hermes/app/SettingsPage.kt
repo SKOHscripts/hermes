@@ -126,7 +126,7 @@ internal fun tokenOf(product: Product, name: String): Secret =
  */
 private fun Keyring.carry(before: List<Secret>, after: List<Secret>) {
     // The keyring of the system throws for a secret it does not have.
-    fun held(account: String) = runCatching { get(account) }.getOrNull()?.takeIf(String::isNotEmpty)
+    fun held(account: String) = runCatching { get(account) }.getOrNull().asSecret()
     for (secret in before) {
         val next = after.find { it.field == secret.field && it.account != secret.account } ?: continue
         val value = held(secret.account) ?: continue
@@ -142,9 +142,9 @@ internal sealed interface SecretState {
 }
 
 internal fun stateOf(secret: Secret, env: Map<String, String>, keyring: Keyring): SecretState = when {
-    !env[secret.variable].isNullOrEmpty() -> SecretState.Variable
+    env[secret.variable].asSecret() != null -> SecretState.Variable
     else -> try {
-        keyring.get(secret.account)?.takeIf { it.isNotEmpty() }?.let { SecretState.Stored(it.length) } ?: SecretState.Missing(null)
+        keyring.get(secret.account).asSecret()?.let { SecretState.Stored(it.length) } ?: SecretState.Missing(null)
     } catch (e: KeyringException) {
         SecretState.Missing(e.message)
     }
@@ -455,11 +455,11 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
             val said = try {
                 withContext(Dispatchers.IO) {
                     for (secret in secrets()) {
-                        val typed = fields[secret.field].orEmpty()
+                        val typed = fields[secret.field].asSecret()
                         if (fields["clear:${secret.field}"] != null) {
                             keyring.delete(secret.account)
                             cleared++
-                        } else if (typed.isNotEmpty()) {
+                        } else if (typed != null) {
                             keyring.set(secret.account, typed)
                             stored++
                         }

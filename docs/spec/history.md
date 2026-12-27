@@ -63,7 +63,9 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
   The line of a run gives its start, in the monospace, its source, "<n> entries: <d> done" in the secondary colour
   ("1 entry"), then, only when the run has some, its notes in an outlined chip, "<n> notes" ("1 note"), and its
   failures in a red one, "<f> failed". Under it, a table: the time, in the monospace, what the entry is about, the
-  outcome in a chip, green for "done", outlined for "note" and red for "failed", and the text. A work item is
+  outcome in a chip, green for "done", outlined for "note" and red for "failed", and the text. When a text
+  says why a tracker could not be reached and that cause holds a control character, such as a line break, the text stops
+  before the cause, at "cannot reach <host>". A work item is
   "#<number>", in the monospace, linked to its address when the cache has it; a request is "request #<number>",
   linked when the profile gives the address of a request (PRV-28, PRV-29). When older entries exist, the page says
   "Only the 2,000 newest entries are shown." Without entry: "Nothing was synchronised yet."
@@ -99,7 +101,8 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
 - R3, R4: the refresh, the notes and the writes of the run with their causes, a refresh that fails
   (`HistoryPageTest.kt::journalsAWholeSynchronisation`).
 - R5: the page of several runs, the open one, the line of a run with its chips, the chips of the outcomes, the
-  links, the limit and the empty page (`HistoryPageTest.kt::showsTheHistory`).
+  links, the limit and the empty page (`HistoryPageTest.kt::showsTheHistory`); a cause that is not plain text
+  (`HistoryPageTest.kt::leavesOutACauseThatIsNotPlainText`).
 - R6: the entry of the navigation and the right asked (`HistoryPageTest.kt::showsTheHistory`).
 
 ### Out of scope
@@ -117,7 +120,8 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
 - `core`, package `history`, `History.kt`: `HistoryEntry`, `Outcome`, `HistoryRun` and `historyRuns`, the
   grouping of R5.
 - `app`, `HistoryPage.kt`: `Journal`, which opens a run, collects its entries and saves them when it ends;
-  `historyPage`, the page. `LinkSync` (`LinksPage.kt`) and the synchronisation page (`SyncPage.kt`) write their
+  `historyPage`, the page; `plainCause`, the text without a cause that is not plain text, which the list of the links
+  uses too (`links.md` R10). `LinkSync` (`LinksPage.kt`) and the synchronisation page (`SyncPage.kt`) write their
   entries in the run they are given.
 - `storage`: the table `history_entry` and its two queries (`storage.md` R22).
 
@@ -149,6 +153,9 @@ The table `history_entry`, version 7 of the schema (`storage.md`).
   the pages, and a text would not tell them apart.
 - **The work item written is compared with the cache** to say what changed: an item that the cache does not
   hold yet is said "updated".
+- **A cause that is not plain text is left out when a text is read** (2026-12-27), not when it is kept: one function then
+  serves the history, the list of the links and a shared view. Rejected: doing it in each place that keeps a text, which
+  are many more.
 - **The history is never pruned**: an entry is a few hundred bytes, and a run a few dozen entries. To revisit if
   a database grows.
 - **The chips are the three outcomes that an entry records** (2026-12-24, #204): "done" in green, "note" outlined,
