@@ -103,10 +103,10 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 - **R10.** When the owner starts "HERMES release" from the Actions tab on `main` with a version `X.Y.Z`, the workflow
   first runs the release gate (R11); if it passes, it builds and tests both targets on the commit it checked (R8 minus
-  the artefact retention, the browser check of the pages and the start of WALL-E in the images of pipelines), then publishes in one step the tag `vX.Y.Z` on that commit
-  and a GitHub release named "HERMES X.Y.Z" with four files: `hermes-X.Y.Z-linux-x64.tar.gz` (the image of R6),
-  `wall-e-X.Y.Z-linux-x64` (the binary of R7, executable), `wall-e-X.Y.Z-THIRD-PARTY-NOTICES.txt` (R15) and
-  `SHA256SUMS`. Its notes are the version's section of
+  the artefact retention, the browser check of the pages and the start of WALL-E in the images of pipelines), then
+  publishes in one step the tag `vX.Y.Z` on that commit and a GitHub release named "HERMES X.Y.Z" with four files:
+  `hermes-X.Y.Z-linux-x64.tar.gz` (the image of R6), `wall-e-X.Y.Z-linux-x64` (the binary of R7, executable),
+  `wall-e-X.Y.Z-THIRD-PARTY-NOTICES.txt` (R15) and `SHA256SUMS`. Its notes are the version's section of
   `CHANGELOG.md` (R12).
 - **R11.** The release gate refuses the release, before any build and with the reason in the run's log, when: the run
   is not on `main`; the version is not three numbers `X.Y.Z`; it differs from `hermes.version`; the tag `vX.Y.Z`
