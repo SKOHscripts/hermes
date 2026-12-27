@@ -151,7 +151,12 @@ HERMES only reads a repository of GitHub named in `deliveryTracker`. To let it w
 3. Quit HERMES and start it again. Its dry run is on until you turn it off, as after a
    [first start](#first-start).
 
-You then change this profile in its file: the page "Settings" has no form for a profile with `product`.
+You then change this profile in its file, except for what each tracker takes part in. For a profile with `product`, the
+page "Settings" has one box for each part (work items, "To do", releases, weekly report, load by person, links) and for
+each tracker, and "Save the parts" writes the key `parts` of the trackers without touching the rest of the file. A part
+that HERMES cannot feed from a tracker is greyed. This version still starts only with one delivery tracker that takes
+part in all of them: when what you save is not that, the page says so, and the file as it was is next to it, with ".bak"
+after its name.
 
 HERMES does on GitHub what it does on GitLab, with these differences. A milestone has no start date there. HERMES reads
 the "relates to" links of an issue but cannot add nor remove one, as GitHub offers no way to: a "blocked by" link goes

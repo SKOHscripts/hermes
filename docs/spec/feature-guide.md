@@ -67,6 +67,8 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   A feature of the terminal has no link: its line gives the command.
   A feature of the page "Product" is listed for a product of several delivery trackers only (`product.md` R2 and R44):
   elsewhere it is absent from the table, not unavailable.
+  So is the feature of the boxes of the parts (`settings.md` R14) for a profile that does not list its trackers in
+  `product`.
 - **R3.** When a feature is not available, its name is not a link, and its line gives the first of these reasons that
   holds, in the words of its page when the page gives one:
   - the start: "Not in a demo", or "Only in the window of the installed HERMES, on Linux";

@@ -23,7 +23,8 @@ and the page "History" (R4, R7, R8, R43), the links of the work items with those
 do" with its settings (R2, R4, R43, R48), "Release notes" (R62, R63) and the page "Product" with its trackers, what
 waits for another tracker and what a provider lacks (R26, R47, R44 as far as these); on 2026-12-28,
 the weekly report with a block for each tracker (R43) and the sentence on a tracker read
-long before the others (R10), and the work items moved from a tracker to another (R11, R18). Until every page reads several trackers (R43), a product of
+long before the others (R10), the work items moved from a tracker to another (R11, R18), and the boxes of the parts on
+the settings page (R48, `settings.md` R14, #284). Until every page reads several trackers (R43), a product of
 more than one delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads
 one delivery tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until
 every page reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets:
@@ -176,7 +177,7 @@ taken alone.
     blocker takes no place in a queue.
   - A part that the connector of the tracker cannot feed is refused: "product.trackers[2].parts: the redmine connector
     does not give queues". The settings page shows one box for each part, that one greyed with its reason. The boxes have a
-    form of their own, which changes the `parts` of the trackers and nothing else in the profile.
+    form of their own, which changes the `parts` of the trackers and nothing else in the profile (`settings.md` R14).
 
 #### Reading the trackers (lot 1)
 
@@ -770,7 +771,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   line that names it (`ProductPagesTest.kt::coversTheTrackersOfEachPart`), a blocker still named when its tracker is
   left out (`ProductPagesTest.kt::readsTheLinksOfTheTrackersThatTakePart`), what was kept of its links and its
   mentions then said no more (`CrossLinksTest.kt::readsTheMentions`), and the boxes of the settings page
-  (`SettingsPageTest.kt::choosesThePartsOfEachTracker`). A request tracker put in "To do" is proved with the connector
+  (`SettingsPageTest.kt::showsTheBoxesOfTheParts`, `SettingsPageTest.kt::savesTheParts`). A request tracker put in "To do" is proved with the connector
   that lists its work items (#260).
 - R43: the page of the work items, with equal numbers, a parent, a task, a link and a priority scale that one tracker
   only has (`ProductPagesTest.kt::listsTheItemsOfEveryTracker`), its filter and its export

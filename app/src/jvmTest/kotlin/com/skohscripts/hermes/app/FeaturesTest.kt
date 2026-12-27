@@ -43,10 +43,11 @@ class FeaturesTest {
     @Test
     fun saysTheFirstReason() {
         fun reason(id: String, here: Here, viewer: Viewer? = null) = here.refuses(FEATURES.single { it.id == id }, viewer)?.let { it.text to it.settings }
-        assertEquals(emptyList(), FEATURES.filter { installation(severalTrackers = true).refuses(it, null) != null }.map { it.id })
+        // The boxes of the parts are those of a profile that lists its trackers (settings R14), which has no other form.
+        assertEquals(listOf("tracker-parts"), FEATURES.filter { installation(severalTrackers = true).refuses(it, null) != null }.map { it.id })
         // With one tracker, the page "Product" is refused, and its feature is not listed at all (product R2).
         assertEquals("The profile has one delivery tracker" to null, reason("product", installation()))
-        assertEquals(listOf("product"), FEATURES.map { it.id } - installation().listed(FEATURES).map { it.id }.toSet())
+        assertEquals(listOf("product", "tracker-parts"), FEATURES.map { it.id } - installation().listed(FEATURES).map { it.id }.toSet())
 
         // Each installation has what the one above lacks, and lacks the rest.
         val steering = "steering-block"
@@ -79,6 +80,7 @@ class FeaturesTest {
         // The form does not change a profile that lists its trackers: no reason leads to it.
         val listed = parseProduct("""{"name": "listed", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "example-group/example-project", "access": "write"}]}}""").trackers.single()
         assertEquals(message("settings.product") to null, reason("holidays", installation(listed)))
+        assertEquals(null, reason("tracker-parts", installation(listed)))
         assertEquals("The profile names no request tracker" to null, reason("links", installation(listed)))
     }
 
@@ -172,6 +174,7 @@ class FeaturesTest {
         Need.FORM -> null // Said once, above the table: without its form, a key is changed in the file.
         Need.REQUEST_KEY -> "an API key for the request tracker"
         Need.SEVERAL_TRACKERS -> "several delivery trackers in the profile"
+        Need.LISTED -> "a profile that lists its trackers in `product`"
     }
 
     /** feature-guide R9: the page "Features" of the site has the features of the catalogue and no other, with the same texts, versions, keys and commands, and what each one needs, under the same headings and in the same order. */

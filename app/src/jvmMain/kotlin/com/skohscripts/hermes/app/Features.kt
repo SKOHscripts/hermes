@@ -36,6 +36,9 @@ internal enum class Need(val key: String? = null) {
     FORM,
     REQUEST_KEY,
 
+    /** A profile that lists its trackers in `product`: without the list, the feature is not listed at all (product R2). */
+    LISTED,
+
     /** A product of several delivery trackers: with one, the feature is not listed at all (product R2). */
     SEVERAL_TRACKERS,
 }
@@ -61,8 +64,8 @@ internal class Here(
     val opensDemo: Boolean = false,
     private val severalTrackers: Boolean = false,
 ) {
-    /** The features that the table lists for this installation: those of a product of several trackers only there (product R2). */
-    fun listed(features: List<Feature>): List<Feature> = features.filter { Need.SEVERAL_TRACKERS !in it.needs || severalTrackers }
+    /** The features that the table lists for this installation: those of a product only there (product R2). */
+    fun listed(features: List<Feature>): List<Feature> = features.filter { (Need.SEVERAL_TRACKERS !in it.needs || severalTrackers) && (Need.LISTED !in it.needs || Need.LISTED in this) }
 
     operator fun contains(need: Need): Boolean = when (need) {
         Need.NOT_A_DEMO -> !demo
@@ -80,6 +83,7 @@ internal class Here(
         Need.FORM -> !demo && profile.deliveryTracker.name.isEmpty()
         Need.REQUEST_KEY -> requests != null
         Need.SEVERAL_TRACKERS -> severalTrackers
+        Need.LISTED -> profile.deliveryTracker.name.isNotEmpty()
     }
 
     /** Why [feature] is not available to [viewer], the first reason that holds (feature-guide R3); `null` when it is. */
@@ -109,7 +113,7 @@ internal class Here(
         Need.FORM -> message("settings.product")
         Need.REQUEST_KEY -> message(if (keyWaits) "links.keyWaits" else "feature.lacks.requestKey")
         Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA -> message("feature.lacks.key", need.key!!)
-        Need.SEVERAL_TRACKERS -> message("feature.lacks.product")
+        Need.SEVERAL_TRACKERS, Need.LISTED -> message("feature.lacks.product")
     }
 }
 
@@ -233,6 +237,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("product", "/product", "trackers", setOf(Need.SEVERAL_TRACKERS), since = "1.2.0"),
 
     Feature("profile", "/settings", "profile", setOf(Need.NOT_A_DEMO, Need.FORM), "POST /settings/profile"),
+    Feature("tracker-parts", "/settings", "parts", setOf(Need.NOT_A_DEMO, Need.LISTED), "POST /settings/parts", since = "1.2.0"),
     Feature("tokens", "/settings", "secrets", setOf(Need.NOT_A_DEMO), "POST /settings/secrets"),
     Feature("encryption", "/settings", "encryption", setOf(Need.NOT_A_DEMO), "POST /protect", setOf("GET /protect", "POST /settings/passphrase")),
     Feature("menu-entry", "/settings", "menu-entry", setOf(Need.NOT_A_DEMO, Need.MENU), "POST /settings/menu-entry"),
