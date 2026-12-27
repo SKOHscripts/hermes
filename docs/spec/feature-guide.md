@@ -4,13 +4,13 @@ _Role: what lets a person find what HERMES can do without reading a manual: the 
 application and on the site, from one catalogue that the tests compare with the code; the guided tour of the pages; the
 tips, which name a feature when the data shows that it would serve. Files covered: `Features.kt` and `FeaturesPage.kt`,
 and for the lists of its tiles `HomePage.kt`, under `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/`, with the
-texts `feature.*` and `features.*` of the two catalogues of the messages; § Design names those of the other lots.
-Tests: `FeaturesTest.kt`, `FeaturesPageTest.kt` and `HomePageTest.kt`; § Success criteria names those of the other
-lots._
+texts `feature.*` and `features.*` of the two catalogues of the messages, and `docs/about/features.md` for the site;
+§ Design names those of the other lots. Tests: `FeaturesTest.kt`, `FeaturesPageTest.kt` and `HomePageTest.kt`; § Success
+criteria names those of the other lots._
 
-Status: proposed on 2026-12-27, not implemented, except lot 1, the table in the application (#336), on that day. The
-owner asked for the guide that day, and left what can be built to be started: lots 1 and 2 are; lots 3 and 4 wait for
-their choices (§ Open questions). Tickets: #336 (lot 1), #337 (lot 2), #338 (lot 3), #339 (lot 4).
+Status: proposed on 2026-12-27, not implemented, except lots 1 and 2, the table in the application (#336) and on the
+site (#337), on that day. The owner asked for the guide that day, and left what can be built to be started; lots 3 and
+4 wait for their choices (§ Open questions). Tickets: #336 (lot 1), #337 (lot 2), #338 (lot 3), #339 (lot 4).
 
 Decisions: [0002](../decisions/0002-ui-architecture.md) (pages that work without script),
 [0005](../decisions/0005-provider-capabilities.md) (nothing disappears without a reason the user can read),
@@ -104,9 +104,12 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
 
 #### The table on the site (lot 2)
 
-- **R9.** The page "Features" of the site (`/about/features/`) gives the same table in English: each feature with its
-  name, its sentence, what it needs and the version that brought it, under the same headings and in the same order. It
-  is written by hand, and a test compares each of its lines with the catalogue.
+- **R9.** The page "Features" of the site (`/about/features/`) gives the same table in English, under the same headings
+  and in the same order: each feature with its name, the version that brought it when it came after 1.0.0, its sentence,
+  its key or its command when it has one, then, after "Needs:", what it takes from the installation. For whoever has no
+  installation yet, the top of the page says how to read a line, its needs, its key and its version, and that a role
+  needs a right too. The page is written by hand, and a test compares its lines with the catalogue: it fails when one
+  is missing, too many, out of place or different.
 
 #### The guided tour (lot 3)
 
@@ -442,9 +445,17 @@ Chosen on 2026-12-27, for the owner to approve:
   before the right (R3): a reader who asked for the right to edit a tracker that HERMES only reads would gain nothing.
 - **The table of the site is written by hand and compared**, as the owner chose for Kairos. Generating it would tie the
   generator of the suite, which reads documents, to the application. The tests of the application run on every pull
-  request, a change of the site alone included.
+  request, a change of the site alone included: the page is one of their inputs (`app/build.gradle.kts`), or the build
+  cache would give back their last result.
 - **A page of its own on the site**: 57 lines would bury "What HERMES does" or "Using HERMES". "Features by domain"
   stays on the first, for whoever discovers HERMES, with a link to the table.
+- **A list on the site, not columns.** At 360 px, three columns are so narrow that the theme of the site cuts the keys
+  of the profile in the middle of a word. The needs of a feature have a line of their own, as in the application.
+- **The site gives the needs, and no right.** It speaks to whoever has no installation: there is no first reason (R3) to
+  choose, and a line gives them all. A right on each line would say little, since an installation asks for none before
+  its administrator has a password (`roles-permissions.md` R4). The form of the profile is no need there: the top of the
+  page says once that a key is changed in the file where "Settings" has no form. The words of the needs are in
+  `FeaturesTest.kt`, not among the messages: the application says what is lacking, and would never show them.
 - **The answers in the store, by role.** Rejected: the address of the page, which a refresh, a filter and a form lose; a
   cookie, which the window of HERMES forgets when it closes (`desktop.md`), while the setup asks to start HERMES again.
 - **The tour on the real pages.** Rejected: a series of dialogs, which speak of pages that nobody sees; an interactive
@@ -469,7 +480,7 @@ For the owner, each with what this spec proposes:
 
 1. **Cards in the page rather than windows over it**, for the tour and the tips (R12, R15). Proposed: cards.
 2. **The tips are on from the start** (R20). Proposed: yes, one a week at most, and one press turns them off.
-3. **A fifth page "About" on the site** for the table, in English like the site (R9). Proposed: yes.
+3. **A fifth page "About" on the site** for the table, in English like the site (R9). Built so with lot 2.
 4. **A demo that starts from the pages**, without a terminal: a button that starts `hermes --demo` beside the
    application. Proposed: yes, after lot 3, as an issue of its own.
 5. **The place in the plan.** Proposed: Phase 7, the lots before #246, which changes the same home page.
@@ -480,10 +491,10 @@ For the owner, each with what this spec proposes:
 ### Impacts on existing specs
 
 Lot 1 changed [`skeleton.md`](skeleton.md) R8 and R11, [`application-theme.md`](application-theme.md) R6, R11 and R17,
-[`roles-permissions.md`](roles-permissions.md) R10 and [`exports-and-sharing.md`](exports-and-sharing.md) R11. Still
-to come:
+[`roles-permissions.md`](roles-permissions.md) R10 and [`exports-and-sharing.md`](exports-and-sharing.md) R11. Lot 2
+changed [`user-pages.md`](user-pages.md) R1 to R3 and the configuration in [`docs-site.md`](docs-site.md). Still to
+come:
 
-- Lot 2: [`user-pages.md`](user-pages.md), R1 to R3 (the fifth page), with `docs-site.json`, the README and its test.
 - Lots 3 and 4: [`skeleton.md`](skeleton.md), R8 (the tour waits for the token).
 - [`application-theme.md`](application-theme.md): R17 (the layout check walks the tour), R28 (the first screens are
   measured without the tour).

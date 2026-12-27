@@ -29,7 +29,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
-/** What the catalogue names, as the pages, the profile and the commands have it; what the page "Features" makes of it is in FeaturesPageTest. */
+/** What the catalogue names, as the pages, the profile, the commands and the site have it; what the page "Features" makes of it is in FeaturesPageTest. */
 class FeaturesTest {
     private val example = parseProfile(File("../profiles/example.json").readText())
     private val bare = parseProfile("""{"name": "bare", "deliveryTracker": {"provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "example-group/example-project"}}""")
@@ -140,6 +140,37 @@ class FeaturesTest {
             val since = feature.since ?: continue
             assertTrue(Regex("\\d+\\.\\d+\\.0").matches(since) && Version.parse(since) > Version.parse("1.0.0") && Version.parse(since) <= Version.parse(HermesBuild.VERSION), "${feature.id}: $since")
         }
+    }
+
+    /** What the site says that a feature needs: the application, which knows the installation, says what is lacking instead. */
+    private fun needed(need: Need): String? = when (need) {
+        Need.NOT_A_DEMO -> "your own project (not the demo)"
+        Need.MENU -> message("feature.lacks.menu").removePrefix("Only in ")
+        Need.WRITES -> "a tracker that HERMES may write to"
+        Need.ANY_WRITES -> "a tracker or a request tracker that HERMES may write to"
+        Need.HISTORY -> "a tracker that gives its history (GitLab and GitHub do)"
+        Need.REQUESTS -> "a request tracker"
+        Need.DEPENDENCIES, Need.WORK_QUEUES, Need.THEMES, Need.CRITERIA -> "`${need.key}`"
+        Need.RECORD -> "the record of the history (on by default)"
+        Need.FORM -> null // Said once, above the table: without its form, a key is changed in the file.
+        Need.REQUEST_KEY -> "an API key for the request tracker"
+    }
+
+    /** feature-guide R9: the page "Features" of the site has the features of the catalogue and no other, with the same texts, versions, keys and commands, and what each one needs, under the same headings and in the same order. */
+    @Test
+    fun theTableOfTheSiteIsTheCatalogue() {
+        fun line(feature: Feature): String {
+            val since = feature.since?.let { " (${message("features.version", it)})" }.orEmpty()
+            val under = listOfNotNull(
+                feature.key?.let { "Key: `$it`." },
+                feature.command?.let { "Command: `$it`." },
+                feature.needs.sorted().mapNotNull(::needed).joinToString().ifEmpty { null }?.let { "Needs: $it." },
+            ).joinToString(" ")
+            return "- **${feature.name}**$since: ${feature.what}" + if (under.isEmpty()) "" else "\\\n  $under"
+        }
+        val table = FEATURES.groupBy { it.heading }.flatMap { (heading, features) -> listOf("## ${message(PAGES.toMap()[heading] ?: "features.$heading")}") + features.map(::line) }
+        val site = File("../docs/about/features.md").readLines().dropWhile { !it.startsWith("## ") }.filter { it.isNotBlank() }
+        assertEquals(table.joinToString("\n"), site.joinToString("\n"), "docs/about/features.md")
     }
 
     /** Runs [check] on HERMES started with [profile], or on the demo without one, once the project is read, a request linked and a release note drafted. */

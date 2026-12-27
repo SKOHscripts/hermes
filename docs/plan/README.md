@@ -213,8 +213,9 @@ then shadow run with zero difference, then done.
   useful figure, with eleven failures provoked: HERMES does by itself what it can (the first reading, the restart, one
   press for all that was typed), says what to do for the rest, and keeps the words of the example profile out of a real
   tracker.
-- The feature guide ([`feature-guide.md`](../spec/feature-guide.md), #336 to #339): the page of everything that HERMES
-  can do, then the site, the tour and the tips, before the home page changes (#246).
+- The feature guide ([`feature-guide.md`](../spec/feature-guide.md), #336 to #339). Done on 2026-12-27: the page of
+  everything that HERMES can do (#336), and the same table on the site (#337). The tour (#338) and the tips (#339) are
+  left, before the home page changes (#246).
 - [The second provider is GitHub Issues](../decisions/0010-second-provider-github-issues.md) (accepted): steer wip,
   HERMES and Kairos from HERMES, write the suite profile, and list what had to change in the core (#46). The target
   is nothing.

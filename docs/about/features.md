@@ -1,0 +1,167 @@
+# Features
+
+Everything HERMES can do, page by page, to read before you install it. The application has the same table on its page
+"Features", where the name of a feature leads to its place, or the line says why it is not available.
+
+A feature may need more than a project that HERMES reads, on GitLab or on GitHub. Its line says it after "Needs:", where
+
+- `dependencies`, for example, is a key of the profile, the file that describes your project to HERMES. The
+  [example](../../profiles/example.json), which `hermes --demo` runs on, has all those that follow "Needs:". You change
+  the profile on the page "Settings", or in the file when it lists its trackers in `product`;
+- a tracker that HERMES may write to is a project of GitLab, with a token that may write and, when the profile lists it
+  in `product`, the access `write`. HERMES only reads GitHub;
+- a request tracker is the one where your stakeholders ask for changes: Redmine.
+
+Under "Settings of the profile", "Key:" names the key to fill in.
+
+A version beside a name is the one that brought the feature; the features without one came with 1.0.0. A version later
+than the [latest release](https://github.com/SKOHscripts/hermes/releases/latest) is in preparation. Once your roles have
+passwords, a role also needs the right that goes with a feature.
+
+## To do
+
+- **Follow the work, queue by queue**: The open work items in the order to take them, grouped by step, with what each one waits for.\
+  Needs: `dependencies`, `workQueues`.
+- **Read the plan from top to bottom** (since 1.1.0): First what is almost finished, then what can start, then what the lines above make possible.\
+  Needs: `dependencies`, `workQueues`.
+- **Copy the list for the team**: The list of the page, ready to paste in a message: all of it, or only what comes next.\
+  Needs: `dependencies`, `workQueues`.
+- **Read the plan by release and theme**: What is left to do in each release, theme by theme, with a copy to paste in a message.\
+  Needs: `dependencies`, `workQueues`.
+- **Compare the plan with the capacity**: For each release that has a date, the pace that the work left asks for, beside the pace of the team.\
+  Needs: `dependencies`, `workQueues`.
+- **Share the queues between initiatives**: An initiative groups themes and has a weight: the heavier it is, the more lines it gets.\
+  Needs: `dependencies`, `workQueues`.
+- **Choose how many lines a queue shows**: A short list keeps the next work in sight; what it leaves out is counted under each queue.\
+  Needs: `dependencies`, `workQueues`.
+
+## Work items
+
+- **Filter and search the work items**: Every work item of the project, open or closed, with what each one lacks: a state, a theme, a milestone.
+- **Read the project again**: HERMES shows a copy of the project: read it again when the tracker has changed. Nothing is written there.
+- **Edit a work item**: Put a work item right without opening the tracker: HERMES writes the change there.\
+  Needs: a tracker that HERMES may write to.
+- **Edit several work items at once**: Tick the lines, then change their milestone, their labels or their themes in one go.\
+  Needs: a tracker that HERMES may write to.
+- **Close or reopen a work item** (since 1.1.0): Say that a work item is finished, or open it again, without opening the tracker: HERMES writes it there.\
+  Needs: a tracker that HERMES may write to.
+- **See where the work waits**: The pace of the team, the days that a work item takes, and those that have been stuck the longest.
+- **See what each blocked item waits for**: What still holds each blocked work item, and those that nothing holds any more.\
+  Needs: `dependencies`.
+- **Find the stale and incomplete items**: The open work items without milestone, assignee or label, and those that nobody has touched for a while.
+- **Export the list as CSV**: The list as you filtered it, in a file that a spreadsheet opens.
+
+## Categorise
+
+- **See what each work item lacks**: The open work items without a label that your project asks for, a priority or a theme for example.\
+  Needs: `categorisation`.
+- **Give the work items what they lack**: Choose the missing labels in a list, one work item after the other: HERMES writes them in the tracker.\
+  Needs: a tracker that HERMES may write to, `categorisation`.
+
+## Themes
+
+- **Follow the progress of each theme**: How much of each theme is done, what is left state by state, and the work items that have no theme.\
+  Needs: `dependencies.themes`.
+- **Read and copy the report of a theme**: One theme on one page: its progress and its open work items, with a summary to paste in a message.\
+  Needs: `dependencies.themes`.
+- **See in which order to take the themes**: The themes whose work holds the others back come first.\
+  Needs: `dependencies.themes`.
+- **Create, rename and delete a theme**: A theme is a label of your tracker: HERMES changes it there, together with its sub-themes.\
+  Needs: a tracker that HERMES may write to, `dependencies.themes`.
+
+## Milestones
+
+- **See when each release should end**: The day each release should end at the pace of the team, and a later day that is safer to promise.
+- **See the releases on a timeline**: The releases that overlap, the gaps between them, and those that hold more than the team can deliver.
+- **Open the dashboard of a release**: One release on one page: what is left, the chance to end on time, and what to check before it goes out.
+- **Create a milestone, change its dates**: Plan a release or close it without opening the tracker: HERMES writes the change there.\
+  Needs: a tracker that HERMES may write to.
+- **Read the whole history of the tracker**: What happened before you installed HERMES, so that its durations and its dates rest on the real days.\
+  Needs: a tracker that gives its history (GitLab and GitHub do).
+
+## Release notes
+
+- **Draft a release note from work items**: HERMES gathers the texts of the work items you name; you rewrite them, and the tracker does not change.
+- **Export a release note as PDF**: A document ready to send, with the images of the work items inside.
+
+## Links
+
+- **Follow each request and its work items**: What the stakeholders ask for, the work items that answer, and where one is finished and not the other.\
+  Needs: a request tracker.
+- **Link a request to its work items**: Give the number of the request and those of its work items: HERMES then follows them together.\
+  Needs: a request tracker.
+- **Rate a request, settle its priority**: Say how urgent a request is for you, and decide yourself when the others do not agree.\
+  Needs: a request tracker.
+- **Synchronise the requests alone**: Brings the linked requests up to date without reading the whole project again.\
+  Needs: a request tracker, an API key for the request tracker.
+- **Collect the ratings in a workbook**: A spreadsheet to send to those who do not open HERMES; you then import what they filled in.\
+  Needs: a request tracker.
+- **Export the links as CSV, PDF or table**: The requests as you filtered them, for a spreadsheet, a meeting or an e-mail.\
+  Needs: a request tracker.
+
+## Synchronise
+
+- **Synchronise everything**: Reads the requests and the project, then writes in the tracker what the links and the blockers change.
+- **See the writes before they are made**: While the dry run is on, HERMES sends nothing to the tracker and lists what it would have written.\
+  Needs: a tracker or a request tracker that HERMES may write to.
+
+## History
+
+- **See what each synchronisation did**: What changed, why, and what failed, the last synchronisation first.
+
+## Report
+
+- **Read the report of the week**: What was created, closed and blocked over the last days, beside the days before.
+
+## Settings
+
+- **Change the settings of the project**: The words, the states and the rules of your project, each one explained, and checked before they are saved.\
+  Needs: your own project (not the demo).
+- **Give the tokens of the trackers**: A token lets HERMES read your project in your name; it stays in the keyring of your session.\
+  Needs: your own project (not the demo).
+- **Encrypt the data with a passphrase**: Whoever gets a copy of the files of HERMES then reads nothing in them without the passphrase.\
+  Needs: your own project (not the demo).
+- **Add HERMES to the applications menu**: HERMES then opens by its icon, like your other applications.\
+  Needs: your own project (not the demo), the window of the installed HERMES, on Linux.
+
+## Roles
+
+- **Give each role its rights**: A password for each role, and what it may read or change in HERMES.
+- **Share the pages, read-only, by a link**: Whoever has the link reads the project in a browser, without a password, and changes nothing.
+
+## Learning
+
+- **See what is kept of the history**: What HERMES notes about your work items at each refresh, on this machine only.\
+  Needs: your own project (not the demo), the record of the history (on by default).
+- **Save the base to a file, restore it**: A copy of the history that HERMES keeps, to put elsewhere or to take to another machine.\
+  Needs: your own project (not the demo), the record of the history (on by default).
+- **Forget what was learned**: Deletes the history that HERMES keeps, with its copies; your project and your settings stay as they are.\
+  Needs: your own project (not the demo).
+
+## Settings of the profile
+
+- **Choose the language of the pages**: English or French, for everybody who opens this HERMES.\
+  Key: `language`. Needs: your own project (not the demo).
+- **Leave public holidays out of the dates**: Give your country: the dates that HERMES computes then count no work on its public holidays.\
+  Key: `forecast.holidayCountry`. Needs: your own project (not the demo).
+- **List apart the items to raise**: Name a label: the weekly report lists apart the work items that bear it, for your next meeting.\
+  Key: `weeklyReport.flagLabel`. Needs: your own project (not the demo).
+- **Learn from other projects**: Name other projects of the same tracker: HERMES keeps their history too, and changes nothing in them.\
+  Key: `learning.sources`. Needs: your own project (not the demo), the record of the history (on by default).
+- **Ask the authors for what is missing**: WALL-E, the robot of HERMES, asks in a comment for the label that a work item lacks, then asks again.\
+  Key: `categorisation.reminders`. Needs: your own project (not the demo), a tracker that HERMES may write to, `categorisation`.
+- **Mark the requests to arbitrate**: When the ratings of a request are far apart, its work items bear the label you name until somebody decides.\
+  Key: `priorities.arbitrateLabel`. Needs: your own project (not the demo), a tracker that HERMES may write to, a request tracker.
+- **Write the priorities in the work items**: Whoever does the work reads in the tracker which requests it answers, and how urgent they are.\
+  Key: `priorities.steeringBlock`. Needs: your own project (not the demo), a tracker that HERMES may write to, a request tracker, `dependencies`.
+- **Write the priorities in the requests**: Whoever follows a request reads there its priority, and what each stakeholder thinks of it.\
+  Key: `requestTracker.steeringSection`. Needs: your own project (not the demo), a request tracker.
+
+## From a terminal
+
+- **Try HERMES on an invented project**: Every page is filled and nothing is real: change what you like, it is all gone when HERMES stops.\
+  Command: `hermes --demo`.
+- **Open HERMES to other machines**: Your colleagues open it in their browser, once the administrator has a password.\
+  Command: `hermes --network`.
+- **Apply the rules from a pipeline**: WALL-E, a second program, keeps the blockers and the priorities of the tracker in order while nobody is there.\
+  Command: `wall-e --profile PATH`. Needs: a tracker that HERMES may write to, `dependencies`.

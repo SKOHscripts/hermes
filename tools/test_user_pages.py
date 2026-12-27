@@ -38,10 +38,10 @@ def lines_to_paste(title: str) -> list:
 
 class UserPagesTest(unittest.TestCase):
     def test_readme_points_to_about(self):
-        """user-pages R3: the README links to the four About pages, and keeps "Follow the work" and the licence."""
+        """user-pages R3: the README links to the five About pages, and keeps "Follow the work" and the licence."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        for heading, url in (("What HERMES does", "about/"), ("Story", "about/story/"), ("Roadmap", "about/roadmap/"),
-                             ("Using HERMES", "about/use/")):
+        for heading, url in (("What HERMES does", "about/"), ("Features", "about/features/"), ("Story", "about/story/"),
+                             ("Roadmap", "about/roadmap/"), ("Using HERMES", "about/use/")):
             self.assertIn(f"\n## {heading}\n", readme)
             self.assertIn(f"(https://skohscripts.github.io/hermes/{url})", readme)
         self.assertIn("\n## Follow the work\n", readme)
