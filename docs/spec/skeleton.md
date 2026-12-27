@@ -65,6 +65,12 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   values, `profiles/example.json`; the example is valid, and the schema and the application's validation accept and
   refuse the same keys ([decision 0006](../decisions/0006-instance-configuration.md)), but for a key no longer used
   (R6), which the schema does not have. The reference profile is never committed.
+- **R25.** A word of the example is a value that `profiles/example.json` invents and that a profile still holds as the
+  example writes it.
+  - **The two addresses** of `dependencies`, which HERMES and WALL-E replace by themselves, whatever the file and the
+    page "Settings" show, and which no page says: `workItemAddress` counts as absent, so that a description holds the
+    number alone, which the tracker turns into a link; `requestAddress` is taken at the address of `requestTracker`.
+    Without one it stays, since a number alone would lead to a work item.
 
 #### Token
 
@@ -272,6 +278,10 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `ProfileTest.kt::acceptsAKeyNoLongerUsed`, `ProductProfileTest.kt::acceptsAKeyNoLongerUsed`, and at start-up
   `LaunchTest.kt::stopsOnInvalidProfile` and `LaunchTest.kt::saysThatAKeyIsNoLongerUsed`.
 - R7: `ProfileFilesTest.kt::exampleProfileIsValid`, `ProfileFilesTest.kt::schemaMatchesValidation`.
+- R25: the two addresses, with and without a request tracker, and those that somebody wrote
+  (`ProfileTest.kt::replacesTheAddressesOfTheExample`), then in what a first start writes to its tracker
+  (`LaunchTest.kt::writesNoAddressOfTheExample`) and in what WALL-E writes
+  (`WallETest.kt::writesNoAddressOfTheExample`).
 - R8: `TokenTest.kt::environmentWinsOverKeyring`, `TokenTest.kt::saysThatTheTokenIsMissing`,
   `HomePageTest.kt::saysThatTheTokenIsMissing`, `LaunchTest.kt::startsWithoutProfileNorToken`; the white space around a
   token (`TokenTest.kt::leavesOutTheWhiteSpaceAroundAToken`).
@@ -443,6 +453,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 |------|------|-------|
 | R1 to R5 | moved to `providers.md` | |
 | R6, R7 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProductProfileTest.kt`, `ProfileFilesTest.kt`, `LaunchTest.kt` |
+| R25 | `Profile.kt` (`decodeProfile`) | `ProfileTest.kt`, `LaunchTest.kt`, `WallETest.kt` |
 | R8, R9 | `Token.kt`, `HomePage.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt`, `HomePageTest.kt`, `LaunchTest.kt` |
 | R10, R14, R24 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
 | R11 | `HomePage.kt`, `ToDoView.kt`, `Features.kt` | `HomePageTest.kt`, `BacklogPageTest.kt` |
@@ -537,6 +548,12 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **A start reads the project, once its pages answer** (the owner's request, 2026-12-27, #356; reopens R8 and R10, by
   which HERMES read nothing until a page asked). The start still waits for no tracker. The reasons and what was set aside
   are in `storage.md` § Decisions and pitfalls.
+- **The addresses of the example are replaced, not said** (2026-12-27, #345, R25): what HERMES can do by itself, it
+  does, and no project wants a link to `gitlab.example.org`. They are replaced where a profile is decoded, once for the
+  application and for WALL-E, whose pipeline may name the project in its variables and leave the example's in the
+  profile. A description that a synchronisation wrote with them is put right by the next one. Rejected: the address of a
+  work item built from that of the tracker, since a project may be given by its number, and GitLab makes a link of
+  "#12" by itself.
 - **Without a token, the connector refuses before it sends** (2026-12-26, #295): the tracker would answer 401, and the
   page would say that a token nobody gave was refused.
 - **Token from the environment before the keyring** (2026-12-17): CI and headless runs have no Secret Service; the

@@ -19,7 +19,7 @@ and the page "History" (R4, R7, R8, R43). Until every page reads several tracker
 delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads one delivery
 tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until every page
 reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets: #255,
-#257, #284.
+#257, #284, #345.
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -123,7 +123,8 @@ taken alone.
   - `dependencies.workItemAddress` is the address of one project, which HERMES writes in the links of its pages and of the
     descriptions. With several delivery trackers, it is refused among the shared conventions,
     "dependencies.workItemAddress: the address of one project: with several delivery trackers, give it in the context of
-    each". A tracker that gives none has plain numbers where the cache holds no address (`dependencies.md` R13).
+    each", unless it is that of the example, which counts as absent (`skeleton.md` R25). A tracker that gives none has
+    plain numbers where the cache holds no address (`dependencies.md` R13).
 - **R6.** When HERMES reaches a tracker, it uses the secret of that tracker, kept as `settings.md` says. A tracker
   without its secret is not read: the pages say "<name>: no token, not read", and the others are read.
   - With one delivery tracker in the product, its token keeps the variable and the account of `skeleton.md` R8. With

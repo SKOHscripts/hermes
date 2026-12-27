@@ -23,7 +23,7 @@ Status: implemented on 2026-12-18, the pure engine (#70) and the run (#73), and 
 run (#110) and the run in the application, with its preview (#112), and on 2026-12-23 the panels of the work items
 and themes pages (#114), and on 2026-12-25 the progress of a synchronisation and its time left (#113). The buttons
 of "Synchronise" beside its title (a part of R30, #245) implemented on 2026-12-25. The link to a request declared by its
-connector (R45, #288) implemented on 2026-12-27. Tickets: #70, #73, #110, #112, #113, #114, #245, #288.
+connector (R45, #288) implemented on 2026-12-27. Tickets: #70, #73, #110, #112, #113, #114, #245, #288, #345.
 
 ## 1. Business need
 
@@ -159,8 +159,9 @@ reference's order and applies them, so that native WALL-E replaces the generated
   request's context table that the table holds, between the table's markers, stays as written, after the rows, for every
   request still listed (DEP-04). Each cell is trimmed, its line breaks are spaces, its `|` is escaped `\|`, and an empty
   cell is "-". A reference is a link `[#<n>](<address>)` when the profile gives the address of that tracker, else
-  `#<n>`. The sync marker records the numbers the caller gives, sorted ascending without duplicates, or else keeps the
-  marker in place, if any. Writing the section of its own result again changes nothing.
+  `#<n>`; the addresses of the example are replaced first (`skeleton.md` R25). The sync marker records the numbers the
+  caller gives, sorted ascending without duplicates, or else keeps the marker in place, if any. Writing the section of
+  its own result again changes nothing.
 - **R14.** When HERMES puts the section into the description (DEP-21), with a steering block present (its start marker
   found), the section goes just above it: an existing section is removed first, without the steering block when the
   block starts inside it, and the text before, the section and the rest from the block on are joined by a blank line,
@@ -718,7 +719,7 @@ string has at least one character, and every list holds strings of at least one 
 | `syncMarker` | string holding `{ids}` | the sync marker (R5) |
 | `contextMarkers.start`, `contextMarkers.end` | string, the start holding `{id}` | the markers of a context table (R2) |
 | `steeringMarkers.start`, `steeringMarkers.end` | string | the markers of the steering block (R14, `guards.md` R7) |
-| `workItemAddress`, `requestAddress` | string holding `{id}`, optional | the addresses written in links; absent, `#<n>` (R13); the second is also read as a link to a request (R45); with several delivery trackers, the first is in the `context` of each (`product.md` R5) |
+| `workItemAddress`, `requestAddress` | string holding `{id}`, optional | the addresses written in links; absent, `#<n>` (R13), and those of the example are replaced (`skeleton.md` R25); the second is also read as a link to a request (R45); with several delivery trackers, the first is in the `context` of each (`product.md` R5) |
 | `nearFinalStates`, `workflowStates` | list | the near-final and all the workflow states (R6, R8) |
 | `blockedLabel`, `fallbackState` | string, optional | the derived states; no blocked label switches them off (R8) |
 | `priorityScale` | list, ≥ 1 | the priority labels, highest level first (R10, R12) |
