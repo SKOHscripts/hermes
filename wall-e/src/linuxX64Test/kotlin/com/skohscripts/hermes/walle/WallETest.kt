@@ -364,7 +364,9 @@ class WallETest {
         }
         clear()
         runBlocking { assertEquals(2, wallE("--profile", PROFILE, "--api-url", "http://127.0.0.1:1/api/v4")) }
-        assertTrue(err.single().startsWith("wall-e: cannot reach 127.0.0.1: "), err.single())
+        // What the HTTP library says, then the message.
+        assertTrue(err.first().startsWith("wall-e: cannot reach 127.0.0.1: ") && "CURLE_COULDNT_CONNECT" in err.first(), err.first())
+        assertEquals(listOf("wall-e: cannot reach 127.0.0.1: the connection failed"), err.drop(1))
         assertEquals(0, fake.writeAttempts)
     }
 
@@ -379,7 +381,8 @@ class WallETest {
             }
             assertEquals(2, wallE(*real(apiUrl), env = mapOf("GITLAB_TRIAGE_TOKEN" to "$TOKEN\r$TOKEN")))
         }
-        assertEquals(5, err.size)
+        // A line for each failure, and what the decoder says of the body that is not JSON.
+        assertEquals(6, err.size)
         assertEquals("wall-e: the token holds a line break or another character that a request cannot carry, copy it again", err.last())
         assertTrue(out.size > 4)
         assertTrue((out + err).none { TOKEN in it })

@@ -10,6 +10,7 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.guardDescription
 import com.skohscripts.hermes.core.guards.DescriptionRules
+import com.skohscripts.hermes.providers.decoded
 import com.skohscripts.hermes.providers.forTracker
 import com.skohscripts.hermes.providers.sendOrUnreachable
 import io.ktor.client.HttpClient
@@ -21,7 +22,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.Url
 import io.ktor.http.content.TextContent
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -101,11 +101,7 @@ class RedmineTracker(
     /** The `issue` object of request [id] (R19, R20). */
     private suspend fun issue(id: Long, children: Boolean): JsonObject {
         val answer = send(HttpMethod.Get, id, "$apiUrl/issues/$id.json" + if (children) "?include=children" else "")
-        val body = try {
-            Json.parseToJsonElement(answer)
-        } catch (e: SerializationException) {
-            throw unexpected(e.message.orEmpty().lineSequence().first())
-        }
+        val body = client.decoded(answer) { Json.parseToJsonElement(it) }
         return (body as? JsonObject)?.get("issue") as? JsonObject ?: throw unexpected("no issue in the answer for request #$id")
     }
 

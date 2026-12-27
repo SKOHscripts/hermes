@@ -90,7 +90,7 @@ configured address.
 
   | Case | Message |
   |---|---|
-  | Connection refused, DNS failure, TLS failure or no answer within 20 s, after the retries of R7 | "cannot reach <host>: <cause>" |
+  | Connection refused, DNS failure, TLS failure or no answer within 20 s, after the retries of R7 | "cannot reach <host>: <cause>", the cause being "no machine has this name", "its certificate is not trusted on this machine", "its certificate is out of date or made for another name", "it did not answer in time" or, for anything else, "the connection failed"; when a proxy leads to the tracker (R30), "cannot reach <host> through the proxy <host>:<port> (<variable>): <cause>" |
   | No token was given to HERMES (`skeleton.md` R8): nothing is sent | "the tracker has no token, give it on the page "Settings"" |
   | A token was stored since the application started, and serves once it restarts (`settings.md` R9): nothing is sent | "the token is stored, restart HERMES to use it" |
   | The token holds a control character, such as a line break, that the header of a request cannot carry: nothing is sent | "the token holds a line break or another character that a request cannot carry, copy it again" |
@@ -101,16 +101,22 @@ configured address.
   | HTTP 3xx | "unexpected redirection to <location>" |
   | HTTP 429 | "the tracker's limit of requests is reached: ", then the end that R35 gives, from the `Retry-After` header |
   | Any other HTTP status outside 200 to 299 | "the tracker answered HTTP <status>" |
-  | A body that does not decode: not the expected JSON, a required field missing, a work item state other than "opened" or "closed" | "unexpected answer from the tracker: <detail>" |
+  | A body that starts with "<", a web page: the sign-in page of a proxy or of a public network, for example | "unexpected answer from the tracker: a web page" |
+  | A body that does not decode: not the expected JSON, a required field missing | "unexpected answer from the tracker: it cannot be read" |
+  | A body that decodes and does not say what HERMES needs, such as a work item state other than "opened" or "closed" | "unexpected answer from the tracker: <what is wrong>" |
   | R2 | "more than <bound>: not supported by this version", the bound being "10,000 work items", "1,000 labels", "100 milestones", "100 members", "2,000 label events of work item #<n>", "2,000 milestone events of work item #<n>" or "2,000 comments of work item #<n>"; or "unexpected answer from the tracker: page <n> follows page <m>" |
 
+  No message holds the words of the HTTP engine nor those of the decoder, which name classes: no page shows them. When a
+  request fails before any answer, or gets one that does not decode, the standard error has them on a line of their
+  own, "tracker: cannot reach <host>: <words>" or "tracker: unexpected answer from the tracker: <first line of the
+  words>", which starts with "wall-e: " in place of "tracker: " for WALL-E.
 - **R6.** When a request fails with an HTTP status or before any answer, the error also carries its description, which
   the history and the per-request badge of later slices show: for an HTTP status, the status, the URL, and the body
   with its surrounding whitespace removed and each line break replaced by a space, cut at 300 characters followed by
   "…" when longer; for a failure before any answer, its kind ("timeout" for the 20 s time-out or the engine's own
   connect or socket time-out, "connect" otherwise),
-  the URL, the detail (the HTTP engine's message), and a certificate hint, set when the detail contains "CERTIFICATE"
-  or "SSL" in any case, so that the text shown can tell the user to give the tracker's CA bundle (PRV-17).
+  the URL, the detail (the HTTP engine's message), and a certificate hint, set when the detail contains "CERTIFICATE",
+  "SSL" or "PKIX", the word of Java, in any case (PRV-17).
 - **R7.** When a read fails before any answer, other than by a time-out (R6), the connector tries it again, up to 3 more
   times by default (a parameter of the connector, 0 or more), waiting
   0.5 s, then 1 s, then 2 s; every attempt gives up after 20 s, connection included. A write, an HTTP status and a
@@ -361,17 +367,20 @@ configured address.
 
   | Case | Message |
   |---|---|
-  | Connection refused, DNS failure, TLS failure or no answer within 20 s, after the retries of R7 | "cannot reach <host>: <cause>" |
   | The key was cleared since the application started (`settings.md` R9): nothing is sent | "the tracker has no token, give it on the page "Settings"" |
+  | Connection refused, DNS failure, TLS failure or no answer within 20 s, after the retries of R7 | "cannot reach <host>: <cause>", or "cannot reach <host> through the proxy <host>:<port> (<variable>): <cause>", as in R5 |
   | The key holds a control character that the header of a request cannot carry: nothing is sent, and there is nothing to describe | "the token holds a line break or another character that a request cannot carry, copy it again" |
   | HTTP 401 | "the token was refused (HTTP 401)" |
   | HTTP 403 | "access to request #<id> is denied (HTTP 403)" |
   | HTTP 404 | "request #<id> was not found (HTTP 404)" |
   | HTTP 3xx | "unexpected redirection to <location>" |
   | Any other HTTP status outside 200 to 299 | "the tracker answered HTTP <status>" |
-  | A body that does not decode: not JSON, no `issue` object, a request without a numeric ID | "unexpected answer from the tracker: <detail>" |
+  | A body that starts with "<", a web page | "unexpected answer from the tracker: a web page" |
+  | A body that is not JSON | "unexpected answer from the tracker: it cannot be read" |
+  | No `issue` object, or a request without a numeric ID | "unexpected answer from the tracker: <what is wrong>" |
 
-  The ID named is the one of the request being read, a sub-request included.
+  The ID named is the one of the request being read, a sub-request included. The words of the HTTP engine and of the
+  decoder are told as in R5.
 - **R21.** When a caller asks a request-tracker connector what it supports, it gets its capabilities, among
   "sub-requests" and "description writes"; reading a request needs none. The Redmine connector declares the first, and
   the second when it is given what R40 needs. When a caller asks for the sub-requests of a connector that does not
@@ -425,6 +434,8 @@ configured address.
   each tracker that has one, and "The certificates of the trackers are those of <path> (SSL_CERT_FILE)." when
   that variable gave them. The demo reaches its synthetic trackers directly (PRV-11).
 
+#### What to do about a failure
+
 ### Business rules and data
 
 - **Work item**, the neutral model ([decision 0004](../decisions/0004-domain-glossary.md)): a number, unique in its
@@ -471,8 +482,8 @@ configured address.
 - A request tree deeper than 5 levels: the requests of the fifth level are answered as leaves, their own children
   unread (R18). A sub-request that cannot be read: the whole read of the tree fails with its error, naming that
   sub-request (R20); the caller isolates the request (a later part of the slice).
-- A request tracker that answers 200 with a page that is not JSON (a login page behind a proxy): "unexpected answer
-  from the tracker" (R20).
+- A request tracker that answers 200 with a web page (a sign-in page behind a proxy): "unexpected answer from the
+  tracker: a web page" (R20).
 
 - A tracker that does not answer: one attempt, which gives up after 20 s, or sooner when the engine's own connect
   time-out fires; a time-out is not retried. A refused connection: a read is tried up to 4 times in all, with 3.5 s of
@@ -480,6 +491,9 @@ configured address.
 - A work item with no description, labels, milestone, assignees, dates or weight: empty or absent fields (R1), never an
   error; a missing number, title, state or web address is an error (R5).
 - A 2xx status other than 200 to a read (204 with an empty body): the body does not decode, "unexpected answer" (R5).
+- A web page that comes with an HTTP status of failure, such as the 502 of a proxy: the row of the status (R5).
+- A certificate that WALL-E's engine refuses: it gives one reason for an unknown authority, a date and a name, and R5
+  says "its certificate is not trusted on this machine".
 - A link of type "blocks" sent to a tracker edition without it: the tracker's refusal, as an error of R5; detecting
   that capability is the dependency engine slice's.
 - A change that holds nothing: one request with the body `{}`, as the reference sends.
@@ -523,9 +537,13 @@ configured address.
   (`TrackerContractTest.kt::refusesWhatItsCapabilitiesLack`).
 - R5: `TrackerContractTest.kt::asksNothingWithoutToken`,
   `TrackerContractTest.kt::sendsNoTokenThatARequestCannotCarry`, `GitLabTrackerTest.kt::mapsEveryErrorCase`,
-  `GitLabTrackerTest.kt::errorsNeverContainTheToken`; an application started with such secrets shows and keeps nothing
-  of them (`LaunchTest.kt::keepsNothingOfASecretItCannotSend`).
-- R6: HTTP and network failures carry their description (`GitLabTrackerTest.kt::describesEveryFailure`); the fixture
+  `GitLabTrackerTest.kt::errorsNeverContainTheToken`; each cause by the words of Java or of libcurl, which go to the
+  standard error alone (`GitLabTrackerTest.kt::namesTheCauseOfNoAnswer`); a proxy that is off, one that refuses and one
+  that no machine is, each with its variable, and what the Java of the machine says of a certificate
+  (`NetworkTest.kt::saysWhatLeadsToATrackerOutOfReach`); an application started with such secrets shows and keeps
+  nothing of them (`LaunchTest.kt::keepsNothingOfASecretItCannotSend`).
+- R6: HTTP and network failures carry their description (`GitLabTrackerTest.kt::describesEveryFailure`); the hint, for
+  what the Java of the machine says (`NetworkTest.kt::saysWhatLeadsToATrackerOutOfReach`); the fixture
   `providers/errorDescription.json` replays.
 - R7: a read is retried after failed connections and not after a time-out, a write never
   (`GitLabTrackerTest.kt::retriesOnlyReadsThatCannotConnect`).
@@ -609,7 +627,8 @@ configured address.
 - R40: the live text, what is sent, the fields that do not move, nothing to change, the three refusals of the guard, the
   role, the capability, an unknown request, a backup that fails, a write not tried again
   (`RedmineTrackerTest.kt::writesADescription`).
-- R20: every case of the table, none holding the key, the description of an HTTP status and of a failed connection, a
+- R20: every case of the table, none holding the key nor the words of the engine or of the decoder, which go to the
+  standard error alone, the description of an HTTP status and of a failed connection, a
   read retried after failed connections and not after a time-out or a status
   (`RedmineTrackerTest.kt::mapsEveryErrorOfARead`).
 - R21: `RequestTrackerContractTest.kt::refusesSubRequestsWithoutTheCapability`.
@@ -721,9 +740,10 @@ Each feature of the inventory that this spec does not cover is in the spec named
   `createMilestone`, `updateMilestone`, `createLabel`, `renameLabel`, `deleteLabel`, `family`, `attachment`); the enum
   `Capability`; `WorkItemChange`; `DescriptionWrites` (the managed regions and the backup); `CurrentRole`, a coroutine
   context element; `PlannedWrite`; `ErrorDescription` (R6) with its two cases and their normalisation;
-  `TrackerError` and `TrackerException`, which carries an optional `ErrorDescription`; `DELIVERY_TRACKER_WRITE`, the
-  capabilities of R14. Two functions shared by both connectors: `checkWriteLock(method, path, required,
-  readOnlyPaths)` (R14) and `guardDescription(number, live, new, rules, backup)` (R12, R13).
+  `TrackerError` and `TrackerException`, which carries an optional `ErrorDescription`; what R41 needs of an error is in
+  its class (`Unreachable` has its host, its `NoAnswer` and its `TrackerProxy`); `DELIVERY_TRACKER_WRITE`, the
+  capabilities of R14. Two functions shared by both connectors: `checkWriteLock(method, path, required, readOnlyPaths)`
+  (R14) and `guardDescription(number, live, new, rules, backup)` (R12, R13).
 - **`core`**, `WorkItem.kt`: `WorkItem` with R1's fields, the new ones with defaults so that the skeleton's callers
   build it as before; `Label`, `Milestone`, `Member`, `Link`, `LinkType`, `HistoryEvent`.
 - **`providers`**, `GitLabTracker.kt`: `GitLabTracker(apiUrl, project, token, client, descriptionWrites = null,
@@ -733,8 +753,7 @@ Each feature of the inventory that this spec does not cover is in the spec named
   `ConnectTimeoutException` or
   `SocketTimeoutException`. Every request goes through `send`, which asks the lock (R14), records a write in the plan
   or sends it with the token, and maps the answer to R5 and R6; the paginated reads share `pages`, which enforces the
-  bounds of R2. A body that does not decode gives the first line of the decoder's message as the detail of R5, and an
-  exception of the engine gives its message as the cause and the detail of R6. `ATTACHMENTS`, the upload path, is the connector's declaration for the guard (R12), which the
+  bounds of R2. `ATTACHMENTS`, the upload path, is the connector's declaration for the guard (R12), which the
   conformance replay of `guards/descriptionGuard.json` uses too; `WORK_ITEM_LINK`, an issue's or a work item's path,
   its declaration of a work-item link for the dependency run (`dependencies.md` § Business rules), which the replay of
   `conformance/fixtures/dependencies/` uses too.
@@ -745,8 +764,12 @@ Each feature of the inventory that this spec does not cover is in the spec named
 - **`providers`**, `Http.kt`: what both connectors share of R5 to R7, taken out of `GitLabTracker.kt`:
   `HttpClient.forTracker(retries)`, the derived client (no redirection followed, 20 s per attempt, reads retried), and
   `HttpClient.sendOrUnreachable(host, url, build)`, which builds one request, sends it, and turns a failure before any
-  answer into the "cannot reach" error with its description. A request that cannot be built is the error of R5 on the
-  token, the only header that is not HERMES's own.
+  answer into the "cannot reach" error with its description: the class of the exception or the words of the engine give
+  the cause, and the message of the engine is the detail of R6. A request that cannot be built is the error of R5 on the
+  token, the only header that is not HERMES's own. `HttpClient.decoded(body, read)` turns a web page, and a body that
+  `read` cannot decode, into their errors. Whoever builds a client says with two of its attributes what a connector
+  cannot know: `PROXY`, the proxy that the message names, and `ERROR_OUTPUT`, where the words of the engine and of the
+  decoder go. They are set in the configuration of the client (`install`), which the derived client applies again.
 - **`providers`**, `redmine/RedmineTracker.kt`: `RedmineTracker(apiUrl, apiKey, client, retries = 3, descriptionWrites =
   null)`. Every request goes through `send`, which adds the key and maps the status to R20, and every read through
   `issue(id, children)`, which decodes the `issue` object as JSON elements, since a custom field's value is a text, a
@@ -1074,6 +1097,12 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
   anyway. No request tells the edition in a way that every version of the tracker answers, and a capability that
   nothing reads would describe no code. The synthetic tracker has the two editions (`skeleton.md` R18), so that the
   tests prove the same labels on both.
+
+- **The words of the engine and of the decoder leave the message at its source** (2026-12-27, #350): a page showed
+  "UnresolvedAddressException", the path of a class of Java, or 170 characters of an address after a time-out. They go
+  to the standard error from the one place where a request fails, so every connector, read and write is covered, WALL-E
+  included, and no text that reaches a page holds them. Rejected: a detail in the error, which each of the fifteen
+  places that write a failure would have to add (one forgotten loses it).
 
 - **The owner's answers to the questions of this slice** (owner, 2026-12-18: every recommendation taken). The
   questions were recorded while writing the slice, each keeping the smallest option until answered:

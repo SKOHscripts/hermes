@@ -95,7 +95,7 @@ internal suspend fun shadowCommand(
     val markers = Markers(dependencies.steeringMarkers.start, dependencies.steeringMarkers.end)
     val block = "${markers.start}\n$SHADOW_LINE\n${markers.end}"
     val plan = mutableListOf<PlannedWrite>()
-    val client = outbound.client(settings.apiUrl)
+    val client = outbound.client(settings.apiUrl, err)
     val records = try {
         // A connector of its own, outside the lock of the dry run: with a plan it sends no write (providers R15),
         // and takes no backup, so the store is not opened.

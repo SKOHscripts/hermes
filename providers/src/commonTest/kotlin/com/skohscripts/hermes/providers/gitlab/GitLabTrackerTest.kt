@@ -25,6 +25,7 @@ import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.providers.sayingTo
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -37,6 +38,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import io.ktor.util.network.UnresolvedAddressException
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -58,6 +60,9 @@ class GitLabTrackerTest {
     private val fake = FakeGitLab(TOKEN)
     private val requests = mutableListOf<HttpRequestData>()
 
+    /** What the error output is told. */
+    private val said = mutableListOf<String>()
+
     /** The synthetic tracker in memory, behind Ktor's MockEngine: no socket. */
     private val client = HttpClient(
         MockEngine { request ->
@@ -70,7 +75,7 @@ class GitLabTrackerTest {
             }.build()
             respond(answer.bytes ?: answer.body.encodeToByteArray(), HttpStatusCode.fromValue(answer.status), headers)
         },
-    )
+    ) { sayingTo(said) }
 
     private fun tracker(project: String = PROJECT) = GitLabTracker(API, project, TOKEN, client)
 
@@ -145,8 +150,10 @@ class GitLabTrackerTest {
         assertEquals(listOf("gitlab.example.org"), requests.map { it.url.host })
     }
 
-    /** One failure of the tracker and the start of its message (the whole message when [exact]). */
-    private class Case(val fault: Fault?, val project: String, val message: String, val exact: Boolean = true)
+    /** One failure of the tracker, its message, and a word of what the error output says of it, when it says something. */
+    private class Case(val fault: Fault?, val project: String, val message: String, val word: String? = null)
+
+    private val unreadable = "unexpected answer from the tracker: it cannot be read"
 
     private val cases = listOf(
         Case(Fault.Status(401), PROJECT, "the token was refused (HTTP 401)"),
@@ -154,10 +161,10 @@ class GitLabTrackerTest {
         Case(null, "example-group/unknown", "project example-group/unknown was not found (HTTP 404)"),
         Case(Fault.Redirect("https://gitlab.example.org/moved"), PROJECT, "unexpected redirection to https://gitlab.example.org/moved"),
         Case(Fault.Status(500), PROJECT, "the tracker answered HTTP 500"),
-        Case(Fault.Status(204), PROJECT, "unexpected answer from the tracker: ", exact = false),
-        Case(Fault.Body("<html>"), PROJECT, "unexpected answer from the tracker: ", exact = false),
-        Case(Fault.Body("""{"message": "a list was expected"}"""), PROJECT, "unexpected answer from the tracker: ", exact = false),
-        Case(Fault.Body("""[{"iid": 1, "title": "t", "state": "opened"}]"""), PROJECT, "unexpected answer from the tracker: ", exact = false),
+        Case(Fault.Status(204), PROJECT, unreadable, "JSON"),
+        Case(Fault.Body("\n <html>"), PROJECT, "unexpected answer from the tracker: a web page"),
+        Case(Fault.Body("""{"message": "a list was expected"}"""), PROJECT, unreadable, "JSON"),
+        Case(Fault.Body("""[{"iid": 1, "title": "t", "state": "opened"}]"""), PROJECT, unreadable, "web_url"),
         Case(Fault.Body("""[{"iid": 1, "title": "t", "state": "locked", "web_url": "u"}]"""), PROJECT, "unexpected answer from the tracker: state locked of work item #1"),
         Case(Fault.Status(429), PROJECT, "the tracker's limit of requests is reached: try again later"),
     )
@@ -170,22 +177,43 @@ class GitLabTrackerTest {
 
     private val unreachable = HttpClient(MockEngine { throw IllegalStateException("Connection refused") })
 
-    /** providers R5: each failure gives the message of its row. */
+    /** providers R5: each failure gives the message of its row; the words of the decoder go to the error output alone. */
     @Test
     fun mapsEveryErrorCase() = runTest {
         for (case in cases) {
-            val message = messageOf(case)
-            if (case.exact) assertEquals(case.message, message) else assertTrue(message.startsWith(case.message) && message.length > case.message.length, message)
+            said.clear()
+            assertEquals(case.message, messageOf(case))
+            if (case.word == null) assertEquals(emptyList(), said) else assertTrue(said.single().startsWith("unexpected answer from the tracker: ") && case.word in said.single(), "$said")
         }
-        assertTrue("web_url" in messageOf(cases[8]), messageOf(cases[8]))
-        val error = assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, unreachable).workItems() }
-        assertEquals("cannot reach gitlab.example.org: Connection refused", error.message)
-        val silent = HttpClient(MockEngine { throw HttpRequestTimeoutException(it.url.toString(), 20_000) })
-        val timeout = assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, silent).workItems() }
-        assertTrue(timeout.message!!.startsWith("cannot reach gitlab.example.org: Request timeout has expired"), timeout.message)
         assertEquals(0, fake.writeAttempts)
         val limited = GitLabTracker(API, PROJECT, TOKEN, answering { Triple(429, "", mapOf("Retry-After" to "90")) })
         assertEquals("the tracker's limit of requests is reached: it answers again in 2 min", assertFailsWith<TrackerException> { limited.workItems() }.message)
+    }
+
+    /** providers R5: what the engine says, that of Java or that of WALL-E, gives the cause, and goes to the error output alone. */
+    @Test
+    fun namesTheCauseOfNoAnswer() = runTest {
+        val untrusted = "its certificate is not trusted on this machine"
+        val wrong = "its certificate is out of date or made for another name"
+        val curl = "Connection failed for request. Reason:"
+        for ((failure, cause) in listOf<Pair<Throwable, String>>(
+            IllegalStateException("Connection refused") to "the connection failed",
+            IllegalStateException() to "the connection failed",
+            UnresolvedAddressException() to "no machine has this name",
+            IllegalStateException("$curl CURLE_COULDNT_RESOLVE_HOST. Couldn't resolve host name") to "no machine has this name",
+            IllegalStateException("PKIX path building failed: SunCertPathBuilderException: unable to find valid certification path to requested target") to untrusted,
+            IllegalStateException("$curl CURLE_PEER_FAILED_VERIFICATION. SSL peer certificate or SSH remote key was not OK") to untrusted,
+            IllegalStateException("PKIX path validation failed: java.security.cert.CertPathValidatorException: validity check failed") to wrong,
+            IllegalStateException("No server host: gitlab.example.org in the server certificate. Provided in certificate: other.example.org") to wrong,
+            IllegalStateException("$curl CURLE_SSL_CONNECT_ERROR. SSL connect error") to "the connection failed",
+            HttpRequestTimeoutException("$API/projects", 20_000) to "it did not answer in time",
+        )) {
+            said.clear()
+            val client = HttpClient(MockEngine { throw failure }) { sayingTo(said) }
+            val error = assertFailsWith<TrackerException> { GitLabTracker(API, PROJECT, TOKEN, client, retries = 0).workItems() }
+            assertEquals("cannot reach gitlab.example.org: $cause", error.message, "$failure")
+            assertEquals(listOf("cannot reach gitlab.example.org: ${failure.message ?: failure::class.simpleName}"), said)
+        }
     }
 
     /** providers R5: no error message holds the token. */
@@ -284,8 +312,9 @@ class GitLabTrackerTest {
         val refused = described(HttpClient(MockEngine { throw IllegalStateException("Connection refused") }))
         assertEquals(ErrorDescription.Network("connect", url, "Connection refused"), refused)
         assertFalse((refused as ErrorDescription.Network).tlsHint)
-        val certificate = described(HttpClient(MockEngine { throw IllegalStateException("SSL handshake: certificate unknown") }))
-        assertTrue((certificate as ErrorDescription.Network).tlsHint)
+        for (words in listOf("SSL handshake: certificate unknown", "PKIX path building failed")) {
+            assertTrue((described(HttpClient(MockEngine { throw IllegalStateException(words) })) as ErrorDescription.Network).tlsHint, words)
+        }
         val timeout = described(HttpClient(MockEngine { throw HttpRequestTimeoutException(it.url.toString(), 20_000) }))
         assertEquals("timeout", (timeout as ErrorDescription.Network).error)
     }

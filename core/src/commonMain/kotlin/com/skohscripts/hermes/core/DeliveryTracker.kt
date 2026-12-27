@@ -174,14 +174,30 @@ sealed interface ErrorDescription {
 
     /** A failure before any answer: [error] is "timeout" or "connect", [detail] the engine's message. */
     data class Network(val error: String, override val url: String, val detail: String) : ErrorDescription {
-        /** The certificate was not trusted: the text shown tells the user to give the tracker's CA bundle. */
-        val tlsHint: Boolean get() = detail.uppercase().let { "CERTIFICATE" in it || "SSL" in it }
+        /** The certificate was refused: the text shown tells the user what to do about it (R41). Java writes "PKIX". */
+        val tlsHint: Boolean get() = detail.uppercase().let { text -> listOf("CERTIFICATE", "SSL", "PKIX").any { it in text } }
     }
 }
 
-/** Why a tracker could not be read or refused a write (providers R5, R9, R12, R14, R20, R21). The messages never hold the token. */
+/** Why nothing answered (providers R5), in the [words] of the message. */
+enum class NoAnswer(internal val words: String) {
+    UNKNOWN_NAME("no machine has this name"),
+    UNTRUSTED_CERTIFICATE("its certificate is not trusted on this machine"),
+    WRONG_CERTIFICATE("its certificate is out of date or made for another name"),
+    SILENT("it did not answer in time"),
+    FAILED("the connection failed"),
+}
+
+/** The proxy that leads to a tracker, [address] being `host:port`, and the [variable] that names it (providers R30). */
+data class TrackerProxy(val address: String, val variable: String)
+
+/**
+ * Why a tracker could not be read or refused a write (providers R5, R9, R12, R14, R20, R21). The messages never hold the
+ * token, nor the words of the HTTP engine or of the decoder, which name classes: a page shows them.
+ */
 sealed class TrackerError(val message: String) {
-    class Unreachable(host: String, cause: String) : TrackerError("cannot reach $host: $cause")
+    class Unreachable(val host: String, val why: NoAnswer, val proxy: TrackerProxy? = null) :
+        TrackerError("cannot reach $host${proxy?.let { " through the proxy ${it.address} (${it.variable})" }.orEmpty()}: ${why.words}")
     /** HERMES has no token for the tracker, and asks it nothing (skeleton R8, product R6). */
     class NoToken : TrackerError("the tracker has no token, give it on the page \"Settings\"")
     /** A token was stored since the start and serves at the next one (settings R9): HERMES asks nothing, neither the tracker nor for a token. */
@@ -190,7 +206,7 @@ sealed class TrackerError(val message: String) {
     class TokenNotSendable : TrackerError("the token holds a line break or another character that a request cannot carry, copy it again")
     class TokenRefused : TrackerError("the token was refused (HTTP 401)")
     class AccessDenied(project: String) : TrackerError("access to $project is denied (HTTP 403)")
-    class ProjectNotFound(project: String) : TrackerError("project $project was not found (HTTP 404)")
+    class ProjectNotFound(val project: String) : TrackerError("project $project was not found (HTTP 404)")
     class WorkItemNotFound(number: Long) : TrackerError("work item #$number was not found (HTTP 404)")
     class MilestoneNotFound(id: Long) : TrackerError("milestone $id was not found (HTTP 404)")
     class LabelNotFound(name: String) : TrackerError("label $name was not found (HTTP 404)")
@@ -202,7 +218,9 @@ sealed class TrackerError(val message: String) {
             if (seconds == null) "try again later" else "it answers again in ${maxOf(1, (seconds + 59) / 60)} min",
     )
     class HttpStatus(val status: Int) : TrackerError("the tracker answered HTTP $status")
-    class UnexpectedAnswer(detail: String) : TrackerError("unexpected answer from the tracker: $detail")
+    class UnexpectedAnswer(what: String) : TrackerError("unexpected answer from the tracker: $what")
+    /** A web page came in place of the answer: the sign-in page of a proxy or of a public network, most often. */
+    class WebPage : TrackerError("unexpected answer from the tracker: a web page")
     class TooMany(bound: String) : TrackerError("more than $bound: not supported by this version")
     class NotSupported private constructor(capability: String) : TrackerError("the tracker does not support $capability") {
         constructor(capability: Capability) : this(capability.label)

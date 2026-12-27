@@ -1,5 +1,10 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.ErrorDescription
+import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.test.runTest
@@ -125,6 +130,32 @@ class NetworkTest {
         )
         assertEquals(emptyList(), Outbound.of(emptyMap(), bundle).lines(listOf("https://gitlab.example.org/api/v4")))
         assertEquals(emptyList(), Outbound.DIRECT.lines(listOf("https://gitlab.example.org/api/v4")))
+    }
+
+    /**
+     * providers R5, R6: a tracker out of reach through a proxy names it and its variable, whatever the proxy did, and
+     * what Java says of a certificate that no authority of the machine signed is known; the words of the engine go to
+     * the standard error alone.
+     */
+    @Test
+    fun saysWhatLeadsToATrackerOutOfReach() = runTest {
+        val tracker = "https://gitlab.example.org/api/v4"
+        suspend fun failure(client: HttpClient) = assertFailsWith<TrackerException> { client.use { GitLabTracker(tracker, "example-group/example-project", TEST_TOKEN, it, retries = 0).workItems() } }
+        val closed = ServerSocket(0).use { "127.0.0.1:${it.localPort}" }
+        OneRequestProxy("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").use { refusing ->
+            for ((proxy, why) in listOf(closed to "the connection failed", "127.0.0.1:${refusing.port}" to "the connection failed", "proxy.invalid:3128" to "no machine has this name")) {
+                val err = mutableListOf<String>()
+                val error = failure(Outbound.of(mapOf("https_proxy" to "http://$proxy"), none).client(tracker, err::add))
+                assertEquals("cannot reach gitlab.example.org through the proxy $proxy (https_proxy): $why", error.message)
+                assertEquals("tracker: cannot reach gitlab.example.org: ${(error.description as ErrorDescription.Network).detail}", err.single())
+            }
+        }
+
+        val jvm = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(null as java.security.KeyStore?) }.trustManagers.filterIsInstance<X509TrustManager>().first()
+        val refused = assertFailsWith<CertificateException> { jvm.checkServerTrusted(arrayOf(certificate), "RSA") }
+        val error = failure(HttpClient(MockEngine { throw refused }))
+        assertEquals("cannot reach gitlab.example.org: its certificate is not trusted on this machine", error.message, refused.message)
+        assertTrue((error.description as ErrorDescription.Network).tlsHint, refused.message)
     }
 
     /**
