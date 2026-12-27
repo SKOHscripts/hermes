@@ -100,13 +100,13 @@ which HERMES never needs to work.
   without encryption", which HERMES notes in the data directory and does not ask again. The settings page offers
   "Encrypt this installation" to an installation in clear: its page says that the passphrase is chosen at a start,
   and its button restarts HERMES, with or without window (`desktop.md` R13), which then asks as above. Nothing turns an
-  encrypted installation back to clear.
+  encrypted installation back to clear. Without a keyring, the page says it before the choice (R18).
 - **R10.** When a passphrase is chosen (R9), changed (R11), or typed right at an unlock, HERMES makes sure that the
   system keyring holds it (service "HERMES", account "passphrase/<data directory>"), and writes it there when it
   is missing or differs. A forgotten passphrase is read there with the application of the system that shows the
   keyring, which the unlock page says: "Forgotten? The system keyring of this session keeps it, under HERMES,
-  passphrase/<data directory>." HERMES shows the passphrase on no page and reads it from the keyring for no other
-  purpose than this comparison. When the keyring cannot be written, HERMES works all the same and says on the page
+  passphrase/<data directory>." (only when the keyring holds it, R19). HERMES shows the passphrase on no page and
+  reads it from the keyring for no other purpose than this comparison and to know whether a copy is there (R19). When the keyring cannot be written, HERMES works all the same and says on the page
   shown after the unlock: "The system keyring is not available (<its answer>): the passphrase is kept nowhere,
   and a forgotten one cannot be recovered." When neither the person nor the keyring has the passphrase, nothing
   recovers the data: "To start over, stop HERMES and move the directory <data directory> away: the cache is read
@@ -119,6 +119,17 @@ which HERMES never needs to work.
 - **R17.** On an encrypted installation, `hermes --check-keyring` (`settings.md` R6) adds the line "passphrase of
   <data directory>: present in the keyring", or "not in the keyring" with what the keyring answered, without
   the passphrase nor its length.
+
+#### Without a keyring
+
+- **R18.** When the system keyring cannot be written, the page "Protect this installation" says so before the
+  choice, in place of the promise of a copy: "The system keyring is not available (<its answer>): no copy of the
+  passphrase would be kept, and without the passphrase nothing recovers the data." To know it, HERMES writes a
+  probe under the account "probe/<data directory>" and deletes it; it never writes, for this, the account of the
+  passphrase.
+- **R19.** The unlock page says the sentence of R10, "Forgotten? The system keyring of this session keeps it…",
+  only when the keyring holds a passphrase for this data directory. Otherwise (no entry, or a keyring that does
+  not answer) it says "Forgotten? HERMES finds no copy of it in the system keyring of this session."
 
 #### Copies, and the file on request
 
@@ -348,6 +359,12 @@ which HERMES never needs to work.
   anything while locked (`LockTest.kt::keepsACopyInTheKeyring`, `LockTest.kt::worksWithoutAKeyring`,
   `LockTest.kt::deletesNothingWhileLocked`); a keyring that answers a copy it does not hold with an error is
   written all the same (`LockTest.kt::writesTheCopyAKeyringDoesNotHold`).
+- R18: without a keyring the page of the choice says that no copy would be kept, also when it comes back on a
+  refused passphrase; with one, its sentence is unchanged and the probe leaves nothing
+  (`LockTest.kt::saysBeforeTheChoiceThatNoCopyCanBeKept`).
+- R19: the unlock page names the keyring when it holds the passphrase of this folder, and says that HERMES finds no
+  copy when the entry is missing or the keyring does not answer
+  (`LockTest.kt::namesTheKeyringOnlyWhenItHoldsThePassphrase`).
 - R11: the passphrase changes without rewriting the stores, the older copies still open, and the keyring holds
   the new one (`KeyFileTest.kt::changesThePassphraseAlone`, `LockTest.kt::changingThePassphraseUpdatesTheKeyring`).
 - R17: the line of the diagnostic in its two states, without the passphrase nor its length
@@ -548,6 +565,7 @@ the installation was encrypted.
 | R8 | `Encrypting.kt` (`Encrypting`, `Durable`), `Protection.kt` (`ProtectionFile.write`), `Lock.kt` (`Door.protect`) | `MigrationTest.kt`, `LockTest.kt` |
 | R9 | `Protection.kt`, `Passphrase.kt`, `Lock.kt` (`doorState`, `Door.protect`, `Door.stayInClear`, `Door.askAgain`), `SettingsPage.kt` | `KeyFileTest.kt`, `PassphraseTest.kt`, `LockTest.kt`, `ImportCommandTest.kt` |
 | R10 | `Lock.kt` (`Door.keepCopy`, `passphraseAccount`), `Token.kt` (`Keyring`), `HomePage.kt` | `LockTest.kt` |
+| R18, R19 | `Lock.kt` (`Door.keyringRefusal`, `Door.holdsCopy`, `lockPages`), `messages.properties`, `messages_fr.properties` | `LockTest.kt` |
 | R11 | `Protection.kt`, `Lock.kt` (`Door.change`), `SettingsPage.kt` | `KeyFileTest.kt`, `LockTest.kt` |
 | R12 | `Rows.kt`, `Sealed.kt`, `LearningCopies.kt`, `LearningStore.kt` | `EncryptedCopiesTest.kt`, `EncryptionBudgetTest.kt` |
 | R13 (the file and its passphrase) | `Sealed.kt`, `Rows.kt`, `LearningStore.kt` | `EncryptedCopiesTest.kt` |
@@ -656,6 +674,9 @@ the installation was encrypted.
     "wrong passphrase", since no passphrase was asked.
   - *The file given is sealed while it waits*, though it is already encrypted: one rule, "nothing a tracker gave
     is written in clear", holds for every file of the directory without reading what the file is.
+- **The keyring is asked by writing to it** (2026-12-27, #351): a reading answers the same for no keyring and for no
+  secret, so R18 writes a probe under its own account, never that of the passphrase. A locked keyring may ask to be
+  unlocked when the page is shown. Set aside: relying on a reading, and probing the account of the passphrase.
 - **Encrypting from the settings restarts HERMES**: the passphrase is chosen at a start, before a store is open,
   because R8 replaces the files of the stores, which a running HERMES holds open. The button forgets the "in
   clear" mark, once the restart is accepted, and the start that follows asks (R9). Before 2026-12-27 (#348) it stopped

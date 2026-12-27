@@ -133,6 +133,11 @@ changes without opening a specification.
   "The key of the request tracker is stored, and HERMES uses it once it restarts.", and a refresh "the token is stored,
   restart HERMES to use it" (`providers.md` R5).
 
+- **R12.** When the keyring refuses a secret typed, the notice of R5 goes on with "To do without the keyring, quit
+  HERMES and start it with the variable <name> set.", which names the variable of each secret refused: that of the
+  delivery tracker (`skeleton.md` R8), that of the request tracker (`links.md` R7), or both. A box "Clear" that is
+  refused names none.
+
 #### The diagnostic
 
 - **R6.** `hermes --check-keyring [--profile PATH]` starts nothing. It prints the profile file, whether the
@@ -163,7 +168,7 @@ changes without opening a specification.
   sent; the secrets typed are stored all the same (R3).
 - **No keyring** (no Secret Service): the page says what the keyring answered next to each secret, and storing fails
   with the same answer, while the profile is saved all the same (R5); the environment variables stay the way to run
-  without a keyring.
+  without a keyring. A secret that the keyring refuses names its variable (R12).
 - **A secret changed while HERMES reads a tracker**: the requests that are left take the new one. Without any, the read
   stops and says so (`providers.md` R5, R20).
 - **A secret stored from a terminal while HERMES runs** (`skeleton.md` R9): it serves at the next start, the only moment
@@ -227,6 +232,8 @@ changes without opening a specification.
   each request is `providers.md` R3 and R19.
 - R3, R5: the secrets of a profile saved under another name, one typed afterwards, and an account that holds another
   (`SettingsPageTest.kt::keepsTheSecretsOfARenamedProfile`).
+- R12: the variable named for the delivery token, for the request key and for both; none for a refused "Clear"
+  (`SettingsPageTest.kt::namesTheVariableWhenTheKeyringRefuses`).
 - R6: the lines of the diagnostic for each state, without any secret (`LaunchTest.kt::checksTheKeyring`).
 
 ### Out of scope
@@ -279,6 +286,7 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 | Requirement | Code | Tests |
 |---|---|---|
 | R1 to R5 | `SettingsPage.kt`, `Token.kt` | `SettingsPageTest.kt`, `RolesPagesTest.kt` |
+| R12 | `SettingsPage.kt` (`Keyring.save`), `messages.properties`, `messages_fr.properties` | `SettingsPageTest.kt` |
 | R9 | `Token.kt::LiveSecret`, `SettingsPage.kt`, `Main.kt`, `HomePage.kt`, `LinksPage.kt`, `SyncPage.kt` | `SettingsPageTest.kt`, `LaunchTest.kt`, `HomePageTest.kt`, `LinksPageTest.kt` |
 | R8 | `Profile.kt` (`ForecastSettings`, `BacklogSettings`, `WorkQueueSettings`), `ReleasePages.kt`, `BacklogPage.kt`, `ToDoPage.kt` | `ProfileTest.kt`, `BacklogPageTest.kt`, `MilestonesPageTest.kt`, `ToDoPageTest.kt` |
 | R10 | `SettingsPage.kt` (`settingLink`), `ToDoView.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `LinksPage.kt`, `Features.kt` | `ToDoPageTest.kt`, `CategorisationPageTest.kt`, `ThemesPageTest.kt`, `LinksPageTest.kt`, `FeaturesTest.kt` |
