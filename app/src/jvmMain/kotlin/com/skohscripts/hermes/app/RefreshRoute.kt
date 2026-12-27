@@ -42,8 +42,8 @@ private val REFRESH_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-
 /** The pages a refresh returns to (work-queues R25): never an address a form could name. */
 private val REFRESH_PAGES = setOf("/to-do", "/work-items", "/milestones")
 
-/** What an action left for the next page (application-theme R27): its sentence, and whether the action [failed], wholly or for some of what was asked. */
-internal class Said(val text: String, val failed: Boolean)
+/** What an action left for the next page (application-theme R27): its sentence, whether the action [failed], wholly or for some of what was asked, and what to do about it (providers R46). */
+internal class Said(val text: String, val failed: Boolean, val advice: List<Advice> = emptyList())
 
 /** What the last action said, kept in memory until a page shows it, once (work-queues R25). */
 internal class Notice {

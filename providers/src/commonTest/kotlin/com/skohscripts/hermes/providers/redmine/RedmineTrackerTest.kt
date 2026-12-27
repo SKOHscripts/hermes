@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.Request
 import com.skohscripts.hermes.core.RequestCapability
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.providers.sayingTo
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -170,7 +171,7 @@ class RedmineTrackerTest {
         // A write is never sent twice: common code cannot tell whether the first one arrived (R7).
         var puts = 0
         val broken = HttpClient(MockEngine { request -> if (request.method == HttpMethod.Put) { puts++; error("Connection reset") } else respond("""{"issue": {"id": 1}}""") })
-        assertEquals("cannot reach requests.example.org: Connection reset", failure { RedmineTracker(API, KEY, broken, descriptionWrites = writes).updateDescription(1) { "New" } }.message)
+        assertEquals("cannot reach requests.example.org: the connection failed", failure { RedmineTracker(API, KEY, broken, descriptionWrites = writes).updateDescription(1) { "New" } }.message)
         assertEquals(1, puts)
     }
 
@@ -191,7 +192,13 @@ class RedmineTrackerTest {
         assertEquals("the tracker answered HTTP 500", status.message.also { messages += it!! })
         assertEquals(ErrorDescription.Http(500, "$API/issues/1.json", """{"errors":["500"]}"""), status.description)
         fake.fault = Fault.Body("<html>Sign in</html>")
-        assertTrue(message().startsWith("unexpected answer from the tracker: "))
+        assertEquals("unexpected answer from the tracker: a web page", message())
+        // The words of the decoder and those of the engine go to the error output alone.
+        val said = mutableListOf<String>()
+        val unreadable = HttpClient(MockEngine { respond("{") }) { sayingTo(said) }
+        assertEquals("unexpected answer from the tracker: it cannot be read", message { RedmineTracker(API, KEY, unreadable).request(1) })
+        assertTrue(said.single().startsWith("unexpected answer from the tracker: ") && "JSON" in said.single(), "$said")
+        said.clear()
         fake.fault = Fault.Body("[]")
         assertEquals("unexpected answer from the tracker: no issue in the answer for request #1", message())
         fake.fault = Fault.Body("""{"issue": {"id": "one"}}""")
@@ -209,19 +216,20 @@ class RedmineTrackerTest {
                 if (calls <= times) throw failure(it)
                 respond("""{"issue": {"id": 1}}""", HttpStatusCode.OK)
             },
-        )
+        ) { sayingTo(said) }
         assertEquals(Request(1), RedmineTracker(API, KEY, failing(2), retries = 2).request(1))
         assertEquals(3, calls)
         calls = 0
         val refused = failure { RedmineTracker(API, KEY, failing(9), retries = 1).request(1) }
         assertEquals(2, calls)
-        assertEquals("cannot reach requests.example.org: Connection refused", refused.message.also { messages += it!! })
+        assertEquals("cannot reach requests.example.org: the connection failed", refused.message.also { messages += it!! })
+        assertEquals(listOf("cannot reach requests.example.org: Connection refused"), said)
         assertEquals(ErrorDescription.Network("connect", "$API/issues/1.json", "Connection refused"), refused.description)
         calls = 0
         val silent = failure { RedmineTracker(API, KEY, failing(9) { HttpRequestTimeoutException(it.url.toString(), 20_000) }).request(1) }
         assertEquals(1, calls)
         assertEquals("timeout", (silent.description as ErrorDescription.Network).error)
-        assertTrue(silent.message!!.startsWith("cannot reach requests.example.org: ").also { messages += silent.message!! })
+        assertEquals("cannot reach requests.example.org: it did not answer in time", silent.message.also { messages += it!! })
         // A key that the header cannot carry: nothing is asked, and there is nothing to describe.
         calls = 0
         val unsendable = failure { RedmineTracker(API, "left\rright", failing(0)).request(1) }
@@ -233,8 +241,8 @@ class RedmineTrackerTest {
         assertEquals(1, requests.size)
         assertFailsWith<IllegalArgumentException> { RedmineTracker(API, KEY, client, retries = -1) }
 
-        assertEquals(10, messages.size)
-        assertFalse(messages.any { KEY in it })
+        assertEquals(11, messages.size)
+        assertFalse((messages + said).any { KEY in it })
         assertEquals(0, fake.writeAttempts)
     }
 }

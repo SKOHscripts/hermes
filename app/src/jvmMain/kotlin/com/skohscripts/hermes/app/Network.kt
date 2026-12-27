@@ -1,5 +1,8 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.TrackerProxy
+import com.skohscripts.hermes.providers.ERROR_OUTPUT
+import com.skohscripts.hermes.providers.PROXY
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.ProxyBuilder
 import io.ktor.client.engine.http
@@ -54,12 +57,17 @@ internal fun proxyFor(address: String, env: Map<String, String>): Proxy? {
 internal class Outbound private constructor(private val env: Map<String, String>, val bundle: Path?, private val trust: X509TrustManager?) : AutoCloseable {
     private val clients = ConcurrentLinkedQueue<HttpClient>()
 
-    fun client(address: String): HttpClient {
+    /** The client of the tracker at [address], whose connector names the proxy, and gives [err] the words that no message holds (providers R5). */
+    fun client(address: String, err: (String) -> Unit = {}): HttpClient {
         val proxy = proxyFor(address, env)
         return HttpClient(ClientCIO) {
             engine {
                 proxy?.let { this.proxy = ProxyBuilder.http(it.address) }
                 trust?.let { https { trustManager = it } }
+            }
+            install("failures") {
+                proxy?.let { attributes.put(PROXY, TrackerProxy("${it.address.host}:${it.address.port}", it.variable)) }
+                attributes.put(ERROR_OUTPUT) { err("tracker: $it") }
             }
         }.also(clients::add)
     }

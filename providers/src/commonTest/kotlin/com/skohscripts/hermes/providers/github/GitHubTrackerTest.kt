@@ -32,6 +32,7 @@ import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.RequestTrackerSettings
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.runSettings
+import com.skohscripts.hermes.providers.sayingTo
 import com.skohscripts.hermes.providers.workItemLink
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -78,8 +79,11 @@ class GitHubTrackerTest {
     /** A connector whose every request gets [body], with [status] and [headers]. */
     private fun answering(body: String, status: Int = 200, vararg headers: Pair<String, String>) = GitHubTracker(
         API, PROJECT, TOKEN,
-        HttpClient(MockEngine { respond(body, HttpStatusCode.fromValue(status), headersOf(*headers.map { (name, value) -> name to listOf(value) }.toTypedArray())) }),
+        HttpClient(MockEngine { respond(body, HttpStatusCode.fromValue(status), headersOf(*headers.map { (name, value) -> name to listOf(value) }.toTypedArray())) }) { sayingTo(said) },
     )
+
+    /** What the error output is told. */
+    private val said = mutableListOf<String>()
 
     private fun item(number: Long, title: String = "Item $number", state: WorkItemState = WorkItemState.OPEN, description: String = "") =
         WorkItem(number, title, state, "https://github.com/example/app/issues/$number", description, projectId = 7)
@@ -206,10 +210,11 @@ class GitHubTrackerTest {
             "unexpected answer from the tracker: the query endpoint answered: Something went wrong",
             failure { answering("""{"data":null,"errors":[{"message":"Something went wrong"}]}""").workItems() }.message,
         )
-        for ((body, detail) in listOf("<html>" to "not an object", "{}" to "no repository")) {
-            assertEquals("unexpected answer from the tracker: $detail", failure { answering(body).workItems() }.message)
+        for ((body, what) in listOf("<html>" to "a web page", "[]" to "not an object", "{}" to "no repository", "{" to "it cannot be read")) {
+            assertEquals("unexpected answer from the tracker: $what", failure { answering(body).workItems() }.message)
         }
-        assertTrue(failure { answering("{").workItems() }.message!!.startsWith("unexpected answer from the tracker: "))
+        // The words of the decoder, for the last one, go to the error output alone.
+        assertTrue(said.single().startsWith("unexpected answer from the tracker: ") && "JSON" in said.single(), "$said")
         assertEquals(
             "unexpected answer from the tracker: no number",
             failure { answering("""{"data":{"repository":{"issues":{"nodes":[{"title":"x","state":"OPEN"}]}}}}""").workItems() }.message,
@@ -363,7 +368,7 @@ class GitHubTrackerTest {
 
         val tried = mutableListOf<String>()
         val shaky = HttpClient(MockEngine { tried += it.method.value; throw IOException("connection refused") })
-        assertEquals("cannot reach api.github.com: connection refused", failure { GitHubTracker(API, PROJECT, TOKEN, shaky).createLabel("a", "#000000") }.message)
+        assertEquals("cannot reach api.github.com: the connection failed", failure { GitHubTracker(API, PROJECT, TOKEN, shaky).createLabel("a", "#000000") }.message)
         assertEquals(listOf("POST"), tried)
         fake.fault = Fault.Redirect("https://api.github.com/repositories/7/labels")
         requests.clear()

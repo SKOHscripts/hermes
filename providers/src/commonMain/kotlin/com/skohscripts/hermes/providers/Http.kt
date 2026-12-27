@@ -1,8 +1,10 @@
 package com.skohscripts.hermes.providers
 
 import com.skohscripts.hermes.core.ErrorDescription
+import com.skohscripts.hermes.core.NoAnswer
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.TrackerProxy
 import io.ktor.client.HttpClient
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
@@ -14,11 +16,22 @@ import io.ktor.client.request.request
 import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpMethod
+import io.ktor.util.AttributeKey
+import io.ktor.util.network.UnresolvedAddressException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 private const val TIMEOUT_MILLIS = 20_000L
+
+/** The proxy of a client, set by whoever builds it, so that a tracker out of reach names it (providers R5, R30). */
+val PROXY = AttributeKey<TrackerProxy>("proxy")
+
+/** Where a client says the words of its engine and of the decoder, which no message holds (providers R5); set by whoever builds it. */
+val ERROR_OUTPUT = AttributeKey<(String) -> Unit>("error output")
+
+/** What Java, then libcurl, say of a certificate that no authority of the machine signed; libcurl says so of every one it refuses. */
+private val UNTRUSTED = listOf("certification path", "CURLE_PEER_FAILED_VERIFICATION", "CURLE_SSL_CACERT")
 
 /**
  * The client a connector derives from its caller's (providers R3, R7, R19): it never follows a redirection, gives up on
@@ -58,8 +71,29 @@ internal suspend fun HttpClient.sendOrUnreachable(host: String, url: String, bui
     } catch (e: Exception) {
         if (e is CancellationException) currentCoroutineContext().ensureActive() // a timeout is a failure, a cancellation is not
         val detail = e.message ?: e::class.simpleName ?: "unknown error"
-        val kind = if (isTimeout(e)) "timeout" else "connect"
-        throw TrackerException(TrackerError.Unreachable(host, detail), ErrorDescription.Network(kind, url, detail))
+        val described = ErrorDescription.Network(if (isTimeout(e)) "timeout" else "connect", url, detail)
+        val why = when {
+            isTimeout(e) -> NoAnswer.SILENT
+            e is UnresolvedAddressException || "CURLE_COULDNT_RESOLVE" in detail -> NoAnswer.UNKNOWN_NAME
+            UNTRUSTED.any { it in detail } -> NoAnswer.UNTRUSTED_CERTIFICATE
+            // What is left of libcurl speaks of SSL without a certificate: a connection that failed.
+            described.tlsHint && "CURLE_" !in detail -> NoAnswer.WRONG_CERTIFICATE
+            else -> NoAnswer.FAILED
+        }
+        attributes.getOrNull(ERROR_OUTPUT)?.invoke("cannot reach $host: $detail")
+        throw TrackerException(TrackerError.Unreachable(host, why, attributes.getOrNull(PROXY)), described)
+    }
+}
+
+/** What [read] makes of the [body] of an answer (providers R5); a web page, or a body that does not decode, is an unexpected answer. */
+internal inline fun <T> HttpClient.decoded(body: String, read: (String) -> T): T {
+    // Before the decoder: some take a page for a plain text.
+    if (body.trimStart().startsWith('<')) throw TrackerException(TrackerError.WebPage())
+    return try {
+        read(body)
+    } catch (e: IllegalArgumentException) { // SerializationException included
+        attributes.getOrNull(ERROR_OUTPUT)?.invoke("unexpected answer from the tracker: ${e.message.orEmpty().lineSequence().first()}")
+        throw TrackerException(TrackerError.UnexpectedAnswer("it cannot be read"))
     }
 }
 

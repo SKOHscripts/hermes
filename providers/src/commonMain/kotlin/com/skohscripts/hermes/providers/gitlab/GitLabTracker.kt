@@ -27,6 +27,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.guardDescription
 import com.skohscripts.hermes.core.guards.DescriptionRules
+import com.skohscripts.hermes.providers.decoded
 import com.skohscripts.hermes.providers.forTracker
 import com.skohscripts.hermes.providers.get
 import com.skohscripts.hermes.providers.list
@@ -358,11 +359,7 @@ class GitLabTracker(
         throw TrackerException(reason, ErrorDescription.Http.of(status, url, response.bodyAsText()))
     }
 
-    private fun <T> decode(deserializer: DeserializationStrategy<T>, body: String): T = try {
-        json.decodeFromString(deserializer, body)
-    } catch (e: IllegalArgumentException) { // SerializationException included
-        throw unexpected(e.message.orEmpty().lineSequence().first())
-    }
+    private fun <T> decode(deserializer: DeserializationStrategy<T>, body: String): T = client.decoded(body) { json.decodeFromString(deserializer, it) }
 
     private fun GitLabMilestone.toMilestone() = Milestone(id, title, state != "closed", startDate, dueDate, description.orEmpty(), webUrl)
 

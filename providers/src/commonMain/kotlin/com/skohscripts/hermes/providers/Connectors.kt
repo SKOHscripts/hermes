@@ -9,6 +9,8 @@ import com.skohscripts.hermes.providers.github.GitHubTracker
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.providers.redmine.RedmineTracker
 import io.ktor.client.HttpClient
+import io.ktor.http.Url
+import io.ktor.http.protocolWithAuthority
 
 /**
  * The connector of the provider that [settings] names (providers § Design), for its project or for another [project] of
@@ -25,6 +27,28 @@ fun deliveryTracker(
     GITHUB -> GitHubTracker(settings.apiUrl, project, token, client, descriptionWrites)
     else -> GitLabTracker(settings.apiUrl, project, token, client, descriptionWrites)
 }
+
+/** Where the path of a page of GitLab begins, after that of the GitLab itself (providers R47); `api` ends an address of the API written in part. */
+private val GITLAB_PAGES = setOf("-", "api", "dashboard", "explore", "groups", "projects", "users")
+
+/**
+ * The address of the API to write in place of that of this tracker, when it is that of web pages (providers R47), known
+ * from its text alone; `null` when it may be that of an API.
+ */
+val DeliveryTrackerSettings.addressToWrite: String?
+    get() {
+        val url = Url(apiUrl)
+        val host = url.host.lowercase().removePrefix("www.")
+        if (provider == GITHUB) return "https://api.github.com".takeIf { host == "github.com" }
+        if ("/api/" in apiUrl || host == "github.com" || host == "api.github.com") return null
+        val group = project.substringBefore('/').takeIf { '/' in project }
+        val path = url.encodedPath.split('/').filter { it.isNotEmpty() }.takeWhile { it !in GITLAB_PAGES && !it.equals(group, ignoreCase = true) }
+        // One segment is the path of a GitLab; two are those of a project whose group the profile lacks.
+        return url.protocolWithAuthority + path.singleOrNull()?.let { "/$it" }.orEmpty() + "/api/v4"
+    }
+
+/** The scope that a token needs to read a project, `null` for a provider that has several kinds of tokens (providers R46). */
+val DeliveryTrackerSettings.tokenScope: String? get() = if (provider == GITHUB) null else "api"
 
 /** The link to a work item in a text of this project, its number in the first group (dependencies § Business rules). */
 val DeliveryTrackerSettings.workItemLink: Regex get() = workItemLink(listOf(project))

@@ -184,6 +184,9 @@ class SettingsPageTest {
                     useLanguage(language)
                     val html = client.get("/settings").bodyAsText()
                     assertParts(html, "<small id=\"help:dependencies.workItemAddress\">$address</small>")
+                    // The address of the API, an example for each provider.
+                    val help = html.substringAfter("<small id=\"help:deliveryTracker.apiUrl\">").substringBefore("</small>")
+                    assertTrue("https://gitlab.example.org/api/v4" in help && "https://api.github.com" in help, help)
                     for (rule in PROFILE_RULES) {
                         assertEquals(1, Regex(Regex.escape("<small id=\"help:${rule.key}\">")).findAll(html).count(), rule.key)
                         // An object that a profile must hold has neither field nor box.
@@ -195,6 +198,22 @@ class SettingsPageTest {
                     useLanguage("en")
                 }
             }
+        }
+    }
+
+    /** settings R3: an address that is that of web pages is saved all the same, and the notice says what to write in its place, with a link to its field. */
+    @Test
+    fun saysWhatToWriteForTheAddressOfWebPages() = pages { client ->
+        for ((address, said) in listOf(
+            "https://gitlab.example.org/example-group/example-project" to "https://gitlab.example.org/api/v4",
+            "https://gitlab.example.org/api/v4" to null,
+        )) {
+            client.form("/settings/profile", edited(stored(), "v:deliveryTracker.apiUrl" to address))
+            assertEquals(address, parseProfile(Files.readString(file)).deliveryTracker.apiUrl)
+            // The second is the address that runs.
+            val notice = said?.let { "Settings saved: restart HERMES to apply them.<br>The address of the tracker is that of its web pages, not of its API. Write $it in its place. <a href=\"/settings#v:deliveryTracker.apiUrl\">Settings</a>" }
+                ?: "Settings saved, and in use."
+            assertParts(client.get("/settings").bodyAsText(), "<p role=\"status\">$notice</p>")
         }
     }
 

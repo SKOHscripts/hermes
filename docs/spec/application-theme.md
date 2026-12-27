@@ -365,7 +365,8 @@ no value of its own and nothing fetched from elsewhere.
 - **R27.** When a page shows the notice of the last action (`work-queues.md` R25), the notice says whether the
   action failed. The notice of an action that did what was asked is a status, as it was. The notice of an action
   that failed, wholly or for some of what was asked, is an alert for assistive technologies and starts with the
-  chip "failed", in red (R8). The action says which it is when it leaves the notice: a refresh or a reading of the
+  chip "failed", in red (R8). What to do about a reading that failed follows in the notice, on a line of its own
+  (`providers.md` R46). The action says which it is when it leaves the notice: a refresh or a reading of the
   history that failed (`work-queues.md` R25, `storage.md` R26); a change of a work item, of several, of a milestone
   or of a theme that the tracker refused, for one of several included (`backlog.md` R10, R12, R16, R17,
   `themes.md` R12 to R14); a link that was refused (`links.md` R4); a synchronisation, a dependency run or a held
@@ -629,9 +630,9 @@ no value of its own and nothing fetched from elsewhere.
   (`tools/test_application_theme.py::ApplicationThemeTest.test_skip_link_shows_with_the_focus`).
 - R27: the notice of an action done as a status, of one that failed and of a change of several of which one
   failed as an alert with its chip, a notice shown once and nothing without one
-  (`ThemeTest.kt::saysWhenANoticeFailed`); each action that fails is read as an alert by the test of its own
-  requirement, in its spec; the edit of a work item whose link write failed while the rest was written
-  (`BacklogEditTest.kt::saysALinkThatCouldNotBeWritten`).
+  (`ThemeTest.kt::saysWhenANoticeFailed`); what to do after it, by the tests of `providers.md` R46; each action that
+  fails is read as an alert by the test of its own requirement, in its spec; the edit of a work item whose link write
+  failed while the rest was written (`BacklogEditTest.kt::saysALinkThatCouldNotBeWritten`).
 - R28: on the demo, at 1280 by 800 and 960 by 1000, the first row of the list of "Work items", above its bar, the
   explanation of the list of "To do", and the main button of "Synchronise", of "Links", by the line of its panel, and
   of the edit page of a work item inside the window, and the bar of "Work items" and of the edit page still inside it

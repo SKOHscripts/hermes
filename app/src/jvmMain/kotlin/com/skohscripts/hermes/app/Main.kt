@@ -487,9 +487,9 @@ private suspend fun serve(
         // The trackers of a demo are synthetic: its dry run waits to be turned on (dry-run R2).
         val dryRuns = product.trackers.map { DryRun(stores.store, it.deliveryTracker, forceDryRun, byDefault = demo == null) }
         val dryRun = dryRuns.first()
-        val trackers = reach(product, tokens, dryRuns, stores, outbound::client)
+        val trackers = reach(product, tokens, dryRuns, stores) { outbound.client(it, err) }
         val requests = profile.requestTracker?.let { tracker ->
-            dryRun.lock(RedmineTracker(tracker.apiUrl, requestKey::give, outbound.client(tracker.apiUrl), descriptionWrites = sectionWrites(profile, stores.store)))
+            dryRun.lock(RedmineTracker(tracker.apiUrl, requestKey::give, outbound.client(tracker.apiUrl, err), descriptionWrites = sectionWrites(profile, stores.store)))
         }
         return Ready(stores, trackers, LinkSync(profile, stores.store, dryRun, requests, err, trackers.first().tracker, Journal(stores.store, profile), key = requestKey))
     }

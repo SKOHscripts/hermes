@@ -130,6 +130,9 @@ internal class Refreshed(val of: Reached, val counts: RefreshCounts? = null, val
         if (error is TrackerError.NoToken) return what
         return "$what " + (store.refreshTime(of.profile.deliveryTracker)?.let { message("product.dataFrom", it) } ?: message("product.neverRead"))
     }
+
+    /** What to do about it (providers R46), `null` too when nothing repairs it. */
+    val advice: Advice? get() = error?.let(of::whatToDo)
 }
 
 /**
@@ -166,7 +169,7 @@ internal fun List<Refreshed>.done(): String? = mapNotNull { it.counts }.takeIf {
 internal suspend fun List<Refreshed>.said(store: LocalStore, err: (String) -> Unit): Said {
     val unread = withContext(Dispatchers.IO) { mapNotNull { it.unread(store) } }
     unread.forEach { err("refresh: $it") }
-    return Said((listOfNotNull(done()) + unread).joinToString(" "), failed = unread.isNotEmpty())
+    return Said((listOfNotNull(done()) + unread).joinToString(" "), failed = unread.isNotEmpty(), advice = mapNotNull { it.advice })
 }
 
 /**
@@ -179,6 +182,7 @@ internal suspend fun readHistories(trackers: List<Reached>, store: LocalStore, e
     val alone = trackers.size == 1
     val read = mutableListOf<BackfillCounts>()
     val unread = mutableListOf<String>()
+    val advice = mutableListOf<Advice>()
     // Beside others, a tracker without a history is not asked for one: each of its work items would count as skipped.
     for (one in trackers) if (alone || Capability.HISTORY in one.tracker.capabilities) {
         try {
@@ -186,6 +190,7 @@ internal suspend fun readHistories(trackers: List<Reached>, store: LocalStore, e
             if (counts.cut == null) read += counts else unread += one.said(message("backfill.cut", counts.cut.read, counts.cut.items, localTime(Instant.parse(counts.cut.from))))
         } catch (e: TrackerException) {
             unread += if (alone) message("backfill.failed", e.reason.message) else one.unread(e.reason)
+            one.whatToDo(e.reason)?.let { advice += it }
         }
     }
     unread.forEach { err("history: $it") }
@@ -194,5 +199,5 @@ internal suspend fun readHistories(trackers: List<Reached>, store: LocalStore, e
         unread.isEmpty() -> message("backfill.empty")
         else -> null
     }
-    return Said((listOfNotNull(done) + unread).joinToString(" "), failed = unread.isNotEmpty())
+    return Said((listOfNotNull(done) + unread).joinToString(" "), failed = unread.isNotEmpty(), advice)
 }

@@ -105,16 +105,18 @@ class HomePageTest {
             val here = installation(noToken = state.noToken)
             application {
                 val notice = Notice().apply { state.failed?.let { set("Said by the last action.", it) } }
+                // Once, as HERMES says it (storage R29).
+                val failure = Notice().apply { if (state.unread) set(Said("The reading failed.", failed = true, listOf(Advice("Give the token.", "/settings#secrets", Permission.OWN_SETTINGS)))) }
                 install(RoleGate) {
                     roles = this@HomePageTest.roles
-                    unread = { Said("The reading failed.", failed = true).takeIf { state.unread } }
+                    unread = failure::take
                 }
                 homePage({ here }, notice, MenuOffer(entry, store).takeIf { state.menu }, Tour(store, { here }))
             }
             val html = client.get("/").bodyAsText()
             val cards = Regex("<section class=\"card[^>]*>(.*?)</section>", RegexOption.DOT_MATCHES_ALL).findAll(html.substringBefore("tile-group")).map { visible(it.groupValues[1]) }.toList()
             assertEquals(state.shown, cards.map { card -> listOf(menu, offer, waits).single { it in card } }, "${state.name}\n$cards")
-            assertEquals(state.unread, "The reading failed." in html, state.name)
+            assertEquals(state.unread, "The reading failed.<br>Give the token. <a href=\"/settings#secrets\">Settings</a></p>" in html, state.name)
         }
     }
 

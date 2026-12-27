@@ -26,6 +26,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.guardDescription
 import com.skohscripts.hermes.core.guards.DescriptionRules
+import com.skohscripts.hermes.providers.decoded
 import com.skohscripts.hermes.providers.forTracker
 import com.skohscripts.hermes.providers.get
 import com.skohscripts.hermes.providers.list
@@ -42,7 +43,6 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.Url
 import io.ktor.http.content.TextContent
 import io.ktor.http.encodeURLParameter
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -244,7 +244,7 @@ class GitHubTracker(
             (e.reason as? TrackerError.LimitReached)?.let { limited = TimeSource.Monotonic.markNow() + (it.seconds ?: 60).seconds }
             throw e
         }
-        return if (text.isEmpty()) null else parsed(text)
+        return if (text.isEmpty()) null else parsed(writer, text)
     }
 
     /** Fails while the limit that GitHub answered to a write lasts (R45): asked before the read that a write needs, too. */
@@ -342,7 +342,7 @@ class GitHubTracker(
         }
         val (response, text) = answer(reader, HttpMethod.Post, queryUrl, body)
         fun failed(reason: TrackerError) = TrackerException(reason, ErrorDescription.Http.of(response.status.value, queryUrl, text))
-        val answer = parsed(text)
+        val answer = parsed(reader, text)
         val errors = answer["errors"].list()
         if (errors.any { it["type"].text().startsWith("RATE_LIMIT") }) throw failed(TrackerError.LimitReached(response.waitSeconds()))
         errors.firstOrNull { it["type"].text() !in UNSEEN }?.let { throw unexpected("the query endpoint answered: ${it["message"].text()}") }
@@ -382,11 +382,8 @@ class GitHubTracker(
         throw TrackerException(reason, ErrorDescription.Http.of(status, url, text))
     }
 
-    private fun parsed(text: String): JsonObject = try {
-        Json.parseToJsonElement(text) as? JsonObject ?: throw unexpected("not an object")
-    } catch (e: SerializationException) {
-        throw unexpected(e.message.orEmpty().lineSequence().first())
-    }
+    private fun parsed(client: HttpClient, text: String): JsonObject =
+        client.decoded(text) { Json.parseToJsonElement(it) } as? JsonObject ?: throw unexpected("not an object")
 
     /** How long GitHub asks to wait: said outright, or until the hour's count starts again when nothing is left of it. */
     private fun HttpResponse.waitSeconds(): Long? = headers[HttpHeaders.RetryAfter]?.toLongOrNull()

@@ -110,7 +110,8 @@ still asks first.
   and the time of the last sync of a link, which moves only when its request changed or was read for the first time.
   The history gets the entries of the requests and of the refresh (`history.md` R2, R3), then, when there is a write
   to hold back, one note: "Dry run: <n> writes held back, nothing was sent." It gets none for each write held back,
-  nor the notes of the run, which the page shows. The report of the import of a workbook
+  nor the notes of the run, which the page shows. When a tracker could not be read, the top of the page of R8 has the
+  notice of `dependencies.md` R30, with what to do about it (`providers.md` R46). The report of the import of a workbook
   (`collaborative-priorities.md` R15), which starts such a synchronisation, says the note in place of the sentence of
   the sync, with a link to the page of R8, "Read what would be written", for who may read it.
 - **R8.** `GET /sync/held`, the page "Writes held back", shows the last operation that HERMES held back since it
@@ -235,8 +236,9 @@ still asks first.
   (`DryRunTest.kt::sendsTheLinksWithoutTheRun`); nothing is read twice, in front of the synthetic trackers
   (`DryRunTest.kt::readsOnce`) and within one plan (`PlanningTrackerTest.kt::readsOnce`).
 - R7: for the three synchronisations, no write, the data of the requests kept, the time of the last sync and the
-  cached work items unchanged, the entries of the history (`DryRunTest.kt::keepsWhatItReadAndSendsNothing`); the
-  report of an import (`WorkbookPagesTest.kt::saysWhatTheSyncOfAnImportHeldBack`).
+  cached work items unchanged, the entries of the history (`DryRunTest.kt::keepsWhatItReadAndSendsNothing`); a refresh
+  that failed, and what to do about it (`DryRunTest.kt::sendsTheLinksWithoutTheRun`); the report of an import
+  (`WorkbookPagesTest.kt::saysWhatTheSyncOfAnImportHeldBack`).
 - R8: the page after each of the three, its rows and its figures equal to those of the preview on the same data, the
   total alone for an operation without run, the way back with its filters, and the page without operation
   (`DryRunTest.kt::showsWhatWasHeldBack`); the labels that the project does not have, marked and counted in the preview

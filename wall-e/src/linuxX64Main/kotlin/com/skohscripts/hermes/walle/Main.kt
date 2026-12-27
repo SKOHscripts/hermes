@@ -14,6 +14,7 @@ import com.skohscripts.hermes.core.robot.DryRunMode
 import com.skohscripts.hermes.core.robot.ModeOrigin
 import com.skohscripts.hermes.core.robot.ReminderRun
 import com.skohscripts.hermes.core.robot.dryRunMode
+import com.skohscripts.hermes.providers.ERROR_OUTPUT
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.providers.requestLink
 import io.ktor.client.HttpClient
@@ -117,7 +118,10 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
     out(modeLine(mode, variable))
     val writes = DescriptionWrites(Markers(settings.steeringMarkers.start, settings.steeringMarkers.end), settings.headings) { _, _ -> }
     val requests = if (mode.simulate) mutableListOf<PlannedWrite>() else null
-    return HttpClient(Curl) { engine { caInfo = caBundle(env) } }.use { client ->
+    return HttpClient(Curl) {
+        engine { caInfo = caBundle(env) }
+        install("failures") { attributes.put(ERROR_OUTPUT) { err("wall-e: $it") } }
+    }.use { client ->
         val tracker = GitLabTracker(apiUrl, project, token, client, writes, plan = requests)
         val run = DependencyRun(tracker, settings, GitLabTracker.WORK_ITEM_LINK, profile.requestLink)
         val plan = try {

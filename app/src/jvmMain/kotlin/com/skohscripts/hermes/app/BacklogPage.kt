@@ -252,7 +252,7 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
             val reloads = reading && model.cached.isEmpty() && model.notice == null
             call.respondHtml {
                 pageHead(message("backlog.title"), reload = FILLING_SECONDS.takeIf { reloads })
-                page("/work-items", call.viewer, WIDE, reloads) { backlog(model) }
+                page("/work-items", call.viewer, WIDE, reloads) { backlog(model, call.viewer) }
             }
         }
         get("/work-items.csv") {
@@ -278,7 +278,7 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
     }
 }
 
-private fun MAIN.backlog(model: Inventory) {
+private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
     pageTitle(
         message("backlog.heading"),
         line = { projectLines(model.shown, { it.of }) { refreshed(it.refreshedAt) } },
@@ -290,7 +290,7 @@ private fun MAIN.backlog(model: Inventory) {
         }
     }
     notInThisPage(model.notHere)
-    lastNotice(model.notice)
+    lastNotice(model.notice, viewer)
     if (model.shown.isEmpty()) return
     if (model.cached.isEmpty()) {
         p { +message(if (model.reading) "refresh.first" else "backlog.empty") }

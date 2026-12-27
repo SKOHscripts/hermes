@@ -169,7 +169,7 @@ class AutoRefreshTest {
     private suspend fun ended(auto: AutoRefresh) = until("the end of the reading") { !auto.reading && !refreshing.isLocked && !syncing.isLocked }
 
     /** What the page [html] says at its top that HERMES could not read by itself (storage R29). */
-    private fun unreadOf(html: String) = Regex("<main id=\"content\"[^>]*>\\s*$FAILED_NOTICE([^<]*)</p>").find(html)?.groupValues?.get(1)
+    private fun unreadOf(html: String) = Regex("<main id=\"content\"[^>]*>\\s*$FAILED_NOTICE([^<]*)<").find(html)?.groupValues?.get(1)
 
     /** The entries of the history, by run, the last run first. */
     private fun runs(project: String = "group/app") = historyRuns(store.history(address, project, 100)).map { run -> run.source to run.entries.map { it.outcome to it.text } }
@@ -334,8 +334,10 @@ class AutoRefreshTest {
             tracker.before = failing(TrackerError.LimitReached(3600))
             leftAlone(15.minutes)
             // What nobody foresaw is a failure too, and frees what it held.
-            tracker.before = { error("the disk is full") }
+            tracker.before = { throw IllegalStateException() }
             leftAlone(60.minutes)
+            // Its class is for the standard error alone.
+            assertEquals(listOf("refresh: The refresh failed: an unexpected error. The cache is as it was.", "refresh: java.lang.IllegalStateException"), err.takeLast(2))
             tracker.before = failing(TrackerError.HttpStatus(500))
             time += 14.minutes
             client.post("/refresh")
@@ -477,7 +479,8 @@ class AutoRefreshTest {
      * storage R29: a tracker that HERMES could not read by itself is said once, at the top of the next page that somebody
      * who may refresh opens, on the standard error and in the history; nobody else is told, and a page that loads itself
      * again leaves it to the next one. The same failure is said again after a success only, another one at once, one that
-     * was read since no more, and one that "Refresh" waited for in its notice alone.
+     * was read since no more, and one that "Refresh" waited for in its notice alone. What stopped several trackers without
+     * being the error of one is said once.
      */
     @Test
     fun saysAFailureOnce() {
@@ -516,6 +519,8 @@ class AutoRefreshTest {
             notice.set("Saved.")
             val home = open("/")
             assertEquals("Saved." to down, noticeOf(home) to unreadOf(home))
+            // What to do about it follows, as after "Refresh" (providers R46).
+            assertTrue("$down<br>app: The tracker has a problem of its own. Try again later.</p>" in home, home)
             // Nothing was read, and HERMES rests: "Refresh" is what fills the pages.
             assertTrue(UNREAD in home, home)
             assertEquals(emptyList(), said())
@@ -562,6 +567,16 @@ class AutoRefreshTest {
                 noticeOf(shown) to unreadOf(shown),
             )
             assertEquals(emptyList(), said())
+
+            // Words that name no tracker are said once, whichever readings they stopped.
+            val both = listOf("first", "second").map { reached(Asked { throw IllegalStateException("broken") }, it) }.toTypedArray()
+            val alone = auto(*both)
+            store.replaceProjectCache(address, "group/second", ITEMS, emptyList())
+            repeat(2) {
+                alone.start()!!.join()
+                time += 1.days
+            }
+            assertEquals("The refresh failed: broken. The cache is as it was.", alone.tell()?.text)
         }
     }
 }
