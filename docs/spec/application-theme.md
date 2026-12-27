@@ -261,13 +261,13 @@ no value of its own and nothing fetched from elsewhere.
   on the right edge says that more waits there. The header of a table stays in view while its rows scroll: against
   the top of the window when the table fits its card, which the script of the page finds and marks; against the top
   of its card otherwise, and without script, the card being never taller than the window. `tools/layout_check.mjs`
-  opens every page of the navigation of the demo in a browser at 360, 683, 960, 1280 and 1920 px, as the demo gives
-  them, with the long contents above written into their tables, then with every menu and every form of a row
-  opened, and fails when a page, or the card of one of the four tables of R16, scrolls sideways; a form opened in a
-  row may scroll its card, never the page. It opens the table of the features at the same widths, and follows each of
-  its links to an element of a page (`feature-guide.md` R1, R2). It takes the guided tour from its first step to its
-  last at 360 and 1280 px, by the buttons of its cards (`feature-guide.md` R12). CI runs it on the packaged application
-  it starts on the demo (`build.md` R8).
+  opens every page of the navigation of the demo, and the form of a blocked work item (`backlog.md` R13), in a browser
+  at 360, 683, 960, 1280 and 1920 px, as the demo gives them, with the long contents above written into their tables,
+  then with every menu and every form of a row opened, and fails when a page, or the card of one of the four tables of
+  R16, scrolls sideways; a form opened in a row may scroll its card, never the page. It opens the table of the
+  features at the same widths, and follows each of its links to an element of a page (`feature-guide.md` R1, R2). It
+  takes the guided tour from its first step to its last at 360 and 1280 px, by the buttons of its cards
+  (`feature-guide.md` R12). CI runs it on the packaged application it starts on the demo (`build.md` R8).
 - **R18.** A page whose main content is a table of eight columns or more, "Work items", "Milestones" and "Themes",
   is as wide as the window up to 100rem; the other pages keep 76rem. Its header, its figures, its panels and its
   table share the same edges, and its figures do not spread: each is 14rem wide at most, so that a number stays
@@ -285,9 +285,10 @@ no value of its own and nothing fetched from elsewhere.
   search field takes the room the line has left, from 14rem to 24rem, and "Filter" stays beside it. The settings of
   the profile keep theirs too, the name, what it changes, then the field (`settings.md` R7).
 
-  The boxes of a choice among several, the themes of a work item, are on a grid of columns of 10rem at least, each
-  box beside its name. On "Settings", the origin of a secret stands under its name, in the secondary colour, so
-  that the name of a variable is not cut in the column of the names.
+  The name of a group of fields stands at the top of its card, and what the group holds under it. The boxes of a
+  choice among several, the themes of a work item, are on a grid of columns of 10rem at least, each box beside its
+  name. On "Settings", the origin of a secret stands under its name, in the secondary colour, so that the name of a
+  variable is not cut in the column of the names.
 - **R20.** A text has the look of its role, so that a reader tells what names a thing from what explains it. The
   titles, the figures, the folded panels, the chips and the navigation are the theme's (theme R11); the
   application's stylesheet gives the other roles theirs, each from the tokens of the theme:
@@ -1169,6 +1170,10 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
     their heading, against the table that follows.
   - *The colon of a composed text* (R25): four texts of "To do" and one of a release were composed in code with
     ": ", which the typography of the catalogue never reached; `colon()` (`Texts.kt`) writes it.
+- **All that follows a legend goes under it** (2026-12-27, #257, R19): the legend floats, to stand inside its card, and
+  only the element right after it was put under it. In "Blocked by" that element is a hidden field, so the first box
+  stood at the right of the card and past the window. `tools/layout_check.mjs` now opens the form of a blocked work
+  item.
 
 ### Open questions
 

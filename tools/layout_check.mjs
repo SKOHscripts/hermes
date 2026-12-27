@@ -2,9 +2,10 @@
 //
 //   node tools/layout_check.mjs http://127.0.0.1:8000
 //
-// The address is that of an application started on the demo. The script opens every page of its navigation at
-// five widths, as the demo gives them, then with long contents written into their tables (a title of 150
-// characters, five scoped labels, full names, a label of 60 characters without a space, every folded panel open),
+// The address is that of an application started on the demo. The script opens every page of its navigation, and the
+// form of a blocked work item, at five widths, as the demo gives them, then with long contents written into their
+// tables (a title of 150 characters, five scoped labels, full names, a label of 60 characters without a space, every
+// folded panel open),
 // then with every menu and every form of a row opened, and lists each page that is wider than its window, and each
 // card of a table whose columns fold (R16) that still scrolls sideways; the card of a row whose form is opened may
 // scroll. On each page as the demo gives it, it also lists a text smaller than 12 px (R20): what a copy takes
@@ -33,6 +34,8 @@ const WIDTHS = [360, 683, 960, 1280, 1920];
 const HEIGHT = 900;
 // The pages whose tables fold their columns: their card must not scroll either.
 const FOLDING = ["/work-items", "/milestones", "/themes", "/categorisation"];
+// The form of a work item of the demo that another blocks: its card "Blocked by" has a box (docs/spec/backlog.md R13).
+const BLOCKED = "/work-items/9/edit";
 // The windows of the first screen (R28): a laptop, and half of a wide screen.
 const WINDOWS = [[1280, 800], [960, 1000]];
 // The pages whose rows open their forms in a menu (R13).
@@ -221,11 +224,13 @@ let worst = 0;
 let checks = 0;
 try {
   const first = await browser.newPage({ viewport: { width: 1280, height: HEIGHT } });
-  const paths = await navigation(first);
+  const paths = [...await navigation(first), BLOCKED];
+  await first.goto(base + BLOCKED, { waitUntil: "load" });
+  const boxes = await first.locator('input[name="blockedBy"]').count();
   await first.close();
   const lost = FOLDING.filter((path) => !paths.includes(path));
-  if (paths.length < 8 || lost.length) {
-    console.error(`layout check: ${paths.length} page(s) found at ${base}, without ${lost.join(", ") || "none of the tables that fold"}: is the application started on the demo?`);
+  if (paths.length < 8 || lost.length || !boxes) {
+    console.error(`layout check: ${paths.length} page(s) found at ${base}, without ${[...lost, ...(boxes ? [] : [`a blocker in ${BLOCKED}`])].join(", ") || "none of the tables that fold"}: is the application started on the demo?`);
     process.exit(2);
   }
   for (const width of WIDTHS) {

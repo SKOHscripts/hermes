@@ -518,9 +518,9 @@ fieldset {
   min-width: 0; border: 0; padding: var(--space-4) var(--space-5); background: var(--card); border-radius: var(--radius-card);
   box-shadow: 0 0 0 var(--line-width) var(--hairline);
 }
-/* A legend drawn inside its card, not on its edge. */
+/* A legend drawn inside its card, not on its edge. A hidden field may come first: what is seen after it goes under the legend too. */
 legend { float: left; width: 100%; padding: 0; margin-bottom: var(--space-2); font-weight: var(--weight-bold); }
-legend + * { clear: both; }
+legend ~ * { clear: both; }
 
 /* ---- The fields of a form, on a grid (R19) ------------------------------------------------------------------------ */
 /* A field is as wide as what it holds, and never wider than its line (max-width, above). */
