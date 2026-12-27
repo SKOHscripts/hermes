@@ -15,7 +15,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -87,7 +86,7 @@ internal class HistoryReading(
 
     /** Starts what is due, beside the caller. */
     fun start() {
-        background.launch { for (one in trackers) if (due(one)) read(one) }
+        background.launch { for (one in trackers) read(one) { due(one) } }
     }
 
     /**
@@ -95,7 +94,7 @@ internal class HistoryReading(
      * starts again. What the next page says once they have all ended or stopped, `null` when one still runs or leaves requests to the others.
      */
     suspend fun ask(): Said? {
-        val asked = withContext(Dispatchers.IO) { trackers.filter { it.hasHistory && dataOf(it) != null }.onEach { wanted += it }.map { read(it, anew = true) } }
+        val asked = withContext(Dispatchers.IO) { trackers.filter { it.hasHistory && dataOf(it) != null }.mapNotNull { read(it, anew = true) } }
         val ended = withTimeoutOrNull(patience) { asked.awaitAll() }?.takeUnless { all -> all.any { it.counts == null && it.stopped == null } } ?: return null
         val read = ended.mapNotNull { it.counts }
         val stopped = ended.mapNotNull { it.stopped }
@@ -120,13 +119,18 @@ internal class HistoryReading(
         // One of this start of HERMES that waits goes on in its time: the clock of the pause may have slept with the machine.
         of(one)?.let { return it.until != null && now() >= it.until }
         if (!one.hasHistory || data == null || delivery.refreshAfterHours == 0 && data < opened) return false
-        val last = store.historyReadAt(delivery.apiUrl, delivery.project)
-        return last == null || store.cutReading(delivery) != null || now() >= last.plus(HISTORY_STALE_DAYS.toLong(), ChronoUnit.DAYS)
+        // From data to data, not by the clock: beside the refresh that is due too, a reading may end on the old cache, without what changed since.
+        val read = store.historyDataAt(delivery.apiUrl, delivery.project)
+        return read == null || store.cutReading(delivery) != null || ChronoUnit.DAYS.between(dayOf(read), dayOf(data)) >= HISTORY_STALE_DAYS
     }
 
-    /** The reading of [one] that runs, or a new one, which waits for its turn (storage R33): with [anew], of every work item unless the last one stopped. */
-    private fun read(one: Reached, anew: Boolean = false): Deferred<Ended> = tries.compute(one) { _, running ->
-        running?.takeIf { it.isActive } ?: background.async {
+    /**
+     * The try of [one] that runs, or a new one when [wants] agrees, which waits for its turn (storage R33); `null` without either. With [anew],
+     * somebody asks for it: it reads every work item, unless the last one stopped. No other try of [one] starts or [end]s meanwhile.
+     */
+    private fun read(one: Reached, anew: Boolean = false, wants: () -> Boolean = { true }): Deferred<Ended>? = tries.compute(one) { _, running ->
+        if (anew) wanted += one
+        running?.takeIf { it.isActive } ?: if (!wants()) null else background.async {
             val delivery = one.profile.deliveryTracker
             val turn = turns.getValue(delivery.apiUrl)
             if (!turn.tryLock()) {
@@ -142,19 +146,30 @@ internal class HistoryReading(
                 turn.unlock()
             }
         }
-    }!!
+    }
 
-    /** Makes the reading of [one], which this coroutine ends, go on after [seconds]; [error] is what stopped it, if anything did. */
-    private suspend fun rest(one: Reached, seconds: Long, error: String?) {
+    /** Ends the try of [one], which [rests] now, or went to the end of the history: who learns it from [of] may start the next one at once. */
+    private fun end(one: Reached, rests: Standing?) {
+        tries.compute(one) { _, _ ->
+            if (rests != null) {
+                standings[one] = rests
+            } else {
+                standings.remove(one)
+                wanted -= one
+            }
+            null
+        }
+    }
+
+    /** Ends the try of [one], which goes on after [seconds]; [error] is what stopped it, if anything did. */
+    private fun rest(one: Reached, seconds: Long, error: String?) {
         val reached = of(one)
         val rests = Standing(reached?.read ?: 0, reached?.items ?: 0, until = now().plusSeconds(seconds), error = error)
-        standings[one] = rests
-        val stopped = currentCoroutineContext().job
+        end(one, rests)
         background.launch {
-            stopped.join()
             pause(seconds)
             // Somebody may have made it go on meanwhile.
-            if (of(one) === rests) read(one)
+            read(one) { of(one) === rests }
         }
     }
 
@@ -175,8 +190,7 @@ internal class HistoryReading(
                 // One that the whole limit cannot hold is refused whatever is left.
                 one.tracker.sparedUntil(now()) { limit -> maxOf(limit / if (one in wanted) 10 else 5, synchronisation.takeIf { it < limit } ?: 0L) }?.let { throw Spared(it) }
             }
-            standings.remove(one)
-            wanted -= one
+            end(one, rests = null)
             return Ended(counts)
         } catch (e: CancellationException) {
             standings.remove(one)

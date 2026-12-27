@@ -152,13 +152,14 @@ class LocalStore private constructor(
     /**
      * Replaces what the refreshes recorded with what the history of the tracker says, in one transaction (storage
      * R25): the entry [days] of each work item named, the durations of the project by the [stays] left within the
-     * days kept, oldest first, and the time of the reading.
+     * days kept, oldest first, the time of the reading, and that of the refresh whose data it looked at.
      */
     fun replaceHistory(tracker: String, project: String, days: Map<Long, EntryDays>, stays: List<Stay>) = database.transaction {
         setEntryDays(tracker, project, days)
         database.cacheQueries.deleteStateDurations(tracker, project)
         addStateDurations(tracker, project, stays)
         saveSetting(tracker, project, HISTORY_READ_AT, clock.instant().toString())
+        refreshedAt(tracker, project)?.let { saveSetting(tracker, project, HISTORY_DATA_AT, "$it") }
     }
 
     /** Gives the cached work items named by [days] these entry days (storage R25, R27). */
@@ -178,6 +179,9 @@ class LocalStore private constructor(
 
     /** When the history of the tracker was last read for a project, `null` when it never was (storage R25). */
     fun historyReadAt(tracker: String, project: String): Instant? = setting(tracker, project, HISTORY_READ_AT)?.let(Instant::parse)
+
+    /** The refresh whose data that reading looked at (storage R30); the reading itself for one of a version that did not keep it. */
+    fun historyDataAt(tracker: String, project: String): Instant? = setting(tracker, project, HISTORY_DATA_AT)?.let(Instant::parse) ?: historyReadAt(tracker, project)
 
     /** What the refreshes saw of [release], one point for each day that had one, oldest first (storage R23). */
     fun releaseSnapshots(tracker: String, project: String, release: String): List<BurnPoint> =
@@ -336,6 +340,9 @@ class LocalStore private constructor(
 
         /** The setting of a project that keeps when the history of the tracker was read (storage R25). */
         private const val HISTORY_READ_AT = "historyReadAt"
+
+        /** The one that keeps when the data which that reading looked at was refreshed (storage R30). */
+        private const val HISTORY_DATA_AT = "historyDataAt"
 
         /**
          * Opens [file], creating it or upgrading its schema in one transaction (storage R1, R2), or refuses it
