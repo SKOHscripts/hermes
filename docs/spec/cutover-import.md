@@ -181,8 +181,8 @@ links, the same drafts and the same dates as the reference, and the reference ca
 - **The roles and their passwords**: not exported. The owner works with one role, and creates the others again
   on the "Roles" page (owner, 2026-12-20).
 - **The profile**: written by the owner (`skeleton.md` R6); R15 compares, it does not write.
-- **The script that writes the export**: it lives with the reference, in SKOHscripts/dotfiles, knows the
-  reference's tables, and is removed with it (#28). This spec gives its output.
+- **The script that writes the export**: it knows the reference's tables, and left SKOHscripts/dotfiles with the
+  reference on 2026-12-27 (#28); commit `e2eb1be` there is the last that holds both. This spec gives its output.
 - **An import from a reference of another instance**: the export format is all HERMES knows of the reference.
 
 ## 2. Technical solution

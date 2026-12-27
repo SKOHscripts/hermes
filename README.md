@@ -5,12 +5,11 @@
 <p align="center">An open-source steering tool for IT products.</p>
 
 > [!WARNING]
-> **Under active development.** HERMES is being rebuilt here, specification first, from a tool used in production
-> elsewhere. Its first versions run on Linux, and do not replace that tool yet.
+> **Under active development.** HERMES was rebuilt here, specification first, from a tool used in production
+> elsewhere, which it replaced on 2026-12-27. It runs on Linux.
 
-HERMES will help teams steer their IT products. It keeps the backlog in sync across issue trackers, shares
-prioritisation between stakeholders, resolves dependencies between tickets, and forecasts delivery dates
-probabilistically.
+HERMES helps teams steer their IT products. It keeps the backlog in sync across issue trackers, shares prioritisation
+between stakeholders, resolves dependencies between tickets, and forecasts delivery dates probabilistically.
 
 HERMES is part of [[wip]](https://github.com/SKOHscripts/wip), a suite with
 [Kairos](https://github.com/SKOHscripts/Kairos), which plans each person's day. Each tool works on its own.
@@ -21,7 +20,7 @@ The features of HERMES, domain by domain: [What HERMES does](https://skohscripts
 
 ## Story
 
-Where HERMES comes from and why it is rebuilt in the open: [Story](https://skohscripts.github.io/hermes/about/story/).
+Where HERMES comes from and why it was rebuilt in the open: [Story](https://skohscripts.github.io/hermes/about/story/).
 
 ## Roadmap
 

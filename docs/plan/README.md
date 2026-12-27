@@ -5,8 +5,9 @@ Issue: #1.
 ## Vision
 
 HERMES becomes a **complete, configurable steering application for IT products**. A neutral core talks to issue
-trackers through connectors. The current tool becomes **its first configuration**. The current tool is the Python
-application in `hermes/` of the private dotfiles repository, called the *reference implementation* below.
+trackers through connectors. The tool it comes from becomes **its first configuration**: a Python application, called
+the *reference implementation* below. It was retired on 2026-12-27 (#28), and commit `e2eb1be` of the private dotfiles
+repository is the last that holds it, in `hermes/`.
 
 The rewrite targets Kotlin Multiplatform ([decision 0001](../decisions/0001-kotlin-multiplatform-rewrite.md)):
 
@@ -51,8 +52,7 @@ We start from clean foundations: no code is copied as is. Each feature is invent
    conformance tests pass and a shadow run against real data shows zero difference in planned writes.
 3. **Nothing generic before a real profile uses it.** Configuration is extracted from what the reference profile
    needs, not imagined in advance.
-4. **The reference implementation stays the source of truth** until cutover. It keeps running and is fixed in place if
-   needed.
+4. **The reference implementation was the source of truth** until the cutover, on 2026-12-27. Since then, the specs are.
 
 ## Phases
 
@@ -62,14 +62,14 @@ reason in the issue (owner, 2026-12-22). The release 1.0.0 ends Phase 6.
 
 | Phase | Deliverable | Exit criterion | Status |
 |---|---|---|---|
-| 0. Framing | Decisions, glossary, scenarios | Decisions recorded, especially the UI architecture | in progress |
-| 1. Inventory | One inventory per domain, feature IDs | Every feature confirmed with its usage frequency | in progress |
-| 2. Parity oracle | Golden fixtures exported from the reference implementation | Every computing or writing feature has fixtures | in progress |
-| 3. Specifications | `docs/spec/<domain>.md`, requirement IDs | Inventory ↔ spec ↔ test bijection enforced in CI | in progress |
+| 0. Framing | Decisions, glossary, scenarios | Decisions recorded, especially the UI architecture | done |
+| 1. Inventory | One inventory per domain, feature IDs | Every feature confirmed with its usage frequency | done |
+| 2. Parity oracle | Golden fixtures exported from the reference implementation | Every computing or writing feature has fixtures | done; the writes were compared at the cutover (#28) |
+| 3. Specifications | `docs/spec/<domain>.md`, requirement IDs | Inventory ↔ spec ↔ test bijection enforced in CI | done |
 | 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | done; the checks on the owner's machine are in #28 |
-| 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | in progress |
-| 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | in progress |
-| 7. Second provider | GitHub Issues connector and the profile of the [wip] suite | wip, HERMES and Kairos steered from HERMES without changing the core | not started |
+| 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | done; the owner accepted the differences left (#28) |
+| 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | in progress: the Python version was retired on 2026-12-27, version 1.0.0 is left |
+| 7. Second provider | GitHub Issues connector and the profile of the [wip] suite | wip, HERMES and Kairos steered from HERMES without changing the core | in progress: the connector is there |
 | 8. Kairos integration and ML forecasting | Optional connector on both sides, versioned contract; ML forecasts on top of the baseline | Both tools work together and each still works alone; ML used only where it beats the baseline | not started |
 
 ### Phase 0: Framing
@@ -96,8 +96,8 @@ One file per domain in `docs/inventory/`, each with stable feature IDs: [guards]
 
 ### Phase 2: Parity oracle
 
-- Export golden fixtures from the reference implementation (#25). The recorder of the writes, which the shadow runs of
-  Phase 6 need, is in the reference repository since 2026-12-24.
+- Export golden fixtures from the reference implementation (#25). The recorder of the writes, for the shadow runs of
+  Phase 6, was added to the reference repository on 2026-12-24.
 
 ### Phase 3: Specifications
 
@@ -189,14 +189,16 @@ then shadow run with zero difference, then done.
 
 ### Phase 6: Cutover
 
-- Import the reference data and retire the Python version (#28), with the checks on the owner's machine: the two shadow
-  runs, which wait for the recorder of the writes (#25), native WALL-E in the pipeline image, a real release note.
-- The dry run of the application, for the weeks when both versions run side by side and only one of them writes, is
+- Import the reference data and retire the Python version (#28): retired on 2026-12-27, once the owner had run the whole
+  synchronisation on their trackers, in dry run then for real, and read a real release note. One comparison of the two
+  versions, on a copy of the data, took the place of the two shadow runs (2026-12-26); native WALL-E waits for the first
+  pipeline that runs it ([decision 0016](../decisions/0016-pipeline-script-may-stay.md)).
+- The dry run of the application, for the weeks when both versions ran side by side and only one of them wrote, is
   specified in [`dry-run.md`](../spec/dry-run.md) (#201).
-- What the daily use of the new application asks for before the Python version stops: a softer look, on the screen
-  approved for the suite (#204), then the exported documents and the copied lists in the same colours (#172),
-  the message that the packaged application prints when it starts or is stopped (#166), and the progress page of
-  "Synchronise everything", if a real run is long enough to need it (#113).
+- What the daily use of the new application asked for: a softer look, on the screen approved for the suite (#204), the
+  exported documents and the copied lists in the same colours (#172, whose look in a real mail client is left to check),
+  the message that the packaged application printed when it started or was stopped (#166), and the progress page of
+  "Synchronise everything" (#113).
 - The CI job that sometimes fails to resolve the Kotlin plugin (#64).
 - The record of the history of the work items for learning, and its backups (#218): the owner asked on 2026-12-24
   that nothing be lost from now on ([decision 0013](../decisions/0013-learning-record-and-proposals.md)), so the
