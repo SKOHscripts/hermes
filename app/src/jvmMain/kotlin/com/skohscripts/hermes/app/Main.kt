@@ -497,7 +497,7 @@ private suspend fun serve(
         rolesPages(roles, notice, link, network)
         sharePages(link, notice)
         settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door, menu)
-        refreshRoute(profile, tracker, store, notice, err, record, ready.trackers)
+        refreshRoute(ready.trackers, store, notice, err)
         backlogPage(ready.trackers, store, notice, product.without(Part.BACKLOG))
         backlogEdit(ready.trackers, store, notice, err)
         categorisationPage(ready.trackers, store, notice, err, product.without(Part.BACKLOG))

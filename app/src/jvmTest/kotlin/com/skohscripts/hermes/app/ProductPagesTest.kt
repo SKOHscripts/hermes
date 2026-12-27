@@ -2,6 +2,7 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.core.CurrentRole
+import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.TrackerException
@@ -16,6 +17,7 @@ import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.core.roles.READER
+import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.FormDataContent
@@ -73,8 +75,8 @@ class ProductPagesTest {
         return parseProduct("${JsonObject(conventions - "deliveryTracker" - "requestTracker" + ("product" to Json.parseToJsonElement("""{"trackers": ${trackers.toList()}}""")))}")
     }
 
-    private fun reached(product: Product): List<Reached> =
-        reach(product, product.trackers.map { "token-${it.deliveryTracker.name}" }, dryRuns.take(product.trackers.size), Stores(store, null, emptyList())) { mockClient(fakes.getValue(Url(it).host.substringBefore('.'))) }
+    private fun reached(product: Product, record: Record? = null): List<Reached> =
+        reach(product, product.trackers.map { "token-${it.deliveryTracker.name}" }, dryRuns.take(product.trackers.size), Stores(store, record, emptyList())) { mockClient(fakes.getValue(Url(it).host.substringBefore('.'))) }
 
     private fun setting(name: String, key: String, value: String) = store.saveSetting("https://$name.example.org/api/v4", "group/$name", key, value)
 
@@ -498,6 +500,31 @@ class ProductPagesTest {
             for (address in listOf("/milestones/lib", "/milestones/lib/1")) assertEquals(HttpStatusCode.NotFound, client.form(address, "title" to "4.0").status, address)
         }
         assertEquals(listOf(1, 3, 0), writes())
+    }
+
+    /** product R8: what a change of a milestone reads again, and what the histories give, are recorded in the learning base for their tracker and for no other. */
+    @Test
+    fun recordsEachTrackerApart() {
+        val written = listOf("app", "lib")
+        for (name in names) fakes.getValue(name).addHistory("group/$name", 12, labels = listOf(HistoryEvent(1, true, "2026-03-01T08:00:00Z", "of $name")))
+        val folder = createTempDirectory("product-pages-record")
+        openRecord(product.recorded().first(), folder, err = {})!!.use { record ->
+            val trackers = reached(product, record)
+            pages(product, trackers) { client ->
+                for (name in written) client.form("/milestones/$name", "title" to "3.0")
+                readHistories(trackers, store, err::add)
+            }
+        }
+        LearningStore.open(folder.resolve(LEARNING_FILE)).use { base ->
+            for (name in written) {
+                val address = "https://$name.example.org/api/v4"
+                assertEquals(listOf("Twelve of $name", "Thirteen of $name"), base.items(address, "group/$name").map { it.title })
+                assertEquals(listOf("of $name"), base.events(address, "group/$name").map { it.value })
+            }
+            // Nothing read site again: the base holds none of its work items.
+            assertEquals(written.map { "group/$it" }, base.projects().map { it.project })
+        }
+        assertEquals(emptyList(), err)
     }
 
     /** product R4: the address of a tracker asks for the right that the page of one tracker asks for, and the connector of each refuses a role without it, whatever a page lets through. */

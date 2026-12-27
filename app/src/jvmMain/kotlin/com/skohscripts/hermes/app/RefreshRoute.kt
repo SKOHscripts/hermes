@@ -1,9 +1,6 @@
 package com.skohscripts.hermes.app
 
-import com.skohscripts.hermes.core.DeliveryTracker
-import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
-import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -56,20 +53,8 @@ internal class Notice {
     fun take(): Said? = said.getAndSet(null)
 }
 
-/**
- * `POST /refresh` (work-queues R25): refreshes the cache of every one of [trackers] (product R8), by default that of
- * [profile]'s project from [tracker], one refresh at a time.
- */
-// shortcut: the start refuses several trackers, and the history is read for [tracker] only, until the pages read several (product R43, #257).
-internal fun Application.refreshRoute(
-    profile: Profile,
-    tracker: DeliveryTracker,
-    store: LocalStore,
-    notice: Notice,
-    err: (String) -> Unit,
-    record: Record? = null,
-    trackers: List<Reached> = listOf(Reached(profile, tracker, DryRun(store, profile.deliveryTracker), record)),
-) {
+/** `POST /refresh` (work-queues R25) and `POST /refresh/history` (storage R26) of every one of [trackers] (product R8), one at a time. */
+internal fun Application.refreshRoute(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit) {
     val refreshing = Mutex()
     routing {
         post("/refresh") {
@@ -80,18 +65,7 @@ internal fun Application.refreshRoute(
         // The same lock as the refresh: the entry days it reads are those it corrects.
         post("/refresh/history") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            refreshing.withLock {
-                try {
-                    val counts = backfillHistory(tracker, store, profile.deliveryTracker, profile.dependencies, record)
-                    notice.set(
-                        if (counts.items + counts.skipped == 0) message("backfill.empty") else message("backfill.done", counts.items, counts.releases, counts.stays, counts.skipped),
-                    )
-                } catch (e: TrackerException) {
-                    val failed = message("backfill.failed", e.message.orEmpty())
-                    err("history: $failed")
-                    notice.set(failed, failed = true)
-                }
-            }
+            refreshing.withLock { notice.set(readHistories(trackers, store, err)) }
             call.seeOther("/milestones")
         }
     }

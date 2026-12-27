@@ -102,6 +102,10 @@ internal fun Application.milestonesPage(
     profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, dryRun: DryRun, today: () -> String = { LocalDate.now().toString() },
 ) = milestonesPage(listOf(Reached(profile, tracker, dryRun)), store, notice, err, today = today)
 
+/** The refresh of a [profile] alone, read from [tracker]. */
+internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit) =
+    refreshRoute(listOf(Reached(profile, tracker, DryRun(store, profile.deliveryTracker))), store, notice, err)
+
 private fun String.unescaped() = replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
 
 /** The scope of a label tag (application-theme R21), which a reader sees joined to its value. */
