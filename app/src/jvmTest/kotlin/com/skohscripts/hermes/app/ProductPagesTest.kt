@@ -1104,6 +1104,25 @@ class ProductPagesTest {
         }
     }
 
+    /** dry-run R8: in a product, the block of a tracker counts and marks the labels that its own project does not have, whatever another one has. */
+    @Test
+    fun marksTheLabelsThatEachProjectLacks() {
+        holdTheSameBlockers()
+        fakes.getValue("app").addProject("group/app", store.workItems("https://app.example.org/api/v4", "group/app"), labels = listOf("priority::3", "priority::4", "state::blocked"))
+        val product = steered()
+        pages(product, reached(product)) { client ->
+            dryRuns.forEach { it.turn(true) }
+            assertEquals(HELD_PAGE, client.synchronise())
+            for (page in listOf("/sync/preview", HELD_PAGE)) {
+                val said = client.get(page).bodyAsText().split("<h2>").drop(1).associate { block ->
+                    block.substringBefore("</h2>") to
+                        (Regex("<p>([^<]*) in the project: the tracker would create").find(block)?.groupValues?.get(1) to Regex("not in the project</span> ([^<]*)</span>").findAll(block).map { it.groupValues[1] }.toSet())
+                }
+                assertEquals(mapOf("app" to (null to emptySet()), "lib" to ("3 labels do not exist" to setOf("priority::3", "priority::4", "waiting"))), said - "site", page)
+            }
+        }
+    }
+
     /** product R43: the history has the runs of every tracker in one list, the last first, one synchronisation being a run for each; the filter "Tracker" keeps those of the address, and the limit is that of the trackers shown, taken together. */
     @Test
     fun showsTheHistoryOfEveryTracker() {

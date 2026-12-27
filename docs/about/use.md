@@ -79,8 +79,9 @@ so start it once from its folder and press "Update" on the home page, for your a
    can start before HERMES has finished reading, and quit at any step. The home page offers the tour until you answer,
    and the page "Features" starts it again at any time.
 5. Press "Synchronise everything" on the page "Synchronise". HERMES starts with its **dry run** on: it reads
-   everything, writes nothing to your tracker, and lists what it would have written. Read the list, correct the profile
-   and start again until it is right, then press "Turn the dry run off" on the same page.
+   everything, writes nothing to your tracker, and lists what it would have written, with a mark on each label that your
+   project does not have. Read the list, correct the profile and start again until it is right, then press "Turn the dry
+   run off" on the same page.
 
 You can also do it all without the pages. Write `~/.config/hermes/profile.json` yourself, before the first start or after:
 `name` and `deliveryTracker` are enough, and the archive holds the example, `profiles/example.json`, to copy from.

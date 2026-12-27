@@ -3,7 +3,10 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.Fault
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Request
+import com.skohscripts.hermes.core.TrackerError
+import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
@@ -60,7 +63,14 @@ class SyncPageTest {
 
     /** What the tests do when the synchronisation reads the work items of the project or changes one: the tracker is asked after it. */
     private var onTracker: suspend () -> Unit = {}
+    /** What the tests do when a page reads the labels of the project. */
+    private var onLabels: () -> Unit = {}
     private val watched = object : DeliveryTracker by tracker {
+        override suspend fun labels(): List<Label> {
+            onLabels()
+            return tracker.labels()
+        }
+
         override suspend fun workItems(): List<WorkItem> {
             onTracker()
             return tracker.workItems()
@@ -75,8 +85,8 @@ class SyncPageTest {
     @AfterTest
     fun close() = store.close()
 
-    private fun item(number: Long, title: String, description: String = "Goal") =
-        WorkItem(number, title, WorkItemState.OPEN, "https://gitlab.example.org/$PROJECT/-/issues/$number", description, projectId = 1)
+    private fun item(number: Long, title: String, description: String = "Goal", vararg labels: String) =
+        WorkItem(number, title, WorkItemState.OPEN, "https://gitlab.example.org/$PROJECT/-/issues/$number", description, labels.toList(), projectId = 1)
 
     /** The pages; a synchronisation is waited for to its end, unless a test gives it less [patience] (dependencies R41). */
     private fun pages(
@@ -84,15 +94,17 @@ class SyncPageTest {
         requests: StubRequests? = this.requests,
         patience: Duration = Duration.INFINITE,
         restart: Restart = Restart(CompletableDeferred()),
+        dryRun: DryRun = writing(profile, store),
         check: suspend (HttpClient, LinkSync) -> Unit,
     ) = testApplication {
         // One time for every sync of a test: the block it stamps does not change with the minute the test runs at.
-        val sync = LinkSync(profile, store, writing(profile, store), requests, err::add, watched, clock = { Instant.parse("2026-03-01T09:00:00Z") })
+        val sync = LinkSync(profile, store, dryRun, requests, err::add, watched, clock = { Instant.parse("2026-03-01T09:00:00Z") })
         application {
             val notice = Notice()
             restart.syncing = sync.syncing
             restartRoutes(restart, notice, window = true)
-            syncPage(profile, store, notice, sync, watched, err::add, writing(profile, store), patience = patience, ticks = ticks, now = { kept.also { kept = it.plusSeconds(60) } })
+            syncPage(profile, store, notice, sync, watched, err::add, dryRun, patience = patience, ticks = ticks, now = { kept.also { kept = it.plusSeconds(60) } })
+            dryRunPages(listOf(Reached(profile, watched, dryRun)), store, notice)
         }
         check(createClient { followRedirects = false }, sync)
     }
@@ -135,6 +147,39 @@ class SyncPageTest {
         assertEquals(fromLinks + (105L to RequestInfo("9.0", "Closed", done = true, subject = "By hand", batch = "Batch Z")), known)
         // Without the key of the request tracker, the links alone.
         assertEquals(fromLinks, knownRequests(links, descriptions, example.dependencies!!, listOf("Resolved", "Closed"), null, GitLabTracker.WORK_ITEM_LINK, example.requestLink))
+    }
+
+    /** dry-run R8: in the preview and in what was held back, a label that a write adds and that the project does not have is marked in its row, and a line counts these labels, each once; the project is asked for those that no cached work item bears alone, and what it answers in place of its labels is said. */
+    @Test
+    fun marksTheLabelsThatTheProjectDoesNotHave() = pages(dryRun = DryRun(store, example.deliveryTracker)) { client, sync ->
+        var asked = 0
+        onLabels = { asked++ }
+        val items = listOf(item(12, "Export"), item(13, "Import"))
+        store.replaceProjectCache(API, PROJECT, items, emptyList())
+        sync.links.change { listOf(RequestLink(101, listOf(12, 13))) }
+        client.post("/sync")
+
+        /** The line that counts, then the labels marked in each row, the same on the two pages. */
+        suspend fun said(): Pair<String?, List<String>> {
+            val (preview, held) = listOf("/sync/preview", HELD_PAGE).map { address ->
+                val html = client.get(address).bodyAsText()
+                val line = Regex("<p>([^<]*(?:in the project: the tracker would create|labels of the project could not be read)[^<]*)</p>").find(html)?.groupValues?.get(1)
+                line to Regex("<span class=\"sub\"><span class=\"chip chip-short\">not in the project</span>([^<]*)</span>").findAll(html).map { it.groupValues[1].trim() }.toList()
+            }
+            assertEquals(preview, held)
+            return held
+        }
+        val rows = listOf("version:0.2", "version:0.2", "state::blocked", "state::blocked")
+        assertEquals("2 labels do not exist in the project: the tracker would create them." to rows, said())
+        // The project may have a label that no work item bears.
+        tracker.createLabel("state::blocked", "#6699cc")
+        assertEquals("1 label does not exist in the project: the tracker would create it." to rows.take(2), said())
+        onLabels = { throw TrackerException(TrackerError.AccessDenied("the labels")) }
+        assertEquals("The labels of the project could not be read: ${TrackerError.AccessDenied("the labels").message}" to emptyList(), said())
+        // Everything is known from the cache: the tracker is not asked.
+        store.replaceProjectCache(API, PROJECT, items + item(14, "Old", "", "version:0.2", "state::blocked"), emptyList())
+        assertEquals(null to emptyList(), said())
+        assertEquals(4, asked)
     }
 
     /** dependencies R44: with the option of the profile, the preview shows the milestone that the synchronisation would create, then the synchronisation creates it, due from its day, sets it, and the history has both. */

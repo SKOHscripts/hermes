@@ -469,7 +469,7 @@ internal fun Application.syncPage(
         }
         get("/sync/preview") {
             // Nothing is sent, and nothing read is kept.
-            val blocks = plan().map { it to it.of.cached(store) }
+            val blocks = plan().map { one -> one.of.cached(store).let { Triple(one.of, one.planned.checked(one.of.tracker, it), it) } }
             call.respondHtml {
                 syncHead("preview.pageTitle")
                 page("/sync/preview", call.viewer) {
@@ -478,7 +478,7 @@ internal fun Application.syncPage(
                         line = trackers.singleOrNull()?.let { one -> { projectLine(one) } },
                         actions = { a(href = "/sync", classes = LINK_BUTTON) { +message("preview.back") } },
                     )
-                    for ((one, cached) in blocks) trackerWrites(one.of, one.planned, "preview.figure.total", cached)
+                    for ((of, planned, cached) in blocks) trackerWrites(of, planned, "preview.figure.total", cached)
                 }
             }
         }

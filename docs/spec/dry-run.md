@@ -3,13 +3,14 @@
 _Role: the dry-run mode of the application, which holds back every write to the delivery tracker, whatever its
 connector, and shows what it would have been, and the confirmation of a large synchronisation. Files covered:
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/DryRun.kt`,
-`core/src/commonMain/kotlin/com/skohscripts/hermes/core/HeldTracker.kt`. Tests: `DryRunTest.kt`,
-`PlanningTrackerTest.kt`, `LinkSyncTest.kt`, `DependencyRunTest.kt`, `TrackerContractTest.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/UnknownWords.kt` (the words that the project does not know),
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/HeldTracker.kt`. Tests: `DryRunTest.kt`, `SyncPageTest.kt`,
+`ProductPagesTest.kt`, `PlanningTrackerTest.kt`, `LinkSyncTest.kt`, `DependencyRunTest.kt`, `TrackerContractTest.kt`,
 `ImportCommandTest.kt`._
 
 Status: specified, approved by the owner and implemented on 2026-12-22; acceptance step A1 is the owner's. The
-state of the header as a chip (R5 as rewritten) implemented on 2026-12-25 (#245). Tickets:
-#201, #245.
+state of the header as a chip (R5 as rewritten) implemented on 2026-12-25 (#245). The labels that the project does
+not have (a part of R8) implemented on 2026-12-27 (#345). Tickets: #201, #245, #345.
 
 ## 1. Business need
 
@@ -108,6 +109,14 @@ still asks first.
   to write." Beside the title, the neutral button "Back" leads to the page that asked, with its filters. Without such an
   operation the page says "Nothing was held back since HERMES started.", and the button leads back to "Synchronise
   everything". In a product of several trackers, the page has a block for each one that held writes (`product.md` R4).
+
+  Here and in the preview, a label that a write would add and that the project does not have is marked in the row of the
+  write, under what would change: the outline chip "not in the project", then the label. Under the figures, a line
+  counts these labels, each once: "<n> labels do not exist in the project: the tracker would create them." ("1 label
+  does not exist in the project: the tracker would create it."). A label that a cached work item bears is in the
+  project; HERMES reads the labels of the project for the others only, each time it shows the list. When they cannot be
+  read, the line is "The labels of the project could not be read: <error>", and no row is marked. In a product of
+  several trackers, each block has its line, on the labels of its own project.
 - **R9.** When a synchronisation plans more than 50 writes while the mode is off, HERMES sends none and does as in
   R7, but the page of R8 says "Nothing was sent yet: more than 50 writes are planned. Read the list, then confirm; the
   tracker notifies the people concerned." in place of the sentence of the dry run, and ends with the button "Write
@@ -175,7 +184,8 @@ still asks first.
 ### Non-functional requirements
 
 - **No reading twice**: a synchronisation reads the requests once and plans once, whether it sends or not. With 50
-  writes or fewer, it sends no more reads to the trackers than version 0.1.0 for the same data.
+  writes or fewer, it sends no more reads to the trackers than version 0.1.0 for the same data: the labels of the
+  project (R8) are read for a list that is shown, never by a synchronisation.
 - **Privacy**: the texts of descriptions shown by R10 are neither stored nor written to the error output.
 - **Languages**: every text above in English and in French. The French name of the mode is "essai à blanc":
   "simulation" is already the word of the forecasts.
@@ -211,7 +221,10 @@ still asks first.
   report of an import (`WorkbookPagesTest.kt::saysWhatTheSyncOfAnImportHeldBack`).
 - R8: the page after each of the three, its rows and its figures equal to those of the preview on the same data, the
   total alone for an operation without run, the way back with its filters, and the page without operation
-  (`DryRunTest.kt::showsWhatWasHeldBack`).
+  (`DryRunTest.kt::showsWhatWasHeldBack`); the labels that the project does not have, marked and counted in the preview
+  and in what was held back, one that no work item bears but that the project has, one label alone, none, and labels
+  that cannot be read (`SyncPageTest.kt::marksTheLabelsThatTheProjectDoesNotHave`); the labels that each project of a
+  product does not have (`ProductPagesTest.kt::marksTheLabelsThatEachProjectLacks`).
 - R9: 50 writes are sent and 51 are not; the confirmation sends them; a plan that grew past the number asks again; one
   that shrank is sent (`DryRunTest.kt::asksAboveFiftyWrites`).
 - R10: a block replaced in the middle of a text, a text added at the end, an empty text before
@@ -254,6 +267,8 @@ still asks first.
   - `dryRunPages`: `GET /sync/held` and `POST /sync/dry-run`; `plannedWrites`, the list that this page and the preview
     share;
   - `differingLines(before, after)`: both texts without their common first lines, then without their common last lines.
+- `app`, `UnknownWords.kt`: `checked` completes a plan with its `NewLabels`, those that the project does not have (R8), or
+  why they could not be read, and the lines that show them.
 - `core`, `HeldTracker.kt`: `HeldTracker(inner, refusal, held)`, a `DeliveryTracker` in front of another one: it asks
   `held` at each write and fails with `refusal`, `TrackerError.DryRun` by default, before the connector asks the role
   lock, takes a backup or sends anything. It knows the interface alone, so it holds for any connector. No member is
@@ -300,7 +315,7 @@ the key is on (R2).
 | R4 | `SyncPage.kt`, `DryRun.kt` | `DryRunTest.kt` |
 | R5 | `RoleGate.kt`, `ToDoView.kt` | `DryRunTest.kt` |
 | R6 | `SyncPage.kt`, `LinksPage.kt`, `Writes.kt`, `Run.kt`, `PlanningTracker.kt` | `DryRunTest.kt`, `LinkSyncTest.kt`, `DependencyRunTest.kt`, `PlanningTrackerTest.kt` |
-| R7, R8, R9 | `DryRun.kt`, `SyncPage.kt`, `LinksPage.kt`, `WorkbookPages.kt` | `DryRunTest.kt`, `WorkbookPagesTest.kt` |
+| R7, R8, R9 | `DryRun.kt`, `SyncPage.kt`, `LinksPage.kt`, `WorkbookPages.kt`, `UnknownWords.kt` | `DryRunTest.kt`, `SyncPageTest.kt`, `ProductPagesTest.kt`, `WorkbookPagesTest.kt` |
 | R10 | `DryRun.kt` | `DryRunTest.kt` |
 | R11, R12 | `BacklogEdit.kt`, `CategorisationPage.kt` | `DryRunTest.kt` |
 | R13 | `MilestonesPage.kt`, `ThemesPage.kt`, `PlanningTracker.kt` | `DryRunTest.kt`, `PlanningTrackerTest.kt` |
@@ -341,6 +356,11 @@ the key is on (R2).
   Rejected: "settings and roles", which would keep who synchronises from stopping it.
 - **The page of R8 comes from memory** (2026-12-22): coming back to a list must not read hundreds of work items again,
   and the texts of descriptions have no reason to be on the disk.
+- **The labels of the project are read when the list is shown** (2026-12-27, #345), not when the writes are planned: a
+  synchronisation that sends has no use for them, and a label created in the tracker meanwhile is found the next time.
+  The labels that the cached work items bear are asked first, so a project whose labels are all known costs no read.
+  GitLab creates a label that it does not have when a work item is given it, which no notice says. The line counts, and
+  the rows name: a label alone does not say which work item would get it.
 - **Pitfall, the sync marker**: the run sets the marker of the native links when it sends a section
   (`dependencies.md` R22), so the "After" of R10 can show the marker as it was before.
 

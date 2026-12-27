@@ -160,6 +160,8 @@ internal class Planned(
     val run: RunPlan? = null,
     /** Why there is no run, when there should be one. */
     val noRun: String? = null,
+    /** The labels that the project does not have, known once a page shows the writes ([checked]). */
+    val newLabels: NewLabels = NewLabels(),
 ) {
     /** A write is one row of the list (dry-run § Business rules). */
     val size: Int get() = changes.size + sections.size + (run?.writes?.size ?: 0)
@@ -192,7 +194,7 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
         get(HELD_PAGE) {
             val kept = trackers.mapNotNull { one -> one.dryRun.last?.let { one to it } }
             val held = kept.maxByOrNull { (_, last) -> last.at }?.second
-            val blocks = kept.filter { (_, last) -> last.operation === held?.operation }.map { (one, last) -> Triple(one, last, one.cached(store)) }
+            val blocks = kept.filter { (_, last) -> last.operation === held?.operation }.map { (one, last) -> one.cached(store).let { Triple(one, last.checked(one.tracker, it), it) } }
             // What the operation wrote to the trackers whose dry run is off.
             val written = if (trackers.size > 1) notice.take() else null
             call.respondHtml {
@@ -308,9 +310,10 @@ private fun FlowContent.plannedWrites(planned: Planned, project: String, total: 
         if (read.isNotEmpty()) div("method") { for (sentence in read) p(SECONDARY) { +sentence } }
     }
     if (planned.failures.isNotEmpty()) ul { for (failure in planned.failures) li { +failure } }
+    countedLabels(planned.newLabels)
     if (planned.read != null) {
         if (hasRun) blockHeading(tracker, message("preview.links.heading"))
-        changesTable(planned.changes, project, hasRun, tracker, item)
+        changesTable(planned.changes, planned.newLabels, project, hasRun, tracker, item)
     }
     if (planned.sections.isNotEmpty()) {
         blockHeading(tracker, message("preview.sections.heading"))
@@ -318,11 +321,11 @@ private fun FlowContent.plannedWrites(planned: Planned, project: String, total: 
     }
     if (!hasRun) return
     if (planned.read != null) blockHeading(tracker, message("preview.run.heading"))
-    if (planned.run == null) p { +planned.noRun.orEmpty() } else runTable(planned.run, project, under = planned.read != null, tracker, item)
+    if (planned.run == null) p { +planned.noRun.orEmpty() } else runTable(planned.run, planned.newLabels, project, under = planned.read != null, tracker, item)
 }
 
 /** The [changes] in order: the work item, and what would change (links R24, dry-run R12). */
-private fun FlowContent.changesTable(changes: List<PlannedChange>, project: String, withRun: Boolean, tracker: String?, item: (Long) -> Pair<String, String>?) {
+private fun FlowContent.changesTable(changes: List<PlannedChange>, new: NewLabels, project: String, withRun: Boolean, tracker: String?, item: (Long) -> Pair<String, String>?) {
     if (changes.isEmpty()) {
         empty(message("preview.nothing"))
         return
@@ -337,6 +340,7 @@ private fun FlowContent.changesTable(changes: List<PlannedChange>, project: Stri
                         val words = wouldChange(change)
                         if (change is PlannedChange.Update) {
                             +asSentence(words)
+                            markedLabels(change.added, new)
                             if (change.before.description != change.after.description) descriptionLines(change.before.description, change.after.description)
                         } else {
                             +words
@@ -349,7 +353,7 @@ private fun FlowContent.changesTable(changes: List<PlannedChange>, project: Stri
 }
 
 /** The planned writes of the dependency run, in order, with its notes, [under] the heading of the run when the page has one (dependencies R31). */
-private fun FlowContent.runTable(plan: RunPlan, project: String, under: Boolean, tracker: String?, item: (Long) -> Pair<String, String>?) {
+private fun FlowContent.runTable(plan: RunPlan, new: NewLabels, project: String, under: Boolean, tracker: String?, item: (Long) -> Pair<String, String>?) {
     if (plan.notes.isNotEmpty()) {
         if (under) h3 { +message("preview.notes") } else blockHeading(tracker, message("preview.notes"))
         ul { for (note in plan.notes) li { +note.worded() } }
@@ -367,6 +371,7 @@ private fun FlowContent.runTable(plan: RunPlan, project: String, under: Boolean,
                     td { +message("preview.step.${write.step.name}") }
                     td {
                         +write.says.worded()
+                        markedLabels(write.added, new)
                         write.change?.description?.let { descriptionLines(write.read.orEmpty(), it) }
                     }
                 }
