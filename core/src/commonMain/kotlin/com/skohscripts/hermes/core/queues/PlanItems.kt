@@ -8,7 +8,7 @@ import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.WorkQueueSettings
 
-/** The queue rules of a profile (work-queues R2): its `workQueues` object, and the near-final states of `dependencies`. */
+/** The queue rules of a profile (work-queues R2): its `workQueues` object, the near-final states of `dependencies` and what they cannot tell (work-queues R41). */
 fun queueRules(dependencies: DependencySettings, queues: WorkQueueSettings): QueueRules = QueueRules(
     stateQueues = mapOf(
         Queue.INTEGRATED to queues.stateQueues.integrated,
@@ -28,6 +28,10 @@ fun queueRules(dependencies: DependencySettings, queues: WorkQueueSettings): Que
     }.orEmpty(),
     nearFinalStates = dependencies.nearFinalStates,
     solvableState = queues.solvableState,
+    untold = setOfNotNull(
+        AnomalyKind.NO_STATE.takeIf { dependencies.workflowStates.isEmpty() },
+        AnomalyKind.NO_PRIORITY.takeIf { dependencies.priorityScale.isEmpty() },
+    ),
 )
 
 /** The work items of a tracker as the planner sees them, read through the profile (work-queues R20). */

@@ -6,8 +6,10 @@ import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.WorkQueueSettings
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.queues.Initiative
+import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.reports.PRINT_COLOURS
 import com.skohscripts.hermes.storage.LocalStore
@@ -23,6 +25,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.testing.testApplication
+import kotlinx.html.p
+import kotlinx.html.stream.createHTML
 import java.io.File
 import java.time.LocalDate
 import kotlin.io.path.createTempDirectory
@@ -139,21 +143,52 @@ class ToDoPageTest {
         assertTrue("<a href=\"/to-do\">To do</a>" in client.get("/work-items").bodyAsText())
     }
 
-    /** work-queues R23: a profile without the objects the plan needs says which, in place of the forms and of the plan. */
+    /** work-queues R23, R41: with a name and a delivery tracker alone, the open work items stand in one queue, the earliest due date first, with the forms and the two views of the page; nothing says that they lack a state or a priority, and there is no short copy. */
+    @Test
+    fun plansWithAShortProfile() {
+        val bare = parseProfile("""{"name": "bare", "deliveryTracker": {"provider": "gitlab", "apiUrl": "$API", "project": "$PROJECT"}}""")
+        cache(item(1), item(2, due = "2026-04-10", assignee = "ana"), item(3, due = "2026-03-25"), item(4, open = false), item(5, "state::doing", "priority::1", blockedBy = "#1"))
+        pages(bare) { client ->
+            val html = client.get("/to-do").bodyAsText()
+            val seen = visible(html)
+            assertTrue("To qualify (4)" in seen, seen)
+            assertEquals(listOf("#3", "#2", "#1", "#5"), rows(html).mapNotNull { row -> row.first().takeIf { it.startsWith("#") } })
+            for (part in listOf("action=\"/to-do/limit\"", "action=\"/to-do/initiatives\"", "id=\"by-release\"", "id=\"capacity\"", "id=\"copy-plan\"")) assertTrue(part in html, part)
+            // In the view by release, a line goes on with who has the item.
+            assertTrue("#3 Title 3 · unassigned" in seen && "#2 Title 2 · ana" in seen, seen)
+            for (absent in listOf("no state", "no priority", message("anomalies.heading"), "blocked by")) assertFalse(absent in seen, absent)
+            assertFalse("id=\"copy-brief\"" in html)
+        }
+    }
+
+    /** work-queues R23: above the figures, the page says what the queues lack, with the link to the setting for whoever may change it: its field, or the box of the object that the profile leaves out; a full profile lacks nothing. */
     @Test
     fun saysWhatTheProfileLacks() {
         cache(item(1, "state::doing"))
-        pages(example.copy(workQueues = null)) { client ->
+        val states = "The profile names no workflow states: the queues need them."
+        val queues = "The profile does not say which workflow state feeds which queue."
+        fun link(field: String) = " <a href=\"/settings#$field\">Settings</a>"
+        for ((profile, said) in listOf(
+            example.copy(dependencies = null, workQueues = null) to states + link("has:dependencies"),
+            example.copy(dependencies = example.dependencies!!.copy(workflowStates = emptyList())) to states + link("v:dependencies.workflowStates"),
+            example.copy(workQueues = null) to queues + link("has:workQueues"),
+            example.copy(workQueues = WorkQueueSettings()) to queues + link("has:workQueues.stateQueues"),
+            // A profile that lists its trackers has no form on "Settings".
+            example.copy(workQueues = null, deliveryTracker = example.deliveryTracker.copy(name = "app")) to queues,
+        )) pages(profile) { client ->
+            val html = client.get("/to-do").bodyAsText().replace(Regex(">\\s+<"), "><")
+            assertTrue("<p>$said</p><section class=\"card\"" in html, "$said\n$html")
+            // What a copy takes does not say it.
+            assertTrue(html.indexOf(said) < html.indexOf("id=\"plan-copy\""))
+        }
+        pages { client ->
             val html = client.get("/to-do").bodyAsText()
-            assertTrue("The profile example has no `workQueues` object: the plan needs it." in visible(html), html)
-            assertFalse("dependencies` object" in html)
-            assertFalse("<form" in html)
-            assertFalse("plan-copy" in html)
+            assertTrue("id=\"copy-brief\"" in html && states !in html && queues !in html, html)
         }
-        pages(example.copy(dependencies = null, workQueues = null)) { client ->
-            val seen = visible(client.get("/to-do").bodyAsText())
-            assertTrue("The profile example has no `dependencies` object: the plan needs it. The profile example has no `workQueues` object: the plan needs it." in seen, seen)
-        }
+        // A role that may not change the settings reads the sentence alone.
+        fun linked(vararg rights: Permission) = createHTML(prettyPrint = false).p { settingLink(example, "workQueues", Viewer("Somebody", rights.toSet(), open = false)) }
+        assertEquals("<p></p>", linked(Permission.DELIVERY_READ))
+        assertEquals("<p>${link("has:workQueues")}</p>", linked(Permission.ADMIN_SETTINGS))
     }
 
     /** work-queues R24: without an open item in the cache the page asks for a refresh, and keeps the refresh line, its button and the settings. */

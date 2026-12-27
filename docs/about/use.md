@@ -67,12 +67,13 @@ applications menu to open it, and add `--no-window` where you started `hermes` a
    shows: `https://gitlab.example.org/api/v4` for GitLab. Then press "Save the settings", once for all: HERMES stores
    the token in the keyring of your session, and the rest in your profile. When a setting is refused, the top of the
    page names it, with a link to its field and an example of what to write. The other sections of the example hold
-   invented labels, names and days off: write yours, or clear the box "present" of the sections you do not use. What you
-   leave would go to your tracker: a synchronisation gives your work items the labels of the example, such as
-   `priority::1`, `state::blocked` or `version:2.0`, which GitLab creates when your project does not have them, and
-   writes in their descriptions that Amy Lind, Bo Chen and Cy Moreau rate your requests. The projected ends skip the
-   public holidays of France. HERMES names the words that are left on the pages where they count, and replaces the two
-   addresses of the example by itself.
+   invented labels, names and days off: write yours, or clear the box "present" of the sections you do not use. A field
+   that you empty takes its default, which the page gives under its name: without `priorityScale`, for a project that
+   has no priority, HERMES asks for none and writes none. What you leave would go to your tracker: a synchronisation
+   gives your work items the labels of the example, such as `priority::1`, `state::blocked` or `version:2.0`, which
+   GitLab creates when your project does not have them, and writes in their descriptions that Amy Lind, Bo Chen and Cy
+   Moreau rate your requests. The projected ends skip the public holidays of France. HERMES names the words that are
+   left on the pages where they count, and replaces the two addresses of the example by itself.
    For a repository of GitHub, the provider is `github`, the address `https://api.github.com` and the project
    `owner/repository`. HERMES reads its issues, with their milestones, labels, sub-issues, comments and history, and
    writes nothing to it until your profile allows it ([Write to GitHub](#write-to-github)). An issue closed as "not
@@ -108,6 +109,12 @@ You can also do it all without the pages. Write `~/.config/hermes/profile.json` 
   }
 }
 ```
+
+With this profile, "To do" lists your open work items, those with a due date first. Each key that you add gives more:
+the workflow states, in `dependencies` and `workQueues`, sort them into queues; `priorityScale` orders them; `headings`
+lets HERMES read and write what blocks what. Write only what your team changes: every other key of `dependencies` has a
+default, and what rests on a key that you leave out writes nothing to your tracker. A page that lacks a setting says so,
+with a link to it.
 
 `hermes token set` asks for the token and stores it in the keyring. On a machine without keyring, set the variable
 `HERMES_DELIVERY_TRACKER_TOKEN` instead.

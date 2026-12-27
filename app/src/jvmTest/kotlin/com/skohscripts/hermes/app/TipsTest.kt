@@ -8,6 +8,8 @@ import com.skohscripts.hermes.core.history.HistoryEntry
 import com.skohscripts.hermes.core.history.Outcome
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.priorities.Review
+import com.skohscripts.hermes.core.profile.DependencySettings
+import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.roles.Permission
@@ -52,7 +54,9 @@ class TipsTest {
 
     private fun answers(json: String, role: String = "") = store.saveSetting("", "", "guide:$role", json)
 
-    private fun guided(version: String = "1.2.0", features: List<Feature> = FEATURES, byDefault: Boolean = true, forced: Boolean = false, test: suspend (HttpClient) -> Unit) = testApplication {
+    private fun guided(
+        version: String = "1.2.0", features: List<Feature> = FEATURES, byDefault: Boolean = true, forced: Boolean = false, profile: Profile = this.profile, test: suspend (HttpClient) -> Unit,
+    ) = testApplication {
         application {
             val notice = Notice()
             val reached = Reached(profile, InMemoryTracker(emptyList()), DryRun(store, profile.deliveryTracker, forced, byDefault))
@@ -171,6 +175,11 @@ class TipsTest {
             says("\"To do\" leaves out 20 lines", "20 lines left out")
             store.saveSetting(api, project, "toDo.initiatives", """[{"name":"One","themes":["a"],"weight":1}]""")
             says(null, "initiatives")
+        }
+        // "To do" has a queue without the description of the workflow (work-queues R23).
+        store.saveSetting(api, project, "toDo.initiatives", "[]")
+        guided(profile = profile.copy(dependencies = DependencySettings(themes = profile.dependencies!!.themes), workQueues = null)) { client ->
+            assertTrue("\"To do\" leaves out 20 lines" in client.tip().orEmpty())
         }
     }
 

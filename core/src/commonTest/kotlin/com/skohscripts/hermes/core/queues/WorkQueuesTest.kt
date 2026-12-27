@@ -2,6 +2,7 @@ package com.skohscripts.hermes.core.queues
 
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.parseProfile
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -292,6 +293,24 @@ class WorkQueuesTest {
         assertEquals(1, plan.waitingCount)
         assertEquals(emptyList(), plan.waiting)
         assertEquals(emptyList(), plan(listOf(item(7, state = "doing", assignees = listOf("ana")))).anomalies)
+    }
+
+    /** work-queues R41: what the profile cannot tell is not listed: a state when it names none, a priority when it has no scale; the other kinds stay. */
+    @Test
+    fun leavesOutWhatTheProfileCannotTell() {
+        val items = listOf(item(1, state = null, priority = null), item(2, state = "doing", priority = null), item(3, state = null, blocked = true))
+        fun kinds(untold: Set<AnomalyKind>) = workQueues(items, rules.copy(untold = untold), TODAY, 0, 30).anomalies.map { it.kind }
+        val all = listOf(AnomalyKind.IN_PROGRESS_WITHOUT_ASSIGNEE, AnomalyKind.BLOCKED_STATE_WITHOUT_BLOCKER, AnomalyKind.NO_STATE, AnomalyKind.NO_PRIORITY)
+        assertEquals(all, kinds(emptySet()))
+        assertEquals(all - AnomalyKind.NO_STATE, kinds(setOf(AnomalyKind.NO_STATE)))
+        assertEquals(all - AnomalyKind.NO_STATE - AnomalyKind.NO_PRIORITY, kinds(setOf(AnomalyKind.NO_STATE, AnomalyKind.NO_PRIORITY)))
+
+        val dependencies = settings.dependencies!!
+        fun untold(of: DependencySettings) = queueRules(of, settings.workQueues!!).untold
+        assertEquals(emptySet(), untold(dependencies))
+        assertEquals(setOf(AnomalyKind.NO_STATE), untold(dependencies.copy(workflowStates = emptyList())))
+        assertEquals(setOf(AnomalyKind.NO_PRIORITY), untold(dependencies.copy(priorityScale = emptyList())))
+        assertEquals(setOf(AnomalyKind.NO_STATE, AnomalyKind.NO_PRIORITY), untold(DependencySettings()))
     }
 
     /** work-queues R11: the limit cuts the queues not started and the waiting groups, counts what it leaves out, and 0 cuts nothing. */

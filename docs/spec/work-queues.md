@@ -22,8 +22,8 @@ Status: implemented on 2026-12-19: the planner (#80), then the "To do" page, its
 plan by release, its capacity panel and its view on 2026-12-23 (#178). The figures that lead to their queue (R40 as
 rewritten) implemented on 2026-12-25 (#245); the explanation before the queues and the column of the dependencies alone
 (R27, R32 as rewritten) on 2026-12-27 (#317). The plan read from top to bottom, whose rules are in
-[`plan-order.md`](plan-order.md) (R2, R3, R9 to R11, R16 to R19, R27, R28, R32, R33), on 2026-12-27 (#198). Tickets:
-#80, #86, #178, #198, #245, #317.
+[`plan-order.md`](plan-order.md) (R2, R3, R9 to R11, R16 to R19, R27, R28, R32, R33), on 2026-12-27 (#198). The plan of
+a short profile (R23 as rewritten, R41) on 2026-12-27 (#349). Tickets: #80, #86, #178, #198, #245, #317, #349.
 
 ## 1. Business need
 
@@ -103,6 +103,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   (`plan-order.md` R1); cites an open blocker without the blocked state, an item outside the blocked state with a blocker
   of R9; blocked state without blocker, an item of the blocked state with no blocker of R9; no state, an item of "to
   qualify"; no priority, an item without priority level, whatever its queue.
+- **R41.** When the profile does not name what an inconsistency of R10 rests on, HERMES leaves this kind out: "no state"
+  without workflow states, "no priority" without a priority scale. Such an item lacks nothing that the profile asks for.
 - **R11.** When a queue limit above 0 is given (10 by default, ≥ 0, 0 for no limit), HERMES gives at most that many
   lines in each queue that is not started (acceptance to assign, acceptance to launch, next to start, to specify, to
   draft requirements, other states, to qualify, after unblocking) and at most that many groups of the waiting list, the
@@ -161,7 +163,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   of a theme does (`themes.md` R7).
 - **R21.** When a profile has a `workQueues` object, HERMES validates it with the rest of the profile (`skeleton.md`
   R6), by the rules of § Interfaces: the workflow states of each queue fed by a state, the solvable state, the
-  acceptance prefix and its three values, the two importance labels. A profile without it is valid, and gives no plan.
+  acceptance prefix and its three values, the two importance labels. A profile without it is valid, and R23 says what
+  its plan is.
 
 #### The "To do" page
 
@@ -173,8 +176,14 @@ the plan, where the product owner sets the initiatives and copies the list for t
   release (R39), the capacity (R38) and "Settings of this page", whose line reads "lines per queue, priorities by
   initiative" and which holds the two forms of R30 and R31. It and the page of work items each link to the other
   (`skeleton.md` R11).
-- **R23.** When the profile lacks the `dependencies` or the `workQueues` object, the page shows, in place of the forms
-  and of the plan, "The profile <name> has no `<object>` object: the plan needs it." for each one missing.
+- **R23.** When the profile lacks the `dependencies` or the `workQueues` object, or some of their keys, the page shows
+  the plan all the same, with the default of each (`dependencies.md` R46, § Interfaces). With a name and a delivery
+  tracker alone, every open work item is in "to qualify", in the order of R7: those with a due date first, the earliest
+  one leading. Above the figures, the page then says what would sort them, and leads to the setting (`settings.md` R10):
+  "The profile names no workflow states: the queues need them." without `dependencies.workflowStates`, or "The profile
+  does not say which workflow state feeds which queue." when `workQueues.stateQueues` names none. The button "Copy next
+  developments and analyses" is left out when no state feeds "next to start" nor "to specify", since it copies these two
+  queues (R33).
 - **R24.** When the cache holds no open work item of the project, the page shows, in place of the list, "The cache
   holds no open work item: refresh the backlog." (QUE-29); the refresh line, the "Refresh" button and the panel
   "Settings of this page" stay, without the figures, the copy buttons and the other panels.
@@ -289,11 +298,11 @@ the plan, where the product owner sets the initiatives and copies the list for t
   followed by "(<n> work items)" ("1 work item"); under it the numbered list of its groups, each "Theme <a + b>",
   its leaf themes joined by " + ", or "No theme"; and under each group the numbered list of its items, each as
   "#<number>" linking to its web address, "[P<priority> · must-have]", or "optional", with the parts the item has, its title, then,
-  separated by " · ": its workflow state, "blocked" in the blocked state, "no state" without one; its assignees, or
-  "unassigned"; and "blocked by" with the work items it still waits for and its requests, written as the blockers
-  of R28. The button copies the view as rich text and as plain text, with the messages and the fallback of R33,
-  and the view carries its styles on each element; like the list, it is shown on a light sheet in both themes
-  (`application-theme.md` § Decisions).
+  separated by " · ": its workflow state, "blocked" in the blocked state, "no state" without one, unless the profile
+  names none (R41); its assignees, or "unassigned"; and "blocked by" with the work items it still waits for and its
+  requests, written as the blockers of R28. The button copies the view as rich text and as plain text, with the
+  messages and the fallback of R33, and the view carries its styles on each element; like the list, it is shown on a
+  light sheet in both themes (`application-theme.md` § Decisions).
 - **R40.** When the plan has open items, the page shows above the list a card of figures
   (`application-theme.md` R11): the count of open work items, named "open work items" ("open work item" for one)
   and followed by "<k> optional" when some are; the count of each queue given, under its name in lower case; and
@@ -310,7 +319,7 @@ the plan, where the product owner sets the initiatives and copies the list for t
   acceptance prefix with its three values, and the importance labels. The notions that the dependency run already
   reads stay where they are, in the profile's `dependencies` object (`dependencies.md` R25): the workflow states in
   order, the near-final states, the blocked label, the priority scale, the theme family and the texts of the
-  blocked-by section. A plan needs both objects.
+  blocked-by section. A profile may leave out either object, or any of their keys (R23).
 - **Two orders, on purpose.** The queues order the work without the release (R5): they say what to pick up next.
   The plan by release orders it with the release (`themes.md` R7): it says what each date asks for. Both read the
   same items (R20) and the same dependencies (R4).
@@ -384,7 +393,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - A cycle of blockers in one queue shared between initiatives: the moves of R16 stop at their bound; no line is lost.
   "After unblocking" never holds one (R17).
 - A profile without theme family: no item has a theme. A profile without blocked label: no item is in the blocked
-  state (R20).
+  state (R20). A profile without `dependencies.headings`: no item waits for another one (`dependencies.md` R47), and one
+  of the blocked state is listed as "blocked state without blocker" (R10).
 - A queue limit, a due-soon window or a weight of the other themes below 0, or a today that is not a real day: the
   caller's error, refused with a message that names the bound.
 - A release due today: 0.0 week left, no rate needed, and not overdue yet (R37).
@@ -432,6 +442,9 @@ the plan, where the product owner sets the initiatives and copies the list for t
   (`WorkQueuesTest.kt::groupsTheWaitingListByBlocker`); the circles (`plan-order.md` R7).
 - R10: the five kinds, their order, the items by number, an empty kind left out
   (`WorkQueuesTest.kt::listsTheInconsistencies`); an item almost finished without assignee (`plan-order.md` R1).
+- R41: a profile without workflow states and one without scale, each losing its kind and no other
+  (`WorkQueuesTest.kt::leavesOutWhatTheProfileCannotTell`), and the page of one that has neither
+  (`ToDoPageTest.kt::plansWithAShortProfile`).
 - R11: not-started queues and groups cut, queues in progress whole, the counts, 0 for no limit, a negative limit
   refused (`WorkQueuesTest.kt::limitsTheQueuesNotStarted`).
 - R5 to R11: the fixture `work-queues/workQueues.json` replays.
@@ -457,7 +470,9 @@ the plan, where the product owner sets the initiatives and copies the list for t
   out (`WorkQueuesTest.kt::readsAWorkItemThroughTheProfile`).
 - R22: the title, the heading, the project line, the plan of the cache, the three panels in their order under it,
   the links between the two pages, no request to the tracker (`ToDoPageTest.kt::showsThePlanOfTheCache`).
-- R23: a profile without `workQueues`, and one without `dependencies` (`ToDoPageTest.kt::saysWhatTheProfileLacks`).
+- R23: a profile with a name and a delivery tracker alone: its one queue, its order, its two forms, its two views, no
+  short copy, no inconsistency, no "no state" (`ToDoPageTest.kt::plansWithAShortProfile`); the sentence of each lacking
+  setting, its link, and who has it (`ToDoPageTest.kt::saysWhatTheProfileLacks`).
 - R24: an empty cache, and closed items only: the button and the settings stay, the figures and the copy buttons
   do not (`ToDoPageTest.kt::asksForARefreshWhenNothingIsOpen`).
 - R25: "never refreshed", the text button, the time after a refresh, the notice once with its counts, a failed
@@ -627,6 +642,7 @@ least one character, and every list holds strings of at least one character:
 | Req. | Code | Tests |
 |------|------|-------|
 | R1 to R11 | `WorkQueues.kt` | `WorkQueuesTest.kt`, `PlanOrderTest.kt`, `ConformanceReplayTest.kt` |
+| R41 | `WorkQueues.kt` (`QueueRules.untold`), `PlanItems.kt` (`queueRules`) | `WorkQueuesTest.kt` |
 | R12 to R19 | `Initiatives.kt` | `WorkQueuesTest.kt`, `PlanOrderTest.kt`, `ConformanceReplayTest.kt` |
 | R20 | `PlanItems.kt` | `WorkQueuesTest.kt` |
 | R21 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
@@ -639,6 +655,14 @@ least one character, and every list holds strings of at least one character:
 
 ### Decisions and pitfalls
 
+- **The page needs no key of the profile** (2026-12-27, #349): reopens R23 of 2026-12-19 (#86), two sentences in place
+  of the page for whoever had not described their workflow in some twenty keys. Titles, due dates and assignees are
+  enough for a first list, and the page says what would sort it further. Rejected: another name than "to qualify" for
+  the one queue of a profile without workflow states: it holds what has no state, which is true of these items, and a
+  sentence above says why they are all there.
+- **What the profile cannot tell is a parameter of the planner** (2026-12-27, #349, R41): `queueRules` gives the kinds
+  to leave out, none by default, so that the parity fixtures replay as they were. "Blocked state without blocker" stays
+  even without heading: it is the only place of the page that names these items.
 - **"Refresh" only reads** (accepted by the owner, 2026-12-26, #28): in the reference, the same button runs the whole
   synchronisation, writes included. Here the synchronisation has its own page (`dependencies.md` R30), so that a
   person can read fresh data without notifying anybody.
