@@ -134,13 +134,13 @@ class TrackerContractTest {
         }
     }
 
-    /** providers R9, R16, R26, R41: GitLab declares them all; an operation needing a missing capability fails before any change. */
+    /** providers R9, R16, R26, R41, R54: GitLab declares them all; an operation needing a missing capability fails before any change. */
     @Test
     fun refusesWhatItsCapabilitiesLack() = runTest {
         val declared = mapOf(
             "gitlab" to Capability.entries.toSet(),
             "in-memory" to setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES, Capability.MILESTONES, Capability.START_DATES, Capability.ASSIGNEES),
-            "github" to Capability.entries.toSet() - setOf(Capability.RELATED_LINKS, Capability.START_DATES, Capability.ATTACHMENTS),
+            "github" to Capability.entries.toSet() - setOf(Capability.RELATED_LINKS, Capability.START_DATES, Capability.ATTACHMENTS, Capability.MOVED_ITEMS),
         )
         for ((name, tracker) in connectors()) {
             assertEquals(declared[name], tracker.capabilities, name)
@@ -170,6 +170,7 @@ class TrackerContractTest {
                 assertEquals("the tracker does not support start dates", failure { tracker.createMilestone(MilestoneChange("v2", "2026-03-01")) }, name)
                 assertEquals("the tracker does not support start dates", failure { tracker.updateMilestone(4, MilestoneChange(startDate = "2026-03-02")) }, name)
             }
+            if (Capability.MOVED_ITEMS in missing) assertEquals("the tracker does not support moved items", failure { tracker.movedItems() }, name)
             if (Capability.HISTORY in missing) assertEquals("the tracker does not support history", failure { tracker.milestoneEvents(1) }, name)
             if (Capability.COMMENTS in missing) {
                 assertEquals("the tracker does not support comments", failure { tracker.comments(1) }, name)

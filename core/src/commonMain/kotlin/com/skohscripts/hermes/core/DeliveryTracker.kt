@@ -82,6 +82,9 @@ interface DeliveryTracker {
     /** The parent and the blocking links of each work item that has some, in the project or elsewhere (R50). */
     suspend fun nativeLinks(): List<NativeLinks>
 
+    /** The web address of what each moved work item became, by number (R54): one that the token may not see is left out. */
+    suspend fun movedItems(): Map<Long, String>
+
     /** The comments people wrote among the last notes of each work item, by number (R32). */
     suspend fun recentComments(): Map<Long, RecentComments>
 
@@ -121,6 +124,9 @@ enum class Capability(val label: String) {
     COMMENTS("comments"),
     HIERARCHY("hierarchy"),
     ATTACHMENTS("attachments"),
+
+    /** The destination of a work item that moved to another project (providers R54). */
+    MOVED_ITEMS("moved items"),
 
     /** Any write: a tracker that HERMES only reads does not offer it (product R7). */
     WRITES("writes"),

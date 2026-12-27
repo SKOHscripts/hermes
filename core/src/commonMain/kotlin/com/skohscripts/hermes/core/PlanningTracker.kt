@@ -76,6 +76,7 @@ class PlanningTracker(private val inner: DeliveryTracker) : DeliveryTracker {
     override suspend fun family(number: Long): WorkItemFamily = inner.family(number)
     override suspend fun hierarchy(): List<HierarchyItem> = inner.hierarchy()
     override suspend fun nativeLinks(): List<NativeLinks> = inner.nativeLinks()
+    override suspend fun movedItems(): Map<Long, String> = inner.movedItems()
     override suspend fun recentComments(): Map<Long, RecentComments> = inner.recentComments()
     override suspend fun attachment(url: String): ByteArray = inner.attachment(url)
 

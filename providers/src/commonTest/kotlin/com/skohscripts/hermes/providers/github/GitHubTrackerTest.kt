@@ -358,12 +358,13 @@ class GitHubTrackerTest {
         )
     }
 
-    /** providers R38, R41: GitHub offers every write and every capability but three; what needs one of these is refused before any request, and an empty start date asks for nothing. */
+    /** providers R38, R41, R54: GitHub offers every write and every capability but four; what needs one of these is refused before any request, and an empty start date asks for nothing. */
     @Test
     fun offersWhatGitHubHolds() = runTest {
         fake.addRepository(PROJECT, 7, listOf(item(1), item(2)), listOf(Milestone(1, "v1", true)))
         val tracker = tracker()
-        assertEquals(setOf(Capability.RELATED_LINKS, Capability.START_DATES, Capability.ATTACHMENTS), Capability.entries.toSet() - tracker.capabilities)
+        assertEquals(setOf(Capability.RELATED_LINKS, Capability.START_DATES, Capability.ATTACHMENTS, Capability.MOVED_ITEMS), Capability.entries.toSet() - tracker.capabilities)
+        assertEquals("the tracker does not support moved items", failure { tracker.movedItems() }.message)
         val lacking = "the tracker does not support "
         assertEquals("${lacking}attachments", failure { tracker.attachment("https://github.com/user-attachments/assets/1") }.message)
         assertEquals("${lacking}related links", failure { tracker.addLink(1, 2, LinkType.RELATES_TO) }.message)

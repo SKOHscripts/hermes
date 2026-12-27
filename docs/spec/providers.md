@@ -148,9 +148,9 @@ configured address.
 
 - **R9.** When a caller asks a connector what it supports, it gets its capabilities, among "description writes",
   "labels", "milestones", "start dates", "assignees", "links", "related links", "history", "comments", "hierarchy",
-  "attachments" and "writes"; reading work items, one by one or all of them, needs none; reading a file needs
+  "attachments", "moved items" and "writes"; reading work items, one by one or all of them, needs none; reading a file needs
   "attachments" (R29); any write needs "writes" too, which a tracker that HERMES only reads does not offer
-  (`product.md` R7). The GitLab connector declares all twelve. When a caller asks for an operation whose capability the
+  (`product.md` R7). The GitLab connector declares all thirteen. When a caller asks for an operation whose capability the
   connector does not declare, the connector fails with "the tracker does not support <capability>" before it reads or
   writes anything: reading labels or a label history, or a change that adds or removes labels, needs "labels"; reading
   milestones or a milestone history, or a change of milestone, needs "milestones" (a history needs "history" too), and
@@ -270,6 +270,13 @@ configured address.
   links of a work item fail with "more than 100 links of work item #<n>: not supported by this version". The bounds, the
   errors and the nature of the request are those of R31. The in-memory connector refuses with "the tracker does not
   support links".
+- **R54.** When HERMES reads the work items that moved (`product.md` R11), the connector of a GitLab answers, by number,
+  the web address of the work item that each one became: one query of its own by pages of 100 issues, for `movedTo`, so
+  that a tracker that does not know the field refuses this read alone. A work item that did not move, or whose
+  destination the token may not see, is not in the answer. The bounds, the errors and the nature of the request are
+  those of R31. The connectors of GitHub and in memory do not declare "moved items" and refuse with "the tracker does
+  not support moved items": an issue transferred on GitHub leaves its repository, and the next reading of the work items
+  no longer has it.
 - **R29.** When HERMES reads a file by its web address, an image of a release note, the connector asks for it with
   GET and answers its bytes. It sends the token only when the address has the scheme, the host and the port of the
   tracker's API address: any other address is asked without it (R3). An answer outside 2xx fails as in R5, a
@@ -332,9 +339,9 @@ configured address.
 
 #### The GitHub connector (writes)
 
-- **R41.** The GitHub connector offers the writes of R4 and declares every capability of R9 but three: "related links",
+- **R41.** The GitHub connector offers the writes of R4 and declares every capability of R9 but four: "related links",
   as GitHub gives its links "relates to" to read (R36) and takes them by no request of R42; "start dates", as its
-  milestones have none; and "attachments", as the addresses of its files are those of the site (§ Out of scope). The
+  milestones have none; and "attachments", as the addresses of its files are those of the site (§ Out of scope); and "moved items" (R54). The
   callers do without them: no link "relates to" is added, nor removed to make room for a blocker, since GitHub holds
   both (`links.md` R13, `dependencies.md` R17, `backlog.md` R14), and the form of a milestone has no start date
   (`backlog.md` R15); an empty one asks for nothing. Whether a repository is written to at all is its access, "read"
@@ -517,7 +524,7 @@ configured address.
   the requests of levels 0 to 4 are read, and a request of level 5 is a leaf as it stands.
 - **Request-tracker capabilities** (decision 0005): "sub-requests". The writes come with their slice (§ Out of scope).
 - **Capabilities** (decision 0005, the names this slice fixes): "writes", "description writes", "labels", "milestones",
-  "assignees", "links", "history", "comments", "hierarchy", "attachments". The two capabilities that depend on the
+  "assignees", "links", "history", "comments", "hierarchy", "attachments", "moved items". The two capabilities that depend on the
   tracker's edition are not declared, as nothing needs to know them: native "blocks" links have a profile switch (§ Out
   of scope), and for exclusive scoped labels HERMES removes itself what such a tracker would (`dependencies.md` R20,
   R40), so a change gives the same labels with and without them (§ Decisions).
@@ -660,6 +667,9 @@ configured address.
   three pages, with the query refused (`GitLabTrackerTest.kt::readsTheNativeLinksThroughTheQueryEndpoint`); two
   repositories, one that the token may not see and more than 100 links of each side
   (`GitHubTrackerTest.kt::readsTheNativeLinks`); the refusal of the in-memory connector is one of R9's.
+- R54: two pages, an issue that did not move, a refusal and its sentence (`GitLabTrackerTest.kt::readsTheMovedWorkItems`); the
+  capability that GitHub and the in-memory connector lack (`GitHubTrackerTest.kt::offersWhatGitHubHolds`,
+  `TrackerContractTest.kt::refusesWhatItsCapabilitiesLack`).
 - R39: `WallETest.kt::knowsGitLabOnly`, `ShadowCommandTest.kt::refusesWhatItCannotRun`.
 - R38: replaced by R41, with its test (`GitHubTrackerTest.kt::offersWhatGitHubHolds`).
 - R41: what the connector declares, and what it refuses before any request
@@ -899,6 +909,7 @@ None: nothing is stored.
 | `family(number)`, with `WorkItemFamily(parent, children)`, `FamilyItem(number, title, description, state, comments)` and `HumanComment(author, body, createdAt)` | the work item and its children (R28) | hierarchy |
 | `hierarchy()`, with `HierarchyItem(number, parent, title, state, webUrl)` | every work item of the project with its parent (R31) | hierarchy |
 | `nativeLinks()`, with `NativeLinks(number, parent, blockedBy, blocks)` and `LinkedItem(url, title, state)` | the parent and the blocking links of each work item that has some (R50) | links |
+| `movedItems()`, by number | the web address of what each moved work item became (R54) | moved items |
 | `recentComments()` | the comments people wrote among the last notes of each work item, and the time these notes start at, by work item (R32) | comments |
 | `attachment(url)` | the bytes of the file (R29) | attachments |
 | `update(number, change)` | the work item after the change (R10) | per part of the change (R9) |
@@ -1011,6 +1022,7 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
 | R29 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R31, R32 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R50 | `GitLabTracker.kt`, `GitHubTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `GitHubTrackerTest.kt`, `TrackerContractTest.kt` |
+| R54 | `GitLabTracker.kt`, `GitHubTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `GitHubTrackerTest.kt`, `TrackerContractTest.kt` |
 | R33 | `ShadowCommand.kt`, `Main.kt` | `ShadowCommandTest.kt` |
 | R23 | `FakeRedmine.kt` | `FakeRedmineTest.kt` |
 | R24 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |

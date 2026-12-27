@@ -724,6 +724,21 @@ class GitLabTrackerTest {
         assertEquals("unexpected answer from the tracker: the query endpoint answered: the field of NativeLinks does not exist", assertFailsWith<TrackerException> { tracker().nativeLinks() }.message)
     }
 
+    /** providers R54: what each moved issue became, over two pages, one that did not move left out, and a refusal of the query. */
+    @Test
+    fun readsTheMovedWorkItems() = runTest {
+        fake.addProject(PROJECT, (1L..130L).map { WorkItem(it, "Item $it", WorkItemState.CLOSED, "") })
+        fake.setMoved(PROJECT, 2, "https://gitlab.example.org/example-group/example-library/-/issues/7")
+        fake.setMoved(PROJECT, 130, "https://gitlab.example.org/elsewhere/tool/-/issues/1")
+        assertEquals(
+            mapOf(2L to "https://gitlab.example.org/example-group/example-library/-/issues/7", 130L to "https://gitlab.example.org/elsewhere/tool/-/issues/1"),
+            tracker().movedItems(),
+        )
+        assertTrue(GitLabTracker.MOVED_QUERY.startsWith("query MovedItems(") && "mutation" !in GitLabTracker.MOVED_QUERY)
+        fake.failingQueries = setOf("MovedItems")
+        assertEquals("unexpected answer from the tracker: the query endpoint answered: the field of MovedItems does not exist", assertFailsWith<TrackerException> { tracker().movedItems() }.message)
+    }
+
     /**
      * providers R32: the comments people wrote among the last notes of each work item, the earliest first, read page
      * after page through the query endpoint, with the time these notes start at when the tracker gave as many as it
