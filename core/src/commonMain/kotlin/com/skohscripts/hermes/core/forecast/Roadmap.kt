@@ -27,16 +27,12 @@ data class RoadmapRow(
     val nextRelease: String?,
 )
 
-/** Two consecutive releases that run together for [days] (forecast R26). */
-data class RoadmapOverlap(val release: String, val nextRelease: String, val days: Int)
-
 /** The [days] without a release between two consecutive ones (forecast R26). */
 data class RoadmapGap(val release: String, val nextRelease: String, val days: Int, val from: LocalDate, val to: LocalDate)
 
 /** The releases on their shared axis, from [axisStart] to [axisEnd], with the first days of month in it (forecast R25). */
 class Roadmap(
     val rows: List<RoadmapRow>,
-    val overlaps: List<RoadmapOverlap>,
     val gaps: List<RoadmapGap>,
     val axisStart: LocalDate,
     val axisEnd: LocalDate,
@@ -65,15 +61,16 @@ fun releaseRoadmap(releases: List<ReleaseSpan>, today: LocalDate, throughput: Do
     val days = placed.flatMap { listOfNotNull(it.start, it.end, it.release.projectedEnd) } + today
     val axisStart = days.min()
     val axisEnd = days.max()
-    val overlaps = mutableListOf<RoadmapOverlap>()
     val gaps = mutableListOf<RoadmapGap>()
     val rows = placed.mapIndexed { index, it ->
         val release = it.release
         val next = placed.getOrNull(index + 1)
         // The capacity of the whole window, its past part included, in working days.
         val capacity = release.dueDate?.takeIf { due -> due > it.start }?.let { due -> throughput * Workdays.businessDaysBetween(it.start, due, holidays) / WORKING_DAYS_PER_WEEK }
-        if (next != null && next.start < it.end) overlaps += RoadmapOverlap(release.release, next.release.release, next.start.daysUntil(it.end))
-        if (next != null && next.start > it.end) gaps += RoadmapGap(release.release, next.release.release, it.end.daysUntil(next.start), it.end, next.start)
+        // The dates of an overlap (forecast R14), never an assumed one: two releases do not both overlap and leave a gap.
+        val lastDay = release.lastDay
+        val nextStart = next?.release?.startDate
+        if (lastDay != null && nextStart != null && nextStart > lastDay) gaps += RoadmapGap(release.release, next.release.release, lastDay.daysUntil(nextStart), lastDay, nextStart)
         RoadmapRow(
             release.release, it.start, it.end, release.startDate, release.dueDate, release.projectedEnd, release.remaining,
             capacity?.let { round(it).toInt() }, capacity != null && release.remaining > capacity, capacity?.let { maxOf(0, round(release.remaining - it).toInt()) } ?: 0,
@@ -81,5 +78,5 @@ fun releaseRoadmap(releases: List<ReleaseSpan>, today: LocalDate, throughput: Do
         )
     }
     val months = generateSequence(LocalDate(axisStart.year, axisStart.month, 1)) { it.plus(1, DateTimeUnit.MONTH) }.dropWhile { it < axisStart }.takeWhile { it <= axisEnd }.toList()
-    return Roadmap(rows, overlaps, gaps, axisStart, axisEnd, months)
+    return Roadmap(rows, gaps, axisStart, axisEnd, months)
 }

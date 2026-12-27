@@ -59,6 +59,9 @@ These are the features of this domain in the reference implementation (Python, `
   what it feeds; kept and corrected as decided above, and the forecast spec says where the scope margin is shown.
 - **FCS-36 is kept** (recommended, owner's delegation of 2026-12-19): `never` used so far, as the share link (S10); kept with it
   ([exports and sharing](exports-and-sharing.md), § Decisions).
+- **FCS-30 is changed** (2026-12-27, #343), so that the page says one thing of two releases ([forecast spec](../spec/forecast.md),
+  § Decisions). The roadmap names the overlaps of FCS-05, and a gap runs from the due date of a release, or a later projected end, to
+  the start date declared for the next. FCS-05 no longer flags a release that starts once the next version is over.
 
 ## Done when
 

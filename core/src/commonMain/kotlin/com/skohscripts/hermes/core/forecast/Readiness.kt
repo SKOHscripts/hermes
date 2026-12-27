@@ -196,21 +196,27 @@ fun releaseReadiness(
     }.sortedWith(compareBy<Readiness>({ it.dueDate == null }, { it.dueDate }, { it.release }))
 }
 
-/** What [versionOverlaps] reads of a release. */
-data class ReleaseSpan(val release: String, val startDate: LocalDate?, val projectedEnd: LocalDate?, val dueDate: LocalDate?, val remaining: Int = 0, val empty: Boolean = false)
+/** What [versionOverlaps] and [releaseRoadmap] read of a release. */
+data class ReleaseSpan(val release: String, val startDate: LocalDate?, val projectedEnd: LocalDate?, val dueDate: LocalDate?, val remaining: Int = 0, val empty: Boolean = false) {
+    /** Its due date, or a later projected end (forecast R14, R26); `null` without either. */
+    val lastDay: LocalDate? get() = listOfNotNull(dueDate, projectedEnd).maxOrNull()
+}
 
 /** The releases a release overlaps, each with the days of the overlap (forecast R14). */
 data class Overlap(val next: String? = null, val nextDays: Int? = null, val previous: String? = null, val previousDays: Int? = null)
 
 /**
  * The releases whose projected end passes the declared start of the next one, in the order of the versions, by
- * title (forecast R14): no date is moved, and a release that overlaps nothing is absent.
+ * title (forecast R14): no date is moved, and a release that overlaps nothing is absent. The table of the releases and
+ * the roadmap both show them (forecast R26).
  */
 fun versionOverlaps(releases: List<ReleaseSpan>): Map<String, Overlap> {
     val overlaps = mutableMapOf<String, Overlap>()
     val ordered = releases.sortedWith(compareBy<ReleaseSpan, String>(VERSION_ORDER) { it.release }.thenBy { it.dueDate == null }.thenBy { it.dueDate })
     for ((current, next) in ordered.zipWithNext()) {
         val days = current.projectedEnd?.let { end -> next.startDate?.daysUntil(end) }?.takeIf { it > 0 } ?: continue
+        // A maintenance release may start once the later version is over.
+        if (current.startDate != null && next.lastDay?.let { it < current.startDate } == true) continue
         overlaps[current.release] = (overlaps[current.release] ?: Overlap()).copy(next = next.release, nextDays = days)
         overlaps[next.release] = (overlaps[next.release] ?: Overlap()).copy(previous = current.release, previousDays = days)
     }

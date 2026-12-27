@@ -136,14 +136,14 @@ that counts on as much growth again. A refresh only sees what changed since the 
 the title of the page, asks the tracker when each work item entered its release and its states, and corrects these
 figures; the page says when it was last done and asks for it again after 30 days. On a large project the tracker may
 ask to wait before the end: the page then says how many work items were read and from when to read again, and the next
-reading goes on from there. Under the table, the folded panel
-"Roadmap" places the dated releases on one time axis and tells which ones overlap, where the plan has a gap, and which
-release holds more than the team delivers in its window, with what to carry over to the next one; its line says how
-many releases are placed, and how many are overloaded or late. "New milestone", folded under it, creates one. The
-title of a release opens its dashboard, above the work items of that release: its risk and its dates under its title,
-then its figures: the progress, what remains, the projected end, the cautious date and, when the release has a due
-date, the chance to be done by it, counted on the same simulations as the cautious date. Under them come the open
-items by workflow state, a burn-up chart of the scope and of what is delivered with the projection, drawn from what
+reading goes on from there. Under the table, the folded panel "Roadmap" places the dated releases on one time axis and
+tells which ones overlap, as the table does, where a gap is left between two, and which release holds more than the
+team delivers in its window, with what to carry over to the next one; its line says how many releases are placed, and
+how many are overloaded or late. "New milestone", folded under it, creates one. The title of a release opens its
+dashboard, above the work items of that release: its risk and its dates under its title, then its figures: the
+progress, what remains, the projected end, the cautious date and, when the release has a due date, the chance to be
+done by it, counted on the same simulations as the cautious date. Under them come the open items by workflow state, a
+burn-up chart of the scope and of what is delivered with the projection, drawn from what
 each refresh saw of the release from the first one on, and a go/no-go list of six checks before the release. The panel
 "Team flow" of the page of work items gives the pace of the team, its delivery time (the days within which 85 % of the
 closed work items were delivered) and the open work items that have been waiting longer than that. The page "Themes"

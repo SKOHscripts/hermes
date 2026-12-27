@@ -436,7 +436,9 @@ private fun FlowContent.roadmapBody(releases: Releases, of: Reached) {
         }
     }
     h3 { +message("roadmap.overlaps") }
-    if (roadmap.overlaps.isEmpty()) empty(message("roadmap.overlaps.none")) else ul { for (it in roadmap.overlaps) li { +message("roadmap.overlap", it.release, it.nextRelease, it.days) } }
+    // Those of the table: the page says one thing of two releases (forecast R26).
+    val overlaps = releases.overlaps.filterValues { it.next != null }
+    if (overlaps.isEmpty()) empty(message("roadmap.overlaps.none")) else ul { for ((release, it) in overlaps) li { +message("roadmap.overlap", release, it.next!!, it.nextDays!!) } }
     h3 { +message("roadmap.gaps") }
     if (roadmap.gaps.isEmpty()) empty(message("roadmap.gaps.none")) else ul { for (it in roadmap.gaps) li { +message("roadmap.gap", it.release, it.nextRelease, it.days, "${it.from}", "${it.to}") } }
     h3 { +message("roadmap.rebalancing") }
