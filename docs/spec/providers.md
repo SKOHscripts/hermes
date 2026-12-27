@@ -4,8 +4,8 @@ _Role: what HERMES reads from a delivery tracker and the writes it sends there, 
 `core`, decided by the tracker's capabilities, every description write guarded and every request locked by role: the
 GitLab connector, the GitHub connector, which reads only, and an in-memory test connector; and what HERMES reads from a
 request tracker, behind its own abstraction: the Redmine connector, an in-memory test connector and a synthetic Redmine.
-The rest of the domain (the writes to the request tracker, the cache, the sync and its history) comes with later slices
-(§ Out of scope). Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/DeliveryTracker.kt`,
+The rest of the domain (the section written in a request, the cache, the sync and its history) is in the specs that
+§ Out of scope names. Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/DeliveryTracker.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/WorkItem.kt`,
 `providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/gitlab/GitLabTracker.kt`,
 `providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/github/GitHubTracker.kt`,
@@ -27,7 +27,7 @@ The rest of the domain (the writes to the request tracker, the cache, the sync a
 Status: implemented on 2026-12-18, for the delivery-tracker connector (#66), and on 2026-12-19 for the reads of the
 request-tracker connector (#91) and the comments of a work item (#120), on 2026-12-23 for the hierarchy and the last
 comments of a project (#176), on 2026-12-24 for the command of the shadow run (#214), on 2026-12-26 for the reads of the
-GitHub connector (#46); the rest of the domain comes with its slices (§ Out of scope), and acceptance step A1, the
+GitHub connector (#46); the rest of the domain is in the specs that § Out of scope names, and acceptance step A1, the
 shadow run, was replaced on 2026-12-26 by a comparison of both versions on a copy of the data (#28). Tickets: #66, #46.
 
 ## 1. Business need

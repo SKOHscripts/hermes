@@ -281,7 +281,8 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
 
 #### Acceptance step (the owner's)
 
-- **A1. Shadow run of the dependency run.** On the owner's side, against the reference tracker and one project of
+- **A1. Shadow run of the dependency run.** Replaced on 2026-12-26 by a comparison of both versions on a copy of the
+  data (#28). The step read: on the owner's side, against the reference tracker and one project of
   the reference profile, from one live state that nobody changes meanwhile: the reference's script runs in write
   mode with `--force`, its transport replaced by a recorder that answers the reads from the tracker and records each
   write instead of sending it (`conformance.md` R12, R13: `python -m oracle.shadow ci-robot`); then `wall-e

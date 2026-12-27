@@ -16,8 +16,8 @@ project, the application lists them on a page, and native WALL-E reads the same 
 `profiles/example.json`, `app/src/jvmMain/resources/simplelogger.properties`. Tests: `ProfileTest.kt`, `ProfileFilesTest.kt`, `GitLabTrackerTest.kt`, `FakeGitLabTest.kt`,
 `LaunchTest.kt`, `TokenTest.kt`, `DemoTest.kt`, `WallETest.kt`, `PdfEarlyCheckTest.kt`._
 
-Status: implemented on 2026-12-18; acceptance step A5 passed on 2026-12-18, steps A2 and A4 with the owner (#28), step
-A3 withdrawn; step A1 waits for a pipeline that runs WALL-E
+Status: implemented on 2026-12-18; acceptance step A5 passed on 2026-12-18, and steps A2 and A4 passed with the owner
+(#28); step A3 withdrawn; step A1 waits for a pipeline that runs WALL-E
 ([decision 0016](../decisions/0016-pipeline-script-may-stay.md)). Ticket: #27.
 
 ## 1. Business need
