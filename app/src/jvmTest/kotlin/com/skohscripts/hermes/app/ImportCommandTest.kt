@@ -251,7 +251,7 @@ class ImportCommandTest {
 
         // 1. The profile, before anything of the data folder.
         assertEquals(2, run(export("another/project"), "--write", profile = "$dir/missing.json"))
-        assertEquals(listOf("no profile at $dir/missing.json: copy profiles/example.json there and edit it, or run hermes --demo"), err)
+        assertEquals(listOf("no profile at $dir/missing.json: start HERMES once without --profile, which writes a first one, or run hermes --demo"), err)
         assertFalse(Files.exists(folder))
 
         // 2. No HERMES runs on the data folder.

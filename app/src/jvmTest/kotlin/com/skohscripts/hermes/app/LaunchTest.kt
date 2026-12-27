@@ -787,7 +787,7 @@ class LaunchTest {
         val path = File(config, "hermes/profile.json")
         for (args in listOf(listOf("--profile", "$path"), listOf("token", "set"), listOf("--check-keyring"))) {
             assertEquals(Launch.Exit(2), run(*args.toTypedArray(), env = env + ("XDG_CONFIG_HOME" to config.path)))
-            assertEquals(listOf("no profile at $path: copy profiles/example.json there and edit it, or run hermes --demo"), err)
+            assertEquals(listOf("no profile at $path: start HERMES once without --profile, which writes a first one, or run hermes --demo"), err)
             err.clear()
         }
         assertEquals(emptyList(), config.list()!!.toList())

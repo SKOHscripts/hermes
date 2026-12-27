@@ -369,7 +369,7 @@ internal fun loadProfile(path: String, err: (String) -> Unit): Profile? = loaded
 private fun <T> loaded(path: String, err: (String) -> Unit, take: (Product) -> T): T? {
     val file = File(path)
     if (!file.exists()) {
-        err("no profile at $path: copy profiles/example.json there and edit it, or run hermes --demo")
+        err("no profile at $path: start HERMES once without --profile, which writes a first one, or run hermes --demo")
         return null
     }
     return try {

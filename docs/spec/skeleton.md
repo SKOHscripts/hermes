@@ -260,8 +260,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 ### Errors and edge cases
 
 - **No profile file** at the path that `--profile` names, or at the default path for a command that is not a start
-  (`token set`, `import`, `shadow`, `--check-keyring`): HERMES stops (exit 2) with "no profile at <path>: copy
-  profiles/example.json there and edit it, or run hermes --demo". A start without `--profile` writes it (R24).
+  (`token set`, `import`, `shadow`, `--check-keyring`): HERMES stops (exit 2) with "no profile at <path>: start
+  HERMES once without --profile, which writes a first one, or run hermes --demo" (R24).
 - **All ports 8000 to 8019 busy**: exit 2, "no free port from 8000 to 8019: use --port". **`--port N` busy**: exit 2,
   "port N is in use". `--port` outside 1 to 65535: exit 2.
 - **Profile valid but project unknown, token refused**: the application starts; a refresh says why it failed
@@ -629,6 +629,10 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **The language of the system serves the first profile only** (2026-12-27, #353): the pages speak the language of the
   profile, which serves one team (`work-queues.md` § Decisions). Read at each start, the system would change it for
   everybody the day HERMES moves to another machine. A profile without `language` stays in English.
+- **A command that finds no profile writes none** (2026-12-27, #353): `hermes token set` stores the token under the name
+  of the profile, and a name taken from the example would lose it at the first change of that name in the file. The
+  sentence sends to the start, which writes the profile and opens the page that changes it; it sent to
+  `profiles/example.json`, which is in the folder of HERMES.
 - **The plain command opens the window** (2026-12-26, #303; from 2026-12-17 it only printed its address, and
   `--window` asked for the window): `desktop.md` R1 and § Decisions (DSK-03).
 - **Page read live, no cache** (2026-12-17): storage is the next slice; a cache now would be specified twice.
