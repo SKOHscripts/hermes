@@ -12,10 +12,11 @@
 //
 // Then come two passes that the same specification asks for. "First screen" (R28) opens the demo in a window of
 // 1280 by 800 and of 960 by 1000 and lists what a page is there for when it is not wholly inside the window: the
-// first row of "Work items" and of "To do", the main button of "Synchronise", of "Links", of the edit page of a
-// work item and of "Settings" when it has one (the demo keeps no profile file, so it has none), and the bar of
-// "Work items" and of the edit page once the page is scrolled to its middle. "Row menus" (R13) opens the menu of
-// each row of "Milestones" and of "Themes" and lists a row that grows, a page that widens or a panel cut by the window.
+// first row of "Work items", the explanation of the list of "To do", the main button of "Synchronise", of "Links", of
+// the edit page of a work item and of "Settings" when it has one (the demo keeps no profile file, so it has none), and
+// the bar of "Work items" and of the edit page once the page is scrolled to its middle. "Row menus" (R13) opens the
+// menu of each row of "Milestones" and of "Themes" and lists a row that grows, a page that widens or a panel cut by
+// the window.
 // Exit status 1 when it lists one, 2 when it cannot run.
 //
 // It needs `playwright-core`, which `npm ci --prefix tools` installs at the version and the checksum of
@@ -261,7 +262,8 @@ try {
     });
     await page.goto(`${base}/to-do`, { waitUntil: "load" });
     await settled(page);
-    await seen("/to-do", "the first row of the first queue", () => page.evaluate(outside, ['#plan-copy [id^="queue-"] tbody tr', null]));
+    // The first bulleted list of the copied block holds the rules: it ends the explanation, above the first queue.
+    await seen("/to-do", "how the list is built", () => page.evaluate(outside, ["#plan-copy > ul", null]));
     // The demo keeps its profile in no file: its "Settings" has no form to save, and no main button.
     for (const [path, optional] of [["/sync", false], ["/links", false], [edit, false], ["/settings", true]]) {
       if (path === null) {

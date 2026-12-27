@@ -550,48 +550,46 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
         +(plan.queues.map { "${it.count} ${message("queue.${it.queue.name}").lowercase()}" } + message("list.waiting", plan.waitingCount)).joinToString(" · ")
     }
 
-    // How the list is built comes after the list, as the last part of what a copy takes (work-queues R32): a mail
-    // starts with the work and ends with the method.
-    fun how() {
+    // How the list is built comes first, as in the reference (work-queues R32): whoever reads the list, here or in a
+    // mail, starts with the initiatives and their shares.
+    p {
+        style = HEADING
+        +message("how.heading")
+    }
+    if (named) {
         p {
-            style = HEADING
-            +message("how.heading")
+            style = "margin: 0 0 4px;"
+            +message("how.initiatives")
         }
-        if (named) {
-            p {
-                style = "margin: 0 0 4px;"
-                +message("how.initiatives")
-            }
-            ol {
-                style = BULLETS
-                for (index in plan.initiatives.indices.toList() + null) {
-                    li {
-                        style = BULLET
-                        strong { +initiative(index) }
-                        if (index != null) +" (${plan.initiatives[index].themes.joinToString(", ")})"
-                        +colon()
-                        +(plan.shares.firstOrNull { it.initiative == index }?.let { message("how.share", it.percent) } ?: message("how.after"))
-                    }
+        ol {
+            style = BULLETS
+            for (index in plan.initiatives.indices.toList() + null) {
+                li {
+                    style = BULLET
+                    strong { +initiative(index) }
+                    if (index != null) +" (${plan.initiatives[index].themes.joinToString(", ")})"
+                    +colon()
+                    +(plan.shares.firstOrNull { it.initiative == index }?.let { message("how.share", it.percent) } ?: message("how.after"))
                 }
             }
         }
-        ul {
-            style = BULLETS
-            fun rule(key: String, full: Boolean = false, vararg arguments: Any) = li {
-                if (full) fullOnly()
-                style = BULLET
-                +message(key, *arguments)
-            }
-            rule("how.queues", full = true)
-            if (named) rule("how.sharing")
-            val dueSoon = model.profile.workQueues?.dueSoonDays ?: 0
-            if (dueSoon > 0) rule("how.order", false, dueSoon) else rule("how.orderNoDueDate")
-            rule(if (named) "how.blockersInitiative" else "how.blockers")
-            rule("how.deferred")
-            if (model.profile.workQueues?.solvableState != null) rule("how.solvable")
-            rule("how.optional")
-            rule("how.waiting", full = true)
+    }
+    ul {
+        style = BULLETS
+        fun rule(key: String, full: Boolean = false, vararg arguments: Any) = li {
+            if (full) fullOnly()
+            style = BULLET
+            +message(key, *arguments)
         }
+        rule("how.queues", full = true)
+        if (named) rule("how.sharing")
+        val dueSoon = model.profile.workQueues?.dueSoonDays ?: 0
+        if (dueSoon > 0) rule("how.order", false, dueSoon) else rule("how.orderNoDueDate")
+        rule(if (named) "how.blockersInitiative" else "how.blockers")
+        rule("how.deferred")
+        if (model.profile.workQueues?.solvableState != null) rule("how.solvable")
+        rule("how.optional")
+        rule("how.waiting", full = true)
     }
 
     for (queue in plan.queues) {
@@ -695,7 +693,6 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
             }
         }
     }
-    how()
 }
 
 /** The header and the lines of a queue, one column per datum (work-queues R27). */

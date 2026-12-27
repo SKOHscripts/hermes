@@ -396,7 +396,7 @@ class ToDoPageTest {
         }
     }
 
-    /** work-queues R32: the list explains its initiatives with their shares and the rules of the planner, after the queues, the waiting list and the inconsistencies, inside what a copy takes. */
+    /** work-queues R32: the list explains its initiatives with their shares and the rules of the planner, between its summary and its queues, inside what a copy takes. */
     @Test
     fun explainsHowTheListIsBuilt() {
         // A queue, a waiting item and an inconsistency (in progress without assignee), so that every part of the list is there.
@@ -404,12 +404,9 @@ class ToDoPageTest {
         pages { client ->
             val html = client.get("/to-do").bodyAsText()
             val list = html.substringAfter("<div id=\"plan-copy\"").substringBefore("<details")
-            val places = listOf("<caption", "Waiting (1)", "Inconsistencies to fix", "How this list is built").map { list.indexOf(it) }
+            val places = listOf("3 open work items", "How this list is built", "<caption", "Waiting (1)", "Inconsistencies to fix").map { list.indexOf(it) }
             assertTrue(places.all { it >= 0 } && places == places.sorted(), "$places")
-            // The explanation ends the list: no table and no other heading follow it, and the list closes on its last rule.
-            val how = list.substringAfter("How this list is built")
-            assertFalse("<table" in how || "font-weight: bold" in how, how)
-            assertTrue(Regex("</ul>\\s*</div>\\s*$").containsMatchIn(list), list.takeLast(300))
+            val how = list.substringAfter("How this list is built").substringBefore("<div")
             // Both copies take it: only the two rules that speak of the whole list are left out of the short one.
             assertEquals(2, Regex("data-full-only").findAll(how).count(), how)
             assertFalse(Regex("<p data-full-only=\"\"[^>]*>\\s*How this list is built").containsMatchIn(list))

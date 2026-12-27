@@ -218,12 +218,12 @@ the plan, where the product owner sets the initiatives and copies the list for t
   as the position of its row, the rows of equal rank in their order; splits the themes on commas and semicolons;
   cleans the rows (R12); reads the weight of the other themes, empty for 0, unreadable for 1, negative for 0; keeps
   the result for the project; and redirects (303) to `/to-do`. Nothing is written to the tracker.
-- **R32.** When the plan has open items, the page explains how the list is built, after the list: under the title "How
-  this list is built", after the queues, the waiting list and the inconsistencies (R27 to R29), as the last part of what
-  a copy takes: the initiatives in order, each with its themes and "about <p> % of the places of each queue", or "after
-  the others" for a weight of 0, and the other themes likewise; then the rules of the planner in sentences (the order of
-  the queues, the sharing, the order inside a theme with the due-soon window unless it is 0, the urgency a blocker
-  takes, the deferred items, the solvable column, the optional items, the waiting list).
+- **R32.** When the plan has open items, the page explains how the list is built, before the queues: under the title
+  "How this list is built", between the summary line (R26) and the first queue (R27), in what both copies take: the
+  initiatives in order, each with its themes and "about <p> % of the places of each queue", or "after the others" for a
+  weight of 0, and the other themes likewise; then the rules of the planner in sentences (the order of the queues, the
+  sharing, the order inside a theme with the due-soon window unless it is 0, the urgency a blocker takes, the deferred
+  items, the solvable column, the optional items, the waiting list).
 - **R33.** When the user presses "Copy for the team", the browser copies the list of R26 to R29 and R32, in the order
   of the page, as rich text and as plain text (QUE-15); when they press "Copy next developments and analyses", it
   copies the same with the title "Next developments and analyses, by priority: as of <today>", without the summary
@@ -462,8 +462,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   reorder, an unreadable rank, themes split and cleaned, the three readings of the other weight, kept per project
   (`ToDoPageTest.kt::keepsTheInitiatives`).
 - R32: the initiatives with their shares, a weight of 0, the rules, with and without initiatives, and their place
-  after the inconsistencies, inside what both copies take (`ToDoPageTest.kt::explainsHowTheListIsBuilt`); the first
-  row of the first queue on the first screen (`application-theme.md` R28).
+  between the summary and the queues, inside what both copies take (`ToDoPageTest.kt::explainsHowTheListIsBuilt`); the
+  whole explanation on the first screen (`application-theme.md` R28).
 - R33: the two buttons, the parts marked for the full copy and for the short one, inline styles on the copied
   elements, in no colour but those of the theme, the script (`ToDoPageTest.kt::marksWhatEachCopyTakes`); the copy
   itself is the acceptance step A1.
@@ -622,13 +622,14 @@ least one character, and every list holds strings of at least one character:
 - **"Refresh" only reads** (accepted by the owner, 2026-12-26, #28): in the reference, the same button runs the whole
   synchronisation, writes included. Here the synchronisation has its own page (`dependencies.md` R30), so that a
   person can read fresh data without notifying anybody.
-- **The list first, how it is built after it** (owner, 2026-12-25, #242, #245): reopens the place of R32, "between
-  the summary and the queues". The explanation is read once and stood before every reading of the list: the first
-  line to handle was 863 px down a window of 1280 by 800. It stays in what a copy takes, at its end: a mail starts
-  with the work and ends with the method. Rejected: a folded panel, which a copy would take closed or not at all;
-  leaving the explanation out of the copy, when the team asks how the order was made. The names of the figures
-  lead to their queue lower on the page, as those of "Links" lead to their list: a place on the page, not a second
-  way to filter, which `backlog.md` rejected for its own figures.
+- **How the list is built comes first again** (owner, 2026-12-27, #317): reopens the order of 2026-12-25 (#242, #245),
+  which put the list first to bring up the first line to handle, 863 px down a window of 1280 by 800. Under the whole
+  list, the explanation was taken for missing: whoever reads the list looks first for the initiatives and their shares,
+  where the reference has them. What it costs: the first line to handle is below the first screen again, on the page as
+  in a mail. The names of the figures, above, lead to each queue, as those of "Links" lead to their list: a place on the
+  page, not a second way to filter, which `backlog.md` rejected for its own figures. Rejected: a folded panel, which a
+  copy would take closed or not at all; leaving the explanation out of the copy, when the team asks how the order was
+  made.
 - **Thirteen fixed queues, fed by the profile** (2026-12-19). The queues and their order are the planner's; the
   profile says which workflow states feed the seven queues that a state can feed. The parity fixtures were exported
   in this shape. Rejected: a free list of queues in the profile, each with its traits: no instance asks for it, and
