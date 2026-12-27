@@ -366,6 +366,9 @@ with a profile file, it keeps the blocked-by sections, native links, priorities,
 in order, and can try it first in dry run. Its options, variables and the job to copy are in the
 [CI robot specification](../spec/ci-robot.md).
 
+The job's image must be a Linux for x86-64 with glibc 2.17 or later: Alpine does not run WALL-E. It also needs zlib and
+`libcrypt.so.1`: Debian and Ubuntu have it, while Fedora and Arch Linux bring it in the package `libxcrypt-compat`.
+
 In the same job, WALL-E can chase the categorisation. When the profile asks for reminders, it posts a comment on
 each open item that has missed a criterion for two days, naming the author and what is missing, with the themes of
 the linked items as suggestions; it sets a marker label, follows up after a week without change, three times at

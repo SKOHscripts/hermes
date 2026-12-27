@@ -386,6 +386,10 @@ which `coverageLines` words. `themes` is `null` when the rule of the precise the
 `VARIABLE_ABSENT`, or `null` for a value it does not recognise; the fixture's `dryRunFlag` and `variable` are its
 parameters.
 
+The image of the job is a Linux for x86-64 with glibc 2.17 or later, not a musl one such as Alpine, with zlib and
+`libcrypt.so.1` (Debian and Ubuntu have it; Fedora and Arch Linux bring it in the package `libxcrypt-compat`), as
+`readelf` and `ldd` show on `wall-e-1.0.0-linux-x64` ([`build.md`](build.md) § Decisions and pitfalls).
+
 The job, to copy into the project's `.gitlab-ci.yml` (the release, the image and the variable `WALL_E_RUN` of the
 schedule are the project's choice):
 
