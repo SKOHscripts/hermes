@@ -45,15 +45,15 @@ changes without opening a specification.
   theme (`application-theme.md` R11). Each key has one field,
   labelled by its key and filled with the value of the profile file: a text; a list of texts, one per line; a
   whole number; a choice among "default", "yes" and "no" for a key that is true or false; a choice among its
-  values for a key that allows only some. An object that the profile may leave out has a box "Present": its
-  keys are written only when the box is ticked, and an object with the box ticked and no key filled is written
-  empty. A field left blank, or on "default", writes no key (CFG-01), but for a list that the profile must hold and
-  that may be empty, `categorisation.criteria`: it is written empty, and its field is not marked "(required)" as those
-  of the other keys that the profile must hold. A profile that lists its trackers in `product`
-  (`product.md` R1) has no form: the page says "This profile lists its trackers in its product key: change it in the
-  file.", and `POST /settings/profile` answers 409 and leaves the file as it is. When the file, of either form, holds a
-  key that HERMES no longer uses (`skeleton.md` R6), a text under "Profile" says so: what replaces the key, that a
-  save takes it out (R3), and which version of WALL-E still needs it.
+  values for a key that allows only some. An object that the profile may leave out has a box "present", a word that a
+  narrow window leaves whole, where the name of the object wraps: its keys are written only when the box is ticked, and
+  an object with the box ticked and no key filled is written empty. A field left blank, or on "default", writes no key
+  (CFG-01), but for a list that the profile must hold and that may be empty, `categorisation.criteria`: it is written
+  empty, and its field is not marked "(required)" as those of the other keys that the profile must hold. A profile that
+  lists its trackers in `product` (`product.md` R1) has no form: the page says "This profile lists its trackers in its
+  product key: change it in the file.", and `POST /settings/profile` answers 409 and leaves the file as it is. When the
+  file, of either form, holds a key that HERMES no longer uses (`skeleton.md` R6), a text under "Profile" says so: what
+  replaces the key, that a save takes it out (R3), and which version of WALL-E still needs it.
 - **R3.** `POST /settings/profile`, for "settings and roles", builds a profile from the form and checks it as a
   profile is checked at start, then does what the form asks of the secrets (R5), whatever became of the profile (CFG-25,
   CFG-28).
