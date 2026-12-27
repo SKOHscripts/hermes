@@ -94,6 +94,9 @@ class References(private val places: List<Place>) {
         }.toList()
     }
 
+    /** What reads the work items of other projects in the texts of the tracker of [profile], for what asks nothing of their state. */
+    fun reader(profile: Profile): FarReader = { text -> inText(text, profile).map { it.range to FarItem(it.address, ref = it.ref) } }
+
     /** The address of `path#number` in a text of [own]: on the same server first, then at the one other place of that path, else outside. */
     private fun named(path: String, number: Long, own: Place?): String? {
         val beside = places.filter { it.server.equals(own?.server, ignoreCase = true) }

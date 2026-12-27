@@ -193,7 +193,7 @@ private fun Route.fix(of: Reached, criteria: List<Criterion>?, names: List<Strin
         } else {
             val planning = of.dryRun.planning(of.tracker)
             val changed = (planning ?: of.tracker).update(item.number, WorkItemChange(addLabels = change.add, removeLabels = change.remove))
-            if (planning == null) withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, of.profile.tracking()) }
+            if (planning == null) withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, of.tracking()) }
             notice.set(planning?.itemNotice(of.ref(item.number)) ?: message("categorise.done", ref))
         }
     } catch (e: TrackerException) {

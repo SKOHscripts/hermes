@@ -191,7 +191,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - **R19.** When a work item enters the cache, at a refresh or at a save, HERMES gives it the days it entered what
   it holds: its release, the title of its milestone; its workflow state, the most advanced of the profile's among
   its labels (`work-queues.md` R20); and its blocked state, when it bears the blocked label of the profile, or,
-  without that key, when its blocked-by section declares a work item or a request that is not lifted (PRV-25). An
+  without that key, when its blocked-by section declares a work item, of its project or, in a product of several
+  trackers, of another one (`product.md` R18), or a request that is not lifted (PRV-25). An
   item the cache did not hold gets prudent bounds: the day of its creation for the release, the day of its last
   update for the state and for the blocked state (PRV-23). An item the cache held keeps a day while what it dates
   is the same as at the last refresh, gets the current day when it changed or when the day was missing, and loses
@@ -500,7 +501,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - R19: the bounds at first sight, and no day for what an item does not hold
   (`EntryDaysTest.kt::boundsTheEntryDaysAtFirstSight`); a day that stays, changes, is filled and goes, each of the
   three on its own (`EntryDaysTest.kt::followsTheEntryDays`); what the tracking of a profile reads, with the
-  blocked label, a declared blocker, a lifted request, and without dependencies
+  blocked label, a declared blocker, one of another project, a lifted request, and without dependencies
   (`EntryDaysTest.kt::readsWhatAnItemHolds`); the previous item and the day the store hands to the tracking at a
   refresh and at a save, and the item it keeps (`StorageTest.kt::keepsTheEntryDaysTheTrackingGives`);
   `StoreTest.kt::refreshFollowsTheEntryDays`.
@@ -639,7 +640,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `stateDurations` | `tracker`, `project` | `List<StateDuration>`, oldest record first (R20) |
 | `releaseSnapshots` | `tracker`, `project`, `release` | `List<BurnPoint>`, one for each day that has a snapshot, oldest first (R23) |
 | `itemHistory` (core) | `now: Held`, `milestoneEvents`, `labelEvents`, `workflowStates`, `blockedLabel` | an `ItemHistory(release, state, blocked, stays)`, each `Stay(state, days, leftOn)` (R24) |
-| `holding` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex`, `requestLink: Regex` | what a work item holds, `(WorkItem) -> Held`, shared with `entryTracking` |
+| `holding` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex`, `requestLink: Regex`, `elsewhere: FarReader?` | what a work item holds, `(WorkItem) -> Held`, shared with `entryTracking` |
 | `replaceHistory` | `tracker`, `project`, `days: Map<Long, EntryDays>`, `stays: List<Stay>` | nothing; one transaction (R25) |
 | `historyReadAt` | `tracker`, `project` | `Instant?`, kept as the setting `historyReadAt` of the project (R25) |
 | `historyDataAt` | `tracker`, `project` | `Instant?`, the time of the refresh whose data that reading looked at, kept as the setting `historyDataAt` of the project; `historyReadAt` when an earlier version made the reading, without keeping it (R30) |
@@ -648,7 +649,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `forgetHistory` (application) | the profile's `DeliveryTrackerSettings` | nothing; the next reading asks for every work item (R26) |
 | `POST /refresh/history` | none | 303 to `/milestones` (R26) |
 | `entryDays` (core) | `now: Held`, `previous: Held?`, `since: EntryDays`, `createdAt`, `updatedAt`, `today` | the `EntryDays(release, state, blocked)` and the `StateDuration(state, days)` of the state left, or `null` (R19, R20) |
-| `entryTracking` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex`, `requestLink: Regex` | an `EntryTracking`: `(previous: WorkItem?, item: WorkItem, today: String) -> TrackedItem(item, left)` (R19) |
+| `entryTracking` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex`, `requestLink: Regex`, the labels of what was not done, `elsewhere: FarReader?`, which reads the work items of other projects (`product.md` R18) | an `EntryTracking`: `(previous: WorkItem?, item: WorkItem, today: String) -> TrackedItem(item, left)` (R19) |
 | `workItems`, `milestones` | `tracker`, `project` | the cached lists, sorted |
 | `itemLinks` | `tracker`, `project` | `List<ItemLink>`, by number (R34) |
 | `replaceItemLinks` | `tracker`, `project`, `links: List<ItemLink>` | nothing; one transaction (R34) |

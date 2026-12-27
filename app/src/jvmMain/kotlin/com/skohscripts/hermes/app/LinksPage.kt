@@ -6,6 +6,7 @@ import com.skohscripts.hermes.core.PlanningTracker
 import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.EntryTracking
 import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.links.LinkFilters
 import com.skohscripts.hermes.core.links.LinkRow
@@ -144,6 +145,8 @@ internal class LinkSync(
     private val clock: () -> Instant = Instant::now,
     /** The key of the request tracker, which may come or go while HERMES runs (settings R9); none is asked for without it. */
     private val key: LiveSecret? = null,
+    /** How the cache follows the entry days of the work items written (storage R19): that of their tracker in its product. */
+    private val tracking: () -> EntryTracking = { profile.tracking() },
 ) {
     val requests: RequestTracker? get() = requestTracker.takeIf { key == null || key.value.isNotEmpty() }
 
@@ -271,7 +274,7 @@ internal class LinkSync(
             val cached = if (entries == null) emptyMap() else store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number }
             for (written in sent.written) {
                 entries?.ok(itemChange(cached[written.number], written), item = written.number)
-                store.saveWorkItem(delivery.apiUrl, delivery.project, written, profile.tracking())
+                store.saveWorkItem(delivery.apiUrl, delivery.project, written, tracking())
             }
         }
         // A link recorded meanwhile was not read: it does not take the time of this sync.

@@ -6,6 +6,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.forecast.Readiness
 import com.skohscripts.hermes.core.forecast.Risk
+import com.skohscripts.hermes.core.product.FarItem
 import com.skohscripts.hermes.core.profile.parseProfile
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -35,7 +36,7 @@ class RecordRulesTest {
 
     /**
      * machine-learning R5: the base keeps what is known of a work item, open or closed: its state and its blocked
-     * state as the profile reads them, the blockers its description declares without the lifted requests, and its
+     * state as the profile reads them, the blockers its description declares without the lifted requests, those of other projects by their path, and its
      * parent; without dependencies, the release only.
      */
     @Test
@@ -52,6 +53,10 @@ class RecordRulesTest {
         // With a blocked label in the profile, the label alone says whether the item is blocked; the declared blockers are kept all the same.
         assertEquals(kept.copy(blocked = false, parent = null), recording(dependencies(""""blockedLabel": "Blocked","""), link, requestLink)(item))
         assertEquals(true, recording(dependencies(""""blockedLabel": "Blocked","""), link, requestLink)(item.copy(labels = listOf("blocked"))).blocked)
+        // The blocker of another project, which the product tells, has its path: its number is none of the project.
+        val far = "https://gitlab.example.org/g/lib/-/issues/9"
+        val across = recording(dependencies(), link, requestLink) { text -> Regex(Regex.escape(far)).findAll(text).map { it.range to FarItem(it.value) }.toList() }
+        assertEquals(listOf("#7", "g/lib#9", "request 104"), across(item.copy(description = "$section\n| $far | Tracker | - | - | **blocking** |")).blockers)
         // Without dependencies: no workflow state, no blocked state, no blocker; a work item without milestone has no release.
         assertEquals(kept.copy(workflowState = null, blocked = false, blockers = emptyList(), parent = null), recording(null, link, requestLink)(item))
         assertEquals(null, recording(null, link, requestLink)(item.copy(milestone = "")).release)

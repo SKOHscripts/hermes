@@ -18,6 +18,7 @@ import com.skohscripts.hermes.core.backlog.entryTracking
 import com.skohscripts.hermes.core.backlog.holding
 import com.skohscripts.hermes.core.backlog.itemHistory
 import com.skohscripts.hermes.core.backlog.projectHierarchy
+import com.skohscripts.hermes.core.product.FarReader
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Profile
@@ -71,8 +72,9 @@ internal fun openStore(env: Map<String, String>, err: (String) -> Unit, clock: j
     }
 }
 
-/** How the cache follows the entry days of the work items of this profile (storage R19). */
-internal fun Profile.tracking(): EntryTracking = entryTracking(dependencies, deliveryTracker.workItemLink, requestLink, notDelivered)
+/** How the cache follows the entry days of the work items of this profile (storage R19), [elsewhere] reading those of other projects. */
+internal fun Profile.tracking(elsewhere: FarReader? = null): EntryTracking =
+    entryTracking(dependencies, deliveryTracker.workItemLink, requestLink, notDelivered, elsewhere)
 
 /** What a reading of the history that went to its end did (storage R25): the items read, the release entry days it settled, the stays it found and the items skipped. */
 data class BackfillCounts(val items: Int, val releases: Int, val stays: Int, val skipped: Int)

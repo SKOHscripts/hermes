@@ -274,7 +274,7 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
             val (change, linkWrites, linkFailures) = withBlockers(to, item, asked, delta)
             if (!change.isEmpty()) {
                 val changed = to.update(item.number, change)
-                if (planning == null) withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, profile.tracking()) }
+                if (planning == null) withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, of.tracking()) }
             }
             val nothing = change.isEmpty() && linkWrites == 0
             if (linkFailures > 0) {
@@ -326,7 +326,7 @@ private fun Route.bulkEdit(trackers: List<Reached>, store: LocalStore, notice: N
             // A failure on one item does not stop the others (BKL-29).
             try {
                 val changed = (planning ?: of.tracker).update(item.number, change)
-                if (planning == null) withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, of.profile.tracking()) }
+                if (planning == null) withContext(Dispatchers.IO) { store.saveWorkItem(delivery.apiUrl, delivery.project, changed, of.tracking()) }
             } catch (e: TrackerException) {
                 err("edit: ${of.ref(item.number)}: ${e.message}")
                 failures += "${of.ref(item.number)} (${e.message})"

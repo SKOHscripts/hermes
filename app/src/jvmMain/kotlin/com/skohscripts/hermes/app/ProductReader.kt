@@ -3,7 +3,9 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.backlog.EntryTracking
 import com.skohscripts.hermes.core.behindAccess
+import com.skohscripts.hermes.core.product.FarReader
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.profile.Profile
@@ -51,13 +53,20 @@ internal class Patience {
 
 /**
  * A delivery tracker of the product as HERMES reaches it: the [tracker] of its [profile], its [dryRun] and its [record];
- * [name] is the one the pages give it, `null` when the product has no other (product R2, R3).
+ * [name] is the one the pages give it, `null` when the product has no other (product R2, R3); [elsewhere] gives what reads the work items
+ * of other projects in its texts (R18).
  */
-internal class Reached(val profile: Profile, val tracker: DeliveryTracker, val dryRun: DryRun, val record: Record? = null, val name: String? = null) {
+internal class Reached(
+    val profile: Profile, val tracker: DeliveryTracker, val dryRun: DryRun, val record: Record? = null, val name: String? = null,
+    private val elsewhere: () -> FarReader? = { null },
+) {
     /** The address of [path] for this tracker, which a number alone never reaches when the product has several (product R4). */
     fun at(path: String): String = listOfNotNull(path, name).joinToString("/")
 
     val workItems: String get() = at("/work-items")
+
+    /** How the cache follows the entry days of its work items (storage R19), as the product is known now. */
+    fun tracking(): EntryTracking = profile.tracking(elsewhere())
 
     fun ref(number: Long) = ItemRef(name, number)
 
@@ -115,9 +124,12 @@ internal fun reach(product: Product, tokens: List<LiveSecret>, dryRuns: List<Dry
         val record = if (index == 0) stores.record else stores.record?.of(recorded[index])
         // The connector of a learning source refuses every write, whatever the dry run says (machine-learning R7).
         record?.connect = sourceConnector { source -> deliveryTracker(settings, tokens[index]::give, client(settings.apiUrl), source) }
+        record?.elsewhere = { source -> stores.store.farReader(product.trackers, one, source) }
         val connector = deliveryTracker(settings, tokens[index]::give, client(settings.apiUrl), descriptionWrites = descriptionWrites(one, stores.store))
         // The access of the profile stands first: a read-only tracker says so, whatever the dry run says (product R7).
-        Reached(one, behindAccess(settings, dryRuns[index].lock(connector)), dryRuns[index], record, settings.name.takeIf { product.trackers.size > 1 })
+        Reached(one, behindAccess(settings, dryRuns[index].lock(connector)), dryRuns[index], record, settings.name.takeIf { product.trackers.size > 1 }) {
+            stores.store.farReader(product.trackers, one)
+        }
     }
 }
 
@@ -155,7 +167,7 @@ private suspend fun readProduct(trackers: List<Reached>, store: LocalStore, prod
         async {
             try {
                 val (since, read) = places.withPermit { store.reading() to readProject(one.tracker, forRecord = one.record?.readsComments == true, withLinks = one.takesLinks) }
-                Refreshed(one, keeping.withLock { read.keep(store, one.profile.deliveryTracker, one.profile.tracking(), one.record, since) { store.keepLinks(one, read, product) } })
+                Refreshed(one, keeping.withLock { read.keep(store, one.profile.deliveryTracker, one.tracking(), one.record, since) { store.keepLinks(one, read, product) } })
             } catch (e: TrackerException) {
                 Refreshed(one, error = e.reason)
             }

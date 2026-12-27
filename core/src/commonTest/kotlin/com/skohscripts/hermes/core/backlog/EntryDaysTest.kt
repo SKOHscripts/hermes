@@ -3,6 +3,7 @@ package com.skohscripts.hermes.core.backlog
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.product.FarItem
 import com.skohscripts.hermes.core.profile.parseProfile
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -108,7 +109,7 @@ class EntryDaysTest {
         assertEquals(null, days(held, null).second)
     }
 
-    /** storage R19: the tracking of a profile reads the milestone, the workflow state and the blocked label, or a declared blocker without that label; without dependencies, the release only. */
+    /** storage R19: the tracking of a profile reads the milestone, the workflow state and the blocked label, or a declared blocker without that label, of the project or of another one; without dependencies, the release only. */
     @Test
     fun readsWhatAnItemHolds() {
         val section = "Goal\n\n## Blocked by\n\n| #7 | Tracker | - | - | **blocking** |"
@@ -128,6 +129,9 @@ class EntryDaysTest {
         assertEquals(EntryDays(null, "2026-03-10", null), declared(null, item("state::ready", "blocked", milestone = null), today).item.days())
         val lifted = "## Blocked by\n\n| #103 | Request | - | - | lifted |"
         assertEquals(listOf("2026-03-10", null), listOf(lifted.replace("lifted", "**blocking**"), lifted).map { declared(null, item(description = it), today).item.blockedSince })
+        // A blocker of another project, which the product tells, blocks as one of the project does.
+        val across = entryTracking(profile(""), link, requestLink) { text -> Regex("group/lib#9").findAll(text).map { it.range to FarItem("https://gitlab.example.org/group/lib/-/issues/9") }.toList() }
+        assertEquals("2026-03-10", across(null, item(description = "## Blocked by\n\ngroup/lib#9"), today).item.blockedSince)
         // Without dependencies, only the release is followed.
         val bare = entryTracking(null, link, requestLink)
         assertEquals(EntryDays("2026-01-05", null, null), bare(null, item("state::doing", "blocked", description = section), today).item.days())

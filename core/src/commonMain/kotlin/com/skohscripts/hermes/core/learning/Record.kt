@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.backlog.holding
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.forecast.Readiness
+import com.skohscripts.hermes.core.product.FarReader
 import com.skohscripts.hermes.core.profile.DependencySettings
 import kotlin.time.Instant
 
@@ -32,7 +33,7 @@ data class RecordedItem(
     /** Its workflow state and whether it is blocked, as the profile reads them (storage R19). */
     val workflowState: String? = null,
     val blocked: Boolean = false,
-    /** The blockers its description declares: `#<number>` for a work item, `request <number>` for a request that is not lifted. */
+    /** The blockers its description declares: `#<number>` for a work item, `<path>#<number>` for one of another project, `request <number>` for a request that is not lifted. */
     val blockers: List<String> = emptyList(),
 )
 
@@ -51,16 +52,18 @@ data class RecordedEvent(val number: Long, val day: String, val kind: EventKind,
 
 /**
  * What the base keeps of a work item of a project (machine-learning R5): its state and its blocked state are those
- * the cache follows for the profile (storage R19), its blockers those its description declares, its parent the one
- * of [parents].
+ * the cache follows for the profile (storage R19), its blockers those its description declares, those that [elsewhere]
+ * reads in other projects by their path (product R18), its parent the one of [parents].
  */
-fun recording(dependencies: DependencySettings?, workItemLink: Regex, requestLink: Regex, parents: Map<Long, Long> = emptyMap()): (WorkItem) -> RecordedItem {
-    val held = holding(dependencies, workItemLink, requestLink)
-    val format = dependencies?.sectionFormat(workItemLink, requestLink)
+fun recording(
+    dependencies: DependencySettings?, workItemLink: Regex, requestLink: Regex, parents: Map<Long, Long> = emptyMap(), elsewhere: FarReader? = null,
+): (WorkItem) -> RecordedItem {
+    val held = holding(dependencies, workItemLink, requestLink, elsewhere)
+    val format = dependencies?.sectionFormat(workItemLink, requestLink, elsewhere)
     return { item ->
         val now = held(item)
         val blockers = if (format == null) emptyList() else declaredBlockers(item.description, format).let { declared ->
-            declared.workItems.distinct().sorted().map { "#$it" } + (declared.requests - declared.liftedRequests.toSet()).distinct().sorted().map { "request $it" }
+            declared.workItems.distinct().sorted().map { "#$it" } + declared.elsewhere.map { it.path }.distinct().sorted() + (declared.requests - declared.liftedRequests.toSet()).distinct().sorted().map { "request $it" }
         }
         RecordedItem(
             item.number, item.title, item.description, item.state, item.labels, item.assignees, item.weight, item.author,

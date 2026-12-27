@@ -665,11 +665,12 @@ Implemented (#218). The rules are pure, in `Record.kt` of `core/learning/`; the 
 by refresh.
 
 - **A work item**, open or closed: its number, title, description, state, labels, assignees, weight, author, release
-  (its milestone, none for an empty one), parent, the dates of its creation, closing and due date as the tracker
-  writes them, and three readings of the profile on that day: its **workflow state** and whether it is **blocked**,
-  both as the cache follows them (`storage.md` R19), and the **blockers its description declares**
-  (`dependencies.md` R2), each as `#<number>` for a work item and `request <number>` for a request that is not
-  lifted. A profile without dependency settings gives no state, no blocked state and no blocker.
+  (its milestone, none for an empty one), parent, the dates of its creation, closing and due date as the tracker writes
+  them, and three readings of the profile on that day: its **workflow state** and whether it is **blocked**, both as the
+  cache follows them (`storage.md` R19), and the **blockers its description declares** (`dependencies.md` R2), each as
+  `#<number>` for a work item and `request <number>` for a request that is not lifted; in a product of several trackers,
+  as `<path>#<number>` for a work item of another project, such as `group/lib#7` (`product.md` R18). A profile without
+  dependency settings gives no state, no blocked state and no blocker.
 - **The parent** is the one of the hierarchy that the refresh read (`backlog.md` R19). When the tracker has no
   hierarchy, or refuses it, each work item keeps the parent the base knew.
 - **The events** are what differs between the base's own copy of a work item and the work item as read, in this
@@ -1304,8 +1305,8 @@ exist (#218); everything else below is planned.
 ### The record of a refresh, as built
 
 - `Record.kt` of `core/learning/`, common code without clock nor storage: `RecordedItem`, `RecordedEvent` and
-  `EventKind`; `recording(dependencies, workItemLink, requestLink, parents)` turns a work item of the neutral model
-  into what the base keeps, with `holding` of `EntryDays.kt` for its state and its blocked state and
+  `EventKind`; `recording(dependencies, workItemLink, requestLink, parents, elsewhere)` turns a work item of the neutral
+  model into what the base keeps, with `holding` of `EntryDays.kt` for its state and its blocked state and
   `declaredBlockers` for its blockers; `eventsOf(previous, now, today)` gives the events of § What a refresh records,
   and `trackerHistory(number, milestoneEvents, labelEvents, workflowStates, blockedLabel, until)` those of § What the
   history of the tracker gives, as `TrackerHistory(events, replaced)`: the events, and the kinds they replace;

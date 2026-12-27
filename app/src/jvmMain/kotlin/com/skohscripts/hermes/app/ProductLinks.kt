@@ -3,6 +3,7 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.dependencies.BlockerStatus
 import com.skohscripts.hermes.core.product.FarItem
+import com.skohscripts.hermes.core.product.FarReader
 import com.skohscripts.hermes.core.product.LinkKind
 import com.skohscripts.hermes.core.product.LinkedTracker
 import com.skohscripts.hermes.core.product.References
@@ -12,6 +13,7 @@ import com.skohscripts.hermes.core.product.itemLinks
 import com.skohscripts.hermes.core.product.placeOf
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Part
+import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
@@ -27,8 +29,18 @@ private const val LINKS_FAILURE = "links.failure"
 internal val Reached.takesLinks: Boolean get() = name != null && Part.LINKS in profile.deliveryTracker.parts
 
 /** What tells the work items of the [product] from the others: where the project of each tracker stands, as far as HERMES knows (product R18). */
-private fun LocalStore.references(product: List<Reached>) =
-    References(product.mapNotNull { one -> one.profile.deliveryTracker.let { placeOf(it, workItemAddress(it.apiUrl, it.project)) } })
+private fun LocalStore.references(product: List<Profile>) =
+    References(product.mapNotNull { one -> one.deliveryTracker.let { placeOf(it, workItemAddress(it.apiUrl, it.project)) } })
+
+/**
+ * What reads the work items of other projects in the texts of the tracker of [one], of the [product], or of its learning [source] (product
+ * R18); `null` with one tracker (R2).
+ */
+internal fun LocalStore.farReader(product: List<Profile>, one: Profile, source: String? = null): FarReader? {
+    if (product.size < 2) return null
+    val own = if (source == null) one else one.copy(deliveryTracker = one.deliveryTracker.copy(name = source, project = source))
+    return references(if (source == null) product else product + own).reader(own)
+}
 
 /** Keeps what a refresh [read] of the links of the tracker [of] of the [product] (storage R34); nothing when it did not ask for them. */
 internal fun LocalStore.keepLinks(of: Reached, read: ProjectRead, product: List<Reached>) {
@@ -40,7 +52,7 @@ internal fun LocalStore.keepLinks(of: Reached, read: ProjectRead, product: List<
     val comments = (read.comments as? CommentsRead.Read)?.recent.orEmpty()
     // First: the insights read it again as soon as the links have changed (insights R6).
     saveSetting(settings.apiUrl, settings.project, LINKS_FAILURE, links.failure.orEmpty())
-    replaceItemLinks(settings.apiUrl, settings.project, last + itemLinks(links.native, read.items, comments, of.profile, references(product)))
+    replaceItemLinks(settings.apiUrl, settings.project, last + itemLinks(links.native, read.items, comments, of.profile, references(product.map { it.profile })))
 }
 
 /** Why the last refresh could not read the links of the tracker, `null` when it could (storage R34). */
