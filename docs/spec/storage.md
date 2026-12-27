@@ -233,8 +233,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     changed while the reading went on is read before anything is written. The events stay once the reading has ended,
     for the next one.
   - A work item whose events the tracker refuses is skipped and counted, as long as the tracker still gives those of the
-    work item read last; when it does not, the reading stops with what it answers then. A reading that has read no work
-    item yet stops at the third refusal, or at the last work item.
+    work item read last, or of one of the two read before when it no longer has that one; when it does not, the reading
+    stops with what it answers then. A reading that has read no work item yet, or none that the tracker still has, stops
+    at the third refusal, or at the last work item.
   - When the tracker answers that its limit of requests is reached, HERMES waits as a refresh does (`product.md` R9).
     Beyond that patience, the reading stops there.
   - A reading that stops leaves the entry days, the state durations and the time of the last reading as they were.
@@ -365,8 +366,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   reading (`StoreTest.kt::readsTheHistoryOfTheTracker`); the stays of an item closed without being done, left out
   (`StoreTest.kt::leavesTheStaysOfWhatWasNotDelivered`); a reading that the tracker stops, then
   the one that goes on and leaves the store of one reading in one go, and one that follows
-  (`StoreTest.kt::goesOnFromACutReading`); the order of the work items, one refused, a tracker that is down, and what
-  is kept after every 100 (`StoreTest.kt::tellsARefusedItemFromATrackerThatIsDown`); what changed while the reading went
+  (`StoreTest.kt::goesOnFromACutReading`); the order of the work items, one refused, one gone with the one read last, a
+  tracker that is down, and what is kept after every 100 (`StoreTest.kt::tellsARefusedItemFromATrackerThatIsDown`); what changed while the reading went
   on (`HistoryReadingTest.kt::letsTheRefreshPass`).
 - R26: the three sentences of the line, the button, the notice of a reading, of a failure and of an empty cache,
   what to do about it, the error logged, the form of another site
@@ -664,8 +665,10 @@ The version is SQLite's `PRAGMA user_version`.
   and skipped the work item at any other: an outage that answers HTTP 500 skipped every work item left, and one work
   item whose access is denied stopped every reading. HERMES now asks again for the events of the work item read last:
   when the tracker gives them, it is the work item that it refuses; when it does not, it is the tracker that is down.
-  Set aside: a longer list, which the next tracker would make wrong; a count of refusals in a row, which skips work
-  items before it stops.
+  The work item read last may itself be gone, deleted or moved with the one refused: the two read before then tell, as
+  the reading would otherwise stop at the same place every 15 minutes until a refresh. Set aside: a longer list, which
+  the next tracker would make wrong; a count of refusals in a row, which skips work items before it stops; one work
+  item read before in place of three, which a move of a few work items defeats.
 - **The limit of the tracker cuts a reading; it neither fails it nor skips a work item** (2026-12-27, #342, R25).
   Counted as skipped, the work items left lost their days and their durations without a word: on an invented project of
   10 work items whose tracker refuses after 3, 3 durations of 10 were kept. What was read waits outside the figures,

@@ -87,7 +87,7 @@ data class BackfillCounts(val items: Int, val releases: Int, val stays: Int, val
 private const val CUT_READING = "history.cut"
 private const val CUT_EVENTS = "history.events"
 
-/** After how many work items a reading of the history keeps what it read, and how many refusals stop one that has read nothing (storage R25). */
+/** After how many work items a reading of the history keeps what it read, and how many refusals stop one that no work item read tells apart (storage R25). */
 private const val KEPT_EVERY = 100
 private const val FIRST_REFUSALS = 3
 
@@ -152,6 +152,19 @@ internal suspend fun backfillHistory(
         }
     }
 
+    /** Whether the tracker still gives the events of a work item that it gave, one of the last read that it still has; what it says otherwise is thrown. */
+    suspend fun stillGives(): Boolean {
+        for (number in events.keys.toList().takeLast(FIRST_REFUSALS).asReversed()) {
+            try {
+                patience.read { tracker.labelEvents(number) }
+                return true
+            } catch (e: TrackerException) {
+                if (e.reason !is TrackerError.WorkItemNotFound) throw e
+            }
+        }
+        return false
+    }
+
     try {
         while (true) {
             withContext(Dispatchers.IO) { settle() }?.let { return it }
@@ -160,10 +173,8 @@ internal suspend fun backfillHistory(
                 try {
                     read(item)
                 } catch (e: TrackerException) {
-                    val last = events.keys.lastOrNull()
-                    if (e.reason is TrackerError.LimitReached || last == null && (refused.size + 1 == FIRST_REFUSALS || index == left.lastIndex)) throw e
                     // It is this work item that is refused, unless the tracker no longer gives what it gave before: what it says then stops the reading.
-                    if (last != null) patience.read { tracker.labelEvents(last) }
+                    if (e.reason is TrackerError.LimitReached || !stillGives() && (refused.size + 1 >= FIRST_REFUSALS || index == left.lastIndex)) throw e
                     refused += item.number
                 }
                 if ((index + 1) % KEPT_EVERY == 0) withContext(Dispatchers.IO) { keep(CutReading(events.size, items.size)) }
