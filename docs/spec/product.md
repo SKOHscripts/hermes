@@ -623,7 +623,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   and the writes of a run (`CrossLinksTest.kt::keepsTheRowsOfOtherProjects`,
   `DependencyRunTest.kt::countsTheBlockersOfOtherProjects`); nothing of the blockers without a heading, in the core
   and in the pages (`CrossLinksTest.kt::readsNoBlockerWithoutHeading`,
-  `ProductPagesTest.kt::readsNoBlockerWithoutHeading`); a refresh whose links are refused, and one of a tracker alone
+  `ProductPagesTest.kt::readsNoBlockerWithoutHeading`); texts made to trap the reading
+  (`CrossLinksTest.kt::readsAnyText`); a refresh whose links are refused, and one of a tracker alone
   in its product, which asks for none (`ProductRefreshTest.kt::keepsTheLastLinks`); in the pages, three trackers that
   name the work items of each other and some outside (`ProductPagesTest.kt::placesAChildUnderAParentOfAnotherTracker`,
   `ProductPagesTest.kt::namesTheBlockersOfOtherProjects`, `ProductPagesTest.kt::saysWhatIsMentioned`,
@@ -1018,6 +1019,9 @@ of the dry run, `/sync/dry-run/<name>`; the current ones stay for a product of o
   already linked.
 - **The row of a blocker of another project is a link to its address** (2026-12-27, R18, `dependencies.md` R13), as
   R24 asks: a short reference opens nothing from another server.
+- **What the patterns of the references repeat is bounded** (2026-12-27, R18, R20): 25 names in a path, above the 22 of
+  the deepest project of GitLab, and 300 characters in the text of a link. Anybody writes in a public project, and a
+  text of 6 kB, "a/a/a…", overflowed the stack: one work item stopped the reading of the whole product.
 - **What still reads a section without the other trackers** (2026-12-27, a limit): the learning base, the first day of
   "Blocked since" when the profile has no blocked label, and WALL-E. They take the address of another project for a
   number of their own, as with one tracker, and a rewrite by WALL-E would drop such a row. To give them the links

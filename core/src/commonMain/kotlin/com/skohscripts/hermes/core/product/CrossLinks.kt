@@ -240,9 +240,10 @@ fun crossLinks(trackers: List<LinkedTracker>): Map<String, TrackerLinks> {
 /** The project of a web [address] and its number, whatever the form of the address; an address of another kind stands for itself. */
 private fun keyOf(address: String): Any = WHOLE.matchEntire(address)?.destructured?.let { (project, _, number) -> project.removeSuffix("/-").lowercase() to number } ?: address
 
-// The web address of a work item: that of its project, two segments at least, "/-" after them on a GitLab, then its number.
-private const val ADDRESS = """(https?://[^\s/()<>\[\]"'|]+(?:(?:/[\w.~%+-]+)+?/-|/[\w.~%+-]+/[\w.~%+-]+))/(issues|work_items)/(\d+)(?!\w)"""
+// The web address of a work item: that of its project, two segments at least, "/-" after them on a GitLab, then its number. What repeats is
+// bounded, here and below, above the 22 names of the deepest GitLab project: anybody writes in a public project, and a long path would overflow the stack.
+private const val ADDRESS = """(https?://[^\s/()<>\[\]"'|]+(?:(?:/[\w.~%+-]+){1,25}?/-|/[\w.~%+-]+/[\w.~%+-]+))/(issues|work_items)/(\d+)(?!\w)"""
 private val WHOLE = Regex("""$ADDRESS(?:[/?#].*)?""", RegexOption.IGNORE_CASE)
 
 /** An address, with the Markdown link that leads to it, or `path#number` outside an address. */
-private val REFERENCE = Regex("""(?:\[[^\]\n]*\]\()?$ADDRESS[^\s)|]*\)?|(?<![\w/.~%+#&-])([\w.-]+(?:/[\w.-]+)*)#(\d+)\b""", RegexOption.IGNORE_CASE)
+private val REFERENCE = Regex("""(?:\[[^\]\n]{0,300}\]\()?$ADDRESS[^\s)|]*\)?|(?<![\w/.~%+#&-])([\w.-]+(?:/[\w.-]+){0,24})#(\d+)\b""", RegexOption.IGNORE_CASE)
