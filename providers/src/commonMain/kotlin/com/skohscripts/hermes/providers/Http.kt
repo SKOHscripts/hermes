@@ -15,12 +15,15 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.request
 import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.fromHttpToGmtDate
 import io.ktor.util.AttributeKey
 import io.ktor.util.network.UnresolvedAddressException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlin.time.Clock
 
 private const val TIMEOUT_MILLIS = 20_000L
 
@@ -83,6 +86,15 @@ internal suspend fun HttpClient.sendOrUnreachable(host: String, url: String, bui
         attributes.getOrNull(ERROR_OUTPUT)?.invoke("cannot reach $host: $detail")
         throw TrackerException(TrackerError.Unreachable(host, why, attributes.getOrNull(PROXY)), described)
     }
+}
+
+/**
+ * The seconds left until [epoch], which the tracker counts on its own clock (providers R35): that of the `Date` of this answer, or this
+ * machine's when it has none.
+ */
+internal fun HttpResponse.secondsUntil(epoch: Long): Long {
+    val answered = headers[HttpHeaders.Date]?.let { runCatching { it.fromHttpToGmtDate().timestamp / 1000 }.getOrNull() }
+    return epoch - (answered ?: Clock.System.now().epochSeconds)
 }
 
 /** What [read] makes of the [body] of an answer (providers R5); a web page, or a body that does not decode, is an unexpected answer. */

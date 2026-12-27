@@ -190,6 +190,8 @@ class GitHubTrackerTest {
         assertEquals("${limit}it answers again in 2 min", failure { answering("", 403, "x-ratelimit-remaining" to "0", reset to inTwoMinutes).workItems() }.message)
         assertEquals("${limit}it answers again in 1 min", failure { answering("", 403, "x-ratelimit-remaining" to "0", reset to "1").workItems() }.message)
         assertEquals("${limit}try again later", failure { answering("""{"message":"You have exceeded a secondary rate limit"}""", 403, "x-ratelimit-remaining" to "9", reset to inTwoMinutes).workItems() }.message)
+        // On the clock of GitHub, half an hour before the end of its limit, whatever this machine's says.
+        assertEquals("${limit}it answers again in 30 min", failure { answering("", 403, "x-ratelimit-remaining" to "0", reset to "1772355600", "date" to "Sun, 01 Mar 2026 08:30:00 GMT").workItems() }.message)
         assertEquals(
             "${limit}it answers again in 2 min",
             failure { answering("""{"errors":[{"type":"RATE_LIMITED","message":"API rate limit exceeded"}]}""", 200, "x-ratelimit-remaining" to "0", reset to inTwoMinutes).workItems() }.message,

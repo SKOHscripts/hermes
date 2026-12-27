@@ -30,6 +30,7 @@ import com.skohscripts.hermes.providers.decoded
 import com.skohscripts.hermes.providers.forTracker
 import com.skohscripts.hermes.providers.get
 import com.skohscripts.hermes.providers.list
+import com.skohscripts.hermes.providers.secondsUntil
 import com.skohscripts.hermes.providers.sendOrUnreachable
 import com.skohscripts.hermes.providers.text
 import io.ktor.client.HttpClient
@@ -51,7 +52,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -387,7 +387,7 @@ class GitHubTracker(
 
     /** How long GitHub asks to wait: said outright, or until the hour's count starts again when nothing is left of it. */
     private fun HttpResponse.waitSeconds(): Long? = headers[HttpHeaders.RetryAfter]?.toLongOrNull()
-        ?: headers["x-ratelimit-reset"]?.toLongOrNull()?.takeIf { headers["x-ratelimit-remaining"] == "0" }?.let { it - Clock.System.now().epochSeconds }
+        ?: headers["x-ratelimit-reset"]?.toLongOrNull()?.takeIf { headers["x-ratelimit-remaining"] == "0" }?.let(::secondsUntil)
 
     private fun unexpected(detail: String) = TrackerException(TrackerError.UnexpectedAnswer(detail))
 

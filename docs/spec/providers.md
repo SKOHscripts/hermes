@@ -290,10 +290,11 @@ configured address.
   <project> was not found (HTTP 404)", an issue that does not exist, or that is a pull request, "work item #<n> was not
   found (HTTP 404)". When the limit of requests is reached, the error is "the tracker's limit of requests is reached: it
   answers again in <n> min", the minutes being rounded up, 1 at least, or "the tracker's limit of requests is reached:
-  try again later" when GitHub does not say when. What the token may not see around a work item, such as a linked issue
-  of a private repository, is left out, and the rest is kept; a list of the repository that is not whole fails instead,
-  with "access to <project> is denied (HTTP 403)" when GitHub says so, as a refresh would take what it hides for
-  deleted.
+  try again later" when GitHub does not say when; GitHub counts the end of its limit on its own clock, so HERMES counts
+  those minutes from the `Date` of the same answer, whatever the clock of this machine says. What the token may not see
+  around a work item, such as a linked issue of a private repository, is left out, and the rest is kept; a list of the
+  repository that is not whole fails instead, with "access to <project> is denied (HTTP 403)" when GitHub says so, as a
+  refresh would take what it hides for deleted.
 - **R36.** When HERMES reads the labels, the milestones, the members, the links or the histories, the GitHub connector
   answers as R8 says, within the bounds of R2, with these differences: the members are the users to whom an issue may be
   assigned; a label and an event of a history have no number, and their ID is 0; a milestone's ID is its number in the
@@ -626,8 +627,8 @@ configured address.
   `ProfileTest.kt::readsAGitHubTracker`); the links of a text (`GitHubTrackerTest.kt::readsTheLinksOfItsRepository`);
   the application on such a profile (`StoreTest.kt::refreshesFromGitHub`).
 - R35: the address of github.com and of a server of one's own, the token, a query tried again, a redirection
-  (`GitHubTrackerTest.kt::sendsQueriesOnly`); every failure, by status and in the answer, and what is left out
-  (`GitHubTrackerTest.kt::mapsEveryError`).
+  (`GitHubTrackerTest.kt::sendsQueriesOnly`); every failure, by status and in the answer, the end of a limit on the
+  clock of GitHub, and what is left out (`GitHubTrackerTest.kt::mapsEveryError`).
 - R36: `GitHubTrackerTest.kt::readsWhatSurroundsAnIssue`, `TrackerContractTest.kt::readsWhatItsCapabilitiesAllow`.
 - R37: `GitHubTrackerTest.kt::readsTheHierarchyAndTheComments`, `StoreTest.kt::refreshesFromGitHub`.
 - R39: `WallETest.kt::knowsGitLabOnly`, `ShadowCommandTest.kt::refusesWhatItCannotRun`.
@@ -816,10 +817,11 @@ Each feature of the inventory that this spec does not cover is in the spec named
   `HttpClient.sendOrUnreachable(host, url, build)`, which builds one request, sends it, and turns a failure before any
   answer into the "cannot reach" error with its description: the class of the exception or the words of the engine give
   the cause, and the message of the engine is the detail of R6. A request that cannot be built is the error of R5 on the
-  token, the only header that is not HERMES's own. `HttpClient.decoded(body, read)` turns a web page, and a body that
-  `read` cannot decode, into their errors. Whoever builds a client says with two of its attributes what a connector
-  cannot know: `PROXY`, the proxy that the message names, and `ERROR_OUTPUT`, where the words of the engine and of the
-  decoder go. They are set in the configuration of the client (`install`), which the derived client applies again.
+  token, the only header that is not HERMES's own. `HttpResponse.secondsUntil(epoch)` counts on the clock of the tracker
+  (R35). `HttpClient.decoded(body, read)` turns a web page, and a body that `read` cannot decode, into their errors.
+  Whoever builds a client says with two of its attributes what a connector cannot know: `PROXY`, the proxy that the
+  message names, and `ERROR_OUTPUT`, where the words of the engine and of the decoder go. They are set in the
+  configuration of the client (`install`), which the derived client applies again.
 - **`app`**, `Advice.kt`: `Reached.whatToDo(error)` is R46, a branch for each line of its table; `Said.advice` carries
   the sentences to `lastNotice` (`application-theme.md` R27), which writes a link for a viewer who has its right.
   `Network.kt` sets the two attributes of the application's clients, and `Main.kt` of WALL-E the second.
@@ -1050,6 +1052,11 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
 - **A removed link is not read first** (2026-12-27, #264): the callers remove "is blocked by" links only on a tracker
   without "related links". shortcut: read the links of the work item and look at the type, when a caller removes a link
   "blocks".
+- **The end of a limit is counted on the clock of the tracker** (2026-12-27, #238): `x-ratelimit-reset` is a time of
+  GitHub, and the first version counted from the clock of this machine. Five minutes ahead, with four to wait, it found
+  a wait that was already over: HERMES asked again every second for a minute, which GitHub answers with refusals and may
+  punish ("may result in the banning of your integration"), and the page named a time in the past. The answer has its
+  `Date`, so the difference holds on any machine. `Retry-After` is a duration and needs no clock.
 - **A label and an event of GitHub have the ID 0** (2026-12-26, #46): its query endpoint gives them no number, and
   nothing in HERMES reads these two. Rejected: a second read by REST for a number nobody uses.
 - **Two reads, not one** (2026-12-23, #176): the hierarchy and the comments are separate operations so that a
