@@ -145,6 +145,17 @@ class ProfileTest {
         assertEquals(null, parseProfile(valid).dependencies)
     }
 
+    /** dependencies R46: an empty object takes every default, one word alone changes that word only, and the lists that name the words of a team may be given empty. */
+    @Test
+    fun givesEachDependencyKeyItsDefault() {
+        val short = parseProfile(withDependencies("")).dependencies!!
+        assertEquals(DependencySettings(), short)
+        assertEquals(List(4) { emptyList<String>() }, with(short) { listOf(headings, nearFinalStates, workflowStates, priorityScale) })
+        assertEquals("", short.releaseSuffix)
+        assertEquals(short.copy(openWord = "still open"), parseProfile(withDependencies("\"openWord\": \"still open\"")).dependencies)
+        assertEquals(short, parseProfile(withDependencies("\"headings\": [], \"nearFinalStates\": [], \"workflowStates\": [], \"priorityScale\": []")).dependencies)
+    }
+
     /** skeleton R25: the addresses of the example never serve: that of a work item is left out, that of a request is taken at the address of the request tracker; those that somebody wrote stay. */
     @Test
     fun replacesTheAddressesOfTheExample() {

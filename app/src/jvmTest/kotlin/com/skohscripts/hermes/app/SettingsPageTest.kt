@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.PROFILE_RULES
 import com.skohscripts.hermes.core.profile.RETIRED_KEYS
 import com.skohscripts.hermes.core.profile.SteeringBlockSettings
@@ -19,9 +20,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -170,11 +173,19 @@ class SettingsPageTest {
         }
     }
 
-    /** settings R7: every key of the profile, and no other, has a sentence in both languages, which its field or its box names as its description; the words of the steering block say the text that applies when they are blank. */
+    /** settings R7: every key of the profile, and no other, has a sentence in both languages, which its field or its box names as its description; the words of the steering block and of the blocked-by section say the text that applies when they are blank. */
     @Test
     fun saysWhatEachSettingIsFor() {
         assertEquals(PROFILE_RULES.map { "settings.help.${it.key}" }.toSet(), messageKeys().filter { it.startsWith("settings.help.") }.toSet())
-        val words = Json { encodeDefaults = true }.encodeToJsonElement(SteeringBlockSettings.serializer(), SteeringBlockSettings()).jsonObject
+        val defaults = Json { encodeDefaults = true }
+        val words = defaults.encodeToJsonElement(SteeringBlockSettings.serializer(), SteeringBlockSettings()).jsonObject.mapKeys { "priorities.steeringBlock.${it.key}" } +
+            defaults.encodeToJsonElement(DependencySettings.serializer(), DependencySettings()).jsonObject.mapKeys { "dependencies.${it.key}" }
+        /** The texts of a default: a word, those of a list, the two marks around a table; a switch and a number have none. */
+        fun texts(value: JsonElement): List<String> = when (value) {
+            is JsonArray -> value.flatMap(::texts)
+            is JsonObject -> value.values.flatMap(::texts)
+            is JsonPrimitive -> listOfNotNull(value.content.takeIf { value.isString })
+        }
         pages { client ->
             for ((language, address) in listOf(
                 "en" to "Address of a work item, its number in place of {id}, for the links written in the descriptions. Blank, or that of the example: the number alone.",
@@ -193,7 +204,7 @@ class SettingsPageTest {
                         val fields = if (rule.type == ValueType.OBJECT && rule.required) 0 else 1
                         assertEquals(fields, Regex(Regex.escape("aria-describedby=\"help:${rule.key}\"")).findAll(html).count(), rule.key)
                     }
-                    for ((word, text) in words) assertTrue(text.jsonPrimitive.content in settingHelp("priorities.steeringBlock.$word"), "$language $word")
+                    for ((key, value) in words) for (text in texts(value)) assertTrue(text in settingHelp(key), "$language $key")
                 } finally {
                     useLanguage("en")
                 }
@@ -329,18 +340,22 @@ class SettingsPageTest {
         }
     }
 
-    /** settings R2: a list that the profile must hold and that may be empty is saved empty when its field is blank, and no "(required)" stands beside it; a list that needs an item keeps both. */
+    /** settings R2: a list that the profile must hold and that may be empty is saved empty when its field is blank, and no "(required)" stands beside it; a list that needs an item keeps both; a key of `dependencies` that is blank is left out, and takes its default. */
     @Test
     fun savesAnEmptyList() = pages { client ->
-        val lists = listOf("dependencies.nearFinalStates", "dependencies.workflowStates", "categorisation.criteria")
-        assertEquals(lists, PROFILE_RULES.filter { it.type == ValueType.STRINGS && it.required && it.minItems == 0 }.map { it.key })
+        val key = "categorisation.criteria"
+        assertEquals(listOf(key), PROFILE_RULES.filter { it.type == ValueType.STRINGS && it.required && it.minItems == 0 }.map { it.key })
         val html = client.get("/settings").bodyAsText()
-        for (key in lists) assertParts(html, "<label for=\"v:$key\"><code>$key</code></label>")
-        assertParts(html, "<code>dependencies.headings</code> <span class=\"qualifier\">(required)</span>")
-        assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", edited(stored(), *lists.map { "v:$it" to " \n" }.toTypedArray())).status)
+        assertParts(html, "<label for=\"v:$key\"><code>$key</code></label>")
+        assertParts(html, "<code>dependencies.requestContext.columns</code> <span class=\"qualifier\">(required)</span>")
+        val short = PROFILE_RULES.map { it.key }.filter { it.startsWith("dependencies.") }
+        val blank = edited(stored(), "v:$key" to " \n", *short.map { "v:$it" to "" }.toTypedArray(), *short.map { "has:$it" to null }.toTypedArray())
+        assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", blank).status)
         val saved = parseProfile(Files.readString(file))
-        assertEquals(List(3) { emptyList<String>() }, listOf(saved.dependencies!!.nearFinalStates, saved.dependencies!!.workflowStates, saved.categorisation!!.criteria))
-        assertParts(client.form("/settings/profile", edited(stored(), "v:dependencies.headings" to "")).bodyAsText(), "<p role=\"alert\">dependencies.headings: required key missing</p>")
+        assertEquals(emptyList<String>() to DependencySettings(), saved.categorisation!!.criteria to saved.dependencies)
+        assertParts(client.get("/settings").bodyAsText(), "<code>dependencies.headings</code></label>")
+        Files.writeString(file, text)
+        assertParts(client.form("/settings/profile", edited(stored(), "v:dependencies.requestContext.columns" to "")).bodyAsText(), "<p role=\"alert\">dependencies.requestContext.columns: required key missing</p>")
     }
 
     /** settings R1: the page shows the secrets, the profile, the entry of the menu, the encryption, then the link to the roles; so it does for a product and for a file that cannot be read, whose profile has no form. */

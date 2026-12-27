@@ -51,6 +51,19 @@ class ProfileFilesTest {
         assertEquals(null, example.dependencies!!.workItemAddress)
     }
 
+    /** dependencies R46: a key left out takes the word of the example, but for what names something of the project: headings, states, labels, releases, themes and addresses. */
+    @Test
+    fun theDefaultsAreTheWordsOfTheExample() {
+        val example = parseProfile(File(profiles, "example.json").readText()).dependencies!!
+        assertEquals(
+            example.copy(
+                headings = emptyList(), requestAddress = null, nearFinalStates = emptyList(), workflowStates = emptyList(), blockedLabel = null, fallbackState = null,
+                priorityScale = emptyList(), releaseSuffix = "", themes = null, mustHave = null, requestContext = null,
+            ),
+            DependencySettings(),
+        )
+    }
+
     /** skeleton R7: the schema and PROFILE_RULES have the same keys, types, required keys and rules, and the schema refuses unknown keys at every level; so do the trackers of a product, listed instead of the one of the profile. */
     @Test
     fun schemaMatchesValidation() {

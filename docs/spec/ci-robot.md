@@ -11,7 +11,8 @@ that misses categorisation criteria, prints what it does and exits with a code t
 `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18 for the dependency run (#73), on 2026-12-19 for the author reminders (#120), on
-2026-12-27 for the key of the profile no longer used (a part of R1, #288). Tickets: #73, #120, #288.
+2026-12-27 for the key of the profile no longer used (a part of R1, #288) and for the keys of `dependencies` that a
+profile may leave out (a part of R1, #349). Tickets: #73, #120, #288, #349.
 
 ## 1. Business need
 
@@ -43,13 +44,13 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
 
 - **R1.** When WALL-E runs as `wall-e --profile PATH [--dry-run] [--force] [--max-writes N] [--max-reminders N]
   [--api-url URL] [--project ID_OR_PATH]`, it loads the profile at `PATH` (validated as `skeleton.md` R6 says, the
-  `dependencies` object required, and a key no longer used said on the standard error, "wall-e: profile <path>: <key>:
-  no longer used, it can stay"), takes the token from `GITLAB_TRIAGE_TOKEN` only, without the white space around it
-  (`skeleton.md` R8), the API address from `--api-url`, else `CI_API_V4_URL`, else the profile's, and the project from
-  `--project`, else `CI_PROJECT_ID`, else the profile's, an empty variable, or a token of white space only, counting as
-  absent; it builds the GitLab connector with the Curl engine and the profile's managed
-  regions, and runs the dependency run with no request version (`dependencies.md` R24), so it never reads the request
-  tracker and never creates a milestone (BOT-01, BOT-02, BOT-03, BOT-09).
+  `dependencies` object required, any of whose keys may be left out (`dependencies.md` R46, R47), and a key no longer
+  used said on the standard error, "wall-e: profile <path>: <key>: no longer used, it can stay"), takes the token from
+  `GITLAB_TRIAGE_TOKEN` only, without the white space around it (`skeleton.md` R8), the API address from `--api-url`,
+  else `CI_API_V4_URL`, else the profile's, and the project from `--project`, else `CI_PROJECT_ID`, else the profile's,
+  an empty variable, or a token of white space only, counting as absent; it builds the GitLab connector with the Curl
+  engine and the profile's managed regions, and runs the dependency run with no request version (`dependencies.md` R24),
+  so it never reads the request tracker and never creates a milestone (BOT-01, BOT-02, BOT-03, BOT-09).
 - **R2.** When WALL-E starts, it decides its mode from the `TRIAGE_DRY_RUN` variable alone (BOT-06): its value, trimmed
   and in any case, `1`, `true`, `yes`, `y` or `on` simulates; absent, empty, `0`, `false`, `no`, `n` or `off` writes;
   any other value stops WALL-E with exit 2 and "wall-e: TRIAGE_DRY_RUN="<value>" is not recognised: 1, true, yes, y or
@@ -401,9 +402,10 @@ Debian or Ubuntu slim images, install the package `ca-certificates`; Fedora and 
 The job, to copy into the project's `.gitlab-ci.yml`. It takes the release from GitHub and checks it; where the
 runners cannot reach GitHub, keep the file in the project and leave the download out. `WALL_E_VERSION` is the last
 release, written here at each one (`build.md` R12). Run the version of the HERMES that writes the profile: an older
-WALL-E can refuse it, as 1.0.0 refuses a profile without
-`dependencies.requestLink`, a key that later versions neither ask for nor write (`skeleton.md` R6). The project gives
-the variable `GITLAB_TRIAGE_TOKEN` (protected and masked) and `WALL_E_RUN=1` on the schedule:
+WALL-E can refuse it, as 1.0.0 refuses a profile without `dependencies.requestLink`, a key that later versions neither
+ask for nor write (`skeleton.md` R6), and as 1.1.0 refuses one that leaves out a word of `dependencies`
+(`dependencies.md` R46). The project gives the variable `GITLAB_TRIAGE_TOKEN` (protected and masked) and `WALL_E_RUN=1`
+on the schedule:
 
 [//]: # (x-release-please-start-version)
 

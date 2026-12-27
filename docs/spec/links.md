@@ -141,7 +141,8 @@ Once an administrator exists, reading the links and changing them each need thei
   all read at least once and all have a status that starts with one of the profile's trigger statuses
   (`requestTracker.solvableStatuses`, "Resolved" and "Closed" by default), compared without case or accents, and
   that has no workflow state yet: none of its labels is a workflow state of the profile, its blocked label or the
-  solvable state. The sync never removes the state (LNK-07, LNK-18).
+  solvable state. The sync never removes the state (LNK-07, LNK-18). A profile that names no workflow state cannot say
+  that a work item has none: the sync then gives no solvable state (`dependencies.md` R47).
 - **R12.** When the profile gives a prefix for the version labels (`requestTracker.versionLabelPrefix`), the sync
   makes the version labels of each work item whose links were all read at least once follow its requests: it adds
   the label "<prefix><version>" of each target version of its links that the item lacks, and removes the item's
@@ -386,7 +387,8 @@ Once an administrator exists, reading the links and changing them each need thei
 
 - R11: a status that triggers, by prefix, without case or accents (`LinksTest.kt::tellsASolvableStatus`, and the
   replay of `conformance.md`); the state given, an item with a workflow state,
-  a request not resolved, a link never read, no solvable state (`LinksTest.kt::plansTheLabels`).
+  a request not resolved, a link never read, no solvable state (`LinksTest.kt::plansTheLabels`); a profile without
+  workflow states (`LinksPageTest.kt::givesNoSolvableStateWithoutWorkflowStates`).
 - R12: the labels added and removed, no version, no prefix (`LinksTest.kt::plansTheLabels`); the warning of a
   scoped prefix (`LinkSyncTest.kt::writesTheWorkItems`).
 - R13: the pairs marked once, a pair already linked, a refusal with 422, another failure, the marks switched off

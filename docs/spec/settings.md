@@ -10,7 +10,7 @@ setting on 2026-12-22 (#203), the key no longer used on 2026-12-27 (#288), one p
 (#346), what was refused at the top of the page on 2026-12-27 (#347), a secret that serves at once on 2026-12-27 (#348).
 The home page is `skeleton.md` R11. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it
 names; the roles are in `roles-permissions.md`.
-Tickets: #23, #155, #203, #288, #346, #347, #348.
+Tickets: #23, #155, #203, #288, #346, #347, #348, #349.
 
 ## 1. Business need
 
@@ -47,8 +47,8 @@ changes without opening a specification.
   values for a key that allows only some. An object that the profile may leave out has a box "Present": its
   keys are written only when the box is ticked, and an object with the box ticked and no key filled is written
   empty. A field left blank, or on "default", writes no key (CFG-01), but for a list that the profile must hold and
-  that may be empty, `dependencies.nearFinalStates` for example: it is written empty, and its field is not marked
-  "(required)" as those of the other keys that the profile must hold. A profile that lists its trackers in `product`
+  that may be empty, `categorisation.criteria`: it is written empty, and its field is not marked "(required)" as those
+  of the other keys that the profile must hold. A profile that lists its trackers in `product`
   (`product.md` R1) has no form: the page says "This profile lists its trackers in its product key: change it in the
   file.", and `POST /settings/profile` answers 409 and leaves the file as it is. When the file, of either form, holds a
   key that HERMES no longer uses (`skeleton.md` R6), a text under "Profile" says so: what replaces the key, that a
@@ -183,8 +183,9 @@ changes without opening a specification.
 - R2: the fields of each kind with the values of the example profile, the sections and the boxes; the example
   profile sent back as the form shows it gives the same profile
   (`SettingsPageTest.kt::showsTheSettings`, `SettingsPageTest.kt::savesTheProfile`); for a product, no form, and a form
-  sent all the same refused, the file untouched (`SettingsPageTest.kt::leavesAProductToItsFile`); the lists that may be
-  empty, saved so from a blank field (`SettingsPageTest.kt::savesAnEmptyList`).
+  sent all the same refused, the file untouched (`SettingsPageTest.kt::leavesAProductToItsFile`); the list that may be
+  empty, saved so from a blank field, and the keys that a blank field leaves out, whose defaults apply
+  (`SettingsPageTest.kt::savesAnEmptyList`).
 - R2, R3: a key no longer used, named with what replaces it for both forms of the profile, left out by a save and
   kept in the copy (`SettingsPageTest.kt::leavesOutAKeyNoLongerUsed`).
 - R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals counted at the top of the
@@ -196,8 +197,8 @@ changes without opening a specification.
   stored when the profile is refused, and the profile saved when the keyring refuses
   (`SettingsPageTest.kt::savesAllInOnePress`).
 - R7: a sentence for every key of the rule table and for no other, in both languages, tied to its field or its box; the
-  two examples of an address of the API; the text that applies to each blank word of the steering block is the code's
-  own (`SettingsPageTest.kt::saysWhatEachSettingIsFor`).
+  two examples of an address of the API; the text that applies to each blank word of the steering block and of the
+  blocked-by section is the code's own (`SettingsPageTest.kt::saysWhatEachSettingIsFor`).
 - R8: the value of each key, its default and its refusal (`ProfileTest.kt::readsTheWindowsOfThePages`); the pages that
   use and name them (`BacklogPageTest.kt::followsTheWindowsOfTheProfile`,
   `MilestonesPageTest.kt::saysTheWeeksOfTheProfile`, `ToDoPageTest.kt::switchesTheDueDatesOff`).
@@ -295,7 +296,9 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
   to correct, with one link.
 - **A blank list is written `[]` when the profile must hold it and may hold it empty** (2026-12-27, #347): it wrote no
   key, and the check refused a profile that the page had no way to correct. Rejected: making these keys optional,
-  which changes the format of the file for a matter of form.
+  which changes the format of the file for a matter of form. Reopened for the two lists of `dependencies` the same day
+  (#349), for a matter of substance: a short profile leaves them out (`dependencies.md` R46). The rule holds for
+  `categorisation.criteria`, without which the object would say nothing.
 - **"new-password" on the fields of the secrets** (2026-12-27, #346): browsers do not follow "off" on a password
   field, and the password of the sign-in page, filled in without a word, would be stored as the token at each save.
 - **The windows are keys of the profile, each in the object of what it changes** (2026-12-26, #276), as the reference

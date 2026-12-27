@@ -450,6 +450,28 @@ class LinksPageTest {
         }
     }
 
+    /** links R11: a profile that names no workflow state cannot say that a work item has none: the sync gives no solvable state, and still gives the version label. */
+    @Test
+    fun givesNoSolvableStateWithoutWorkflowStates() {
+        val items = store.workItems(API, PROJECT)
+        val dependencies = example.dependencies!!
+        for ((given, labels) in listOf(
+            dependencies to listOf("state::solvable", "version:2.1"),
+            dependencies.copy(workflowStates = emptyList()) to listOf("version:2.1"),
+            null to listOf("version:2.1"),
+        )) {
+            store.replaceProjectCache(API, PROJECT, items, emptyList())
+            val fake = FakeGitLab(TEST_TOKEN).apply { addProject(PROJECT, items) }
+            val profile = example.copy(dependencies = given, workQueues = example.workQueues!!.copy(solvableState = "state::solvable"), priorities = null)
+            val tracker = StubRequests(mutableMapOf(101L to Request(101, "Export", "Resolved", "Batch A", "2.1")), emptyMap())
+            pages(profile, tracker, tracker = GitLabTracker(API, PROJECT, TEST_TOKEN, mockClient(fake), retries = 0)) { client ->
+                links.change { listOf(RequestLink(101, listOf(12))) }
+                client.form("/links/sync")
+                assertEquals(labels, fake.workItem(PROJECT, 12).labels)
+            }
+        }
+    }
+
     /** links R9: recording a link with work items, or giving work items to a link that had none, links the leaves of its request; a failure is written and is not an error of the form. */
     @Test
     fun discoversAfterAForm() {

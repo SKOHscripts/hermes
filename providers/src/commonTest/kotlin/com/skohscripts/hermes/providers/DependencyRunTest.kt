@@ -623,6 +623,58 @@ class DependencyRunTest {
         assertEquals(listOf("the description changed since it was read: rewrite deferred to the next run"), results.filter { it.write.change?.description != null }.map { it.error })
     }
 
+    /**
+     * dependencies R47: an object without any key reads no link and writes nothing, whatever the project holds; a key left
+     * out, or given empty, takes away what rests on it and nothing else.
+     */
+    @Test
+    fun writesNothingForAKeyLeftOut() = runTest {
+        // A section, a blocked label without blocker, a release without its prefix, a native link without section and a request of the links.
+        fun project() = stub(
+            item(1, section("#2"), milestone = "v1.0 - maintenance"), item(2, milestone = "v2.0 - maintenance"), item(3, labels = listOf("state::blocked")),
+            item(4, milestone = "3.0 - maintenance"), item(5), item(6),
+            links = mapOf(5L to listOf(Link(1, 2, 1, LinkType.IS_BLOCKED_BY))),
+        )
+        fun run(on: GitLabStub, with: DependencySettings) = DependencyRun(gitlab(on), with, LINK, REQUEST_LINK, requests = known, linked = mapOf(6L to listOf(901L)))
+        suspend fun writes(with: DependencySettings) = run(project(), with).plan().writes.journal()
+        fun GitLabStub.linksRead() = requests.count { it.url.encodedPath.endsWith("/links") }
+
+        val short = project()
+        val plan = run(short, DependencySettings()).plan()
+        assertEquals(emptyList(), plan.writes.journal() + plan.notes.map { it.english })
+        assertEquals(0, short.linksRead())
+
+        val whole = settings.copy(themes = null, mustHave = null)
+        val all = writes(whole)
+        assertEquals(
+            listOf(
+                "#6 REQUESTS: request blockers from the links: +#901",
+                "#1 LINKS: \"blocked by\" link to #2",
+                "#1 LINKS: blocked-by section synchronised with the native links, normalised",
+                "#5 LINKS: blocked-by section: +#2, normalised",
+                "#6 LINKS: blocked-by section synchronised with the native links, normalised",
+                "#1 PROPAGATION: propagation: milestone \"v2.0 - maintenance\" (release of its blocker #2); priority priority::4 (default priority of an item in a dependency)",
+                "#2 PROPAGATION: propagation: priority priority::3 (one level above #1, #5 that it blocks)",
+                "#4 PROPAGATION: propagation: milestone \"v3.0 - maintenance\" (version prefix added)",
+                "#5 PROPAGATION: propagation: milestone \"v2.0 - maintenance\" (release of its blocker #2); priority priority::4 (default priority of an item in a dependency)",
+                "#6 PROPAGATION: propagation: milestone \"v3.0 - maintenance\" (release required by a request blocker)",
+                "#1 DERIVED_STATES: \"state::blocked\" set",
+                "#3 DERIVED_STATES: \"state::blocked\" lifted, moved to \"state::ready\"",
+                "#5 DERIVED_STATES: \"state::blocked\" set",
+                "#6 DERIVED_STATES: \"state::blocked\" set",
+            ),
+            all,
+        )
+        // No section, no link and no blocked label; the release of #4 owes them nothing.
+        val without = project()
+        assertEquals(all.filter { it.startsWith("#4 ") }, run(without, whole.copy(headings = emptyList())).plan().writes.journal())
+        assertEquals(0, without.linksRead())
+        assertEquals(all.filterNot { it.startsWith("#2 ") }.map { it.substringBefore("; priority ") }, writes(whole.copy(priorityScale = emptyList())))
+        val milestone = Regex("milestone \"[^\"]+\" \\([^)]+\\)(; )?")
+        assertEquals(all.map { it.replace(milestone, "") }.filterNot { it.endsWith("propagation: ") }, writes(whole.copy(releaseSuffix = "")))
+        assertEquals(all.map { it.substringBefore(", moved to ") }, writes(whole.copy(workflowStates = emptyList())))
+    }
+
     /** dependencies R32: a note fills its sentence in one pass, so a value that looks like a placeholder is kept as written. */
     @Test
     fun fillsTheSentenceOfANoteOnce() {

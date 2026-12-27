@@ -5,7 +5,6 @@ import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.guards.blockedBySection
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -307,13 +306,26 @@ class DependenciesTest {
             listOf(PlannedChange(1, 3, Cause(CauseKind.DEFAULT_PRIORITY), null, null), raised(2, 2, 1)),
             plan(DependencyItem(1, true, blockedBy = listOf(2)), DependencyItem(2, true), DependencyItem(3, true)).changes,
         )
-        // An empty scale has no lowest level: refused rather than planning level 0.
-        assertFailsWith<IllegalArgumentException> { propagationPlan(listOf(DependencyItem(1, true, blockedBy = listOf(2)), DependencyItem(2, true)), emptyMap(), 0, suffix) }
         // Two items blocked by one: the cause names both, sorted.
         assertEquals(
             listOf(raised(3, 1, 1, 2)),
             plan(DependencyItem(2, true, blockedBy = listOf(3), priority = 2), DependencyItem(1, true, blockedBy = listOf(3), priority = 2), DependencyItem(3, true, priority = 3)).changes,
         )
+    }
+
+    /** dependencies R47: without a scale, no priority is planned and no tie is named, and the releases go on; without a suffix, no release moves, not even to take its prefix, whatever a request says, and the priorities go on. */
+    @Test
+    fun plansNothingWithoutAScaleOrASuffix() {
+        val items = listOf(
+            DependencyItem(1, true, blockedBy = listOf(2), requestBlockers = listOf(101), release = "1.0.0"),
+            DependencyItem(2, true, release = "v2.0.0"),
+        )
+        val versions = mapOf(101L to "3.0.0")
+        assertEquals(PropagationPlan(emptyList(), emptyList(), emptyList()), propagationPlan(items, versions, 0, ""))
+        val release = PlannedChange(1, null, null, "v3.0.0$suffix", Cause(CauseKind.REQUEST_BLOCKER_VERSION))
+        assertEquals(PropagationPlan(listOf(release), emptyList(), emptyList()), propagationPlan(items, versions, 0, suffix))
+        val priorities = listOf(PlannedChange(1, 3, Cause(CauseKind.DEFAULT_PRIORITY), null, null), raised(2, 2, 1))
+        assertEquals(PropagationPlan(priorities, emptyList(), emptyList()), propagationPlan(items, versions, 3, ""))
     }
 
     /**
