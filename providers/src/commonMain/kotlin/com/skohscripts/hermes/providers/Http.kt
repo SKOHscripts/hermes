@@ -11,6 +11,7 @@ import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.request
+import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpMethod
 import kotlinx.coroutines.CancellationException
@@ -42,14 +43,24 @@ internal fun HttpClient.forTracker(retries: Int, readsOnly: Boolean = false): Ht
     }
 }
 
-/** Sends one request to [url]; a failure before any answer is the "cannot reach [host]" error with its description (R5, R6). */
-internal suspend fun HttpClient.sendOrUnreachable(host: String, url: String, build: HttpRequestBuilder.() -> Unit): HttpResponse = try {
-    request(url, build)
-} catch (e: Exception) {
-    if (e is CancellationException) currentCoroutineContext().ensureActive() // a timeout is a failure, a cancellation is not
-    val detail = e.message ?: e::class.simpleName ?: "unknown error"
-    val kind = if (isTimeout(e)) "timeout" else "connect"
-    throw TrackerException(TrackerError.Unreachable(host, detail), ErrorDescription.Network(kind, url, detail))
+/**
+ * Sends one request to [url]; a failure before any answer is the "cannot reach [host]" error with its description (R5,
+ * R6). A request that [build] cannot make is not sent: the token is its only header that is not HERMES's own (R5, R20).
+ */
+internal suspend fun HttpClient.sendOrUnreachable(host: String, url: String, build: HttpRequestBuilder.() -> Unit): HttpResponse {
+    val built = try {
+        HttpRequestBuilder().apply { url(url) }.apply(build)
+    } catch (e: IllegalArgumentException) {
+        throw TrackerException(TrackerError.TokenNotSendable())
+    }
+    return try {
+        request(built)
+    } catch (e: Exception) {
+        if (e is CancellationException) currentCoroutineContext().ensureActive() // a timeout is a failure, a cancellation is not
+        val detail = e.message ?: e::class.simpleName ?: "unknown error"
+        val kind = if (isTimeout(e)) "timeout" else "connect"
+        throw TrackerException(TrackerError.Unreachable(host, detail), ErrorDescription.Network(kind, url, detail))
+    }
 }
 
 /** The 20 s time-out, or the engine's own connect or socket time-out (CIO's fires first on a silent host). */

@@ -354,7 +354,7 @@ class WallETest {
         assertEquals(0, fake.writeAttempts)
     }
 
-    /** ci-robot R6: neither output ever shows the token, on success or failure. */
+    /** ci-robot R6: neither output ever shows the token, on success or failure, nor when a request cannot carry it. */
     @Test
     fun outputNeverShowsTheToken() {
         val fake = project()
@@ -363,8 +363,10 @@ class WallETest {
                 fake.fault = fault
                 wallE(*real(apiUrl))
             }
+            assertEquals(2, wallE(*real(apiUrl), env = mapOf("GITLAB_TRIAGE_TOKEN" to "$TOKEN\r$TOKEN")))
         }
-        assertEquals(4, err.size)
+        assertEquals(5, err.size)
+        assertEquals("wall-e: the token holds a line break or another character that a request cannot carry, copy it again", err.last())
         assertTrue(out.size > 4)
         assertTrue((out + err).none { TOKEN in it })
     }

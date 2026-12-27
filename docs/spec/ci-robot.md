@@ -88,7 +88,8 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
     dependencies settings";
   - it would write, not simulate (R2), and the access of its tracker is "read" (`product.md` R7): "wall-e: <name> is
     read-only in the profile";
-  - the project or its milestones cannot be read: "wall-e: <message>", the message of `providers.md` R5.
+  - the project or its milestones cannot be read, or the token cannot be sent: "wall-e: <message>", the message of
+    `providers.md` R5.
 - **R7.** WALL-E verifies the tracker's certificate against the bundle at the path in `SSL_CERT_FILE` when that
   variable names a file, and against `/etc/ssl/certs/ca-certificates.crt` otherwise; it goes through the proxy given by
   `https_proxy` or `HTTPS_PROXY` (and `http_proxy` for an `http` address), except for the hosts of `no_proxy` or

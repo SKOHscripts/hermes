@@ -496,6 +496,31 @@ class LaunchTest {
         }
     }
 
+    /** providers R5: with secrets that a request cannot carry, the pages open and say to copy them again; nothing of them is in a page, in an output or in the data folder. */
+    @Test
+    fun keepsNothingOfASecretItCannotSend() = runTest {
+        val refused = "the token holds a line break or another character that a request cannot carry, copy it again"
+        val parts = listOf("LEFT-of-the-token", "RIGHT-of-the-token", "LEFT-of-the-key", "RIGHT-of-the-key")
+        val running = assertIs<Launch.Running>(run("--profile", exampleProfile(), env = env + mapOf(TOKEN_VARIABLE to "${parts[0]}\r${parts[1]}", REQUEST_KEY_VARIABLE to "${parts[2]}\n${parts[3]}")))
+        val pages = mutableListOf<String>()
+        try {
+            HttpClient { followRedirects = false }.use { client ->
+                val address = "http://127.0.0.1:${running.port}"
+                client.submitForm("$address/links", Parameters.build { append("request", "101"); append("workItems", "12") })
+                for (action in listOf("/refresh?back=/work-items", "/refresh/history", "/sync")) client.post("$address$action")
+                // The synchronisation keeps its entries when it ends, which the answer may not wait for.
+                while (refused !in client.get("$address/history").bodyAsText()) Thread.sleep(50)
+                for (path in listOf("/", "/links", "/history", "/sync", "/work-items", "/milestones", "/learning", "/settings")) pages += client.get("$address$path").bodyAsText()
+            }
+        } finally {
+            running.stop()
+        }
+        assertTrue(refused in pages[1] && err.any { refused in it })
+        val kept = Files.walk(Path.of(env["XDG_DATA_HOME"]!!)).use { all -> all.toList().filter(Files::isRegularFile).map { String(Files.readAllBytes(it), Charsets.ISO_8859_1) } }
+        assertTrue(kept.any { refused in it })
+        assertEquals(emptyList(), parts.filter { part -> (pages + out + err + kept).any { part in it } })
+    }
+
     /** skeleton R6, R10, R24: an invalid profile stops the start with every problem; a profile that is named and missing stops it with how to make one, as it stops the commands that are no start, and nothing is created. */
     @Test
     fun stopsOnInvalidProfile() = runTest {

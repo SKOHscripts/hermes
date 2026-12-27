@@ -39,6 +39,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val API = "https://tracker.example.org/api/v4"
@@ -286,6 +287,23 @@ class TrackerContractTest {
         val client = HttpClient(MockEngine { asked++; respondOk() })
         for (tracker in listOf(GitLabTracker(API, PROJECT, "", client), GitHubTracker("https://api.github.com", PROJECT, "", client))) {
             assertEquals("the tracker has no token, give it on the page \"Settings\"", failure { tracker.workItems() })
+        }
+        assertEquals(0, asked)
+    }
+
+    /** providers R5: a token that the header of a request cannot carry is refused before any request, by a sentence that holds nothing of it. */
+    @Test
+    fun sendsNoTokenThatARequestCannotCarry() = runTest {
+        var asked = 0
+        val client = HttpClient(MockEngine { asked++; respondOk() })
+        for (inside in listOf("\r", "\n", "\u0000")) {
+            val token = "left${inside}right"
+            for (tracker in listOf(GitLabTracker(API, PROJECT, token, client), GitHubTracker("https://api.github.com", PROJECT, token, client))) {
+                val refused = assertFailsWith<TrackerException> { tracker.workItems() }
+                assertEquals("the token holds a line break or another character that a request cannot carry, copy it again", refused.message)
+                assertNull(refused.cause)
+                assertNull(refused.description)
+            }
         }
         assertEquals(0, asked)
     }

@@ -90,6 +90,7 @@ configured address.
   |---|---|
   | Connection refused, DNS failure, TLS failure or no answer within 20 s, after the retries of R7 | "cannot reach <host>: <cause>" |
   | No token was given to HERMES (`skeleton.md` R8): nothing is sent | "the tracker has no token, give it on the page "Settings"" |
+  | The token holds a control character, such as a line break, that the header of a request cannot carry: nothing is sent | "the token holds a line break or another character that a request cannot carry, copy it again" |
   | HTTP 401 | "the token was refused (HTTP 401)" |
   | HTTP 403 | "access to <project> is denied (HTTP 403)" |
   | HTTP 404 to a request about one work item (R8, R10, R11) | "work item #<n> was not found (HTTP 404)" |
@@ -322,6 +323,7 @@ configured address.
   | Case | Message |
   |---|---|
   | Connection refused, DNS failure, TLS failure or no answer within 20 s, after the retries of R7 | "cannot reach <host>: <cause>" |
+  | The key holds a control character that the header of a request cannot carry: nothing is sent, and there is nothing to describe | "the token holds a line break or another character that a request cannot carry, copy it again" |
   | HTTP 401 | "the token was refused (HTTP 401)" |
   | HTTP 403 | "access to request #<id> is denied (HTTP 403)" |
   | HTTP 404 | "request #<id> was not found (HTTP 404)" |
@@ -477,8 +479,10 @@ configured address.
 - R26: the comments read over two pages, the system ones told apart, a comment added, planned and locked, the
   missing work item (`GitLabTrackerTest.kt::readsAndAddsComments`); the in-memory connector refuses both
   (`TrackerContractTest.kt::refusesWhatItsCapabilitiesLack`).
-- R5: `TrackerContractTest.kt::asksNothingWithoutToken`, `GitLabTrackerTest.kt::mapsEveryErrorCase`,
-  `GitLabTrackerTest.kt::errorsNeverContainTheToken`.
+- R5: `TrackerContractTest.kt::asksNothingWithoutToken`,
+  `TrackerContractTest.kt::sendsNoTokenThatARequestCannotCarry`, `GitLabTrackerTest.kt::mapsEveryErrorCase`,
+  `GitLabTrackerTest.kt::errorsNeverContainTheToken`; an application started with such secrets shows and keeps nothing
+  of them (`LaunchTest.kt::keepsNothingOfASecretItCannotSend`).
 - R6: HTTP and network failures carry their description (`GitLabTrackerTest.kt::describesEveryFailure`); the fixture
   `providers/errorDescription.json` replays.
 - R7: a read is retried after failed connections and not after a time-out, a write never
@@ -675,8 +679,9 @@ Each feature of the inventory that this spec does not cover is in the spec named
   the name of a request-tracker capability.
 - **`providers`**, `Http.kt`: what both connectors share of R5 to R7, taken out of `GitLabTracker.kt`:
   `HttpClient.forTracker(retries)`, the derived client (no redirection followed, 20 s per attempt, reads retried), and
-  `HttpClient.sendOrUnreachable(host, url, build)`, which sends one request and turns a failure before any answer into
-  the "cannot reach" error with its description.
+  `HttpClient.sendOrUnreachable(host, url, build)`, which builds one request, sends it, and turns a failure before any
+  answer into the "cannot reach" error with its description. A request that cannot be built is the error of R5 on the
+  token, the only header that is not HERMES's own.
 - **`providers`**, `redmine/RedmineTracker.kt`: `RedmineTracker(apiUrl, apiKey, client, retries = 3, descriptionWrites =
   null)`. Every request goes through `send`, which adds the key and maps the status to R20, and every read through
   `issue(id, children)`, which decodes the `issue` object as JSON elements, since a custom field's value is a text, a
@@ -947,6 +952,10 @@ read `repository(owner, name)`:
   alone when it has no children, and its only caller then drops it. The rule lives in one place here.
 - **The key's refusal keeps the delivery tracker's sentence** (2026-12-19, #91), "the token was refused (HTTP 401)":
   the user stores both secrets the same way, and one sentence serves both.
+- **A token that a request cannot carry is refused before anything is sent** (2026-12-27, R5, R20), by one sentence for
+  both secrets that says what to do. It does not name the page "Settings", since WALL-E prints it too. Rejected: taking
+  the character out, which would send a token that nobody gave; HERMES only leaves out the white space around it
+  (`skeleton.md` R8).
 - **The shared HTTP rules are taken out of the GitLab connector** (2026-12-19, #91), into `Http.kt`: the derived
   client and the failure before any answer, so that R6 and R7 are written once. The mapping of a status to a message
   stays in each connector, since the messages name different things.

@@ -222,6 +222,11 @@ class RedmineTrackerTest {
         assertEquals(1, calls)
         assertEquals("timeout", (silent.description as ErrorDescription.Network).error)
         assertTrue(silent.message!!.startsWith("cannot reach requests.example.org: ").also { messages += silent.message!! })
+        // A key that the header cannot carry: nothing is asked, and there is nothing to describe.
+        calls = 0
+        val unsendable = failure { RedmineTracker(API, "left\rright", failing(0)).request(1) }
+        assertEquals("the token holds a line break or another character that a request cannot carry, copy it again" to null, unsendable.message to unsendable.description)
+        assertEquals(0, calls)
         requests.clear()
         fake.fault = Fault.Status(502)
         failure { tracker().request(1) }
