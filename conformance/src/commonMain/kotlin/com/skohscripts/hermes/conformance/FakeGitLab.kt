@@ -8,8 +8,10 @@ import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.LinkedItem
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemFamily
@@ -18,6 +20,7 @@ import com.skohscripts.hermes.core.dependencies.applyLabelChange
 import io.ktor.http.decodeURLPart
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -67,11 +70,12 @@ class FakeGitLab(private val token: String) {
     private val parents = mutableMapOf<Pair<String, Long>, Pair<Long, String?>>()
     private val tasks = mutableMapOf<String, MutableList<HierarchyItem>>()
     private val notes = mutableMapOf<Pair<String, Long>, List<Pair<HumanComment, Boolean>>>()
+    private val native = mutableMapOf<Pair<String, Long>, NativeLinks>()
 
     /** Whether a scoped label added by a PUT replaces the labels of its scope, as on a tracker that has the rule (dependencies R40). */
     var exclusiveScopedLabels: Boolean = false
 
-    /** The names of the paged queries, "Hierarchy" or "LastComments", that the query endpoint answers with an error. */
+    /** The names of the paged queries, "Hierarchy", "NativeLinks" or "LastComments", that the query endpoint answers with an error. */
     var failingQueries: Set<String> = emptySet()
     private val uploads = mutableMapOf<Pair<String, String>, ByteArray>()
 
@@ -184,14 +188,43 @@ class FakeGitLab(private val token: String) {
         this.notes[project to number] = notes.toList()
     }
 
+    /** Gives a work item of [project] its native [links] as the paged query reads them (`providers.md` R50): one with an empty address is hidden from the token. */
+    fun setNativeLinks(project: String, links: NativeLinks) {
+        native[project to links.number] = links
+    }
+
+    /** A work item as the query endpoint names it at the end of a link, `null` when the token may not read it. */
+    private fun linked(other: LinkedItem?): JsonElement = if (other == null || other.url.isEmpty()) JsonNull else buildJsonObject {
+        put("title", other.title)
+        put("state", if (other.state == WorkItemState.CLOSED) "CLOSED" else "OPEN")
+        put("webUrl", other.url)
+    }
+
     /**
      * What the query endpoint answers a paged query of [project] (`providers.md` R31, R32): a page of 100 nodes of
      * the list [connection] after the cursor [after], which is the count of the nodes already given.
      */
-    private fun paged(project: String, connection: String, after: String?): JsonObject {
+    private fun paged(project: String, name: String, connection: String, after: String?): JsonObject {
         val items = projects[project] ?: return buildJsonObject { put("data", buildJsonObject { put("project", JsonNull) }) }
         val address = { number: Long -> "https://gitlab.example.org/$project/-/issues/$number" }
-        val nodes: List<JsonObject> = if (connection == "workItems") {
+        val nodes: List<JsonObject> = if (name == "NativeLinks") {
+            items.keys.sorted().map { number ->
+                val links = native[project to number]
+                val linked = links?.blockedBy.orEmpty().map { "is_blocked_by" to it } + links?.blocks.orEmpty().map { "blocks" to it }
+                buildJsonObject {
+                    put("iid", "$number")
+                    putJsonArray("widgets") {
+                        addJsonObject { put("parent", linked(links?.parent)) }
+                        addJsonObject {
+                            putJsonObject("linkedItems") {
+                                putJsonObject("pageInfo") { put("hasNextPage", false) }
+                                putJsonArray("nodes") { for ((type, other) in linked) addJsonObject { put("linkType", type); put("workItem", linked(other)) } }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (connection == "workItems") {
             (items.values.map { HierarchyItem(it.number, null, it.title, it.state, it.webUrl) } + tasks[project].orEmpty()).sortedBy { it.number }.map { item ->
                 val parent = parents[project to item.number] ?: item.parent?.let { it to null }
                 buildJsonObject {
@@ -284,9 +317,9 @@ class FakeGitLab(private val token: String) {
             if (!document.startsWith("query")) return FakeResponse(200, body = """{"errors":[{"message":"only queries are answered"}]}""")
             val variables = asked?.get("variables") as? JsonObject
             fun variable(name: String) = (variables?.get(name) as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
-            val paged = mapOf("Hierarchy" to "workItems", "LastComments" to "issues").entries.firstOrNull { document.startsWith("query ${it.key}(") }
+            val paged = mapOf("Hierarchy" to "workItems", "NativeLinks" to "workItems", "LastComments" to "issues").entries.firstOrNull { document.startsWith("query ${it.key}(") }
             if (paged != null && paged.key in failingQueries) return FakeResponse(200, body = """{"errors":[{"message":"the field of ${paged.key} does not exist"}]}""")
-            if (paged != null) return FakeResponse(200, body = paged(variable("fullPath").orEmpty(), paged.value, variable("after")).toString())
+            if (paged != null) return FakeResponse(200, body = paged(variable("fullPath").orEmpty(), paged.key, paged.value, variable("after")).toString())
             return FakeResponse(200, body = family(variable("fullPath").orEmpty(), variable("iid")?.toLongOrNull() ?: 0).toString())
         }
         val route = routes.firstNotNullOfOrNull { (name, regex) -> regex.find(path)?.let { name to it.groupValues } }

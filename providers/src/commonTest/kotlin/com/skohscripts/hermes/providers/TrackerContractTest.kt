@@ -18,9 +18,11 @@ import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.LinkedItem
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
+import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.PlanningTracker
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
@@ -157,7 +159,7 @@ class TrackerContractTest {
                 assertEquals("the tracker does not support labels", failure { tracker.update(1, change) }, name)
             }
             if (Capability.LINKS in missing) {
-                for (operation in listOf<suspend () -> Unit>({ tracker.links(1) }, { tracker.addLink(1, 2, LinkType.RELATES_TO) }, { tracker.removeLink(1, 21) })) {
+                for (operation in listOf<suspend () -> Unit>({ tracker.links(1) }, { tracker.nativeLinks() }, { tracker.addLink(1, 2, LinkType.RELATES_TO) }, { tracker.removeLink(1, 21) })) {
                     assertEquals("the tracker does not support links", failure(operation), name)
                 }
             }
@@ -206,9 +208,11 @@ class TrackerContractTest {
                 override suspend fun attachment(url: String) = byteArrayOf(1)
                 override suspend fun hierarchy() = listOf(HierarchyItem(2, 1))
                 override suspend fun recentComments() = mapOf(1L to RecentComments(listOf(HumanComment("ana", "Hi"))))
+                override suspend fun nativeLinks() = listOf(NativeLinks(2, LinkedItem("https://tracker.example.org/1")))
             }) { on }
             assertEquals(Triple(family, emptyList<Comment>(), 1), Triple(others.family(1), others.comments(1), others.attachment("https://example.org/a.png").size), name)
             assertEquals(listOf(HierarchyItem(2, 1)) to mapOf(1L to RecentComments(listOf(HumanComment("ana", "Hi")))), others.hierarchy() to others.recentComments(), name)
+            assertEquals(listOf(NativeLinks(2, LinkedItem("https://tracker.example.org/1"))), others.nativeLinks(), name)
             assertTrue(backups.isEmpty(), name)
 
             on = false

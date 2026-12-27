@@ -15,9 +15,11 @@ import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.LinkedItem
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
+import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
@@ -235,10 +237,24 @@ class GitLabTracker(
             number,
             parent["iid"].text().toLongOrNull()?.takeIf { own },
             node["title"].text(),
-            if (node["state"].text().equals("closed", ignoreCase = true)) WorkItemState.CLOSED else WorkItemState.OPEN,
+            state(node),
             address,
         )
     }
+
+    override suspend fun nativeLinks(): List<NativeLinks> = queryPages(NATIVE_LINKS_QUERY, "workItems").mapNotNull { node ->
+        val number = node["iid"].text().toLongOrNull() ?: return@mapNotNull null
+        val widgets = node["widgets"].list()
+        // A work item that the token may not read is a link too (R50).
+        fun linked(other: JsonElement?) = if (other is JsonObject) LinkedItem(other["webUrl"].text(), other["title"].text(), state(other)) else LinkedItem()
+        if (widgets.any { it["linkedItems"]["pageInfo"]["hasNextPage"].text() == "true" }) throw TrackerException(TrackerError.TooMany("100 links of work item #$number"))
+        val links = widgets.flatMap { it["linkedItems"]["nodes"].list() }.groupBy({ LINK_TYPES[it["linkType"].text()] }, { linked(it["workItem"]) })
+        val parent = widgets.firstNotNullOfOrNull { it["parent"] as? JsonObject }?.let(::linked)
+        NativeLinks(number, parent, links[LinkType.IS_BLOCKED_BY].orEmpty(), links[LinkType.BLOCKS].orEmpty()).takeUnless { it.isEmpty }
+    }
+
+    /** Whether a [node] of the query endpoint is closed: it writes the state in capitals. */
+    private fun state(node: JsonElement?) = if (node["state"].text().equals("closed", ignoreCase = true)) WorkItemState.CLOSED else WorkItemState.OPEN
 
     override suspend fun recentComments(): Map<Long, RecentComments> = queryPages(LAST_COMMENTS_QUERY, "issues").mapNotNull { node ->
         val number = node["iid"].text().toLongOrNull() ?: return@mapNotNull null
@@ -278,7 +294,7 @@ class GitLabTracker(
             node["iid"].text().toLongOrNull() ?: number,
             node["title"].text(),
             widgets.firstNotNullOfOrNull { it["description"] }.text(),
-            if (node["state"].text().equals("closed", ignoreCase = true)) WorkItemState.CLOSED else WorkItemState.OPEN,
+            state(node),
             notes.filter { it["system"].text() != "true" }
                 .map { HumanComment(it["author"]["name"].text().ifEmpty { it["author"]["username"].text() }, it["body"].text(), it["createdAt"].text()) },
         )
@@ -489,6 +505,26 @@ class GitLabTracker(
                   nodes {
                     iid title state webUrl
                     widgets { ... on WorkItemWidgetHierarchy { parent { iid webUrl } } }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        // Every link with its word, that of the REST API, not two lists by the argument filter: the free edition refuses the values of the blocking links.
+        internal val NATIVE_LINKS_QUERY = """
+            query NativeLinks(${'$'}fullPath: ID!, ${'$'}after: String) {
+              project(fullPath: ${'$'}fullPath) {
+                workItems(first: 100, after: ${'$'}after) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes {
+                    iid
+                    widgets {
+                      ... on WorkItemWidgetHierarchy { parent { title state webUrl } }
+                      ... on WorkItemWidgetLinkedItems {
+                        linkedItems(first: 100) { pageInfo { hasNextPage } nodes { linkType workItem { title state webUrl } } }
+                      }
+                    }
                   }
                 }
               }

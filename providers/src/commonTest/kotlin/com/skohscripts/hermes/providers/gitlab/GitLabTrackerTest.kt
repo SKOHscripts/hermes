@@ -15,9 +15,11 @@ import com.skohscripts.hermes.core.latestComments
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.LinkedItem
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
+import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
@@ -676,6 +678,50 @@ class GitLabTrackerTest {
             tracker().hierarchy().map { it.number to it.parent },
         )
         assertEquals(0, fake.writeAttempts)
+    }
+
+    /**
+     * providers R50: the parent of each work item, in the project, in another or in a group, what blocks it and what it blocks, each with its
+     * title and its state, read page after page through the query endpoint; one that the token may not read has no address, a link "relates to"
+     * is left out, and more than 100 links of a work item are refused.
+     */
+    @Test
+    fun readsTheNativeLinksThroughTheQueryEndpoint() = runTest {
+        val lib = "https://gitlab.example.org/example-group/example-library/-/work_items"
+        val epic = "https://gitlab.example.org/groups/example-group/-/epics/1"
+        fun linked(type: String, number: Int, state: String) = """{"linkType":"$type","workItem":{"title":"Item $number","state":"$state","webUrl":"$lib/$number"}}"""
+        fun links(vararg nodes: String, more: Boolean = false) = """{"linkedItems":{"pageInfo":{"hasNextPage":$more},"nodes":[${nodes.joinToString(",")}]}}"""
+        fun answer(vararg nodes: String) = """{"data":{"project":{"workItems":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[${nodes.joinToString(",")}]}}}}"""
+        var said = answer(
+            """{"iid":"1","widgets":[{},{"parent":{"title":"Epic","state":"OPEN","webUrl":"$epic"}},${links(
+                linked("is_blocked_by", 7, "CLOSED"), """{"linkType":"is_blocked_by","workItem":null}""", linked("blocks", 8, "OPEN"), linked("relates_to", 9, "OPEN"),
+            )}]}""",
+            """{"iid":"2","widgets":[{"parent":null},${links(linked("relates_to", 9, "OPEN"))}]}""",
+            """{"iid":"x","widgets":[{"parent":{"title":"No number","state":"OPEN","webUrl":"$lib/1"}}]}""",
+        )
+        val sent = mutableListOf<HttpRequestData>()
+        val queries = HttpClient(MockEngine { request -> sent += request; respond(said, HttpStatusCode.OK, HeadersBuilder().apply { append("Content-Type", "application/json") }.build()) })
+        val plan = mutableListOf<PlannedWrite>()
+        val tracker = GitLabTracker(API, PROJECT, TOKEN, queries, retries = 0, plan = plan)
+        val blocked = listOf(LinkedItem("$lib/7", "Item 7", WorkItemState.CLOSED), LinkedItem())
+        assertEquals(
+            listOf(NativeLinks(1, LinkedItem(epic, "Epic", WorkItemState.OPEN), blocked, listOf(LinkedItem("$lib/8", "Item 8", WorkItemState.OPEN)))),
+            withContext(CurrentRole(emptySet())) { tracker.nativeLinks() },
+        )
+        assertEquals(emptyList(), plan)
+        val body = Json.parseToJsonElement((sent.single().body as TextContent).text).jsonObject
+        assertEquals(GitLabTracker.NATIVE_LINKS_QUERY, body["query"]!!.jsonPrimitive.content)
+        assertTrue(GitLabTracker.NATIVE_LINKS_QUERY.startsWith("query NativeLinks(") && "mutation" !in GitLabTracker.NATIVE_LINKS_QUERY)
+        said = answer("""{"iid":"3","widgets":[${links(more = true)}]}""")
+        assertEquals("more than 100 links of work item #3: not supported by this version", assertFailsWith<TrackerException> { tracker.nativeLinks() }.message)
+
+        // Against the synthetic tracker, which pages its answers by 100.
+        fake.addProject(PROJECT, (1L..230L).map { WorkItem(it, "Item $it", WorkItemState.OPEN, "") })
+        val last = NativeLinks(230, LinkedItem("$lib/8", "Item 8", WorkItemState.OPEN), blocked)
+        fake.setNativeLinks(PROJECT, last)
+        assertEquals(listOf(last), tracker().nativeLinks())
+        fake.failingQueries = setOf("NativeLinks")
+        assertEquals("unexpected answer from the tracker: the query endpoint answered: the field of NativeLinks does not exist", assertFailsWith<TrackerException> { tracker().nativeLinks() }.message)
     }
 
     /**

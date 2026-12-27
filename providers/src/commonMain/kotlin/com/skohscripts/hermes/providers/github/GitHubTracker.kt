@@ -14,9 +14,11 @@ import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.LinkedItem
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
+import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
@@ -135,6 +137,16 @@ class GitHubTracker(
         val parent = issue["parent"].takeIf { it.sameRepository(issue) }
         HierarchyItem(issue.long("number"), parent?.long("number"), issue["title"].text(), state(issue), issue["url"].text())
     }
+
+    override suspend fun nativeLinks(): List<NativeLinks> = nodes(NATIVE_LINKS, "issues", ITEM_PAGES, ITEM_BOUND).map { issue ->
+        // The empty place of an issue that the token may not see is a link too (R50).
+        fun linked(other: JsonElement) = if (other is JsonObject) LinkedItem(other["url"].text(), other["title"].text(), state(other)) else LinkedItem()
+        fun others(connection: String): List<LinkedItem> {
+            if (issue[connection]["pageInfo"]["hasNextPage"].text() == "true") throw TrackerException(TrackerError.TooMany("100 links of work item #${issue.long("number")}"))
+            return issue[connection]["nodes"].list().map(::linked)
+        }
+        NativeLinks(issue.long("number"), (issue["parent"] as? JsonObject)?.let(::linked), others("blockedBy"), others("blocking"))
+    }.filterNot { it.isEmpty }
 
     override suspend fun recentComments(): Map<Long, RecentComments> = nodes(LAST_COMMENTS, "issues", ITEM_PAGES, ITEM_BOUND).associate { issue ->
         val comments = issue["comments"]["nodes"].seen()
@@ -451,6 +463,9 @@ class GitHubTracker(
         private val LABEL_EVENTS = events("LabelEvents", "LABELED_EVENT, UNLABELED_EVENT", listOf("LabeledEvent", "UnlabeledEvent"), "label { name }")
         private val MILESTONE_EVENTS = events("MilestoneEvents", "MILESTONED_EVENT, DEMILESTONED_EVENT", listOf("MilestonedEvent", "DemilestonedEvent"), "milestoneTitle")
         private val HIERARCHY = issues("Hierarchy", "number title state url $HOME parent { number $HOME }")
+        private val NATIVE_LINKS = issues(
+            "NativeLinks", "number parent { title state url } " + listOf("blockedBy", "blocking").joinToString(" ") { "$it(first: 100) { pageInfo { hasNextPage } nodes { title state url } }" },
+        )
         private val LAST_COMMENTS = issues("LastComments", "number comments(last: $LAST) { nodes { $COMMENT } }")
         private val COMMENTS = issueQuery("Comments", "comments(first: 100, after: \$after) { pageInfo { hasNextPage endCursor } nodes { body } }")
         private val FAMILY = issueQuery("Family", "$FAMILY_FIELDS subIssues(first: 100) { pageInfo { hasNextPage } nodes { $FAMILY_FIELDS } }")

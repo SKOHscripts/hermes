@@ -139,7 +139,7 @@ class FakeGitHub(private val token: String) {
         fun issues() = repository.items.values.filter { GitHubIssue(project, it.number) !in pullRequests }.map { issue(project, it, deep = true) }
         val number = (variables["number"] as? JsonPrimitive)?.longOrNull
         val answer = when (name) {
-            "Items", "Hierarchy", "LastComments" -> list("issues", issues())
+            "Items", "Hierarchy", "NativeLinks", "LastComments" -> list("issues", issues())
             "Labels" -> list("labels", repository.labels.map(::label))
             "Milestones" -> list("milestones", repository.milestones.map { milestone(it, "dueOn", "url", "OPEN" to "CLOSED") })
             "Members" -> list("assignableUsers", repository.members.map { member -> buildJsonObject { put("databaseId", member.id); put("login", member.username); put("name", member.name) } })
