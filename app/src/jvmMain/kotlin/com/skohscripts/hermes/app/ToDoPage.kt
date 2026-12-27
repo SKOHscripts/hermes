@@ -16,6 +16,7 @@ import com.skohscripts.hermes.core.queues.planItems
 import com.skohscripts.hermes.core.queues.queueRules
 import com.skohscripts.hermes.core.queues.releasePlan
 import com.skohscripts.hermes.core.themes.ThemeRules
+import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -95,7 +96,7 @@ internal fun Application.toDoPage(profile: Profile, store: LocalStore, notice: N
         val initiatives = settings.initiatives
         val otherWeight = settings.otherWeight
         val day = today().toString()
-        val planned = if (dependencies == null || queues == null) null else planItems(cached, dependencies, queues, delivery.workItemLink)
+        val planned = if (dependencies == null || queues == null) null else planItems(cached, dependencies, queues, delivery.workItemLink, requestLink = profile.requestLink)
         val separator = dependencies?.themes?.separator ?: ":"
         // The throughput of the forecast, over the whole cache (forecast R2).
         val throughput = if (planned == null) null else teamThroughput(flowItems(cached, dependencies!!.workflowStates), dependencies.nearFinalStates, day, profile.forecast.throughputWeeks)

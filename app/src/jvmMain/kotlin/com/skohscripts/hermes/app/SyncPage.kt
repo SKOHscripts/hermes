@@ -21,6 +21,7 @@ import com.skohscripts.hermes.core.links.statusIsSolvable
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.writes
+import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -117,13 +118,14 @@ internal suspend fun knownRequests(
     solvableStatuses: List<String>,
     requests: RequestTracker?,
     workItemLink: Regex,
+    requestLink: Regex,
 ): Map<Long, RequestInfo> {
     fun done(closedAt: String?, status: String) = closedAt != null || statusIsSolvable(status, solvableStatuses)
     val known = links.filter { it.syncedAt != null }
         .associate { it.request to RequestInfo(it.version.orEmpty(), it.status, done(it.closedAt, it.status), it.subject, it.batch) }
         .toMutableMap()
     if (requests == null) return known
-    val format = settings.sectionFormat(workItemLink)
+    val format = settings.sectionFormat(workItemLink, requestLink)
     for (id in descriptions.flatMap { declaredBlockers(it, format).requests }.distinct().sorted()) {
         if (id in known) continue
         try {
@@ -172,10 +174,10 @@ internal fun Application.syncPage(
             (read ?: if (profile.requestTracker != null) sync.links.all() else emptyList()) to
                 store.workItems(delivery.apiUrl, delivery.project).map { (changed[it.number] ?: it).description }
         }
-        val known = knownRequests(links, descriptions, settings, profile.requestTracker?.solvableStatuses.orEmpty(), sync.requests, delivery.workItemLink)
+        val known = knownRequests(links, descriptions, settings, profile.requestTracker?.solvableStatuses.orEmpty(), sync.requests, delivery.workItemLink, requestLink = profile.requestLink)
         val linked = links.flatMap { link -> link.workItems.map { it to link.request } }.groupBy({ it.first }, { it.second })
         val today = LocalDate.parse("${now().atZone(ZoneId.systemDefault()).toLocalDate()}")
-        return DependencyRun(on, settings, delivery.workItemLink, requests = known, linked = linked, today = today)
+        return DependencyRun(on, settings, delivery.workItemLink, requestLink = profile.requestLink, requests = known, linked = linked, today = today)
     }
 
     /** Refreshes the cache; the sentence of its notice, and whether it succeeded. Its entry goes to [entries], a success only when [said] (history R3). */

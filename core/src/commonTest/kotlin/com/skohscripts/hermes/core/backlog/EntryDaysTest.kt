@@ -17,12 +17,13 @@ class EntryDaysTest {
            "openWord": "open", "developmentFinishedWord": "development finished", "closedWord": "closed", "help": "_Help._",
            "tableMarkers": {"start": "<!-- B:START -->", "end": "<!-- B:END -->"}, "syncMarker": "<!-- B:SYNC {ids} -->",
            "contextMarkers": {"start": "<!-- B:CONTEXT {id} -->", "end": "<!-- B:CONTEXT:END -->"},
-           "steeringMarkers": {"start": "<!-- S:START -->", "end": "<!-- S:END -->"}, "requestLink": "/issues/(\\d+)",
+           "steeringMarkers": {"start": "<!-- S:START -->", "end": "<!-- S:END -->"},
            "nearFinalStates": ["state::review"], "workflowStates": ["state::ready", "state::doing", "state::review"],
            $blockedLabel "priorityScale": ["priority::1", "priority::2"], "releaseSuffix": " - m"}}
         """.trimIndent(),
     ).dependencies!!
     private val link = Regex("""https://gitlab\.example\.org/[^\s|]*/-/issues/(\d+)""")
+    private val requestLink = Regex("/issues/(\\d+)")
 
     private val today = "2026-03-18"
     private val since = EntryDays("2026-02-01", "2026-03-01", "2026-03-05")
@@ -115,20 +116,20 @@ class EntryDaysTest {
             WorkItem(1, "One", WorkItemState.OPEN, "", description, labels.toList(), milestone, createdAt = "2026-01-05T09:00:00Z", updatedAt = "2026-03-10T15:00:00Z")
         fun WorkItem.days() = EntryDays(releaseSince, stateSince, blockedSince)
 
-        val labelled = entryTracking(profile(""""blockedLabel": "Blocked","""), link)
+        val labelled = entryTracking(profile(""""blockedLabel": "Blocked","""), link, requestLink)
         val first = labelled(null, item("State::Doing", "blocked"), today)
         assertEquals(TrackedItem(item("State::Doing", "blocked").copy(releaseSince = "2026-01-05", stateSince = "2026-03-10", blockedSince = "2026-03-10")), first)
         // The state moves and the label goes: the duration of the state left, and no blocked day; a declared blocker does not count beside the label.
         val next = labelled(first.item, item("state::review", description = section), today)
         assertEquals(EntryDays("2026-01-05", today, null) to StateDuration("state::doing", 8), next.item.days() to next.left)
         // Without the label in the profile, an item is blocked when its section declares a blocker.
-        val declared = entryTracking(profile(""), link)
+        val declared = entryTracking(profile(""), link, requestLink)
         assertEquals(EntryDays("2026-01-05", null, "2026-03-10"), declared(null, item("blocked", description = section), today).item.days())
         assertEquals(EntryDays(null, "2026-03-10", null), declared(null, item("state::ready", "blocked", milestone = null), today).item.days())
         val lifted = "## Blocked by\n\n| #103 | Request | - | - | lifted |"
         assertEquals(listOf("2026-03-10", null), listOf(lifted.replace("lifted", "**blocking**"), lifted).map { declared(null, item(description = it), today).item.blockedSince })
         // Without dependencies, only the release is followed.
-        val bare = entryTracking(null, link)
+        val bare = entryTracking(null, link, requestLink)
         assertEquals(EntryDays("2026-01-05", null, null), bare(null, item("state::doing", "blocked", description = section), today).item.days())
         assertEquals(EntryDays(today, null, null), bare(first.item, item(milestone = "1.1"), today).item.days())
         assertEquals(item().copy(stateSince = "2026-02-02"), NO_TRACKING(first.item, item().copy(stateSince = "2026-02-02"), today).item)
@@ -137,7 +138,7 @@ class EntryDaysTest {
     /** product R12: a closed item was not done when its tracker says so, or when it bears one of the labels of the profile, whatever their case; an open one still may be; the state it left then has no duration. */
     @Test
     fun settlesWhatWasNotDelivered() {
-        val track = entryTracking(profile(""), link, listOf("Duplicate"))
+        val track = entryTracking(profile(""), link, requestLink, listOf("Duplicate"))
         val doing = track(null, WorkItem(1, "One", WorkItemState.OPEN, "", labels = listOf("state::doing", "duplicate"), createdAt = "2026-01-05T09:00:00Z", updatedAt = "2026-03-10T15:00:00Z"), today).item
         assertEquals(false, doing.notDelivered)
         val closed = doing.copy(state = WorkItemState.CLOSED, labels = emptyList())

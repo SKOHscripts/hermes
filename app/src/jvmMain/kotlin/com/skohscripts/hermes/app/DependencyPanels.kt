@@ -46,9 +46,9 @@ internal class DependencyPanels(
 )
 
 /** The panels of the [cached] work items, read through [settings]; `null` when the profile has no `dependencies` object. */
-internal fun dependencyPanels(cached: List<WorkItem>, settings: DependencySettings?, workItemLink: Regex, tracker: String? = null): DependencyPanels? {
+internal fun dependencyPanels(cached: List<WorkItem>, settings: DependencySettings?, workItemLink: Regex, requestLink: Regex, tracker: String? = null): DependencyPanels? {
     if (settings == null) return null
-    val format = settings.sectionFormat(workItemLink)
+    val format = settings.sectionFormat(workItemLink, requestLink)
     val items = cached.map { item ->
         val declared = declaredBlockers(item.description, format)
         DependencyItem(item.number, item.state == WorkItemState.OPEN, item.labels, declared.workItems, declared.requests, declared.liftedRequests, release = item.milestone)

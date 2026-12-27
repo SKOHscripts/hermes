@@ -22,8 +22,8 @@ in `ConformanceReplayTest.kt`._
 Status: implemented on 2026-12-18, the pure engine (#70) and the run (#73), and on 2026-12-19 the requests in the
 run (#110) and the run in the application, with its preview (#112), and on 2026-12-23 the panels of the work items
 and themes pages (#114), and on 2026-12-25 the progress of a synchronisation and its time left (#113). The buttons
-of "Synchronise" beside its title (a part of R30, #245) implemented on 2026-12-25. Tickets: #70, #73, #110, #112,
-#113, #114, #245.
+of "Synchronise" beside its title (a part of R30, #245) implemented on 2026-12-25. The link to a request declared by its
+connector (R45, #288) implemented on 2026-12-27. Tickets: #70, #73, #110, #112, #113, #114, #245, #288.
 
 ## 1. Business need
 
@@ -68,6 +68,16 @@ reference's order and applies them, so that native WALL-E replaces the generated
   and that is neither inside a Markdown link `[…](…)` nor inside a work-item link. A request row in the current format
   whose last cell is one of the accepted spellings of the lifted word, in any case and once spaces, `*` and `_` around
   it are removed, marks its requests lifted; a lifted request stays among the requests.
+- **R45.** When HERMES looks for a link to a request in a text (R2, and the mentions of `machine-learning.md` R40), it
+  takes what the connector of the request trackers declares, and asks the profile for nothing: for Redmine,
+  `/issues/<n>` under any address, so that a row written before the tracker moved, or a link copied from another of its
+  addresses, keeps its request. Redmine being the only connector, this also serves a profile that names no request
+  tracker, as the one of a pipeline may be. A link that starts as the address of a request in the profile
+  (`requestAddress`) is one too, whatever its shape, so that HERMES reads back the rows it writes; an address with no
+  letter nor digit before the number, such as `#{id}`, adds nothing, since it would name every work item. Beside a
+  GitHub repository, whose own links end the same way, only a link under an address of the profile names a request: the
+  address of its request tracker (`requestTracker.apiUrl`) or `requestAddress`; without either, no link does. A link
+  counts whether it starts with `http` or `https`, and in any case.
 - **R3.** When HERMES reads the rows already written in the table, it gives one row per blocker: its source, its number,
   its version, its status, and whether it is lifted (DEP-20). A current-format row gives the three cells after its
   source, in that order, a missing cell or a "-" being empty, and is lifted when its third cell is one of the lifted
@@ -380,11 +390,11 @@ reference's order and applies them, so that native WALL-E replaces the generated
 
 - **R25.** When a profile holds the `dependencies` object, HERMES validates its keys as it validates the others
   (`skeleton.md` R6), every problem listed: every text and marker of § Interfaces is non-empty, the sync marker holds
-  `{ids}`, the start marker of a context table and each address hold `{id}`, the request link is a regular expression
-  with a group, there are exactly five column titles, and at least one heading, lifted word and priority level; the
-  texts of a context table, when given, are a title holding `{link}`, two column titles and four field names. The run
-  reads its texts, markers, states, scale, suffix, theme family, must-have pair and mirror switch from there
-  (decision 0006).
+  `{ids}`, the start marker of a context table and each address hold `{id}`, there are exactly five column titles, and
+  at least one heading, lifted word and priority level; the texts of a context table, when given, are a title holding
+  `{link}`, two column titles and four field names. The run reads its texts, markers, states, scale, suffix, theme
+  family, must-have pair and mirror switch from there (decision 0006). The key `requestLink`, the pattern of a link to
+  a request until 1.0.0, is no longer used (R45): a profile may still hold it, whatever its value (`skeleton.md` R6).
 
 ### Business rules and data
 
@@ -395,19 +405,16 @@ reference's order and applies them, so that native WALL-E replaces the generated
   numbers), the context markers (`{id}` in the start marker standing for the request's number), the near-final
   workflow states, the workflow states, the blocked label and the fallback state, the priority scale (labels from the
   highest level), the suffix of the release convention, the markers of the steering block (`guards.md` R7), the
-  addresses written in links, the request link, the theme family, the must-have label and milestone, and the mirror
-  switch. The pure functions take them as parameters, so the tests and the replay give their own. The fixtures'
-  neutral values: heading `Blocked by`,
-  sources `Request` and `Tracker`, lifted word `lifted`, context markers `<!-- BLOCKERS:CONTEXT {id} -->` and
-  `<!-- BLOCKERS:CONTEXT:END -->`, suffix ` - maintenance`.
+  addresses written in links, the theme family, the must-have label and milestone, and the mirror switch. The pure
+  functions take them as parameters, so the tests and the replay give their own. The fixtures' neutral values: heading
+  `Blocked by`, sources `Request` and `Tracker`, lifted word `lifted`, context markers
+  `<!-- BLOCKERS:CONTEXT {id} -->` and `<!-- BLOCKERS:CONTEXT:END -->`, suffix ` - maintenance`.
 - **Tracker syntax** (decision 0005, `guards.md` § Decisions, "Tracker syntax is a parameter"): a work-item link and a
   request link are patterns whose first group is the number (for the reference trackers, `/-/issues/<n>` or
   `/-/work_items/<n>`, and `/issues/<n>`); the addresses written in links are templates with `{id}`, from the profile.
-  Each delivery-tracker connector declares its work-item link (`GitLabTracker.WORK_ITEM_LINK`, and
-  `GitHubTracker.workItemLink`, `/issues/<n>` after the path of the repository), which the pages take from the provider
-  of the profile (`providers.md` § Design); beside a GitHub repository, whose links end like those of the reference
-  request tracker, the pattern of the request link names the host; the request link is a key of the profile until the
-  request tracker's connector declares it (question 5).
+  Each connector declares its own: `GitLabTracker.WORK_ITEM_LINK`, `GitHubTracker.workItemLink` (`/issues/<n>` after the
+  path of the repository) and `RedmineTracker.REQUEST_PATH` (what stands before the number of a request), which the
+  pages and WALL-E take from the providers of the profile (R45, `providers.md` § Design).
 - **The run** works on a copy of the items read: a planned change updates the copy (labels removed then added, the
   milestone's title, the description), so each step sees the earlier ones, in planning and in plan mode alike; the
   answers of the connector are not read back, since a connector in plan mode answers the item unchanged
@@ -425,6 +432,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   stands (R5).
 - A heading inside a sentence, or with other words: not the section (R1); its references are team text.
 - A context table, or a help sentence holding a reference: never read as a blocker (R2).
+- Beside a GitLab project, a link that ends in `/issues/<n>` and belongs to neither tracker, such as the one of an issue
+  on GitHub: read as a request (R45).
 - An item listed as its own blocker: ignored by R7; R9 reports it among the cycles, as the reference does.
 - A blocker that is not read: blocking (R6, R7), propagates nothing (R9), and keeps the status its row says (R13).
 - A request blocker without a known version: no release required (R11).
@@ -463,6 +472,12 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - R2: rows by source, free text by kind, links and anchors, context tables and the help sentence skipped, duplicates
   and 0 dropped, lifted spellings (`DependenciesTest.kt::readsTheBlockersOfTheSection`); the fixture
   `dependencies/blockedBySection.json` replays.
+- R45: beside GitLab, the requests linked in a section keep their rows through two runs: without request tracker, with
+  the tracker and the address of the links, and with an address of another shape; a number alone stays a work item, even
+  when the address of the profile is one (`DependencyRunTest.kt::keepsTheRequestsOfTheProfile`). Beside GitHub, the
+  address of the request tracker and the one that the profile writes, an issue of another repository, and no address
+  (`GitHubTrackerTest.kt::namesARequestByAnAddressOfTheProfile`). The fixtures of R2 and R3 replay with the path that
+  the connector declares.
 - R3: current and older formats, dashes, missing cells, escaped pipes, first row kept
   (`DependenciesTest.kt::readsTheRowsAlreadyWritten`); the fixture `dependencies/blockedByRows.json` replays.
 - R4: line endings, trailing spaces, edge blank lines; leading spaces and inner blank lines count
@@ -571,7 +586,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - R39: the heading, the sentence and the row, nothing with equal releases, nothing on the themes page
   (`DependencyPanelsPageTest.kt::warnsOfABlockerPlannedForALaterRelease`).
 - R25: a full `dependencies` object decodes, with its defaults; every problem is listed
-  (`ProfileTest.kt::readsTheDependencySettings`, `ProfileTest.kt::listsEveryProblemOfTheDependencySettings`).
+  (`ProfileTest.kt::readsTheDependencySettings`, `ProfileTest.kt::listsEveryProblemOfTheDependencySettings`). The key no
+  longer used is proved with `skeleton.md` R6.
 
 ### Out of scope / deferred
 
@@ -629,20 +645,20 @@ Phase 5, named here.
   (R43), whose mean rounds a half to the even second as the reference does, and `keepRun`, which keeps the
   `ESTIMATE_RUNS` latest of each kind.
 - The conformance replay (`ConformanceReplayTest.kt`, `build.md` R9) registers the replays of thirteen fixture files of
-  `conformance/fixtures/dependencies/`, every file of the domain. The replay holds the
-  link syntax and the texts that the fixtures do not give, writes the workflow state of a panel fixture's item as
-  its label, and gives the blocked items the themes that the fixture lists with each item.
+  `conformance/fixtures/dependencies/`, every file of the domain. The replay takes the link syntax from the connectors,
+  holds the texts that the fixtures do not give, writes the workflow state of a panel fixture's item as its label, and
+  gives the blocked items the themes that the fixture lists with each item.
 - `Run.kt`: `DependencyRun` (R15 to R24), built with a `DeliveryTracker`, the profile's `DependencySettings`, the
-  connector's work-item link, the request versions, what is known of the requests and the requests linked to each
-  work item (none by default). `plan()` reads the items and milestones (R15), then runs the private steps over a
-  mutable copy of each item (`Copy`: labels, milestone, description, and the description a rewrite expects):
-  `requestBlockers` (R28), `themes` (R16), `links` (R17), `propagation` (R18), `sections` (R19, R26, R27),
+  work-item link and the request link (R45), the request versions, what is known of the requests and the requests
+  linked to each work item (none by default). `plan()` reads the items and milestones (R15), then runs the private
+  steps over a mutable copy of each item (`Copy`: labels, milestone, description, and the description a rewrite
+  expects): `requestBlockers` (R28), `themes` (R16), `links` (R17), `propagation` (R18), `sections` (R19, R26, R27),
   `derivedStates` (R20), each gated by the
   tracker's capabilities (R21), and answers a `RunPlan` of the count, the notes (each a `RunText`: a `RunTextKind`, its
   arguments, texts themselves in a composed one, and its `english` sentence), the `RunWrite`s, each with what it `says`,
   a `RunText` too, and the items as planned. `apply(writes)`
   sends them one by one (R22) and answers a `RunResult` per write, with its error or `null`. `sectionFormat` builds
-  the `SectionFormat` of the profile and the connector.
+  the `SectionFormat` of the profile and the connectors.
 - `Profile.kt`: `DependencySettings`, `MarkerSettings`, `ThemeSettings`, `MustHaveSettings`, and their rules in
   `PROFILE_RULES` (R25), with the value types that they need: a list of strings and a boolean; `profile.schema.json`
   says the same, kept equal by `ProfileFilesTest.kt::schemaMatchesValidation` (`skeleton.md` R7).
@@ -671,9 +687,9 @@ None: nothing is stored.
 | `priorityLevel` | labels, priority scale | the level from 1, or `null` |
 | `toWorkItemChange` | the item's current level or `null`, priority scale, milestone IDs by title | `WorkItemChange` or `null` |
 
-| `DependencyRun.plan` | none (the tracker, settings, work-item link and request versions are the run's) | `RunPlan(items, notes, writes, planned)` |
+| `DependencyRun.plan` | none (the tracker, settings, links and request versions are the run's) | `RunPlan(items, notes, writes, planned)` |
 | `DependencyRun.apply` | the writes to send, in order; the tracker they go to, the run's by default | one `RunResult(write, error)` per write |
-| `DependencySettings.sectionFormat` | the connector's work-item link | `SectionFormat` |
+| `DependencySettings.sectionFormat` | the work-item link, the request link (R45) | `SectionFormat` |
 
 The fixtures' inputs map to these parameters: `section.heading` and `section.liftedWord` to one-spelling lists,
 `contextMarkers` to `Markers`, `nearFinal` to near-final states, `lowestPriority` to the lowest level.
@@ -697,8 +713,7 @@ string has at least one character, and every list holds strings of at least one 
 | `syncMarker` | string holding `{ids}` | the sync marker (R5) |
 | `contextMarkers.start`, `contextMarkers.end` | string, the start holding `{id}` | the markers of a context table (R2) |
 | `steeringMarkers.start`, `steeringMarkers.end` | string | the markers of the steering block (R14, `guards.md` R7) |
-| `requestLink` | regular expression with a group | a request link, the number in its first group (R2) |
-| `workItemAddress`, `requestAddress` | string holding `{id}`, optional | the addresses written in links; absent, `#<n>` (R13); with several delivery trackers, the first is in the `context` of each (`product.md` R5) |
+| `workItemAddress`, `requestAddress` | string holding `{id}`, optional | the addresses written in links; absent, `#<n>` (R13); the second is also read as a link to a request (R45); with several delivery trackers, the first is in the `context` of each (`product.md` R5) |
 | `nearFinalStates`, `workflowStates` | list | the near-final and all the workflow states (R6, R8) |
 | `blockedLabel`, `fallbackState` | string, optional | the derived states; no blocked label switches them off (R8) |
 | `priorityScale` | list, ≥ 1 | the priority labels, highest level first (R10, R12) |
@@ -718,6 +733,7 @@ string has at least one character, and every list holds strings of at least one 
 |------|------|-------|
 | R1 | `DescriptionGuard.kt::blockedBySection` | `DependenciesTest.kt`, `ConformanceReplayTest.kt` |
 | R2 to R5, R13, R14 | `Section.kt` | `DependenciesTest.kt`, `ConformanceReplayTest.kt` |
+| R45 | `Connectors.kt` (`Profile.requestLink`), `RedmineTracker.kt` (`REQUEST_PATH`) | `DependencyRunTest.kt`, `GitHubTrackerTest.kt`, `ConformanceReplayTest.kt` |
 | R6 to R8, R40 | `Blockers.kt` | `DependenciesTest.kt`, `ConformanceReplayTest.kt` |
 | R9 to R12 | `Propagation.kt` | `DependenciesTest.kt`, `ConformanceReplayTest.kt` |
 | R15 to R24 | `Run.kt` | `DependencyRunTest.kt` |
@@ -840,7 +856,7 @@ string has at least one character, and every list holds strings of at least one 
   5. *The request link is a profile key* (R25): the request tracker's syntax belongs to its connector (decision 0005,
      `guards.md` § Decisions), which comes with the slice "Redmine connector, links and sync"; until then a request link
      that nobody reads would make R13 drop its row. Answer: keep the key until that slice, then let the connector
-     declare the pattern and remove the key (to do: #288).
+     declare the pattern and remove the key. Applied on 2026-12-27 (#288): R45, and "The link to a request" below.
   6. *A rewrite refused by the guard is a failed write* (R22): the reference's script runs the guard while planning,
      notes the refusal and plans nothing, so its run ends without error; the run guards when it sends, in the connector,
      so the refusal is an error and the pipeline fails (`ci-robot.md` R5). Answer: keep the error, since a refused
@@ -899,6 +915,21 @@ string has at least one character, and every list holds strings of at least one 
 - **`derivedStateChange` stays as the reference plans it** (2026-12-23, #180): the fixture
   `blockedLabelChange.json` expects the blocked label added and nothing removed, so the removal of the scope is
   added by the run (`withScopeRule`), not by that function.
+- **The link to a request is as wide as the request tracker writes it, and the narrower one is for GitHub** (2026-12-27,
+  #288, R45): a request row whose link nothing recognises is dropped by the next rewrite (R13), so where HERMES writes,
+  beside GitLab, the path is enough, as in the pattern that the example profile gave. HERMES only reads GitHub: there a
+  link left out loses nothing, and an issue of another repository taken for a request would be a false blocker.
+  Rejected: the address of the request tracker in every pattern (a tracker that moved, or a `requestAddress` on another
+  host than `requestTracker.apiUrl`, would lose its rows); no pattern without a request tracker (WALL-E does not need
+  one in its profile, and would delete the request rows of the project).
+- **The old key is accepted and not read** (2026-12-27, #288, R25): the profile of an installation must load after an
+  update, and two sources for one pattern would never agree. What it was for is covered: the path of Redmine, the host
+  beside GitHub, and another shape by `requestAddress`. Not covered: a profile that has a pattern of its own and gives
+  no `requestAddress` of that shape. Its rows are plain numbers, which HERMES reads (R2), but a link of that shape
+  pasted by hand is not; the settings page names the key that replaces the old one (`settings.md` R2). Rejected:
+  honouring the key while a profile holds it (it would never go).
+- **The usual pattern keeps its text**, `/issues/(\d+)` (2026-12-27, #288): the learning base reads every text again
+  when the text of a pattern changes (`machine-learning.md` § What a refresh records).
 
 ### Open questions
 

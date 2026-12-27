@@ -527,6 +527,16 @@ class LaunchTest {
         config.deleteRecursively()
     }
 
+    /** skeleton R6: a profile that holds a key no longer used starts all the same, and the error output names the key once. */
+    @Test
+    fun saysThatAKeyIsNoLongerUsed() = runTest {
+        val path = exampleProfile()
+        File(path).run { writeText(readText().replaceFirst("\"dependencies\": {", "\"dependencies\": {\"requestLink\": \"(\",")) }
+        val running = run("--profile", path)
+        assertEquals(listOf("profile $path: dependencies.requestLink: no longer used, it can stay"), err)
+        assertIs<Launch.Running>(running).stop()
+    }
+
     /** skeleton R10: an unknown option or an option without its value stops with the usage (exit 2). */
     @Test
     fun refusesUnknownOptions() = runTest {

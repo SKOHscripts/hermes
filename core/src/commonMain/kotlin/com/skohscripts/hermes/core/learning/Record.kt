@@ -54,9 +54,9 @@ data class RecordedEvent(val number: Long, val day: String, val kind: EventKind,
  * the cache follows for the profile (storage R19), its blockers those its description declares, its parent the one
  * of [parents].
  */
-fun recording(dependencies: DependencySettings?, workItemLink: Regex, parents: Map<Long, Long> = emptyMap()): (WorkItem) -> RecordedItem {
-    val held = holding(dependencies, workItemLink)
-    val format = dependencies?.sectionFormat(workItemLink)
+fun recording(dependencies: DependencySettings?, workItemLink: Regex, requestLink: Regex, parents: Map<Long, Long> = emptyMap()): (WorkItem) -> RecordedItem {
+    val held = holding(dependencies, workItemLink, requestLink)
+    val format = dependencies?.sectionFormat(workItemLink, requestLink)
     return { item ->
         val now = held(item)
         val blockers = if (format == null) emptyList() else declaredBlockers(item.description, format).let { declared ->

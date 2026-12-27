@@ -639,6 +639,8 @@ Each feature of the inventory that this spec does not cover is in the spec named
 - **`providers`**, `Connectors.kt`: `deliveryTracker(settings, token, client, project, descriptionWrites)` builds the
   connector of the provider the profile names, and `DeliveryTrackerSettings.workItemLink`, of its project or of several,
   gives its pattern of a work-item link (`dependencies.md` § Business rules): no page names a provider.
+  `Profile.requestLink` gives the pattern of a link to a request, from the path that the Redmine connector declares
+  (`RedmineTracker.REQUEST_PATH`) and the addresses of the profile (`dependencies.md` R45).
 - **`providers`**, `GitHubTracker.kt`: `GitHubTracker(apiUrl, project, token, client, retries = 3)`. Every read is one
   query of the query endpoint, `<API address>/graphql`, or `<host>/api/graphql` when the address ends in `/api/v3` (a
   server of one's own), sent by `query`, which maps the errors (R35); the lists share `nodes`, which follows the cursor

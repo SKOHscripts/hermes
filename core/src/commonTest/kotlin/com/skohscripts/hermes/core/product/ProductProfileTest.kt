@@ -66,6 +66,16 @@ class ProductProfileTest {
         assertEquals(listOf("https://app.example.org/{id}", null), parseProduct(product(with(app, own("app")), site, shared = dependencies(null))).trackers.map { it.dependencies!!.workItemAddress })
     }
 
+    /** skeleton R6: a key that HERMES no longer uses is accepted in a product too, shared or in the context of a tracker, and named once. */
+    @Test
+    fun acceptsAKeyNoLongerUsed() {
+        fun retired(shared: String, context: String) = parseProduct(product(app, with(site, context), shared = "\"dependencies\": $shared")).retired
+        val key = "\"requestLink\": \"(\""
+        assertEquals(emptyList(), retired(DEPENDENCIES, "{}"))
+        assertEquals(listOf("dependencies.requestLink"), retired(DEPENDENCIES, "{\"dependencies\": {$key}}"))
+        assertEquals(listOf("dependencies.requestLink"), retired(DEPENDENCIES.replaceFirst("{", "{$key, "), "{}"))
+    }
+
     /** product R48: a tracker takes part in what its role gives, or in what its key "parts" says; until the pages read the key, a start refuses one that changes anything. */
     @Test
     fun readsThePartsOfEachTracker() {
@@ -181,6 +191,6 @@ private const val DEPENDENCIES = """{
     "headings": ["Blocked by"], "columns": ["Blocker", "Source", "Version", "Status", "Blocking"], "workItemSource": "Tracker", "requestSource": "Request",
     "liftedWords": ["lifted"], "blockingWord": "blocking", "openWord": "open", "developmentFinishedWord": "finished", "closedWord": "closed", "help": "Help.",
     "tableMarkers": {"start": "<!-- B -->", "end": "<!-- /B -->"}, "syncMarker": "<!-- S {ids} -->", "contextMarkers": {"start": "<!-- C {id} -->", "end": "<!-- /C -->"},
-    "steeringMarkers": {"start": "<!-- ST -->", "end": "<!-- /ST -->"}, "requestLink": "/issues/([0-9]+)", "nearFinalStates": ["review"], "workflowStates": [],
+    "steeringMarkers": {"start": "<!-- ST -->", "end": "<!-- /ST -->"}, "nearFinalStates": ["review"], "workflowStates": [],
     "priorityScale": ["p1", "p2"], "releaseSuffix": " - m"
 }"""

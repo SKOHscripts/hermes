@@ -10,8 +10,8 @@ that misses categorisation criteria, prints what it does and exits with a code t
 `RemindersTest.kt`, `ReminderRunTest.kt`, and the replay of the fixtures of `conformance/fixtures/ci-robot/` in
 `ConformanceReplayTest.kt`._
 
-Status: implemented on 2026-12-18 for the dependency run (#73), on 2026-12-19 for the author reminders (#120).
-Tickets: #73, #120.
+Status: implemented on 2026-12-18 for the dependency run (#73), on 2026-12-19 for the author reminders (#120), on
+2026-12-27 for the key of the profile no longer used (a part of R1, #288). Tickets: #73, #120, #288.
 
 ## 1. Business need
 
@@ -42,8 +42,9 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
 ### Requirements
 
 - **R1.** When WALL-E runs as `wall-e --profile PATH [--dry-run] [--force] [--max-writes N] [--max-reminders N]
-  [--api-url URL] [--project ID_OR_PATH]`, it loads the profile at `PATH` (validated as `skeleton.md` R6 says, the `dependencies`
-  object required), takes the token from `GITLAB_TRIAGE_TOKEN` only, the API address from `--api-url`, else
+  [--api-url URL] [--project ID_OR_PATH]`, it loads the profile at `PATH` (validated as `skeleton.md` R6 says, the
+  `dependencies` object required, and a key no longer used said on the standard error, "wall-e: profile <path>: <key>:
+  no longer used, it can stay"), takes the token from `GITLAB_TRIAGE_TOKEN` only, the API address from `--api-url`, else
   `CI_API_V4_URL`, else the profile's, and the project from `--project`, else `CI_PROJECT_ID`, else the profile's, an
   empty variable counting as absent; it builds the GitLab connector with the Curl engine and the profile's managed
   regions, and runs the dependency run with no request version (`dependencies.md` R24), so it never reads the request
@@ -242,7 +243,8 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
 
 - R1: the address and project from the options, the variables or the profile; a real run against the synthetic
   tracker sends the run's writes (`WallETest.kt::takesItsSettingsFromThePipeline`,
-  `WallETest.kt::runsTheDependencyRunForReal`).
+  `WallETest.kt::runsTheDependencyRunForReal`); a profile without request tracker that holds a key no longer used keeps
+  the requests of a description (`WallETest.kt::keepsTheRequestsOfADescription`).
 - R2: every mode and origin, an unknown value stopping (`WallETest.kt::takesTheModeFromTheVariable`); the fixture
   `ci-robot/dryRunMode.json` replays.
 - R3: the notes and the summary (`WallETest.kt::runsTheDependencyRunForReal`).
@@ -324,15 +326,16 @@ Phase 5, named here, or leaves parity.
   which returns the exit code, so the tests call it in process. `run` parses the options, decides the mode with
   `dryRunMode` (R2), loads the profile with `parseProfile` (a POSIX read of the file), builds `GitLabTracker` with the
   Curl client, the profile's `DescriptionWrites` (a backup that keeps nothing) and, in a dry run, a plan list; then
-  `DependencyRun(tracker, settings, GitLabTracker.WORK_ITEM_LINK).plan()`, the summary (R3), the alert and the slice
-  (R4), and `apply` write by write, printing the requests the plan list gained (R5). With reminders in the
-  profile, it then gives the work items the run planned, the instant, the cap and the number of writes postponed
-  to `ReminderRun.plan`, prints the journal's lines, applies its actions through the same loop, and prints the
-  coverage (R8, R16, R17). `run` takes the instant as a parameter, the system clock by default, so the tests fix it.
+  `DependencyRun(tracker, settings, GitLabTracker.WORK_ITEM_LINK, profile.requestLink).plan()` (`dependencies.md`
+  R45), the summary (R3), the alert and the slice (R4), and `apply` write by write, printing the requests the plan list
+  gained (R5). With reminders in the profile, it then gives the work items the run planned, the instant, the cap and the
+  number of writes postponed to `ReminderRun.plan`, prints the journal's lines, applies its actions through the same
+  loop, and prints the coverage (R8, R16, R17). `run` takes the instant as a parameter, the system clock by default, so
+  the tests fix it.
 - `core`, `robot/Reminders.kt`, pure but for `ReminderRun`: `missingCriteria` (R9), `reminderPlan` (R10),
   `reminderRecipients` (R11), `suggestedThemes` (R12), `reminderText` (R13), `reminderShare` (R15),
-  `reminderCoverage` and `coverageLines` (R17). `ReminderRun(tracker, categorisation, dependencies, workItemLink)`
-  is the part that reads and writes: `plan` reads the comments (R14) and the links (R12) and answers a
+  `reminderCoverage` and `coverageLines` (R17). `ReminderRun(tracker, categorisation, dependencies, workItemLink,
+  requestLink)` is the part that reads and writes: `plan` reads the comments (R14) and the links (R12) and answers a
   `ReminderJournal`, its lines, its problems, its actions and its coverage; `apply` sends one action, the label
   before the comment (R16). It is in `core` with the engine, so that the JVM tests run it against the connector.
 - `core`, `robot/DryRunMode.kt`: `dryRunMode(flag, variable)` (R2), pure, in `core` so that the conformance replay,
@@ -395,8 +398,10 @@ needs `libcrypt.so.1`, which Fedora and Arch Linux bring in the package `libxcry
 ([`build.md`](build.md) § Decisions and pitfalls).
 
 The job, to copy into the project's `.gitlab-ci.yml`. It takes the release from GitHub and checks it; where the
-runners cannot reach GitHub, keep the file in the project and leave the download out. The project gives the variable
-`GITLAB_TRIAGE_TOKEN` (protected and masked) and `WALL_E_RUN=1` on the schedule:
+runners cannot reach GitHub, keep the file in the project and leave the download out. `WALL_E` and `RELEASE` name the
+version of the HERMES that writes the profile: an older WALL-E can refuse it, as 1.0.0 refuses a profile without
+`dependencies.requestLink`, a key that later versions neither ask for nor write (`skeleton.md` R6). The project gives
+the variable `GITLAB_TRIAGE_TOKEN` (protected and masked) and `WALL_E_RUN=1` on the schedule:
 
 ```yaml
 wall-e:

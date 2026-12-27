@@ -17,6 +17,7 @@ import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.core.roles.READER
+import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
@@ -155,7 +156,7 @@ class ProductPagesTest {
         val own = """, "access": "write", "context": {"dependencies": ${example["dependencies"]}, "workQueues": ${example["workQueues"]}}"""
         val product = productOf(JsonObject(example - "dependencies" - "workQueues" - "categorisation" - "priorities"), tracker("app", own), tracker("lib", """, "access": "write""""), tracker("site"))
         val settings = product.trackers.first().dependencies!!
-        val blocked = withBlockedBySection("Intro.", listOf(12), emptyMap(), emptyList(), settings.sectionFormat(Regex("""/issues/(\d+)""")), Markers(settings.steeringMarkers.start, settings.steeringMarkers.end))
+        val blocked = withBlockedBySection("Intro.", listOf(12), emptyMap(), emptyList(), settings.sectionFormat(Regex("""/issues/(\d+)"""), product.trackers.first().requestLink), Markers(settings.steeringMarkers.start, settings.steeringMarkers.end))
         store.replaceProjectCache(
             "https://app.example.org/api/v4", "group/app",
             listOf(WorkItem(12, "Twelve of app", WorkItemState.OPEN, "", labels = listOf("priority::1", "theme:core")), WorkItem(13, "Thirteen of app", WorkItemState.OPEN, "", description = blocked)),

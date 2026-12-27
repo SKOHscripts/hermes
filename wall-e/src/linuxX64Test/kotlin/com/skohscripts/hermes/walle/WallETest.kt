@@ -139,6 +139,19 @@ class WallETest {
         assertEquals(6, fake.writes.size)
     }
 
+    /** ci-robot R1: a profile that holds a key no longer used and names no request tracker runs, which the standard error says, and the requests of a description keep their rows from one run to the next. */
+    @Test
+    fun keepsTheRequestsOfADescription() {
+        val profile = "build/wall-e-older-profile.json"
+        writeFile(profile, readFile(PROFILE).replace(Regex(",\\s*\"requestTracker\": \\{[^}]*\\}"), "").replaceFirst("\"dependencies\": {", "\"dependencies\": {\"requestLink\": \"(\","))
+        val fake = project(item(1, section("https://requests.example.org/issues/901")))
+        withTracker(fake) { apiUrl ->
+            repeat(2) { assertEquals(0, wallE("--profile", profile, "--api-url", apiUrl, "--project", PROJECT), "$err") }
+        }
+        assertEquals(List(2) { "wall-e: profile $profile: dependencies.requestLink: no longer used, it can stay" }, err)
+        assertTrue("\n| [#901](https://requests.example.org/issues/901) | Request | " in fake.workItem(PROJECT, 1).description, fake.workItem(PROJECT, 1).description)
+    }
+
     /** ci-robot R2: the variable decides the mode, --dry-run forces the dry run, and an unknown value stops WALL-E. */
     @Test
     fun takesTheModeFromTheVariable() {

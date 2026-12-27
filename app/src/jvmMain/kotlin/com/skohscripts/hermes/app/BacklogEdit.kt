@@ -21,6 +21,7 @@ import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.writes
+import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -114,7 +115,7 @@ private fun Route.itemEdit(of: Reached, store: LocalStore, notice: Notice, err: 
 
     // The blockers are edited when the profile says how the section is written and the tracker writes descriptions (backlog R13).
     val dependencies = profile.dependencies?.takeIf { Capability.DESCRIPTION_WRITES in tracker.capabilities }
-    val format = dependencies?.sectionFormat(delivery.workItemLink)
+    val format = dependencies?.sectionFormat(delivery.workItemLink, requestLink = profile.requestLink)
 
     /**
      * What "Blocked by" of [form] asks for [item], or `null` when the form does not manage the blockers: the boxes

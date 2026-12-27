@@ -81,8 +81,8 @@ typealias EntryTracking = (previous: WorkItem?, item: WorkItem, today: String) -
 val NO_TRACKING: EntryTracking = { _, item, _ -> TrackedItem(item) }
 
 /** What a work item holds by the profile (storage R19): see [entryTracking]. */
-fun holding(dependencies: DependencySettings?, workItemLink: Regex): (WorkItem) -> Held {
-    val format = dependencies?.sectionFormat(workItemLink)
+fun holding(dependencies: DependencySettings?, workItemLink: Regex, requestLink: Regex): (WorkItem) -> Held {
+    val format = dependencies?.sectionFormat(workItemLink, requestLink)
     return fun(item: WorkItem): Held {
         if (dependencies == null) return Held(item.milestone, null, false)
         val label = dependencies.blockedLabel
@@ -102,8 +102,8 @@ fun holding(dependencies: DependencySettings?, workItemLink: Regex): (WorkItem) 
  * section declares a blocker. Without [dependencies] only the release is followed. A closed item that bears one of the
  * labels [notDelivered] was not done, and the state it left has no duration (product R12).
  */
-fun entryTracking(dependencies: DependencySettings?, workItemLink: Regex, notDelivered: List<String> = emptyList()): EntryTracking {
-    val held = holding(dependencies, workItemLink)
+fun entryTracking(dependencies: DependencySettings?, workItemLink: Regex, requestLink: Regex, notDelivered: List<String> = emptyList()): EntryTracking {
+    val held = holding(dependencies, workItemLink, requestLink)
     return { previous, item, today ->
         val (days, left) = entryDays(held(item), previous?.let(held), EntryDays(previous?.releaseSince, previous?.stateSince, previous?.blockedSince), item.createdAt, item.updatedAt, today)
         val undone = item.notDelivered || item.state == WorkItemState.CLOSED && item.labels.any { label -> notDelivered.any { it.equals(label, ignoreCase = true) } }

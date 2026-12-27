@@ -52,7 +52,7 @@ class ReminderRunTest {
 
     private fun gitlab(stub: GitLabStub, plan: MutableList<PlannedWrite>? = null) = GitLabTracker(API, PROJECT, "token", stub.client, plan = plan)
 
-    private fun run(tracker: DeliveryTracker, with: CategorisationSettings = categorisation) = ReminderRun(tracker, with, runSettings, GitLabTracker.WORK_ITEM_LINK)
+    private fun run(tracker: DeliveryTracker, with: CategorisationSettings = categorisation) = ReminderRun(tracker, with, runSettings, GitLabTracker.WORK_ITEM_LINK, REQUEST_LINK)
 
     private suspend fun plan(tracker: DeliveryTracker, cap: Int = 30, force: Boolean = false, postponed: Int = 0, with: CategorisationSettings = categorisation): ReminderJournal =
         run(tracker, with).plan(tracker.workItems(), now, cap, force, postponed)

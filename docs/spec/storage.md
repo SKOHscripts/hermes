@@ -447,13 +447,13 @@ The version is SQLite's `PRAGMA user_version`.
 | `stateDurations` | `tracker`, `project` | `List<StateDuration>`, oldest record first (R20) |
 | `releaseSnapshots` | `tracker`, `project`, `release` | `List<BurnPoint>`, one for each day that has a snapshot, oldest first (R23) |
 | `itemHistory` (core) | `now: Held`, `milestoneEvents`, `labelEvents`, `workflowStates`, `blockedLabel` | an `ItemHistory(release, state, blocked, stays)`, each `Stay(state, days, leftOn)` (R24) |
-| `holding` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex` | what a work item holds, `(WorkItem) -> Held`, shared with `entryTracking` |
+| `holding` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex`, `requestLink: Regex` | what a work item holds, `(WorkItem) -> Held`, shared with `entryTracking` |
 | `replaceHistory` | `tracker`, `project`, `days: Map<Long, EntryDays>`, `stays: List<Stay>` | nothing; one transaction (R25) |
 | `historyReadAt` | `tracker`, `project` | `Instant?`, kept as the setting `historyReadAt` of the project (R25) |
-| `backfillHistory` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings` and `DependencySettings?`, the record of the learning base or `null` | `BackfillCounts(items, releases, stays, skipped)`; throws `TrackerException` for an error of the project (R25) |
+| `backfillHistory` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings` and `DependencySettings?`, the link to a request (`dependencies.md` R45), the record of the learning base or `null` | `BackfillCounts(items, releases, stays, skipped)`; throws `TrackerException` for an error of the project (R25) |
 | `POST /refresh/history` | none | 303 to `/milestones` (R26) |
 | `entryDays` (core) | `now: Held`, `previous: Held?`, `since: EntryDays`, `createdAt`, `updatedAt`, `today` | the `EntryDays(release, state, blocked)` and the `StateDuration(state, days)` of the state left, or `null` (R19, R20) |
-| `entryTracking` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex` | an `EntryTracking`: `(previous: WorkItem?, item: WorkItem, today: String) -> TrackedItem(item, left)` (R19) |
+| `entryTracking` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex`, `requestLink: Regex` | an `EntryTracking`: `(previous: WorkItem?, item: WorkItem, today: String) -> TrackedItem(item, left)` (R19) |
 | `workItems`, `milestones` | `tracker`, `project` | the cached lists, sorted |
 | `refreshedAt` | `tracker`, `project` | `Instant?` |
 | `setting` | `tracker`, `project`, `key` | `String?` |

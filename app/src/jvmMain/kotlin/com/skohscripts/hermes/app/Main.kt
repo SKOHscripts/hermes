@@ -333,7 +333,8 @@ private fun <T> loaded(path: String, err: (String) -> Unit, take: (Product) -> T
         return null
     }
     return try {
-        take(parseProduct(file.readText()))
+        val product = parseProduct(file.readText())
+        take(product).also { product.retired.forEach { err("profile $path: $it: no longer used, it can stay") } }
     } catch (e: ProfileException) {
         e.problems.forEach { err("profile $path: $it") }
         null

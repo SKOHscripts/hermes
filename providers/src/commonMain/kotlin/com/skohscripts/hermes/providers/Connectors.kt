@@ -4,8 +4,10 @@ import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.GITHUB
+import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.github.GitHubTracker
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.redmine.RedmineTracker
 import io.ktor.client.HttpClient
 
 /**
@@ -29,3 +31,20 @@ val DeliveryTrackerSettings.workItemLink: Regex get() = workItemLink(listOf(proj
 /** [workItemLink] for the texts of several [projects] of the same tracker, which the learning base reads together. */
 fun DeliveryTrackerSettings.workItemLink(projects: Collection<String>): Regex =
     if (provider == GITHUB) GitHubTracker.workItemLink(projects) else GitLabTracker.WORK_ITEM_LINK
+
+/**
+ * The link to a request in a text, its number in the first group (dependencies R45): beside GitLab, at any address;
+ * beside GitHub, whose own links end the same way, at an address of the profile only.
+ */
+val Profile.requestLink: Regex
+    get() {
+        // The one connector of request trackers: its path serves a profile that names none too.
+        val path = RedmineTracker.REQUEST_PATH
+        // What precedes the number, without the scheme; one without a letter nor a digit would name every work item.
+        val addresses = listOfNotNull(requestTracker?.let { it.apiUrl + path }, dependencies?.requestAddress?.substringBefore("{id}"))
+            .map { it.removePrefix("https").removePrefix("http") }.filter { it.any(Char::isLetterOrDigit) }
+        val starts = if (deliveryTracker.provider == GITHUB) addresses.map { Regex.escape(it) } else listOf(path) + addresses.filterNot { it.endsWith(path) }.map { Regex.escape(it) }
+        // Without any, a pattern that finds nothing: left empty, it would find every number.
+        val start = starts.singleOrNull() ?: if (starts.isEmpty()) "(?!)" else starts.joinToString("|", "(?:", ")")
+        return Regex("$start(\\d+)", RegexOption.IGNORE_CASE)
+    }

@@ -21,6 +21,7 @@ import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.writes
+import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.ContentType
@@ -220,7 +221,7 @@ private suspend fun modelOf(of: Reached, cached: List<WorkItem>, filter: Backlog
     return BacklogModel(
         of, withContext(Dispatchers.IO) { store.refreshTime(delivery) }, cached, items, backlogHygiene(items, "$day", profile.backlog.staleDays, profile.backlog.listLength), milestones.filter { it.open }.map { it.title }, dashboard,
         withContext(Dispatchers.Default) { teamFlow(profile, cached, items, day, of.name) },
-        withContext(Dispatchers.Default) { dependencyPanels(cached, profile.dependencies, delivery.workItemLink, of.name) },
+        withContext(Dispatchers.Default) { dependencyPanels(cached, profile.dependencies, delivery.workItemLink, requestLink = profile.requestLink, of.name) },
         tracked, hierarchy,
     )
 }
@@ -251,7 +252,7 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
                 covered.filter { it.keptBy(filter.trackers) }.map { one ->
                     val delivery = one.profile.deliveryTracker
                     val tracked = trackedNumbers(store, delivery)
-                    val format = one.profile.dependencies?.sectionFormat(delivery.workItemLink)
+                    val format = one.profile.dependencies?.sectionFormat(delivery.workItemLink, requestLink = one.profile.requestLink)
                     backlogCsvRows(filterBacklog(store.workItemsOf(one), filter, tracked), tracked, one.name) { item -> format?.let { declaredBlockers(item.description, it) } }
                 }
             }

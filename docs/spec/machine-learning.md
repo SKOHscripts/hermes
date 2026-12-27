@@ -698,8 +698,8 @@ by refresh.
   read. The tracker is still asked for the recent comments when the backlog shows them: the base keeps none of them.
 - **The mentions** (R40) are read in each description and each comment the base keeps. A text names a work item of the
   project by its number after `#`, or by its web address: the path of the project, then the address the tracker gives
-  its work items (`/-/issues/<number>` or `/-/work_items/<number>`). It names a request by the pattern `requestLink` of
-  the `dependencies` of the profile, when the profile has one, and never inside the address of a work item. A number
+  its work items (`/-/issues/<number>` or `/-/work_items/<number>`). It names a request by its link
+  (`dependencies.md` R45), when the profile has `dependencies`, and never inside the address of a work item. A number
   after the path of another project, a number followed by a letter, a digit, `_` or `;` (`#12ab`, `&#12;`), and the work
   item itself are no mention. What a text names twice is kept once, where it is named first, and the mentions of a text
   are kept in its order.
@@ -1296,10 +1296,10 @@ exist (#218); everything else below is planned.
 ### The record of a refresh, as built
 
 - `Record.kt` of `core/learning/`, common code without clock nor storage: `RecordedItem`, `RecordedEvent` and
-  `EventKind`; `recording(dependencies, workItemLink, parents)` turns a work item of the neutral model into what the
-  base keeps, with `holding` of `EntryDays.kt` for its state and its blocked state and `declaredBlockers` for its
-  blockers; `eventsOf(previous, now, today)` gives the events of § What a refresh records, and
-  `trackerHistory(number, milestoneEvents, labelEvents, workflowStates, blockedLabel, until)` those of § What the
+  `EventKind`; `recording(dependencies, workItemLink, requestLink, parents)` turns a work item of the neutral model
+  into what the base keeps, with `holding` of `EntryDays.kt` for its state and its blocked state and
+  `declaredBlockers` for its blockers; `eventsOf(previous, now, today)` gives the events of § What a refresh records,
+  and `trackerHistory(number, milestoneEvents, labelEvents, workflowStates, blockedLabel, until)` those of § What the
   history of the tracker gives, as `TrackerHistory(events, replaced)`: the events, and the kinds they replace;
   `forecastsOf(rows, day)` turns the readiness of the releases into a `RecordedForecast` for each open one.
 - `Texts.kt` of `core/learning`, common code too: `RecordedComment(at, body)`, `Mention(kind, project, number,

@@ -82,7 +82,7 @@ class ProfileTest {
         "openWord": "open", "developmentFinishedWord": "done", "closedWord": "closed", "help": "Add a blocker.",
         "tableMarkers": {"start": "<!-- T -->", "end": "<!-- /T -->"}, "syncMarker": "<!-- S {ids} -->",
         "contextMarkers": {"start": "<!-- C {id} -->", "end": "<!-- /C -->"},
-        "steeringMarkers": {"start": "<!-- ST -->", "end": "<!-- /ST -->"}, "requestLink": "/issues/(\\d+)",
+        "steeringMarkers": {"start": "<!-- ST -->", "end": "<!-- /ST -->"},
         "nearFinalStates": ["review"], "workflowStates": [], "priorityScale": ["p1", "p2"], "releaseSuffix": " - m"
     """.trimIndent()
 
@@ -94,7 +94,6 @@ class ProfileTest {
         val settings = parseProfile(withDependencies(dependencies)).dependencies!!
         assertEquals(listOf("Blocked by", "Waiting for"), settings.headings)
         assertEquals(MarkerSettings("<!-- C {id} -->", "<!-- /C -->"), settings.contextMarkers)
-        assertEquals("/issues/(\\d+)", settings.requestLink)
         assertEquals(listOf(null, null, null, null, null, null, true, false, 50), with(settings) {
             listOf(workItemAddress, requestAddress, blockedLabel, fallbackState, themes, mustHave, nativeLinks, createMissingReleases, newReleaseDays)
         })
@@ -120,7 +119,7 @@ class ProfileTest {
         assertEquals(null, parseProfile(valid).dependencies)
     }
 
-    /** dependencies R25: every problem of the dependencies object is listed, placeholders and the request link's group included. */
+    /** dependencies R25: every problem of the dependencies object is listed, placeholders included. */
     @Test
     fun listsEveryProblemOfTheDependencySettings() {
         val broken = dependencies
@@ -129,7 +128,6 @@ class ProfileTest {
             .replace("\"liftedWords\": [\"lifted\"]", "\"liftedWords\": []")
             .replace("<!-- S {ids} -->", "<!-- S -->")
             .replace("<!-- C {id} -->", "<!-- C -->")
-            .replace("/issues/(\\\\d+)", "/issues/\\\\d+")
             .replace("\"priorityScale\": [\"p1\", \"p2\"]", "\"priorityScale\": \"p1\"")
         val error = assertFailsWith<ProfileException> {
             parseProfile(withDependencies("$broken, \"nativeLinks\": \"yes\", \"themes\": {\"prefix\": \"t:\"}, \"requestAddress\": \"x\", \"extra\": 1"))
@@ -142,7 +140,6 @@ class ProfileTest {
                 "dependencies.liftedWords: must hold at least 1 item(s)",
                 "dependencies.syncMarker: must match ^[\\s\\S]*\\{ids\\}[\\s\\S]*$",
                 "dependencies.contextMarkers.start: must match ^[\\s\\S]*\\{id\\}[\\s\\S]*$",
-                "dependencies.requestLink: must be a regular expression with a group",
                 "dependencies.requestAddress: must match ^[\\s\\S]*\\{id\\}[\\s\\S]*$",
                 "dependencies.priorityScale: expected a list of strings",
                 "dependencies.themes.separator: required key missing",
@@ -150,12 +147,18 @@ class ProfileTest {
             ),
             error.problems,
         )
-        assertEquals(
-            listOf("dependencies.requestLink: must be a regular expression with a group"),
-            assertFailsWith<ProfileException> {
-                parseProfile(withDependencies(dependencies.replace("/issues/(\\\\d+)", "/issues/(\\\\d+")))
-            }.problems,
-        )
+    }
+
+    /** skeleton R6: a key that HERMES no longer uses is accepted whatever its value, changes nothing and is named; beside it, an unknown key is still refused. */
+    @Test
+    fun acceptsAKeyNoLongerUsed() {
+        val current = parseProfile(withDependencies(dependencies))
+        assertEquals(emptyList(), current.retired)
+        for (value in listOf("\"/issues/(\\\\d+)\"", "\"(\"", "\"\"", "3", "null", "{\"a\": 1}")) {
+            assertEquals(current.copy(retired = listOf("dependencies.requestLink")), parseProfile(withDependencies("$dependencies, \"requestLink\": $value")), value)
+        }
+        val error = assertFailsWith<ProfileException> { parseProfile(withDependencies("$dependencies, \"requestLink\": \"x\", \"requestLinks\": \"x\"")) }
+        assertEquals(listOf("dependencies.requestLinks: unknown key"), error.problems)
     }
 
     /** work-queues R21: the workQueues object decodes with its defaults, and every problem of its keys is listed. */

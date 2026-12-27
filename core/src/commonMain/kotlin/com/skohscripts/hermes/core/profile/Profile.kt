@@ -44,6 +44,9 @@ data class Profile(
     val learning: LearningSettings? = null,
     /** The labels of a closed work item that was not done (product R12). */
     val notDelivered: List<String> = emptyList(),
+    /** Those of [RETIRED_KEYS] that the file still holds, for the application and WALL-E to say (skeleton R6). */
+    @Transient
+    val retired: List<String> = emptyList(),
 ) {
     /** The stakeholders who rate the requests, the owner marked (collaborative-priorities R2, R3). */
     val stakeholders: List<Stakeholder> get() = stakeholders(priorities?.stakeholders.orEmpty().mapNotNull(::stakeholderOf), priorities?.owner)
@@ -226,7 +229,6 @@ data class DependencySettings(
     val syncMarker: String,
     val contextMarkers: MarkerSettings,
     val steeringMarkers: MarkerSettings,
-    val requestLink: String,
     val workItemAddress: String? = null,
     val requestAddress: String? = null,
     val nearFinalStates: List<String>,
@@ -294,8 +296,8 @@ enum class ValueType(val json: String) { STRING("string"), OBJECT("object"), STR
 
 /**
  * One key of the profile table of skeleton.md and of the domain specs it names; [key] is a dotted path.
- * For a list of strings, [minLength], [maxLength] and [pattern] bound each item and [minItems] and [maxItems] the list; [format] "regex" asks for a
- * regular expression with at least one group; [minimum] and [maximum] bound a whole number.
+ * For a list of strings, [minLength], [maxLength] and [pattern] bound each item and [minItems] and [maxItems] the list;
+ * [minimum] and [maximum] bound a whole number.
  */
 data class ProfileRule(
     val key: String,
@@ -307,7 +309,6 @@ data class ProfileRule(
     val allowed: List<String>? = null,
     val minItems: Int? = null,
     val maxItems: Int? = null,
-    val format: String? = null,
     val minimum: Int? = null,
     val maximum: Int? = null,
 )
@@ -335,6 +336,9 @@ const val GITHUB = "github"
 
 private val GITHUB_PROJECT = Regex("[^/\\s]+/[^/\\s]+")
 
+/** The keys of an earlier release that a profile may still hold, whatever their value, and that nothing reads (skeleton R6). */
+val RETIRED_KEYS: Set<String> = setOf("dependencies.requestLink")
+
 /** The profile table as data; profiles/profile.schema.json says the same (ProfileFilesTest). */
 val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("\$schema", ValueType.STRING, required = false),
@@ -359,7 +363,6 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
 ) + markers("dependencies.tableMarkers") + listOf(
     text("dependencies.syncMarker", pattern = holding("ids")),
 ) + markers("dependencies.contextMarkers", startPattern = holding("id")) + markers("dependencies.steeringMarkers") + listOf(
-    ProfileRule("dependencies.requestLink", ValueType.STRING, required = true, minLength = 1, format = "regex"),
     text("dependencies.workItemAddress", required = false, pattern = holding("id")),
     text("dependencies.requestAddress", required = false, pattern = holding("id")),
     texts("dependencies.nearFinalStates"),
@@ -475,7 +478,7 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
 /** Every problem of a profile, one `<key>: <problem>` each; `$` is the whole file. */
 class ProfileException(val problems: List<String>) : Exception(problems.joinToString("\n"))
 
-private val decoder = Json { ignoreUnknownKeys = true } // `$schema` only: unknown keys are refused before decoding
+private val decoder = Json { ignoreUnknownKeys = true } // `$schema` and the retired keys only: unknown keys are refused before decoding
 
 /** Validates [text] against [PROFILE_RULES], listing every problem, then decodes it (skeleton R6). */
 fun parseProfile(text: String): Profile = decodeProfile(parseJson(text))
@@ -504,8 +507,12 @@ internal fun decodeProfile(root: JsonElement): Profile {
     return profile.copy(
         deliveryTracker = tracker.copy(apiUrl = tracker.apiUrl.removeSuffix("/")),
         requestTracker = profile.requestTracker?.let { it.copy(apiUrl = it.apiUrl.removeSuffix("/")) },
+        retired = RETIRED_KEYS.filter { (root as JsonObject).at(it) != null },
     )
 }
+
+/** What this object holds at [key], a dotted path, or `null`. */
+fun JsonObject.at(key: String): JsonElement? = key.split('.').fold<String, JsonElement?>(this) { node, part -> (node as? JsonObject)?.get(part) }
 
 /** What the rule table cannot say of the stakeholders (collaborative-priorities R1). */
 private fun stakeholderProblems(priorities: PrioritySettings): List<String> {
@@ -525,7 +532,7 @@ internal fun checkObject(element: JsonElement, path: String, problems: MutableLi
     val rules = table.filter { it.key.substringBeforeLast('.', "") == path }
     for (key in element.keys) {
         val full = if (path.isEmpty()) key else "$path.$key"
-        if (rules.none { it.key == full }) problems += "$full: unknown key"
+        if (full !in RETIRED_KEYS && rules.none { it.key == full }) problems += "$full: unknown key"
     }
     for (rule in rules) {
         val value = element[rule.key.substringAfterLast('.')]
@@ -571,14 +578,4 @@ private fun checkString(rule: ProfileRule, key: String, value: String, problems:
     if (rule.maxLength != null && value.length !in min..rule.maxLength) problems += "$key: must be from $min to ${rule.maxLength} characters"
     if (rule.pattern != null && !Regex(rule.pattern).matches(value)) problems += "$key: must match ${rule.pattern}"
     if (rule.allowed != null && value !in rule.allowed) problems += "$key: must be one of: ${rule.allowed.joinToString()}"
-    if (rule.format == "regex" && groups(value) < 1) problems += "$key: must be a regular expression with a group"
-}
-
-/** The number of groups of the regular expression [pattern], -1 when it does not compile. */
-private fun groups(pattern: String): Int = try {
-    Regex(pattern)
-    // The empty alternative always matches, and a match holds every group of the expression.
-    Regex("(?:$pattern)|").find("")!!.groupValues.size - 1
-} catch (e: Exception) { // the engine's syntax error: PatternSyntaxException on the JVM, its own on linuxX64
-    -1
 }

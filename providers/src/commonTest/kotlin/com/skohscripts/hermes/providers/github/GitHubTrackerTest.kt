@@ -25,6 +25,10 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.learning.MentionKind
 import com.skohscripts.hermes.core.learning.mentioning
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.RequestTrackerSettings
+import com.skohscripts.hermes.providers.requestLink
+import com.skohscripts.hermes.providers.runSettings
 import com.skohscripts.hermes.providers.workItemLink
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -114,12 +118,25 @@ class GitHubTrackerTest {
             "https://github.com/example/lib/issues/4, https://github.com/example/app-old/issues/5 and https://requests.example.org/issues/6"
         assertEquals(listOf("2"), settings.workItemLink.findAll(text).map { it.groupValues[1] }.toList())
 
-        val requestLink = Regex("requests\\.example\\.org/issues/(\\d+)")
-        val followed = mentioning(PROJECT, setOf("example/lib"), settings.workItemLink(listOf("example/lib", PROJECT)), requestLink)
+        val profile = Profile("app", deliveryTracker = settings, requestTracker = RequestTrackerSettings("redmine", "https://requests.example.org"))
+        val followed = mentioning(PROJECT, setOf("example/lib"), settings.workItemLink(listOf("example/lib", PROJECT)), profile.requestLink)
         assertEquals(
             listOf(Triple(MentionKind.WORK_ITEM, PROJECT, 2L), Triple(MentionKind.WORK_ITEM, "example/lib", 4L), Triple(MentionKind.REQUEST, "", 6L)),
             followed(1, text.replace("Example/App", PROJECT)).map { Triple(it.kind, it.project, it.number) },
         )
+    }
+
+    /** dependencies R45: beside a repository, a link names a request when it is under an address of the profile, the one of its request tracker or the one that it writes, by either scheme and in any case; without an address, no link does. */
+    @Test
+    fun namesARequestByAnAddressOfTheProfile() {
+        val text = "See https://github.com/example/lib/issues/4, http://Requests.example.org/issues/6 and https://desk.example.org/show?id=7"
+        fun requests(tracker: String?, address: String?) = Profile(
+            "app", deliveryTracker = DeliveryTrackerSettings("github", API, PROJECT), dependencies = runSettings.copy(requestAddress = address),
+            requestTracker = tracker?.let { RequestTrackerSettings("redmine", it) },
+        ).requestLink.findAll(text).map { it.groupValues[1] }.toList()
+        val here = "https://requests.example.org"
+        val desk = "http://desk.example.org/show?id={id}"
+        assertEquals(listOf(listOf("6"), listOf("7"), listOf("6", "7"), emptyList()), listOf(requests(here, null), requests(null, desk), requests(here, desk), requests(null, null)))
     }
 
     /** providers R35: one query for each read, with the token, to the query endpoint of the configured address; tried again when the connection fails; a redirection is not followed. */

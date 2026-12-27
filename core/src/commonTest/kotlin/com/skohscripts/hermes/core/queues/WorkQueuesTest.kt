@@ -99,7 +99,7 @@ class WorkQueuesTest {
         val twice = QueueRules(stateQueues = mapOf(Queue.TO_SPECIFY to listOf("x"), Queue.DEVELOPMENT to listOf("x")))
         assertEquals(Queue.DEVELOPMENT, planStep(item(1, state = "x"), twice))
         // A profile that names no acceptance prefix gives no acceptance value.
-        val read = planItems(listOf(workItem(1, labels = listOf("acceptance::validated", "state::doing"))), settings.dependencies!!, settings.workQueues!!.copy(acceptance = null), LINK)
+        val read = planItems(listOf(workItem(1, labels = listOf("acceptance::validated", "state::doing"))), settings.dependencies!!, settings.workQueues!!.copy(acceptance = null), LINK, REQUEST_LINK)
         assertNull(read.single().acceptance)
     }
 
@@ -547,7 +547,7 @@ class WorkQueuesTest {
             ),
             workItem(2, state = WorkItemState.CLOSED),
         )
-        val read = planItems(items, settings.dependencies!!, settings.workQueues!!, LINK)
+        val read = planItems(items, settings.dependencies!!, settings.workQueues!!, LINK, REQUEST_LINK)
         assertEquals(
             PlanItem(
                 id = 1,
@@ -587,8 +587,9 @@ class WorkQueuesTest {
     ) = WorkItem(number, "Item $number", state, "", description, labels, assignees = assignees, dueDate = dueDate, createdAt = createdAt)
 
     private companion object {
-        /** A work-item link in the shape of a tracker's (`dependencies.md` § Business rules). */
+        /** A work-item link and a request link in the shape of a tracker's (`dependencies.md` § Business rules). */
         val LINK = Regex("/-/issues/(\\d+)")
+        val REQUEST_LINK = Regex("/issues/(\\d+)")
 
         val settings = parseProfile(
             """
@@ -599,7 +600,7 @@ class WorkQueuesTest {
                "openWord": "open", "developmentFinishedWord": "development finished", "closedWord": "closed", "help": "_Help._",
                "tableMarkers": {"start": "<!-- B:START -->", "end": "<!-- B:END -->"}, "syncMarker": "<!-- B:SYNC {ids} -->",
                "contextMarkers": {"start": "<!-- B:CONTEXT {id} -->", "end": "<!-- B:CONTEXT:END -->"},
-               "steeringMarkers": {"start": "<!-- S:START -->", "end": "<!-- S:END -->"}, "requestLink": "/issues/(\\d+)",
+               "steeringMarkers": {"start": "<!-- S:START -->", "end": "<!-- S:END -->"},
                "nearFinalStates": ["state::review"], "workflowStates": ["state::ready", "state::doing", "state::review", "state::blocked"],
                "blockedLabel": "state::blocked", "priorityScale": ["priority::1", "priority::2", "priority::3"], "releaseSuffix": " - m",
                "themes": {"prefix": "theme:", "separator": ":"}},

@@ -26,6 +26,9 @@ data class Product(val name: String, val trackers: List<Profile>, val requestTra
     private val chosen: List<String> = trackers.map { it.deliveryTracker }.filter { it.parts != DEFAULT_PARTS[DELIVERY] }.map { it.name } +
         requestTrackers.filter { it.parts != DEFAULT_PARTS[REQUESTS] }.map { it.name }
 
+    /** The keys no longer used that the file holds, shared or in the context of a tracker (skeleton R6). */
+    val retired: List<String> get() = trackers.flatMap { it.retired }.distinct()
+
     /**
      * The names of the trackers that the profile keeps out of [part], which its page says (product R48); none in a product of
      * one delivery tracker where each has the parts of its role, whose pages are as they were (R2).

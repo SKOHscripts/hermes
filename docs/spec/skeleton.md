@@ -57,11 +57,13 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **R6.** When the application loads a profile, it validates it and stops at the first load with every problem
   listed, one per line, as `profile <path>: <key>: <problem>`: a missing required key, a key the schema does not know
   (a `token` key among them, so no token can be written in a profile), a value of the wrong type or outside its
-  bounds, or a file that is not valid JSON.
+  bounds, or a file that is not valid JSON. A key that HERMES no longer uses is no problem, whatever its value: the
+  profile loads, and the error output says `profile <path>: <key>: no longer used, it can stay`. There is one,
+  `dependencies.requestLink` (`dependencies.md` R45).
 - **R7.** HERMES commits the schema of a profile, `profiles/profile.schema.json`, and an example profile with invented
   values, `profiles/example.json`; the example is valid, and the schema and the application's validation accept and
-  refuse the same keys ([decision 0006](../decisions/0006-instance-configuration.md)). The reference profile is never
-  committed.
+  refuse the same keys ([decision 0006](../decisions/0006-instance-configuration.md)), but for a key no longer used
+  (R6), which the schema does not have. The reference profile is never committed.
 
 #### Token
 
@@ -252,7 +254,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 ### Success criteria
 
 - R6: `ProfileTest.kt::decodesAValidProfile`, `ProfileTest.kt::listsEveryProblem`,
-  `ProfileTest.kt::refusesUnknownKeysAndToken`, and at start-up `LaunchTest.kt::stopsOnInvalidProfile`.
+  `ProfileTest.kt::refusesUnknownKeysAndToken`, `ProfileTest.kt::acceptsAKeyNoLongerUsed`,
+  `ProductProfileTest.kt::acceptsAKeyNoLongerUsed`, and at start-up `LaunchTest.kt::stopsOnInvalidProfile` and
+  `LaunchTest.kt::saysThatAKeyIsNoLongerUsed`.
 - R7: `ProfileFilesTest.kt::exampleProfileIsValid`, `ProfileFilesTest.kt::schemaMatchesValidation`.
 - R8: `TokenTest.kt::environmentWinsOverKeyring`, `TokenTest.kt::saysThatTheTokenIsMissing`,
   `HomePageTest.kt::saysThatTheTokenIsMissing`, `LaunchTest.kt::startsWithoutProfileNorToken`.
@@ -352,10 +356,11 @@ withdrawn in the index.
   `DeliveryTrackerSettings`, `PROFILE_RULES` (the profile table as data: key path, type, required, pattern, minimum
   and maximum length, allowed values, and for a whole number its minimum and its maximum) and `parseProfile(text: String): Profile`, which checks the parsed JSON against
   `PROFILE_RULES` (unknown keys refused, `$schema` allowed), collects every problem into a `ProfileException`, then
-  decodes with kotlinx.serialization. `ProfileFilesTest.kt::schemaMatchesValidation` compares `PROFILE_RULES` with the
-  schema's `properties`, `required`, `type`, `pattern`, `minLength`, `maxLength`, `enum`, `additionalProperties`,
-  and for the `dependencies` and `workQueues` objects `items`, `minItems`, `maxItems` and `format`, and for the
-  whole numbers of `categorisation.reminders` `minimum`.
+  decodes with kotlinx.serialization; `Profile.retired` names the keys of `RETIRED_KEYS` that the file holds, which the
+  application and WALL-E say as they load it. `ProfileFilesTest.kt::schemaMatchesValidation` compares `PROFILE_RULES`
+  with the schema's `properties`, `required`, `type`, `pattern`, `minLength`, `maxLength`, `enum`,
+  `additionalProperties`, and for the `dependencies` and `workQueues` objects `items`, `minItems` and `maxItems`, and
+  for the whole numbers of `categorisation.reminders` `minimum`.
 - **`providers`** (commonMain): `GitLabTracker`, in `providers.md`. The page builds it with the `HttpClient` of CIO,
   without a logging plugin and without managed regions: it only reads. WALL-E's is in `ci-robot.md`.
 - **`conformance`** (commonMain): `FakeGitLab(token: String)`, a pure request handler over an in-memory state
@@ -419,7 +424,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | Req. | Code | Tests |
 |------|------|-------|
 | R1 to R5 | moved to `providers.md` | |
-| R6, R7 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt`, `LaunchTest.kt` |
+| R6, R7 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProductProfileTest.kt`, `ProfileFilesTest.kt`, `LaunchTest.kt` |
 | R8, R9 | `Token.kt`, `HomePage.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt`, `HomePageTest.kt`, `LaunchTest.kt` |
 | R10, R14, R24 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
 | R11 | `HomePage.kt`, `ToDoView.kt` | `HomePageTest.kt`, `BacklogPageTest.kt` |
@@ -485,8 +490,8 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   "expected a string", "expected an object", "must be from <min> to <max> characters", "must match <pattern>", "must
   be one of: <values>" and "not valid JSON: <first line of the parser's message>"; the `dependencies` object
   (`dependencies.md` R25) adds "must have at least <min> character(s)", "expected a list of strings", "must hold at
-  least <min> item(s)", "must hold from <min> to <max> items", "expected true or false" and "must be a regular
-  expression with a group", an item of a list named `<key>[<index>]`; the reminders (`ci-robot.md` R8) add
+  least <min> item(s)", "must hold from <min> to <max> items" and "expected true or false", an item of a list named
+  `<key>[<index>]`; the reminders (`ci-robot.md` R8) add
   "expected a whole number of <min> or more", and the copies of the learning base (`machine-learning.md` R36)
   "expected a whole number from <min> to <max>". Unknown keys of an object are listed
   before its rules, in the order of the file, then the rules in the order of `PROFILE_RULES`. The pattern of `apiUrl`
@@ -494,6 +499,12 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   only (`core/src/jvmTest`); `ProfileTest.kt` runs on both targets.
 - **No `schemaVersion` key yet** (2026-12-17): unknown and missing keys are refused, so a future format change is
   detected; the settings spec decides how profiles migrate (CFG-05 is replaced by an import at cutover, #28).
+- **A key that goes is accepted and said to be of no use** (2026-12-27, #288, R6): an update never refuses a profile
+  that worked. `RETIRED_KEYS` names it, and a mistyped key is still refused. The line says that the key can stay, since
+  a WALL-E of 1.0.0 that reads the same file asks for it. The settings page says so too, and leaves the key out at its
+  next save (`settings.md` R2, R3): that WALL-E then stops before any write, "required key missing", until it is
+  updated. Rejected: taking the key out of the file at start, which belongs to the person; keeping it in the schema as
+  deprecated, since an editor would go on proposing it.
 - **A start asks for no file and no command first** (the owner's request, 2026-12-26, #295; reopens R8, which stopped
   without a token, and the choice of `build.md` to leave the copy of the example to the person). Whoever opens HERMES from
   their desktop reads no terminal: the pages open, and say what is left to give. A `--profile` that names no file is

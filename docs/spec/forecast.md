@@ -572,7 +572,7 @@ None.
 | `burnSeries(rebuilt, snapshots)` | two lists of `BurnPoint` in date order | the series (R31) |
 | `reconstructBurn(items, today, maxPoints = 120)` | the `FlowItem` of a release, with `createdAt` | a `BurnPoint(date, open, delivered)` each, with `scope` (R18) |
 | `burnupChart(series, today, dueDate, projectedEnd, p50, p85, width = 100.0, height = 36.0)` | the series in date order; the dates optional | a `BurnupChart`, or `null` (R19) |
-| `gateItems(items, dependencies, mustHaveLabel, workItemLink)` | cached work items, the settings that read a blocked-by section | a `GateItem(id, open, workflowState, mustHave, blockedBy, requestBlockers)` each (R20) |
+| `gateItems(items, dependencies, mustHaveLabel, workItemLink, requestLink)` | cached work items, the settings that read a blocked-by section | a `GateItem(id, open, workflowState, mustHave, blockedBy, requestBlockers)` each (R20) |
 | `goNoGo(release, all, nearFinalStates, dueDate, slipDays)` | the items of the release, those of the project | a `GoNoGo`: six `GateResult(check, ok, count, items)` and `go` (R20) |
 | `releaseRoadmap(releases, today, throughput, holidays)` | a `ReleaseSpan` each, with `remaining` and `empty` | a `Roadmap` of `RoadmapRow(release, start, end, declaredStart, dueDate, projectedEnd, remaining, windowCapacity, overloaded, excess, late, nextRelease)`, or `null` (R25 to R27) |
 | `deliveryTime(items, target = 0.85, horizonDays = null)` | `FlowItem` with `createdAt` and `closedAt` | a `DeliveryTime(sampleSize, targetPercent, days, medianDays, horizonDays, hitRatePercent)` (R21) |
