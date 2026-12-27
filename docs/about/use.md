@@ -5,28 +5,53 @@
 HERMES runs on Linux, on x86-64 machines. It comes as one archive that holds everything it needs, Java included; you
 need no administrator right.
 
-1. From the latest version of the [releases page](https://github.com/SKOHscripts/hermes/releases), download
-   `hermes-X.Y.Z-linux-x64.tar.gz` and `SHA256SUMS`, where `X.Y.Z` is the version.
-2. In the folder of the download, check the archive, then extract it:
+1. Paste these lines in a terminal. They download the latest version from the
+   [releases page](https://github.com/SKOHscripts/hermes/releases), `hermes-X.Y.Z-linux-x64.tar.gz` with its checksum
+   in `SHA256SUMS`, check the archive and extract it in `~/.local/opt/hermes`:
 
    ```bash
+   bash -ec '
+   pgrep -u "$USER" -l hermes && exit 1
+   cd "$(mktemp -d)"
+   get() { if command -v curl >/dev/null; then curl -fLO "$1"; else wget "$1"; fi; }
+   release=https://github.com/SKOHscripts/hermes/releases/latest/download
+   get "$release/SHA256SUMS"
+   archive=$(grep -o "hermes-.*-linux-x64.tar.gz" SHA256SUMS)
+   get "$release/$archive"
    sha256sum --check --ignore-missing SHA256SUMS
    mkdir -p ~/.local/opt ~/.local/bin
-   tar -xzf hermes-X.Y.Z-linux-x64.tar.gz -C ~/.local/opt
+   rm -rf ~/.local/opt/hermes
+   tar -xzf "$archive" -C ~/.local/opt
+   rm "$archive"
+   ~/.local/opt/hermes/bin/hermes --version
+   '
    ```
 
-3. Put its command in your path, when `~/.local/bin` is in it; otherwise, call it from `~/.local/opt/hermes/bin`:
+   The last line prints the version of HERMES. When a line fails, the next ones do not run.
+
+2. Put its command in your path, when `~/.local/bin` is in it; otherwise, call it from `~/.local/opt/hermes/bin`:
 
    ```bash
    ln -s ~/.local/opt/hermes/bin/hermes ~/.local/bin/
    ```
 
-4. Look around on invented data, with nothing to configure: `hermes --demo`.
+3. Look around on invented data, with nothing to configure: `hermes --demo`.
 
-To update, quit HERMES, delete the folder `~/.local/opt/hermes` and extract the new archive in its place. Your profile
-(`~/.config/hermes`) and your data (`~/.local/share/hermes`) are elsewhere, and stay. Until version 0.7.0, a second
-command, `hermes-desktop`, opened the window: `hermes` now does it, so start it once from its folder and press "Update"
-on the home page, for your applications menu to open it, and add `--no-window` where you started `hermes` as a service.
+### Update
+
+1. Quit HERMES: press "Quit", or Ctrl+C in the terminal where it runs without a window. For a service,
+   `systemctl --user stop hermes`.
+2. Paste the lines of the installation again: they delete the folder `~/.local/opt/hermes` and extract the latest
+   version in its place. When their only answer is a number followed by `hermes`, HERMES still runs, and nothing has
+   changed.
+3. Start HERMES as before.
+4. If WALL-E runs in a pipeline, update it too: an older one can refuse the profile of a newer HERMES
+   ([The CI robot](#the-ci-robot)).
+
+Your profile (`~/.config/hermes`), your data (`~/.local/share/hermes`) and the entry of your applications menu are
+elsewhere, and stay. Until version 0.7.0, a second command, `hermes-desktop`, opened the window: `hermes` now does it,
+so start it once from its folder and press "Update" on the home page, for your applications menu to open it, and add
+`--no-window` where you started `hermes` as a service.
 
 ## First start
 
@@ -458,6 +483,31 @@ The script that the Python version generated for your pipeline keeps working. Ke
 [WALL-E](#the-ci-robot). If you keep it, it is yours to maintain in the repository of your project: the new HERMES
 generates no script. It and HERMES then write the same sections of your work items, so a rule you change in the
 script is one that HERMES does not know.
+
+## Leave HERMES
+
+What HERMES wrote in your trackers stays there. What it put on your machine goes in five steps:
+
+1. On the page "Settings", tick "Clear" beside each secret defined in the keyring and save, then press "Remove" under
+   "Applications menu".
+2. Press "Quit". If you made HERMES a service, `systemctl --user disable --now hermes` stops it; delete its unit,
+   `~/.config/systemd/user/hermes.service`.
+3. The links between requests and work items, and the history that HERMES recorded, are nowhere else than in
+   `~/.local/share/hermes`. To keep them, copy this folder elsewhere, whole, with your profile, `~/.config/hermes`:
+   HERMES opens both again once they are back in their place. Then delete the program, its command, your profile and
+   your data:
+
+   ```bash
+   rm -rf ~/.local/opt/hermes ~/.local/bin/hermes ~/.config/hermes ~/.local/share/hermes
+   ```
+
+4. Open the application of your system that shows the keyring (on GNOME, "Passwords and Keys") and delete every entry
+   "HERMES" that is left: the token of a second tracker, or of a name that your profile had before. If you encrypted
+   your data, one of them is the passphrase, account "passphrase/" followed by the data folder, which HERMES never
+   deletes. A copy that you kept opens with this passphrase only: write it down first.
+5. Revoke the tokens, and the key of the request tracker, in the settings of your account on each tracker. Deleted from
+   your machine, they still work: a token of GitLab with the scope `api` can write wherever you can. If WALL-E runs in a
+   pipeline, remove its job and revoke its token too.
 
 ## Follow the work
 

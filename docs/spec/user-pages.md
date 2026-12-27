@@ -32,18 +32,29 @@ section to the site, in English, content first: its look follows the current sit
     the [wip] suite, each step linking to its decision.
   - **Roadmap** (`/about/roadmap/`): the phases of the plan in plain words, what each one delivers to a user, and where
     the work stands, with a link to the plan and to the [wip] progress page.
-  - **Using HERMES** (`/about/use/`): how to install a version and start it for the first time (R5), what each page
-    does, WALL-E, the use on a company network, the encryption of the data (`encryption.md`), the move from the
-    Python version, and how to follow the work.
+  - **Using HERMES** (`/about/use/`): how to install a version, update it, start it for the first time and leave it
+    (R5), what each page does, WALL-E, the use on a company network, the encryption of the data (`encryption.md`), the
+    move from the Python version, and how to follow the work.
 - **R2.** The home page links to the four pages under its description.
 - **R3.** The README keeps its header, its warning, its two-paragraph description and its licence; its user sections
   become a heading, one sentence and a link each ("What HERMES does", "Story", "Roadmap", "Using HERMES"); "Follow the
   work", which is for contributors, stays as it is.
 - **R4.** The build fails (wip `docs-site.md` R16) when an "About" page links to a file that does not exist, like any page.
-- **R5.** "Using HERMES" says how to install a released version on Linux, from its releases page: the files to
-  download, under the names the release workflow gives them (`build.md` R10), the check of the download, where to
-  extract, how to update; then the first start: the shortest valid profile, the token, the first refresh, and the dry
-  run (`dry-run.md`) to leave on until the list of a synchronisation is right.
+- **R5.** "Using HERMES" says how to install a released version on Linux, how to update it, start it and leave it:
+  - lines to paste in a terminal, from bash, zsh or fish, that name no version: they take the two files of the latest
+    release, under the names the release workflow gives them (`build.md` R10), check the archive, extract it and print
+    its version. A line that fails stops them; while HERMES runs, the first one does, and prints the number of its
+    process;
+  - the update: quit HERMES, then paste the same lines. They replace the program and nothing else: the profile, the
+    data and the entry of the applications menu stay. WALL-E is to update with it (`ci-robot.md` § Interfaces);
+  - the first start: the shortest valid profile, the token, the first refresh, and the dry run (`dry-run.md`) to leave
+    on until the list of a synchronisation is right;
+  - "Leave HERMES", in this order: the secrets to clear and the menu entry to remove, on the settings page, under the
+    names of their buttons; the quit, or the service to stop; what is nowhere else than in the folders of HERMES, to
+    copy first, then a line that deletes these folders and the link of the command; every entry of HERMES to delete from
+    the keyring, since the settings page shows neither the token of a second tracker nor the secrets of a former name of
+    the profile (`settings.md` R3, R5), and HERMES never deletes the passphrase (`encryption.md` R10); the tokens to
+    revoke in the trackers, that of WALL-E too.
 
 ### Business rules and data
 
@@ -70,7 +81,11 @@ section to the site, in English, content first: its look follows the current sit
 - R4: a broken link in an "About" page, or a missing page, fails the build (the generator's `test_about_broken_link`, in SKOHscripts/wip, tools/test_make_site.py).
 - R5: the page names the files that the release workflow publishes, and its profile holds the keys that
   `profiles/profile.schema.json` requires and no other
-  (`tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_install`).
+  (`tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_install`); the lines of the page, run as they are
+  written on a release made by the test: an installation, a HERMES that runs and an archive that does not match its
+  checksum, which change nothing, an update that keeps the profile, the data and the menu entry, the same without
+  `curl`, and the removal (`tools/test_user_pages.py::UserPagesTest.test_use_lines_run_as_written`); the steps to leave,
+  in order, with the names of the buttons (`tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_leave`).
 
 ### Out of scope / deferred
 
@@ -96,7 +111,7 @@ the phases (wip `docs-site.md` R3, R4).
 | R2 | `docs-site.json` | the generator's tests, in wip |
 | R3 | `README.md` | `tools/test_user_pages.py::UserPagesTest.test_readme_points_to_about` |
 | R4 | `docs-site.json` | the generator's tests, in wip |
-| R5 | `docs/about/use.md` | `tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_install` |
+| R5 | `docs/about/use.md` | `tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_install`, `tools/test_user_pages.py::UserPagesTest.test_use_lines_run_as_written`, `tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_leave` |
 
 ### Decisions and pitfalls
 
@@ -109,6 +124,16 @@ the phases (wip `docs-site.md` R3, R4).
 - **The install page is tested against the release workflow** (2026-12-22): the page went on saying "nothing to
   install" for four days after the application had an archive to release. A test cannot tell when a text is out of
   date, but it keeps the names of the files and the shortest profile true.
+- **The lines to paste find the version by themselves** (2026-12-27, #355), so that they never go out of date and leave
+  nothing to fill in: GitHub serves the files of the latest release at one address, `SHA256SUMS` has the same name in
+  each release, and it names the archive. Rejected: the version written by Release Please, as in the job of
+  `ci-robot.md` (`build.md` R12), which the page would name before that release exists, since its pull request is merged
+  first; downloading with a browser, which names a second `SHA256SUMS` otherwise, so that the check of an update would
+  read the former one.
+- **One text for the installation and the update** (2026-12-27, #355): the folder to delete, which a first installation
+  does not have, is their only difference. The lines are given to `bash -e`, so that nothing is deleted once a line has
+  failed, and so that they run the same from fish or zsh. They fall back on `wget`: the desktop of Ubuntu brings no
+  `curl` (its lists of packages for 24.04 and 26.04).
 - **Pitfall**: the phases table replaces one line of the roadmap source, so an error reported after the marker names a
   line number of the expanded text. Keep the marker near the end of the page.
 
