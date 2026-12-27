@@ -460,7 +460,6 @@ WALL-E can refuse a profile that a newer HERMES wrote or saved, and then writes 
 The job to copy names an image that works as it is. Another image must be a Linux for x86-64 with glibc 2.17 or later
 and zlib: Alpine does not run WALL-E. It also needs the certificates of the public authorities: in Debian or Ubuntu slim
 images, install the package `ca-certificates`. With a company authority, set `SSL_CERT_FILE` to its file (see below).
-WALL-E 1.0.0 also needs `libcrypt.so.1`, which Fedora and Arch Linux bring in the package `libxcrypt-compat`.
 
 In the same job, WALL-E can chase the categorisation. When the profile asks for reminders, it posts a comment on
 each open item that has missed a criterion for two days, naming the author and what is missing, with the themes of
