@@ -153,7 +153,7 @@ class LinksPageTest {
         }
         pages(example.copy(requestTracker = null)) { client ->
             val html = client.get("/links").bodyAsText()
-            assertTrue("<p>The profile names no request tracker: links need one.</p>" in html, html)
+            assertTrue("<p>The profile names no request tracker: links need one." in html, html)
             assertFalse("<form" in html || "<table" in html)
             assertTrue("<a href=\"/links\" aria-current=\"page\">Links</a>" in html)
         }
@@ -447,6 +447,18 @@ class LinksPageTest {
             assertEquals("Synchronised: 3 requests read, 0 failed, 0 sub-requests discovered. Work items: 0 changed, 1 failed; related marks added: 0.", client.failure())
             assertEquals(listOf("state::solvable", "version:2.1"), fake.workItem(PROJECT, 12).labels)
             assertEquals(1, fake.links(PROJECT, 12).size)
+        }
+    }
+
+    /** settings R10: a profile without request tracker leads to the box that gives it, unless it lists its trackers, which has no form on "Settings". */
+    @Test
+    fun leadsToTheSettingItLacks() {
+        val none = example.copy(requestTracker = null)
+        for ((profile, link) in listOf(none to " <a href=\"/settings#has:requestTracker\">Settings</a>", none.copy(deliveryTracker = none.deliveryTracker.copy(name = "app")) to "")) {
+            pages(profile) { client ->
+                val html = client.get("/links").bodyAsText()
+                assertTrue("<p>The profile names no request tracker: links need one.$link</p>" in html, html)
+            }
         }
     }
 

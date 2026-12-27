@@ -195,8 +195,21 @@ class ThemesPageTest {
         page("/themes") { html -> assertEquals(listOf("themes: 1", "open work items without theme: 0"), figures(html).filterNot { it.startsWith("themes without") }) }
         val unnamed = profile.copy(dependencies = profile.dependencies!!.copy(themes = null))
         for (other in listOf(unnamed, profile.copy(dependencies = null))) for (address in listOf("/themes", "/themes/one")) page(address, other) { html ->
-            assertParts(html, "<p>The profile example names no theme labels: `dependencies.themes` gives their prefix and their separator.</p>")
+            assertParts(html, "<p>The profile example names no theme labels: `dependencies.themes` gives their prefix and their separator.")
             assertFalse("<table" in html || "<h2" in html)
+        }
+    }
+
+    /** settings R10: both pages of a profile without theme labels lead to their box, or to that of the object around it when the profile leaves it out; one that lists its trackers has no form to lead to. */
+    @Test
+    fun leadsToTheSettingItLacks() {
+        val unnamed = profile.copy(dependencies = profile.dependencies!!.copy(themes = null))
+        for ((other, link) in listOf(
+            unnamed to " <a href=\"/settings#has:dependencies.themes\">Settings</a>",
+            profile.copy(dependencies = null) to " <a href=\"/settings#has:dependencies\">Settings</a>",
+            unnamed.copy(deliveryTracker = unnamed.deliveryTracker.copy(name = "app")) to "",
+        )) for (address in listOf("/themes", "/themes/one")) page(address, other) { html ->
+            assertParts(html, "gives their prefix and their separator.$link</p>")
         }
     }
 

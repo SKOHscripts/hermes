@@ -7,7 +7,8 @@ secrets kept in the keyring, and the command that says what the keyring holds. F
 
 Status: the settings page, the secrets and the diagnostic implemented on 2026-12-19 (#155), the sentence of each
 setting on 2026-12-22 (#203), the key no longer used on 2026-12-27 (#288), one press that saves all on 2026-12-27
-(#346), what was refused at the top of the page on 2026-12-27 (#347), a secret that serves at once on 2026-12-27 (#348).
+(#346), what was refused at the top of the page on 2026-12-27 (#347), a secret that serves at once on 2026-12-27 (#348),
+the link of a page to the setting that it lacks (R10) on 2026-12-27 (#349).
 The home page is `skeleton.md` R11. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it
 names; the roles are in `roles-permissions.md`.
 Tickets: #23, #155, #203, #288, #346, #347, #348, #349.
@@ -97,6 +98,12 @@ changes without opening a specification.
   | `workQueues.dueSoonDays` | 30 | 0 or more | the days before a due date from which it comes before the priority; 0 switches the rule off (`work-queues.md` R5) |
 
   A page that names a window says the one of the profile.
+- **R10.** When a page lacks a setting for what it shows, it says so, followed by "Settings", a link to the field of
+  that setting for whoever may change it; the link leads to the box of the object around it when the profile leaves this
+  object out, since the keys of a box that is not ticked are not written (R2). For a profile that lists its trackers,
+  which has no form (R2), the sentence stands alone. These pages are "To do" (`work-queues.md` R23), "Categorise"
+  (`categorisation.md` R10), "Themes" (`themes.md` R4) and "Links" (`links.md` R3); the table of the features and the
+  home page lead to the same place (`feature-guide.md` R3).
 
 #### The secrets
 
@@ -199,6 +206,10 @@ changes without opening a specification.
 - R7: a sentence for every key of the rule table and for no other, in both languages, tied to its field or its box; the
   two examples of an address of the API; the text that applies to each blank word of the steering block and of the
   blocked-by section is the code's own (`SettingsPageTest.kt::saysWhatEachSettingIsFor`).
+- R10: the sentence of each page with its link, to the field or to the box around it, and without it for a role that may
+  not change the settings and for a profile that lists its trackers
+  (`CategorisationPageTest.kt::leadsToTheSettingItLacks`, `ThemesPageTest.kt::leadsToTheSettingItLacks`,
+  `LinksPageTest.kt::leadsToTheSettingItLacks`; those of "To do" in `work-queues.md` R23).
 - R8: the value of each key, its default and its refusal (`ProfileTest.kt::readsTheWindowsOfThePages`); the pages that
   use and name them (`BacklogPageTest.kt::followsTheWindowsOfTheProfile`,
   `MilestonesPageTest.kt::saysTheWeeksOfTheProfile`, `ToDoPageTest.kt::switchesTheDueDatesOff`).
@@ -270,6 +281,7 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 | R1 to R5 | `SettingsPage.kt`, `Token.kt` | `SettingsPageTest.kt`, `RolesPagesTest.kt` |
 | R9 | `Token.kt::LiveSecret`, `SettingsPage.kt`, `Main.kt`, `HomePage.kt`, `LinksPage.kt`, `SyncPage.kt` | `SettingsPageTest.kt`, `LaunchTest.kt`, `HomePageTest.kt`, `LinksPageTest.kt` |
 | R8 | `Profile.kt` (`ForecastSettings`, `BacklogSettings`, `WorkQueueSettings`), `ReleasePages.kt`, `BacklogPage.kt`, `ToDoPage.kt` | `ProfileTest.kt`, `BacklogPageTest.kt`, `MilestonesPageTest.kt`, `ToDoPageTest.kt` |
+| R10 | `SettingsPage.kt` (`settingLink`), `ToDoView.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `LinksPage.kt`, `Features.kt` | `ToDoPageTest.kt`, `CategorisationPageTest.kt`, `ThemesPageTest.kt`, `LinksPageTest.kt`, `FeaturesTest.kt` |
 | R7 | `SettingsPage.kt::settingHelp`, `messages.properties`, `messages_fr.properties`, `app.css` | `SettingsPageTest.kt::saysWhatEachSettingIsFor` |
 | R6 | `SettingsPage.kt`, `Main.kt` | `LaunchTest.kt` |
 

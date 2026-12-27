@@ -10,7 +10,7 @@ and fixes one work item at a time. Files covered:
 
 Status: implemented on 2026-12-19 (#119); the author reminders of WALL-E, which read the same criteria, are in
 `ci-robot.md` (#120); the figures of the page, its choices on one line and the chips of its table (#204) on
-2026-12-24. Tickets: #14, #119, #204.
+2026-12-24; the link to the setting that lacks (a part of R10, #349) on 2026-12-27. Tickets: #14, #119, #204, #349.
 
 ## 1. Business need
 
@@ -93,7 +93,7 @@ fixing a row each need their right (`roles-permissions.md` R10).
   categorise."; under the table it names the criteria that no label of the project fills yet, "No label yet under:
   <prefix>, …" (TRI-13), and the state labels of R9, "State labels that the workflow of the profile does not name:
   <label> (<n>), …" (TRI-06). When the profile has no `categorisation` object, the page says "The profile has no
-  categorisation criteria." and nothing else (TRI-18).
+  categorisation criteria.", followed by the link to the setting (`settings.md` R10), and nothing else (TRI-18).
 - **R11.** When `POST /categorisation/<number>` is requested for an open work item of the cache, HERMES takes the
   labels the form gives, one list per criterion on the row, which offers the values of R7 that the item lacks
   after "no change" for an exclusive criterion and "add none" for another, a criterion with nothing to offer

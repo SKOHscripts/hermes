@@ -11,7 +11,8 @@ in the tracker. Files covered:
 Status: the overview and the report of a theme implemented on 2026-12-19 (#137), the writes of the theme labels and
 the themes without work item on 2026-12-19 (#138); the figures of the two pages, the states in chips and the folded
 form of a new theme (#204) on 2026-12-24. The dot of a theme (#244), fewer columns and the menu of a row (R4, R11
-as rewritten, #245) implemented on 2026-12-25. Tickets: #17, #137, #138, #204, #244, #245.
+as rewritten, #245) implemented on 2026-12-25. The link to the setting that lacks (a part of R4, #349) implemented on
+2026-12-27. Tickets: #17, #137, #138, #204, #244, #245, #349.
 
 ## 1. Business need
 
@@ -70,7 +71,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   work item of the cache bears a theme." and has no table. Above the table, the page shows the panel of the
   dependencies, with the order to treat the themes in (`dependencies.md` R37, R38). When the profile has no
   `dependencies.themes`, the page says "The profile <name> names no theme labels: `dependencies.themes` gives their
-  prefix and their separator." and nothing else under its header. In a product of several trackers, the page covers
+  prefix and their separator.", followed by the link to the setting (`settings.md` R10), and nothing else under its
+  header, as does the page of a theme. In a product of several trackers, the page covers
   them as `product.md` R43 says.
 - **R5.** When the page of R4 is shown, HERMES lists under the table, under "Open work items without theme (<n>)",
   every open work item that bears no theme, in the order of the cache: its number, in the monospace and linked to

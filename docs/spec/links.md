@@ -20,8 +20,9 @@ labels and related marks on 2026-12-19 (#108), the request blockers through the 
 the dashboard on 2026-12-19 (#116), its view by work item on 2026-12-23 (#117), the look of the page approved for
 the application on 2026-12-24 (#204). The form of a new link above the tables (a part of R3, #245) implemented on
 2026-12-25. The steering section of the requests (R27 to R29) implemented on 2026-12-26 (#280). The stakeholders of the
-example (a part of R3, #345) implemented on 2026-12-27. Tickets: #11, #102, #105, #108, #112, #116, #117, #204, #245,
-#280, #345.
+example (a part of R3, #345) implemented on 2026-12-27, as are the link to the setting that lacks and the solvable state
+of a profile without workflow states (parts of R3 and R11, #349). Tickets: #11, #102, #105, #108, #112, #116, #117,
+#204, #245, #280, #345, #349.
 
 ## 1. Business need
 
@@ -73,11 +74,11 @@ Once an administrator exists, reading the links and changing them each need thei
   two more, the workbook
   (`collaborative-priorities.md` R14) and the exports (`exports-and-sharing.md` R1). Without a link, the page says
   "No link recorded.", shows the panel "New link" open, and keeps the two others. When
-  the profile names no request tracker, the page says "The profile names no request tracker: links need one." and
-  shows no form (LNK-27, the part of the profile). While stakeholders of the profile come from the example
-  (`skeleton.md` R25), the page names them under its notice, "Amy Lind, Bo Chen come from the example profile: replace
-  them with those who rate your requests.", then "Settings", which leads to their field, for who may change it; a shared
-  view does not say it.
+  the profile names no request tracker, the page says "The profile names no request tracker: links need one.",
+  followed by the link to the setting (`settings.md` R10), and shows no form (LNK-27, the part of the profile). While
+  stakeholders of the profile come from the example (`skeleton.md` R25), the page names them under its notice, "Amy
+  Lind, Bo Chen come from the example profile: replace them with those who rate your requests.", then "Settings", which
+  leads to their field, for who may change it; a shared view does not say it.
 - **R4.** When `POST /links` is requested, HERMES records the link of the request whose number the form gives, with
   the work items read from its text (R2), redirects (303) to the page, and says "Link of request #<number>
   recorded.". A number that is not a positive whole number records nothing and says "A link needs the number of a

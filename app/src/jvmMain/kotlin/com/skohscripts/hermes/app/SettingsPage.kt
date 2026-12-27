@@ -31,6 +31,7 @@ import kotlinx.html.FormMethod
 import kotlinx.html.CommonAttributeGroupFacade
 import kotlinx.html.HTML
 import kotlinx.html.InputType
+import kotlinx.html.P
 import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
@@ -69,6 +70,27 @@ private val RULES = PROFILE_RULES.associateBy { it.key }
 
 /** The identifier of the field of [key] on the page: its box when the key holds others, its value otherwise. */
 internal fun fieldOf(key: String): String = (if (RULES[key]?.type == ValueType.OBJECT) "has:" else "v:") + key
+
+/**
+ * The address of the setting [key] of this profile (settings R10): its field, or the box of the object around it when the profile
+ * leaves this object out, since the form drops what is under a box that is not ticked (settings R2).
+ */
+internal fun Profile.settingAddress(key: String): String {
+    val around = key.substringBefore('.')
+    val closed = (around == "dependencies" && dependencies == null) || (around == "workQueues" && workQueues == null)
+    return "/settings#" + fieldOf(if (closed) around else key)
+}
+
+/** Whether [viewer] has the field of a key of this profile on the page "Settings", which has no form for a profile that lists its trackers (settings R2). */
+internal fun Profile.changedBy(viewer: Viewer?) = deliveryTracker.name.isEmpty() && (viewer == null || Permission.ADMIN_SETTINGS in viewer.permissions)
+
+/** After a sentence, the link to the setting [key] that it speaks of, for whoever may change it (settings R10). */
+internal fun P.settingLink(profile: Profile, key: String, viewer: Viewer?) {
+    if (!profile.changedBy(viewer)) return
+    +" "
+    a(href = profile.settingAddress(key)) { +message("nav.settings") }
+}
+
 private val PRETTY = Json { prettyPrint = true }
 
 /** What the field of [rule] shows for the profile [json] (settings R2): a list as one text per line, nothing for a key the profile leaves out. */

@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.backlog.BacklogFilter
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Part
+import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ThemeSettings
 import com.skohscripts.hermes.core.profile.WorkQueueSettings
 import com.skohscripts.hermes.core.queues.Importance
@@ -196,7 +197,7 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
                     if (shown.isNotEmpty() && without.isNotEmpty()) p(SECONDARY) { +message("themes.noneFor", without.joinToString(", ")) }
                     lastNotice(said)
                     if (covered.isEmpty()) return@page
-                    if (shown.isEmpty()) p { +message("themes.noProfile", covered.first().profile.name) } else overview(shown, names, kept)
+                    if (shown.isEmpty()) noThemes(covered.first().profile, call.viewer) else overview(shown, names, kept)
                 }
             }
         }
@@ -222,13 +223,19 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
                             actions = links.takeIf { themes != null },
                             mark = themes?.dots?.of(name),
                         )
-                        if (themes == null) p { +message("themes.noProfile", one.profile.name) } else report(themes, themeReport(themes.plan, name, themes.rules))
+                        if (themes == null) noThemes(one.profile, call.viewer) else report(themes, themeReport(themes.plan, name, themes.rules))
                     }
                 }
             }
             writeRoutes(one, names, store, notice, err)
         }
     }
+}
+
+/** What the two pages say of a profile that names no theme labels (themes R4). */
+private fun FlowContent.noThemes(profile: Profile, viewer: Viewer?) = p {
+    +message("themes.noProfile", profile.name)
+    settingLink(profile, "dependencies.themes", viewer)
 }
 
 /**

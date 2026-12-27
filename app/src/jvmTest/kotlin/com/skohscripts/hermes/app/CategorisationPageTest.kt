@@ -163,8 +163,20 @@ class CategorisationPageTest {
         }
         pages(example.copy(categorisation = null)) { client ->
             val html = client.get("/categorisation").bodyAsText()
-            assertTrue("<p>The profile has no categorisation criteria.</p>" in html && "<table" !in html && "to complete" !in html, html)
+            assertTrue("<p>The profile has no categorisation criteria." in html && "<table" !in html && "to complete" !in html, html)
             assertEquals(HttpStatusCode.NotFound, client.form("/categorisation/12", "label" to "priority::2").status)
+        }
+    }
+
+    /** settings R10: a profile without criteria leads to the box that gives them, unless it lists its trackers, which has no form on "Settings". */
+    @Test
+    fun leadsToTheSettingItLacks() {
+        val none = example.copy(categorisation = null)
+        for ((profile, link) in listOf(none to " <a href=\"/settings#has:categorisation\">Settings</a>", none.copy(deliveryTracker = none.deliveryTracker.copy(name = "app")) to "")) {
+            pages(profile) { client ->
+                val html = client.get("/categorisation").bodyAsText()
+                assertTrue("<p>The profile has no categorisation criteria.$link</p>" in html, html)
+            }
         }
     }
 

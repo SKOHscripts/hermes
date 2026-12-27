@@ -412,7 +412,10 @@ internal fun Application.linksPage(
                     )
                     lastNotice(shown)
                     if (!configured) {
-                        p { +message("links.noTracker") }
+                        p {
+                            +message("links.noTracker")
+                            settingLink(profile, "requestTracker", call.viewer)
+                        }
                         return@page
                     }
                     if (requests == null) p { +sync.keyless }

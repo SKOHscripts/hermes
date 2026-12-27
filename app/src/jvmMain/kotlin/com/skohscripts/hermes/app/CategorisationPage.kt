@@ -148,7 +148,10 @@ internal fun Application.categorisationPage(
                     lastNotice(shown)
                     if (covered.isEmpty()) return@page
                     if (triages.isEmpty()) {
-                        p { +message("categorise.none") }
+                        p {
+                            +message("categorise.none")
+                            settingLink(covered.first().profile, "categorisation", call.viewer)
+                        }
                         return@page
                     }
                     val counts = triages.map { it.view.counts }.let { all ->
