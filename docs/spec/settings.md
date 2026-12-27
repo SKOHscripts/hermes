@@ -73,6 +73,7 @@ changes without opening a specification.
   - *When the name of the profile changes*, the secrets that the keyring holds under the former name are copied under
     the new one, where the next start looks for them; an account that already holds a secret keeps it. A secret typed
     in the same form goes under the new name, whatever is there, and a box "Clear" clears the one of the former name.
+    The former entry then leaves the keyring (R13).
 - **R4.** A profile saved applies once HERMES restarts, a secret at once (R9). The page says so under its heading: "What
   you save here applies once HERMES restarts. A token or a key serves at once." The notice of a save says "Settings
   saved: restart HERMES to apply them." while the file differs from the profile that runs or a secret waits (R9), and
@@ -137,6 +138,9 @@ changes without opening a specification.
   HERMES and start it with the variable <name> set.", which names the variable of each secret refused: that of the
   delivery tracker (`skeleton.md` R8), that of the request tracker (`links.md` R7), or both. A box "Clear" that is
   refused names none.
+- **R13.** When a secret follows a change of name (R3), HERMES deletes the entry under the former name once it reads
+  the same secret back under the new name. When the new account holds another secret, or cannot be written or read,
+  the former entry stays.
 
 #### The diagnostic
 
@@ -234,6 +238,8 @@ changes without opening a specification.
   (`SettingsPageTest.kt::keepsTheSecretsOfARenamedProfile`).
 - R12: the variable named for the delivery token, for the request key and for both; none for a refused "Clear"
   (`SettingsPageTest.kt::namesTheVariableWhenTheKeyringRefuses`).
+- R13: the former entry gone once its copy is read back, and kept when the new account holds another secret or
+  cannot be written (`SettingsPageTest.kt::keepsTheSecretsOfARenamedProfile`).
 - R6: the lines of the diagnostic for each state, without any secret (`LaunchTest.kt::checksTheKeyring`).
 
 ### Out of scope
@@ -286,7 +292,7 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 | Requirement | Code | Tests |
 |---|---|---|
 | R1 to R5 | `SettingsPage.kt`, `Token.kt` | `SettingsPageTest.kt`, `RolesPagesTest.kt` |
-| R12 | `SettingsPage.kt` (`Keyring.save`), `messages.properties`, `messages_fr.properties` | `SettingsPageTest.kt` |
+| R12, R13 | `SettingsPage.kt` (`Keyring.save`, `carry`), `messages.properties`, `messages_fr.properties` | `SettingsPageTest.kt` |
 | R9 | `Token.kt::LiveSecret`, `SettingsPage.kt`, `Main.kt`, `HomePage.kt`, `LinksPage.kt`, `SyncPage.kt` | `SettingsPageTest.kt`, `LaunchTest.kt`, `HomePageTest.kt`, `LinksPageTest.kt` |
 | R8 | `Profile.kt` (`ForecastSettings`, `BacklogSettings`, `WorkQueueSettings`), `ReleasePages.kt`, `BacklogPage.kt`, `ToDoPage.kt` | `ProfileTest.kt`, `BacklogPageTest.kt`, `MilestonesPageTest.kt`, `ToDoPageTest.kt` |
 | R10 | `SettingsPage.kt` (`settingLink`), `ToDoView.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `LinksPage.kt`, `Features.kt` | `ToDoPageTest.kt`, `CategorisationPageTest.kt`, `ThemesPageTest.kt`, `LinksPageTest.kt`, `FeaturesTest.kt` |
@@ -307,6 +313,10 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
   secrets ticked are cleared under the former name, the others follow the name, and those typed are stored under the
   new one. Each secret is tried by itself, so that one refusal does not lose the other. The key typed for a request
   tracker that the same save takes out of the profile is stored where it was.
+- **The former entry of a renamed profile is deleted** (2026-12-27, #351): it left two copies of a token in the
+  keyring. The accounts are keyed by the name of the profile alone, so another installation that had the same name
+  loses that entry too and asks for its token; a profile file put back under its former name (the ".bak" copy) does
+  as well. Set aside: keeping it, and telling the person to delete it by hand.
 - **A secret typed is stored even when the profile is refused** (2026-12-27, #346): the page that comes back cannot hold
   it, and it would have to be typed again after each refusal. "Nothing was saved" is said only when nothing was.
 - **A form that says what the file says leaves the file** (2026-12-27, #346): whoever stores a token sends the whole

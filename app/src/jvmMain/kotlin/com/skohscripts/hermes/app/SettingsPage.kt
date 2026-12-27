@@ -167,6 +167,8 @@ private fun Keyring.carry(before: List<Secret>, after: List<Secret>) {
         val next = after.find { it.field == secret.field && it.account != secret.account } ?: continue
         val value = held(secret.account) ?: continue
         if (held(next.account) == null) runCatching { set(next.account, value) }
+        // The former entry leaves only once its copy is read back under the new name (R13).
+        if (held(next.account) == value) runCatching { delete(secret.account) }
     }
 }
 

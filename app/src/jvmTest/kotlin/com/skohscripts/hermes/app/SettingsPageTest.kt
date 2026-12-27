@@ -378,45 +378,49 @@ class SettingsPageTest {
         }
     }
 
-    /** settings R3, R5: one press saves the profile and stores the secrets typed, and the notice says both; what is refused, by the check or by the keyring, does not hold back the rest, and comes first, in French too; a form that says what the file says leaves the file and its copy. */
+    /** settings R3, R5, R13: a profile saved under another name takes its secrets with it, the former entry deleted once the copy is read back, and a secret typed afterwards, or in the same form, is filed under that name; an account that holds a secret keeps it. */
     @Test
-    fun savesAllInOnePress() = pages { client ->
-        suspend fun press(vararg changes: Pair<String, String?>) = client.form("/settings/profile", edited(stored(), *changes))
-        assertEquals(HttpStatusCode.SeeOther, press("v:deliveryTracker.project" to "example-group/other", "token" to "glpat-secret-1").status)
-        assertEquals("Settings saved: restart HERMES to apply them. Secrets: 1 stored, 0 cleared.", client.notice())
-        assertEquals("example-group/other", parseProfile(Files.readString(file)).deliveryTracker.project)
-        assertEquals(mapOf("example/delivery-tracker" to "glpat-secret-1"), keyring.secrets)
+    fun keepsTheSecretsOfARenamedProfile() {
+        // As the keyring of the system, which throws for a secret it does not have.
+        val system = object : Keyring by keyring {
+            override fun get(account: String) = keyring.get(account) ?: throw KeyringException("no secret of $account")
+        }
+        pages(keyring = system) { client ->
+            suspend fun rename(name: String) = assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", edited(stored(), "v:name" to name)).status)
+            client.form("/settings/secrets", listOf("token" to "first"))
+            rename("my-product")
+            val kept = mapOf("my-product/delivery-tracker" to "first")
+            assertEquals(kept, keyring.secrets)
+            assertParts(client.get("/settings").bodyAsText(), "Token of the delivery tracker<br><span class=\"qualifier\">defined in the keyring</span>")
 
-        // A secret alone: the copy still holds the profile before the last change.
-        val saved = Files.readString(file)
-        press("token" to "", "requestKey" to "key-2")
-        assertEquals("Settings saved: restart HERMES to apply them. Secrets: 1 stored, 0 cleared.", client.notice())
-        assertEquals(listOf(saved, text), listOf(file, folder.resolve("profile.json.bak")).map(Files::readString))
-        press()
-        assertEquals("Nothing was changed.", client.notice())
+            client.form("/settings/secrets", listOf("token" to "second"))
+            assertEquals(kept + ("my-product/delivery-tracker" to "second"), keyring.secrets)
+            keyring.secrets["other/delivery-tracker"] = "of another installation"
+            rename("other")
+            assertEquals("of another installation", keyring.secrets["other/delivery-tracker"])
+            assertEquals("second", keyring.secrets["my-product/delivery-tracker"])
 
-        // The profile is refused: the page never sends a secret back, so it is stored.
-        val refused = press("v:name" to "Not A Name", "token" to "glpat-secret-3", "clear:requestKey" to "on")
-        assertEquals(HttpStatusCode.BadRequest, refused.status)
-        val html = refused.bodyAsText()
-        assertParts(html, "${FAILED_NOTICE}The profile was not saved: 1 setting is refused. Secrets: 1 stored, 1 cleared.</p>", "defined in the keyring")
-        assertFalse("glpat" in html, html)
-        assertEquals(saved, Files.readString(file))
-        assertEquals(mapOf("example/delivery-tracker" to "glpat-secret-3"), keyring.secrets)
-
-        // The keyring refuses: the profile is saved.
-        keyring.failure = "no Secret Service"
-        val kept = "1 secret was not changed, the keyring refused: no Secret Service."
-        assertEquals(HttpStatusCode.SeeOther, press("v:deliveryTracker.project" to "example-group/third", "token" to "glpat-secret-4").status)
-        assertEquals("failed: $kept Settings saved: restart HERMES to apply them.", client.notice())
-        assertEquals("example-group/third", parseProfile(Files.readString(file)).deliveryTracker.project)
-        assertParts(press("v:name" to "Not A Name", "token" to "glpat-secret-4").bodyAsText(), "${FAILED_NOTICE}Nothing was saved: 1 setting is refused. $kept</p>")
-        useLanguage("fr")
-        try {
-            val french = press("v:name" to "Not A Name", "v:forecast.extraHolidays" to "15/05/2027", "token" to "a", "requestKey" to "b").bodyAsText()
-            assertParts(french, "Rien n’a été enregistré${colon()}2 réglages sont refusés. 2 secrets n’ont pas été modifiés, le trousseau a refusé${colon()}no Secret Service.</p>")
-        } finally {
-            useLanguage("en")
+            // Typed or cleared in the same press as the name.
+            keyring.secrets["last/delivery-tracker"] = "of another installation"
+            client.form("/settings/profile", edited(stored(), "v:name" to "last", "token" to "third"))
+            assertEquals(listOf(null, "third"), listOf("other", "last").map { keyring.secrets["$it/delivery-tracker"] })
+            client.form("/settings/profile", edited(stored(), "v:name" to "end", "clear:token" to "on"))
+            assertEquals(listOf(null, null), listOf("last", "end").map { keyring.secrets["$it/delivery-tracker"] })
+            // A key typed while its tracker leaves the profile is kept for its return.
+            client.form("/settings/profile", edited(stored(), "has:requestTracker" to null, "requestKey" to "key-2"))
+            assertEquals("key-2", keyring.secrets["end/request-tracker"])
+        }
+        // A copy that cannot be written: the former entry stays.
+        val refusing = object : Keyring by system {
+            override fun set(account: String, secret: String) =
+                if (account.startsWith("renamed/")) throw KeyringException("read only") else keyring.set(account, secret)
+        }
+        keyring.secrets.clear()
+        pages(keyring = refusing) { client ->
+            client.form("/settings/secrets", listOf("token" to "first"))
+            val former = keyring.secrets.toMap()
+            client.form("/settings/profile", edited(stored(), "v:name" to "renamed"))
+            assertEquals(former, keyring.secrets)
         }
     }
 

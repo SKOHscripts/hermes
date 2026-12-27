@@ -363,6 +363,8 @@ leave it blank. The same page stores the token of each tracker in the keyring of
 shows it. One button saves all that you typed. It checks the whole profile as a start does: with a problem the file
 stays as it is, and the top of the page says which settings are refused and what each one expects, with a link to its
 field; a token is stored all the same.
+When you change the name of the profile there, the tokens follow it: once a copy is read back under the new name,
+HERMES deletes the former entry of the keyring.
 The file as it was is kept next to it, with ".bak" after its name. What
 you save applies once HERMES restarts, a token at once. In its window, HERMES then has the button "Restart HERMES" at
 the top of the page. When the home page says that a token is missing, `hermes --check-keyring`
@@ -582,7 +584,7 @@ What HERMES wrote in your trackers stays there. What it put on your machine goes
    ```
 
 4. Open the application of your system that shows the keyring (on GNOME, "Passwords and Keys") and delete every entry
-   "HERMES" that is left: the token of a second tracker, or of a name that your profile had before. If
+   "HERMES" that is left: the token of a second tracker, or what a name that your profile had before still holds. If
    you encrypted your data, one of them is the passphrase, account "passphrase/" followed by the data folder, which
    HERMES never deletes. A copy that you kept opens with this passphrase only: write it down first.
 5. Revoke the tokens, and the key of the request tracker, in the settings of your account on each tracker. Deleted from
