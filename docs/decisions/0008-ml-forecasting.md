@@ -75,15 +75,23 @@ suggested themes in WALL-E reminders (BOT-04).
 
 ## Constraints for earlier phases
 
-- [ ] **Storage** (Phases 4 and 5): keep the **full transition history** of each item (state, milestone, labels,
+- [x] **Storage** (Phases 4 and 5): keep the **full transition history** of each item (state, milestone, labels,
   blocked periods, with dates), not only the latest columns of the cache. Backfill (PRV-06) fills it.
+  Done: the learning base records these events ([`machine-learning.md`](../spec/machine-learning.md) R5, R6, #218),
+  unless the profile turns the record off. The history of a tracker gives past blocked periods only when the profile
+  has a blocked label.
 - [ ] **Forecasting**: put the estimator behind an interface (baseline, then machine learning) and the Monte Carlo
   behind an engine that accepts per-item duration draws, as Kairos does.
-- [ ] **Conformance**: freeze the baseline outputs in the parity fixtures (#25), so that machine learning can never
+  Not done: held by #220.
+- [x] **Conformance**: freeze the baseline outputs in the parity fixtures (#25), so that machine learning can never
   change them by accident.
+  Done: the fixtures of `conformance/fixtures/forecast/` are replayed by the tests.
 
 ## Done when
 
-- [ ] Shared-code analysis with Kairos done.
-- [ ] Spec written in `docs/spec/forecast-ml.md`, with backtest and calibration criteria and performance budgets.
-- [ ] Earlier-phase constraints reported into the relevant specs.
+- [x] Shared-code analysis with Kairos done:
+  [decision 0007 of SKOHscripts/wip](https://github.com/SKOHscripts/wip/blob/main/docs/decisions/0007-shared-forecasting-code.md).
+- [x] ~~Spec written in `docs/spec/forecast-ml.md`, with backtest and calibration criteria and performance budgets.~~
+  Replaced: written as [`machine-learning.md`](../spec/machine-learning.md), approved on 2026-12-24.
+- [ ] Earlier-phase constraints reported into the relevant specs. Not done: the constraint on
+  forecasting is still listed as to report (`machine-learning.md`, § Impacts on existing specs); #220 holds it.

@@ -83,14 +83,18 @@ can be used in Kairos directly. Each tool must keep working on its own.
 
 ## Constraints for earlier phases
 
-- [ ] Glossary ([0004](0004-domain-glossary.md)): map the work item to the Kairos task (priority scale, points or
-  weight, due date, dependencies, assignee).
-- [ ] Stack ([0003](0003-technical-stack.md)): use the same Kotlin version and the same base libraries as Kairos, so
-  that path C stays cheap.
+- [x] ~~Glossary ([0004](0004-domain-glossary.md)): map the work item to the Kairos task (priority scale, points or
+  weight, due date, dependencies, assignee).~~ Replaced: the mapping waits for Phase 8 and the exchange contract
+  ([0004](0004-domain-glossary.md), point 2); #200 holds it.
+- [x] Stack ([0003](0003-technical-stack.md)): use the same Kotlin version and the same base libraries as Kairos, so
+  that path C stays cheap. Checked again on 2026-12-27: the versions of Kotlin, coroutines, serialization, datetime
+  and SQLDelight are equal.
 - [ ] Work queues ([inventory](../inventory/work-queues.md)): per-assignee views of the queues are the natural content
-  of a pack.
+  of a pack. Not done: the queues show the assignees, with no view per assignee; #200 holds the packs per assignee.
 
 ## Done when
 
-- [ ] Contract specified on both sides, in each repository's spec format.
+- [ ] Contract specified on both sides, in each repository's spec format. Held by #200, SKOHscripts/wip#25 and
+  SKOHscripts/Kairos#318.
 - [ ] Each tool proven to work without the other: tests run with the connector off, and the other tool absent.
+  Held by #200, SKOHscripts/wip#25 and SKOHscripts/Kairos#318.
