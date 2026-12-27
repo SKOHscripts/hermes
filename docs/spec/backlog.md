@@ -24,7 +24,7 @@ numbers (R8 and R13 as rewritten), implemented on 2026-12-25 (#245), as are the 
 row of the milestones (R15 as rewritten). Closing and reopening a work item (R22), and the edit of a closed one (R8
 to R10 as rewritten), implemented on 2026-12-27 (#224).
 A profile that names no state, priority or heading (R4, R5, R8 and R13 as rewritten) implemented on 2026-12-27 (#349).
-The project that holds nothing (a part of R1, #353) implemented on 2026-12-27.
+The project that holds nothing (parts of R1 and R15, #353) implemented on 2026-12-27.
 Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #224, #245, #349, #353.
 
 ## 1. Business need
@@ -313,9 +313,11 @@ Once an administrator exists, reading the inventory and changing an item each ne
   dates" (`providers.md` R9), such as GitHub, has no field for them, here nor in the creation. The table has no
   column for the state, for the start date or for what is done: each stands with the value it goes with. The
   panel "New milestone", whose line says "its title, its dates and its description", holds the form of a creation:
-  title, required, start date, due date and description (BKL-31). An empty cache says "No milestone in the cache."
-  above that panel, without figures: "Refresh" fills it, and nothing is read from the tracker to show the page
-  (BKL-33).
+  title, required, start date, due date and description (BKL-31). Without a release to list, the page has no
+  figures, and says above that panel "No milestone in the cache.", which "Refresh" fills, until every tracker of the
+  page was read once; after that "The project has no milestone yet: create one with a due date, and this page says when
+  its work items end at the pace of the team, and whether the date holds.", then the sentence of the team throughput
+  (`forecast.md` R16) when a work item is done. Nothing is read from the tracker to show the page (BKL-33).
 - **R16.** When `POST /milestones` is requested, HERMES creates the milestone through the connector (`providers.md`
   R25) with the title, the dates and the description of the form, the title and the dates trimmed, then refreshes
   the cache (`storage.md` R16) and redirects (303) to the page, whose notice says "Milestone <title> created.". A
@@ -490,9 +492,10 @@ Once an administrator exists, reading the inventory and changing an item each ne
   `application-theme.md` R27.
 - R15: the navigation, the order of the rows, their eight cells, a closed milestone in the column of the risk, the
   link of each title with every state, the start date under the due date and alone without one, the menu of an open
-  milestone and of a closed one with its label, the creation form, the empty cache
-  (`MilestonesPageTest.kt::listsTheMilestones`); a menu opened
-  in each row changes neither the height of its row nor the width of the page (`tools/layout_check.mjs`).
+  milestone and of a closed one with its label, the creation form
+  (`MilestonesPageTest.kt::listsTheMilestones`); a project never read, one without milestone, with and without a pace
+  (`MilestonesPageTest.kt::saysWhatAMilestoneBrings`); a menu opened in each row changes neither the height of its row
+  nor the width of the page (`tools/layout_check.mjs`).
 - R16: a creation and its notice, the cache refreshed, a blank title, a bad date, a failure, 403
   (`MilestonesPageTest.kt::createsAMilestone`).
 - R17: a change of every part, a blank title, dates cleared, closing and reopening, the items of the cache that

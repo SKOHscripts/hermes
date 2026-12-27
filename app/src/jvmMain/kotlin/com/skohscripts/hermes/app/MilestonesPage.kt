@@ -116,7 +116,8 @@ internal fun Application.milestonesPage(
                     trackerForm("/milestones", names, kept)
                     if (shown.all { it.releases.rows.isEmpty() }) {
                         for (one in shown) one.history?.let { p(SECONDARY) { +one.of.said(it) } }
-                        empty(message("milestones.empty"), id = "releases")
+                        empty(message(if (shown.any { it.refreshedAt == null }) "milestones.empty" else "milestones.none"), id = "releases")
+                        for (one in shown) if (one.releases.throughput.basis != ThroughputBasis.NONE) p(SECONDARY) { +one.of.said(throughputText(one.releases.throughput)) }
                     } else {
                         figures(shown)
                         releaseTable(shown, kept)

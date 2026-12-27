@@ -101,12 +101,13 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
 }
 
 /** The team throughput with its measurement period (forecast R16). */
-internal fun FlowContent.throughputLine(throughput: Throughput) {
+internal fun throughputText(throughput: Throughput): String {
     // Two decimals under one item a week, where one would hide a slow team behind "0.0".
     val perWeek = (if (throughput.perWeek < 1) "%.2f" else "%.1f").format(Locale.ROOT, throughput.perWeek)
-    p { +message("readiness.throughput.${throughput.basis.name.lowercase()}", perWeek, "${throughput.weeks}") }
+    return message("readiness.throughput.${throughput.basis.name.lowercase()}", perWeek, "${throughput.weeks}")
 }
 
+internal fun FlowContent.throughputLine(throughput: Throughput) = p { +throughputText(throughput) }
 
 /**
  * What the remaining effort and the scope margin rest on (forecast R32), and what the cautious dates rest on when

@@ -171,13 +171,30 @@ class MilestonesPageTest {
 
         store.replaceProjectCache(API, PROJECT, emptyList(), emptyList())
         val empty = client.get("/milestones").bodyAsText()
-        assertTrue("<p class=\"empty\" id=\"releases\">No milestone in the cache.</p>" in empty && "<table" !in empty && "<summary>New milestone" in empty && "class=\"figures\"" !in empty, empty)
+        assertTrue("<p class=\"empty\" id=\"releases\">The project has no milestone yet: " in empty && "<table" !in empty && "<summary>New milestone" in empty && "class=\"figures\"" !in empty, empty)
         // The refresh of this page returns to it and fills the cache.
         assertEquals("/milestones", client.form("/refresh?back=%2Fmilestones").headers[HttpHeaders.Location])
         assertEquals(4, cached().size)
         // A start date without a due date stands alone in the cell.
         store.replaceProjectCache(API, PROJECT, emptyList(), listOf(Milestone(9, "0.9", true, "2026-05-01", null, "")))
         assertEquals("from 2026-05-01", releaseRows(client.get("/milestones").bodyAsText())[1][4])
+    }
+
+    /** backlog R15: without a milestone, the page asks for a refresh until the project was read; it says after that what a milestone brings, and the pace of the team once a work item is done. */
+    @Test
+    fun saysWhatAMilestoneBrings() {
+        fun sentence(html: String) = Regex("<p class=\"empty\" id=\"releases\">(.*?)</p>").find(html)?.groupValues?.get(1)
+        pages(profile.copy(deliveryTracker = profile.deliveryTracker.copy(project = "example-group/never-read"))) { client ->
+            assertEquals("No milestone in the cache.", sentence(client.get("/milestones").bodyAsText()))
+        }
+        pages { client ->
+            for ((read, pace) in listOf(items.map { it.copy(milestone = null) } to null, listOf(WorkItem(2, "Title 2", WorkItemState.CLOSED, "", closedAt = "2026-03-02T10:00:00Z")) to "Team throughput: 0.08 work items a week, over the last 12 weeks.")) {
+                store.replaceProjectCache(API, PROJECT, read, emptyList())
+                val html = client.get("/milestones").bodyAsText()
+                assertEquals("The project has no milestone yet: create one with a due date, and this page says when its work items end at the pace of the team, and whether the date holds.", sentence(html))
+                assertEquals(pace, Regex("<p class=\"muted\">(Team throughput: [^<]*)</p>").find(html)?.groupValues?.get(1), html)
+            }
+        }
     }
 
     /** settings R8: the figure of the throughput and the cautious dates say the weeks that the profile looks back on. */
