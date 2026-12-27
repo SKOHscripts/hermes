@@ -163,8 +163,8 @@ jobs:
           bin=wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe
           "$bin" --version
           ldd "$bin" | tee "$RUNNER_TEMP/ldd.txt"
-          if grep -E 'libcurl|libssl|libcrypto' "$RUNNER_TEMP/ldd.txt"; then
-            echo "::error::WALL-E links libcurl or OpenSSL dynamically (docs/spec/build.md R7)."
+          if grep -E 'libcurl|libssl|libcrypt' "$RUNNER_TEMP/ldd.txt"; then
+            echo "::error::WALL-E links libcurl, OpenSSL or libcrypt dynamically (docs/spec/build.md R7)."
             exit 1
           fi
       - name: Release name of the binary
