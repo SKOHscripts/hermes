@@ -181,6 +181,7 @@ no value of its own and nothing fetched from elsewhere.
   of the line for the menu of a row. In the line of the filters the name is drawn as a field, followed by the values
   that are chosen, in the secondary colour; the panel lists one box per value, and scrolls when the list is long. In
   a window under 40rem, a menu of the filters has a line of its own, and its panel is no wider than that line (R17).
+  In a list, the panel is no wider than its line at every width.
   The menus of a page share a name, so that a browser that knows it keeps one of them open at a time; the others
   let several stay open. An open panel is drawn above the header of a table. The name of the menu of a row is a
   short word in the colour of a link, without the mark of a folded part, with a label that says the row for who
@@ -520,8 +521,8 @@ no value of its own and nothing fetched from elsewhere.
   the test of `weekly-report.md` R1.
 - R13: a menu as it is written, with the name its kind shares, its label and its panel, at the start and at the end
   of the line (`ThemeTest.kt::writesAMenu`); the stylesheet draws the panel over what follows, above the header of a
-  table, at the end of the line for the menu of a row, inside the cell in a card that scrolls, and gives a menu of the
-  filters its own line under 40rem
+  table, at the end of the line for the menu of a row, inside the cell in a card that scrolls, no wider than its line
+  in a list, and gives a menu of the filters its own line under 40rem
   (`tools/test_application_theme.py::ApplicationThemeTest.test_menu_opens_over_what_follows`); a menu of filters
   and the forms of a row opened in Chromium at 1280 and 360 px, light and dark, on the demo, one open at a time
   (manual check, listed in the pull request).

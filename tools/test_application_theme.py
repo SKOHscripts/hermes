@@ -316,6 +316,7 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertTrue(headers)
         self.assertGreater(int(panel["z-index"]), max(headers))
         self.assertEqual({"left": "auto", "right": "0", "max-height": "none"}, rules[".menu-end > div"])
+        self.assertEqual({"max-width": "min(var(--card-min), 100%)"}, rules["li .menu > div"])
         # The name of the menu of a row is a word in the colour of a link, without the mark of a folded part.
         self.assertEqual({"list-style": "none", "color": "var(--accent)"}, rules["td .menu > summary"])
         self.assertEqual({"display": "none"}, rules["td .menu > summary::-webkit-details-marker"])

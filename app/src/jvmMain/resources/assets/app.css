@@ -176,6 +176,8 @@ button[hidden] { display: none; }
   box-shadow: var(--shadow);
 }
 .menu-end > div { left: auto; right: 0; max-height: none; }
+/* In a list the menu starts with its line, which a phone leaves narrower than the panel. */
+li .menu > div { max-width: min(var(--card-min), 100%); }
 /* The name of the menu of a row is a word in the colour of a link, without the mark of a folded part: its column
    stays as narrow as the word. */
 td .menu > summary { list-style: none; color: var(--accent); }
