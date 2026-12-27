@@ -4,6 +4,7 @@ import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.Fault
 import com.skohscripts.hermes.core.CurrentRole
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.FamilyItem
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.LinkedItem
@@ -15,6 +16,7 @@ import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
+import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.RunDuration
 import com.skohscripts.hermes.core.dependencies.sectionFormat
@@ -27,6 +29,8 @@ import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.queues.Initiative
+import com.skohscripts.hermes.core.releasenotes.NoteSection
+import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.core.roles.READER
 import com.skohscripts.hermes.providers.requestLink
@@ -124,6 +128,7 @@ class ProductPagesTest {
             milestonesPage(trackers, store, notice, err::add, product.without(Part.RELEASES)) { "2026-03-18" }
             themesPages(trackers, store, notice, err::add, product.without(Part.BACKLOG))
             toDoPage(trackers, store, notice, product.without(Part.QUEUES)) { LocalDate.parse("2026-03-18") }
+            releaseNotesPages(trackers, store, notice, err::add, product.without(Part.RELEASES)) { "2026-03-18" }
             reportPage(trackers.first(), store) { LocalDate.parse("2026-03-18") }
             refreshRoute(trackers, store, notice, err::add)
             dryRunPages(trackers, store, notice)
@@ -941,12 +946,15 @@ class ProductPagesTest {
             assertTrue("Not in this page, by the profile: site, requests." in visible(plans) && "Twelve of app" in plans && "Twelve of lib" in plans, plans)
             assertFalse("value=\"site\"" in plans || "of site" in plans, plans)
             assertEquals(HttpStatusCode.NotFound, client.form("/to-do/limit/site", "limit" to "3").status)
+            val notes = client.get("/release-notes?tracker=site").bodyAsText()
+            assertTrue("Not in this page, by the profile: site, requests." in visible(notes), notes)
+            assertEquals(listOf("New release note · app", "New release note · lib"), panels(notes))
         }
         val none = productOf(example, tracker("site", """, "parts": ["links"]"""))
         pages(none, reached(none)) { client ->
-            for (address in listOf("/work-items", "/themes", "/to-do")) client.get(address).bodyAsText().let { html ->
+            for (address in listOf("/work-items", "/themes", "/to-do", "/release-notes")) client.get(address).bodyAsText().let { html ->
                 assertTrue("Not in this page, by the profile: site." in visible(html), html)
-                assertFalse("<table" in html || "Twelve" in html, html)
+                assertFalse("<table" in html || "Twelve" in html || "/new" in html, html)
             }
         }
     }
@@ -963,7 +971,9 @@ class ProductPagesTest {
             "/work-items", "/work-items?state=all&milestone=0.1", "/work-items?tracker=app&search=12", "/work-items.csv", "/work-items.csv?search=12",
             "/categorisation", "/categorisation?days=14&missing=1&complete=1&sort=least&tracker=app", "/milestones", "/milestones?tracker=app",
             "/to-do", "/to-do?tracker=app&limit=1", "/report", "/sync", "/sync/preview", "/history", "/history?tracker=app", HELD_PAGE,
+            "/release-notes", "/release-notes?tracker=app", "/release-notes/1", "/release-notes/1?tracker=app",
         )
+        keepDraft("app", "Spring")
         val answers = listOf(listed, named).map { product ->
             val answers = mutableListOf<String>()
             pages(product, reached(product)) { client -> for (address in addresses) answers += client.get(address).bodyAsText() }
@@ -1212,6 +1222,191 @@ class ProductPagesTest {
             assertEquals(listOf("theme:heart", "subject/core", "subject/core/api", "subject/docs/api"), fakes.getValue("lib").labels("group/lib"))
             assertEquals(listOf(2, 8, 0), writes())
         }
+    }
+
+    /** The draft of that number, as the store has it for the tracker of that name. */
+    private fun draft(name: String, id: Long): ReleaseNote? = store.releaseNote("https://$name.example.org/api/v4", "group/$name", id)
+
+    /** Keeps a draft of the 12 and the 13 of the tracker of that name, saved at [at], and gives its number. */
+    private fun keepDraft(name: String, title: String, at: Long = 0): Long =
+        store.createReleaseNote("https://$name.example.org/api/v4", "group/$name", ReleaseNote(listOf(12, 13), title, listOf(NoteSection(12, "#12 Twelve", "As #13 says", 0), NoteSection(13, "#13 Thirteen", "", 1))), at)
+
+    /** Where the forms of a page of the release notes are sent, in its order. */
+    private fun noteForms(html: String): List<String> = Regex("<form action=\"(/release-notes[^\"]*)\" method=\"post\"").findAll(html).map { it.groupValues[1] }.toList()
+
+    /** Sends a form of the release notes: the status of the answer, and where it leads. */
+    private suspend fun HttpClient.sent(address: String, vararg fields: Pair<String, String>): Pair<HttpStatusCode, String?> = form(address, *fields).let { it.status to it.headers[HttpHeaders.Location] }
+
+    private fun to(address: String): Pair<HttpStatusCode, String?> = HttpStatusCode.SeeOther to address
+
+    /** product R62: "Release notes" has the drafts of every tracker in one list, the last saved first, and a panel for a new one of each, even where HERMES only reads; the page of a draft names its tracker, which its text does not. */
+    @Test
+    fun listsTheDraftsOfEveryTracker() = pages { client ->
+        val empty = client.get("/release-notes").bodyAsText()
+        assertTrue("<p class=\"empty\" id=\"drafts\">No draft yet.</p>" in empty, empty)
+        // The last saved is neither the last created nor that of the first tracker.
+        for ((index, draft) in listOf("site" to 3_000L, "app" to 1_000L, "lib" to 4_000L, "lib" to 2_000L).withIndex()) keepDraft(draft.first, "Draft ${index + 1}", draft.second)
+        val html = client.get("/release-notes").bodyAsText()
+        assertEquals(
+            listOf(
+                listOf("Title", "Tracker", "Parents", "Sections"),
+                listOf("Draft 3", "lib", "lib#12, lib#13", "2"), listOf("Draft 1", "site", "site#12, site#13", "2"), listOf("Draft 4", "lib", "lib#12, lib#13", "2"), listOf("Draft 2", "app", "app#12, app#13", "2"),
+            ),
+            rows(html).map { it.take(4) },
+        )
+        for (link in listOf("<a href=\"/release-notes/lib/3\">Draft 3</a>", "<a href=\"/release-notes/lib/3/export.pdf\">PDF</a>", "<a href=\"/release-notes/site/1\">Draft 1</a>")) assertTrue(link in html, link)
+        assertTrue("Release notes app group/app on app.example.org lib group/lib on lib.example.org site group/site on site.example.org" in visible(html), visible(html))
+        assertEquals(names.map { "New release note · $it" } to names.map { "/release-notes/$it/new" }, panels(html) to noteForms(html))
+        assertFalse("button-primary" in html, html)
+
+        val lib = client.get("/release-notes?tracker=lib").bodyAsText()
+        assertEquals(listOf("Title", "Draft 3", "Draft 4"), rows(lib).map { it.first() })
+        assertTrue("<a href=\"/release-notes/lib/3?tracker=lib\">Draft 3</a>" in lib, lib)
+        assertEquals(listOf("New release note · lib") to listOf("/release-notes/lib/new?tracker=lib"), panels(lib) to noteForms(lib))
+        assertFalse("app.example.org" in lib, lib)
+
+        val draft = client.get("/release-notes/lib/3").bodyAsText()
+        for (said in listOf("Draft 3 lib group/lib on lib.example.org Export as PDF", "Parents: lib#12, lib#13 · 2 sections")) assertTrue(said in visible(draft), visible(draft))
+        assertEquals(listOf("lib#12", "lib#13"), Regex("<legend><span class=\"mono\">([^<]*)</span>").findAll(draft).map { it.groupValues[1] }.toList())
+        for (text in listOf("name=\"heading-12\" value=\"#12 Twelve\"", ">As #13 says</textarea>")) assertTrue(text in draft, draft)
+    }
+
+    /** product R63: a draft is created, saved, resynced, printed and deleted at the address of its tracker, which alone is asked; each answer returns to the trackers that the page showed, and an address that names no draft or no tracker of the page leads nowhere. */
+    @Test
+    fun keepsTheDraftsOfItsTracker() {
+        fun said() = notice.take()?.let { it.text to it.failed }
+        val unread = "3 reads of the tracker failed, the first: the children of #99: work item #99 was not found (HTTP 404)."
+        pages { client ->
+            assertEquals(to("/release-notes/lib/1?tracker=lib"), client.sent("/release-notes/lib/new?tracker=lib&tracker=other", "parents" to "12 13", "title" to ""))
+            assertEquals("lib: Created with 2 sections." to false, said())
+            assertEquals("Release Note (#12, #13)" to listOf("#12 Twelve of lib", "#13 Thirteen of lib"), draft("lib", 1)?.let { note -> note.title to note.sections.map { it.heading } })
+            val page = client.get("/release-notes/lib/1?tracker=lib").bodyAsText()
+            assertEquals(listOf("", "/refresh", "/delete").map { "/release-notes/lib/1$it?tracker=lib" }, noteForms(page))
+            for (link in listOf("/release-notes/lib/1/export.pdf", "/release-notes?tracker=lib")) assertTrue("<a href=\"$link\" class=\"button button-secondary\">" in page, link)
+
+            assertEquals(to("/release-notes/lib/1?tracker=lib"), client.sent("/release-notes/lib/1?tracker=lib", "title" to "Spring", "parents" to "13 99"))
+            assertEquals("lib: Saved. Already a parent: #13. Could not be read, not added: #99. $unread" to true, said())
+            assertEquals(listOf("the children of #99", "work item #99", "the work items related to #99").map { "release notes: lib: $it: work item #99 was not found (HTTP 404)" }, err)
+            assertEquals(to("/release-notes/lib/1?tracker=lib"), client.sent("/release-notes/lib/1/refresh?tracker=lib"))
+            assertEquals("lib: Resynced: 0 added, 0 dropped." to false, said())
+            assertEquals("attachment; filename=\"release-note-1.pdf\"", client.get("/release-notes/lib/1/export.pdf").headers[HttpHeaders.ContentDisposition])
+            assertEquals(to("/release-notes/lib/1?tracker=lib"), client.sent("/release-notes/lib/1/delete?tracker=lib"))
+            assertEquals("lib: Tick the box to delete the draft." to true, said())
+            assertEquals(to("/release-notes?tracker=lib"), client.sent("/release-notes/lib/1/delete?tracker=lib", "confirm" to "yes"))
+            assertEquals("lib: Deleted: Spring." to false, said())
+
+            // site is only read: its drafts are kept here, and nothing is written there.
+            assertEquals(to("/release-notes?tracker=site"), client.sent("/release-notes/site/new?tracker=site", "parents" to "none"))
+            assertEquals("site: A release note needs the number of one parent work item or more." to true, said())
+            assertEquals(to("/release-notes?tracker=site"), client.sent("/release-notes/site/new?tracker=site", "parents" to "99"))
+            assertEquals("site: Work item #99 could not be read: no draft was created. $unread" to true, said())
+            assertEquals(to("/release-notes/site/2"), client.sent("/release-notes/site/new", "parents" to "13", "title" to "Autumn"))
+
+            for (address in listOf("", "/new", "/other/new", "/1", "/lib/1", "/lib/1/refresh", "/lib/1/delete", "/site/none")) {
+                assertEquals(HttpStatusCode.NotFound, client.sent("/release-notes$address", "parents" to "12", "title" to "Lost", "confirm" to "yes").first, address)
+            }
+            for (address in listOf("/1", "/lib/1", "/lib/1/export.pdf", "/lib", "/lib/new")) assertEquals(HttpStatusCode.NotFound, client.get("/release-notes$address").status, address)
+        }
+        val apart = productOf(example, tracker("app"), tracker("site", """, "parts": ["backlog"]"""))
+        pages(apart, reached(apart)) { client ->
+            for (address in listOf("/site/new", "/site/2", "/2", "/2/delete")) assertEquals(HttpStatusCode.NotFound, client.sent("/release-notes$address", "parents" to "12", "title" to "Lost", "confirm" to "yes").first, address)
+        }
+        assertEquals(listOf("Autumn"), names.flatMap { store.releaseNotes("https://$it.example.org/api/v4", "group/$it") }.map { it.title })
+        assertEquals(listOf(0, 0, 0), writes())
+    }
+
+    /** app alone, as a profile that lists it names it, and [name] the name that the profile gives it. */
+    private fun appAs(name: String): String = tracker("app").replace("\"name\": \"app\"", "\"name\": \"$name\"")
+
+    /** release-notes R18: a draft written with one tracker is found again, as it was written, when the profile lists several, renames its tracker, then goes back to one, at every address that it had; one whose tracker leaves the releases or the profile stays in the store, and is back with it. */
+    @Test
+    fun findsADraftWhenTheTrackersChange() {
+        val alone = productOf(example, tracker("app"))
+        val addresses = listOf("/release-notes/1", "/release-notes/app/1", "/release-notes/main/1")
+        pages(alone, reached(alone)) { client ->
+            assertEquals(to("/release-notes/1"), client.sent("/release-notes", "parents" to "12"))
+            assertEquals(to("/release-notes/1"), client.sent("/release-notes/1", "title" to "Spring", "intro" to "Written by hand"))
+        }
+        val written = draft("app", 1)
+        val renamed = productOf(example, tracker("lib"), appAs("main"))
+        for ((product, now) in listOf(this.product to "/release-notes/app/1", renamed to "/release-notes/main/1", alone to "/release-notes/1")) pages(product, reached(product)) { client ->
+            for (address in addresses) {
+                val answer = client.get("$address?tracker=other")
+                assertEquals(if (address == now) HttpStatusCode.OK to null else to(now), answer.status to answer.headers[HttpHeaders.Location], "$now $address")
+                assertEquals(address == now, "Written by hand" in answer.bodyAsText(), "$now $address")
+                assertEquals(HttpStatusCode.OK, client.get("$address/export.pdf").status, "$now $address")
+            }
+            assertTrue("<a href=\"$now\">Spring</a>" in client.get("/release-notes").bodyAsText(), now)
+        }
+        for (product in listOf(productOf(example, tracker("app", """, "parts": ["backlog"]"""), tracker("lib")), productOf(example, tracker("lib"), tracker("site")))) pages(product, reached(product)) { client ->
+            for (address in addresses) {
+                assertEquals(listOf(404, 404, 404), listOf(client.get(address), client.get("$address/export.pdf"), client.form(address, "title" to "Lost")).map { it.status.value }, address)
+            }
+            assertFalse("Spring" in client.get("/release-notes").bodyAsText())
+        }
+        assertEquals(written, draft("app", 1))
+        pages { client -> assertTrue("Written by hand" in client.get("/release-notes/app/1").bodyAsText()) }
+    }
+
+    /** release-notes R19: the forms of a page opened before the trackers changed, from one to several or back, do what they ask on its draft, even when a tracker has the number of the draft for a name. */
+    @Test
+    fun savesAPageOpenedBeforeTheTrackersChanged() {
+        val alone = productOf(example, tracker("app"))
+        val several = productOf(example, tracker("lib"), tracker("app"), tracker("site").replace("\"name\": \"site\"", "\"name\": \"1\""))
+        for ((before, after) in listOf(alone to several, several to alone)) {
+            val id = keepDraft("app", "Opened")
+            var forms = emptyList<String>()
+            pages(before, reached(before)) { client -> forms = noteForms(client.get("/release-notes${if (before === alone) "" else "/app"}/$id").bodyAsText()) }
+            pages(after, reached(after)) { client ->
+                val now = "/release-notes${if (after === alone) "" else "/app"}/$id"
+                val (save, resync, delete) = forms
+                assertEquals(HttpStatusCode.OK to null, client.sent(save, "title" to "Typed", "heading-12" to "#12 Twelve", "body-12" to "Typed before", "included-12" to "on", "background" to "1"))
+                assertEquals("Typed" to "Typed before", draft("app", id)?.let { it.title to it.sections.first().body })
+                assertEquals(to(now), client.sent(save, "title" to "Saved"))
+                assertEquals("Saved", draft("app", id)?.title)
+                assertEquals(to(now), client.sent(resync))
+                assertEquals(to("/release-notes"), client.sent(delete, "confirm" to "yes"))
+                assertEquals(emptyList(), names.flatMap { store.releaseNotes("https://$it.example.org/api/v4", "group/$it") })
+            }
+        }
+    }
+
+    /** release-notes R20: a draft is made of the work items and the images of its tracker, whatever numbers the others have, and no token leaves for another; the name of the tracker may come before a number typed, and that of another is no number. */
+    @Test
+    fun readsForADraftInItsTracker() {
+        for (name in names) fakes.getValue(name).setFamily("group/$name", WorkItemFamily(FamilyItem(12, "Twelve of $name", "About $name"), listOf(FamilyItem(21, "Task of $name"))))
+        val png = java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQ96sEAAF2AOe2j1NWAAAAAElFTkSuQmCC")
+        val images = mapOf("lib" to "/uploads/0123456789abcdef0123456789abcdef/own.png", "app" to "/uploads/fedcba9876543210fedcba9876543210/other.png")
+        for ((name, path) in images) fakes.getValue(name).addUpload("group/$name", path, png)
+        pages { client ->
+            client.form("/release-notes/lib/new", "parents" to "lib#12, app#13")
+            assertEquals(listOf(12L) to listOf("#12 Twelve of lib", "#21 Task of lib"), draft("lib", 1)?.let { note -> note.parents to note.sections.map { it.heading } })
+            client.form("/release-notes/lib/1", "title" to "Spring", "parents" to "app#14, lib#13")
+            assertEquals(listOf(12L, 13L), draft("lib", 1)?.parents)
+            fakes.getValue("lib").setFamily("group/lib", WorkItemFamily(FamilyItem(12, "Twelve of lib"), listOf(FamilyItem(21, "Task of lib"), FamilyItem(22, "New task of lib"))))
+            client.form("/release-notes/lib/1/refresh")
+            assertEquals(setOf("#12 Twelve of lib", "#13 Thirteen of lib", "#21 Task of lib", "#22 New task of lib"), draft("lib", 1)?.sections?.map { it.heading }?.toSet())
+            notice.take()
+            assertEquals(to("/release-notes"), client.sent("/release-notes/lib/new", "parents" to "app#12"))
+            assertEquals("lib: A release note needs the number of one parent work item or more.", notice.take()?.text)
+
+            client.form("/release-notes/lib/1", "title" to "Spring", "intro" to "![own](${images["lib"]}) ![other](https://app.example.org/group/app${images["app"]})")
+            assertEquals(HttpStatusCode.OK, client.get("/release-notes/lib/1/export.pdf").status)
+            assertEquals(
+                listOf(
+                    "release notes: image https://lib.example.org/api/v4/projects/group%2Flib${images["app"]}: the tracker answered HTTP 404",
+                    "release notes: image https://app.example.org/group/app${images["app"]}: the tracker answered HTTP 401", "release notes: images of draft 1: 2 found, 1 embedded, 0 without source, 1 not read, 0 not images",
+                ),
+                err,
+            )
+        }
+        // A name may be the start of a number.
+        val numbered = productOf(example, tracker("app"), tracker("lib").replace("\"name\": \"lib\"", "\"name\": \"1\""))
+        pages(numbered, reached(numbered)) { client ->
+            assertEquals(to("/release-notes/1/2"), client.sent("/release-notes/1/new", "parents" to "12 1#13"))
+            assertEquals(listOf(12L, 13L), draft("lib", 2)?.parents)
+        }
+        assertEquals(listOf(0, 0, 0), writes())
     }
 
     /** product R8: a synchronisation plans the run of every tracker before it writes to the first, each on its own work items and in its own words; the links are those of the first, whose requests the others know, and one that is only read receives nothing. */
@@ -1629,15 +1824,18 @@ class ProductPagesTest {
         assertEquals(emptyList(), err)
     }
 
-    /** product R4: the address of a tracker asks for the right that the page of one tracker asks for, and the connector of each refuses a role without it, whatever a page lets through. */
+    /** product R4, R63: the address of a tracker asks for the right that the page of one tracker asks for, and the connector of each refuses a role without it, whatever a page lets through. */
     @Test
     fun refusesWhatTheRoleMayNotWrite() = testApplication {
         holdTheSameReleases()
         val product = triaged()
         val trackers = reached(product)
         val roles = RoleStore(store, rounds = 1)
-        // "Writer" writes the work items and no milestone, "Manager" the milestones and no work item.
-        val rights = mapOf("Admin" to Permission.entries, "Writer" to READER + Permission.WORK_ITEMS_WRITE, "Manager" to READER + Permission.PROJECT_MANAGE, "Reader" to READER)
+        // "Writer" writes the work items and no milestone, "Manager" the milestones and no work item, "Editor" the release notes alone.
+        val rights = mapOf(
+            "Admin" to Permission.entries, "Writer" to READER + Permission.WORK_ITEMS_WRITE, "Manager" to READER + Permission.PROJECT_MANAGE, "Editor" to READER + Permission.RELEASE_NOTES_WRITE,
+            "Reader" to READER,
+        )
         roles.save(rights.mapValues { (name, own) -> roles.role(own, name) })
         application {
             install(RoleGate) { this.roles = roles }
@@ -1646,17 +1844,22 @@ class ProductPagesTest {
             themesPages(trackers, store, notice, err::add)
             toDoPage(trackers, store, notice)
             dryRunPages(trackers, store, notice)
+            releaseNotesPages(trackers, store, notice, err::add)
         }
         val client = createClient { followRedirects = false }
         val forms = listOf(
             "/categorisation/lib/13" to listOf("label" to "priority::1"), "/milestones/lib" to listOf("title" to "3.0"), "/milestones/lib/1" to listOf("title" to "1.0.1"),
             "/themes/lib" to listOf("name" to "core"), "/themes/lib/rename" to listOf("theme" to "core", "name" to "heart"), "/themes/lib/delete" to listOf("theme" to "heart", "confirm" to "yes"),
             "/sync/dry-run/lib" to listOf("state" to "off"), "/to-do/limit/lib" to listOf("limit" to "3"), "/to-do/initiatives/lib" to listOf("name" to "Heart"),
+            "/release-notes/lib/new" to listOf("parents" to "13"), "/release-notes/lib/1" to listOf("title" to "Spring"), "/release-notes/lib/1/refresh" to emptyList(),
+            "/release-notes/lib/1/delete" to listOf("confirm" to "yes"),
         )
         suspend fun answers(role: String) = forms.map { (path, fields) -> client.form(path, *fields.toTypedArray(), cookie = "$SESSION_COOKIE=${roles.cookie(role)}").status.value }
-        assertEquals(listOf(403, 403, 403, 403, 403, 403, 403, 403, 403) to listOf(0, 0, 0), answers("Reader") to writes())
-        assertEquals(listOf(303, 403, 403, 403, 403, 403, 403, 303, 303) to listOf(0, 1, 0), answers("Writer") to writes())
-        assertEquals(listOf(403, 303, 303, 303, 303, 303, 303, 403, 403) to listOf(0, 6, 0), answers("Manager") to writes())
+        val refused = List(4) { 403 }
+        assertEquals(listOf(403, 403, 403, 403, 403, 403, 403, 403, 403) + refused to listOf(0, 0, 0), answers("Reader") to writes())
+        assertEquals(listOf(303, 403, 403, 403, 403, 403, 403, 303, 303) + refused to listOf(0, 1, 0), answers("Writer") to writes())
+        assertEquals(listOf(403, 303, 303, 303, 303, 303, 303, 403, 403) + refused to listOf(0, 6, 0), answers("Manager") to writes())
+        assertEquals(List(9) { 403 } + List(4) { 303 } to listOf(0, 6, 0), answers("Editor") to writes())
 
         for (one in trackers.dropLast(1)) for (write in listOf<suspend () -> Any>({ one.tracker.update(12, WorkItemChange(addLabels = listOf("seen"))) }, { one.tracker.createMilestone(MilestoneChange("3.0")) }, { one.tracker.deleteLabel("theme:core") })) {
             val refused = assertFailsWith<TrackerException> { withContext(CurrentRole(setOf("links.write"))) { write() } }

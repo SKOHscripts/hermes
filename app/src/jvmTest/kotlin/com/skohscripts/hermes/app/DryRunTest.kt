@@ -155,6 +155,8 @@ class DryRunTest {
             Form("/themes", true, "name" to "fresh"), Form("/themes/rename", true, "theme" to "robot", "name" to "robots"), Form("/themes/delete", true, "theme" to "packaging", "confirm" to "yes"),
             Form("/release-notes", false, "parents" to "1"), Form("/release-notes/{id}", false, "title" to "Version 0.1", sentTo = "/release-notes/1"),
             Form("/release-notes/{id}/refresh", false, sentTo = "/release-notes/1/refresh"), Form("/release-notes/{id}/delete", false, sentTo = "/release-notes/1/delete"),
+            Form("/release-notes/{name}/{id}", false, "title" to "Version 0.1", sentTo = "/release-notes/demo/1"), Form("/release-notes/{name}/{id}/refresh", false, sentTo = "/release-notes/demo/1/refresh"),
+            Form("/release-notes/{name}/{id}/delete", false, sentTo = "/release-notes/demo/1/delete"),
             Form("/links/{request}/delete", false, "confirm" to "on", sentTo = "/links/4021/delete"),
             Form("/settings/profile", false), Form("/settings/secrets", false), Form("/roles/share", false), Form("/roles", false), Form("/roles/delete", false),
             // A demo has no base to forget, to save or to restore, and the base is never the tracker.

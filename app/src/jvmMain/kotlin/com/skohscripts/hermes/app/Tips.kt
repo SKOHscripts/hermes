@@ -5,7 +5,9 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.guards.isFinishedStatus
 import com.skohscripts.hermes.core.history.HistoryEntry
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.DependencySettings
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.WorkQueueSettings
 import com.skohscripts.hermes.core.queues.initiativePlan
@@ -65,8 +67,8 @@ internal class Tip(val id: String, val title: String, val says: String, val plac
 
 /**
  * The tips (feature-guide R16 to R21): which one shows to a role, as the installation stands [here] for a call, and what
- * each role answered, kept in [store]. The signs are read in the cache of the first tracker, as its pages are, and the
- * dry run tracker by tracker. [version] is the one that runs and [features] the catalogue.
+ * each role answered, kept in [store]. The signs are read in the cache of the first tracker; those of the dry run and
+ * of the releases tracker by tracker. [version] is the one that runs and [features] the catalogue.
  */
 internal class Tips(
     private val store: LocalStore,
@@ -89,10 +91,10 @@ internal class Tips(
         fun of(key: List<Any?>, count: () -> T): T = kept.let { if (it != null && it.first == key) it.second else count().also { counted -> kept = key to counted } }
     }
 
-    private val finished = Kept<Pair<String, Int>?>()
+    private val finished = Kept<Pair<Reached, Pair<String, Int>>?>()
     private val leftOut = Kept<Int>()
 
-    private fun refreshedAt() = store.refreshedAt(delivery.apiUrl, delivery.project)
+    private fun refreshedAt(of: DeliveryTrackerSettings = delivery) = store.refreshedAt(of.apiUrl, of.project)
 
     /** Whether the tips are on for [viewer] (feature-guide R20). */
     suspend fun on(viewer: Viewer?): Boolean = withContext(Dispatchers.IO) { on(store.guide(viewer?.role)) }
@@ -154,17 +156,21 @@ internal class Tips(
         .size
 
     private fun releaseNote(items: Lazy<List<WorkItem>>): Tip? {
-        if (store.releaseNotes(delivery.apiUrl, delivery.project).isNotEmpty()) return null
-        val (title, delivered) = finished.of(listOf(refreshedAt(), today())) { lastRelease(items) } ?: return null
-        return tip("release-note", message("tip.release-note", title, delivered))
+        val covered = trackers.filter { Part.RELEASES in it.profile.deliveryTracker.parts }
+        if (covered.any { store.releaseNotes(it.profile.deliveryTracker.apiUrl, it.profile.deliveryTracker.project).isNotEmpty() }) return null
+        // Kept once for them all: the first tracker where the sign holds, with its release.
+        val (one, release) = finished.of(covered.map { refreshedAt(it.profile.deliveryTracker) } + today()) {
+            covered.firstNotNullOfOrNull { one -> lastRelease(one.profile.deliveryTracker, items)?.let { one to it } }
+        } ?: return null
+        return tip("release-note", one.said(message("tip.release-note", release.first, release.second)))
     }
 
-    /** The release finished last among those of the last 14 days, and how many work items it delivered. */
-    private fun lastRelease(items: Lazy<List<WorkItem>>): Pair<String, Int>? {
-        val closed = store.milestones(delivery.apiUrl, delivery.project).filterNot { it.open }.map { it.title }.toSet()
+    /** The release that the tracker [of] finished last among those of the last 14 days, and how many work items it delivered; [items] are those of the first. */
+    private fun lastRelease(of: DeliveryTrackerSettings, items: Lazy<List<WorkItem>>): Pair<String, Int>? {
+        val closed = store.milestones(of.apiUrl, of.project).filterNot { it.open }.map { it.title }.toSet()
         if (closed.isEmpty()) return null
         val since = today().minusDays(RELEASE_DAYS)
-        return items.value
+        return (if (of == delivery) items.value else store.workItems(of.apiUrl, of.project))
             .filter { it.state == WorkItemState.CLOSED && !it.notDelivered && it.milestone in closed }
             .groupBy { it.milestone!! }
             .mapNotNull { (title, of) -> of.lastClosed()?.takeIf { of.size >= RELEASE_ITEMS && it >= since }?.let { Triple(title, of.size, it) } }

@@ -243,15 +243,15 @@ cannot know it is not made (R16).
 |---|---|---|---|
 | what is new (R19) | a feature came after the last version that the role has seen | the tip was answered for this version, "Later" aside | the names of the features |
 | `dry-run` | the dry run is on, not forced by `--dry-run`, and it held back the writes of each of the last 3 synchronisations or more, as the history says (`dry-run.md` R7): a synchronisation of the links alone is not counted | the project keeps a choice of the dry run | "The dry run held back the writes of the last <n> synchronisations: nothing was sent. When its list is right, turn it off." |
-| `release-note` | a release was finished: a closed milestone with 3 closed work items or more, delivered ones (`product.md` R12), the last of which was closed within the last 14 days; of several, the last one finished | the project has a draft | ""<milestone>" ended with <n> work items delivered: a release note can be drafted from them." |
+| `release-note` | a release was finished: a closed milestone with 3 closed work items or more, delivered ones (`product.md` R12), the last of which was closed within the last 14 days; of several, the last one finished | the project has a draft; with several trackers, one of them has | ""<milestone>" ended with <n> work items delivered: a release note can be drafted from them." |
 | `workbook` | the profile names other stakeholders than `priorities.owner`, and 5 requests or more, linked with a work item and not finished (closed, or of a status that ends one, `links.md` R27), have no rating from any of them | a workbook was imported once | "<n> requests wait for the rating of other stakeholders: a workbook collects the ratings in one file." |
 | `initiatives` | 2 themes or more have open work items, and the queues of "To do" leave out 20 lines or more | the project has initiatives | ""To do" leaves out <n> lines: initiatives say which themes come first." |
 
-The figure of `dry-run` counts synchronisations. `release-note`, `workbook` and `initiatives` read the first tracker,
-as their pages do; `dry-run` reads each tracker and names, in a product of several, the first where it holds. The
-version of "New in HERMES <version>" is the latest that brought one of the features it names; a role whose version
-HERMES does not know, as it never answered the tour, is told nothing new. An answer to a tip counts only once the tour
-is over, as the card of a tip shows only then.
+The figure of `dry-run` counts synchronisations. `workbook` and `initiatives` read the first tracker, for now; `dry-run`
+reads each tracker, `release-note` each one that takes part in the releases (`product.md` R48), and both name, in a
+product of several, the first where the sign holds. The version of "New in HERMES <version>" is the latest
+that brought one of the features it names; a role whose version HERMES does not know, as it never answered the tour, is
+told nothing new. An answer to a tip counts only once the tour is over, as the card of a tip shows only then.
 
 The bounds of these texts, the four names of a tile, the 7 days and the 4 weeks, which are those of an insight
 (`insights.md` R11), are constants and not settings: whoever wants no tip turns them off (R20).
@@ -325,7 +325,8 @@ The bounds of these texts, the four names of a tile, the 7 days and the 4 weeks,
   them (`HomePageTest.kt::showsOneCardAtMost`); no page but the home page shows a tip
   (`TipsTest.kt::onlyTheHomePageShowsATip`).
 - R16: for each tip, one test where it shows, one just under its sign, one where the feature was used; that of the
-  initiatives also with a profile that names themes and no queue (`TipsTest.kt::everyTipHasASignAndAProof`).
+  initiatives also with a profile that names themes and no queue (`TipsTest.kt::everyTipHasASignAndAProof`); that of the
+  release note with three trackers, one of them out of the releases (`TipsTest.kt::namesTheTrackerOfTheRelease`).
 - R17: `TipsTest.kt::answersATip`.
 - R18: `TipsTest.kt::waitsBetweenTwoTips`, `TipsTest.kt::staysUntilItIsAnswered`.
 - R19: `TipsTest.kt::namesWhatCameSinceTheVersionSeen`, for an administrator and a reader; `TipsTest.kt::announcesTheNextVersion`,

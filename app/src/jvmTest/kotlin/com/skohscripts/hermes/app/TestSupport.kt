@@ -163,6 +163,11 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
 internal fun Application.toDoPage(profile: Profile, store: LocalStore, notice: Notice, today: () -> LocalDate = LocalDate::now) =
     toDoPage(listOf(Reached(profile, InMemoryTracker(emptyList()), writing(profile, store))), store, notice, today = today)
 
+/** The pages of the release notes of a [profile] alone, drafted from what [tracker] reads. */
+internal fun Application.releaseNotesPages(
+    profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, today: () -> String = { LocalDate.now().toString() },
+) = releaseNotesPages(listOf(Reached(profile, tracker, writing(profile, store))), store, notice, err, today = today)
+
 /** The weekly report of a [profile] alone. */
 internal fun Application.reportPage(profile: Profile, store: LocalStore, today: () -> LocalDate = LocalDate::now) =
     reportPage(Reached(profile, InMemoryTracker(emptyList()), writing(profile, store)), store, today = today)

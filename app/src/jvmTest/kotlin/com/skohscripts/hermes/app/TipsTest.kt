@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.history.Outcome
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.priorities.Review
 import com.skohscripts.hermes.core.profile.DependencySettings
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
@@ -55,12 +56,12 @@ class TipsTest {
     private fun answers(json: String, role: String = "") = store.saveSetting("", "", "guide:$role", json)
 
     private fun guided(
-        version: String = "1.2.0", features: List<Feature> = FEATURES, byDefault: Boolean = true, forced: Boolean = false, profile: Profile = this.profile, test: suspend (HttpClient) -> Unit,
+        version: String = "1.2.0", features: List<Feature> = FEATURES, byDefault: Boolean = true, forced: Boolean = false, profile: Profile = this.profile,
+        trackers: List<Reached> = listOf(Reached(profile, InMemoryTracker(emptyList()), DryRun(store, profile.deliveryTracker, forced, byDefault))), test: suspend (HttpClient) -> Unit,
     ) = testApplication {
         application {
             val notice = Notice()
-            val reached = Reached(profile, InMemoryTracker(emptyList()), DryRun(store, profile.deliveryTracker, forced, byDefault))
-            val tips = Tips(store, profile, listOf(reached), links, { installation() }, { today }, version, features)
+            val tips = Tips(store, profile, trackers, links, { installation() }, { today }, version, features)
             val tour = Tour(store, { installation() }) { today }
             install(RoleGate) {
                 roles = this@TipsTest.roles
@@ -180,6 +181,30 @@ class TipsTest {
         store.saveSetting(api, project, "toDo.initiatives", "[]")
         guided(profile = profile.copy(dependencies = DependencySettings(themes = profile.dependencies!!.themes), workQueues = null)) { client ->
             assertTrue("\"To do\" leaves out 20 lines" in client.tip().orEmpty())
+        }
+    }
+
+    /** feature-guide R16: with several trackers, the tip of the release note names the first one that finished a release, without the one that takes no part in them; a draft of any of them shows that the feature was used. */
+    @Test
+    fun namesTheTrackerOfTheRelease() {
+        val trackers = listOf("site" to setOf(Part.BACKLOG), "app" to Part.entries.toSet(), "lib" to Part.entries.toSet()).map { (name, parts) ->
+            val own = profile.copy(deliveryTracker = profile.deliveryTracker.copy(name = name, project = "group/$name", parts = parts))
+            Reached(own, InMemoryTracker(emptyList()), DryRun(store, own.deliveryTracker, forced = false, byDefault = false), name = name)
+        }
+        fun released(name: String, count: Long) = store.replaceProjectCache(api, "group/$name", (1L..count).map { item(it, "2.0.0", "2026-12-20T10:00:00Z") }, listOf(Milestone(1, "2.0.0", open = false)))
+        fun draft(name: String) = store.createReleaseNote(api, "group/$name", ReleaseNote(listOf(1), "Draft", emptyList()))
+        guided(profile = trackers.first().profile, trackers = trackers) { client ->
+            released("site", 5)
+            released("app", 2)
+            assertNull(client.tip())
+            released("lib", 3)
+            assertEquals(note.replace("\"2.0.0\"", "lib: \"2.0.0\""), client.tip())
+            released("app", 4)
+            assertEquals(note.replace("\"2.0.0\"", "app: \"2.0.0\"").replace("3 work items", "4 work items"), client.tip())
+            draft("site")
+            assertTrue(client.tip() != null)
+            draft("lib")
+            assertNull(client.tip())
         }
     }
 

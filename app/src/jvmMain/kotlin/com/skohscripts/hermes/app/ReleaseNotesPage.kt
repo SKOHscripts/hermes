@@ -1,10 +1,9 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.Capability
-import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItemFamily
-import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.releasenotes.COMPONENT_FIELDS
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.releasenotes.componentTable
@@ -25,9 +24,7 @@ import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.Url
 import io.ktor.server.application.Application
-import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.path
 import io.ktor.server.request.receiveParameters
@@ -35,6 +32,7 @@ import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
+import io.ktor.server.routing.RoutingCall
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
@@ -76,6 +74,17 @@ import kotlinx.html.tr
 import kotlinx.html.unsafe
 import java.time.Instant
 
+private const val NOTES = "/release-notes"
+
+/** The address of a draft of this tracker (product R63). */
+private fun Reached.address(note: ReleaseNote) = "${at(NOTES)}/${note.id}"
+
+/** Where the form of a new draft of this tracker is sent; "new" stands apart from the number of a draft, as a tracker may be named "7" (product R63). */
+private val Reached.newNotes: String get() = if (name == null) NOTES else "${at(NOTES)}/new"
+
+/** The parents [typed] in a form of this tracker (release-notes R1), whose name may come before a number (R20). */
+private fun Reached.parents(typed: String?): List<Long> = parentNumbers(typed.orEmpty().split(Regex("[\\s,;]+")).map { if (name == null) it else it.removePrefix("$name#") })
+
 /** The longest title of a draft, as the reference's form (REL-07). */
 private const val TITLE_LENGTH = 500
 
@@ -86,21 +95,25 @@ private fun String?.lines() = orEmpty().replace("\r\n", "\n")
 private val UPLOAD_HINT = Regex("/uploads/[0-9a-f]{32}/")
 
 /**
- * The pages of the release notes (release-notes R5 to R14): the drafts of [profile]'s project, kept in [store] and
- * drafted from what [tracker] reads; nothing is written to the tracker.
+ * The pages of the release notes (release-notes R5 to R20): the drafts of the [trackers] that take part in the releases
+ * (product R48, R62), kept in [store] and drafted from what the tracker of each reads; nothing is written to a tracker.
+ * [notHere] names the trackers that the profile keeps out of the list.
  */
 internal fun Application.releaseNotesPages(
-    profile: Profile,
-    tracker: DeliveryTracker,
+    trackers: List<Reached>,
     store: LocalStore,
     notice: Notice,
     err: (String) -> Unit,
+    notHere: List<String> = emptyList(),
     today: () -> String = { java.time.LocalDate.now().toString() },
 ) {
-    val delivery = profile.deliveryTracker
+    val covered = trackers.filter { Part.RELEASES in it.profile.deliveryTracker.parts }
+    val names = covered.mapNotNull { it.name }
 
-    /** [note] with the images of its printed texts embedded (release-notes R14); what became of them is logged. */
-    suspend fun withImages(note: ReleaseNote): ReleaseNote {
+    /** [note] with the images of its printed texts embedded, read by its tracker [of] (release-notes R14, R20); what became of them is logged. */
+    suspend fun withImages(of: Reached, note: ReleaseNote): ReleaseNote {
+        val tracker = of.tracker
+        val delivery = of.profile.deliveryTracker
         val trackerUrl = delivery.apiUrl.trimEnd('/').removeSuffix("/api/v4")
         var counts = ImageCounts()
         suspend fun embedded(text: String): String {
@@ -125,8 +138,9 @@ internal fun Application.releaseNotesPages(
         return printed
     }
 
-    /** The parents [numbers] with their children (release-notes R2), and what the tracker failed to answer. */
-    suspend fun families(numbers: List<Long>): Pair<List<WorkItemFamily>, List<String>> {
+    /** The parents [numbers] of the tracker [of] with their children (release-notes R2), and what it failed to answer. */
+    suspend fun families(of: Reached, numbers: List<Long>): Pair<List<WorkItemFamily>, List<String>> {
+        val tracker = of.tracker
         val failures = mutableListOf<String>()
         suspend fun <T> attempt(what: String, read: suspend () -> T): T? = try {
             read()
@@ -149,97 +163,114 @@ internal fun Application.releaseNotesPages(
                 },
             )
         }
-        failures.forEach { err("release notes: $it") }
+        failures.forEach { err("release notes: ${of.said(it)}") }
         return families to failures
     }
 
     fun failed(failures: List<String>) = failures.takeIf { it.isNotEmpty() }?.let { message("releaseNotes.failures", it.size, it.first()) }
 
-    suspend fun draft(call: ApplicationCall): ReleaseNote? =
-        call.parameters["id"]?.toLongOrNull()?.let { withContext(Dispatchers.IO) { store.releaseNote(delivery.apiUrl, delivery.project, it) } }
+    /** The draft that the address of [call] names, with its tracker: the number finds both, whatever name comes before it (release-notes R18). */
+    suspend fun draft(call: RoutingCall): Pair<Reached, ReleaseNote>? = call.pathParameters["id"]?.toLongOrNull()?.let { id ->
+        withContext(Dispatchers.IO) { covered.firstNotNullOfOrNull { of -> store.releaseNote(of.profile.deliveryTracker.apiUrl, of.profile.deliveryTracker.project, id)?.let { of to it } } }
+    }
 
-    fun MAIN.header(heading: String, actions: (DIV.() -> Unit)? = null) {
-        pageTitle(heading, { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) }, actions = actions)
+    suspend fun save(of: Reached, note: ReleaseNote) = withContext(Dispatchers.IO) { store.saveReleaseNote(of.profile.deliveryTracker.apiUrl, of.profile.deliveryTracker.project, note) }
+
+    fun MAIN.header(heading: String, shown: List<Reached>, actions: (DIV.() -> Unit)? = null) {
+        pageTitle(heading, { projectLines(shown, { it }) }, actions = actions)
         lastNotice(notice.take())
     }
 
     routing {
-        get("/release-notes") {
-            val drafts = withContext(Dispatchers.IO) { store.releaseNotes(delivery.apiUrl, delivery.project) }
+        get(NOTES) {
+            val kept = call.keptTrackers(names)
+            val shown = covered.filter { it.keptBy(kept) }
+            val drafts = withContext(Dispatchers.IO) {
+                shown.flatMap { of -> store.releaseNotes(of.profile.deliveryTracker.apiUrl, of.profile.deliveryTracker.project).map { of to it } }
+            }.sortedWith(compareByDescending<Pair<Reached, ReleaseNote>> { it.second.updatedAt }.thenByDescending { it.second.id })
             call.respondHtml {
                 pageHead(message("releaseNotes.pageTitle"))
-                page("/release-notes", call.viewer) {
-                    header(message("releaseNotes.heading"))
+                page(NOTES, call.viewer) {
+                    header(message("releaseNotes.heading"), shown)
+                    notInThisPage(notHere)
+                    if (shown.isEmpty()) return@page
                     p { +message("releaseNotes.intro") }
+                    trackerForm(NOTES, names, kept)
                     if (drafts.isEmpty()) {
                         empty(message("releaseNotes.none"), id = "drafts")
                     } else {
                         cardTable(message("releaseNotes.heading"), captioned = false, id = "drafts") {
-                            thead { tr { for (column in listOf("title", "parents", "sections", "state", "modified", "pdf")) th(ThScope.col) { +message("releaseNotes.column.$column") } } }
+                            thead {
+                                tr {
+                                    th(ThScope.col) { +message("releaseNotes.column.title") }
+                                    if (names.isNotEmpty()) th(ThScope.col) { +message("backlog.column.tracker") }
+                                    for (column in listOf("parents", "sections", "state", "modified", "pdf")) th(ThScope.col) { +message("releaseNotes.column.$column") }
+                                }
+                            }
                             tbody {
-                                for (note in drafts) {
+                                for ((of, note) in drafts) {
                                     tr {
-                                        td { a(href = "/release-notes/${note.id}") { +note.title } }
-                                        td { span(MONO) { +note.parents.joinToString { "#$it" } } }
+                                        td { a(href = keeping(kept, of.address(note))) { +note.title } }
+                                        of.name?.let { td { span(MONO) { +it } } }
+                                        td { span(MONO) { +note.parents.joinToString { "${of.ref(it)}" } } }
                                         td { +"${note.sections.size}" }
                                         td { draftChip(note) }
                                         td { span(MONO) { +localTime(Instant.ofEpochMilli(note.updatedAt)) } }
-                                        td { a(href = "/release-notes/${note.id}/export.pdf") { +message("releaseNotes.column.pdf") } }
+                                        td { a(href = "${of.address(note)}/export.pdf") { +message("releaseNotes.column.pdf") } }
                                     }
                                 }
                             }
                         }
                     }
-                    h2 { +message("releaseNotes.new") }
-                    form(action = "/release-notes", method = FormMethod.post) {
-                        p {
-                            label {
-                                +"${message("releaseNotes.parents")} "
-                                textInput(name = "parents") { required = true }
-                            }
+                    for (of in shown) {
+                        if (of.name == null) {
+                            h2 { +message("releaseNotes.new") }
+                            newNote(of, kept)
+                        } else {
+                            fold("new-release-note", message("releaseNotes.new"), message("releaseNotes.new.holds"), tracker = of.name) { newNote(of, kept) }
                         }
-                        p {
-                            label {
-                                +"${message("releaseNotes.titleOptional")} "
-                                textInput(name = "title") { maxLength = "$TITLE_LENGTH" }
-                            }
-                        }
-                        p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("releaseNotes.create") } }
                     }
                 }
             }
         }
-        post("/release-notes") {
+        for (of in covered) post(of.newNotes) {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+            val list = keeping(call.keptTrackers(names), NOTES)
             val form = call.receiveParameters()
-            val numbers = parentNumbers(form["parents"].orEmpty().split(Regex("[\\s,;]+")))
+            val numbers = of.parents(form["parents"])
             if (numbers.isEmpty()) {
-                notice.set(message("releaseNotes.noParent"), failed = true)
-                return@post call.seeOther("/release-notes")
+                notice.set(of.said(message("releaseNotes.noParent")), failed = true)
+                return@post call.seeOther(list)
             }
-            val (families, failures) = families(numbers)
+            val (families, failures) = families(of, numbers)
             // A number that names nothing readable would give a draft of one empty section.
             families.firstOrNull { it.unreadable() }?.let {
-                notice.set(listOfNotNull(message("releaseNotes.unreadable", "${it.parent.number}"), failed(failures)).joinToString(" "), failed = true)
-                return@post call.seeOther("/release-notes")
+                notice.set(of.said(listOfNotNull(message("releaseNotes.unreadable", "${it.parent.number}"), failed(failures)).joinToString(" ")), failed = true)
+                return@post call.seeOther(list)
             }
             val sections = draftSections(families, message("releaseNotes.comments"))
             val title = form["title"].orEmpty().trim().take(TITLE_LENGTH).ifEmpty { defaultTitle(families.map { it.parent }, message("releaseNotes.name")) }
-            val id = withContext(Dispatchers.IO) { store.createReleaseNote(delivery.apiUrl, delivery.project, ReleaseNote(numbers, title, sections)) }
-            notice.set(listOfNotNull(message("releaseNotes.created", sections.size), failed(failures)).joinToString(" "), failed = failures.isNotEmpty())
-            call.seeOther("/release-notes/$id")
+            val id = withContext(Dispatchers.IO) { store.createReleaseNote(of.profile.deliveryTracker.apiUrl, of.profile.deliveryTracker.project, ReleaseNote(numbers, title, sections)) }
+            notice.set(of.said(listOfNotNull(message("releaseNotes.created", sections.size), failed(failures)).joinToString(" ")), failed = failures.isNotEmpty())
+            call.seeOther(keeping(call.keptTrackers(names), "${of.at(NOTES)}/$id"))
         }
-        get("/release-notes/{id}") {
-            val note = draft(call) ?: return@get call.respond(HttpStatusCode.NotFound)
+    }
+
+    // The two addresses of a draft, without the name of its tracker and with it: a page opened before the trackers changed has the other one (release-notes R18, R19).
+    for (path in listOf("$NOTES/{id}", "$NOTES/{name}/{id}")) routing {
+        get(path) {
+            val (of, note) = draft(call) ?: return@get call.respond(HttpStatusCode.NotFound)
+            val kept = call.keptTrackers(names)
+            if (call.pathParameters["name"] != of.name) return@get call.seeOther(keeping(kept, of.address(note)))
             call.respondHtml {
                 pageHead(message("releaseNote.pageTitle"))
                 page(call.request.path(), call.viewer) {
-                    header(note.title) {
-                        a(href = "/release-notes/${note.id}/export.pdf", classes = LINK_BUTTON) { +message("releaseNote.export") }
-                        a(href = "/release-notes", classes = LINK_BUTTON) { +message("releaseNote.back") }
+                    header(note.title, listOf(of)) {
+                        a(href = "${of.address(note)}/export.pdf", classes = LINK_BUTTON) { +message("releaseNote.export") }
+                        a(href = keeping(kept, NOTES), classes = LINK_BUTTON) { +message("releaseNote.back") }
                     }
                     p {
-                        span { draftLine(note) }
+                        span { draftLine(of, note) }
                         // What the script of R17 shows: that it saved, or, in an alert, that it could not. Said
                         // politely to a screen reader, without the role of a notice, which the page draws as a block.
                         +" "
@@ -256,14 +287,14 @@ internal fun Application.releaseNotesPages(
                         hidden = true
                         +message("releaseNote.autosaveFailed")
                     }
-                    editForm(note)
-                    form(action = "/release-notes/${note.id}/refresh", method = FormMethod.post) {
+                    editForm(of, note, kept)
+                    form(action = keeping(kept, "${of.address(note)}/refresh"), method = FormMethod.post) {
                         p {
                             button(type = ButtonType.submit) { +message("releaseNote.resync") }
                             +" ${message("releaseNote.resync.hint")}"
                         }
                     }
-                    form(action = "/release-notes/${note.id}/delete", method = FormMethod.post) {
+                    form(action = keeping(kept, "${of.address(note)}/delete"), method = FormMethod.post) {
                         p {
                             label {
                                 checkBoxInput(name = "confirm") {
@@ -280,21 +311,21 @@ internal fun Application.releaseNotesPages(
                 }
             }
         }
-        get("/release-notes/{id}/export.pdf") {
-            val note = draft(call) ?: return@get call.respond(HttpStatusCode.NotFound)
+        get("$path/export.pdf") {
+            val (of, note) = draft(call) ?: return@get call.respond(HttpStatusCode.NotFound)
             // The texts of a file: as the catalogue holds them (application-theme R25).
             val texts = NotePdfTexts(
                 catalogueText("releaseNotes.name"), catalogueText("releaseNote.pdf.generated", today()), catalogueText("releaseNote.pdf.summary"), catalogueText("releaseNote.pdf.details"),
                 catalogueText("releaseNote.extra"), catalogueText("releaseNote.pdf.noContent"), catalogueText("releaseNote.pdf.noSection"), COMPONENT_FIELDS.associateWith { catalogueText("releaseNote.field.$it") },
             )
-            val printed = withImages(note)
+            val printed = withImages(of, note)
             val bytes = withContext(Dispatchers.Default) { pdf(releaseNoteHtml(printed, texts)) }
             call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"release-note-${note.id}.pdf\"")
             call.respondBytes(bytes, ContentType.Application.Pdf)
         }
-        post("/release-notes/{id}") {
+        post(path) {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val note = draft(call) ?: return@post call.respond(HttpStatusCode.NotFound)
+            val (of, note) = draft(call) ?: return@post call.respond(HttpStatusCode.NotFound)
             val form = call.receiveParameters()
             val saved = note.copy(
                 title = form["title"].orEmpty().trim().take(TITLE_LENGTH).ifEmpty { note.title },
@@ -307,23 +338,23 @@ internal fun Application.releaseNotesPages(
                     section.copy(heading = heading, body = form["body-${section.item}"].lines(), included = form["included-${section.item}"] != null)
                 },
             )
-            withContext(Dispatchers.IO) { store.saveReleaseNote(delivery.apiUrl, delivery.project, saved) }
+            save(of, saved)
             if (form["background"] != null) {
                 // The save of the script (release-notes R17): no notice, no parent, and the line in place of the page.
-                val kept = draft(call) ?: return@post call.respond(HttpStatusCode.NotFound)
-                return@post call.respondText(createHTML(prettyPrint = false).span { draftLine(kept) }, ContentType.Text.Html)
+                val (_, kept) = draft(call) ?: return@post call.respond(HttpStatusCode.NotFound)
+                return@post call.respondText(createHTML(prettyPrint = false).span { draftLine(of, kept) }, ContentType.Text.Html)
             }
             val said = mutableListOf(message("releaseNote.saved"))
             var incomplete = false
             // The parents typed are added once the form is saved (release-notes R16): nothing typed is lost to a read.
-            val typed = parentNumbers(form["parents"].orEmpty().split(Regex("[\\s,;]+")))
+            val typed = of.parents(form["parents"])
             if (typed.isNotEmpty()) {
                 val (known, asked) = typed.partition { it in saved.parents }
-                val (read, failures) = families(asked)
+                val (read, failures) = families(of, asked)
                 val (unreadable, added) = read.partition { it.unreadable() }
                 if (added.isNotEmpty()) {
                     val grown = withParents(saved, added, message("releaseNotes.comments"))
-                    withContext(Dispatchers.IO) { store.saveReleaseNote(delivery.apiUrl, delivery.project, grown) }
+                    save(of, grown)
                     said += message("releaseNote.added", added.size, grown.sections.size - saved.sections.size)
                 }
                 if (known.isNotEmpty()) said += message("releaseNote.alreadyParent", known.joinToString { "#$it" })
@@ -332,31 +363,32 @@ internal fun Application.releaseNotesPages(
                 // The form is saved; a parent that could not be read or added is what failed (application-theme R27).
                 incomplete = unreadable.isNotEmpty() || failures.isNotEmpty()
             }
-            notice.set(said.joinToString(" "), failed = incomplete)
-            call.seeOther("/release-notes/${note.id}")
+            notice.set(of.said(said.joinToString(" ")), failed = incomplete)
+            call.seeOther(keeping(call.keptTrackers(names), of.address(note)))
         }
-        post("/release-notes/{id}/refresh") {
+        post("$path/refresh") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val note = draft(call) ?: return@post call.respond(HttpStatusCode.NotFound)
-            val (families, failures) = families(note.parents)
+            val (of, note) = draft(call) ?: return@post call.respond(HttpStatusCode.NotFound)
+            val (families, failures) = families(of, note.parents)
             // A read that failed must not cost the sections of the work items it would have given.
             val sections = resyncMerge(note.sections, draftSections(families, message("releaseNotes.comments")), keepMissing = failures.isNotEmpty())
-            withContext(Dispatchers.IO) { store.saveReleaseNote(delivery.apiUrl, delivery.project, note.copy(sections = sections)) }
+            save(of, note.copy(sections = sections))
             val known = note.sections.map { it.item }.toSet()
             val added = sections.count { it.item !in known }
-            notice.set(listOfNotNull(message("releaseNote.resynced", added, note.sections.size + added - sections.size), failed(failures)?.let { "$it ${message("releaseNote.keptAll")}" }).joinToString(" "), failed = failures.isNotEmpty())
-            call.seeOther("/release-notes/${note.id}")
+            notice.set(of.said(listOfNotNull(message("releaseNote.resynced", added, note.sections.size + added - sections.size), failed(failures)?.let { "$it ${message("releaseNote.keptAll")}" }).joinToString(" ")), failed = failures.isNotEmpty())
+            call.seeOther(keeping(call.keptTrackers(names), of.address(note)))
         }
-        post("/release-notes/{id}/delete") {
+        post("$path/delete") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val note = draft(call) ?: return@post call.respond(HttpStatusCode.NotFound)
+            val (of, note) = draft(call) ?: return@post call.respond(HttpStatusCode.NotFound)
+            val kept = call.keptTrackers(names)
             if (call.receiveParameters()["confirm"] != "yes") {
-                notice.set(message("releaseNote.notConfirmed"), failed = true)
-                return@post call.seeOther("/release-notes/${note.id}")
+                notice.set(of.said(message("releaseNote.notConfirmed")), failed = true)
+                return@post call.seeOther(keeping(kept, of.address(note)))
             }
-            withContext(Dispatchers.IO) { store.deleteReleaseNote(delivery.apiUrl, delivery.project, note.id) }
-            notice.set(message("releaseNote.deleted", note.title))
-            call.seeOther("/release-notes")
+            withContext(Dispatchers.IO) { store.deleteReleaseNote(of.profile.deliveryTracker.apiUrl, of.profile.deliveryTracker.project, note.id) }
+            notice.set(of.said(message("releaseNote.deleted", note.title)))
+            call.seeOther(keeping(kept, NOTES))
         }
     }
 }
@@ -375,10 +407,10 @@ private const val DRAFT_LINE = "draft-line"
  * The line of a draft (release-notes R7): its parents, its sections, its last save and its state, in the element the
  * save of the script answers alone (R17).
  */
-private fun SPAN.draftLine(note: ReleaseNote) {
+private fun SPAN.draftLine(of: Reached, note: ReleaseNote) {
     id = DRAFT_LINE
     +"${message("releaseNote.parents")} "
-    span(MONO) { +note.parents.joinToString { "#$it" } }
+    span(MONO) { +note.parents.joinToString { "${of.ref(it)}" } }
     +" · ${message("releaseNote.sectionCount", note.sections.size)} · ${message("releaseNote.lastSaved")} "
     span(MONO) { +localTime(Instant.ofEpochMilli(note.updatedAt)) }
     +" "
@@ -394,8 +426,25 @@ private fun FlowOrPhrasingContent.draftChip(note: ReleaseNote) {
     }
 }
 
+/** The form that drafts a new release note from work items of the tracker [of] (release-notes R5); with several, no button of the page is the main one (product R62). */
+private fun FlowContent.newNote(of: Reached, kept: List<String>) = form(action = keeping(kept, of.newNotes), method = FormMethod.post) {
+    p {
+        label {
+            +"${message("releaseNotes.parents")} "
+            textInput(name = "parents") { required = true }
+        }
+    }
+    p {
+        label {
+            +"${message("releaseNotes.titleOptional")} "
+            textInput(name = "title") { maxLength = "$TITLE_LENGTH" }
+        }
+    }
+    p { button(type = ButtonType.submit, classes = MAIN_BUTTON.takeIf { of.name == null }) { +message("releaseNotes.create") } }
+}
+
 /** The form that saves a draft (release-notes R7): its title, summary, header table, sections and final section. */
-private fun FlowContent.editForm(note: ReleaseNote) = form(action = "/release-notes/${note.id}", method = FormMethod.post) {
+private fun FlowContent.editForm(of: Reached, note: ReleaseNote, kept: List<String>) = form(action = keeping(kept, of.address(note)), method = FormMethod.post) {
     // The script of R17 finds the form by this attribute, which names the line to replace.
     attributes["data-autosave"] = DRAFT_LINE
     fun area(key: String, name: String, text: String, rows: Int) = p {
@@ -438,7 +487,7 @@ private fun FlowContent.editForm(note: ReleaseNote) = form(action = "/release-no
     for (section in note.sections.sortedBy { it.order }) {
         fieldSet {
             legend {
-                span(MONO) { +"#${section.item}" }
+                span(MONO) { +"${of.ref(section.item)}" }
                 // What the PDF will do of the section, said where it is edited (release-notes R15). Both chips are
                 // written, the one that does not apply hidden: the script of R17 shows and hides them as it is typed.
                 +" "

@@ -203,9 +203,9 @@ internal val FEATURES: List<Feature> = listOf(
 
     Feature(
         "release-note", "/release-notes", action = "POST /release-notes",
-        others = setOf("GET /release-notes/{id}", "POST /release-notes/{id}", "POST /release-notes/{id}/delete", "POST /release-notes/{id}/refresh"),
+        others = listOf("/release-notes/{id}", "/release-notes/{name}/{id}").flatMap { listOf("GET $it", "POST $it", "POST $it/delete", "POST $it/refresh") }.toSet(),
     ),
-    Feature("release-note-pdf", "/release-notes", "drafts", action = "GET /release-notes/{id}/export.pdf"),
+    Feature("release-note-pdf", "/release-notes", "drafts", action = "GET /release-notes/{id}/export.pdf", others = setOf("GET /release-notes/{name}/{id}/export.pdf")),
 
     Feature("links", "/links", needs = REQUESTS),
     Feature("new-link", "/links", "new-link", REQUESTS, "POST /links"),

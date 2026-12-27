@@ -8,13 +8,14 @@ embedded. Files covered:
 `reports/src/jvmMain/kotlin/com/skohscripts/hermes/reports/ReleaseNotePdf.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReleaseNotesPage.kt`,
 `app/src/jvmMain/resources/release-note.js`. Tests: `ReleaseNotesTest.kt`, `ReleaseNotePdfTest.kt`,
-`ReleaseNotesPageTest.kt`, `ConformanceReplayTest.kt`, `tools/test_release_note_script.py`._
+`ReleaseNotesPageTest.kt`, `ProductPagesTest.kt`, `ConformanceReplayTest.kt`, `tools/test_release_note_script.py`._
 
 Status: the drafts implemented on 2026-12-19 (#141), the export as a PDF and its embedded images on 2026-12-19 (#142);
 the state of a draft, and the buttons beside the title of a draft (#204), on 2026-12-24; the parents added to a draft,
 the save as it is typed and the PDF in the look of the suite (#213), on 2026-12-24; the size of an image left out of
-the PDF (#316), and the PDF made without the network (#321), on 2026-12-27. Tickets: #20, #141, #142, #204, #213,
-#316, #321.
+the PDF (#316), the PDF made without the network (#321), and the drafts of several trackers (#257), on 2026-12-27; a
+product of several trackers is still refused at start (`product.md`, Status). Tickets: #20, #141, #142, #204, #213,
+#257, #316, #321.
 
 ## 1. Business need
 
@@ -65,7 +66,8 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   the monospace, the number of sections, the state of the draft (R15), and the day and time of the last save, in the
   monospace; "No draft yet." when there is none; each row ends with the link "PDF" (R11). Under "New release note",
   a form takes the parent work items, "their numbers separated by spaces or commas", required, an optional title of
-  500 characters at most, and the button "Create the draft" (REL-06, REL-17).
+  500 characters at most, and the button "Create the draft" (REL-06, REL-17). In a product of several trackers, the
+  page covers them, with a form for each, as `product.md` R62 says.
 - **R6.** When that form is sent (`POST /release-notes`), HERMES reads the numbers (R1), separated by spaces,
   commas or semicolons. Without number it says "A release note needs the number of one parent work item or more."
   and creates nothing. Else it reads each parent (R2); when one gave neither title, nor description, nor child, it
@@ -75,7 +77,8 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   of the draft, which says "Created with <n> sections.". When reads of the tracker failed, the sentence "<k>
   reads of the tracker failed, the first: <what>: <reason>." follows either notice, `<what>` being "the children
   of #<n>", "work item #<n>" or "the work items related to #<n>", and each failure is logged. The profile always
-  names its delivery tracker, so the form is never disabled (REL-07, REL-10).
+  names its delivery tracker, so the form is never disabled (REL-07, REL-10). In a product of several trackers, the
+  address of the form names one of them (`product.md` R63).
 - **R7.** When `GET /release-notes/<id>` is requested, HERMES answers the page "Release note · HERMES" of that draft
   of the project, or 404 when the project has none of that number: the title as heading, with beside it the buttons
   "Export as PDF" (R11) and "Back to the drafts"; the notice once; the line "Parents: #a, #b · <n> sections · last
@@ -89,7 +92,8 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   "Each one comes with its child work items; the sections already here are kept." (R16); under "Additional
   elements", the final section; and the button "Save", followed by "The PDF is the draft as last saved, with the
   included sections.". After it come the button "Resync" and a box to tick with the button "Delete" (REL-12, REL-14,
-  REL-15).
+  REL-15). In a product of several trackers, the address of the page and of its forms names the tracker, and so do its
+  numbers (`product.md` R62, R63).
 - **R8.** When that form is sent (`POST /release-notes/<id>`), HERMES replaces the title, trimmed and cut at 500
   characters, a blank one keeping the old; the summary and the final section; the header table, built from the
   groups in their order, each value trimmed, a group with seven empty fields being left out, so that emptying a
@@ -133,6 +137,24 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   and the resync read what was typed. When a save fails, the page says "Not saved: HERMES did not answer. Your text
   is still on this page; "Save" tries again.", in an alert, and the next change tries again. Under "Save", the
   script shows "What you type is saved as you go.". Without script, the page works as R7 and R8 say.
+
+#### The drafts of a product of several trackers
+
+- **R18.** When the trackers of the profile change, from one to several, back to one, or to another name, HERMES finds
+  every draft of a tracker that stays, as it was written: a draft is kept under the address and the project of its
+  tracker, never under a name (`storage.md` R21). An address kept from before the change leads to it by its number,
+  alone (`/release-notes/<id>`) or after any name (`/release-notes/<name>/<id>`): the page answers 303 to the address
+  that the draft has now (R7, `product.md` R63), and the PDF is given at once. A draft whose tracker left the profile,
+  or takes no part in the releases any more (`product.md` R48), is on no page and answers 404; it stays in the store,
+  and is back with its tracker.
+- **R19.** When a form comes from a page of a draft opened before such a change, "Save", the save of the script (R17),
+  "Resync" or "Delete", HERMES does what it asks on the draft of that number, then leads to the address that the draft
+  has now. Nothing typed in that page is lost.
+- **R20.** When HERMES reads for a draft its parents and their children (R2) or its images (R14), it asks the tracker of
+  the draft, with the token of that tracker and no other, whatever numbers the trackers have in common. In a form of the
+  tracker `lib`, "lib#12" is read as "12"; "app#12", which names another tracker, is left out as what is not a number is
+  (R1). An image on another server than that of the tracker, be it the server of another tracker, is read as one of any
+  other site, without a token (`providers.md` R29).
 
 #### The export
 
@@ -195,7 +217,7 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   (R6); nothing is retried.
 - A link to a work item of another project is not followed: its number would name another work item of this
   project (R2).
-- A draft of another project, or an unknown number, is not found (R7 to R10).
+- A draft of a project that the page does not cover, or an unknown number, is not found (R7 to R10, R18).
 - A form that carries no section, or not all of them, leaves the others as they are (R8).
 - A number to add that the draft already has as a parent, or that names nothing readable, adds nothing, and the
   notice names it (R16).
@@ -281,6 +303,15 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   (`tools/test_release_note_script.py::ReleaseNoteScriptTest.test_makes_the_page_wait`); a hidden chip that the
   stylesheet does not draw
   (`tools/test_release_note_script.py::ReleaseNoteScriptTest.test_a_hidden_chip_is_not_drawn`).
+- R18: a draft written with one tracker, found with three at its address of before, on the list and in its PDF, then
+  under another name, then with one tracker again, the same in the store each time; one whose tracker takes no part in
+  the releases, then left the profile, and is back (`ProductPagesTest.kt::findsADraftWhenTheTrackersChange`).
+- R19: the forms of a page opened with one tracker, sent when there are three, and the other way round: the save of the
+  script, "Save", "Resync" and "Delete"; a tracker whose name is the number of the draft
+  (`ProductPagesTest.kt::savesAPageOpenedBeforeTheTrackersChanged`).
+- R20: trackers with the same numbers, each refusing any token but its own: the sections of a new draft, of a parent
+  added and of a resync, an image of the tracker, one on the server of another, and the numbers typed with a name
+  (`ProductPagesTest.kt::readsForADraftInItsTracker`).
 
 ### Out of scope
 
@@ -291,6 +322,7 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 - **The rights that read and write the release notes** (REL-18): `roles-permissions.md` R10.
 - **Changing the order of the sections**: the reference does not offer it either.
 - **Removing a parent from a draft**: its sections are left out one by one, or the draft is started again.
+- **A release note over several trackers**: it comes with the releases of a product (`product.md` R29).
 - **A cover page and a table of contents in the PDF**: the owner chose the sober layout on 2026-12-24 (#213).
 - **Keeping in the browser what could not be saved**: a failed save leaves the text in the page, which says so
   (R17).
@@ -304,9 +336,11 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
   `componentTable` (R8), `resyncMerge` (R9), `draftState` (R15) and `withParents` (R16), with the types
   `ReleaseNote`, `NoteSection` and `DraftState`, serialisable for the store where the store keeps them, and
   `COMPONENT_FIELDS`.
-- `app`, `ReleaseNotesPage.kt`: `releaseNotesPages` installs the six routes. `families` reads the parents through
-  the connector and gathers the failures; the drafts are read and kept through `LocalStore` (`storage.md` R21).
-  `ToDoView.kt`: `pagesNav` gains "Release notes". `Main.kt` installs the pages.
+- `app`, `ReleaseNotesPage.kt`: `releaseNotesPages` installs the list, a creation for each tracker, and the five routes
+  of a draft at two addresses, by its number alone and after a name (R18). `draft` finds it by its number among the
+  trackers covered, with the `Reached` (`ProductReader.kt`) that everything about it goes through. `families` reads the
+  parents through the connector and gathers the failures; the drafts are read and kept through `LocalStore`
+  (`storage.md` R21). `ToDoView.kt`: `pagesNav` gains "Release notes". `Main.kt` installs the pages.
 - `app`, `ReleaseNotesPage.kt`: the route of R8 saves, then adds the parents of R16 through `families` and
   `withParents`; sent with `background`, it answers `draftLine`, the line the page also writes, as a fragment of
   HTML (R17). `release-note.js`, read from the resources and written in the page of a draft, saves as it is typed:
@@ -330,14 +364,18 @@ Python HERMES, inventoried in `docs/inventory/release-notes.md`.
 ### Data model and migrations
 
 The table `release_note` of `storage.md` (version 6 of the schema): a draft is one JSON document, with the times of
-its creation and of its last save beside it.
+its creation and of its last save beside it. Several trackers need no migration: a draft is kept under the address and
+the project of its tracker since the first version of the table, and its number is given once in the file.
 
 ### Interfaces
+
+With several trackers, `<id>` is `<name>/<id>`, and each route takes `tracker=<name>`, repeated for several, the
+trackers shown (`product.md` R43). Both forms lead to the draft, whatever the trackers are (R18).
 
 | Route | Parameters | Answer |
 |---|---|---|
 | `GET /release-notes` | none | the list and the form (R5) |
-| `POST /release-notes` | `parents`, `title` | 303 to the draft, or to the list when nothing was created (R6) |
+| `POST /release-notes`, or `/release-notes/<name>/new` with several trackers | `parents`, `title` | 303 to the draft, or to the list when nothing was created (R6) |
 | `GET /release-notes/<id>` | none | the page of the draft, or 404 (R7) |
 | `POST /release-notes/<id>` | `title`, `intro`, `extra`; one of each of the seven fields per component; `heading-<n>`, `body-<n>`, `included-<n>` per section of work item `<n>`; `parents`, the numbers to add (R16); `background`, any value, for a save of the script (R17) | 303 to the draft (R8, R16); with `background`, 200 and the line of the draft as HTML (R17) |
 | `POST /release-notes/<id>/refresh` | none | 303 to the draft (R9) |
@@ -357,6 +395,7 @@ its creation and of its last save beside it.
 | R15 | `ReleaseNotes.kt` (`draftState`), `ReleaseNotesPage.kt` | `ReleaseNotesTest.kt` |
 | R16 | `ReleaseNotes.kt` (`withParents`), `ReleaseNotesPage.kt` | `ReleaseNotesTest.kt`, `ReleaseNotesPageTest.kt` |
 | R17 | `ReleaseNotesPage.kt` (`draftLine`), `release-note.js`, `assets/app.css` | `ReleaseNotesPageTest.kt`, `tools/test_release_note_script.py` |
+| R18 to R20 | `ReleaseNotesPage.kt` | `ProductPagesTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -431,6 +470,15 @@ its creation and of its last save beside it.
   printed.
 - **The foot of a page names the note** (2026-12-24, #213): a page printed alone says where it comes from. A long
   title is cut at 60 characters, so that it never meets the page count.
+- **The number of a draft leads to it, whatever name comes before** (2026-12-27, #257, R18, R19): it is given once in
+  the file, so that HERMES has no tracker to choose, as it would for the number of a work item (`product.md` R4).
+  Rejected: 404 without the right name, which loses the address of every draft, and the text of a page left open, the
+  day a second tracker is listed; and the name kept with the draft, which would be wrong once it changes. Pitfall: the
+  answer is 303, which a browser does not keep. With 301, it would go round in circles once the product is back to one
+  tracker.
+- **The text of a draft does not name its tracker** (2026-12-27, #257, `product.md` R62): a release note is read outside
+  HERMES, by people who do not know the names of the profile. Rejected: "lib#12" in the headings and in the title given
+  by default, where the PDF would then depend on the other trackers.
 - **Pitfall: the numbers to add are never sent in the background**: a number half typed would be read as a parent.
 - **Pitfall: a save in the background and a form that reads the draft would cross**, the older text winning: the
   script makes the other forms, the links and its own next save wait for the save in flight.
