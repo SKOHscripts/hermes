@@ -64,12 +64,14 @@ Answered on 2026-12-09:
   and OpenSSL statically, so the fallback is the default; the binary still needs glibc, zlib and `libcrypt.so.1`
   ([`build.md`](../spec/build.md) § Decisions). Verdict in the image pending: acceptance step A1 of
   [`skeleton.md`](../spec/skeleton.md). Since [decision 0016](0016-pipeline-script-may-stay.md), the cutover does not
-  wait for it: the first pipeline that runs the binary gives the verdict.
-- [ ] The Gradle build on a work machine: Maven Central reached directly, or through a mirror or proxy set in the
-  user's Gradle settings, never in the repository.
-- [ ] OpenHTMLtoPDF renders the current release-note PDF with embedded `data:` images. A synthetic page with a `data:`
-  PNG renders on 2026-12-18 (#27, `PdfEarlyCheckTest.kt`); the comparison with the reference's PDF is pending:
-  acceptance step A2.
+  wait for it: the first pipeline that runs the binary gives the verdict. Not run yet on 2026-12-27: held by
+  #330.
+- [x] ~~The Gradle build on a work machine: Maven Central reached directly, or through a mirror or proxy set in the
+  user's Gradle settings, never in the repository.~~ Replaced: the owner withdrew this check on 2026-12-27, as HERMES
+  is installed from the archive of its release ([`skeleton.md`](../spec/skeleton.md), acceptance step A3).
+- [x] OpenHTMLtoPDF renders the current release-note PDF with embedded `data:` images. A synthetic page with a `data:`
+  PNG renders on 2026-12-18 (#27, `PdfEarlyCheckTest.kt`). The owner has compared a real release note with the
+  reference's PDF (acceptance step A2, verdict in #28).
 - [x] Same Kotlin version and same base libraries as Kairos. Checked on 2026-12-18 (#27, acceptance step A5) against
   Kairos `main` at `fbc9a48`: Kotlin 2.4.20, kotlinx-coroutines 1.11.0, kotlinx-serialization 1.11.0, Gradle 9.8.0
   and Java 21 are equal.

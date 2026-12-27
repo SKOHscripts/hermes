@@ -281,7 +281,8 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
 
 #### Acceptance step (the owner's)
 
-- **A1. Shadow run of the dependency run.** On the owner's side, against the reference tracker and one project of
+- **A1. Shadow run of the dependency run.** Replaced on 2026-12-26 by a comparison of both versions on a copy of the
+  data (#28). The step read: on the owner's side, against the reference tracker and one project of
   the reference profile, from one live state that nobody changes meanwhile: the reference's script runs in write
   mode with `--force`, its transport replaced by a recorder that answers the reads from the tracker and records each
   write instead of sending it (`conformance.md` R12, R13: `python -m oracle.shadow ci-robot`); then `wall-e
@@ -385,6 +386,10 @@ which `coverageLines` words. `themes` is `null` when the rule of the precise the
 `dryRunMode(flag: Boolean, variable: String?)` answers `DryRunMode(simulate, origin)`, the origin `FLAG`, `VARIABLE` or
 `VARIABLE_ABSENT`, or `null` for a value it does not recognise; the fixture's `dryRunFlag` and `variable` are its
 parameters.
+
+The image of the job is a Linux for x86-64 with glibc 2.17 or later, not a musl one such as Alpine, with zlib and
+`libcrypt.so.1` (Debian and Ubuntu have it; Fedora and Arch Linux bring it in the package `libxcrypt-compat`), as
+`readelf` and `ldd` show on `wall-e-1.0.0-linux-x64` ([`build.md`](build.md) § Decisions and pitfalls).
 
 The job, to copy into the project's `.gitlab-ci.yml` (the release, the image and the variable `WALL_E_RUN` of the
 schedule are the project's choice):

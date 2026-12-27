@@ -7,8 +7,9 @@ that every page passes, the roles page and the roles file. Files covered:
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/RolesPages.kt`. Tests: `RolesTest.kt`, `RolesPagesTest.kt`,
 `LaunchTest.kt`, `ConformanceReplayTest.kt`._
 
-Status: implemented on 2026-12-19 (#153). The application still listens on the local machine only
-(`skeleton.md` R21): the roles are what a share link and a colleague's access will rest on. The open application
+Status: implemented on 2026-12-19 (#153). The application listens on the local machine only
+(`skeleton.md` R21) unless the network mode is asked (`exports-and-sharing.md` R13): the roles are what a share link
+and a colleague's access rest on. The open application
 said by a chip of the header (the sentence of R4 as rewritten) implemented on 2026-12-25 (#245).
 Tickets: #23, #153, #245.
 
