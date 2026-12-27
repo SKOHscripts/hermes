@@ -49,6 +49,10 @@ These are the features of this domain in the reference implementation (Python, `
 
 - **Reference defects are fixed, not reproduced** (owner, 2026-12-18). QUE-31 is settled by the owner on 2026-12-27:
   the days in the state are not shown ([work queues spec](../spec/work-queues.md), § Decisions).
+- **QUE-01, QUE-04, QUE-13 and QUE-16 are changed** (owner, 2026-12-26, #198), so that the page reads from top to bottom
+  ([the plan](../spec/plan-order.md)). "Almost finished" comes before the queues of QUE-01, and "after unblocking" after
+  them. An item blocked only by work items is no longer in "next to start": it is after unblocking when each of them
+  stands on a line above, and in the waiting list otherwise. The copy of QUE-16 also takes what its lines unblock.
 
 ## Done when
 

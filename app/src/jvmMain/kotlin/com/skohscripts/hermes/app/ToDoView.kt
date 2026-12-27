@@ -1,6 +1,5 @@
 package com.skohscripts.hermes.app
 
-import com.skohscripts.hermes.core.dependencies.BlockerSource
 import com.skohscripts.hermes.core.forecast.Throughput
 import com.skohscripts.hermes.core.queues.Importance
 import com.skohscripts.hermes.core.queues.InitiativeLine
@@ -9,6 +8,7 @@ import com.skohscripts.hermes.core.queues.InitiativeQueue
 import com.skohscripts.hermes.core.queues.Queue
 import com.skohscripts.hermes.core.queues.ReleaseLoad
 import com.skohscripts.hermes.core.queues.ReleasePlan
+import com.skohscripts.hermes.core.queues.WaitingKind
 import com.skohscripts.hermes.core.roles.Permission
 import io.ktor.http.HttpMethod
 import kotlinx.html.ButtonType
@@ -20,6 +20,7 @@ import kotlinx.html.InputType
 import kotlinx.html.LI
 import kotlinx.html.P
 import kotlinx.html.TABLE
+import kotlinx.html.Tag
 import kotlinx.html.ThScope
 import kotlinx.html.a
 import kotlinx.html.body
@@ -514,8 +515,14 @@ private fun FlowContent.field(type: InputType, name: String, value: String, min:
         more()
     }
 
-private fun FlowContent.fullOnly() {
+private fun Tag.fullOnly() {
     attributes["data-full-only"] = ""
+}
+
+/** Marks what the short copy says alone: the page hides it, and the script shows it to the copy (work-queues R33). */
+private fun P.briefOnly() {
+    attributes["data-brief-only"] = ""
+    hidden = true
 }
 
 /** The list that the two buttons copy (work-queues R26 to R29, R32, R33). */
@@ -532,8 +539,7 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
         +message("list.title", model.today)
     }
     p {
-        attributes["data-brief-only"] = ""
-        hidden = true
+        briefOnly()
         style = TITLE
         +message("list.briefTitle", model.today)
     }
@@ -576,19 +582,32 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
             +message(key, *arguments)
         }
         rule("how.queues", full = true)
+        if (!model.profile.dependencies?.nearFinalStates.isNullOrEmpty()) rule("how.almostFinished", full = true)
         if (named) rule("how.sharing")
         val dueSoon = model.profile.workQueues?.dueSoonDays ?: 0
         if (dueSoon > 0) rule("how.order", false, dueSoon) else rule("how.orderNoDueDate")
         rule(if (named) "how.blockersInitiative" else "how.blockers")
-        rule("how.deferred")
+        rule("how.afterUnblocking")
         if (model.profile.workQueues?.solvableState != null) rule("how.solvable")
         rule("how.optional")
         rule("how.waiting", full = true)
     }
 
+    // The lines of the short copy (plan-order R10): those of its queues, then those that wait for nothing out of it. A
+    // line comes after its blockers, so one pass finds them.
+    val brief = mutableSetOf<Long>()
+    fun inBrief(queue: Queue, line: InitiativeLine) = if (queue == Queue.AFTER_UNBLOCKING) brief.containsAll(line.blockedBy) else queue in BRIEF
+    for (queue in plan.queues) for (line in queue.lines) if (inBrief(queue.queue, line)) brief += line.line.item
+    var others = 0
     for (queue in plan.queues) {
+        val out = queue.lines.map { it.line.item }.filterNot { it in brief }.toSet()
+        // The lines that the limit cuts count in each copy as the lines shown do.
+        val cut = queue.cut.size
+        val briefCut = queue.cut.count { inBrief(queue.queue, it) }
+        val whole = out.size == queue.lines.size && briefCut == 0
+        if (queue.queue == Queue.AFTER_UNBLOCKING) others = out.size + cut - briefCut
         div {
-            if (queue.queue !in BRIEF) fullOnly()
+            if (whole) fullOnly()
             // The figure of the queue leads here (work-queues R40).
             id = queueAnchor(queue.queue)
             table {
@@ -603,17 +622,34 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
                         }
                     }
                 }
-                queueRows(model, queue, named, ::initiative)
+                queueRows(model, queue, named, if (whole) emptySet() else out, ::initiative)
             }
-            if (queue.hidden > 0) {
+            if (cut > 0) {
                 p {
+                    if (!whole && briefCut < cut) fullOnly()
                     style = MUTED
-                    +message("queue.more", queue.hidden)
+                    +message("queue.more", cut)
+                }
+            }
+            if (briefCut in 1..<cut) {
+                p {
+                    briefOnly()
+                    style = MUTED
+                    +message("queue.more", briefCut)
                 }
             }
         }
     }
+    if (others > 0) {
+        p {
+            briefOnly()
+            style = MUTED
+            +message("list.briefOthers", others)
+        }
+    }
 
+    // A blocker on one of these lines is not in the list shown (plan-order R4).
+    val hiddenLines = plan.queues.flatMap { it.cut }.map { it.line.item }.toSet()
     if (plan.waiting.isNotEmpty()) {
         div {
             fullOnly()
@@ -644,8 +680,16 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
                                 }
                             }
                             td {
-                                style = NARROW
-                                if (group.group.kind == BlockerSource.REQUEST) request(model, group.group.blocker) else item(model, group.group.blocker, WARNING)
+                                val (kind, blocker, items) = group.group
+                                val notShown = kind == WaitingKind.WORK_ITEM && blocker in hiddenLines
+                                // A reference stays on one line, a sentence wraps.
+                                style = if (kind == WaitingKind.CIRCLE || notShown) TD else NARROW
+                                when (kind) {
+                                    WaitingKind.WORK_ITEM -> item(model, blocker, WARNING)
+                                    WaitingKind.REQUEST -> request(model, blocker)
+                                    WaitingKind.CIRCLE -> circle(model, items)
+                                }
+                                if (notShown) +" ${message("waiting.notShown")}"
                             }
                             td {
                                 style = TD
@@ -689,10 +733,24 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
     }
 }
 
-/** The header and the lines of a queue, one column per datum (work-queues R27). */
-private fun TABLE.queueRows(model: ToDoModel, queue: InitiativeQueue, named: Boolean, initiative: (Int?) -> String) {
+/** The links of a circle, "#a waits for #b, #b waits for #a" (plan-order R7). */
+private fun FlowContent.circle(model: ToDoModel, items: List<Long>) {
+    +"${message("waiting.circle")}${colon()}"
+    val links = items.flatMap { held -> model.releases?.openBlockers?.get(held).orEmpty().filter { it in items }.map { held to it } }
+    links.forEachIndexed { index, (held, blocker) ->
+        if (index > 0) +", "
+        item(model, held, WARNING)
+        +" ${message("waiting.waitsFor")} "
+        item(model, blocker, WARNING)
+    }
+}
+
+/** The header and the lines of a queue, one column per datum (work-queues R27); the short copy leaves the lines [out]. */
+private fun TABLE.queueRows(model: ToDoModel, queue: InitiativeQueue, named: Boolean, out: Set<Long>, initiative: (Int?) -> String) {
     thead {
         tr {
+            // No line left for the short copy: its columns would stand over nothing.
+            if (out.size == queue.lines.size) fullOnly()
             for (column in listOfNotNull("initiative".takeIf { named }, "item", "title", "solvable".takeIf { queue.solvableColumn }, "due", "dependencies")) {
                 th(ThScope.col) {
                     style = TH
@@ -706,6 +764,7 @@ private fun TABLE.queueRows(model: ToDoModel, queue: InitiativeQueue, named: Boo
             val number = line.line.item
             val cached = model.items[number]
             tr {
+                if (number in out) fullOnly()
                 if (named) {
                     td {
                         style = NARROW
@@ -775,7 +834,15 @@ private fun FlowContent.dependencies(model: ToDoModel, line: InitiativeLine) {
             item(model, source)
         }
     }
-    blockedBy(model, line.line.item)?.let { parts += it }
+    if (line.blockedBy.isNotEmpty()) {
+        // After unblocking, each blocker is a line above: its order, not a fault (plan-order R8).
+        parts += {
+            +"${message("line.after")} "
+            references(line.blockedBy) { item(model, it) }
+        }
+    } else {
+        blockedBy(model, line.line.item)?.let { parts += it }
+    }
     parts.forEachIndexed { index, part ->
         if (index > 0) +" · "
         part()

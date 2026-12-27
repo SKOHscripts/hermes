@@ -1,23 +1,30 @@
 # The plan read from top to bottom
 
 _Role: the order of the "To do" page as a list to follow from its first line to its last: what is almost finished, what
-can be taken, then what becomes possible once the lines above are done. Files covered: none yet; § Design names the
-planned ones. Tests: none yet; § Success criteria names them._
+can be taken, then what becomes possible once the lines above are done. Files covered, which
+[`work-queues.md`](work-queues.md) describes for the rest:
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/queues/WorkQueues.kt` and
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/queues/Initiatives.kt`, then
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ToDoView.kt` with its texts,
+`app/src/jvmMain/resources/messages.properties` and `app/src/jvmMain/resources/messages_fr.properties`. Tests:
+`PlanOrderTest.kt`, `WorkQueuesBudgetTest.kt`, `ToDoPageTest.kt`, and the replay of
+`conformance/fixtures/work-queues/` in `ConformanceReplayTest.kt`._
 
-Status: specified and approved by the owner on 2026-12-26, not implemented. Their verdict on the "To do" page, which the
-code waited for, was given on 2026-12-27 (#317): it comes after version 1.0.0. Ticket: #198.
+Status: implemented on 2026-12-27, for the version after 1.0.0; specified and approved by the owner on 2026-12-26. The
+code waited for their verdict on the "To do" page, given on 2026-12-27 (#317). Ticket: #198.
 
 ## 1. Business need
 
 ### Problem and goal
 
-The "To do" page sorts the open work by step (`work-queues.md` R3). Two things break the reading from top to bottom:
+The "To do" page sorts the open work by step (`work-queues.md` R3). In the reference and until version 1.0.0, two things
+broke the reading from top to bottom:
 
-- What only needs a last push has no place of its own: a near-final state goes to the queue that the profile maps it to,
+- What only needs a last push had no place of its own: a near-final state went to the queue that the profile maps it to,
   or to "other states" when it maps it to none.
-- An item that waits for other work items stands in "next to start", marked deferred (`work-queues.md` R17). Its blocker
-  may be in a queue lower on the page, or behind "+ 12 more". The page then shows as startable an item that is not, and
-  the short copy sent to the team does the same.
+- An item that waits for other work items stood in "next to start", marked deferred. Its blocker could be in a queue
+  lower on the page, or behind "+ 12 more". The page then showed as startable an item that was not, and the short copy
+  sent to the team did the same.
 
 The goal: whoever takes the lines one after the other never meets one that is still blocked by a line below, or by one
 that the page does not show.
@@ -67,6 +74,15 @@ Those of `work-queues.md`: whoever may read the "To do" page. No new right.
   under the request, and "Circle: #50 waits for #51, #51 waits for #50".
 - **Optional items** come after the others in "After unblocking" too (`work-queues.md` R15), except one that unblocks a
   more important item, which is not optional there.
+- **The groups of an item that stays waiting** are those of `work-queues.md` R9, one for each blocker that is not lifted,
+  a work item on a line above included.
+- **A circle** goes through items of the blocked state only. Its members are in no group of one another, and stay in the
+  group of whatever else they wait for. Two circles that share an item are one, with each "waits for" written.
+- **What the limit cuts from "After unblocking"** stays in that queue, under "+ <h> more, in the same order.": the limit
+  sends to the waiting list only what waits for a line cut from a queue above (R4). In the short copy, that count holds
+  the lines cut whose blockers are all in the copy, and the sentence of R10 counts all the others. The sentence stands
+  alone, without the queue, when all its lines wait for something else; the queue has its name and that count, without
+  the titles of the columns, when only lines cut go in the copy.
 - **No state is written in the code**: the near-final states and the blocked label come from the profile.
 
 ### Errors and edge cases
@@ -74,6 +90,8 @@ Those of `work-queues.md`: whoever may read the "To do" page. No new right.
 - No near-final state in the profile, or none borne: "Almost finished" is not given, as any empty queue.
 - Every blocker of a chain is hidden by the limit: the whole chain is in the waiting list, each item under its own
   blocker.
+- An item waits for one of the blocked state that names no blocker: it is in the waiting list, under that one, which
+  stands on no line and is listed under "blocked state without blocker" (`work-queues.md` R10).
 - An item outside the blocked state that names an open blocker stays in its queue, and stays listed under "cites an open
   blocker without the blocked state" (`work-queues.md` R10): the label is what is wrong. The reading from top to bottom
   is promised for the items whose label is right.
@@ -90,15 +108,21 @@ Those of `work-queues.md`: whoever may read the "To do" page. No new right.
   states of the profile changed, the queue follows; an item without the assignee that its queue expected; an item in
   acceptance stays in its acceptance queue (`PlanOrderTest.kt::putsWhatIsAlmostFinishedFirst`).
 - R3, R5: a simple blocker, a chain, several blockers, a shared blocker listed once, an optional item that unblocks a
-  must-have one (`PlanOrderTest.kt::listsWhatBecomesPossible`); on 1,000 plans drawn at random, with every limit from 0
-  to 10, no line of "After unblocking" stands above one of its blockers, or without it
+  must-have one (`PlanOrderTest.kt::listsWhatBecomesPossible`).
+- R4, R5: a blocker hidden by the limit, then shown, a chain behind it, the queue cut by its end
+  (`PlanOrderTest.kt::sendsToWaitingWhatALimitHides`).
+- R3, R4, R5, R6: on 1,000 plans drawn at random, with every limit from 0 to 10, no line of "After unblocking" stands
+  above one of its blockers, or without it, and an item stays waiting only when something keeps it there
   (`PlanOrderTest.kt::readsFromTopToBottom`).
-- R4: a blocker hidden by the limit, then shown (`PlanOrderTest.kt::sendsToWaitingWhatALimitHides`).
-- R6, R7: a request, an item not read, a circle of two and of three, an item behind a circle
-  (`PlanOrderTest.kt::namesACircle`).
+- R6, R7: a request, an item not read, a circle of two and of three, an item behind a circle, two circles that share an
+  item, a loop through an item outside the blocked state, which is no circle (`PlanOrderTest.kt::namesACircle`).
+- R4, R7: the two cells of the waiting list on the page: `work-queues.md` R28.
 - R8, R11: the column and the explanation (`ToDoPageTest.kt::saysWhatALineComesAfter`).
 - R9, R10: the two copies against the page, and the count of what the short one leaves out
   (`ToDoPageTest.kt::copiesInTheOrderOfThePage`).
+- Performance: `WorkQueuesBudgetTest.kt::plansTwoThousandItemsInTime`.
+- The fixtures of the reference, whose answer R1 and R3 change in three cases: `work-queues.md` § Decisions, "What the
+  parity replays compare".
 
 ### Out of scope / deferred
 
@@ -110,13 +134,15 @@ Those of `work-queues.md`: whoever may read the "To do" page. No new right.
 
 ### Design
 
-- `core/queues/WorkQueues.kt`: `Queue` gains `ALMOST_FINISHED`, first, and `AFTER_UNBLOCKING`, last; `planStep` reads
-  the near-final states (R1).
-- `core/queues/Initiatives.kt`: the plan shared between initiatives gives the queues above first, cut by the limit, then
-  places the items of R3 against the lines shown, then the rest in the waiting list (R4, R6, R7). `PlannedQueue` keeps
-  its form; a waiting group gains the kind "circle".
-- `app/ToDoView.kt` and `app/ToDoPage.kt`: the names of the two queues, the column, the copies and the explanation, in
-  the two catalogues.
+- `WorkQueues.kt`: `Queue` has `ALMOST_FINISHED`, first, and `AFTER_UNBLOCKING`, last; `planStep` reads the near-final
+  states (R1). `Ordering.waitingGroups` groups the items it is given, the circles among them as one group each (R7):
+  `WaitingKind` names what a group waits for.
+- `Initiatives.kt`: `initiativePlan` gives the queues above first, cut by the limit, then places the items of R3 against
+  the lines shown, then groups the rest (R4, R6, R7). An `InitiativeQueue` keeps the lines that the limit cuts, which
+  tell the page what the limit hides (R4) and what the short copy leaves out (R10). `workQueues`, which the page does
+  not call, has "Almost finished" and the circles, and leaves in the waiting list every item of the blocked state.
+- `ToDoView.kt`: the column, the copies and the explanation; the names and the sentences are in the two catalogues. The
+  parts of each copy carry the marks of `work-queues.md` R33, so the script of the copies is unchanged.
 
 ### Data model and migrations
 
@@ -131,14 +157,15 @@ the page "Settings" says.
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R7 | `WorkQueues.kt`, `Initiatives.kt` | `PlanOrderTest.kt` |
-| R8 to R11 | `ToDoView.kt`, `ToDoPage.kt`, the catalogues | `ToDoPageTest.kt` |
+| R1 to R7 | `WorkQueues.kt`, `Initiatives.kt` | `PlanOrderTest.kt`, `ConformanceReplayTest.kt` |
+| R4, R7 to R11 | `ToDoView.kt`, the catalogues | `ToDoPageTest.kt` |
+| Performance | `WorkQueues.kt`, `Initiatives.kt` | `WorkQueuesBudgetTest.kt` |
 
 ### Decisions and pitfalls
 
 - **The limit decides what "after unblocking" may promise** (2026-12-26, from #198). Set aside: showing the hidden
   blocker anyway, which makes the limit longer than what the person asked for; and keeping the item with "after #a"
-  while #a is not on the page, which is today's fault.
+  while #a is not on the page, which was the fault to repair.
 - **Placed against the lines shown, not against the whole queues**: the order of the computation matters. The queues
   above are cut first, then the items of R3 are placed.
 - **A near-final blocker blocks nothing**: an item whose only blocker is in "Almost finished" is not in "After
@@ -150,6 +177,22 @@ the page "Settings" says.
   profile it is "control and monitoring", fed by `state::review` alone, and "Almost finished" holds its items at the top
   of the page. Rejected: leaving to their queue the states that the profile maps to one, and to "Almost finished" only
   those mapped to none.
+- **An item that stays waiting is in the group of all it waits for** (2026-12-27, R6), a work item that stands above it
+  included, as `work-queues.md` R9 says and as the reference did (the fixture `deferred-after-blockers`). Rejected: the
+  group of what keeps it waiting only: the row of a blocker would no longer name all that it holds.
+- **A line that the limit cuts from "After unblocking" is not waiting** (2026-12-27, R4, R5): all that it waits for is on
+  a line of the list, shown or cut just before it. The queue counts it under its last line, as every queue does.
+- **The short copy counts apart what the limit cuts** (2026-12-27, R10): when ten lines of the copy wait for one item of
+  the copy and two more do too, "2 more wait for work that is not in this list" would be false. Rejected: one count for
+  all that the short copy leaves out.
+- **Pitfall: the order of `work-queues.md` R7 may put an item before its blocker** (2026-12-27, R3), when both are in a
+  loop that goes through an item outside the blocked state: the depth of such a loop depends on where it is entered. One
+  pass in that order left such an item waiting for nothing, which the plans drawn at random showed. The items are placed
+  until no other one has all its blockers above.
+- **"After" is not written in red** (2026-12-27, R8): the red of "blocked by" says what is wrong (`work-queues.md` R33),
+  and a line in its place is not. "After" stands for "blocked by" in that queue, never next to it.
+- **A profile without near-final state is not told about "Almost finished"** (2026-12-27, R11): the sentence would speak
+  of a queue that the page never shows.
 
 ### Open questions
 
@@ -157,7 +200,14 @@ None. The owner answered the two that were open on 2026-12-26: they are in "Deci
 
 ### Impacts on existing specs
 
-- [`work-queues.md`](work-queues.md): R2 and R3 (the two queues), R10 (the assignee still expected in "Almost
-  finished"), R11, R16 to R18 (the deferred items leave "next to start"), R26, R27, R28, R32, R33, R40.
-- [`product.md`](product.md): R14 (the list of the queues) and R45.
-- [`cutover-import.md`](cutover-import.md): none; the comparison with the Python version (#28) is made on today's page.
+Reported on 2026-12-27, with the code:
+
+- [`work-queues.md`](work-queues.md): R2 and R3 (the two queues), R9 (the circles), R10 (the assignee still expected in
+  "Almost finished"), R11, R16 to R18 (the items that wait for work items only leave "next to start"), R27, R28, R32,
+  R33, § Interfaces and § Decisions, "What the parity replays compare". R26 and R40 say "each queue given", so they
+  count the two queues without a change.
+- [`product.md`](product.md): R14 (the list of the queues) and R45. [`insights.md`](insights.md): what "in progress" is.
+- [`conformance.md`](conformance.md): the replay of an answer that a later spec changed.
+- [`skeleton.md`](skeleton.md): R19, what the demo shows.
+- [`cutover-import.md`](cutover-import.md): none; the comparison with the Python version (#28) was made on the page of
+  version 1.0.0.

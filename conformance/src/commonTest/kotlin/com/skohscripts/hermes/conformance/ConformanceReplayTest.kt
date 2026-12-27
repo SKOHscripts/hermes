@@ -443,7 +443,7 @@ class ConformanceReplayTest {
             }
         },
         ("work-queues" to "workQueues") to { fixture ->
-            dated(fixture) { input, today ->
+            dated(fixture, ::withQueueMoved) { input, today ->
                 val plan = workQueues(planItems(input), queueRules(input), today, input["queueLimit"]!!.jsonPrimitive.int, input["dueSoonDays"]!!.jsonPrimitive.int)
                 buildJsonObject {
                     put("anomalies", JsonArray(plan.anomalies.map { buildJsonObject { put("items", numbers(it.items)); put("kind", camel(it.kind)) } }))
@@ -501,7 +501,7 @@ class ConformanceReplayTest {
             }
         },
         ("work-queues" to "initiativePlan") to { fixture ->
-            dated(fixture) { input, today ->
+            dated(fixture, ::withQueueMoved) { input, today ->
                 val initiatives = input["initiatives"]!!.jsonArray.map { it.jsonObject }.map { Initiative(it.text("name")!!, it.strings("themes")!!, it["weight"]!!.jsonPrimitive.int) }
                 val plan = initiativePlan(
                     planItems(input), queueRules(input), initiatives, today, themeSeparator = ":", otherWeight = input["otherWeight"]!!.jsonPrimitive.int,
@@ -509,7 +509,8 @@ class ConformanceReplayTest {
                 )
                 fun name(index: Int?) = index?.let { plan.initiatives[it].name }
                 buildJsonObject {
-                    put("deferredCount", plan.deferredCount)
+                    // What the reference plans in "next to start", marked deferred, is the queue after unblocking (work-queues R17).
+                    put("deferredCount", plan.queues.firstOrNull { it.queue == Queue.AFTER_UNBLOCKING }?.count ?: 0)
                     put("initiatives", input["initiatives"]!!)
                     put("optionalCount", plan.optionalCount)
                     put("otherWeight", plan.otherWeight)
@@ -518,11 +519,11 @@ class ConformanceReplayTest {
                             buildJsonObject {
                                 put("byInitiative", JsonArray(queue.byInitiative.map { buildJsonObject { put("count", it.count); put("initiative", name(it.initiative)) } }))
                                 put("count", queue.count)
-                                put("hidden", queue.hidden)
+                                put("hidden", queue.cut.size)
                                 putJsonArray("items") {
                                     for (line in queue.lines) add(
                                         buildJsonObject {
-                                            put("deferred", line.deferred)
+                                            put("deferred", queue.queue == Queue.AFTER_UNBLOCKING)
                                             put("initiative", name(line.initiative))
                                             put("item", line.line.item)
                                             put("optional", line.optional)
@@ -1478,12 +1479,29 @@ class ConformanceReplayTest {
         }
     }
 
-    /** A replay whose function reads the date of each case, its `today`. */
-    private fun dated(fixture: JsonObject, compute: (JsonObject, String) -> JsonElement) {
+    /** A replay whose function reads the date of each case, its `today`; [expected] gives the answer of a case. */
+    private fun dated(fixture: JsonObject, expected: (JsonObject) -> JsonElement = { it["expected"]!! }, compute: (JsonObject, String) -> JsonElement) {
         for (case in fixture["cases"]!!.jsonArray.map { it.jsonObject }) {
             val name = "${fixture["function"]!!.jsonPrimitive.content}/${case["id"]!!.jsonPrimitive.content}"
-            assertEquals(case["expected"], compute(case["input"]!!.jsonObject, case["today"]!!.jsonPrimitive.content), name)
+            assertEquals(expected(case), compute(case["input"]!!.jsonObject, case["today"]!!.jsonPrimitive.content), name)
         }
+    }
+
+    /** The work-queues cases whose answer `plan-order.md` changed: the queue of the reference, and the one that has all its lines now (work-queues § Decisions). */
+    private val MOVED_QUEUES = mapOf(
+        "lifted-blockers-and-cycles" to (Queue.INTEGRATED to Queue.ALMOST_FINISHED),
+        "state-queues" to (Queue.INTEGRATED to Queue.ALMOST_FINISHED),
+        "deferred-after-blockers" to (Queue.NEXT_TO_START to Queue.AFTER_UNBLOCKING),
+    )
+
+    /** The answer of the reference, its queue renamed and put in its place for a case of [MOVED_QUEUES]; any other difference still fails. */
+    private fun withQueueMoved(case: JsonObject): JsonElement {
+        val expected = case["expected"]!!
+        val (from, to) = MOVED_QUEUES[case.text("id")] ?: return expected
+        val queues = expected.jsonObject["queues"]!!.jsonArray.map { it.jsonObject }
+            .map { if (it.text("queue") == camel(from)) JsonObject(it + ("queue" to JsonPrimitive(camel(to)))) else it }
+            .sortedBy { queue -> Queue.entries.indexOfFirst { camel(it) == queue.text("queue") } }
+        return JsonObject(expected.jsonObject + ("queues" to JsonArray(queues)))
     }
 
     /**

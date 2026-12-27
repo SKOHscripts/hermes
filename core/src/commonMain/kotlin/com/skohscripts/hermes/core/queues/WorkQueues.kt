@@ -1,12 +1,12 @@
 package com.skohscripts.hermes.core.queues
 
-import com.skohscripts.hermes.core.dependencies.BlockerSource
-
 /**
- * The queues of the plan, from the step closest to delivery to the one furthest from it (work-queues R3). A queue that
- * is [notStarted] is cut by the queue limit (R11); one where an [assigneeExpected] reports its items without one (R10).
+ * The queues of the plan, from the step closest to delivery to the one furthest from it (work-queues R3), then
+ * [AFTER_UNBLOCKING], which is no step. A queue that is [notStarted] is cut by the queue limit (R11); one where an
+ * [assigneeExpected] reports its items without one (R10), as the queue that an item of [ALMOST_FINISHED] leaves does.
  */
 enum class Queue(val notStarted: Boolean, val assigneeExpected: Boolean) {
+    ALMOST_FINISHED(false, false),
     ACCEPTANCE_VALIDATED(false, false),
     ACCEPTANCE_IN_PROGRESS(false, true),
     ACCEPTANCE_TO_ASSIGN(true, false),
@@ -20,6 +20,7 @@ enum class Queue(val notStarted: Boolean, val assigneeExpected: Boolean) {
     TO_DRAFT_REQUIREMENTS(true, false),
     OTHER_STATES(true, false),
     TO_QUALIFY(true, false),
+    AFTER_UNBLOCKING(true, false),
 }
 
 enum class Importance { MUST_HAVE, OPTIONAL }
@@ -75,8 +76,14 @@ data class QueueLine(
 /** A queue with the [lines] the limit leaves, its full [count] and the number [hidden] (work-queues R11). */
 data class PlannedQueue(val queue: Queue, val lines: List<QueueLine>, val count: Int, val hidden: Int)
 
-/** The items that wait for one [blocker], a work item or a request (work-queues R9). */
-data class WaitingGroup(val kind: BlockerSource, val blocker: Long, val items: List<Long>)
+/** What the items of a waiting group wait for (work-queues R9): a work item, a request, or each other in a circle. */
+enum class WaitingKind { WORK_ITEM, REQUEST, CIRCLE }
+
+/**
+ * The items that wait for one [blocker], a work item or a request (work-queues R9). Those of a circle come in the order
+ * of its links from the lowest number, which is its [blocker] (plan-order R7).
+ */
+data class WaitingGroup(val kind: WaitingKind, val blocker: Long, val items: List<Long>)
 
 /** The inconsistencies of the data, in the order they are listed (work-queues R10). */
 enum class AnomalyKind {
@@ -106,6 +113,14 @@ fun planStep(item: PlanItem, rules: QueueRules): Queue? {
         return rules.acceptanceValues.entries.firstOrNull { it.value.equals(item.acceptance, ignoreCase = true) }?.key
             ?: Queue.ACCEPTANCE_TO_LAUNCH
     }
+    return if (nearFinal(item, rules)) Queue.ALMOST_FINISHED else stateQueue(item, rules)
+}
+
+private fun nearFinal(item: PlanItem, rules: QueueRules) =
+    item.workflowState != null && rules.nearFinalStates.any { it.equals(item.workflowState, ignoreCase = true) }
+
+/** The queue to which the profile maps the workflow state of [item] (work-queues R2). */
+private fun stateQueue(item: PlanItem, rules: QueueRules): Queue {
     val state = item.workflowState ?: return Queue.TO_QUALIFY
     return Queue.entries.firstOrNull { queue -> rules.stateQueues[queue].orEmpty().any { it.equals(state, ignoreCase = true) } }
         ?: Queue.OTHER_STATES
@@ -186,19 +201,14 @@ internal class Ordering(items: List<PlanItem>, private val rules: QueueRules, to
         require(queueLimit >= 0) { "the queue limit must be 0 or more" }
         require(dueSoonDays >= 0) { "the due-soon window must be 0 days or more" }
         this.today = requireNotNull(epochDay(today)) { "today must be a day, YYYY-MM-DD" }
-        val active = open.filterValues { !nearFinal(it) }.keys
+        val active = open.filterValues { !nearFinal(it, rules) }.keys
         blockers = open.mapValues { (id, item) -> item.blockedBy.filter { it in active && it != id } }
         blocks = buildMap<Long, MutableList<Long>> {
             for ((id, waitsFor) in blockers) for (blocker in waitsFor) getOrPut(blocker) { mutableListOf() } += id
         }
         val path = mutableSetOf<Long>()
         for (id in open.keys) depthOf(id, path)
-        dependents = open.keys.associateWith { id ->
-            val seen = mutableSetOf(id)
-            val stack = ArrayDeque(listOf(id))
-            while (stack.isNotEmpty()) for (next in blocks[stack.removeLast()].orEmpty()) if (seen.add(next)) stack += next
-            seen - id
-        }
+        dependents = open.keys.associateWith { reached(it, blocks) - it }
         own = open.mapValues { (_, item) -> ownUrgency(item, dueSoonDays) }
         for ((id, mine) in own) {
             val best = dependents.getValue(id).minWithOrNull(compareBy<Long> { own.getValue(it) }.thenBy { it })
@@ -223,7 +233,13 @@ internal class Ordering(items: List<PlanItem>, private val rules: QueueRules, to
 
     fun urgencyOf(id: Long): Urgency = urgency.getValue(id)
 
-    private fun nearFinal(item: PlanItem) = item.workflowState != null && rules.nearFinalStates.any { it.equals(item.workflowState, ignoreCase = true) }
+    /** What the [links] lead to from [id], in the order they are met; [id] itself when they come back to it. */
+    private fun reached(id: Long, links: Map<Long, List<Long>>): Set<Long> {
+        val seen = mutableSetOf<Long>()
+        val stack = ArrayDeque(listOf(id))
+        while (stack.isNotEmpty()) for (next in links[stack.removeLast()].orEmpty()) if (seen.add(next)) stack += next
+        return seen
+    }
 
     /** The depth of [id]; a link back to an item of the [path] being walked closes a cycle and is ignored (R4). */
     private fun depthOf(id: Long, path: MutableSet<Long>): Int = depth[id] ?: run {
@@ -267,28 +283,48 @@ internal class Ordering(items: List<PlanItem>, private val rules: QueueRules, to
     /** The work items [id] still waits for, those not read included, itself left out (R9). */
     fun openBlockers(id: Long): List<Long> = open.getValue(id).blockedBy.filter { blocker ->
         val read = all[blocker]
-        blocker != id && (read == null || (read.open && !nearFinal(read)))
+        blocker != id && (read == null || (read.open && !nearFinal(read, rules)))
     }
 
     fun requestBlockers(id: Long): List<Long> = open.getValue(id).requestBlockers
 
-    /** Every group of the waiting list, in order (R9). */
-    fun waitingGroups(): List<WaitingGroup> {
-        val groups = linkedMapOf<Pair<BlockerSource, Long>, MutableList<Long>>()
-        for (id in waiting) {
-            val waitsFor = openBlockers(id).map { BlockerSource.WORK_ITEM to it } + requestBlockers(id).map { BlockerSource.REQUEST to it }
+    /** The groups that the items of [held] make in the waiting list, in order (R9). */
+    fun waitingGroups(held: List<Long> = waiting): List<WaitingGroup> {
+        val circles = circles(held)
+        val groups = linkedMapOf<Pair<WaitingKind, Long>, MutableList<Long>>()
+        for (id in held) {
+            val circle = circles.firstOrNull { id in it }.orEmpty()
+            val waitsFor = (openBlockers(id) - circle.toSet()).map { WaitingKind.WORK_ITEM to it } + requestBlockers(id).map { WaitingKind.REQUEST to it }
             for (blocker in waitsFor.distinct()) groups.getOrPut(blocker) { mutableListOf() } += id
         }
-        return groups.map { (blocker, held) -> WaitingGroup(blocker.first, blocker.second, held) }.sortedWith(
+        val byBlocker = groups.map { (blocker, items) -> WaitingGroup(blocker.first, blocker.second, items) }
+        return (byBlocker + circles.map { WaitingGroup(WaitingKind.CIRCLE, it.first(), it) }).sortedWith(
             compareBy<WaitingGroup> { urgencyOf(it.items.first()) }.thenByDescending { it.items.size }.thenBy { it.kind }.thenBy { it.blocker },
         )
+    }
+
+    /** The circles between the items of [held]: those that reach each other, in the order of the links from the lowest number (plan-order R7). */
+    private fun circles(held: List<Long>): List<List<Long>> {
+        val inside = held.toSet()
+        fun among(links: Map<Long, List<Long>>) = inside.associateWith { id -> links[id].orEmpty().filter { it in inside } }
+        val waitsFor = among(blockers)
+        val holds = among(blocks)
+        val found = mutableSetOf<Long>()
+        return held.sorted().mapNotNull { id ->
+            val ahead = if (id in found) emptySet() else reached(id, waitsFor)
+            if (id !in ahead) return@mapNotNull null
+            val behind = reached(id, holds)
+            (listOf(id) + (ahead - id).filter { it in behind }).also { found += it }
+        }
     }
 
     fun anomalies(): List<Anomaly> {
         val active = sorted.filter { it in steps }
         fun waits(id: Long) = openBlockers(id).isNotEmpty() || requestBlockers(id).isNotEmpty()
+        // An item almost finished still needs the assignee that the queue it leaves expects (plan-order R1).
+        fun assigneeExpected(id: Long) = steps.getValue(id).let { if (it == Queue.ALMOST_FINISHED) stateQueue(open.getValue(id), rules) else it }.assigneeExpected
         return listOf(
-            AnomalyKind.IN_PROGRESS_WITHOUT_ASSIGNEE to active.filter { steps.getValue(it).assigneeExpected && open.getValue(it).assignees.isEmpty() },
+            AnomalyKind.IN_PROGRESS_WITHOUT_ASSIGNEE to active.filter { assigneeExpected(it) && open.getValue(it).assignees.isEmpty() },
             AnomalyKind.CITES_OPEN_BLOCKER_WITHOUT_BLOCKED_STATE to active.filter(::waits),
             AnomalyKind.BLOCKED_STATE_WITHOUT_BLOCKER to waiting.filterNot(::waits),
             AnomalyKind.NO_STATE to active.filter { steps.getValue(it) == Queue.TO_QUALIFY },

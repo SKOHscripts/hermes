@@ -172,10 +172,10 @@ taken alone.
 - **R13.** When a page shows a work item, its state, its priority, its labels and its release are written as its
   tracker writes them. HERMES translates only to compare, to order, to count and to filter over several trackers.
 - **R14.** When HERMES compares the **states** of two trackers, it compares their queues (`work-queues.md` R2 and R3),
-  each state being mapped by the profile. A state that the profile maps to no queue takes the queue of its category
-  when the tracker has categories: "next to start" for to do, "development" for in progress. An open item without
-  state goes to "to qualify", as today, or to "next to start" when the key `workQueues.withoutState` of the context of
-  its tracker says `nextToStart` (lot 1).
+  each state being mapped by the profile, a near-final one to "almost finished" (`plan-order.md` R1). Any other state
+  that the profile maps to no queue takes the queue of its category when the tracker has categories: "next to start"
+  for to do, "development" for in progress. An open item without state goes to "to qualify", as today, or to "next to
+  start" when the key `workQueues.withoutState` of the context of its tracker says `nextToStart` (lot 1).
 - **R15.** When HERMES compares the **priorities** of two trackers, it compares their rank in the scale of their
   tracker, 1 for the highest. A tracker whose scale is longer or shorter may give the rank of each of its priorities
   in the key `priorityRanks`; an item without priority comes after every other, as today.
@@ -306,7 +306,8 @@ taken alone.
   the administrator, R32), each with its reason. A product of one tracker has no such page, and its address answers
   404.
 - **R45.** (lot 2) When "To do" covers several trackers, the queues are one list, ordered as `work-queues.md` R5 to R7
-  on the common scale (R14, R15). The initiatives may take subjects of the product.
+  on the common scale (R14, R15), and read from top to bottom over all of them (`plan-order.md` R2 to R5). The
+  initiatives may take subjects of the product.
 - **R46.** (lot 2) When the weekly report covers several trackers, its figures are those of the product, with the part
   of each tracker, and it has the list of R26.
 - **R47.** (lot 1) When a provider lacks what a column, an action or a page needs, this is hidden for its items only,

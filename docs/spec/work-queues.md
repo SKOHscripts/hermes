@@ -14,14 +14,16 @@ the team. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/profile/Profile.kt` and `profiles/profile.schema.json`; for
 the page, `ToDoPage.kt`, `ToDoView.kt` and `Texts.kt` of `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/`, with
 `app/src/jvmMain/resources/messages.properties` and `app/src/jvmMain/resources/to-do.js`. Tests:
-`WorkQueuesTest.kt`, `ReleasePlanTest.kt`, `WorkQueuesBudgetTest.kt`, `ProfileTest.kt`, `ProfileFilesTest.kt`, `ToDoPageTest.kt`,
-`TextsTest.kt`, and the replay of
+`WorkQueuesTest.kt`, `PlanOrderTest.kt`, `ReleasePlanTest.kt`, `WorkQueuesBudgetTest.kt`, `ProfileTest.kt`,
+`ProfileFilesTest.kt`, `ToDoPageTest.kt`, `TextsTest.kt`, and the replay of
 `conformance/fixtures/work-queues/` in `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-19: the planner (#80), then the "To do" page, its settings and its copies (#86); the
 plan by release, its capacity panel and its view on 2026-12-23 (#178). The figures that lead to their queue (R40 as
 rewritten) implemented on 2026-12-25 (#245); the explanation before the queues and the column of the dependencies alone
-(R27, R32 as rewritten) on 2026-12-27 (#317). Tickets: #80, #86, #178, #245, #317.
+(R27, R32 as rewritten) on 2026-12-27 (#317). The plan read from top to bottom, whose rules are in
+[`plan-order.md`](plan-order.md) (R2, R3, R9 to R11, R16 to R19, R27, R28, R32, R33), on 2026-12-27 (#198). Tickets:
+#80, #86, #178, #198, #245, #317.
 
 ## 1. Business need
 
@@ -51,15 +53,16 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - **R2.** When HERMES decides the step of an open item, it takes the first of these that applies (QUE-18): the item
   is in the blocked state, and it goes to the waiting list; it has an acceptance value, and it goes to the acceptance
   queue of that value, "acceptance validated", "acceptance in progress" or "acceptance to assign" for the three values
-  that the profile names, compared in any case, and "acceptance to launch" for any other value; it has a workflow
-  state, and it goes to the queue to which the profile maps that state, compared in any case, the first queue of R3's
-  order when the profile lists a state under several, and "other states" when the profile maps it to none (QUE-19); it
-  has no state, and it goes to "to qualify". An item of a profile that names no acceptance prefix has no acceptance
-  value.
+  that the profile names, compared in any case, and "acceptance to launch" for any other value; its workflow state is
+  near-final, and it goes to "almost finished", whatever queue the profile maps that state to (`plan-order.md` R1); it
+  has another workflow state, and it goes to the queue to which the profile maps that state, compared in any case, the
+  first queue of R3's order when the profile lists a state under several, and "other states" when the profile maps it to
+  none (QUE-19); it has no state, and it goes to "to qualify". An item of a profile that names no acceptance prefix has
+  no acceptance value.
 - **R3.** When HERMES gives the queues, it gives them from the step closest to delivery to the step furthest from it
-  (QUE-01): acceptance validated, acceptance in progress, acceptance to assign, acceptance to launch, integrated, to
-  integrate, control and monitoring, development, next to start, to specify, to draft requirements, other states, to
-  qualify. A queue without an item is not given.
+  (QUE-01): almost finished, acceptance validated, acceptance in progress, acceptance to assign, acceptance to launch,
+  integrated, to integrate, control and monitoring, development, next to start, to specify, to draft requirements, other
+  states, to qualify; then "after unblocking", which is no step (R17). A queue without an item is not given.
 - **R4.** When HERMES reads the dependencies that order the plan, it counts the work-item blockers only, never the
   requests (QUE-21): an open item waits for each of its work-item blockers that is open and not in a near-final state,
   itself left out; a blocker that is closed, in a near-final state or not among the items read counts for nothing.
@@ -87,21 +90,24 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - **R9.** When HERMES gives the waiting list, it groups the items of the blocked state by what they wait for (QUE-04):
   each work-item blocker that is not lifted (open and not in a near-final state, or not among the items read, the item
   itself left out), and each request blocker that is not lifted. An item that waits for several blockers is in the
-  group of each; an item of the blocked state with no such blocker is in no group. The items of a group are in the
-  order of R7. The groups are ordered by the urgency of their first item, then the group holding the most items first,
-  then a work-item blocker before a request, then the blocker's number. The waiting count is the number of items of
-  the blocked state, in a group or not.
+  group of each; an item of the blocked state with no such blocker is in no group. The items of the blocked state that
+  wait for each other in a circle are one group, in the order of the links from the lowest number, and none of them is in
+  the group of another of the circle (`plan-order.md` R7). The items of any other group are in the order of R7. The groups
+  are ordered by the urgency of their first item, then the group holding the most items first, then a work-item blocker
+  before a request and a request before a circle, then the blocker's number, the lowest one of a circle. The waiting
+  count is the number of items of the blocked state, in a group or not.
 - **R10.** When HERMES lists the inconsistencies of the data, it gives, in this order and each with its items by
-  number, the kinds that have at least one item (QUE-05): in progress without assignee, an item outside the waiting
-  list whose queue expects an assignee (acceptance in progress, to integrate, control and monitoring, development) and
-  that has none; cites an open blocker without the blocked state, an item outside the waiting list with a blocker of
-  R9; blocked state without blocker, an item of the blocked state with no blocker of R9; no state, an item of "to
-  qualify"; no priority, an item without priority level, in the waiting list or not.
+  number, the kinds that have at least one item (QUE-05): in progress without assignee, an item outside the blocked
+  state whose queue expects an assignee (acceptance in progress, to integrate, control and monitoring, development) and
+  that has none, the queue of an item almost finished being here the one that the profile maps its state to
+  (`plan-order.md` R1); cites an open blocker without the blocked state, an item outside the blocked state with a blocker
+  of R9; blocked state without blocker, an item of the blocked state with no blocker of R9; no state, an item of "to
+  qualify"; no priority, an item without priority level, whatever its queue.
 - **R11.** When a queue limit above 0 is given (10 by default, ≥ 0, 0 for no limit), HERMES gives at most that many
   lines in each queue that is not started (acceptance to assign, acceptance to launch, next to start, to specify, to
-  draft requirements, other states, to qualify) and at most that many groups of the waiting list, the first ones in
-  their order, with the full count of the queue and the number of lines or groups left out; the queues in progress
-  are always whole (QUE-22).
+  draft requirements, other states, to qualify, after unblocking) and at most that many groups of the waiting list, the
+  first ones in their order, with the full count of the queue and the number of lines or groups left out; the queues in
+  progress, "almost finished" among them, are always whole (QUE-22).
 - **R12.** When HERMES cleans the initiatives that a user typed, it trims each name and each theme; removes from a
   theme the prefix of the theme labels when it starts with it, in any case, and trims it again; drops the empty themes
   and the themes already listed in the row, keeping the first; drops a row whose name is empty or that has no theme
@@ -125,17 +131,17 @@ the plan, where the product owner sets the initiatives and copies the list for t
   when that item's importance is optional: an optional item that unblocks a more important one is not optional here.
 - **R16.** When the sharing of R15 has put a blocker after an item that waits for it (R4), HERMES moves the blocker
   just before that item, so that no line of a queue comes before what it waits for in the same queue (QUE-10); it
-  repeats until no such pair remains, with at most as many moves as the queue has lines. An item deferred by R17 is
-  never the reason of such a move.
+  repeats until no such pair remains, with at most as many moves as the queue has lines.
 - **R17.** When an item of the blocked state waits for work items only, at least one work-item blocker of R9 and no
-  request blocker of R9, HERMES takes it out of the waiting list and plans it in "next to start", marked deferred, with
-  the work items it waits for (QUE-13): it is shared like the others (R15), then, when it stands before one of its
-  blockers of the same queue, it is moved just after the last of them, chains included. "Next to start" is given as soon
-  as it has a deferred item. Only the items that wait for a request stay in the waiting list.
-- **R18.** When HERMES gives the waiting list of a plan shared between initiatives, each group of R9 keeps its items
-  that are not deferred, a group left with none is not given, and each group takes the best rank among the initiatives
-  of its items (R14); the groups are ordered by that rank, then as in R9, and limited as in R11. The waiting count is
-  the number of items of the blocked state that are in a group and not deferred; the deferred count is given apart.
+  request blocker of R9, and each of them stands on a line of the queues above as R11 leaves them, or above it in the
+  same queue, HERMES takes it out of the waiting list and plans it in "after unblocking" (QUE-13, `plan-order.md` R3 to
+  R5): the queue is shared like the others (R15), then each line that stands before one of its blockers of the same queue
+  goes just after the last of them, chains included. HERMES gives with each line the work items it waits for, in the
+  order of the list.
+- **R18.** When HERMES gives the waiting list of a plan shared between initiatives, it groups as in R9 the items of the
+  blocked state that R17 leaves there, and each group takes the best rank among the initiatives of its items (R14); the
+  groups are ordered by that rank, then as in R9, and limited as in R11. The waiting count is the number of the items
+  that are in a group.
 - **R19.** When HERMES gives a plan shared between initiatives, it gives with it (QUE-17, QUE-24): the total of R1; for
   each initiative of weight above 0, and for the other themes when their weight is above 0, its share of the places,
   its weight as a percentage of the total of those weights, rounded to the nearest whole number, a half going to the
@@ -193,14 +199,16 @@ the plan, where the product owner sets the initiatives and copies the list for t
   "(overdue)" when passed; "Dependencies", what ties the item to others and nothing else (the display of QUE-03),
   separated by " · ": "unblocks #a, #b"; "priority for #x" when its urgency comes from an item it does not unblock
   directly; and "blocked by" with all that the item still waits for whatever its state, its work items then its requests
-  (R9), written as the blockers of R28. The cell of an item tied to no other is empty. Under the table, "+ <h> more, in
-  the same order." when lines are left out by the limit.
+  (R9), written as the blockers of R28, or, in "after unblocking", "after #a, #b" in its place (`plan-order.md` R8). The
+  cell of an item tied to no other is empty. Under the table, "+ <h> more, in the same order." when lines are left out by
+  the limit.
 - **R28.** When the plan has waiting groups, the page shows "Waiting (<count>): by blocker, " followed by "the first
   initiative first" when initiatives are kept and "the most penalising first" otherwise, then a table (QUE-30):
   "Initiative", only when initiatives are kept; "Blocker", a work item as in R27, linked when it is cached or when
-  the profile gives the address of a work item, or a request as "<request word> #<number>", linked when the profile
-  gives the address of a request; "Items held", each as "#<number> <title>" on its line. Under it, "+ <h> more
-  blockers." when groups are left out.
+  the profile gives the address of a work item, and followed by "(not in the list shown)" when its line is one that the
+  limit leaves out of a queue (`plan-order.md` R4), a request as "<request word> #<number>", linked when the profile
+  gives the address of a request, or a circle as "Circle: #a waits for #b, #b waits for #a" (`plan-order.md` R7); "Items
+  held", each as "#<number> <title>" on its line. Under it, "+ <h> more blockers." when groups are left out.
 - **R29.** When the plan has inconsistencies, the page lists them under "Inconsistencies to fix", each as "<kind>
   (<count>): #a, #b", the items linked (the display of QUE-05).
 - **R30.** When the page is shown, a form gives the queue limit of the project, 10 until it is set; when `POST
@@ -220,13 +228,15 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - **R32.** When the plan has open items, the page explains how the list is built, before the queues: under the title
   "How this list is built", between the summary line (R26) and the first queue (R27), in what both copies take: the
   initiatives in order, each with its themes and "about <p> % of the places of each queue", or "after the others" for a
-  weight of 0, and the other themes likewise; then the rules of the planner in sentences (the order of the queues, the
-  sharing, the order inside a theme with the due-soon window unless it is 0, the urgency a blocker takes, the deferred
-  items, the solvable column, the optional items, the waiting list).
+  weight of 0, and the other themes likewise; then the rules of the planner in sentences (the order of the queues, what
+  is almost finished when the profile names a near-final state, the sharing, the order inside a theme with the due-soon
+  window unless it is 0, the urgency a blocker takes, what comes after unblocking, the solvable column, the optional
+  items, the reason of the waiting list).
 - **R33.** When the user presses "Copy for the team", the browser copies the list of R26 to R29 and R32, in the order
   of the page, as rich text and as plain text (QUE-15); when they press "Copy next developments and analyses", it
   copies the same with the title "Next developments and analyses, by priority: as of <today>", without the summary
-  line, with the rules that apply to them only, and with the queues "next to start" and "to specify" only (QUE-16).
+  line, with the rules that apply to them only, and with the queues "next to start" and "to specify", then the lines of
+  "after unblocking" that wait for nothing out of this copy and the count of the others (QUE-16, `plan-order.md` R10).
   The copied list carries its styles on each element, so that a mail client keeps them, in the light colours of the
   suite theme (`application-theme.md` R14): its links in the accent, what is quieter in the secondary colour, what is
   wrong in red. The button says "Copied" for two seconds; when the clipboard refuses, the browser falls back to
@@ -310,10 +320,11 @@ the plan, where the product owner sets the initiatives and copies the list for t
   optional or none; its themes, without the label prefix; its work-item blockers and its request blockers that are
   not lifted; its assignees; its due date, its day of creation and the day it entered its state, each possibly
   unknown.
-- **The thirteen queues** (R3), with what feeds each and two traits:
+- **The fifteen queues** (R3), with what feeds each and two traits:
 
   | Queue | Fed by | Not started (R11) | Expects an assignee (R10) |
   |---|---|---|---|
+  | almost finished | the near-final states, without an acceptance value | no | as the queue that the profile maps the state to |
   | acceptance validated | the acceptance value "validated" | no | no |
   | acceptance in progress | the acceptance value "in progress" | no | yes |
   | acceptance to assign | the acceptance value "to assign" | yes | no |
@@ -327,6 +338,7 @@ the plan, where the product owner sets the initiatives and copies the list for t
   | to draft requirements | workflow states of the profile | yes | no |
   | other states | a workflow state that the profile maps to no queue | yes | no |
   | to qualify | no workflow state | yes | no |
+  | after unblocking | the blocked state, once each blocker stands on a line above (R17) | yes | no |
 
   The three acceptance values are the profile's words; the names of the queues are the page's texts, not data.
 - **Dates** are the tracker's ISO 8601 texts, of which the first ten characters are the day; today is given by the
@@ -341,11 +353,11 @@ the plan, where the product owner sets the initiatives and copies the list for t
   a whole number from 0, 10 by default), the initiatives (`toDo.initiatives`, the cleaned list of R12) and the weight
   of the other themes (`toDo.otherWeight`, a whole number from 0, 1 by default). A kept value that cannot be read
   counts as not set.
-- **Names of the queues**, in the catalogue: "Acceptance validated", "Acceptance in progress", "Acceptance to
-  assign", "Acceptance to launch", "Integrated", "To integrate", "Control and monitoring", "Development", "Next to
-  start", "To specify", "To draft requirements", "Other states", "To qualify". **Names of the inconsistencies**: "In
-  progress without assignee", "Cites an open blocker without the blocked state", "Blocked state without blocker", "No
-  state", "No priority".
+- **Names of the queues**, in the catalogue: "Almost finished", "Acceptance validated", "Acceptance in progress",
+  "Acceptance to assign", "Acceptance to launch", "Integrated", "To integrate", "Control and monitoring", "Development",
+  "Next to start", "To specify", "To draft requirements", "Other states", "To qualify", "After unblocking". **Names of the
+  inconsistencies**: "In progress without assignee", "Cites an open blocker without the blocked state", "Blocked state
+  without blocker", "No state", "No priority".
 - **The request word** is the profile's `dependencies.requestSource`; the addresses of a work item and of a request
   are its `dependencies.workItemAddress` and `dependencies.requestAddress`, where `{id}` stands for the number.
 - **A link** is written only for an address that starts with `http://` or `https://`, as on the page of work items.
@@ -357,7 +369,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   (`dependencies.md` R7).
 - A blocker that is not among the items read (another project's, or one removed since): it orders nothing (R4), but
   the item still waits for it (R9, R10), under a group of its own in the waiting list.
-- A cycle of blockers: the items keep finite depths (R4) and each one unblocks the others; none of them is lost.
+- A cycle of blockers: the items keep finite depths (R4) and each one unblocks the others; none of them is lost. Those
+  of the blocked state are one group of the waiting list (R9).
 - An item of the blocked state without any blocker: it counts in the waiting count of R9, is in no group, and is
   listed as "blocked state without blocker" (R10).
 - A workflow state listed under two queues of the profile: the first queue of R3's order takes the item (R2).
@@ -366,8 +379,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - Every weight at 0: no share is given (R19), and the lists follow each other whole, in rank order (R13).
 - Two initiatives covering the same theme: the first one takes the item (R14).
 - A weight typed that does not fit a signed 32-bit integer: unreadable, so 1 (R12).
-- A cycle of blockers in one queue shared between initiatives: the moves of R16 stop at their bound, and those of
-  R17 after the square of the number of lines of the queue, plus one; no line is lost.
+- A cycle of blockers in one queue shared between initiatives: the moves of R16 stop at their bound; no line is lost.
+  "After unblocking" never holds one (R17).
 - A profile without theme family: no item has a theme. A profile without blocked label: no item is in the blocked
   state (R20).
 - A queue limit, a due-soon window or a weight of the other themes below 0, or a today that is not a real day: the
@@ -400,9 +413,9 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - R1: closed items in no queue, group or inconsistency, the total (`WorkQueuesTest.kt::plansOpenItemsOnly`); the
   fixture `work-queues/workQueues.json` replays.
 - R2: blocked first, the three acceptance values in any case, another value, a mapped state in any case, a state under
-  two queues, an unmapped state, no state, no acceptance prefix (`WorkQueuesTest.kt::decidesTheStepOfAnItem`); the
-  fixture `work-queues/workQueues.json` replays.
-- R3: the thirteen queues in order, an empty queue left out (`WorkQueuesTest.kt::givesTheQueuesFromDeliveryBackwards`).
+  two queues, an unmapped state, no state, no acceptance prefix (`WorkQueuesTest.kt::decidesTheStepOfAnItem`); a
+  near-final state (`plan-order.md` R1); the fixture `work-queues/workQueues.json` replays.
+- R3: the queues in order, an empty queue left out (`WorkQueuesTest.kt::givesTheQueuesFromDeliveryBackwards`).
 - R4: requests and lifted, closed, unread and self blockers left out, depths of a chain, a cycle, transitive unblocking
   (`WorkQueuesTest.kt::readsTheDependenciesThatOrderThePlan`).
 - R5: importance, due soon, the window at 0, priority, due date, a date that is not a day
@@ -413,9 +426,9 @@ the plan, where the product owner sets the initiatives and copies the list for t
   (`WorkQueuesTest.kt::breaksTiesByReadableRules`).
 - R8: unblocked items, overdue, days in state, solvable (`WorkQueuesTest.kt::explainsEachLine`).
 - R9: groups by blocker, an item under each of its blockers, an unread blocker, lifted blockers, the order of groups
-  (`WorkQueuesTest.kt::groupsTheWaitingListByBlocker`).
+  (`WorkQueuesTest.kt::groupsTheWaitingListByBlocker`); the circles (`plan-order.md` R7).
 - R10: the five kinds, their order, the items by number, an empty kind left out
-  (`WorkQueuesTest.kt::listsTheInconsistencies`).
+  (`WorkQueuesTest.kt::listsTheInconsistencies`); an item almost finished without assignee (`plan-order.md` R1).
 - R11: not-started queues and groups cut, queues in progress whole, the counts, 0 for no limit, a negative limit
   refused (`WorkQueuesTest.kt::limitsTheQueuesNotStarted`).
 - R5 to R11: the fixture `work-queues/workQueues.json` replays.
@@ -429,10 +442,10 @@ the plan, where the product owner sets the initiatives and copies the list for t
   (`WorkQueuesTest.kt::sharesAQueueBetweenInitiatives`); the budget of § Non-functional requirements, 2,000 items
   under 2 s (`WorkQueuesBudgetTest.kt::plansTwoThousandItemsInTime`).
 - R16: a blocker moved before the item that waits for it, chains (`WorkQueuesTest.kt::keepsBlockersFirst`).
-- R17: a deferred item after its last blocker, with what it waits for, a chain of deferred items, an item waiting for a
-  request left in the waiting list, "next to start" given for a deferred item alone
-  (`WorkQueuesTest.kt::defersItemsBlockedByWorkItemsOnly`).
-- R18: groups without their deferred items, ordered by initiative, the counts
+- R17: a chain after unblocking, with what each item waits for, and none of it in "next to start"; an item waiting for a
+  request too, left in the waiting list (`WorkQueuesTest.kt::plansWhatWaitsForWorkItemsAfterUnblocking`); the rest with
+  `plan-order.md` R3 to R5.
+- R18: groups without the items after unblocking, ordered by initiative, the counts
   (`WorkQueuesTest.kt::ordersTheWaitingListByInitiative`).
 - R19: shares and their rounding, a weight of 0, counts per initiative, optional counts, the solvable column
   (`WorkQueuesTest.kt::givesTheSharesAndTheCounts`).
@@ -453,9 +466,9 @@ the plan, where the product owner sets the initiatives and copies the list for t
   part of the dependencies cell, an empty one although the day it entered its state is known, the lines left out, markup
   in a title shown as text (`ToDoPageTest.kt::showsEachQueueAsATable`); an item in progress that waits for a work item
   and a request, one that waits for a request without the blocked state, a closed blocker left out
-  (`ToDoPageTest.kt::saysWhatEachLineStillWaitsFor`).
+  (`ToDoPageTest.kt::saysWhatEachLineStillWaitsFor`); a line after unblocking (`plan-order.md` R8).
 - R28: both headings, a cached blocker, an unknown one with and without the address, a request with and without the
-  address, the groups left out (`ToDoPageTest.kt::showsTheWaitingList`).
+  address, a blocker that the limit hides, a circle, the groups left out (`ToDoPageTest.kt::showsTheWaitingList`).
 - R29: the kinds with their counts and links (`ToDoPageTest.kt::listsTheInconsistenciesOnThePage`).
 - R30: the default, a limit kept, an input that changes nothing, the one-off parameter, both sentences
   (`ToDoPageTest.kt::keepsTheQueueLimit`).
@@ -466,8 +479,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   between the summary and the queues, inside what both copies take (`ToDoPageTest.kt::explainsHowTheListIsBuilt`); the
   whole explanation on the first screen (`application-theme.md` R28).
 - R33: the two buttons, the parts marked for the full copy and for the short one, inline styles on the copied
-  elements, in no colour but those of the theme, the script (`ToDoPageTest.kt::marksWhatEachCopyTakes`); the copy
-  itself is the acceptance step A1.
+  elements, in no colour but those of the theme, the script (`ToDoPageTest.kt::marksWhatEachCopyTakes`); the lines of
+  "after unblocking" that each copy takes (`plan-order.md` R9, R10); the copy itself is the acceptance step A1.
 - R34: a POST from another origin answers 403 and changes nothing; one from the page's origin, and one without the
   header, pass (`ToDoPageTest.kt::refusesAPostFromAnotherOrigin`).
 - R35: every pattern of the catalogue formats, every queue and every inconsistency has its name, one and several,
@@ -517,17 +530,18 @@ Each feature of the inventory that this slice does not cover goes to the slice n
 
 ### Design
 
-- `WorkQueues.kt`: `Queue` (the thirteen queues in R3's order, with the two traits of § Business rules), `Importance`,
+- `WorkQueues.kt`: `Queue` (the fifteen queues in R3's order, with the two traits of § Business rules), `Importance`,
   `PlanItem` (a work item as the planner sees it), `QueueRules` (the states of each queue, the three acceptance values,
-  the near-final states, the solvable state), and the results `QueueLine`, `PlannedQueue`, `WaitingGroup`,
-  `AnomalyKind`, `Anomaly`, `QueuePlan`; `planStep` (R2: the queue, or `null` for the waiting list) and `workQueues` (R1
-  to R11). An internal `Ordering` holds what both plans share: the graph of R4, the urgencies of R5 and R6, the keys of
-  R7, the lines of R8, the groups of R9 and the inconsistencies of R10; `shown` applies the limit of R11. Days are
-  counted by `epochDay`, with no date library. The blockers of R9 are named by the dependencies' `BlockerSource`.
+  the near-final states, the solvable state), and the results `QueueLine`, `PlannedQueue`, `WaitingGroup` with its
+  `WaitingKind`, `AnomalyKind`, `Anomaly`, `QueuePlan`; `planStep` (R2: the queue, or `null` for the waiting list) and
+  `workQueues` (R1 to R11). An internal `Ordering` holds what both plans share: the graph of R4, the urgencies of R5 and
+  R6, the keys of R7, the lines of R8, the groups of R9 with their circles and the inconsistencies of R10; `shown`
+  applies the limit of R11. Days are counted by `epochDay`, with no date library.
 - `Initiatives.kt`: `Initiative`, `InitiativeRow` (a row as typed), and the results `InitiativeLine`,
   `InitiativeQueue`, `InitiativeCount`, `InitiativeWaitingGroup`, `Share`, `InitiativePlan`; `normalizeInitiatives`
   (R12), `interleave` (R13) and `initiativePlan` (R14 to R19), which shares each queue of the same `Ordering`, then
-  limits it. In its results an initiative is its index in the list, `null` standing for the other themes.
+  limits it, then places the items of R17 against the lines that are left. In its results an initiative is its index in
+  the list, `null` standing for the other themes.
 - `ReleasePlan.kt`: `ThemeGroup`, `ReleaseLoad`, `ReleasePlan` and `releasePlan` (R36, R37), on the same `Ordering`
   and on the order of the themes, `processingOrder` of `themes/Themes.kt`, which the two share; `leafThemes`.
   One decimal is `oneDecimal` of the forecast.
@@ -560,7 +574,8 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   catalogue holds them (`application-theme.md` R25).
 - The page of work items links to the "To do" page (R22), and `Main.kt` installs both pages.
 - The demo data (`skeleton.md` R19) gains labels, assignees, dates and blockers, so that `hermes --demo` shows a
-  plan with several queues, a deferred item, a waiting group and inconsistencies.
+  plan with several queues, one item almost finished and one after unblocking among them, a waiting group and
+  inconsistencies.
 
 ### Data model and migrations
 
@@ -575,7 +590,7 @@ its migration `3.sqm` (`storage.md` R17).
 | `workQueues` | the items, `QueueRules`, today, queue limit (10), due-soon window in days (30) | `QueuePlan(total, queues, waiting, waitingCount, waitingHidden, anomalies)` |
 | `normalizeInitiatives` | the rows typed, the prefix of the theme labels | the `Initiative` list |
 | `interleave` | the lists, their weights | one list |
-| `initiativePlan` | the items, `QueueRules`, the initiatives, today, the theme separator, the weight of the other themes (1), queue limit (10), due-soon window (30) | `InitiativePlan(total, initiatives, otherWeight, shares, queues, optionalCount, waiting, waitingCount, deferredCount, waitingHidden, anomalies)` |
+| `initiativePlan` | the items, `QueueRules`, the initiatives, today, the theme separator, the weight of the other themes (1), queue limit (10), due-soon window (30) | `InitiativePlan(total, initiatives, otherWeight, shares, queues, optionalCount, waiting, waitingCount, waitingHidden, anomalies)` |
 | `releasePlan` | the items, `ThemeRules`, the team throughput in work items a week, today | `ReleasePlan(total, releases, openBlockers)`, each `ReleaseLoad(release, dueDate, count, remaining, weeksLeft, overdue, neededRate, aboveThroughput, groups)` with its `ThemeGroup(themes, items)` |
 | `queueRules` | `DependencySettings`, `WorkQueueSettings` | `QueueRules` |
 | `planItems` | the work items, `DependencySettings`, `WorkQueueSettings`, the connector's work-item link | the `PlanItem` list |
@@ -588,9 +603,9 @@ its migration `3.sqm` (`storage.md` R17).
 | `POST /to-do/initiatives` | form fields `rank`, `name`, `themes`, `weight`, one of each per row, and `otherWeight` | 303 to `/to-do` |
 
 A `QueueLine` holds the item's number, `inheritsFrom`, `unblocks`, `overdue`, `daysInState` and `solvable` (R8); an
-`InitiativeLine` adds its `initiative`, `via` (R14), `optional` (R15), `deferred` and `blockedBy` (R17). The fixtures name the
-queues and the kinds in camel case (`nextToStart`, `citesOpenBlockerWithoutBlockedState`), the constants of `Queue`
-and `AnomalyKind`.
+`InitiativeLine` adds its `initiative`, `via` (R14), `optional` (R15) and `blockedBy` (R17). An `InitiativeQueue` gives the
+lines that the limit leaves, in `lines`, and those it leaves out, in `cut`. The fixtures name the queues and the kinds
+in camel case (`nextToStart`, `citesOpenBlockerWithoutBlockedState`), the constants of `Queue` and `AnomalyKind`.
 
 **Profile keys** (R21), in the optional `workQueues` object of a profile; every key is optional, every string has at
 least one character, and every list holds strings of at least one character:
@@ -607,8 +622,8 @@ least one character, and every list holds strings of at least one character:
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R11 | `WorkQueues.kt` | `WorkQueuesTest.kt`, `ConformanceReplayTest.kt` |
-| R12 to R19 | `Initiatives.kt` | `WorkQueuesTest.kt`, `ConformanceReplayTest.kt` |
+| R1 to R11 | `WorkQueues.kt` | `WorkQueuesTest.kt`, `PlanOrderTest.kt`, `ConformanceReplayTest.kt` |
+| R12 to R19 | `Initiatives.kt` | `WorkQueuesTest.kt`, `PlanOrderTest.kt`, `ConformanceReplayTest.kt` |
 | R20 | `PlanItems.kt` | `WorkQueuesTest.kt` |
 | R21 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | Performance | `WorkQueues.kt`, `Initiatives.kt` | `WorkQueuesBudgetTest.kt` |
@@ -636,12 +651,12 @@ least one character, and every list holds strings of at least one character:
   where they matter, on the page of work items (`forecast.md` R24). The planner still counts them (R8), as the parity
   fixtures ask.
 - **"Blocked by" on every line that still waits** (2026-12-27, #317), as in the reference (QUE-03). The first version
-  said it for the deferred lines only: an item in progress held by a request had an empty cell, and was only listed
-  among the inconsistencies.
-- **Thirteen fixed queues, fed by the profile** (2026-12-19). The queues and their order are the planner's; the
-  profile says which workflow states feed the seven queues that a state can feed. The parity fixtures were exported
-  in this shape. Rejected: a free list of queues in the profile, each with its traits: no instance asks for it, and
-  the page's texts and the two copies name the queues (plan, principle 3).
+  said it only for the lines that wait for work items alone: an item in progress held by a request had an empty cell,
+  and was only listed among the inconsistencies.
+- **Fixed queues, fed by the profile** (2026-12-19; thirteen, then fifteen on 2026-12-27, #198). The queues and their
+  order are the planner's; the profile says which workflow states feed the seven queues that a state can feed. The
+  parity fixtures were exported in this shape. Rejected: a free list of queues in the profile, each with its traits: no
+  instance asks for it, and the page's texts and the two copies name the queues (plan, principle 3).
 - **The shared notions stay in `dependencies`** (2026-12-19). The workflow states, the near-final states, the blocked
   label, the priority scale and the theme family are read where the dependency run already reads them, so a profile
   says each of them once. Rejected: copies under `workQueues`, which two domains would have to keep equal; moving them
@@ -658,9 +673,19 @@ least one character, and every list holds strings of at least one character:
 - **An initiative is its index** (2026-12-19). The reference counts the items of a queue per initiative name, so two
   initiatives of the same name share one count; the rewrite counts per initiative.
 - **Shares round a half to the even number** (2026-12-19), as the reference's rounding does: 12.5 gives 12.
-- **The moves of R16 and R17 are the reference's loops**, kept as they are: R16 moves the latest misplaced blocker of
-  the first line that has one, then starts again; R17 moves the first deferred line that stands before one of its
-  blockers. Their result depends on that order, which the fixtures pin.
+- **The moves of R16 are the reference's loop**, kept as it is: it moves the latest misplaced blocker of the first line
+  that has one, then starts again. Its result depends on that order, which the fixtures pin.
+- **The moves of R17 are no longer the reference's loop** (2026-12-27, #198), which put the first misplaced line after its
+  blocker, then started again: two lines that wait for the same blocker came out in the opposite order. The lines are
+  now taken one at a time, each time the first whose blockers are all in place, which keeps the order of the sharing.
+- **What the parity replays compare** (2026-12-27, #198): the fixtures say what the reference did, and stay as they are
+  (`conformance.md` § Business rules). `plan-order.md` changes the answer of three cases, which the replay names. In each
+  of them, one queue of the reference has all its lines under another name, at another place: "integrated" is "almost
+  finished" in `lifted-blockers-and-cycles` and `state-queues`, whose near-final state feeds it, and "next to start" is
+  "after unblocking" in `deferred-after-blockers`, where it holds nothing but items that wait for others. The replay
+  compares the answer of the reference with that queue renamed and put in its place, and every other case as it is, so
+  that a fourth difference fails. Rejected: writing the new answer in the fixtures, which would say of the reference
+  what it never did; leaving the three cases out, which would lose all that they still prove.
 - **The depth of a cycle depends on the order of the items read**: the first item of a cycle met takes the greater
   depth. The connector gives the items by number (`providers.md` R1), so the plan is stable.
 
