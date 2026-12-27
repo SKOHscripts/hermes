@@ -47,7 +47,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 - **R1.** When a contributor runs `./gradlew check` at the root of a clone on Linux x86-64 with a JDK 21, HERMES
   compiles every module for each of its targets and runs every test of every target, then reports success or the
-  failing tests. The wrapper downloads Gradle 9.8.0; the `wip` submodule is not needed to build.
+  failing tests. The wrapper downloads Gradle 9.8.0; the `wip` submodule is not needed to build. The JVM tests of a
+  module write in a temporary folder of their own, emptied before each run and deleted after one that succeeds.
 - **R2.** HERMES has exactly the seven modules of decision 0003, each in a top-level directory of the same name, with
   these targets: `core`, `providers` and `conformance` on the JVM and linuxX64; `storage`, `reports` and `app` on the
   JVM; `wall-e` on linuxX64.
@@ -274,7 +275,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 ### Success criteria
 
 - R1: `./gradlew check` succeeds in the `jvm` and `native` jobs together (each runs its part, § Design), and on the
-  implementer's machine before the pull request.
+  implementer's machine before the pull request. After it, a step of the `jvm` job finds none of the folders that Java
+  makes for a test in `/tmp`.
 - R2: `./gradlew projects` lists the seven modules; `checkModuleDependencies` (R3) reads the targets from the same
   table.
 - R3: the Gradle task `checkModuleDependencies` passes in the `jvm` job; the implementing pull request shows it
@@ -431,7 +433,7 @@ None.
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1, R2 | `settings.gradle.kts`, `build.gradle.kts` (`moduleRules`), the modules' `build.gradle.kts` | the `jvm` and `native` jobs, `./gradlew projects` |
+| R1, R2 | `settings.gradle.kts`, `build.gradle.kts` (`moduleRules`, the folder of the tests), the modules' `build.gradle.kts` | the `jvm` and `native` jobs, `./gradlew projects` |
 | R3 | `build.gradle.kts` (`checkModuleDependencies`) | the `jvm` job; the failing run of the implementing pull request |
 | R4 | `gradle/libs.versions.toml`, `gradle/verification-metadata.xml`, `build.gradle.kts` (resolution rules) | the `jvm` and `native` jobs; the failing runs of the implementing pull request |
 | R5 | `gradle.properties`, `core/build.gradle.kts`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `LaunchTest.kt::versionPrintsHermesVersion`, `WallETest.kt::versionPrintsWallEVersion` |
@@ -587,6 +589,11 @@ None.
   notes`, which reads wip's own changelog.
 - **No section for `0.1.0` and `0.1.1`** (2026-12-24): `CHANGELOG.md` starts with `0.2.0`, and their notes stay on
   their GitHub releases. Rejected: writing them by hand in Release Please's form, against R13's rule.
+- **A temporary folder for the tests of each module** (2026-12-27, #365, R1): about 70 tests make a folder and none
+  deletes it. One day of work had left 30,081 of them, 2.4 GB, on a machine whose `/tmp` is in memory. The folder stays
+  under `/tmp`, where the many small databases of the tests are the fastest, and its name holds the path of the clone,
+  so that two clones can run their tests at the same time. A run that fails leaves it, for whoever looks for the cause.
+  Rejected: deleting in each test, which the next one written would forget.
 - **Pitfall: a pull request opened with the workflow's own token starts no workflow.** "HERMES release PR" starts
   `checks.yml` on the branch itself, as Kairos does; the checks it runs are those a pull request gets.
 - **Pitfall: `autorelease: pending`.** Release Please, which did not create the release, opens no other release pull
