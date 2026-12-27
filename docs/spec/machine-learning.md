@@ -1363,9 +1363,10 @@ exist (#218); everything else below is planned.
   replaced and the hierarchy read, then records the forecasts, starts the copy of the day with `backUp` and the
   first reading with `catchUp` (`refreshProduct` of `ProductReader.kt` does so for several trackers, `product.md` R8);
   `backfillHistory` takes the record the same way and hands it the events it read. `launch` of `Main.kt` opens the
-  record after the store, `serve` hands it to the four pages that refresh (`refreshRoute`, `milestonesPage`, `syncPage`,
-  `themesPages`) and prints the line of R38, and `Launch.Running.stop` closes it first, so that a reading ends before
-  what it reads from closes. A demo is served without record.
+  record after the store, `reach` gives each tracker its own, which `milestonesPage` takes, `serve` hands that of the
+  first tracker to the three other pages that refresh (`refreshRoute`, `syncPage`, `themesPages`) and prints the line of
+  R38, and `Launch.Running.stop` closes it first, so that a reading ends before what it reads from closes. A demo is
+  served without record.
 - `LearningPage.kt` of `app`: `learningPage(profile, record, dataFolder, start, notice)` serves `GET /learning` and
   `POST /learning/forget` (§ The learning page); `fileSize(bytes)` writes a size; `forgetFiles(directory)` deletes
   the file of a base that no record holds, with what SQLite left beside it, and its copies. The page reads

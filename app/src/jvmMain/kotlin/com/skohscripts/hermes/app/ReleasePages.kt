@@ -35,6 +35,7 @@ import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.forecast.versionOverlaps
 import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
 import com.skohscripts.hermes.core.product.ItemRef
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.wip.holidays.Workdays
@@ -67,6 +68,9 @@ import kotlinx.html.tr
 import kotlinx.html.ul
 import kotlinx.html.unsafe
 
+/** The order of the releases (backlog R15): the open ones first, then by due date, those without one last, then by title. */
+internal val RELEASE_ORDER: Comparator<Readiness> = compareBy({ it.milestone?.open == false }, { it.dueDate == null }, { it.dueDate }, { it.release })
+
 /** What the pages show of the releases on a day (forecast R16, R17), with the costs of the states, `null` without workflow, and the scope growth (forecast R32). */
 internal class Releases(
     val throughput: Throughput, val rows: List<Readiness>, val overlaps: Map<String, Overlap>, val today: LocalDate, val activeWeeks: Int, val roadmap: Roadmap?,
@@ -89,9 +93,8 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
     val costs = if (states.isEmpty()) null else stateCosts(durations, flow, states, today)
     val growth = if (historyRead) scopeGrowth(flow, milestones) else 0.0
     val rows = releaseReadiness(flow, milestones, states, nearFinal, today, throughput.perWeek, holidays, samples, costs = costs?.costs, scopeGrowth = growth)
-    // Open first: the order of the readiness, by due date then title, is kept within each.
     val spans = rows.map { it.span }
-    return Releases(throughput, rows.sortedBy { it.milestone?.open == false }, versionOverlaps(spans), today, samples.count { it > 0 }, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth, forecast.sampleWeeks)
+    return Releases(throughput, rows.sortedWith(RELEASE_ORDER), versionOverlaps(spans), today, samples.count { it > 0 }, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth, forecast.sampleWeeks)
 }
 
 /** The team throughput with its measurement period (forecast R16). */
@@ -348,12 +351,16 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
 
 /**
  * The link from the name of [release] to its work items (backlog R2): those of [every] state from a row that counts
- * what is done with what remains, the open ones from a row that counts what remains.
+ * what is done with what remains, the open ones from a row that counts what remains. They are those of its tracker [of];
+ * the name alone when the page of the work items does not cover it, where its name would filter nothing (product R43).
  */
-private fun FlowContent.inventory(release: String, every: Boolean = false) = a(href = address(BacklogFilter(if (every) null else WorkItemState.OPEN, milestone = release))) { +release }
+internal fun FlowOrPhrasingContent.inventory(release: String, of: Reached, every: Boolean = false) {
+    if (Part.BACKLOG !in of.profile.deliveryTracker.parts) return +release
+    a(href = address(BacklogFilter(if (every) null else WorkItemState.OPEN, milestone = release, trackers = listOfNotNull(of.name)))) { +release }
+}
 
-/** The roadmap of the page "Milestones" (forecast R28): the placed releases on one axis, their overlaps, their gaps and their overloads. */
-internal fun FlowContent.roadmap(releases: Releases, project: String) {
+/** The roadmap of the page "Milestones" (forecast R28): the placed releases of the tracker [of] on one axis, their overlaps, their gaps and their overloads. */
+internal fun FlowContent.roadmap(releases: Releases, of: Reached) {
     val placed = releases.roadmap
     val holds = if (placed == null) {
         message("roadmap.holds.none")
@@ -364,15 +371,15 @@ internal fun FlowContent.roadmap(releases: Releases, project: String) {
             placed.rows.count { it.late }.takeIf { it > 0 }?.let { message("roadmap.holds.late", it) },
         ).joinToString(" · ")
     }
-    fold(message("roadmap.heading"), holds) { roadmapBody(releases, project) }
+    fold(message("roadmap.heading"), holds, tracker = of.name) { roadmapBody(releases, of) }
 }
 
-private fun FlowContent.roadmapBody(releases: Releases, project: String) {
+private fun FlowContent.roadmapBody(releases: Releases, of: Reached) {
     val roadmap = releases.roadmap ?: return empty(message("roadmap.none"))
     val readiness = releases.rows.associateBy { it.release }
     val today = roadmap.place(releases.today)
     p { +message("roadmap.axis", "${roadmap.axisStart}", "${roadmap.axisEnd}", "${releases.today}") }
-    cardTable(message("roadmap.caption", project)) {
+    cardTable(message("roadmap.caption", of.name ?: of.profile.deliveryTracker.project)) {
         thead { tr { for (column in listOf("release", "start", "end", "timeline", "progress", "load")) th(ThScope.col) { +message("roadmap.column.$column") } } }
         tbody {
             for (row in roadmap.rows) {
@@ -380,7 +387,7 @@ private fun FlowContent.roadmapBody(releases: Releases, project: String) {
                 // A late end is red whatever the risk says (FCS-29).
                 val tone = if (row.late || row.excess > 0) "error" else tone(readiness.getValue(row.release).risk).takeIf { it != "watch" }
                 tr {
-                    td { inventory(row.release, every = true) }
+                    td { inventory(row.release, of, every = true) }
                     td { +if (row.declaredStart == null) message("roadmap.assumed", "${row.start}") else "${row.start}" }
                     td { +if (row.dueDate == null) message("roadmap.assumed", "${row.end}") else "${row.end}" }
                     td {
@@ -440,7 +447,7 @@ private fun FlowContent.roadmapBody(releases: Releases, project: String) {
         tbody {
             for (row in overloaded) {
                 tr {
-                    td { inventory(row.release) }
+                    td { inventory(row.release, of) }
                     td { +"${row.remaining}" }
                     td { +"${row.windowCapacity}" }
                     td { +"${row.excess}" }
@@ -450,7 +457,7 @@ private fun FlowContent.roadmapBody(releases: Releases, project: String) {
                             +message("roadmap.suggestion.last")
                         } else {
                             +"${message("roadmap.suggestion.carry", row.excess)} "
-                            inventory(next)
+                            inventory(next, of)
                         }
                     }
                 }

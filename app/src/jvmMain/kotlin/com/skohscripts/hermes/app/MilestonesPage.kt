@@ -5,20 +5,20 @@ import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.TrackerException
-import com.skohscripts.hermes.core.backlog.BacklogFilter
 import com.skohscripts.hermes.core.forecast.Readiness
 import com.skohscripts.hermes.core.forecast.ThroughputBasis
-import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
-import io.ktor.http.Url
+import io.ktor.http.formUrlEncode
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
@@ -31,10 +31,10 @@ import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
 import kotlinx.html.ThScope
-import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.caption
+import kotlinx.html.classes
 import kotlinx.html.details
 import kotlinx.html.div
 import kotlinx.html.dl
@@ -60,21 +60,90 @@ import kotlinx.html.tr
 
 private val DATE = Regex("""\d{4}-\d{2}-\d{2}""")
 
+/** What the page shows of the tracker [of] (product R43): its [releases], forecast from its own work items, pace and history, and what was read of that [history], `null` when it has none (storage R26). */
+private class TrackerReleases(val of: Reached, val refreshedAt: String?, val releases: Releases, val history: String?)
+
+/** A row of the table: a release [of] its tracker. */
+private data class ReleaseRow(val of: TrackerReleases, val row: Readiness)
+
+/** What the page shows of the tracker [of] on [today]. */
+private suspend fun trackerReleases(of: Reached, store: LocalStore, today: LocalDate): TrackerReleases {
+    val delivery = of.profile.deliveryTracker
+    val (cached, refreshedAt) = withContext(Dispatchers.IO) { (store.workItemsOf(of) to store.milestones(delivery.apiUrl, delivery.project)) to store.refreshTime(delivery) }
+    val (durations, historyReadAt) = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) to store.historyReadAt(delivery.apiUrl, delivery.project) }
+    val releases = withContext(Dispatchers.Default) { releases(of.profile, cached.first, cached.second, today, durations, historyRead = historyReadAt != null) }
+    // What the page says of the history of the tracker, when the tracker has one (storage R26).
+    val history = if (Capability.HISTORY in of.tracker.capabilities) historySentence(historyReadAt, java.time.LocalDate.parse("$today")) else null
+    return TrackerReleases(of, refreshedAt, releases, history)
+}
+
+/** [path] with the names of the trackers [kept] by the filter of the page, none when it keeps them all (product R43). */
+private fun keeping(kept: List<String>, path: String = "/milestones"): String = if (kept.isEmpty()) path else "$path?${kept.map { "tracker" to it }.formUrlEncode()}"
+
 /**
  * The page of the milestones (backlog R15 to R17, forecast R16): the readiness of each release on [today], and the
- * forms that create and change a milestone, or say what they would have written while [dryRun] is on (dry-run R13).
+ * forms that create and change a milestone, for the [trackers] whose parts hold it (product R43, R48), the names of the
+ * others being [notHere].
  */
 internal fun Application.milestonesPage(
-    profile: Profile,
-    tracker: DeliveryTracker,
+    trackers: List<Reached>,
     store: LocalStore,
     notice: Notice,
     err: (String) -> Unit,
-    dryRun: DryRun,
-    record: Record? = null,
+    notHere: List<String> = emptyList(),
     today: () -> String = { java.time.LocalDate.now().toString() },
 ) {
-    val delivery = profile.deliveryTracker
+    val covered = trackers.filter { Part.RELEASES in it.profile.deliveryTracker.parts }
+    val names = covered.mapNotNull { it.name }
+    routing {
+        get("/milestones") {
+            val kept = call.keptTrackers(names)
+            val day = LocalDate.parse(today())
+            val shown = covered.filter { it.keptBy(kept) }.map { trackerReleases(it, store, day) }
+            val said = notice.take()
+            call.respondHtml {
+                pageHead(message("milestones.pageTitle"))
+                page("/milestones", call.viewer, WIDE) {
+                    pageTitle(message("milestones.heading"), line = { projectLines(shown, { it.of }) { refreshed(it.refreshedAt) } }) {
+                        refreshButton("/milestones")
+                        if (shown.any { it.history != null }) historyButton()
+                    }
+                    notInThisPage(notHere)
+                    lastNotice(said)
+                    if (shown.isEmpty()) return@page
+                    if (names.size > 1) form(action = "/milestones", method = FormMethod.get) {
+                        classes = setOf("filters")
+                        trackerFilter(names, kept)
+                        button(type = ButtonType.submit) { +message("filter.submit") }
+                    }
+                    if (shown.all { it.releases.rows.isEmpty() }) {
+                        for (one in shown) one.history?.let { p(SECONDARY) { +one.of.said(it) } }
+                        empty(message("milestones.empty"))
+                    } else {
+                        figures(shown)
+                        releaseTable(shown, kept)
+                        for (one in shown) if (one.releases.rows.isNotEmpty()) roadmap(one.releases, one.of)
+                    }
+                    for (one in shown) if (one.of.tracker.writes) {
+                        fold(message("milestones.new"), message("milestones.new.holds"), tracker = one.of.name) { milestoneForm(keeping(kept, one.of.at("/milestones")), null) }
+                    }
+                }
+            }
+        }
+        for (one in covered) writeRoutes(one, names, store, notice, err)
+    }
+}
+
+/** The names of the trackers that the filter of this call keeps, among the [names] of the page (product R43). */
+private fun ApplicationCall.keptTrackers(names: List<String>): List<String> = keptTrackers(request.queryParameters.getAll("tracker").orEmpty(), names)
+
+/**
+ * The creation and the change of a milestone of the tracker [of] (backlog R16, R17), which alone is written to and read
+ * again (product R4), or what they would have written while its dry run is on (dry-run R13); [names] are those of the
+ * filter of the page, which the answer returns to.
+ */
+private fun Route.writeRoutes(of: Reached, names: List<String>, store: LocalStore, notice: Notice, err: (String) -> Unit) {
+    val delivery = of.profile.deliveryTracker
 
     /**
      * Sends what [write] makes of the checked [form], then refreshes the cache: the work items carry the title and
@@ -83,93 +152,70 @@ internal fun Application.milestonesPage(
     suspend fun save(call: ApplicationCall, form: Parameters, done: String, write: suspend DeliveryTracker.(MilestoneChange) -> Milestone) {
         val dates = listOf(form["startDate"], form["dueDate"]).map { it.orEmpty().trim() }
         if (dates.any { it.isNotEmpty() && !DATE.matches(it) }) {
-            notice.set(message("milestones.badDate"), failed = true)
+            notice.set(of.said(message("milestones.badDate")), failed = true)
         } else {
             try {
-                val planning = dryRun.planning(tracker)
-                val saved = (planning ?: tracker).write(MilestoneChange(form["title"].orEmpty().trim(), dates[0], dates[1], form["description"].orEmpty()))
-                if (planning == null) refreshCache(tracker, store, delivery, profile.tracking(), record)
-                notice.set(planning?.projectNotice() ?: message(done, saved.title))
+                val planning = of.dryRun.planning(of.tracker)
+                val saved = (planning ?: of.tracker).write(MilestoneChange(form["title"].orEmpty().trim(), dates[0], dates[1], form["description"].orEmpty()))
+                if (planning == null) refreshCache(of.tracker, store, delivery, of.profile.tracking(), of.record)
+                notice.set(of.said(planning?.projectNotice() ?: message(done, saved.title)))
             } catch (e: TrackerException) {
-                val failed = message("milestones.failed", e.message.orEmpty())
+                val failed = of.said(message("milestones.failed", e.message.orEmpty()))
                 err("milestones: $failed")
                 notice.set(failed, failed = true)
             }
         }
-        call.seeOther("/milestones")
+        call.seeOther(keeping(call.keptTrackers(names)))
     }
 
-    routing {
-        get("/milestones") {
-            val (cached, refreshedAt) = withContext(Dispatchers.IO) {
-                (store.workItems(delivery.apiUrl, delivery.project) to store.milestones(delivery.apiUrl, delivery.project)) to store.refreshTime(delivery)
-            }
-            val (durations, historyReadAt) = withContext(Dispatchers.IO) {
-                store.stateDurations(delivery.apiUrl, delivery.project) to store.historyReadAt(delivery.apiUrl, delivery.project)
-            }
-            val releases = withContext(Dispatchers.Default) { releases(profile, cached.first, cached.second, LocalDate.parse(today()), durations, historyRead = historyReadAt != null) }
-            val shown = notice.take()
-            // What the page says of the history of the tracker, when the tracker has one (storage R26).
-            val history = if (Capability.HISTORY in tracker.capabilities) historySentence(historyReadAt, java.time.LocalDate.parse(today())) else null
-            call.respondHtml {
-                pageHead(message("milestones.pageTitle"))
-                page("/milestones", call.viewer, WIDE) {
-                    pageTitle(
-                        message("milestones.heading"),
-                        line = {
-                            +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host)
-                            refreshed(refreshedAt)
-                        },
-                    ) {
-                        refreshButton("/milestones")
-                        if (history != null) historyButton()
-                    }
-                    lastNotice(shown)
-                    if (releases.rows.isEmpty()) {
-                        history?.let { p(SECONDARY) { +it } }
-                        empty(message("milestones.empty"))
-                    } else {
-                        figures(releases, history)
-                        releaseTable(releases, delivery.project, tracker.writes)
-                        roadmap(releases, delivery.project)
-                    }
-                    if (tracker.writes) fold(message("milestones.new"), message("milestones.new.holds")) { milestoneForm("/milestones", null) }
-                }
-            }
+    post(of.at("/milestones")) {
+        if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+        val form = call.receiveParameters()
+        if (form["title"].isNullOrBlank()) {
+            notice.set(of.said(message("milestones.noTitle")), failed = true)
+            return@post call.seeOther(keeping(call.keptTrackers(names)))
         }
-        post("/milestones") {
-            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val form = call.receiveParameters()
-            if (form["title"].isNullOrBlank()) {
-                notice.set(message("milestones.noTitle"), failed = true)
-                return@post call.seeOther("/milestones")
-            }
-            save(call, form, "milestones.created") { createMilestone(it) }
+        save(call, form, "milestones.created") { createMilestone(it) }
+    }
+    post("${of.at("/milestones")}/{id}") {
+        if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+        val id = call.parameters["id"]?.toLongOrNull()
+        val known = withContext(Dispatchers.IO) { store.milestones(delivery.apiUrl, delivery.project) }.any { it.id == id }
+        if (id == null || !known) return@post call.respond(HttpStatusCode.NotFound)
+        val form = call.receiveParameters()
+        val open = when (form["state"]) {
+            "close" -> false
+            "reopen" -> true
+            else -> null
         }
-        post("/milestones/{id}") {
-            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val id = call.parameters["id"]?.toLongOrNull()
-            val known = withContext(Dispatchers.IO) { store.milestones(delivery.apiUrl, delivery.project) }.any { it.id == id }
-            if (id == null || !known) return@post call.respond(HttpStatusCode.NotFound)
-            val form = call.receiveParameters()
-            val open = when (form["state"]) {
-                "close" -> false
-                "reopen" -> true
-                else -> null
-            }
-            // A blank title keeps the old one; the dates and the description are always sent, empty clearing them (BKL-32).
-            save(call, form, "milestones.changed") { updateMilestone(id, it.copy(title = it.title?.ifEmpty { null }, open = open)) }
+        // A blank title keeps the old one; the dates and the description are always sent, empty clearing them (BKL-32).
+        save(call, form, "milestones.changed") { updateMilestone(id, it.copy(title = it.title?.ifEmpty { null }, open = open)) }
+    }
+}
+
+/** The figures of the page (backlog R15): a card for one tracker, a folded panel with a block for each of several (product R43). */
+private fun FlowContent.figures(shown: List<TrackerReleases>) {
+    shown.singleOrNull()?.let { one ->
+        section("card") {
+            attributes["aria-label"] = message("figures.label")
+            figures(one.releases, one.history)
+        }
+        return
+    }
+    fold(message("figures.label"), message("milestones.figures.holds")) {
+        for (one in shown) {
+            trackerHeading(one.of.name)
+            figures(one.releases, one.history)
         }
     }
 }
 
 /**
- * The card of figures of the page (backlog R15): the team throughput, the effort that remains in the releases, the open
+ * The figures of a tracker (backlog R15): the team throughput, the effort that remains in the releases, the open
  * milestones and those with a due date; under them, what the dates of the table rest on (forecast R16, R32) and what
  * was read of the [history] of the tracker (storage R26).
  */
-private fun FlowContent.figures(releases: Releases, history: String?) = section("card") {
-    attributes["aria-label"] = message("figures.label")
+private fun FlowContent.figures(releases: Releases, history: String?) {
     val throughput = releases.throughput
     val open = releases.rows.filter { it.milestone?.open == true }
     dl("figures") {
@@ -192,49 +238,54 @@ private fun FlowContent.figures(releases: Releases, history: String?) = section(
     }
 }
 
-private fun FlowContent.releaseTable(releases: Releases, project: String, writes: Boolean) {
-    fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(Readiness) -> Unit) = Column(message(name), kind, rank, cell = cell)
+/** The releases of the trackers [shown] in one table (backlog R15, product R43); a form returns to the trackers [kept]. */
+private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<String>) {
+    fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(ReleaseRow) -> Unit) = Column(message(name), kind, rank, cell = cell)
     // Eight columns (backlog R15): what a milestone is, how it stands, then its dates; a state, a start date and what
     // is done have no column, each stands with the value it goes with.
     val columns = listOfNotNull(
-        column("milestones.title", Kind.MAIN) { row ->
+        column("milestones.title", Kind.MAIN) { (one, row) ->
             // The row counts what is done with what remains: its link lists every state (backlog R2).
-            span(MONO) { a(href = address(BacklogFilter(milestone = row.release))) { +row.release } }
+            span(MONO) { inventory(row.release, one.of, every = true) }
             row.milestone?.description?.takeIf { it.isNotBlank() }?.let { under { +it } }
         },
-        column("readiness.risk", Kind.TEXT, 2) { row ->
+        Column<ReleaseRow>(message("backlog.column.tracker"), Kind.KEY, 5) { (one) -> span(MONO) { +one.of.name.orEmpty() } }.takeIf { shown.any { it.of.name != null } },
+        column("readiness.risk", Kind.TEXT, 2) { (one, row) ->
             if (row.milestone?.open == false) {
                 chip(message("state.closed"), "done")
                 +" "
             }
-            risk(row, releases.overlaps[row.release])
+            risk(row, one.releases.overlaps[row.release])
         },
-        column("readiness.progress", Kind.PROGRESS) { row ->
+        column("readiness.progress", Kind.PROGRESS) { (_, row) ->
             bar(
                 row.progressPercent, message("readiness.percent", "${row.progressPercent}"), message("readiness.progress"),
                 note = message("readiness.doneUnder", "${row.done}", "${row.total}"), state = barState(row.risk),
             )
         },
         // Rank 4, not 3: with it the seven columns of a card of 58rem need more than the card has, in French.
-        column("readiness.remaining", Kind.KEY, 4) { row -> +remainingText(row) },
-        column("milestones.dueDate", Kind.DATE, 3) { row ->
+        column("readiness.remaining", Kind.KEY, 4) { (_, row) -> +remainingText(row) },
+        column("milestones.dueDate", Kind.DATE, 3) { (_, row) ->
             val due = dueText(row)
             val start = row.milestone?.startDate?.takeIf { it.isNotEmpty() }?.let { message("readiness.from", it) }
             dated(due)
             if (start != null) if (due.isEmpty()) span(SECONDARY) { +start } else under { +start }
         },
-        column("readiness.projectedEnd", Kind.DATE, 2) { row -> dated(projectedWithMargin(row, releases.today)) },
-        column("readiness.cautiousDate", Kind.DATE, 4) { row -> dated(cautiousText(row)) },
-        column("milestones.edit", Kind.ACTIONS) { row ->
-            row.milestone?.let { milestone ->
+        column("readiness.projectedEnd", Kind.DATE, 2) { (one, row) -> dated(projectedWithMargin(row, one.releases.today)) },
+        column("readiness.cautiousDate", Kind.DATE, 4) { (_, row) -> dated(cautiousText(row)) },
+        column("milestones.edit", Kind.ACTIONS) { (one, row) ->
+            row.milestone?.takeIf { one.of.tracker.writes }?.let { milestone ->
+                // Two trackers may have a milestone of that title: who does not see the row hears which one this is.
+                val name = listOfNotNull(milestone.title, one.of.name).joinToString(" · ")
                 // The form of a row is a menu (application-theme R13): open, it changes neither the height of the row nor the width of the page.
-                menu({ +message("milestones.edit") }, label = message("milestones.editOne", milestone.title), atEnd = true) {
-                    milestoneForm("/milestones/${milestone.id}", milestone)
+                menu({ +message("milestones.edit") }, label = message("milestones.editOne", name), atEnd = true) {
+                    milestoneForm(keeping(kept, "${one.of.at("/milestones")}/${milestone.id}"), milestone)
                 }
             }
-        }.takeIf { writes },
+        }.takeIf { shown.any { it.of.tracker.writes } },
     )
-    dataTable(columns, releases.rows, caption = message("milestones.caption", project))
+    val rows = shown.flatMap { one -> one.releases.rows.map { ReleaseRow(one, it) } }.sortedWith(compareBy(RELEASE_ORDER) { it.row })
+    dataTable(columns, rows, caption = message("milestones.caption", shown.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }))
 }
 
 /** The form of a creation, or of the change of [milestone]. */

@@ -186,13 +186,15 @@ internal fun FlowOrPhrasingContent.dated(text: String) {
 }
 
 /**
- * A folded panel of the suite theme (application-theme R11): its [title], the line that says what it [holds],
- * then its [content], closed when the page opens.
+ * A folded panel of the suite theme (application-theme R11): its [title], which ends with the name of the [tracker] that
+ * it is about in a product of several (product R43), the line that says what it [holds], then its [content], closed
+ * when the page opens.
  */
-internal fun FlowContent.fold(title: String, holds: String, open: Boolean = false, content: DETAILS.() -> Unit) = details("fold") {
+internal fun FlowContent.fold(title: String, holds: String, open: Boolean = false, tracker: String? = null, content: DETAILS.() -> Unit) = details("fold") {
     this.open = open
     summary {
         +title
+        ofTracker(tracker)
         +" "
         span(SECONDARY) { +holds }
     }

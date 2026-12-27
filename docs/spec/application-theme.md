@@ -234,7 +234,7 @@ no value of its own and nothing fetched from elsewhere.
   | Table | Always | Rank 2 | Rank 3 | Rank 4 | Rank 5 |
   |---|---|---|---|---|---|
   | "Work items" | box, number, title | state, edit | priority, milestone | theme, assignee | other labels, updated, the tracker when the product has several |
-  | "Milestones" | title, progress, edit | risk, projected end | due date | remaining, cautious date | |
+  | "Milestones" | title, progress, edit | risk, projected end | due date | remaining, cautious date | the tracker when the product has several |
   | "Themes" | name, progress, edit | open | by state | | |
   | "Categorise" | work item, fix | score | the tracker when the product has several | author, created | |
 

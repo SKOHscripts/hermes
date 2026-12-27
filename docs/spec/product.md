@@ -13,11 +13,11 @@ the work items closed without being done (R12), which the learning base still ta
 several trackers by a refresh (R8, R9), which skips one without its secret, the place of each token (R6), the
 connectors and the records that the start gives each tracker (R6, R8), the edits of the work items (R4), the key
 `parts` with its defaults and its refusals (R48), and the page of the work items (R2, R43, R48); on 2026-12-27, the page
-"Categorise" with its write (R2, R4, R43, R48). Until every page reads several trackers (R43), a product of more than one
-delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads one delivery
-tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until every page
-reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets: #255,
-#257, #284.
+"Categorise" and the page "Milestones" with their writes (R2, R4, R43, R48). Until every page reads several trackers
+(R43), a product of more than one delivery tracker, or of more than one request tracker, is refused at start:
+"product: this version reads one delivery tracker and at most one request tracker". So is a tracker whose `parts` are
+not those of its role, until every page reads them: "product: this version gives a tracker the parts of its role: take
+parts out of <name>". Tickets: #255, #257, #284.
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -86,6 +86,11 @@ taken alone.
     a row holds the name of the tracker, so that the lists of a row are sent with that row only. A number without a
     name, a name that is not in the product and a tracker that the page does not cover (R43, R48) answer 404. The
     notice names the work item as in R3.
+  - With several trackers, the forms of "Milestones" (`backlog.md` R16, R17) are sent to `/milestones/<name>`, which
+    creates, and to `/milestones/<name>/<id>`, which changes. Each writes to that tracker only, under its dry run and
+    its access, then refreshes the cache of that tracker. An ID without a name, a name that is not in the product and
+    a tracker that the page does not cover answer 404. The notice starts with "<name>: ", and so does the line on the
+    standard error after "milestones: ".
   - Each tracker follows its own dry run. When it is on for some of them only, the others are written to, and the page
     of what was held back (`dry-run.md` R8) opens with their notice. That page has a block for each tracker that held
     writes of the last operation: its name, its project line, then what one tracker shows.
@@ -317,6 +322,19 @@ taken alone.
     is the rank in that list, the same whatever the filter "Tracker" keeps. A criterion that a tracker has not is
     missing on none of its work items. The rows are one list, in the order asked (`categorisation.md` R6), with the
     column "Tracker" after "Work item". The sentences under the table are those of each tracker, after "<name>: ".
+  - "Milestones" (`backlog.md` R15 to R17, `forecast.md` R16, R28) covers the trackers whose parts hold `releases`.
+    Under its heading, each tracker shown has the line that it has on the page of the work items, and the filter
+    "Tracker" is a form above the figures. The table is one list, in the order of `backlog.md` R15, with the column
+    "Tracker" after the title. A release is forecast from the work items, the pace and the history of its tracker, and
+    overlaps those of that tracker, alone. Its menu is named "Edit <title> · <name>" for who does not see the row.
+    With several trackers shown, the figures are a folded panel "Figures", with a block for each: its figures, what
+    was read of its history and what its dates rest on; with one, they are the card of `backlog.md` R15. "Roadmap" is
+    a panel for each tracker that has a release, and "New milestone" one for each that HERMES writes to (R7); their
+    titles end with " · <name>". Without any release, the page says what was read of the history of each tracker,
+    after "<name>: ".
+  - The title of a release, in that table and in "Roadmap", leads to the work items of its tracker only: the address
+    says `tracker=<name>`. It is a plain text when the page of the work items does not cover that tracker (R48), whose
+    name would filter nothing there.
 - **R44.** (lot 1, then 2) When `GET /product` is requested, HERMES answers the page "Product · HERMES", in this order:
   the trackers (name, provider, access, last reading, open items, closed in the last 4 weeks, next release); "Waiting
   for another tracker" (R26); the product releases with their dates (R29, R33); "To confirm" (R21, R27, R29 and, for
@@ -433,7 +451,8 @@ Its product releases are the steps of the suite: each is an epic of wip with its
   `ProductPagesTest.kt::holdsTheWritesOfEachTracker`); the fix of a row of "Categorise", with trackers that hold the same
   numbers and the same labels, each write received by one tracker only, with its token, its dry run, its access and the
   right of the role (`ProductPagesTest.kt::fixesTheRowOfItsTracker`,
-  `ProductPagesTest.kt::refusesWhatTheRoleMayNotWrite`).
+  `ProductPagesTest.kt::refusesWhatTheRoleMayNotWrite`); the creation and the change of a milestone, with trackers that
+  hold the same IDs and the same titles, in the same way (`ProductPagesTest.kt::writesTheMilestonesOfItsTracker`).
 - R6, R7: a missing token; no request reaches a read-only tracker, from any page or from WALL-E
   (`ProductRefreshTest.kt::skipsATrackerWithoutToken`, `ProductRefreshTest.kt::reachesEachTrackerWithItsToken`,
   `TokenTest.kt::keepsOneTokenForEachTracker`,
@@ -477,7 +496,9 @@ Its product releases are the steps of the suite: each is an epic of wip with its
   only has (`ProductPagesTest.kt::listsTheItemsOfEveryTracker`), its filter and its export
   (`ProductPagesTest.kt::filtersByTracker`), its counts (`BacklogTest.kt::addsUpTheCounters`); "Categorise", with
   criteria that differ, one that a tracker lacks and a tracker without any
-  (`ProductPagesTest.kt::categorisesOverTheTrackers`).
+  (`ProductPagesTest.kt::categorisesOverTheTrackers`); "Milestones", with the same titles in each tracker, an overlap that
+  one only has, and a tracker that the page of the work items does not cover
+  (`ProductPagesTest.kt::listsTheMilestonesOfEveryTracker`).
 - R44 to R47: `ProductPagesTest.kt::showsTheProduct`, `::ordersTheQueuesOverTheTrackers`,
   `::reportsTheProduct`, `::saysWhatAProviderLacks`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
@@ -528,12 +549,13 @@ Acceptance, by the owner:
 - `DeliveryTracker.kt` stays the interface of **one** tracker. `ProductReader.kt` in `app` holds one connector by
   tracker (`Reached`), each behind the lock of its access (R7), the write lock and the dry run, in this order. `reach`
   builds them, each with its token, its dry run and its `Record`; `refreshProduct` reads them.
-- `BacklogPage.kt` in `app` has a `BacklogModel` for each tracker shown, and `CategorisationPage.kt` a `Triage`; a row
-  of the list holds that of its tracker. `Product.without(part)` names what a page leaves out. `Theme.kt` holds what
-  these pages share: the lines under the title, what is left out, and the filter "Tracker".
-- `BacklogEdit.kt` and `CategorisationPage.kt` in `app` serve their writes once for each `Reached`, which gives them
-  all that a tracker decides, its address among them (`Reached.at`); `bulkEdit` makes one plan by tracker.
-  `dryRunPages` finds the trackers that held the last operation by the `Operation` they share.
+- `BacklogPage.kt` in `app` has a `BacklogModel` for each tracker shown, `CategorisationPage.kt` a `Triage` and
+  `MilestonesPage.kt` a `TrackerReleases`; a row of the list holds that of its tracker. `Product.without(part)` names
+  what a page leaves out. `Theme.kt` holds what these pages share: the lines under the title, what is left out, and
+  the filter "Tracker".
+- `BacklogEdit.kt`, `CategorisationPage.kt` and `MilestonesPage.kt` in `app` serve their writes once for each
+  `Reached`, which gives them all that a tracker decides, its address among them (`Reached.at`); `bulkEdit` makes one
+  plan by tracker. `dryRunPages` finds the trackers that held the last operation by the `Operation` they share.
 - `Record.kt` in `app`: `Record.of(profile)` gives the record of another tracker in the same base. What the records
   share (the base, the turn of the writes, the copies, the restore) is in one place, `SharedBase`.
 - The engines that work inside a tracker (blocked-by section, propagation, native mirror, guards, reminders of WALL-E)
@@ -622,14 +644,15 @@ role delivery".
 Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, or refuse);
 `GET /product/subjects/<id>`; `POST /product/subjects`, `/product/releases`, `/product/people` and the same with
 `/<id>` and `/<id>/delete`. The address of a work item takes the name of its tracker,
-`/work-items/<name>/<number>/edit` and `/categorisation/<name>/<number>`; the current one stays for a product of one
-tracker. Every page takes `tracker=<name>`, repeated for several.
+`/work-items/<name>/<number>/edit` and `/categorisation/<name>/<number>`, and that of a milestone too,
+`/milestones/<name>/<id>`, as does the address of a creation, `/milestones/<name>`; the current ones stay for a product of
+one tracker. Every page takes `tracker=<name>`, repeated for several.
 
 ### Traceability
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/BacklogEdit.kt`, `app/CategorisationPage.kt`, `app/DryRun.kt` | `ProductProfileTest.kt`, `ItemRefTest.kt`, `ProductPagesTest.kt` |
+| R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/BacklogEdit.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/DryRun.kt` | `ProductProfileTest.kt`, `ItemRefTest.kt`, `ProductPagesTest.kt` |
 | R6 to R10 | `app/ProductReader.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt` |
 | R11, R12 | `core/product/Product.kt`, `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt` |
 | R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
@@ -638,7 +661,7 @@ tracker. Every page takes `tracker=<name>`, repeated for several.
 | R27 to R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
 | R33 to R36 | `core/product/ProductForecast.kt` | `ProductForecastTest.kt` |
 | R37 to R42 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt`, `OriginTest.kt` |
-| R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt` |
+| R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt` |
 | R25, R26, R44 to R47 | `app/ProductPage.kt` and the current pages | `ProductPagesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
 
@@ -693,6 +716,14 @@ tracker. Every page takes `tracker=<name>`, repeated for several.
 - **The identifier of the form of a row holds the name of its tracker** (2026-12-27, #257, R4): the lists of a row of
   "Categorise" name the form they are sent with. With the number alone, a browser sends the lists of `lib#12` with the
   first form 12 of the page, that of `app#12`: the write would reach the wrong project.
+- **The releases of "Milestones" are one table over the trackers** (2026-12-27, #257, R43): due dates compare from one
+  tracker to another, and the next one is what a person looks for. Rejected: a table for each tracker, which hides
+  which release comes first.
+- **The figures of "Milestones" are folded with several trackers** (2026-12-27, #257, R43): a pace is that of the team
+  of one tracker, and two are never added up. Rejected: a card for each tracker, which would push the table down.
+- **One panel "New milestone" for each tracker** (2026-12-27, #257, R4): the panel names the tracker, and its address
+  says where the milestone goes. Rejected: a list of the trackers in one form, where the choice left as it was writes
+  to the wrong project.
 - **One record for each tracker, over one base** (2026-12-26, #257): what is recorded follows the conventions of a
   tracker, while the writes, the copies and a restore concern the whole file. Rejected: one record that takes the
   tracker at each call, which every page would have to pass; and one base for each tracker, from which nothing could be

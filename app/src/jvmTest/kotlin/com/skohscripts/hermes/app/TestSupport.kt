@@ -97,6 +97,11 @@ internal fun Application.categorisationPage(
     profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, dryRun: DryRun, today: () -> String = { LocalDate.now().toString() },
 ) = categorisationPage(listOf(Reached(profile, tracker, dryRun)), store, notice, err, today = today)
 
+/** The page "Milestones" of a [profile] alone, which writes to [tracker]. */
+internal fun Application.milestonesPage(
+    profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, dryRun: DryRun, today: () -> String = { LocalDate.now().toString() },
+) = milestonesPage(listOf(Reached(profile, tracker, dryRun)), store, notice, err, today = today)
+
 private fun String.unescaped() = replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
 
 /** The scope of a label tag (application-theme R21), which a reader sees joined to its value. */

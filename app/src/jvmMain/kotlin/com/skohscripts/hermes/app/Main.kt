@@ -501,7 +501,7 @@ private suspend fun serve(
         backlogPage(ready.trackers, store, notice, product.without(Part.BACKLOG))
         backlogEdit(ready.trackers, store, notice, err)
         categorisationPage(ready.trackers, store, notice, err, product.without(Part.BACKLOG))
-        milestonesPage(profile, tracker, store, notice, err, dryRun, record)
+        milestonesPage(ready.trackers, store, notice, err, product.without(Part.RELEASES))
         val journal = Journal(store, profile)
         val linkSync = LinkSync(profile, store, dryRun, requests, err, tracker, journal)
         linksPage(profile, store, notice, linkSync, share = link)
