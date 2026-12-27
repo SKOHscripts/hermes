@@ -411,7 +411,7 @@ internal fun Application.settingsPage(
         pageHead(message("settings.pageTitle"))
         page("/settings", viewer, top = true) {
             h1 { +message("settings.heading") }
-            lastNotice(shown)
+            lastNotice(shown, viewer)
             if (restart) {
                 form(action = "/restart", method = FormMethod.post, classes = "actions") {
                     button(type = ButtonType.submit) { +message("restart.submit") }
@@ -558,7 +558,7 @@ internal fun Application.settingsPage(
                 keyring.save(fields, before, written, refusal)
             }
             if (refusal == null) {
-                notice.set(said)
+                notice.set(Said(said.text, said.failed, addressAdvice(parseProfile(text))))
                 return@post call.seeOther("/settings")
             }
             val found = withContext(Dispatchers.IO) { states() }

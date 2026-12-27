@@ -60,6 +60,9 @@ changes without opening a specification.
     without the keys that HERMES no longer uses, and says the sentence of R4, followed by "Secrets: 1 stored, 0
     cleared." when the form held a secret or a ticked box. A form that says what the file already says leaves the file
     and its copy as they are; without any secret either, the page says "Nothing was changed."
+  - *When the address of the delivery tracker is that of web pages* (`providers.md` R42), it saves it all the same, asks
+    the tracker nothing, and the notice goes on with "The address of the tracker is that of its web pages, not of its
+    API. Write <address> in its place.", followed by a link to its field.
   - *With a problem*, it leaves the file as it is and answers 400 with the form as it was sent. The page starts with a
     notice of failure (`application-theme.md` R27), "Nothing was saved: 2 settings are refused.", then one line for
     each of these settings: its key, a link to its field, and what is expected there (`skeleton.md` R6). Each problem
@@ -78,7 +81,8 @@ changes without opening a specification.
   and the page has no button. Neither has the one that a refused form comes back on (R3): a restart would lose what it
   holds.
 - **R7.** Under the name of each key, before its field, the form says in one or two sentences what the key changes
-  and what applies when it is left blank, on "default", or, for an object, left out. The sentences follow the
+  and what applies when it is left blank, on "default", or, for an object, left out. That of the address of the
+  delivery tracker gives an example for GitLab and one for GitHub. The sentences follow the
   language of the profile (`work-queues.md` R35), and a screen reader reads the sentence of a key as the
   description of its field or of its box.
 - **R8.** The profile sets the windows that the pages look back on and the length of their lists. Without a key, each
@@ -186,12 +190,14 @@ changes without opening a specification.
 - R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals counted at the top of the
   page, each with a link to its field, the file untouched; a file that cannot be written
   (`SettingsPageTest.kt::savesTheProfile`).
+- R3: the address of a project typed for that of the API, saved, with what to write in its place, and the address of the
+  API, with nothing more (`SettingsPageTest.kt::saysWhatToWriteForTheAddressOfWebPages`).
 - R3, R5: one press for a change and a secret; a secret alone, which leaves the copy; nothing changed; the secrets
   stored when the profile is refused, and the profile saved when the keyring refuses
   (`SettingsPageTest.kt::savesAllInOnePress`).
-- R7: a sentence for every key of the rule table and for no other, in both languages, tied to its field or its box;
-  the text that applies to each blank word of the steering block is the code's own
-  (`SettingsPageTest.kt::saysWhatEachSettingIsFor`).
+- R7: a sentence for every key of the rule table and for no other, in both languages, tied to its field or its box; the
+  two examples of an address of the API; the text that applies to each blank word of the steering block is the code's
+  own (`SettingsPageTest.kt::saysWhatEachSettingIsFor`).
 - R8: the value of each key, its default and its refusal (`ProfileTest.kt::readsTheWindowsOfThePages`); the pages that
   use and name them (`BacklogPageTest.kt::followsTheWindowsOfTheProfile`,
   `MilestonesPageTest.kt::saysTheWeeksOfTheProfile`, `ToDoPageTest.kt::switchesTheDueDatesOff`).

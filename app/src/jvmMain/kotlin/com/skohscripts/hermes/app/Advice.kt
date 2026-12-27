@@ -2,6 +2,7 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.NoAnswer
 import com.skohscripts.hermes.core.TrackerError
+import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.addressToWrite
 import com.skohscripts.hermes.providers.tokenScope
@@ -11,6 +12,10 @@ private const val NETWORK_PAGE = "${DOCUMENTATION}about/use/#on-a-company-networ
 
 /** What a person is to do, in a sentence that stands alone, with the [place] that does it: for who has the [right], or in the user pages when it asks for none (providers R41). */
 internal class Advice(val text: String, val place: String? = null, val right: Permission? = null)
+
+/** What a page says of the [profile] just saved, whose address may be that of web pages (settings R3). */
+internal fun addressAdvice(profile: Profile): List<Advice> =
+    listOfNotNull(profile.deliveryTracker.addressToWrite?.let { Advice(message("advice.address", it), "/settings#${fieldOf("deliveryTracker.apiUrl")}", Permission.ADMIN_SETTINGS) })
 
 /** What to do about the [error] that stopped a reading of this tracker (providers R41), `null` for one that nothing here repairs. */
 internal fun Reached.whatToDo(error: TrackerError): Advice? {
