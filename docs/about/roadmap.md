@@ -1,7 +1,7 @@
 # Roadmap
 
 HERMES is rebuilt in phases. Each phase is a milestone on GitHub. The new HERMES replaced the Python version on
-2026-12-27, and can be [used](use.md) every day; version 1.0.0 ends the cutover.
+2026-12-27, the day of version 1.0.0, and can be [used](use.md) every day.
 
 ## The phases in plain words
 

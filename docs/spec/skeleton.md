@@ -305,10 +305,8 @@ names and item titles of the work environment are never committed or posted.
   writes `reports/build/pdf-sample.pdf`, which the owner compares with the reference's PDF on content (sections, order,
   images), not pixels ([plan](../plan/README.md), Risks). **Pass**: the test is green and the owner's comparison finds
   the same content.
-- **A3. The Gradle build on a work machine.** The owner runs `./gradlew check` in a clone on a work machine.
-  **Pass**: green. When Maven Central is reachable only through a proxy or a mirror, the setting goes into the owner's
-  `~/.gradle/gradle.properties` or `~/.gradle/init.d/`, never into the repository, and #28 records which one was
-  needed.
+- **A3. The Gradle build on a work machine.** Withdrawn by the owner on 2026-12-27: HERMES is installed from the
+  archive of its release, and nobody builds it on a work machine.
 - **A4. The thin path on the real tracker.** On the owner's machine, `hermes token set` with a read-only token, then
   `hermes` on the reference profile's project (a profile holding only the keys above): the page lists the project's
   work items, and their count equals the reference implementation's for the same project. If the work network needs a

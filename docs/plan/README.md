@@ -68,7 +68,7 @@ reason in the issue (owner, 2026-12-22). The release 1.0.0 ends Phase 6.
 | 3. Specifications | `docs/spec/<domain>.md`, requirement IDs | Inventory ↔ spec ↔ test bijection enforced in CI | done |
 | 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | done; the checks on the owner's machine are in #28 |
 | 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | done; the owner accepted the differences left (#28) |
-| 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | in progress: the Python version was retired on 2026-12-27, version 1.0.0 is left |
+| 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | done: the Python version was retired and version 1.0.0 released on 2026-12-27; two checks are left to the owner (#28, #172) |
 | 7. Second provider | GitHub Issues connector and the profile of the [wip] suite | wip, HERMES and Kairos steered from HERMES without changing the core | in progress: the connector is there |
 | 8. Kairos integration and ML forecasting | Optional connector on both sides, versioned contract; ML forecasts on top of the baseline | Both tools work together and each still works alone; ML used only where it beats the baseline | not started |
 
