@@ -287,7 +287,7 @@ class LinksPageTest {
     fun synchronisesTheRequests() {
         pages { client ->
             val html = client.get("/links").bodyAsText()
-            assertTrue("<p>No key for the request tracker: run `hermes token set --request-tracker` or set HERMES_REQUEST_TRACKER_KEY.</p>" in html, html)
+            assertTrue("<p>No key for the request tracker: give it on the page &quot;Settings&quot;, run `hermes token set --request-tracker` or set HERMES_REQUEST_TRACKER_KEY.</p>" in html, html)
             assertFalse("/links/sync" in html)
             assertEquals(HttpStatusCode.NotFound, client.form("/links/sync").status)
         }

@@ -40,6 +40,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
@@ -115,13 +117,15 @@ class LockTest {
 
     private suspend fun start(vararg options: String, keyring: Keyring = this.keyring, env: Map<String, String> = this.env): Launch.Running {
         out.clear()
-        return assertIs<Launch.Running>(launch(listOf("--profile", exampleProfile()) + options, env, keyring, out::add, err::add, machine) { null }).also { running += it }
+        return assertIs<Launch.Running>(launch(listOf("--profile", exampleProfile()) + options, env, keyring, out::add, err::add, machine) { null }, "$err").also { running += it }
     }
 
-    /** Stops the instance, as the owner does, which locks an encrypted installation again. */
+    /** Stops the instance, as the owner does, which locks an encrypted installation again; its port is free on return. */
     private fun Launch.Running.quitNow() {
         stop()
         running -= this
+        // macOS keeps a port until the clients have closed their side of the connections too.
+        repeat(250) { if (runCatching { ServerSocket(port, 1, InetAddress.getByName("127.0.0.1")).close() }.isSuccess) return else Thread.sleep(20) }
     }
 
     /**
@@ -194,7 +198,7 @@ class LockTest {
             "<title>Unlock · HERMES</title>", "<h1>Unlock HERMES</h1>", "<form action=\"/unlock?next=%2Fwork-items\" method=\"post\">",
             "<input type=\"password\" name=\"passphrase\" id=\"field-passphrase\" required=\"required\" autocomplete=\"current-password\" autofocus=\"autofocus\">",
             "data-shows=\"field-passphrase\"", ">Show what is typed</button>",
-            "Forgotten? The system keyring of this session keeps it, under HERMES, passphrase/$folder.",
+            "Forgotten? The system keyring of this session keeps it, under HERMES, passphrase/$folder. <a href=\"https://skohscripts.github.io/hermes/about/use/#encrypt-your-data\">How to read it</a>",
             "To start over, stop HERMES and move the directory $folder away: the cache is read again from the tracker, and the recorded history is lost.",
             // A window that nobody unlocked can still be quit (desktop R4).
             "<form action=\"/quit\" method=\"post\">",

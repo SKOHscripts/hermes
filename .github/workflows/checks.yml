@@ -170,7 +170,3 @@ jobs:
           path: wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe
           retention-days: 7
           if-no-files-found: error
-
-  installers:
-    name: Installer
-    uses: ./.github/workflows/installers.yml

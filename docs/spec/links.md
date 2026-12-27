@@ -93,8 +93,9 @@ Once an administrator exists, reading the links and changing them each need thei
 - **R7.** When the application starts with a profile that names a request tracker, it takes the tracker's key from
   the environment variable `HERMES_REQUEST_TRACKER_KEY` when it is set and not empty, otherwise from the system
   keyring (service "HERMES", account "<profile name>/request-tracker"), and starts without one when neither holds
-  it or the keyring cannot be read: the page of links then says "No key for the request tracker: run `hermes token
-  set --request-tracker` or set HERMES_REQUEST_TRACKER_KEY." and offers no sync (LNK-27). When the owner runs
+  it or the keyring cannot be read: the page of links then says "No key for the request tracker: give it on the page
+  "Settings", run `hermes token set --request-tracker` or set HERMES_REQUEST_TRACKER_KEY." and offers no sync (LNK-27).
+  When the owner runs
   `hermes token set --request-tracker [--profile PATH]`, HERMES stores the line read as that key, as `skeleton.md`
   R9 does for the token, and prints "Key of the request tracker stored in the keyring for profile <name>.".
 - **R8.** When `POST /links/sync` is requested and the key is known, HERMES reads each linked request through the

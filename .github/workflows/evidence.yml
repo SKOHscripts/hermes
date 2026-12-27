@@ -1,0 +1,311 @@
+# TEMPORARY, deleted before the review: what only a real Windows or macOS can answer for docs/spec/systems.md.
+name: Evidence
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: ./.github/actions/resolve-plugins
+      - run: java .github/Port.java
+      - name: Two versions
+        run: |
+          mkdir -p pictures
+          ./gradlew --no-daemon -q :app:packageInstaller -Phermes.version=255.0.0; mv app/build/installer/hermes-*.msi new.msi
+          ./gradlew --no-daemon -q :app:packageInstaller; mv app/build/installer/hermes-*.msi this.msi
+          cat > picture.ps1 <<'END'
+          param($to)
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $i.Save($to)
+          END
+          {
+            echo "HERMES=$(cygpath "$LOCALAPPDATA")/HERMES-app/HERMES.exe"
+            echo "PROFILE=$(cygpath "$APPDATA")/HERMES/profile.json"
+            echo "DATA=$(cygpath "$LOCALAPPDATA")/HERMES"
+          } >> "$GITHUB_ENV"
+      - name: Install with its windows
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          (MSYS_NO_PATHCONV=1 msiexec /i this.msi; echo "msiexec ended by itself: $?" > ended.txt) &
+          for n in 1 2 3 4 5 6; do sleep 1; powershell -NoProfile -File picture.ps1 "$PWD/pictures/install-$n.png"; done
+          sleep 8
+          cat ended.txt; ls "$(dirname "$HERMES")"
+      - name: Where Windows lists it
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          powershell -NoProfile -Command 'Get-Package -Name HERMES | Format-List Name, Version, ProviderName; Get-ChildItem HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\*\Products\*\InstallProperties, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object DisplayName -eq HERMES | Format-List PSPath, DisplayName, DisplayVersion, Publisher, InstallLocation, EstimatedSize'
+          winget list --name HERMES --accept-source-agreements || true
+      - name: One instance, and the window closed
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          mkdir -p "$(dirname "$PROFILE")"
+          "$HERMES" > one.log 2>&1 &
+          for _ in $(seq 1 60); do if grep -q "The window is open" one.log; then break; fi; sleep 1; done
+          cat one.log
+          powershell -NoProfile -File picture.ps1 "$PWD/pictures/protect.png"
+          "$HERMES"; echo "second launch: exit $?"
+          taskkill //IM HERMES.exe; sleep 6
+          tasklist | grep -i hermes || echo "closing the window stopped HERMES"
+      - name: An update while HERMES runs
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          "$HERMES" --demo > two.log 2>&1 &
+          for _ in $(seq 1 60); do if grep -q "The window is open" two.log; then break; fi; sleep 1; done
+          MSYS_NO_PATHCONV=1 msiexec /i new.msi /qn /l*v running.log; echo "update while running: exit $?"
+          tasklist | grep -i hermes || echo "HERMES was stopped by the installer"
+          iconv -f UTF-16LE -t UTF-8 running.log | grep -i "in use\|restart\|1603\|3010\|RESTART MANAGER\|reboot" | head -20
+          taskkill //F //IM HERMES.exe || true
+          sleep 2
+          "$HERMES" --version; echo "exit $?"
+          MSYS_NO_PATHCONV=1 msiexec /i new.msi /qn; echo "again, once stopped: exit $?"
+          "$HERMES" --version; echo "exit $?"
+      - name: An older version over a later one
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          (MSYS_NO_PATHCONV=1 msiexec /i this.msi; echo "older over later: exit $?" > older.txt) &
+          sleep 10; powershell -NoProfile -File picture.ps1 "$PWD/pictures/older.png"
+          taskkill //F //IM msiexec.exe || true
+          sleep 2; cat older.txt; "$HERMES" --version
+      - name: The passphrase that Windows keeps
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          rm -rf "$DATA"
+          "$HERMES" --no-window --port 8001 > first.log 2>&1 &
+          curl -s -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:8001/protect
+          curl -s -o /dev/null -w 'protect: %{http_code}\n' --data-urlencode 'choice=encrypt' --data-urlencode 'passphrase=correct horsé battery' --data-urlencode 'again=correct horsé battery' http://127.0.0.1:8001/protect
+          taskkill //F //IM HERMES.exe
+          cat first.log
+          cmdkey //list | grep -A3 "HERMES|passphrase"
+          "$HERMES" --check-keyring
+          cat > read.ps1 <<'END'
+          Add-Type -Namespace Win -Name Cred -MemberDefinition '[DllImport("advapi32", CharSet = CharSet.Unicode)] public static extern bool CredEnumerate(string filter, int flags, out int count, out IntPtr list);'
+          $n = 0; $list = [IntPtr]::Zero; $m = [Runtime.InteropServices.Marshal]
+          [void][Win.Cred]::CredEnumerate("HERMES|passphrase/*", 0, [ref]$n, [ref]$list)
+          for ($i = 0; $i -lt $n; $i++) { $c = $m::ReadIntPtr($list, 8 * $i); $m::PtrToStringUni($m::ReadIntPtr($c, 40), $m::ReadInt32($c, 32) / 2) }
+          END
+          powershell -NoProfile -File read.ps1
+      - name: An authority that Windows trusts
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          cat > trust.sh <<'END'
+          export XDG_DATA_HOME="$PWD/trust-data" HERMES_DELIVERY_TRACKER_TOKEN=x
+          "$HERMES" --no-window --port 8003 --profile trust.json > trust.log 2>&1 &
+          curl -s -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:8003/protect
+          curl -s -o /dev/null -d choice=clear http://127.0.0.1:8003/protect
+          curl -s -o /dev/null -w 'refresh: %{http_code}\n' -X POST http://127.0.0.1:8003/refresh
+          sleep 4
+          curl -s http://127.0.0.1:8003/work-items | sed 's/<[^>]*>/ /g' | grep -i -o "The refresh[^.]*\.[^.]*\.[^.]*\." | head -3
+          if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM HERMES.exe > /dev/null; else pkill -x HERMES; fi
+          sleep 2
+          END
+          export MSYS_NO_PATHCONV=1
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 2 -subj "/CN=Evidence authority" -addext basicConstraints=critical,CA:TRUE 2> /dev/null
+          openssl req -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -subj "/CN=localhost" 2> /dev/null
+          printf 'subjectAltName=DNS:localhost\n' > srv.ext
+          openssl x509 -req -in srv.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out srv.pem -days 2 -extfile srv.ext
+          echo '{"name":"evidence","deliveryTracker":{"provider":"gitlab","apiUrl":"https://localhost:8443/api/v4","project":"a/b"}}' > trust.json
+          printf 'import http.server, ssl\ns = http.server.HTTPServer(("127.0.0.1", 8443), http.server.SimpleHTTPRequestHandler)\nc = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)\nc.load_cert_chain("srv.pem", "srv.key")\ns.socket = c.wrap_socket(s.socket, server_side=True)\ns.serve_forever()\n' > srv.py
+          python srv.py > srv.log 2>&1 &
+          sleep 2
+          unset MSYS_NO_PATHCONV
+          echo "== without the authority"; bash trust.sh
+          certutil -f -addstore Root ca.pem | tail -2
+          echo "== with the authority"; bash trust.sh
+          echo "== what the server saw"; cat srv.log
+      - name: Dark
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          reg add 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' //v AppsUseLightTheme //t REG_DWORD //d 0 //f
+          "$HERMES" --demo > dark.log 2>&1 &
+          for _ in $(seq 1 60); do if grep -q "The window is open" dark.log; then break; fi; sleep 1; done
+          sleep 5; powershell -NoProfile -File picture.ps1 "$PWD/pictures/dark.png"
+          taskkill //F //IM HERMES.exe
+      - name: An ordinary account with an accent in its name
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          # On Windows Server only administrators install; on Windows 10 and 11 everybody does, which is this value.
+          New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer -Force | Out-Null
+          Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer DisableMSI 0 -Type DWord
+          New-Item -ItemType Directory C:\try -Force | Out-Null
+          Copy-Item new.msi C:\try\hermes.msi
+          Set-Content C:\try\token.txt "a-token"
+          icacls C:\try /grant 'Users:(OI)(CI)M' | Out-Null
+          $name = 'zo' + [char]0xE9
+          $secret = ConvertTo-SecureString ('Zz9!' + [guid]::NewGuid().ToString('N')) -AsPlainText -Force
+          New-LocalUser -Name $name -Password $secret | Out-Null
+          Add-LocalGroupMember -Group Users -Member $name
+          $who = New-Object System.Management.Automation.PSCredential($name, $secret)
+          $p = Start-Process msiexec -ArgumentList '/i', 'C:\try\hermes.msi', '/qn', '/l*v', 'C:\try\install.log' -Credential $who -LoadUserProfile -Wait -PassThru -WorkingDirectory C:\try
+          "install: exit $($p.ExitCode)"
+          $exe = "C:\Users\$name\AppData\Local\HERMES-app\HERMES.exe"
+          "there: $(Test-Path $exe)"
+          function run($arguments, $out, $in) {
+            $more = @{}; if ($in) { $more.RedirectStandardInput = $in }
+            $q = Start-Process $exe -ArgumentList $arguments -Credential $who -LoadUserProfile -PassThru -WorkingDirectory C:\try -RedirectStandardOutput "C:\try\$out.txt" -RedirectStandardError "C:\try\$out.err.txt" @more
+            $q
+          }
+          $q = run '--version' 'version'; $q.WaitForExit(30000) | Out-Null; Get-Content C:\try\version.txt, C:\try\version.err.txt
+          $q = run '--no-window','--port','8005' 'start'
+          for ($i = 0; $i -lt 40; $i++) { try { $r = Invoke-WebRequest http://127.0.0.1:8005/protect -UseBasicParsing; break } catch { Start-Sleep 1 } }
+          "protect: $($r.StatusCode)"
+          try { (Invoke-WebRequest http://127.0.0.1:8005/protect -Method Post -Body @{choice='clear'} -UseBasicParsing).StatusCode } catch { "$_" }
+          Get-Content C:\try\start.txt, C:\try\start.err.txt
+          Get-Process HERMES | Stop-Process -Force
+          $q = run 'token','set' 'token' 'C:\try\token.txt'; $q.WaitForExit(30000) | Out-Null; Get-Content C:\try\token.txt.txt, C:\try\token.err.txt -ErrorAction SilentlyContinue; Get-Content C:\try\token.txt
+          $q = run '--check-keyring' 'check'; $q.WaitForExit(30000) | Out-Null; Get-Content C:\try\check.txt, C:\try\check.err.txt
+          Get-ChildItem "C:\Users\$name\AppData\Local\HERMES", "C:\Users\$name\AppData\Roaming\HERMES" | Select-Object Name, Length
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: evidence-windows
+          path: pictures
+          retention-days: 3
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: ./.github/actions/resolve-plugins
+      - run: java .github/Port.java
+      - name: Two versions
+        run: |
+          mkdir -p pictures
+          ./gradlew --no-daemon -q :app:packageInstaller -Phermes.version=255.0.0; mv app/build/installer/hermes-*.dmg new.dmg
+          ./gradlew --no-daemon -q :app:packageInstaller; mv app/build/installer/hermes-*.dmg this.dmg
+          cat > put.sh <<'END'
+          hdiutil attach -nobrowse -readonly -mountpoint "$PWD/mounted-$1" "$1.dmg" > /dev/null
+          rm -rf /Applications/HERMES.app; cp -R "$PWD/mounted-$1/HERMES.app" /Applications/
+          END
+          bash put.sh this
+          {
+            echo "HERMES=/Applications/HERMES.app/Contents/MacOS/HERMES"
+            echo "PROFILE=$HOME/Library/Application Support/HERMES/profile.json"
+            echo "DATA=$HOME/Library/Application Support/HERMES/data"
+          } >> "$GITHUB_ENV"
+      - name: The disk image open
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          open this.dmg & sleep 8; screencapture -x pictures/dmg.png
+          osascript -e 'tell application "Finder" to close every window' || true
+      - name: One instance, and the quit of macOS
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          "$HERMES" > one.log 2>&1 &
+          for _ in $(seq 1 60); do if grep -q "The window is open" one.log; then break; fi; sleep 1; done
+          cat one.log; sleep 3
+          screencapture -x pictures/protect.png
+          "$HERMES"; echo "second launch: exit $?"
+          (osascript -e 'tell application id "com.skohscripts.hermes" to quit' &) ; sleep 8
+          screencapture -x pictures/quit.png
+          pgrep -x HERMES || echo "the Quit of macOS stopped HERMES"
+          pkill -x HERMES || true
+      - name: The keyring after an update
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          printf 'a-token\n' | "$HERMES" token set
+          "$HERMES" --check-keyring
+          security find-generic-password -s HERMES 2>&1 | grep -i "acct\|svce\|keychain:"
+          bash put.sh new
+          "$HERMES" --version
+          ("$HERMES" --check-keyring > after.log 2>&1; echo "exit $?" >> after.log) &
+          sleep 12; screencapture -x pictures/keychain.png
+          cat after.log
+          pkill -x HERMES || true
+      - name: An authority that macOS trusts
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          cat > trust.sh <<'END'
+          export XDG_DATA_HOME="$PWD/trust-data" HERMES_DELIVERY_TRACKER_TOKEN=x
+          "$HERMES" --no-window --port 8003 --profile trust.json > trust.log 2>&1 &
+          curl -s -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:8003/protect
+          curl -s -o /dev/null -d choice=clear http://127.0.0.1:8003/protect
+          curl -s -o /dev/null -w 'refresh: %{http_code}\n' -X POST http://127.0.0.1:8003/refresh
+          sleep 4
+          curl -s http://127.0.0.1:8003/work-items | sed 's/<[^>]*>/ /g' | grep -i -o "The refresh[^.]*\.[^.]*\.[^.]*\." | head -3
+          pkill -x HERMES; sleep 2
+          END
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 2 -subj "/CN=Evidence authority" -addext basicConstraints=critical,CA:TRUE 2> /dev/null
+          openssl req -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -subj "/CN=localhost" 2> /dev/null
+          printf 'subjectAltName=DNS:localhost\n' > srv.ext
+          openssl x509 -req -in srv.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out srv.pem -days 2 -extfile srv.ext
+          echo '{"name":"evidence","deliveryTracker":{"provider":"gitlab","apiUrl":"https://localhost:8443/api/v4","project":"a/b"}}' > trust.json
+          printf 'import http.server, ssl\ns = http.server.HTTPServer(("127.0.0.1", 8443), http.server.SimpleHTTPRequestHandler)\nc = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)\nc.load_cert_chain("srv.pem", "srv.key")\ns.socket = c.wrap_socket(s.socket, server_side=True)\ns.serve_forever()\n' > srv.py
+          python3 srv.py > srv.log 2>&1 &
+          sleep 2
+          echo "== without the authority"; bash trust.sh
+          sudo security authorizationdb write com.apple.trust-settings.admin allow || true
+          sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ca.pem; echo "trusted: $?"
+          echo "== with the authority"; bash trust.sh
+          screencapture -x pictures/trust.png
+          echo "== what the server saw"; cat srv.log
+      - name: Dark
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          defaults write -g AppleInterfaceStyle Dark
+          "$HERMES" --demo > dark.log 2>&1 &
+          for _ in $(seq 1 60); do if grep -q "The window is open" dark.log; then break; fi; sleep 1; done
+          sleep 5; screencapture -x pictures/dark.png
+          pkill -x HERMES
+      - name: What macOS says of a download
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          spctl --status || true
+          xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" /Applications/HERMES.app
+          spctl --assess --type execute --verbose=4 /Applications/HERMES.app || true
+          (open /Applications/HERMES.app > open.log 2>&1 &)
+          sleep 15; screencapture -x pictures/alert.png
+          cat open.log
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: evidence-${{ matrix.runner }}
+          path: pictures
+          retention-days: 3

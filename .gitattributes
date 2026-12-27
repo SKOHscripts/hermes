@@ -1,0 +1,2 @@
+# The same line ends on every system: HERMES ships text files, and its tests read others.
+* text=auto eol=lf

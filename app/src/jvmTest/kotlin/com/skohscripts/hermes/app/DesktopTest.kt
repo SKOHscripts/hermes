@@ -29,7 +29,7 @@ class DesktopTest {
         return started.toList()
     }
 
-    private fun window(browser: String) = listOf(browser, "--user-data-dir=$data/browser", "--class=HERMES", "--no-first-run", "--app=http://127.0.0.1:8003/")
+    private fun window(browser: String) = listOf(browser, "--user-data-dir=${data.resolve("browser")}", "--class=HERMES", "--no-first-run", "--app=http://127.0.0.1:8003/")
 
     private val default = Os.CURRENT.opener("http://127.0.0.1:8003/")
 

@@ -59,6 +59,29 @@ class OsTest {
         if (Os.CURRENT == Os.WINDOWS) assertTrue(Os.CURRENT.certificates().isNotEmpty())
     }
 
+    /**
+     * systems R7: the keyring of Windows and that of macOS keep a secret, give it back whole, replace it and forget it;
+     * Windows says that it holds none without an error. Not run on Linux, where the keyring is that of whoever runs the
+     * tests, or nobody's.
+     */
+    @Test
+    fun keepsASecretInTheKeyringOfTheSystem() {
+        if (Os.CURRENT == Os.LINUX) return
+        val keyring = SystemKeyring()
+        val account = "test-${System.nanoTime()}/delivery-tracker"
+        fun held() = if (Os.CURRENT == Os.WINDOWS) keyring.get(account) else runCatching { keyring.get(account) }.getOrNull()
+        assertNull(held())
+        try {
+            for (secret in listOf("first secret", "a longer one, é € 漢")) {
+                keyring.set(account, secret)
+                assertEquals(secret, held())
+            }
+        } finally {
+            keyring.delete(account)
+        }
+        assertNull(held())
+    }
+
     /** systems R8: the entry of the menu and the roles file of the image are for Linux; elsewhere the installation brings the entry, and the system owns the folder of the application. */
     @Test
     fun leavesTheMenuToTheInstallation() {
