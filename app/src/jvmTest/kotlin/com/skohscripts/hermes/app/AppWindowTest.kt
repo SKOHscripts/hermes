@@ -107,7 +107,7 @@ class AppWindowTest {
         assertFailsWith<IOException> { replaced(file.resolveSibling("absent/file.csv")) { } }
     }
 
-    /** desktop R11: the keys of the zoom, on the main keyboard, a French one and the keypad, those of the reload, back and forward; without Ctrl or Alt they are the page's. */
+    /** desktop R11, systems R9: the keys of the zoom, on the main keyboard, a French one and the keypad, those of the reload, back and forward, which macOS has its own way; without Ctrl or Alt they are the page's. */
     @Test
     fun readsTheKeys() {
         fun ctrl(code: KeyCode, text: String = "") = windowKey(code, text, shortcut = true, alt = false)
@@ -117,7 +117,14 @@ class AppWindowTest {
         assertEquals(WindowKey.USUAL_SIZE, ctrl(KeyCode.UNDEFINED, "à"))
         assertEquals(WindowKey.RELOAD, ctrl(KeyCode.R))
         assertEquals(WindowKey.RELOAD, windowKey(KeyCode.F5, "", shortcut = false, alt = false))
-        assertEquals(listOf(WindowKey.BACK, WindowKey.FORWARD), listOf(KeyCode.LEFT, KeyCode.RIGHT).map { windowKey(it, "", shortcut = false, alt = true) })
+        val arrows = listOf(KeyCode.LEFT, KeyCode.RIGHT)
+        val brackets = listOf(KeyCode.OPEN_BRACKET, KeyCode.CLOSE_BRACKET)
+        for (os in Os.entries) {
+            val (back, others) = if (os == Os.MACOS) brackets to arrows else arrows to brackets
+            fun keys(codes: List<KeyCode>, shortcut: Boolean) = codes.map { windowKey(it, "", shortcut, alt = !shortcut, os) }
+            assertEquals(listOf(WindowKey.BACK, WindowKey.FORWARD), keys(back, shortcut = os == Os.MACOS), "$os")
+            for (shortcut in listOf(true, false)) assertEquals(listOf(null, null), keys(others, shortcut), "$os")
+        }
         for (code in listOf(KeyCode.PLUS, KeyCode.MINUS, KeyCode.DIGIT0, KeyCode.R, KeyCode.LEFT, KeyCode.RIGHT, KeyCode.A)) assertNull(windowKey(code, "", shortcut = false, alt = false), "$code")
         assertNull(windowKey(KeyCode.UNDEFINED, "à", shortcut = false, alt = false))
         assertNull(ctrl(KeyCode.C))

@@ -187,15 +187,13 @@ class SettingsPageTest {
         assertEquals(kept, Files.readString(file))
         assertEquals(HttpStatusCode.Forbidden, client.form("/settings/profile", shown(stored()), origin = "https://evil.example").status)
 
-        // A folder that cannot be written.
-        folder.toFile().setWritable(false)
-        try {
-            val blocked = client.form("/settings/profile", shown(stored()))
-            assertEquals(HttpStatusCode.BadRequest, blocked.status)
-            assertParts(blocked.bodyAsText(), "The profile file $file cannot be written: ")
-        } finally {
-            folder.toFile().setWritable(true)
-        }
+        // A profile that cannot be written: a folder has the name of the copy that HERMES keeps of it.
+        val copy = folder.resolve("${file.fileName}.bak")
+        Files.deleteIfExists(copy)
+        Files.createDirectories(copy.resolve("kept"))
+        val blocked = client.form("/settings/profile", shown(stored()))
+        assertEquals(HttpStatusCode.BadRequest, blocked.status)
+        assertParts(blocked.bodyAsText(), "The profile file $file cannot be written: ")
         assertEquals(kept, Files.readString(file))
     }
 

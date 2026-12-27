@@ -51,6 +51,8 @@ class MenuEntryTest {
     /** desktop R12: the entry starts this copy with the icon of its image, whatever its path holds; it takes the place of the entry of another copy, that of 0.7.0 and its icon included; an option added to its command leaves it the entry of this copy; the entry of another application is left as it is; removing deletes the entry only. */
     @Test
     fun writesTheEntryOfTheMenu() {
+        // The entry is for Linux (systems R8): Windows writes the paths of this test its own way.
+        if (Os.CURRENT == Os.WINDOWS) return
         assertEquals(EntryState.NONE, entry().state())
         entry().remove()
         entry().create()
@@ -93,7 +95,7 @@ class MenuEntryTest {
         assertEquals("[Desktop Entry]\nName=Hermes\nExec=hermes-mail\n", Files.readString(file))
 
         assertNull(menuEntry(null, mapOf("XDG_DATA_HOME" to "$folder")))
-        if (System.getProperty("os.name").startsWith("Linux")) assertEquals(EntryState.NONE, menuEntry(Path.of("/opt/hermes/bin/hermes"), mapOf("XDG_DATA_HOME" to "$folder"))!!.state())
+        assertEquals(EntryState.NONE, menuEntry(Path.of("/opt/hermes/bin/hermes"), mapOf("XDG_DATA_HOME" to "$folder"), Os.LINUX)!!.state())
     }
 
     private suspend fun HttpClient.send(action: String, from: String = "/", origin: String? = null): HttpResponse =

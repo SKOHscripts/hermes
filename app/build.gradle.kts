@@ -64,6 +64,9 @@ kotlin {
     }
 }
 
+// The tests open no window on a system that always has a display (docs/spec/systems.md § Design).
+tasks.withType<Test>().configureEach { systemProperty("java.awt.headless", "true") }
+
 // Application image (docs/spec/build.md R6): jlink then jpackage, the JDK's own tools from the Java 21 toolchain.
 val jdkHome = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
     .map { it.metadata.installationPath.asFile.absolutePath }
@@ -177,7 +180,7 @@ if (windows || macos) tasks.register<Exec>("packageInstaller") {
     if (windows) args(
         "--vendor", "SKOHscripts", "--win-per-user-install", "--win-menu", "--win-menu-group", "HERMES", "--win-shortcut",
         // Never the folder that jpackage chooses, %LOCALAPPDATA%\HERMES, where the data is: an update and a removal delete the folder they installed.
-        "--install-dir", "Programs\\HERMES",
+        "--install-dir", "HERMES-app",
         // Never changed: Windows knows by it that a file replaces the version installed.
         "--win-upgrade-uuid", "076ee339-a406-4657-9e78-209dec6c99e3",
     )

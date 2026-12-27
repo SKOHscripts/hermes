@@ -18,6 +18,7 @@ import kotlinx.html.h1
 import kotlinx.html.p
 import java.io.File
 import java.io.IOException
+import java.lang.Boolean.getBoolean
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.channels.OverlappingFileLockException
@@ -52,14 +53,14 @@ private fun Machine.started(command: List<String>): Boolean = try {
 }
 
 /** Opens [file] or an address with what the desktop opens it with. */
-internal fun Machine.open(what: String): Boolean = started(listOf("xdg-open", what))
+internal fun Machine.open(what: String): Boolean = started(Os.CURRENT.opener(what))
 
 /** Whether the start of the command line [args] opens a window (desktop R1, R2). */
-internal fun withWindow(args: List<String>, env: Map<String, String>): Boolean {
+internal fun withWindow(args: List<String>, env: Map<String, String>, os: Os = Os.CURRENT, headless: Boolean = getBoolean("java.awt.headless")): Boolean {
     if (args.firstOrNull() in setOf("token", "import", "shadow") || args.any { it in setOf("--no-window", "--version", "--check-keyring") }) return false
     if (!env["HERMES_NO_BROWSER"].isNullOrEmpty()) return false
-    // Linux says by these whether there is a display; macOS and Windows have one.
-    return !System.getProperty("os.name").startsWith("Linux") || listOf("DISPLAY", "WAYLAND_DISPLAY").any { !env[it].isNullOrEmpty() }
+    // Linux says by these whether there is a display; macOS and Windows have one, but for a Java told otherwise, as that of the tests.
+    return listOf("DISPLAY", "WAYLAND_DISPLAY").any { !env[it].isNullOrEmpty() } || os != Os.LINUX && !headless
 }
 
 /**
@@ -78,7 +79,7 @@ internal fun forcedBrowser(env: Map<String, String>): String? = env["HERMES_BROW
 /** Opens [address] in a browser started as an application, or else in the default browser (desktop R2). Never throws: a start does not fail for its window. */
 internal fun openBrowser(address: String, env: Map<String, String>, dataFolder: Path, machine: Machine) {
     val forced = forcedBrowser(env)
-    val browser = if (forced != null && '/' in forced) {
+    val browser = if (forced != null && ('/' in forced || File.separator in forced)) {
         forced.takeIf { Files.isExecutable(Path.of(it)) }
     } else {
         appBrowser(forced, (APP_BROWSERS + listOfNotNull(forced)).filter { installed(it, env) })
@@ -120,6 +121,9 @@ internal class InstanceLock private constructor(private val channel: FileChannel
     fun release() = channel.close()
 
     companion object {
+        /** At one gibibyte, where SQLite has its own for the same reason. */
+        private const val LOCKED_BYTE = 1L shl 30
+
         private fun file(folder: Path) = folder.resolve("instance.lock")
 
         /** The lock of [folder], created with it, or `null` when an instance holds it; throws [IOException] when the folder cannot be written. */
@@ -128,7 +132,8 @@ internal class InstanceLock private constructor(private val channel: FileChannel
             // The file is never deleted: a launch that locked a deleted file would not see the next one.
             val channel = FileChannel.open(file(folder), StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE)
             val locked = try {
-                channel.tryLock() != null
+                // Windows keeps the others from reading what is locked: one byte, far after the port that a second launch reads.
+                channel.tryLock(LOCKED_BYTE, 1, false) != null
             } catch (e: OverlappingFileLockException) {
                 false // held by this very process
             }

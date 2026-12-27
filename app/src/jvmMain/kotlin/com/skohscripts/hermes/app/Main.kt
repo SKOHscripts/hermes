@@ -286,7 +286,7 @@ suspend fun launch(
     // An installation in clear opens its stores before it serves (encryption R15); an encrypted one waits for its passphrase (R1).
     val stores = if (standing == DoorState.Clear) openStores(product.recorded().first(), env, folder, null, err) ?: return Launch.Exit(2).also { lock?.release() } else null
     // The roles of the data folder, or else those handed with the image (desktop R7).
-    val roles = listOfNotNull(folder.resolve("roles.json"), machine.appPath?.parent?.parent?.resolve("roles.json")).let { all -> all.firstOrNull(Files::exists) ?: all.first() }
+    val roles = rolesFiles(folder, machine.appPath).let { all -> all.firstOrNull(Files::exists) ?: all.first() }
     return serve(
         product, tokens, resolveRequestKey(env, keyring, product.name), chosen, stores, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock,
         outbound, dryRun, standing,
@@ -299,10 +299,7 @@ private fun usageError(err: (String) -> Unit, message: String): Launch {
     return Launch.Exit(2)
 }
 
-internal fun defaultProfilePath(env: Map<String, String>): String {
-    val config = env["XDG_CONFIG_HOME"]?.takeIf { it.isNotEmpty() } ?: "${env["HOME"] ?: System.getProperty("user.home")}/.config"
-    return "$config/hermes/profile.json"
-}
+internal fun defaultProfilePath(env: Map<String, String>): String = "${configDirectory(env).resolve("profile.json")}"
 
 private fun exampleProfile(): String = Launch::class.java.getResource("/profiles/example.json")!!.readText()
 

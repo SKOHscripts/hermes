@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -20,7 +21,7 @@ class DesktopTest {
         return directory.resolve(name).also { Files.writeString(it, "#!/bin/sh\n").toFile().setExecutable(true) }
     }
 
-    private fun env(vararg more: Pair<String, String>) = mapOf("PATH" to "${folder.resolve("none")}:${folder.resolve("bin")}", "XDG_DATA_HOME" to "${folder.resolve("data")}") + more
+    private fun env(vararg more: Pair<String, String>) = mapOf("PATH" to "${folder.resolve("none")}${File.pathSeparator}${folder.resolve("bin")}", "XDG_DATA_HOME" to "${folder.resolve("data")}") + more
 
     private fun opened(vararg more: Pair<String, String>, machine: Machine = this.machine): List<List<String>> {
         started.clear()
@@ -30,7 +31,7 @@ class DesktopTest {
 
     private fun window(browser: String) = listOf(browser, "--user-data-dir=$data/browser", "--class=HERMES", "--no-first-run", "--app=http://127.0.0.1:8003/")
 
-    private val default = listOf("xdg-open", "http://127.0.0.1:8003/")
+    private val default = Os.CURRENT.opener("http://127.0.0.1:8003/")
 
     /** desktop R1, R2: a start opens the window, but for a command that serves no page, `--no-window`, `HERMES_NO_BROWSER`, and a Linux without display; an empty variable is no answer. */
     @Test
@@ -41,7 +42,10 @@ class DesktopTest {
         }
         assertTrue(withWindow(emptyList(), mapOf("WAYLAND_DISPLAY" to "wayland-0", "HERMES_NO_BROWSER" to "")))
         assertFalse(withWindow(emptyList(), DISPLAY + ("HERMES_NO_BROWSER" to "1")))
-        if (System.getProperty("os.name").startsWith("Linux")) for (env in listOf(emptyMap(), mapOf("DISPLAY" to "", "WAYLAND_DISPLAY" to ""))) assertFalse(withWindow(listOf("--window"), env), "$env")
+        for (env in listOf(emptyMap(), mapOf("DISPLAY" to "", "WAYLAND_DISPLAY" to ""))) for (os in Os.entries) {
+            assertEquals(os != Os.LINUX, withWindow(listOf("--window"), env, os, headless = false), "$os $env")
+            assertFalse(withWindow(listOf("--window"), env, os, headless = true), "$os $env")
+        }
     }
 
     /** desktop R1, R2: the window of HERMES opens, its links to elsewhere go to the default browser, and no browser starts; when it does not open, the first installed browser of the list does, started with the address as its application, its own profile and the window class; `HERMES_BROWSER` names another, by command or by path; without a browser that starts, the default browser opens. */
@@ -53,7 +57,7 @@ class DesktopTest {
         assertEquals(listOf("http://127.0.0.1:8003/"), window.opened)
         assertTrue(started.isEmpty(), "$started")
         window.elsewhere("https://gitlab.example.org/-/issues/5")
-        assertEquals(listOf(listOf("xdg-open", "https://gitlab.example.org/-/issues/5")), started)
+        assertEquals(listOf(Os.CURRENT.opener("https://gitlab.example.org/-/issues/5")), started)
         for (none in listOf(null, FakeWindow(opens = false))) {
             started.clear()
             assertFalse(openedIn(none))
@@ -66,8 +70,9 @@ class DesktopTest {
         program("vivaldi")
         program("chromium")
         assertEquals(listOf(window("chromium")), opened())
-        // A file that cannot be run is not installed.
-        Files.writeString(folder.resolve("bin/google-chrome"), "")
+        // A file that cannot be run is not installed. On Windows any file can be.
+        val chrome = Files.writeString(folder.resolve("bin/google-chrome"), "")
+        if (Files.isExecutable(chrome)) Files.delete(chrome)
         assertEquals(listOf(window("chromium")), opened())
 
         program("my-browser")
@@ -93,18 +98,18 @@ class DesktopTest {
         val err = mutableListOf<String>()
         val file = data.resolve("start-failure.txt")
         startFailure(env(), listOf("no profile at /somewhere", "second line"), open = false, machine, err::add)
-        assertEquals("no profile at /somewhere\nsecond line\n", Files.readString(file))
+        assertEquals(listOf("no profile at /somewhere", "second line"), Files.readAllLines(file))
         assertEquals(listOf("Why HERMES did not start is in $file."), err)
         assertTrue(started.isEmpty(), "$started")
 
         startFailure(env(), listOf("java.lang.IllegalStateException: boom", "\tat somewhere"), open = true, machine, err::add)
-        assertEquals("java.lang.IllegalStateException: boom\n\tat somewhere\n", Files.readString(file))
-        assertEquals(listOf(listOf("xdg-open", "$file")), started)
+        assertEquals(listOf("java.lang.IllegalStateException: boom", "\tat somewhere"), Files.readAllLines(file))
+        assertEquals(listOf(Os.CURRENT.opener("$file")), started)
 
         // A data folder that cannot be written is said, and nothing fails.
         val blocked = Files.writeString(folder.resolve("file"), "")
         err.clear()
         startFailure(mapOf("XDG_DATA_HOME" to "$blocked"), listOf("x"), open = true, machine, err::add)
-        assertTrue(err.single().startsWith("Why HERMES did not start could not be written to $blocked/hermes/start-failure.txt: "), "$err")
+        assertTrue(err.single().startsWith("Why HERMES did not start could not be written to ${blocked.resolve("hermes/start-failure.txt")}: "), "$err")
     }
 }

@@ -48,6 +48,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.HexFormat
 import kotlin.io.path.createTempDirectory
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.name
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
@@ -144,7 +145,7 @@ class LockTest {
 
     /** The files of the data directory and what they hold, the lock of the running instance aside. */
     private fun files(): Map<String, List<Byte>> = Files.walk(folder).use { all -> all.filter(Files::isRegularFile).toList() }
-        .filter { it.name != "instance.lock" }.associate { "${folder.relativize(it)}" to Files.readAllBytes(it).toList() }
+        .filter { it.name != "instance.lock" }.associate { folder.relativize(it).invariantSeparatorsPathString to Files.readAllBytes(it).toList() }
 
     private suspend fun Browser.unlock(with: String = passphrase, next: String? = null): HttpResponse = post("/unlock" + next?.let { "?next=$it" }.orEmpty(), "passphrase" to with)
 
@@ -231,7 +232,7 @@ class LockTest {
         assertEquals(
             listOf(
                 "HERMES $version is running at http://127.0.0.1:${hermes.port}/work-items (profile example). Press Ctrl+C to stop.",
-                "The history of the work items is recorded in $folder/learning.db at each refresh (profile key learning.record).",
+                "The history of the work items is recorded in ${folder.resolve("learning.db")} at each refresh (profile key learning.record).",
                 "Dry run: nothing is written to the tracker.",
             ),
             out,
@@ -677,7 +678,7 @@ class LockTest {
         assertEquals(
             listOf(
                 "HERMES $version is running at http://127.0.0.1:${hermes.port}/work-items (profile example). Press Ctrl+C to stop.",
-                "The history of the work items is recorded in $folder/learning.db at each refresh (profile key learning.record).",
+                "The history of the work items is recorded in ${folder.resolve("learning.db")} at each refresh (profile key learning.record).",
                 "Dry run: nothing is written to the tracker.",
             ),
             out,

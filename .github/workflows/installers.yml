@@ -1,5 +1,4 @@
-# The files that install HERMES on Windows and on macOS (docs/spec/systems.md): built, installed, started, updated and removed on
-# the system they are for. Called by the checks and by the release: what the release publishes is what the checks tried.
+# TEMPORARY: evidence for docs/spec/systems.md.
 name: HERMES for Windows and macOS
 
 on:
@@ -40,8 +39,181 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v5
       - uses: ./.github/actions/resolve-plugins
-      - name: Tests
+      - name: Installer
+        run: |
+          mkdir -p pictures
+          ./gradlew --no-daemon :app:packageInstaller
+          ls -la app/build/installer
+      - name: Install on Windows
+        if: runner.os == 'Windows'
+        run: |
+          local=$(cygpath "$LOCALAPPDATA"); roaming=$(cygpath "$APPDATA")
+          file=$(cygpath -w "$(ls "$PWD"/app/build/installer/hermes-*.msi)")
+          time MSYS_NO_PATHCONV=1 msiexec /i "$file" /qn /l*v "$(cygpath -w "$RUNNER_TEMP/install.log")" || { iconv -f UTF-16LE -t UTF-8 "$RUNNER_TEMP/install.log" | tail -60; exit 1; }
+          echo "HERMES=$local/HERMES-app/HERMES.exe" >> "$GITHUB_ENV"
+          echo "PROFILE=$roaming/HERMES/profile.json" >> "$GITHUB_ENV"
+          echo "DATA=$local/HERMES" >> "$GITHUB_ENV"
+          ls -la "$local/HERMES-app" "$roaming/Microsoft/Windows/Start Menu/Programs/HERMES" ~/Desktop
+          reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall' //s //f HERMES || true
+      - name: Install on macOS
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -readonly app/build/installer/hermes-*.dmg | tail -1
+          cp -R /Volumes/HERMES/HERMES.app /Applications/
+          hdiutil detach /Volumes/HERMES
+          codesign --verify --deep --strict /Applications/HERMES.app
+          echo "HERMES=/Applications/HERMES.app/Contents/MacOS/HERMES" >> "$GITHUB_ENV"
+          echo "PROFILE=$HOME/Library/Application Support/HERMES/profile.json" >> "$GITHUB_ENV"
+          echo "DATA=$HOME/Library/Application Support/HERMES/data" >> "$GITHUB_ENV"
+          echo "lowest macOS of each file:"
+          find /Applications/HERMES.app -type f | while read -r f; do
+            otool -l "$f" 2>/dev/null | awk '/LC_BUILD_VERSION/{b=1} b&&/minos/{print $2; exit} /LC_VERSION_MIN_MACOSX/{m=1} m&&/version/{print $2; exit}'
+          done | sort -V | uniq -c
+      - name: Start on the demo
+        run: |
+          "$HERMES" --demo --port 8000 > pictures/demo.log 2>&1 &
+          pid=$!
+          for _ in $(seq 1 90); do
+            if curl -sf http://127.0.0.1:8000/work-items | grep -q "12 work items" && grep -q "The window is open." pictures/demo.log; then ok=1; break; fi
+            sleep 1
+          done
+          cat pictures/demo.log
+          sleep 5
+          cat > "$RUNNER_TEMP/picture.sh" <<'END'
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -NoProfile -Command 'Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("'"$1"'")'
+          else
+            screencapture -x "$1"
+          fi
+          END
+          bash "$RUNNER_TEMP/picture.sh" pictures/demo.png
+          kill "$pid"
+          test -n "$ok"
+      - name: Profile, data and keyring
         continue-on-error: true
+        run: |
+          "$HERMES" --no-window --port 8001 > pictures/first.log 2>&1 &
+          pid=$!
+          for _ in $(seq 1 60); do if curl -sf http://127.0.0.1:8001/protect > /dev/null; then break; fi; sleep 1; done
+          curl -s -o /dev/null -w "protect: %{http_code}\n" -d choice=clear http://127.0.0.1:8001/protect
+          curl -s -o /dev/null -w "work items: %{http_code}\n" http://127.0.0.1:8001/work-items
+          cat pictures/first.log
+          kill "$pid"; sleep 2
+          ls -la "$(dirname "$PROFILE")" "$DATA"
+          test -s "$PROFILE" && test -s "$DATA/hermes.db"
+          printf 'a-secret-of-20-chars\n' | "$HERMES" token set; echo "token set: $?"
+          "$HERMES" --check-keyring; echo "check: $?"
+          if [ "$RUNNER_OS" = Windows ]; then cmdkey //list | grep -i -B1 -A4 hermes; else security find-generic-password -s HERMES | grep -v "blob\|data"; fi
+      - name: A start that fails opens its file
+        continue-on-error: true
+        run: |
+          folder="$RUNNER_TEMP/a folder & co"; mkdir -p "$folder"
+          if [ "$RUNNER_OS" = Windows ]; then folder=$(cygpath -w "$folder"); fi
+          XDG_DATA_HOME="$folder" "$HERMES" --profile missing.json < /dev/null > pictures/failure.log 2>&1 || echo "exit $?"
+          cat pictures/failure.log
+          sleep 6
+          bash "$RUNNER_TEMP/picture.sh" pictures/failure.png
+          if [ "$RUNNER_OS" = Windows ]; then tasklist | grep -i "notepad" || echo "no Notepad"; else pgrep -fl TextEdit || echo "no TextEdit"; fi
+          # An address with an & reaches the browser whole.
+          (python3 -m http.server 8002 > pictures/browser.log 2>&1 || python -m http.server 8002 > pictures/browser.log 2>&1) &
+          sleep 2
+          if [ "$RUNNER_OS" = Windows ]; then rundll32 url.dll,FileProtocolHandler "http://127.0.0.1:8002/x?a=1&b=2"; else open "http://127.0.0.1:8002/x?a=1&b=2"; fi
+          sleep 12
+          bash "$RUNNER_TEMP/picture.sh" pictures/browser.png
+          cat pictures/browser.log
+      - name: What the system says of a file that comes from the web
+        continue-on-error: true
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp app/build/installer/hermes-*.msi "$RUNNER_TEMP/downloaded.msi"
+            powershell -NoProfile -Command 'Set-Content -Path "$env:RUNNER_TEMP\downloaded.msi" -Stream Zone.Identifier -Value "[ZoneTransfer]","ZoneId=3","HostUrl=https://github.com/"; Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" -Name SmartScreenEnabled -ErrorAction SilentlyContinue; Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy" -ErrorAction SilentlyContinue; Start-Process explorer.exe "$env:RUNNER_TEMP\downloaded.msi"'
+            sleep 15
+            bash "$RUNNER_TEMP/picture.sh" pictures/warning.png
+            tasklist | grep -i "smartscreen\|msiexec" || true
+          else
+            spctl --status || true
+            sudo spctl --global-enable || true
+            spctl --status || true
+            cp -R /Applications/HERMES.app "$RUNNER_TEMP/HERMES.app"
+            xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$RUNNER_TEMP/HERMES.app"
+            spctl --assess --type execute --verbose=4 "$RUNNER_TEMP/HERMES.app" || true
+            open "$RUNNER_TEMP/HERMES.app" || true
+            sleep 12
+            bash "$RUNNER_TEMP/picture.sh" pictures/warning.png
+            pkill -f "$RUNNER_TEMP/HERMES.app" || true
+          fi
+      - name: Update
+        continue-on-error: true
+        run: |
+          sum() { if command -v sha256sum > /dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+          sum "$PROFILE" "$DATA/hermes.db" "$DATA/learning.db" > "$RUNNER_TEMP/before.txt"; cat "$RUNNER_TEMP/before.txt"
+          ./gradlew --no-daemon :app:packageInstaller -Phermes.version=9.9.9 -q
+          ls -la app/build/installer
+          if [ "$RUNNER_OS" = Windows ]; then
+            file=$(cygpath -w "$(ls "$PWD"/app/build/installer/hermes-*.msi)")
+            MSYS_NO_PATHCONV=1 msiexec /i "$file" /qn /l*v "$(cygpath -w "$RUNNER_TEMP/update.log")" || { iconv -f UTF-16LE -t UTF-8 "$RUNNER_TEMP/update.log" | tail -60; }
+            reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall' //s //v DisplayVersion || true
+          else
+            hdiutil attach -nobrowse -readonly app/build/installer/hermes-*.dmg | tail -1
+            rm -rf /Applications/HERMES.app; cp -R /Volumes/HERMES/HERMES.app /Applications/; hdiutil detach /Volumes/HERMES
+          fi
+          "$HERMES" --version
+          sum "$PROFILE" "$DATA/hermes.db" "$DATA/learning.db" | diff "$RUNNER_TEMP/before.txt" - && echo "UPDATE KEEPS THE PROFILE AND THE DATA"
+          "$HERMES" --check-keyring > pictures/keyring-after-update.log 2>&1 &
+          pid=$!
+          sleep 15
+          bash "$RUNNER_TEMP/picture.sh" pictures/keyring-after-update.png
+          cat pictures/keyring-after-update.log
+          kill "$pid" 2>/dev/null && echo "it was still waiting" || true
+      - name: Removal
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        run: |
+          file=$(cygpath -w "$(ls "$PWD"/app/build/installer/hermes-*.msi)")
+          MSYS_NO_PATHCONV=1 msiexec /x "$file" /qn /l*v "$(cygpath -w "$RUNNER_TEMP/remove.log")"; echo "exit $?"
+          sum() { sha256sum "$@"; }
+          sum "$PROFILE" "$DATA/hermes.db" "$DATA/learning.db" | diff "$RUNNER_TEMP/before.txt" - && echo "REMOVAL KEEPS THE PROFILE AND THE DATA"
+          ls -la "$(dirname "$HERMES")" "$(cygpath "$APPDATA")/Microsoft/Windows/Start Menu/Programs/HERMES" ~/Desktop || true
+      - name: Without an administrator right
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $file = (Get-ChildItem app/build/installer/*.msi).FullName
+          Copy-Item $file C:\Users\Public\hermes.msi
+          $word = 'Zz9!' + [guid]::NewGuid().ToString('N')
+          $secret = ConvertTo-SecureString $word -AsPlainText -Force
+          New-LocalUser -Name ana -Password $secret | Out-Null
+          Add-LocalGroupMember -Group Users -Member ana
+          $who = New-Object System.Management.Automation.PSCredential('ana', $secret)
+          $p = Start-Process msiexec -ArgumentList '/i', 'C:\Users\Public\hermes.msi', '/qn', '/l*v', 'C:\Users\Public\ana.log' -Credential $who -LoadUserProfile -Wait -PassThru -WorkingDirectory C:\Users\Public
+          "exit $($p.ExitCode)"
+          Get-ChildItem C:\Users\ana\AppData\Local\HERMES-app -ErrorAction SilentlyContinue | Select-Object Name
+          Get-Content C:\Users\Public\ana.log -ErrorAction SilentlyContinue | Select-Object -Last 12
+      - name: Folder of the installation inside another one
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        run: |
+          "$JAVA_HOME/bin/jpackage" --verbose --type msi --name HERMES --app-version 1.0.0 --app-image app/build/jpackage/HERMES --dest nested --win-per-user-install --install-dir 'Programs\HERMES' 2>&1 | grep -i "ICE\|LGHT" | sort | uniq | head -20
+      - name: The installer of the other tool of the suite, on data in its folder
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir other && cd other
+          for v in 4.10.0 4.11.0; do gh release download "v$v" -R SKOHscripts/Kairos -p '*.msi' -D "$v"; done
+          data="$(cygpath "$LOCALAPPDATA")/Kairos/v3"
+          MSYS_NO_PATHCONV=1 msiexec /i "$(cygpath -w "$PWD/4.10.0/Kairos-windows-x64.msi")" /qn; echo "install: $?"
+          mkdir -p "$data"; echo kept > "$data/probe.txt"
+          ls "$data/.."
+          MSYS_NO_PATHCONV=1 msiexec /i "$(cygpath -w "$PWD/4.11.0/Kairos-windows-x64.msi")" /qn; echo "update: $?"
+          if [ -f "$data/probe.txt" ]; then echo "UPDATE KEEPS THE DATA OF THE OTHER TOOL"; else echo "UPDATE DELETES THE DATA OF THE OTHER TOOL"; fi
+          mkdir -p "$data"; echo kept > "$data/probe.txt"
+          MSYS_NO_PATHCONV=1 msiexec /x "$(cygpath -w "$PWD/4.11.0/Kairos-windows-x64.msi")" /qn; echo "removal: $?"
+          if [ -f "$data/probe.txt" ]; then echo "REMOVAL KEEPS THE DATA OF THE OTHER TOOL"; else echo "REMOVAL DELETES THE DATA OF THE OTHER TOOL"; fi
+      - name: Tests
+        if: always()
         run: ./gradlew --no-daemon jvmTest --continue
       - uses: actions/upload-artifact@v6
         if: always()
@@ -49,62 +221,9 @@ jobs:
           name: tests-${{ matrix.system }}
           path: "*/build/test-results/**/*.xml"
           retention-days: 3
-      - name: Image
-        run: ./gradlew --no-daemon :app:packageAppImage
-      - name: Files of the image
-        run: |
-          find app/build/jpackage -type f | sed 's/^/  /' | head -400 > "$RUNNER_TEMP/files.txt"
-          cat "$RUNNER_TEMP/files.txt"
-          du -sh app/build/jpackage/*
-      - name: Start the image
-        continue-on-error: true
-        run: |
-          if [ "$RUNNER_OS" = Windows ]; then hermes=app/build/jpackage/HERMES/HERMES.exe; else hermes=app/build/jpackage/HERMES.app/Contents/MacOS/HERMES; fi
-          mkdir -p pictures
-          "$hermes" --demo --port 8000 > pictures/hermes.log 2>&1 &
-          pid=$!
-          for _ in $(seq 1 90); do
-            if curl -sf http://127.0.0.1:8000/work-items | grep -q "12 work items" && grep -q "The window is open." pictures/hermes.log; then echo "The window is open."; break; fi
-            sleep 1
-          done
-          cat pictures/hermes.log
-          sleep 5
-          if [ "$RUNNER_OS" = Windows ]; then
-            powershell -NoProfile -Command 'Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("pictures/window.png")'
-            tasklist | grep -i hermes || true
-          else
-            screencapture -x pictures/window.png || true
-            ps aux | grep -i hermes | head
-          fi
-          kill "$pid" || true
-          sleep 2
-          if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM HERMES.exe || true; fi
-      - name: Installer
-        run: |
-          ./gradlew --no-daemon :app:packageInstaller
-          ls -la app/build/installer
-      - name: Signature
-        if: runner.os == 'macOS'
-        continue-on-error: true
-        run: |
-          codesign --verify --deep --strict --verbose=2 app/build/jpackage/HERMES.app || true
-          codesign -dvvv app/build/jpackage/HERMES.app || true
-          hdiutil attach app/build/installer/*.dmg
-          ls -la /Volumes/HERMES
-          codesign --verify --deep --strict --verbose=2 /Volumes/HERMES/HERMES.app || true
-          spctl --assess --type execute --verbose=4 /Volumes/HERMES/HERMES.app || true
-          plutil -p /Volumes/HERMES/HERMES.app/Contents/Info.plist
-          otool -l /Volumes/HERMES/HERMES.app/Contents/app/libjfxwebkit.dylib | grep -A4 LC_BUILD_VERSION || true
-          otool -l /Volumes/HERMES/HERMES.app/Contents/runtime/Contents/Home/lib/server/libjvm.dylib | grep -A4 LC_BUILD_VERSION || true
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: pictures-${{ matrix.system }}
           path: pictures
           retention-days: 7
-      - uses: actions/upload-artifact@v6
-        with:
-          name: hermes-${{ matrix.system }}
-          path: app/build/installer/hermes-*
-          retention-days: 7
-          if-no-files-found: error

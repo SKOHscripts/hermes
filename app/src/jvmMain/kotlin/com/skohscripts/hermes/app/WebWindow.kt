@@ -34,13 +34,7 @@ internal class WebWindow : AppWindow {
     /** Where the last file went, first the folder of the downloads. */
     private var folder: Path? = null
 
-    // shortcut: the portal of the Linux desktops only; macOS and Windows have settings of their own (#305).
-    override val dark: Boolean by lazy {
-        "uint32 1" in said(
-            "gdbus", "call", "--session", "--timeout", "2", "--dest", "org.freedesktop.portal.Desktop", "--object-path", "/org/freedesktop/portal/desktop",
-            "--method", "org.freedesktop.portal.Settings.Read", "org.freedesktop.appearance", "color-scheme",
-        )
-    }
+    override val dark: Boolean by lazy { Os.CURRENT.dark() }
 
     override fun open(address: String, folder: Path, elsewhere: (String) -> Unit, shown: () -> Unit, closed: () -> Unit): Boolean = try {
         // Both would go to the home directory otherwise: the native libraries of a run out of the image, and the storage of the pages.
@@ -107,6 +101,9 @@ internal class WebWindow : AppWindow {
         engine.titleProperty().addListener { _, _, title -> if (!title.isNullOrEmpty()) stage.title = title }
         stage.setOnCloseRequest { closed() }
         stage.show()
+        // The frame comes on top of the pages: on a smaller screen the title would be out of it.
+        if (stage.width > screen.width) { stage.x = screen.minX; stage.width = screen.width }
+        if (stage.height > screen.height) { stage.y = screen.minY; stage.height = screen.height }
         view.requestFocus()
         engine.load(address)
     }
@@ -154,28 +151,21 @@ internal class WebWindow : AppWindow {
 /** What a key of the window does (desktop R11). */
 internal enum class WindowKey { LARGER, SMALLER, USUAL_SIZE, RELOAD, BACK, FORWARD }
 
-/** What the key [code], which types [text], does with [shortcut], Ctrl on Linux, or [alt] held; null for a key of the page. */
-internal fun windowKey(code: KeyCode, text: String, shortcut: Boolean, alt: Boolean): WindowKey? = when {
+/** What the key [code], which types [text], does with [shortcut], Cmd on macOS and Ctrl elsewhere, or [alt] held; null for a key of the page. */
+internal fun windowKey(code: KeyCode, text: String, shortcut: Boolean, alt: Boolean, os: Os = Os.CURRENT): WindowKey? = when {
     shortcut && code in listOf(KeyCode.PLUS, KeyCode.EQUALS, KeyCode.ADD) -> WindowKey.LARGER
     shortcut && code in listOf(KeyCode.MINUS, KeyCode.SUBTRACT) -> WindowKey.SMALLER
     // The key 0 of a French keyboard types an "à", which has no code.
     shortcut && (code in listOf(KeyCode.DIGIT0, KeyCode.NUMPAD0) || text == "à") -> WindowKey.USUAL_SIZE
     code == KeyCode.F5 || shortcut && code == KeyCode.R -> WindowKey.RELOAD
-    alt && code == KeyCode.LEFT -> WindowKey.BACK
-    alt && code == KeyCode.RIGHT -> WindowKey.FORWARD
+    // On macOS Option with an arrow moves by a word in a field (systems R9).
+    if (os == Os.MACOS) shortcut && code == KeyCode.OPEN_BRACKET else alt && code == KeyCode.LEFT -> WindowKey.BACK
+    if (os == Os.MACOS) shortcut && code == KeyCode.CLOSE_BRACKET else alt && code == KeyCode.RIGHT -> WindowKey.FORWARD
     else -> null
 }
 
-/** What [command] prints; nothing when it is not there, fails, or takes more than three seconds. */
-private fun said(vararg command: String): String = try {
-    val process = ProcessBuilder(*command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
-    if (process.waitFor(3, TimeUnit.SECONDS) && process.exitValue() == 0) process.inputReader().readText().trim() else "".also { process.destroy() }
-} catch (e: IOException) {
-    ""
-}
-
-/** The folder of the downloads: the one the Linux desktop names in the language of the person, or the usual one. */
-private fun downloads(): Path = said("xdg-user-dir", "DOWNLOAD").takeIf { it.isNotEmpty() }?.let(Path::of) ?: Path.of(System.getProperty("user.home"), "Downloads")
+/** The folder of the downloads: the one the Linux desktop names in the language of the person, or the usual one, which macOS and Windows show in it. */
+private fun downloads(): Path = said(listOf("xdg-user-dir", "DOWNLOAD")).takeIf { it.isNotEmpty() }?.let(Path::of) ?: Path.of(System.getProperty("user.home"), "Downloads")
 
 /** Writes [file] by [write], beside it first: a copy that fails leaves what was there before, and nothing of its own (desktop R9). */
 internal suspend fun replaced(file: Path, write: suspend (OutputStream) -> Unit) {

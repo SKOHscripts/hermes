@@ -28,6 +28,7 @@ import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import kotlinx.coroutines.test.runTest
+import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
@@ -52,19 +53,22 @@ class StoreTest {
     private suspend fun run(vararg args: String, env: Map<String, String>) =
         launch(args.toList(), env + ("HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN), MemoryKeyring(), {}, err::add) { null }
 
-    private fun permissions(path: Path) = PosixFilePermissions.toString(Files.getPosixFilePermissions(path))
+    // Windows has no such permissions: a folder has the rights of the one that holds it.
+    private val posix = "posix" in FileSystems.getDefault().supportedFileAttributeViews()
+
+    private fun permissions(path: Path) = if (posix) PosixFilePermissions.toString(Files.getPosixFilePermissions(path)) else null
 
     /** storage R14: the store is `hermes.db` in the data directory, from XDG_DATA_HOME or the home directory, created for the user only. */
     @Test
     fun opensTheStoreInTheDataDirectory() = runTest {
         assertEquals(dir.resolve("xdg/hermes"), dataDirectory(mapOf("XDG_DATA_HOME" to "$dir/xdg", "HOME" to "$dir/home")))
-        assertEquals(dir.resolve("home/.local/share/hermes"), dataDirectory(mapOf("XDG_DATA_HOME" to "", "HOME" to "$dir/home")))
-        assertEquals(Path.of(System.getProperty("user.home"), ".local/share/hermes"), dataDirectory(emptyMap()))
+        assertEquals(dir.resolve("home/.local/share/hermes"), dataDirectory(mapOf("XDG_DATA_HOME" to "", "HOME" to "$dir/home"), Os.LINUX))
+        assertEquals(Path.of(System.getProperty("user.home"), ".local/share/hermes"), dataDirectory(emptyMap(), Os.LINUX))
 
         val running = assertIs<Launch.Running>(run("--profile", exampleProfile(), env = inClear(mapOf("XDG_DATA_HOME" to "$dir/xdg"))))
         try {
             assertTrue(dir.resolve("xdg/hermes/hermes.db").exists())
-            assertEquals("rwx------", permissions(dir.resolve("xdg/hermes")))
+            assertEquals("rwx------".takeIf { posix }, permissions(dir.resolve("xdg/hermes")))
             // Nothing is read from the tracker at start: the cache waits for a refresh.
             assertNull(running.store.refreshedAt(settings.apiUrl, settings.project))
         } finally {
@@ -73,10 +77,11 @@ class StoreTest {
         assertEquals(emptyList(), err)
 
         // A directory that exists keeps its permissions, and its file its data.
-        val shared = Files.createDirectories(dir.resolve("shared/hermes"), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwxr-xr-x")))
+        val shared = Files.createDirectories(dir.resolve("shared/hermes"))
+        if (posix) Files.setPosixFilePermissions(shared, PosixFilePermissions.fromString("rwxr-xr-x"))
         openStore(mapOf("XDG_DATA_HOME" to "$dir/shared"), err::add)!!.use { it.replaceProjectCache("t", "p", listOf(WorkItem(1, "Kept", WorkItemState.OPEN, "")), emptyList()) }
         openStore(mapOf("XDG_DATA_HOME" to "$dir/shared"), err::add)!!.use { assertEquals(listOf("Kept"), it.workItems("t", "p").map { item -> item.title }) }
-        assertEquals("rwxr-xr-x", permissions(shared))
+        assertEquals("rwxr-xr-x".takeIf { posix }, permissions(shared))
     }
 
     /** storage R14: a directory that cannot be created, or a file of a newer HERMES, stops the start with the message and code 2; --version opens nothing. */
@@ -84,7 +89,7 @@ class StoreTest {
     fun stopsWhenTheStoreDoesNotOpen() = runTest {
         val blocked = dir.resolve("blocked").apply { writeText("a file where the data directory should be") }
         assertEquals(Launch.Exit(2), run("--profile", exampleProfile(), env = mapOf("XDG_DATA_HOME" to "$blocked")))
-        assertTrue(err.single().startsWith("local database $blocked/hermes/hermes.db: "), err.single())
+        assertTrue(err.single().startsWith("local database ${blocked.resolve("hermes/hermes.db")}: "), err.single())
 
         err.clear()
         val newer = Files.createDirectories(dir.resolve("newer/hermes")).resolve("hermes.db")
