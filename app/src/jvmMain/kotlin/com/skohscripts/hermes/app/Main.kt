@@ -500,7 +500,7 @@ private suspend fun serve(
         refreshRoute(profile, tracker, store, notice, err, record, ready.trackers)
         backlogPage(ready.trackers, store, notice, product.without(Part.BACKLOG))
         backlogEdit(ready.trackers, store, notice, err)
-        categorisationPage(profile, tracker, store, notice, err, dryRun)
+        categorisationPage(ready.trackers, store, notice, err, product.without(Part.BACKLOG))
         milestonesPage(profile, tracker, store, notice, err, dryRun, record)
         val journal = Journal(store, profile)
         val linkSync = LinkSync(profile, store, dryRun, requests, err, tracker, journal)

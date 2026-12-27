@@ -41,7 +41,14 @@ fun categorise(item: WorkItem, criteria: List<Criterion>, known: Set<String>, th
 }
 
 /** What the page asks of the view (categorisation R4, R6): [days] is 0 for no window, [missing] the rank of a criterion. */
-data class TriageQuery(val days: Int = 0, val missing: Int? = null, val showComplete: Boolean = false, val leastFilled: Boolean = false)
+data class TriageQuery(
+    val days: Int = 0,
+    val missing: Int? = null,
+    val showComplete: Boolean = false,
+    val leastFilled: Boolean = false,
+    /** The names of the trackers to list, all when empty (product R43): a view holds the items of one, so its caller applies it. */
+    val trackers: List<String> = emptyList(),
+)
 
 /** The counts of the window, before the filters (categorisation R5). */
 data class TriageCounts(val total: Int, val complete: Int, val missingByCriterion: List<Int>) {
@@ -54,6 +61,12 @@ data class TriageCounts(val total: Int, val complete: Int, val missingByCriterio
 /** The view of the categorisation (categorisation R4 to R7); [choices] holds the values offered for each criterion. */
 class TriageView(val rows: List<Categorised>, val counts: TriageCounts, val choices: List<List<String>>)
 
+/** The order of the rows (categorisation R6): the most recent first, after the one that lacks the most when [leastFilled]. */
+fun triageOrder(leastFilled: Boolean): Comparator<Categorised> {
+    val recent = compareByDescending<Categorised> { it.item.createdAt.orEmpty() }
+    return if (leastFilled) compareByDescending<Categorised> { it.missing.size }.then(recent) else recent
+}
+
 /** The view of [items] on [today], `YYYY-MM-DD` (categorisation R4 to R7); [themes] is `null` when the rule of R3 is off. */
 fun triageView(items: List<WorkItem>, criteria: List<Criterion>, themes: ThemeSettings?, query: TriageQuery, today: String): TriageView {
     val since = if (query.days > 0) epochDay(today)!! - query.days else null
@@ -65,8 +78,7 @@ fun triageView(items: List<WorkItem>, criteria: List<Criterion>, themes: ThemeSe
     val shown = window
         .filter { query.missing == null || query.missing !in criteria.indices || query.missing in it.missing }
         .filter { query.showComplete || it.missing.isNotEmpty() }
-        .sortedByDescending { it.item.createdAt.orEmpty() }
-        .let { rows -> if (query.leastFilled) rows.sortedByDescending { it.missing.size } else rows }
+        .sortedWith(triageOrder(query.leastFilled))
     return TriageView(shown, counts, criteria.map { criterion -> known.filter { labelFills(it, criterion.prefix) }.sorted() })
 }
 

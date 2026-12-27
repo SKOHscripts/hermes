@@ -54,14 +54,25 @@ internal class Patience {
  * [name] is the one the pages give it, `null` when the product has no other (product R2, R3).
  */
 internal class Reached(val profile: Profile, val tracker: DeliveryTracker, val dryRun: DryRun, val record: Record? = null, val name: String? = null) {
-    /** The address of its work items, which a number alone never reaches when the product has several trackers (product R4). */
-    val workItems: String get() = listOfNotNull("/work-items", name).joinToString("/")
+    /** The address of [path] for this tracker, which a number alone never reaches when the product has several (product R4). */
+    fun at(path: String): String = listOfNotNull(path, name).joinToString("/")
+
+    val workItems: String get() = at("/work-items")
 
     fun ref(number: Long) = ItemRef(name, number)
 
     /** The value that names an item in a form: `lib#12`, or `12` in a product of one tracker. */
     fun value(number: Long) = "${ref(number)}".removePrefix("#")
+
+    /** [text] as a page says it of this tracker: "lib: …", or [text] alone in a product of one (product R43). */
+    fun said(text: String) = if (name == null) text else "$name${colon()}$text"
+
+    /** Whether a page whose filter "Tracker" keeps those [names], all when there are none, shows this one (product R43). */
+    fun keptBy(names: List<String>): Boolean = names.isEmpty() || name in names
 }
+
+/** Those of the [names] of a page that an address [asked] for (product R43): all of them, none, or a name that is not one filter nothing. */
+internal fun keptTrackers(asked: List<String>, names: List<String>): List<String> = names.filter { it in asked }.takeIf { it.size < names.size }.orEmpty()
 
 /**
  * The profile that each tracker of the product is recorded with in the learning base (machine-learning R7): the learning
