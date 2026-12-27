@@ -1,10 +1,39 @@
 """Tests of the user pages (docs/spec/user-pages.md): python3 -m unittest discover -s tools -p 'test_*.py'."""
+import hashlib
+import io
 import json
 import pathlib
 import re
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import textwrap
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+# The latest release of GitHub, from a folder: the last argument is the address of the file.
+DOWNLOAD = """#!/bin/sh
+for url; do :; done
+case "$url" in
+  https://github.com/SKOHscripts/hermes/releases/latest/download/*) cp "$RELEASE/${url##*/}" . ;;
+  *) exit 22 ;;
+esac
+"""
+# HERMES runs while the file "runs" is there.
+PGREP = """#!/bin/sh
+[ -e "$HOME/runs" ] && echo "42 hermes"
+"""
+
+
+def section(title: str) -> str:
+    page = (ROOT / "docs/about/use.md").read_text(encoding="utf-8")
+    return re.search(rf"^## {title}\n(.*?)(?=^## )", page, re.DOTALL | re.MULTILINE)[1]
+
+
+def lines_to_paste(title: str) -> list:
+    return [textwrap.dedent(block) for block in re.findall(r"```bash\n(.*?)```", section(title), re.DOTALL)]
 
 
 class UserPagesTest(unittest.TestCase):
@@ -31,6 +60,66 @@ class UserPagesTest(unittest.TestCase):
         self.assertEqual({*schema["required"], *schema["oneOf"][0]["required"]}, set(profile))
         tracker = schema["properties"]["deliveryTracker"]
         self.assertEqual(set(tracker["required"]), set(profile["deliveryTracker"]))
+
+    def test_use_lines_run_as_written(self):
+        """user-pages R5: the lines of the page, run as they are written, install HERMES and update it."""
+        install, link = lines_to_paste("Install")
+        with tempfile.TemporaryDirectory() as folder:
+            home, release, tools = (pathlib.Path(folder, name) for name in ("home", "release", "tools"))
+            for made in (home, release, tools):
+                made.mkdir()
+            for name in ("bash", "cp", "grep", "gzip", "ln", "mkdir", "mktemp", "rm", "sha256sum", "tar"):
+                (tools / name).symlink_to(shutil.which(name))
+            for name, text in (("curl", DOWNLOAD), ("pgrep", PGREP)):
+                (tools / name).write_text(text)
+                (tools / name).chmod(0o755)
+
+            def publish(version):
+                name = f"hermes-{version}-linux-x64.tar.gz"
+                with tarfile.open(release / name, "w:gz") as archive:
+                    program = f"#!/bin/sh\necho HERMES {version}\n".encode()
+                    for path, data in (("bin/hermes", program), (f"lib/{version}.jar", b"")):
+                        file = tarfile.TarInfo(f"hermes/{path}")
+                        file.size, file.mode = len(data), 0o755
+                        archive.addfile(file, io.BytesIO(data))
+                digest = hashlib.sha256((release / name).read_bytes()).hexdigest()
+                (release / "SHA256SUMS").write_text(f"{digest}  {name}\n{'0' * 64}  wall-e-{version}-linux-x64\n")
+                return release / name
+
+            def paste(lines):
+                env = {"HOME": home, "USER": "someone", "PATH": tools, "TMPDIR": folder, "RELEASE": release}
+                done = subprocess.run(["/bin/sh", "-c", lines], env=env, capture_output=True, text=True)
+                return done.returncode, done.stdout.split("\n")[-2:-1]
+
+            def files():
+                return {str(path.relative_to(home)): path.read_text() for path in home.rglob("*") if path.is_file()}
+
+            publish("1.0.0")
+            self.assertEqual(paste(install), (0, ["HERMES 1.0.0"]))
+            self.assertEqual(paste(link), (0, []))
+            menu = ".local/share/applications/hermes.desktop"
+            for kept in (".config/hermes/profile.json", ".local/share/hermes/hermes.db", menu):
+                (home / kept).parent.mkdir(parents=True, exist_ok=True)
+                (home / kept).write_text(f"mine: {kept}")
+            before = files()
+
+            archive = publish("1.1.0")
+            (home / "runs").touch()
+            self.assertEqual(paste(install), (1, ["42 hermes"]))
+            (home / "runs").unlink()
+            archive.write_bytes(archive.read_bytes()[:-1])
+            self.assertEqual(paste(install)[0], 1)
+            self.assertEqual(files(), before, "a running HERMES or a wrong archive changes nothing")
+
+            publish("1.1.0")
+            self.assertEqual(paste(install), (0, ["HERMES 1.1.0"]))
+            program = {".local/opt/hermes/lib/1.1.0.jar", ".local/opt/hermes/bin/hermes", ".local/bin/hermes"}
+            after = files()
+            self.assertEqual({path for path in after if after[path] != before.get(path)}, program)
+            self.assertEqual({path for path in before if path not in after}, {".local/opt/hermes/lib/1.0.0.jar"})
+
+            (tools / "curl").rename(tools / "wget")
+            self.assertEqual(paste(install), (0, ["HERMES 1.1.0"]))
 
 
 if __name__ == "__main__":
