@@ -446,7 +446,7 @@ script is one that HERMES does not know.
 
 ## Follow the work
 
-HERMES does not replace the Python version yet: the [roadmap](roadmap.md) says what is left before version 1.0.0.
+HERMES replaced the Python version on 2026-12-27. The [roadmap](roadmap.md) says what is left before version 1.0.0.
 
 - The [plan](../plan/README.md) gives the phases, their deliverables and their exit criteria.
 - The [inventory](../inventory/guards.md) lists every feature the new HERMES must keep, domain by domain.

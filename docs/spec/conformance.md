@@ -7,15 +7,16 @@ their coverage of the inventory. Files covered: `tools/conformance.py`, `conform
 
 Status: implemented on 2026-12-18, with the fixtures of the dependencies, forecast, work-queues, categorisation,
 ci-robot, collaborative-priorities, release-notes, guards, providers, links, weekly-report, exports-and-sharing,
-settings, desktop, backlog and themes domains; the write recorder is in the reference repository since 2026-12-24
-(R12, R13), with the shadow run of the connector (R14, #214), and no case of the journal kind is exported. Ticket:
-#25.
+settings, desktop, backlog and themes domains; the write recorder was added to the reference repository on 2026-12-24
+(R12, R13), with the shadow run of the connector (R14, #214), and no case of the journal kind is exported. The reference
+was retired on 2026-12-27 (#28): its exporter and its recorder run from commit `e2eb1be` of that repository, the last
+that holds them. Ticket: #25.
 
 ## 1. Business need
 
 ### Problem and goal
 
-HERMES is rewritten from a reference implementation that stays the source of truth until cutover (plan, principle 4).
+HERMES is rewritten from a reference implementation, the source of truth until the cutover (plan, principle 4).
 "Same behaviour" has to be checked by a machine, not claimed: the reference produces input → output pairs as JSON,
 with a frozen "today", and the Kotlin tests replay them and must find the same output. The pairs must be readable
 without knowing the reference's code or language, must contain nothing of the instance the reference runs for, and
@@ -77,7 +78,7 @@ must say which features of the inventory they prove, so that the missing ones ar
 - **R9.** When the owner runs the exporter in the reference repository, it writes the whole fixture tree into the
   output folder given on its command line, in the canonical form of R3, from synthetic models written in the
   exporter; two runs write identical bytes. The owner copies the tree into `conformance/fixtures/` and runs `check`.
-  The exporter is removed with the reference at cutover (#28).
+  Since the cutover, the exporter runs from the last commit that holds the reference (Status).
 - **R10.** When a string of a fixture contains a URL whose host is not `example.org`, `example.com`, `example.net` or
   one of their subdomains (the names reserved for documentation), the check fails with "host <host> is not a
   reserved example domain".

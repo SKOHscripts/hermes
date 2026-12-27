@@ -7,14 +7,15 @@ SKOHscripts/wip); the rules below are HERMES's own, and win where they differ.
 
 ## What HERMES is
 
-HERMES is an open-source steering tool for IT products, under development. It is being **rewritten in Kotlin
-Multiplatform** (issue #2): the application on Desktop JVM, the CI robot WALL-E on Kotlin/Native. Until cutover, the
-working application is the *reference implementation*, in the `hermes/` directory of the SKOHscripts/dotfiles
-repository (Python, FastAPI, SQLAlchemy, Jinja). Its behaviour is inventoried, specified, then rewritten here, domain by
-domain; its code is never copied. The plan is in `docs/plan/README.md` (issue #1). The tooling of `tools/` stays in
-Python (standard library; `tools/traceability.py` also needs the site's pinned dependencies, as it reads the documents
-through the site generator); the documentation site is built by the generator of the `wip` submodule, configured by
-`docs-site.json`. One script is in Node, `tools/layout_check.mjs`, which measures the pages in a browser
+HERMES is an open-source steering tool for IT products, under development, written in **Kotlin Multiplatform** (issue
+#2): the application on Desktop JVM, the CI robot WALL-E on Kotlin/Native. It replaced the *reference implementation*
+on 2026-12-27 (issue #28), a Python application (FastAPI, SQLAlchemy, Jinja) whose behaviour was inventoried,
+specified, then rewritten here, domain by domain; its code is never copied. Commit `e2eb1be` of SKOHscripts/dotfiles,
+a private repository, is the last that holds it, in `hermes/`: read it there (`git show e2eb1be:hermes/<path>`), never
+on `main`. The plan is in `docs/plan/README.md` (issue #1). The tooling of `tools/` stays in Python (standard library;
+`tools/traceability.py` also needs the site's pinned dependencies, as it reads the documents through the site
+generator); the documentation site is built by the generator of the `wip` submodule, configured by `docs-site.json`.
+One script is in Node, `tools/layout_check.mjs`, which measures the pages in a browser
 (`docs/spec/application-theme.md` R17). HERMES and Kairos form the suite:
 [decision 0009](docs/decisions/0009-wip-suite.md).
 
@@ -33,8 +34,8 @@ deliberate break with the French of the dotfiles version. Translate what you tak
 The steps are the suite's (skill `spec`, template `.claude/skills/spec/template.md`). What is HERMES's own:
 
 - **Approval**: every new spec is approved by the owner before code, as in the suite rules.
-- **Locate code** with the code map (§ Code map), and the reference implementation in SKOHscripts/dotfiles for a
-  domain being rewritten: its behaviour is described in `docs/inventory/`, with feature IDs (`GRD-01`) that
+- **Locate code** with the code map (§ Code map), and the reference implementation at its last commit (§ What HERMES
+  is) for what a spec cites of it: its behaviour is described in `docs/inventory/`, with feature IDs (`GRD-01`) that
   requirements cite in plain text.
 - **User documentation** goes on the documentation site, in `docs/about/` (`docs/spec/user-pages.md`); the README
   keeps a heading, one sentence and a link per user section.
@@ -63,9 +64,8 @@ page of the documentation site (`docs/spec/code-map.md`). A module marked "no sp
 
 ## Tests and how they cite their requirement
 
-- Kotlin tests, once the Gradle project exists, live in each module's test source sets (`commonTest` first); each
-  test's KDoc starts with the requirement it proves (`/** sync R3: … */`), and specs cite them as
-  `<Domain>Test.kt::<testName>`.
+- Kotlin tests live in each module's test source sets (`commonTest` first); each test's KDoc starts with the
+  requirement it proves (`/** sync R3: … */`), and specs cite them as `<Domain>Test.kt::<testName>`.
 - The Python tests of `tools/` are `tools/test_*.py`; each docstring starts with the requirement
   (`"""docs-site R3: …"""`), and specs cite them as `tools/test_<x>.py::<X>Test.test_<y>`.
 - A test that runs an acceptance step of a spec, `**A<n>.**`, cites it the same way (`/** skeleton A2: … */`), and the
@@ -78,7 +78,7 @@ page of the documentation site (`docs/spec/code-map.md`). A module marked "no sp
   `python3 wip/tools/sync_claude.py --into .` when the pin moves): `spec`, `commit`, `monte-carlo`. The PR template and
   the issue forms of `.github/` follow the same rule.
 - **HERMES simulations** (for `monte-carlo`): the forecasting spec is `docs/spec/forecast.md`, written with the
-  forecasting domain. The reference implementation is `hermes/app/gitlab_queries.py` in SKOHscripts/dotfiles
+  forecasting domain. The reference implementation is `hermes/app/gitlab_queries.py` at its last commit
   (`weekly_throughput_samples`, `monte_carlo_forecast`: 10,000 trials and a 26-week window by default, in
   `hermes/app/config.py`); its percentile rank, `results[int(n × p)]`, differs from nearest rank, a divergence to
   settle in the forecast spec with the parity fixtures (#25). Kairos solves the same problems (`kmp/core/.../team/forecast/`,

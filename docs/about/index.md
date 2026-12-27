@@ -9,8 +9,9 @@ It is for teams that steer several products or versions at once, with stakeholde
 works alongside the trackers: they stay the source of the work, HERMES never deletes anything in them, and every
 change it writes says why.
 
-HERMES is being rebuilt in the open (see the [story](story.md)). The features below are those of the reference
-implementation, the tool it is rebuilt from: each domain links to its inventory, where every feature has a stable ID.
+HERMES was rebuilt in the open from an earlier tool, which it replaced on 2026-12-27 (see the [story](story.md)). The
+features below are those of that tool, the *reference implementation*: each domain links to its inventory, where every
+feature has a stable ID.
 
 ## Features by domain
 
