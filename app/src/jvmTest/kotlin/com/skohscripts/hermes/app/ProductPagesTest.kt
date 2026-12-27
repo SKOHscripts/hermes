@@ -5,8 +5,11 @@ import com.skohscripts.hermes.conformance.Fault
 import com.skohscripts.hermes.core.CurrentRole
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.HumanComment
+import com.skohscripts.hermes.core.LinkedItem
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
+import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.Request
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
@@ -315,6 +318,195 @@ class ProductPagesTest {
         assertTrue(export.first().startsWith("tracker;number;title;"), export.first())
         assertEquals(listOf("lib;12", "lib;13", "site;12", "site;13"), export.drop(1).map { it.split(';').take(2).joinToString(";") })
         assertEquals(7, client.get("/work-items.csv").bodyAsText().lines().count(String::isNotEmpty))
+    }
+
+    /** The address of the work item of that number of a tracker. */
+    private fun at(name: String, number: Long) = "https://$name.example.org/group/$name/-/issues/$number"
+
+    /**
+     * Gives the trackers work items tied to those of the others, and to some outside the product, by their native links, their descriptions
+     * and their comments, and refreshes them: the 13 of lib and that of site have a parent elsewhere, and the 13 and the 14 of app, with the 12 of lib, wait.
+     */
+    private suspend fun holdTheLinks(trackers: List<Reached> = this.trackers) {
+        fun item(name: String, number: Long, title: String, description: String = "", closed: Boolean = false, release: String? = null, vararg labels: String) =
+            WorkItem(number, "$title of $name", if (closed) WorkItemState.CLOSED else WorkItemState.OPEN, at(name, number), description, labels.toList(), release, projectId = 1)
+        fun linked(name: String, number: Long, title: String) = LinkedItem(at(name, number), "$title of $name", WorkItemState.OPEN)
+        val blocked = "Goal\n\n## Blocked by\n\ngroup/lib#12\n${at("lib", 14)}\n"
+        hold(
+            "app", listOf(
+                item("app", 12, "Twelve", "As ${at("site", 12)} says"), item("app", 13, "Thirteen", blocked, release = "1.0", labels = arrayOf("theme:core")), item("app", 14, "Fourteen", release = "1.0"),
+            ), listOf(Milestone(1, "1.0", true)),
+        )
+        val unread = "## Blocked by\n\nother/tool#9\n${at("site", 40)}\n"
+        hold("lib", listOf(item("lib", 12, "Twelve", unread), item("lib", 13, "Thirteen"), item("lib", 14, "Fourteen", closed = true)))
+        hold("site", listOf(item("site", 12, "Twelve"), item("site", 13, "Thirteen")))
+        val tool = "https://lib.example.org/other/tool/-/work_items"
+        fakes.getValue("app").setNativeLinks("group/app", NativeLinks(14, blockedBy = listOf(LinkedItem("$tool/3", "Fix the tool", WorkItemState.OPEN), LinkedItem("$tool/4", "Paint it", WorkItemState.CLOSED), LinkedItem())))
+        fakes.getValue("lib").setNativeLinks("group/lib", NativeLinks(13, linked("app", 12, "Twelve")))
+        fakes.getValue("site").setNativeLinks("group/site", NativeLinks(13, LinkedItem("https://site.example.org/groups/group/-/epics/1", "The epic", WorkItemState.CLOSED), blocks = listOf(linked("lib", 12, "Twelve"))))
+        fakes.getValue("site").setNotes("group/site", 13, HumanComment("Ana Example", "Same as ${at("app", 14)}", "2026-03-01T10:00:00Z") to false)
+        assertEquals(emptyList(), refreshProduct(trackers, store).mapNotNull { it.error })
+    }
+
+    /** The cells of the column of that name of the list, by work item. */
+    private fun column(html: String, name: String) = list(html).associate { it.getValue("Item").removePrefix("↳").trim() to it.getValue(name) }
+
+    /** product R18, R19: a child follows its parent of another tracker when the list holds both; it names its parent in all cases, by its address outside the product. */
+    @Test
+    fun placesAChildUnderAParentOfAnotherTracker() = pages { client ->
+        holdTheLinks()
+        val html = client.get("/work-items").bodyAsText()
+        assertEquals(listOf("app#12", "lib#13", "app#13", "app#14", "lib#12", "site#12", "site#13"), items(html))
+        assertEquals(listOf("lib#13"), list(html).map { it.getValue("Item") }.filter { it.startsWith("↳") }.map { it.removePrefix("↳").trim() })
+        val titles = column(html, "Title")
+        assertEquals("Twelve of app 1 child Mentioned with site#12", titles["app#12"])
+        assertEquals("Thirteen of lib child of app#12 Twelve of app", titles["lib#13"])
+        assertTrue("child of <a href=\"${at("app", 12)}\">app#12</a>" in html, html)
+        assertTrue(titles.getValue("site#13").startsWith("Thirteen of site child of https://site.example.org/groups/group/-/epics/1 The epic (closed) "), titles["site#13"])
+        for ((name, count) in listOf("lib" to "3 work items read, 1 listed", "site" to "2 work items read, 0 listed")) assertTrue("$name Hierarchy at the last refresh: $count under their parent" in visible(html), visible(html))
+
+        val lib = client.get("/work-items?tracker=lib").bodyAsText()
+        assertEquals(listOf("lib#12", "lib#13"), items(lib))
+        assertEquals("Thirteen of lib child of app#12 Twelve of app", column(lib, "Title")["lib#13"])
+        assertFalse("↳" in lib, lib)
+    }
+
+    /**
+     * product R18, R19: a blocker of another tracker, or outside the product, blocks as one of the tracker does: in the panel and the export, in the
+     * go/no-go of a release, in the report of a theme and in the form of a work item, which leaves it as it is.
+     */
+    @Test
+    fun namesTheBlockersOfOtherProjects() = pages { client ->
+        holdTheLinks()
+        val html = client.get("/work-items").bodyAsText()
+        fun panel(html: String) = rows(html.substringAfter("id=\"dependencies\"").substringBefore("</details>")).filter { '#' in it[0] }.map { row -> listOf(row[0], row[3], row[4], row.last()) }
+        val tool = "https://lib.example.org/other/tool/-/work_items"
+        val app = listOf(
+            listOf("app#13", "lib#12", "lib#14", "blocked"),
+            listOf("app#14", "a work item that the tracker does not show, $tool/3 Fix the tool", "$tool/4 Paint it (closed)", "blocked"),
+        )
+        val lib = listOf("lib#12", "https://lib.example.org/other/tool/-/issues/9 (state unknown), site#40 (not in the cache), site#13", "", "blocked")
+        assertEquals(app + listOf(lib), panel(html))
+        assertEquals(app, panel(client.get("/work-items?tracker=app").bodyAsText()))
+        for (said in listOf("Dependencies 3 blocked items", "Read from the \"Blocked by\" section and the links of the open work items.")) assertTrue(said in visible(html), visible(html))
+        assertTrue("<a href=\"${at("lib", 12)}\">lib#12</a>" in html && "<a href=\"$tool/3\">$tool/3</a>" in html, html)
+
+        val export = client.get("/work-items.csv").bodyAsText().drop(1).lines().filter(String::isNotEmpty).map { it.split(';') }
+        val place = export.first().indexOf("blocked_by_work_items")
+        assertEquals(
+            mapOf("app;13" to "lib#12 lib#14", "app;14" to "? $tool/3 $tool/4", "lib;12" to "https://lib.example.org/other/tool/-/issues/9 site#40 site#13"),
+            export.drop(1).associate { "${it[0]};${it[1]}" to it[place] }.filterValues { it.isNotEmpty() },
+        )
+
+        val release = visible(client.get("/work-items?milestone=1.0").bodyAsText())
+        assertTrue("no open work item is blocked (app#13, app#14)" in release, release)
+        val theme = client.get("/themes/app/core").bodyAsText()
+        assertTrue("· unassigned · blocked by lib#12 Closed" in visible(theme), visible(theme))
+        assertTrue("blocked by <a href=\"${at("lib", 12)}\">lib#12</a>" in theme, theme)
+        assertEquals(listOf(listOf("app#13", "lib#12", "lib#14", "blocked")), panel(client.get("/themes").bodyAsText()).filter { it[0] == "app#13" })
+
+        // The form names them beside the boxes of the tracker, and a blocker added there leaves their rows.
+        val form = visible(client.get("/work-items/app/13/edit").bodyAsText())
+        assertTrue("Blocked by Also blocked by lib#12 , lib#14 . Change a link with another project in the tracker." in form, form)
+        assertFalse("Also blocked by" in client.get("/work-items/app/12/edit").bodyAsText())
+        client.form("/work-items/app/13", "manageBlockers" to "1", "addBlockers" to "12")
+        val words = product.trackers.first().dependencies!!
+        val rows = fakes.getValue("app").workItem("group/app", 13).description.lines().filter { it.startsWith("| ") && "#" in it }.map { it.split(" | ").let { cells -> cells[0].drop(2) to cells[3] } }
+        assertEquals(listOf("#12" to "-", "[group/lib#12](${at("lib", 12)})" to words.openWord, "[group/lib#14](${at("lib", 14)})" to words.closedWord), rows)
+        assertEquals(listOf("app#13", "app#12 , lib#12", "lib#14", "blocked"), panel(client.get("/work-items").bodyAsText()).first())
+    }
+
+    /** product R20: the address of a work item of the product in a description or in a comment shows the two as mentioned, on both. */
+    @Test
+    fun saysWhatIsMentioned() = pages { client ->
+        holdTheLinks()
+        // The second time, app alone was read again.
+        repeat(2) {
+            assertEquals(
+                mapOf("app#12" to "site#12", "app#14" to "site#13", "site#12" to "app#12", "site#13" to "app#14"),
+                column(client.get("/work-items").bodyAsText(), "Title").filterValues { "Mentioned with" in it }.mapValues { it.value.substringAfter("Mentioned with ").substringBefore(" Last comment") },
+            )
+            refreshProduct(trackers.take(1), store, trackers)
+        }
+        assertTrue("Mentioned with <a href=\"${at("site", 12)}\">site#12</a>" in client.get("/work-items?tracker=app").bodyAsText())
+    }
+
+    /** product R18, R48: a tracker out of the page of the work items still blocks those of the others; one that takes no part in the links is not asked for them, and only what a section declares names it. */
+    @Test
+    fun readsTheLinksOfTheTrackersThatTakePart() {
+        val product = productOf(example, tracker("app", """, "access": "write""""), tracker("lib", """, "parts": ["backlog"]"""), tracker("site", """, "parts": ["links"]"""))
+        val trackers = reached(product)
+        pages(product, trackers) { client ->
+            holdTheLinks(trackers)
+            val html = client.get("/work-items").bodyAsText()
+            // The parent that lib alone would say is unknown; site, out of the page, still blocks and is still mentioned.
+            assertEquals(listOf("app#12", "app#13", "app#14", "lib#12", "lib#13"), items(html))
+            assertEquals("Thirteen of lib", column(html, "Title")["lib#13"])
+            assertEquals("Twelve of app Mentioned with site#12", column(html, "Title")["app#12"])
+            val panel = rows(html.substringAfter("id=\"dependencies\"").substringBefore("</details>")).filter { '#' in it[0] }.map { it[0] to it[3] }
+            assertEquals(listOf("app#13" to "lib#12"), panel.filter { it.first == "app#13" })
+            assertTrue(panel.single { it.first == "lib#12" }.second.endsWith(", site#13"), "$panel")
+        }
+    }
+
+    /** product R18: with a profile that names no heading of the blocked-by section, no blocker is shown, read nor written, whatever the trackers say; the parents and the mentions stay. */
+    @Test
+    fun readsNoBlockerWithoutHeading() {
+        val words = JsonObject(example.getValue("dependencies").jsonObject - "headings")
+        val product = productOf(JsonObject(example + ("dependencies" to words)), tracker("app", """, "access": "write""""), tracker("lib", """, "access": "write""""), tracker("site"))
+        val trackers = reached(product)
+        pages(product, trackers) { client ->
+            holdTheLinks(trackers)
+            val html = client.get("/work-items").bodyAsText()
+            val titles = column(html, "Title")
+            assertEquals("Thirteen of lib child of app#12 Twelve of app", titles["lib#13"])
+            // HERMES does not know that part of the description for a section: what it names is mentioned.
+            assertEquals("Thirteen of app Mentioned with lib#12 , lib#14", titles["app#13"])
+            val export = client.get("/work-items.csv").bodyAsText().drop(1).lines().filter(String::isNotEmpty).map { it.split(';') }
+            assertEquals(setOf(""), export.drop(1).map { it[export.first().indexOf("blocked_by_work_items")] }.toSet())
+            for (page in listOf("/work-items", "/work-items?milestone=1.0", "/work-items/app/13/edit", "/work-items/app/14/edit", "/themes", "/themes/app/core")) {
+                val shown = client.get(page).also { assertEquals(HttpStatusCode.OK, it.status, page) }.bodyAsText()
+                assertFalse("id=\"dependencies\"" in shown, page)
+                for (said in listOf("blocked by", "Blocked by", "is blocked")) assertFalse(said in visible(shown), "$page: ${visible(shown)}")
+            }
+            client.synchronise()
+            assertEquals(listOf(emptyList(), emptyList(), emptyList()), names.map { name -> sent(name).filter { "description" in it || "/links" in it || "blocked" in it } })
+        }
+    }
+
+    /** product R18: a tracker that refuses its links says so on the page, whose links are those of the last reading. */
+    @Test
+    fun saysThatTheLinksCouldNotBeRead() = pages { client ->
+        holdTheLinks()
+        assertFalse("links not read" in client.get("/work-items").bodyAsText())
+        fakes.getValue("lib").failingQueries = setOf("NativeLinks")
+        assertEquals(emptyList(), refreshProduct(trackers, store).mapNotNull { it.error })
+        val html = client.get("/work-items").bodyAsText()
+        val said = "lib links not read The last refresh could not read the links with other projects: unexpected answer from the tracker: the query endpoint " +
+            "answered: the field of NativeLinks does not exist. Those shown are older, or missing."
+        assertEquals(1, visible(html).split("links not read").size - 1)
+        assertTrue(said in visible(html), visible(html))
+        assertEquals("Thirteen of lib child of app#12 Twelve of app", column(html, "Title")["lib#13"])
+        assertFalse("links not read" in client.get("/work-items?tracker=app").bodyAsText())
+    }
+
+    /** product R18: the run of a tracker keeps the rows of the blockers of other projects, with their state, counts them for the blocked label, and links nothing to another tracker. */
+    @Test
+    fun synchronisesWithTheBlockersOfOtherProjects() = pages { client ->
+        holdTheLinks()
+        client.synchronise()
+        val app = fakes.getValue("app")
+        val thirteen = app.workItem("group/app", 13)
+        val words = product.trackers.first().dependencies!!
+        assertEquals(
+            listOf("[group/lib#12](${at("lib", 12)}) | ${words.workItemSource} | - | ${words.openWord}", "[group/lib#14](${at("lib", 14)}) | ${words.workItemSource} | - | ${words.closedWord}"),
+            thirteen.description.lines().filter { it.startsWith("| [group/lib#") }.map { it.removePrefix("| ").substringBeforeLast(" | ") },
+        )
+        assertTrue(words.blockedLabel in thirteen.labels && words.blockedLabel in app.workItem("group/app", 14).labels, "${thirteen.labels}")
+        assertEquals(emptyList(), sent("app").filter { "/links" in it })
+        assertEquals(emptyList(), fakes.getValue("lib").writes.filter { "/links" in it.path })
+        client.synchronise()
+        assertEquals(thirteen, app.workItem("group/app", 13))
     }
 
     /** product R43: "Categorise" reads each work item with the criteria and the labels of its tracker, adds up the counts of the criteria of one name, lists the rows of every tracker in one order, and sends each list with the form of its row; a tracker without criteria is named. */

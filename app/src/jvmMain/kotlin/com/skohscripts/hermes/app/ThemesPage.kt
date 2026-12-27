@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.backlog.BacklogFilter
+import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
@@ -120,14 +121,15 @@ internal fun themeDots(cached: Collection<WorkItem>, settings: ThemeSettings?): 
 /**
  * What the pages of the themes read of the tracker [of], whose profile names its theme labels (themes R1): what a number or
  * a theme names is looked for in its [cached] work items alone (product R4). [labels] holds the labels of the tracker,
- * `null` when they were not read, or could not be because of the [failure] (themes R10).
+ * `null` when they were not read, or could not be because of the [failure] (themes R10); [links] is what its work items have with
+ * those of other projects, in a product of several (product R18).
  */
-private class Themes(val of: Reached, cached: List<WorkItem>, val labels: List<String>? = null, val failure: TrackerError? = null) {
+private class Themes(val of: Reached, cached: List<WorkItem>, val links: TrackerLinks?, val labels: List<String>? = null, val failure: TrackerError? = null) {
     val dependencies: DependencySettings = of.profile.dependencies!!
     private val settings: ThemeSettings = dependencies.themes!!
     val prefix: String = settings.prefix
     val items: Map<Long, WorkItem> = cached.associateBy { it.number }
-    val plan: List<PlanItem> = planItems(cached, dependencies, of.profile.workQueues ?: WorkQueueSettings(), of.profile.deliveryTracker.workItemLink, requestLink = of.profile.requestLink)
+    val plan: List<PlanItem> = planItems(cached, dependencies, of.profile.workQueues ?: WorkQueueSettings(), of.profile.deliveryTracker.workItemLink, requestLink = of.profile.requestLink, links = links)
     val rules = ThemeRules(settings.separator, dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel)
     val dots: ThemeDots? = themeDots(cached, settings)
 
@@ -167,6 +169,7 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
 
     /** What the overview shows of the trackers [kept], whose labels are read side by side: only the trackers know the themes that no work item bears (themes R10). */
     suspend fun overviews(kept: List<String>): List<Themes> = coroutineScope {
+        val links = withContext(Dispatchers.IO) { store.linksOf(trackers) }
         themed.filter { it.keptBy(kept) }.map { one ->
             async {
                 val (labels, failure) = try {
@@ -174,7 +177,7 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
                 } catch (e: TrackerException) {
                     null to e.reason
                 }
-                withContext(Dispatchers.IO) { Themes(one, store.workItemsOf(one), labels, failure) }
+                withContext(Dispatchers.IO) { Themes(one, store.workItemsOf(one), links[one], labels, failure) }
             }
         }.awaitAll()
     }
@@ -204,7 +207,7 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
         // A product whose profile names no theme labels says so on both pages; beside others, a tracker without them has no report.
         for (one in themed.ifEmpty { covered }) {
             get("${one.at("/themes")}/{name}") {
-                val themes = if (one in themed) withContext(Dispatchers.IO) { Themes(one, store.workItemsOf(one)) } else null
+                val themes = if (one in themed) withContext(Dispatchers.IO) { Themes(one, store.workItemsOf(one), store.linksOf(trackers)[one]) } else null
                 val lines = refreshTimes(listOf(one))
                 val name = call.parameters["name"].orEmpty()
                 val label = one.profile.dependencies?.themes?.prefix.orEmpty() + name
@@ -407,7 +410,7 @@ private fun MAIN.overview(shown: List<Themes>, names: List<String>, kept: List<S
         }
     }
     // The order to treat the themes in, by their dependencies (dependencies R37, R38).
-    dependencyPanel(shown.mapNotNull { dependencyPanels(it.items.values.toList(), it.dependencies, it.of.profile.deliveryTracker.workItemLink, requestLink = it.of.profile.requestLink, tracker = it.of.name) }, withOrder = true)
+    dependencyPanel(shown.mapNotNull { dependencyPanels(it.items.values.toList(), it.dependencies, it.of.profile.deliveryTracker.workItemLink, requestLink = it.of.profile.requestLink, tracker = it.of.name, links = it.links) }, withOrder = true)
     if (rows.isEmpty()) {
         empty(message("themes.none"), id = "themes")
     } else {
@@ -520,14 +523,16 @@ private fun FlowContent.line(themes: Themes, report: ThemeReport, planned: PlanI
     )
     +" · ${parts.joinToString(" · ")}"
     val blockers = report.openBlockers[planned.id].orEmpty()
-    if (blockers.isEmpty() && planned.requestBlockers.isEmpty()) return
+    if (blockers.isEmpty() && planned.blockedElsewhere.isEmpty() && planned.requestBlockers.isEmpty()) return
     +" · ${message("theme.line.blockedBy")} "
     blockers.forEachIndexed { index, blocker ->
         if (index > 0) +", "
         item(themes, blocker)
     }
+    if (blockers.isNotEmpty() && planned.blockedElsewhere.isNotEmpty()) +", "
+    farItems(planned.blockedElsewhere)
     planned.requestBlockers.forEachIndexed { index, request ->
-        if (index > 0 || blockers.isNotEmpty()) +", "
+        if (index > 0 || blockers.isNotEmpty() || planned.blockedElsewhere.isNotEmpty()) +", "
         linked("${themes.dependencies.requestSource} #$request", themes.dependencies.requestAddress?.replace("{id}", "$request"))
     }
 }

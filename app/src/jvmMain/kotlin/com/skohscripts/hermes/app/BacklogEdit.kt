@@ -18,7 +18,9 @@ import com.skohscripts.hermes.core.dependencies.descriptionsEquivalent
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.dependencies.withBlockedBySection
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.product.FarItem
 import com.skohscripts.hermes.core.product.ItemRef
+import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.providers.requestLink
@@ -93,7 +95,7 @@ private fun Parameters.itemEdit() = ItemEdit(
 /** The edits of the work items of the product: that of one, at the address of its tracker, and that of several (backlog R8 to R14, product R4). */
 internal fun Application.backlogEdit(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit) {
     routing {
-        for (one in trackers) itemEdit(one, store, notice, err)
+        for (one in trackers) itemEdit(one, trackers, store, notice, err)
         bulkEdit(trackers, store, notice, err)
     }
 }
@@ -104,7 +106,7 @@ internal fun Application.backlogEdit(trackers: List<Reached>, store: LocalStore,
  * have written (dry-run R11).
  */
 // All that a tracker decides comes from [of]: its words, its milestones, its links, its dry run (product R4).
-private fun Route.itemEdit(of: Reached, store: LocalStore, notice: Notice, err: (String) -> Unit) {
+private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit) {
     val profile = of.profile
     val tracker = of.tracker
     val delivery = profile.deliveryTracker
@@ -115,7 +117,9 @@ private fun Route.itemEdit(of: Reached, store: LocalStore, notice: Notice, err: 
 
     // The blockers are edited when the profile says which section holds them and the tracker writes descriptions (backlog R13).
     val dependencies = profile.dependencies?.takeIf { it.headings.isNotEmpty() && Capability.DESCRIPTION_WRITES in tracker.capabilities }
-    val format = dependencies?.sectionFormat(delivery.workItemLink, requestLink = profile.requestLink)
+
+    /** What ties the work items of the tracker to those of other projects, `null` when it is alone in its product (product R18). */
+    suspend fun across(): TrackerLinks? = withContext(Dispatchers.IO) { store.linksOf(product)[of] }
 
     /**
      * What "Blocked by" of [form] asks for [item], or `null` when the form does not manage the blockers: the boxes
@@ -123,7 +127,7 @@ private fun Route.itemEdit(of: Reached, store: LocalStore, notice: Notice, err: 
      * ones of the project, other than the item (backlog R13). A box that the page did not show removes nothing.
      */
     fun blockerDelta(item: WorkItem, form: Parameters, known: Set<Long>): BlockerDelta? {
-        if (dependencies == null || format == null || form["manageBlockers"] == null) return null
+        if (dependencies == null || form["manageBlockers"] == null) return null
         fun numbers(name: String) = form.getAll(name).orEmpty().mapNotNull(String::toLongOrNull).toSet()
         val typed = form["addBlockers"].orEmpty().split(BETWEEN_NUMBERS).filter(String::isNotEmpty)
             .associateWith { piece -> piece.removePrefix("#").toLongOrNull()?.takeIf { it != item.number && it in known } }
@@ -137,7 +141,9 @@ private fun Route.itemEdit(of: Reached, store: LocalStore, notice: Notice, err: 
      * fails.
      */
     suspend fun withBlockers(to: DeliveryTracker, item: WorkItem, change: WorkItemChange, delta: BlockerDelta?): Triple<WorkItemChange, Int, Int> {
-        if (dependencies == null || format == null || delta == null || (delta.removed.isEmpty() && delta.added.isEmpty())) return Triple(change, 0, 0)
+        if (dependencies == null || delta == null || (delta.removed.isEmpty() && delta.added.isEmpty())) return Triple(change, 0, 0)
+        // A blocker of another project keeps its row.
+        val format = dependencies.sectionFormat(delivery.workItemLink, profile.requestLink, across()?.reader)
         val live = to.workItem(item.number)
         val declared = declaredBlockers(live.description, format).workItems
         // In the order of the numbers: the section must not be rewritten because a number was typed before a box.
@@ -196,14 +202,16 @@ private fun Route.itemEdit(of: Reached, store: LocalStore, notice: Notice, err: 
         }
         val themes = profile.dependencies?.themes
         val known = if (themes == null) emptyList() else cached.flatMap { themeNames(it, themes.prefix, themes.separator) }.distinct().sorted()
-        val blockers = format?.let {
+        val across = across()
+        val blockers = dependencies?.let {
             val others = cached.associateBy { other -> other.number }
             // A declared blocker that the cache does not hold has its box too, so that saving does not drop it.
-            declaredBlockers(item.description, it).workItems.distinct().sorted().map { number ->
+            declaredBlockers(item.description, it.sectionFormat(delivery.workItemLink, profile.requestLink, across?.reader)).workItems.distinct().sorted().map { number ->
                 val other = others[number]
                 Blocker(number, if (other == null) "#$number" else message(if (other.state == WorkItemState.OPEN) "edit.blocker" else "edit.closedBlocker", "$number", other.title))
             }
         }
+        val elsewhere = across?.blockers?.get(item.number)?.elsewhere.orEmpty()
         call.respondHtml {
             pageHead(message("edit.title", "${of.ref(item.number)}"))
             page(call.request.path(), call.viewer) {
@@ -221,7 +229,7 @@ private fun Route.itemEdit(of: Reached, store: LocalStore, notice: Notice, err: 
                 ) {
                     a(href = back, classes = LINK_BUTTON) { +message("edit.back") }
                 }
-                editForm(profile, "${of.workItems}/${item.number}", item, milestones, members, membersError, known, blockers, back)
+                editForm(profile, "${of.workItems}/${item.number}", item, milestones, members, membersError, known, blockers, elsewhere, back)
             }
         }
     }
@@ -363,6 +371,8 @@ private fun FlowContent.editForm(
     membersError: String?,
     knownThemes: List<String>,
     blockers: List<Blocker>?,
+    /** The blockers of other projects, which the form only shows (product R18). */
+    elsewhere: List<FarItem>,
     back: String,
 ) =
     form(action = "$address${back.removePrefix("/work-items")}", method = FormMethod.post) {
@@ -420,7 +430,7 @@ private fun FlowContent.editForm(
                 legend { +message("edit.blockedBy") }
                 input(type = InputType.hidden, name = "manageBlockers") { value = "1" }
                 // A box for each blocker the description declares: unticking one removes it (backlog R13).
-                if (blockers.isEmpty()) p(SECONDARY) { +message("edit.none") }
+                if (blockers.isEmpty() && elsewhere.isEmpty()) p(SECONDARY) { +message("edit.none") }
                 for (blocker in blockers) {
                     p {
                         // What the page showed: only a box shown and then unticked removes a blocker (backlog R13).
@@ -433,6 +443,13 @@ private fun FlowContent.editForm(
                             +" ${blocker.text}"
                         }
                     }
+                }
+                if (elsewhere.isNotEmpty()) p(SECONDARY) {
+                    +message("edit.blockedElsewhere")
+                    +" "
+                    farItems(elsewhere)
+                    +". "
+                    +message("edit.blockedElsewhere.hint")
                 }
                 p {
                     label {

@@ -244,6 +244,16 @@ class CrossLinksTest {
         assertEquals(DeclaredBlockers(emptyList(), emptyList(), emptyList()), declaredBlockers(write("\n\n## Blocked by\n\n#2", format()), format()))
     }
 
+    /** product R18, R20: a text made to trap the reading names nothing, and the references after it are read; a project under 20 groups is found. */
+    @Test
+    fun readsAnyText() {
+        val deep = "group/" + (1..20).joinToString("") { "g$it/" } + "tool"
+        val places = References(listOfNotNull(placeOf(product.trackers.first().deliveryTracker, null), Place("deep", gitLab, deep, gitHub = false)))
+        fun read(text: String) = places.inText(text, product.trackers.first()).map { "${it.ref}" }
+        for (trap in listOf("a" + "/a".repeat(20_000), "https://example.org" + "/a".repeat(20_000), "[".repeat(60_000), "[a b ".repeat(12_000), "https://a".repeat(6_000), "a".repeat(60_000)))
+            assertEquals(listOf("deep#7", "deep#8"), read("$trap\n$deep#7 [the title]($gitLab/$deep/-/issues/8)"), trap.take(20))
+    }
+
     /** product R20, R48: the address or the reference of a work item of another tracker, in a description or a comment, shows the two as mentioned, on both; a stronger link hides it, and what no cache holds is not said. */
     @Test
     fun readsTheMentions() {

@@ -3,6 +3,7 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.BlockedItem
+import com.skohscripts.hermes.core.dependencies.BlockerStatus
 import com.skohscripts.hermes.core.dependencies.DependencyItem
 import com.skohscripts.hermes.core.dependencies.ThemeOrder
 import com.skohscripts.hermes.core.dependencies.VersionInversion
@@ -11,7 +12,9 @@ import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.dependencies.themeDependencyOrder
 import com.skohscripts.hermes.core.dependencies.versionInversions
+import com.skohscripts.hermes.core.product.FarItem
 import com.skohscripts.hermes.core.product.ItemRef
+import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.DependencySettings
 import kotlinx.html.FlowContent
 import kotlinx.html.ThScope
@@ -45,13 +48,13 @@ internal class DependencyPanels(
     val tracker: String? = null,
 )
 
-/** The panels of the [cached] work items, read through [settings]; `null` when the profile has no `dependencies` object. */
-internal fun dependencyPanels(cached: List<WorkItem>, settings: DependencySettings?, workItemLink: Regex, requestLink: Regex, tracker: String? = null): DependencyPanels? {
+/** The panels of the [cached] work items, read through [settings], with their [links] in a product of several (product R18); `null` when the profile has no `dependencies` object. */
+internal fun dependencyPanels(cached: List<WorkItem>, settings: DependencySettings?, workItemLink: Regex, requestLink: Regex, tracker: String? = null, links: TrackerLinks? = null): DependencyPanels? {
     if (settings == null) return null
     val format = settings.sectionFormat(workItemLink, requestLink)
     val items = cached.map { item ->
-        val declared = declaredBlockers(item.description, format)
-        DependencyItem(item.number, item.state == WorkItemState.OPEN, item.labels, declared.workItems, declared.requests, declared.liftedRequests, release = item.milestone)
+        val declared = links?.blockers?.get(item.number) ?: declaredBlockers(item.description, format)
+        DependencyItem(item.number, item.state == WorkItemState.OPEN, item.labels, declared.workItems, declared.requests, declared.liftedRequests, release = item.milestone, elsewhere = declared.elsewhere)
     }
     val themes = settings.themes?.let { rule -> cached.associate { it.number to themeNames(it, rule.prefix, rule.separator) } }.orEmpty()
     return DependencyPanels(
@@ -109,7 +112,7 @@ internal fun FlowContent.dependencyPanel(all: List<DependencyPanels>, withOrder:
 private fun FlowContent.dependenciesOf(panels: DependencyPanels, withOrder: Boolean) {
     val order = panels.themeOrder
     val withThemes = panels.settings.themes != null
-    p { +message("dependencyPanel.hint", panels.settings.headings.first()) }
+    p { +message(if (panels.tracker == null) "dependencyPanel.hint" else "dependencyPanel.hint.links", panels.settings.headings.first()) }
     if (order.cycles.isNotEmpty()) p { +message("dependencyPanel.cycles", order.cycles.joinToString(", ")) }
     if (withOrder && order.order.isNotEmpty()) {
         h3 { +message("dependencyPanel.order") }
@@ -139,8 +142,8 @@ private fun FlowContent.dependenciesOf(panels: DependencyPanels, withOrder: Bool
                     td { linked("${ItemRef(panels.tracker, row.item)}", item.webUrl) }
                     td { +item.title }
                     if (withThemes) td { +panels.themes[row.item].orEmpty().joinToString(", ") }
-                    td { blockers(panels, row.openBlockers, row.requestBlockers) }
-                    td { blockers(panels, row.liftedBlockers, row.liftedRequests) }
+                    td { blockers(panels, row.openBlockers, row.openElsewhere, row.requestBlockers) }
+                    td { blockers(panels, row.liftedBlockers, row.liftedElsewhere, row.liftedRequests) }
                     td { +item.blockedSince?.take(10).orEmpty() }
                     // What needs attention is a chip, and the word is always there (application-theme R8).
                     td { if (row.active) chip(message("dependencyPanel.status.blocked"), "watch") else +message("dependencyPanel.status.free") }
@@ -157,8 +160,8 @@ private fun FlowContent.titled(panels: DependencyPanels, number: Long) {
     +" ${item?.title ?: message("dependencyPanel.unread")}"
 }
 
-/** The [workItems] then the [requests] of one cell, each linked, separated by commas. */
-private fun FlowContent.blockers(panels: DependencyPanels, workItems: List<Long>, requests: List<Long>) {
+/** The [workItems], those [elsewhere] (product R18, R19), then the [requests] of one cell, each linked, separated by commas. */
+private fun FlowContent.blockers(panels: DependencyPanels, workItems: List<Long>, elsewhere: List<FarItem>, requests: List<Long>) {
     var first = true
     fun separated(write: () -> Unit) {
         if (!first) +", "
@@ -170,6 +173,12 @@ private fun FlowContent.blockers(panels: DependencyPanels, workItems: List<Long>
             val item = panels.items[number]
             linked("${ItemRef(panels.tracker, number)}", item?.webUrl ?: panels.settings.workItemAddress?.replace("{id}", "$number"))
             if (item == null) +" ${message("dependencyPanel.unread")}"
+        }
+    }
+    for (item in elsewhere) {
+        separated {
+            far(item)
+            if (item.status == BlockerStatus.UNREAD && item.name.isNotEmpty()) +" ${message(if (item.ref == null) "elsewhere.stateUnknown" else "dependencyPanel.unread")}"
         }
     }
     for (request in requests) separated { linked(message("history.request", "$request"), panels.settings.requestAddress?.replace("{id}", "$request")) }

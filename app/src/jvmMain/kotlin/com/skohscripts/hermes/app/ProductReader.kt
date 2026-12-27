@@ -135,23 +135,24 @@ internal class Refreshed(val of: Reached, val counts: RefreshCounts? = null, val
 
 /**
  * Refreshes the cache of every tracker of the product (product R8): the trackers are read side by side, and each is kept
- * as soon as it is read, one at a time. One that fails keeps what its last reading gave, and stops no other.
+ * as soon as it is read, one at a time. One that fails keeps what its last reading gave, and stops no other. The links lead to all
+ * the trackers of the [product] (R18), of which the [trackers] to read may be a part.
  */
-internal suspend fun refreshProduct(trackers: List<Reached>, store: LocalStore): List<Refreshed> = readProduct(trackers, store).also { all ->
+internal suspend fun refreshProduct(trackers: List<Reached>, store: LocalStore, product: List<Reached> = trackers): List<Refreshed> = readProduct(trackers, store, product).also { all ->
     val read = all.filter { it.counts != null }.map { it.of }
     // One copy of the base for them all, once each is recorded (machine-learning R42), then their first readings (R57).
     read.firstOrNull()?.record?.backUp()
     for (one in read) one.record?.catchUp(one.tracker, store)
 }
 
-private suspend fun readProduct(trackers: List<Reached>, store: LocalStore): List<Refreshed> = coroutineScope {
+private suspend fun readProduct(trackers: List<Reached>, store: LocalStore, product: List<Reached>): List<Refreshed> = coroutineScope {
     val places = Semaphore(READ_AT_ONCE)
     val keeping = Mutex()
     trackers.map { one ->
         async {
             try {
-                val (since, read) = places.withPermit { store.reading() to readProject(one.tracker, forRecord = one.record?.readsComments == true) }
-                Refreshed(one, keeping.withLock { read.keep(store, one.profile.deliveryTracker, one.profile.tracking(), one.record, since) })
+                val (since, read) = places.withPermit { store.reading() to readProject(one.tracker, forRecord = one.record?.readsComments == true, withLinks = one.takesLinks) }
+                Refreshed(one, keeping.withLock { read.keep(store, one.profile.deliveryTracker, one.profile.tracking(), one.record, since) { store.keepLinks(one, read, product) } })
             } catch (e: TrackerException) {
                 Refreshed(one, error = e.reason)
             }

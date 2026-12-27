@@ -70,7 +70,7 @@ internal fun Application.refreshRoute(trackers: List<Reached>, store: LocalStore
             refreshing.withLock {
                 // What HERMES read by itself while this form waited is not read again (storage R28).
                 val brought = auto?.last?.takeIf { it !== known }.orEmpty()
-                val read = brought + refreshProduct(trackers - brought.map { it.of }.toSet(), store)
+                val read = brought + refreshProduct(trackers - brought.map { it.of }.toSet(), store, trackers)
                 withContext(Dispatchers.IO) { auto?.asked(read) }
                 notice.set(read.sortedBy { trackers.indexOf(it.of) }.said(store, err))
             }

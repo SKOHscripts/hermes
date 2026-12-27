@@ -5,12 +5,17 @@ import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.LinkedItem
+import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.CutReading
+import com.skohscripts.hermes.core.backlog.NO_TRACKING
+import com.skohscripts.hermes.core.product.LinkKind
 import com.skohscripts.hermes.core.product.parseProduct
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.storage.LocalStore
@@ -149,6 +154,43 @@ class ProductRefreshTest {
         val read = refreshProduct(listOf(reached("slow", slow)) + others, store)
         assertEquals(7, read.count { it.counts != null })
         assertEquals(3, most) // the slow one holds the fourth place
+    }
+
+    /**
+     * storage R34: the links read replace those of the last reading; a tracker that refuses them keeps those of its items still listed, with
+     * the reason, and the rest of its refresh goes on; so do those of a refresh that does not read them, after a write. One alone in its
+     * product, or that takes no part in the links, is not asked for them (product R2, R18, R48).
+     */
+    @Test
+    fun keepsTheLastLinks() = runTest {
+        var asked = 0
+        fun linked(count: Int, links: () -> List<NativeLinks>) = object : DeliveryTracker by InMemoryTracker(items(count)) {
+            override val capabilities = setOf(Capability.LINKS)
+            override suspend fun workItems() = items(count)
+            override suspend fun nativeLinks(): List<NativeLinks> {
+                asked++
+                return links()
+            }
+        }
+        val app = reached("app", tracker(0)).profile.deliveryTracker
+        fun kept() = store.itemLinks(address, "group/app").map { it.number to it.kind }
+        /** The links kept, and why they could not be read, after a refresh of [count] work items that gives [links]. */
+        suspend fun refreshed(count: Int, links: () -> List<NativeLinks>): Pair<List<Pair<Long, LinkKind>>, String?> {
+            assertEquals(listOf(count, 2), refreshProduct(listOf(reached("app", linked(count, links)), reached("lib", tracker(2))), store).map { it.counts?.items })
+            return kept() to store.linksFailure(app)
+        }
+        val other = LinkedItem("https://tracker.example.org/group/lib/-/issues/1", "Item 1", WorkItemState.OPEN)
+        assertEquals(listOf(2L to LinkKind.PARENT, 3L to LinkKind.BLOCKED_BY) to null, refreshed(3) { listOf(NativeLinks(2, other), NativeLinks(3, blockedBy = listOf(other))) })
+        assertEquals(listOf(2L to LinkKind.PARENT) to "the tracker answered HTTP 500", refreshed(2) { throw TrackerException(TrackerError.HttpStatus(500)) })
+        refreshCache(linked(2) { emptyList() }, store, app, NO_TRACKING, null)
+        assertEquals(listOf(2L to LinkKind.PARENT), kept())
+        assertEquals(listOf(1L to LinkKind.BLOCKS) to null, refreshed(3) { listOf(NativeLinks(1, blocks = listOf(other))) })
+        assertEquals(3, asked)
+
+        val alone = reached("app", linked(3) { emptyList() }).let { Reached(it.profile, it.tracker, it.dryRun) }
+        val apart = reached("app", linked(3) { emptyList() }).let { Reached(it.profile.copy(deliveryTracker = app.copy(parts = setOf(Part.BACKLOG))), it.tracker, it.dryRun, name = "app") }
+        for (trackers in listOf(listOf(alone), listOf(apart, reached("lib", tracker(2))))) assertEquals(3, refreshProduct(trackers, store).first().counts?.items)
+        assertEquals(3, asked)
     }
 
     /** product R9: the wait the tracker asks for, then the same read again, 60 s at most in all for one refresh or one reading of the history; beyond, it stops and says until when. */

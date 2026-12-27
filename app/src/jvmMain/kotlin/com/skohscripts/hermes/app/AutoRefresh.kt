@@ -125,7 +125,7 @@ internal class AutoRefresh(
 
     private suspend fun read(due: List<Reached>) {
         try {
-            val read = refreshProduct(due, store)
+            val read = refreshProduct(due, store, trackers)
             last = read
             // A failure that was said already is no news.
             val news = read.map { it to listOf(it).said(store) {} }.filter { (one, said) -> one.error == null || rests(one.of, one.error, said) }
