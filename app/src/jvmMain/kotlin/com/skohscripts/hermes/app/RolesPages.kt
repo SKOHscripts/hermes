@@ -106,6 +106,7 @@ private fun HTML.signIn(roles: Map<String, Role>, problem: String?) = frame(mess
             }
             p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("setup.submit") } }
         }
+        p { a(href = "/") { +message("setup.skip") } }
     } else {
         form(action = "/login", method = FormMethod.post) {
             p {

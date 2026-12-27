@@ -111,16 +111,17 @@ class RolesPagesTest {
         )
     }
 
-    /** roles-permissions R4, R5: an application without administrator is open and says so on its pages; the sign-in page then creates the role "Admin" from a password of 8 characters typed twice, signs in, and serves the form no more. */
+    /** roles-permissions R4, R5: an application without administrator is open and says so on its pages; the sign-in page then leads back to HERMES, or creates the role "Admin" from a password of 8 characters typed twice, signs in, and serves the form no more. */
     @Test
     fun createsTheFirstAdministrator() = pages { client ->
         val open = "Anyone who reaches this application can do everything in it. Set an administrator password."
+        val back = "<p><a href=\"/\">Go on without a password</a></p>"
         assertParts(client.get("/work-items").bodyAsText(), "<p class=\"app-state\"><a href=\"/login\" class=\"chip chip-short\" title=\"$open\" aria-label=\"No password: $open\">No password</a></p>")
-        assertParts(client.get("/login").bodyAsText(), "<h1>Set the administrator password</h1>", "<form action=\"/login/setup\" method=\"post\">", "name=\"confirmation\"")
+        assertParts(client.get("/login").bodyAsText(), "<h1>Set the administrator password</h1>", "<form action=\"/login/setup\" method=\"post\">", "name=\"confirmation\"", back)
         for ((fields, problem) in listOf(listOf("password" to "short", "confirmation" to "short") to "The password needs 8 characters or more.", listOf("password" to "long enough", "confirmation" to "long enough!") to "The two passwords differ.")) {
             val refused = client.form("/login/setup", *fields.toTypedArray())
             assertEquals(HttpStatusCode.BadRequest, refused.status)
-            assertParts(refused.bodyAsText(), "<p role=\"alert\">$problem</p>", "<form action=\"/login/setup\" method=\"post\">")
+            assertParts(refused.bodyAsText(), "<p role=\"alert\">$problem</p>", "<form action=\"/login/setup\" method=\"post\">", back)
         }
         assertEquals(HttpStatusCode.Forbidden, client.form("/login/setup", "password" to "long enough", "confirmation" to "long enough", origin = "https://evil.example").status)
         assertEquals(emptyMap(), roles.roles())
@@ -136,6 +137,7 @@ class RolesPagesTest {
         assertEquals(HttpStatusCode.SeeOther to "/login", client.form("/login/setup", "password" to "another one", "confirmation" to "another one").goesTo())
         assertTrue(roles.verified("Admin", "long enough"))
         assertParts(client.get("/login").bodyAsText(), "<h1>Sign in</h1>", "<form action=\"/login\" method=\"post\">", "<option>Admin</option>")
+        assertFalse(back in client.get("/login").bodyAsText())
     }
 
     /** roles-permissions R6, R7, R8: the sign-in page offers the enabled roles; a wrong role or password answers 401 with one sentence; the right password answers a cookie of 14 days that a script does not read, accepted until it is changed, the role gets another password, or the person signs out. */
