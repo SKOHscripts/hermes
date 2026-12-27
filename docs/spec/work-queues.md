@@ -19,9 +19,9 @@ the page, `ToDoPage.kt`, `ToDoView.kt` and `Texts.kt` of `app/src/jvmMain/kotlin
 `conformance/fixtures/work-queues/` in `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-19: the planner (#80), then the "To do" page, its settings and its copies (#86); the
-plan by release, its capacity panel and its view on 2026-12-23 (#178). The explanation of the list after the list
-and the figures that lead to their queue (R32, R40 as rewritten) implemented on 2026-12-25 (#245).
-Tickets: #80, #86, #178, #245.
+plan by release, its capacity panel and its view on 2026-12-23 (#178). The figures that lead to their queue (R40 as
+rewritten) implemented on 2026-12-25 (#245); the explanation before the queues and the column of the dependencies alone
+(R27, R32 as rewritten) on 2026-12-27 (#317). Tickets: #80, #86, #178, #245, #317.
 
 ## 1. Business need
 
@@ -82,9 +82,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   same plan.
 - **R8.** When HERMES gives a line of a queue, it gives with the item what explains its place (QUE-03): the items it
   unblocks directly, in the order of R7; the item its urgency comes from (R6), or none; whether its due date is
-  passed; the number of days since it entered its state, or nothing when that day is unknown (QUE-31: the reference
-  computed it and never showed it; the page shows it); and whether it is in the solvable state that the profile names
-  (QUE-12).
+  passed; the number of days since it entered its state, or nothing when that day is unknown (QUE-31: the page does not
+  show it, as in the reference, § Decisions); and whether it is in the solvable state that the profile names (QUE-12).
 - **R9.** When HERMES gives the waiting list, it groups the items of the blocked state by what they wait for (QUE-04):
   each work-item blocker that is not lifted (open and not in a near-final state, or not among the items read, the item
   itself left out), and each request blocker that is not lifted. An item that waits for several blockers is in the
@@ -191,11 +190,11 @@ the plan, where the product owner sets the initiatives and copies the list for t
   followed by "via #<n>" when it comes from an unblocked item that the line does not name already (R14); "Item",
   "#<number>" linking to its web address; "Title", as text; "Solvable", only in a queue that shows the solvable column
   (R19), saying "Solvable" for the lines in that state (QUE-12); "Due date", the day, in bold and followed by
-  "(overdue)" when passed; "Dependencies", what explains the place of the line (the display of QUE-03), separated by " ·
-  ": "unblocks #a, #b"; "priority for #x" when its urgency comes from an item it does not unblock directly; "blocked
-  by #y" for a deferred line, the work items it waits for (R17); and "in its state for <n> days", or "in its state
-  since today", when the day it entered its state is known (R8, QUE-31). Under the table, "+ <h> more, in the same order." when
-  lines are left out by the limit.
+  "(overdue)" when passed; "Dependencies", what ties the item to others and nothing else (the display of QUE-03),
+  separated by " · ": "unblocks #a, #b"; "priority for #x" when its urgency comes from an item it does not unblock
+  directly; and "blocked by" with all that the item still waits for whatever its state, its work items then its requests
+  (R9), written as the blockers of R28. The cell of an item tied to no other is empty. Under the table, "+ <h> more, in
+  the same order." when lines are left out by the limit.
 - **R28.** When the plan has waiting groups, the page shows "Waiting (<count>): by blocker, " followed by "the first
   initiative first" when initiatives are kept and "the most penalising first" otherwise, then a table (QUE-30):
   "Initiative", only when initiatives are kept; "Blocker", a work item as in R27, linked when it is cached or when
@@ -451,8 +450,10 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - R26: the title with today, the summary with and without optional items
   (`ToDoPageTest.kt::summarisesThePlan`).
 - R27: each column, the initiative column only with initiatives, "via", the solvable column, an overdue date, each
-  part of the dependencies cell, the days in the state, the lines left out, markup in a title shown as text
-  (`ToDoPageTest.kt::showsEachQueueAsATable`).
+  part of the dependencies cell, an empty one although the day it entered its state is known, the lines left out, markup
+  in a title shown as text (`ToDoPageTest.kt::showsEachQueueAsATable`); an item in progress that waits for a work item
+  and a request, one that waits for a request without the blocked state, a closed blocker left out
+  (`ToDoPageTest.kt::saysWhatEachLineStillWaitsFor`).
 - R28: both headings, a cached blocker, an unknown one with and without the address, a request with and without the
   address, the groups left out (`ToDoPageTest.kt::showsTheWaitingList`).
 - R29: the kinds with their counts and links (`ToDoPageTest.kt::listsTheInconsistenciesOnThePage`).
@@ -630,6 +631,13 @@ least one character, and every list holds strings of at least one character:
   page, not a second way to filter, which `backlog.md` rejected for its own figures. Rejected: a folded panel, which a
   copy would take closed or not at all; leaving the explanation out of the copy, when the team asks how the order was
   made.
+- **The last column holds dependencies only** (owner, 2026-12-27, #317): it settles QUE-31. The days in the state stood
+  on every line, and hid the few that wait for something. They still break a tie (R7), and "Stuck work items" lists them
+  where they matter, on the page of work items (`forecast.md` R24). The planner still counts them (R8), as the parity
+  fixtures ask.
+- **"Blocked by" on every line that still waits** (2026-12-27, #317), as in the reference (QUE-03). The first version
+  said it for the deferred lines only: an item in progress held by a request had an empty cell, and was only listed
+  among the inconsistencies.
 - **Thirteen fixed queues, fed by the profile** (2026-12-19). The queues and their order are the planner's; the
   profile says which workflow states feed the seven queues that a state can feed. The parity fixtures were exported
   in this shape. Rejected: a free list of queues in the profile, each with its traits: no instance asks for it, and
