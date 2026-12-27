@@ -510,8 +510,8 @@ near-final state and the day it is closed, each next to the due date. The two re
   closed, when it has some; every work item that blocked it is done; its last comment reaches the level "similar"
   (R32) with last comments that were followed by such a move within 7 days for 80 % or more of at least 5 comparable
   work items. The proposal gives its sign, the wait and "right <x> times out of <y> on your history". "Move to
-  <state>" sends the form of the work item (`backlog.md` R9). For a closing, HERMES gives the link to the work item
-  in the tracker: closing a work item is not a write HERMES has yet (#224).
+  <state>" and "Close" send the form of the work item (`backlog.md` R9, R22), once the person presses them: HERMES
+  closes nothing by itself.
 - **R54.** When every work item of an open milestone is done (`forecast.md` R1), and none entered it for 7 days or
   its due date has passed, HERMES proposes to close it, on the page "Milestones" and in "To do". "Close" sends the
   form of the milestone (`backlog.md` R17). This is a rule and not a learned figure: it has no gate, and shows with
@@ -1251,7 +1251,7 @@ the others are planned.
   (`TrainingRecordTest.kt::recordsATraining`, `TrainingRecordTest.kt::recordsAFailure`,
   `TrainingRecordTest.kt::holdsNoText`, `TrainingRecordTest.kt::keepsTheLastOfEachDay`).
 - R63: the line under the proposals (`SuggestionsTest.kt::saysWhatTheMethodIsWorth`).
-- R53, R54: `FinishedTest.kt::proposesTheNextStep`, `FinishedTest.kt::linksToTheTrackerForAClosing`,
+- R53, R54: `FinishedTest.kt::proposesTheNextStep`, `FinishedTest.kt::closesThroughTheForm`,
   `FinishedTest.kt::proposesToCloseADoneMilestone`.
 - R33, R34: the page, its right, and the absence of any figure by person elsewhere (`LoadTest.kt::givesTheLoad`,
   `LoadTest.kt::neverUsesAPersonAsAFactor`, `RolesTest.kt`, the inventory tests of the rights).
@@ -1554,7 +1554,8 @@ The first nine rows exist; the others are planned.
   before the cutover (#218); the right decides alone who sees a line of the load; the waves come in the order of the
   status line, the record first; closing a work item becomes an action of HERMES, specified on its own (#224), and
   R53 links to the tracker until then; the record is on by default for every installation; one copy a day, kept 7
-  days and 4 weeks. The text model, the one question left then, was chosen the same day (below).
+  days and 4 weeks. The text model, the one question left then, was chosen the same day (below). The action exists
+  since 2026-12-27 (`backlog.md` R22), and R53 proposes it.
 - **By words first, one model adjusted on the installation, others on request** (owner, 2026-12-26, decision 0017).
   The static model of decision 0014 (2026-12-24, `static-similarity-mrl-multilingual-v1`, in the package) was
   measured on seven public trackers, four in French and three in English: alone it finds a linked issue in its first
@@ -1628,9 +1629,9 @@ The first nine rows exist; the others are planned.
 - **Two drifts, and the slip** (2026-12-24): the drift of a forecast is a steering signal, the drift of a model a
   warning on a figure; `forecast.md` already calls "slip" the days from the due date to the forecast.
 - **Proposals reuse the actions of the pages** (2026-12-24): a criterion, a link, a priority, a release, a workflow
-  state, the closing of a milestone and an initiative already have their form and their guards. "Add as blocker" is
-  the one new action, and plans what the mirror already plans. Closing a work item has no action in HERMES: the
-  proposal links to the tracker until that action exists (#224).
+  state, the closing of a milestone and an initiative already have their form and their guards, as the closing of a
+  work item does since 2026-12-27 (`backlog.md` R22, #224). "Add as blocker" is the one new action, and plans what
+  the mirror already plans.
 - **Comparable items first, heavier models only if needed** (2026-12-24): decision 0008 starts with a similarity
   model and names gradient boosting and survival forests for large bases. The comparable-items method is
   explainable by construction (R14) and runs in common code. A heavier model enters only if this one fails the

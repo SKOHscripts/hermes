@@ -69,6 +69,13 @@ private class BlockerDelta(val removed: Set<Long>, val added: Set<Long>, val ref
 /** The labels of a text of the form, between commas. */
 private fun labels(text: String?) = text.orEmpty().split(',').map(String::trim).filter(String::isNotEmpty)
 
+/** What the list "State" of a form asks, a work item's or a milestone's (backlog R17, R22): closed, open again, or neither. */
+internal fun asksOpen(value: String?): Boolean? = when (value) {
+    "close" -> false
+    "reopen" -> true
+    else -> null
+}
+
 /** What the form of R8 sent, as the edit that [planEdit] reads (backlog § Business rules). */
 private fun Parameters.itemEdit() = ItemEdit(
     state = this["state"],
@@ -79,6 +86,7 @@ private fun Parameters.itemEdit() = ItemEdit(
     removeLabels = labels(this["removeLabels"]),
     themes = if (this["manageThemes"] == null) null else getAll("themes").orEmpty(),
     newThemes = this["newThemes"].orEmpty(),
+    open = asksOpen(this["closing"]),
 )
 
 /** The edits of the work items of the product: that of one, at the address of its tracker, and that of several (backlog R8 to R14, product R4). */
@@ -90,7 +98,7 @@ internal fun Application.backlogEdit(trackers: List<Reached>, store: LocalStore,
 }
 
 /**
- * The edit of one open work item of the tracker [of] (backlog R8 to R10): its form, and the write of what the form asks,
+ * The edit of one work item of the tracker [of] (backlog R8 to R10, R22): its form, and the write of what the form asks,
  * whose answer replaces the cached item in [store]; while the dry run of that tracker is on, the form says what it would
  * have written (dry-run R11).
  */
@@ -100,9 +108,9 @@ private fun Route.itemEdit(of: Reached, store: LocalStore, notice: Notice, err: 
     val tracker = of.tracker
     val delivery = profile.deliveryTracker
 
-    /** The open cached item of that number, or `null`: a closed item is not edited. */
-    fun openItem(number: String?): WorkItem? =
-        number?.toLongOrNull()?.let { wanted -> store.workItems(delivery.apiUrl, delivery.project).firstOrNull { it.number == wanted && it.state == WorkItemState.OPEN } }
+    /** The cached item of that number, open or closed, or `null`. */
+    fun cachedItem(number: String?): WorkItem? =
+        number?.toLongOrNull()?.let { wanted -> store.workItems(delivery.apiUrl, delivery.project).firstOrNull { it.number == wanted } }
 
     // The blockers are edited when the profile says how the section is written and the tracker writes descriptions (backlog R13).
     val dependencies = profile.dependencies?.takeIf { Capability.DESCRIPTION_WRITES in tracker.capabilities }
@@ -174,7 +182,7 @@ private fun Route.itemEdit(of: Reached, store: LocalStore, notice: Notice, err: 
         if (!tracker.writes) return@get call.respond(HttpStatusCode.NotFound)
         val back = address(call.request.queryParameters.backlogFilter())
         val found = withContext(Dispatchers.IO) {
-            openItem(call.parameters["number"])?.let { item ->
+            cachedItem(call.parameters["number"])?.let { item ->
                 Triple(item, store.milestones(delivery.apiUrl, delivery.project).filter { it.open }, store.workItems(delivery.apiUrl, delivery.project))
             }
         } ?: return@get call.respond(HttpStatusCode.NotFound)
@@ -220,7 +228,7 @@ private fun Route.itemEdit(of: Reached, store: LocalStore, notice: Notice, err: 
         val back = address(call.request.queryParameters.backlogFilter())
         val form = call.receiveParameters()
         val planned = withContext(Dispatchers.IO) {
-            openItem(call.parameters["number"])?.let { item ->
+            cachedItem(call.parameters["number"])?.let { item ->
                 val known = store.workItems(delivery.apiUrl, delivery.project).map { it.number }.toSet()
                 Triple(item, planEdit(item, form.itemEdit(), profile.dependencies, store.milestones(delivery.apiUrl, delivery.project)), blockerDelta(item, form, known))
             }
@@ -244,7 +252,9 @@ private fun Route.itemEdit(of: Reached, store: LocalStore, notice: Notice, err: 
                 // The rest is written: the notice is an alert all the same (application-theme R27).
                 notice.set(message("edit.linksFailed", "${of.ref(item.number)}", linkFailures), failed = true)
             } else {
-                notice.set(if (planning != null && !nothing) planning.itemNotice(of.ref(item.number)) else message(if (nothing) "edit.nothing" else "edit.done", "${of.ref(item.number)}"))
+                // A closing says where to take it back: the list opens on the open items (backlog R22).
+                val said = if (nothing) "edit.nothing" else if (change.open == false) "edit.closed" else "edit.done"
+                notice.set(if (planning != null && !nothing) planning.itemNotice(of.ref(item.number)) else message(said, "${of.ref(item.number)}"))
             }
         } catch (e: TrackerException) {
             val failed = message("edit.failed", "${of.ref(item.number)}", e.message.orEmpty())
@@ -393,6 +403,9 @@ private fun FlowContent.editForm(
         } else {
             p { +message("edit.noMembers", membersError) }
         }
+        val open = item.state == WorkItemState.OPEN
+        val event = if (open) "close" else "reopen"
+        choice("closing", listOf(message(if (open) "state.open" else "state.closed")), listOf(event to message("milestones.$event")))
         // The labels the item has, to read beside the two texts that change them.
         p("shown") {
             span { +message("edit.labels") }

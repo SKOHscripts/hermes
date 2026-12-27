@@ -129,6 +129,7 @@ class GitLabTracker(
             if (change.removeLabels.isNotEmpty()) put("remove_labels", change.removeLabels.joinToString(","))
             change.milestoneId?.let { put("milestone_id", it) }
             change.assigneeIds?.let { ids -> put("assignee_ids", JsonArray(ids.map(::JsonPrimitive))) }
+            change.open?.let { put("state_event", if (it) "reopen" else "close") }
         }
         val response = send(HttpMethod.Put, itemUrl(number), body, itemNotFound(number)) ?: return live ?: workItem(number)
         return decode(GitLabIssue.serializer(), response.bodyAsText()).toWorkItem()

@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
+import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.ThemeSettings
 
@@ -23,6 +24,8 @@ data class ItemEdit(
     /** The ticked themes, without the prefix; `null` when the form does not show the themes. */
     val themes: List<String>? = null,
     val newThemes: String = "",
+    /** `false` closes the work item, `true` reopens it (backlog R22). */
+    val open: Boolean? = null,
 )
 
 /** Labels to add and to remove. */
@@ -48,7 +51,7 @@ fun themeChanges(labels: List<String>, checked: List<String>, free: String, them
     return LabelChanges((wanted - current).sorted(), (current - wanted).sorted())
 }
 
-/** The change that [edit] asks of [item], read through the profile and the cached [milestones] (backlog R9). */
+/** The change that [edit] asks of [item], read through the profile and the cached [milestones] (backlog R9, R22). */
 fun planEdit(item: WorkItem, edit: ItemEdit, dependencies: DependencySettings?, milestones: List<Milestone>): WorkItemChange {
     val themes = dependencies?.themes
     val add = edit.addLabels.map(String::trim).filter(String::isNotEmpty).toMutableList()
@@ -78,11 +81,12 @@ fun planEdit(item: WorkItem, edit: ItemEdit, dependencies: DependencySettings?, 
         // 0 removes the milestone (providers R10).
         milestoneId = if (edit.removeMilestone) 0L.takeIf { !item.milestone.isNullOrEmpty() } else milestones.firstOrNull { it.title == edit.milestone }?.id?.takeIf { edit.milestone != item.milestone },
         assigneeIds = edit.assigneeId?.let(::listOf),
+        open = edit.open?.takeIf { it != (item.state == WorkItemState.OPEN) },
     )
 }
 
 /** Whether a change asks nothing of the tracker. */
-fun WorkItemChange.isEmpty(): Boolean = description == null && addLabels.isEmpty() && removeLabels.isEmpty() && milestoneId == null && assigneeIds == null
+fun WorkItemChange.isEmpty(): Boolean = this == WorkItemChange()
 
 /** The link writes that make the "is blocked by" links of an item the wanted ones (backlog R14). */
 data class BlockerLinks(

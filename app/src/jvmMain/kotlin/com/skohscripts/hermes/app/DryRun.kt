@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.PlannedChange
 import com.skohscripts.hermes.core.PlanningTracker
 import com.skohscripts.hermes.core.RequestTracker
+import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.RunPlan
 import com.skohscripts.hermes.core.dependencies.RunStep
 import com.skohscripts.hermes.core.dependencies.RunText
@@ -385,6 +386,7 @@ private fun wouldChange(write: PlannedChange): String {
             moved("held.change.milestone", write.before.milestone, write.after.milestone),
             moved("held.change.assignees", write.before.assignees.joinToString(", "), write.after.assignees.joinToString(", ")),
             message("history.item.description").takeIf { write.before.description != write.after.description },
+            message(if (write.after.state == WorkItemState.OPEN) "held.change.itemReopened" else "held.change.itemClosed").takeIf { write.before.state != write.after.state },
         )
         is PlannedChange.AddLink -> listOf(message(if (write.type == LinkType.RELATES_TO) "preview.links.related" else "held.change.blockedBy", "${write.target}"))
         is PlannedChange.RemoveLink -> listOf(message("held.change.unlinked", write.target?.toString() ?: "-"))

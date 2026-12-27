@@ -33,10 +33,10 @@ sealed interface PlannedChange {
 /**
  * The tracker [inner] with every write kept in [writes] instead of sent (links R24, dry-run R6), for a preview, a dry
  * run, or a synchronisation that sends them afterwards. A read answers what the tracker holds as the writes kept so far
- * would leave it: the description, the labels, the milestone and the assignees of a changed work item, the links added
- * and removed, the milestones and the labels; the work items do not follow a milestone or a label renamed. The guards
- * of a real description write do not run: the connector's plan (providers R15) runs them, and answers a change with the
- * work item as read, which a run planned on the result cannot use.
+ * would leave it: the description, the labels, the milestone, the assignees and the state of a changed work item, the
+ * links added and removed, the milestones and the labels; the work items do not follow a milestone or a label renamed.
+ * The guards of a real description write do not run: the connector's plan (providers R15) runs them, and answers a
+ * change with the work item as read, which a run planned on the result cannot use.
  *
  * What was read once is not read again (dry-run § Non-functional requirements), the list of the work items apart: a
  * plan holds one picture of the tracker, and planning first costs no more reads than writing at once.
@@ -90,6 +90,8 @@ class PlanningTracker(private val inner: DeliveryTracker) : DeliveryTracker {
             else -> milestones().first { it.id == id }.let { after = after.copy(milestone = it.title, milestoneDueDate = it.dueDate) }
         }
         change.assigneeIds?.let { ids -> after = after.copy(assignees = inner.members().filter { it.id in ids }.map { it.username }) }
+        // The day of a closing is the tracker's to give.
+        change.open?.let { after = after.copy(state = if (it) WorkItemState.OPEN else WorkItemState.CLOSED, closedAt = null) }
         items[number] = after
         changed += number
         writes += PlannedChange.Update(before, after, change)

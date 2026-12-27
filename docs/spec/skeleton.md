@@ -131,7 +131,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   date), the members of a project (`GET .../members/all`), the writes of a milestone (`POST .../milestones` and
   `PUT .../milestones/<id>`, `providers.md` R25), and those of the dependency run (`dependencies.md` R15 to
   R22): one work item (`GET` and `PUT` of `.../issues/<n>`, the PUT applying `description`, `add_labels`,
-  `remove_labels`, `milestone_id`, 0 removing the milestone, and `assignee_ids`, the IDs of members; a test can
+  `remove_labels`, `milestone_id`, 0 removing the milestone, `assignee_ids`, the IDs of members, and
+  `state_event`, "close", dated at the time of the request, or "reopen", which takes that date away; a test can
   give it exclusive scoped labels, the PUT then leaving the labels of `dependencies.md` R40, and without them every
   label added stays beside the others), its
   links (`GET` and `POST` of `.../issues/<n>/links`, a new link answered from both sides, and `DELETE` of
@@ -271,6 +272,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `FakeGitLabTest.kt::writesLabels`, `FakeGitLabTest.kt::answersTheQueryEndpoint`, `FakeGitLabTest.kt::answersThePagedQueries`,
   `FakeGitLabTest.kt::servesTheUploadsOfAProject`,
   `FakeGitLabTest.kt::countsWriteAttempts`, `FakeGitLabTest.kt::appliesTheWritesOfTheRun`,
+  `FakeGitLabTest.kt::closesAndReopensAWorkItem`,
   `FakeGitLabTest.kt::keepsTheCommentsOfAWorkItem`, `FakeGitLabTest.kt::keepsTheHistoryOfAWorkItem`,
   `FakeGitLabTest.kt::replacesTheLabelsOfAScope`.
 - R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `WallETest.kt::dryRunReadsTheDemoItems`.

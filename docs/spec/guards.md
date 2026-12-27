@@ -168,6 +168,9 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
     after a re-read) and GRD-15 (a backup only when the text changes, and a failed backup never blocks the write):
     for the delivery tracker, the caller's side in `providers.md` R13; for the requests, `providers.md` R40; the store
     is `storage.md` R5.
+  - Closing and reopening a work item: neither rewrites a description, so R1 to R5 have nothing to check and no backup
+    is taken; the write lock (R11) asks for it what it asks of any write. In one change with a description that the
+    guard refuses, the closing is not sent either: `providers.md` R10 and R12, `backlog.md` R22.
   - GRD-10 (the request-tracker write is opt-in, off by default, a section at the end with no link to work items):
     `links.md` R27 and R28; R8 and R9 are its pure parts.
   - Skipping the steering-section write of a finished request (the rest of GRD-11, which R10 decides): `links.md` R28.

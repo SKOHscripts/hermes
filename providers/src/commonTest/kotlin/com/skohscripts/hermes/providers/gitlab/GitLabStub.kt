@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.providers.gitlab
 
+import com.skohscripts.hermes.conformance.opened
 import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.Label
@@ -149,6 +150,7 @@ class GitLabStub(
         body["assignee_ids"]?.jsonArray?.map { it.jsonPrimitive.long }?.let { ids ->
             updated = updated.copy(assignees = members.filter { it.id in ids }.map { it.username })
         }
+        body["state_event"]?.let { updated = updated.opened(it.jsonPrimitive.content == "reopen") }
         return updated
     }
 

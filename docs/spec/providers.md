@@ -134,15 +134,17 @@ configured address.
   removes labels, needs "labels"; reading milestones or a milestone history, or a change of milestone, needs
   "milestones" (a history needs "history" too); reading members or a change of assignees needs "assignees"; reading,
   adding or removing links needs "links"; reading or adding comments needs "comments"; a change of description needs
-  "description writes" ([decision 0005](../decisions/0005-provider-capabilities.md)).
+  "description writes"; closing or reopening a work item needs "writes" alone
+  ([decision 0005](../decisions/0005-provider-capabilities.md)).
 
 #### Writing
 
 - **R10.** When HERMES changes a work item, the connector sends one request holding only the parts the change gives:
   the new description; the labels to add and the labels to remove, the work item's other labels staying; the milestone,
   by its ID, 0 removing it; the assignees, by their IDs, the list replacing the current one and an empty list removing
-  them all. It answers with the work item as the tracker returns it (R1's fields). A change has no weight (PRV-01,
-  writes of description, labels, milestone and assignee).
+  them all; and its closing or its reopening, which leaves every other part as it is (`backlog.md` R22). It answers
+  with the work item as the tracker returns it (R1's fields), so that the closing date is the tracker's. A change has no
+  weight (PRV-01, writes of description, labels, milestone and assignee).
 - **R11.** When HERMES links two work items of the project, the connector sends the link with its type ("relates to",
   "blocks" or "is blocked by"); when HERMES removes a link, it names the link by its ID and only the link goes (PRV-01,
   writes of links; GRD-01).
@@ -289,7 +291,8 @@ configured address.
   and a parent or a sub-issue of another repository is left out. GitHub writes no comment itself to record a change; a
   comment that a bot wrote is not one that a person wrote.
 - **R38.** The GitHub connector writes nothing: it does not declare "writes", "description writes" nor "attachments",
-  and each write fails with "the tracker does not support writes" before any request. The pages show it as a tracker
+  and each write, the closing of a work item included, fails with "the tracker does not support writes" before any
+  request. The pages show it as a tracker
   that HERMES only reads (`product.md` R7).
 - **R39.** When the profile names another delivery tracker than GitLab, WALL-E and `hermes shadow`, which only know
   GitLab, start nothing, say "the tracker of the profile is <provider>: this command knows GitLab only", and exit 2: no
@@ -438,8 +441,10 @@ configured address.
 - A link of type "blocks" sent to a tracker edition without it: the tracker's refusal, as an error of R5; detecting
   that capability is the dependency engine slice's.
 - A change that holds nothing: one request with the body `{}`, as the reference sends.
-- A change whose description is refused: the error of R12, and nothing of the change is sent; the caller isolates the
-  item (GRD-23, a later slice).
+- A change whose description is refused: the error of R12, and nothing of the change is sent, a closing included; the
+  caller isolates the item (GRD-23, a later slice).
+- A closing of a work item already closed, or a reopening of an open one: the tracker changes nothing and answers the
+  work item as it is (R10).
 - A role lacking every required capability: R14, even when the token would allow the write; an empty set of
   capabilities is a role lacking them all; no role at all lets the write pass.
 - A write refused by the lock after the guard passed: the backup of R13 was already handed over (the reference's
@@ -481,7 +486,9 @@ configured address.
 - R8: `GitLabTrackerTest.kt::readsLabelsMilestonesMembersLinksAndHistories`,
   `TrackerContractTest.kt::readsWhatItsCapabilitiesAllow`.
 - R9: `TrackerContractTest.kt::refusesWhatItsCapabilitiesLack`.
-- R10: `GitLabTrackerTest.kt::sendsAChangeInOneRequest`, `TrackerContractTest.kt::appliesAChange`.
+- R10: `GitLabTrackerTest.kt::sendsAChangeInOneRequest`, `TrackerContractTest.kt::appliesAChange`; a closing alone
+  and with a description, a reopening (`GitLabTrackerTest.kt::closesAndReopensAWorkItem`), and both connectors giving
+  back a work item closed then reopened as it was (`TrackerContractTest.kt::appliesAChange`).
 - R11: `GitLabTrackerTest.kt::addsAndRemovesLinks`.
 - R25: `GitLabTrackerTest.kt::writesMilestones` (the requests and their bodies, the missing milestone),
   `TrackerContractTest.kt::createsAndChangesAMilestone` (both connectors).
@@ -714,7 +721,8 @@ None: nothing is stored.
 | `comments(number)`, `addComment(number, body)`, with `Comment(body, system)` | the comments; nothing (R26) | comments |
 
 `WorkItemChange(description: String? = null, addLabels: List<String> = [], removeLabels: List<String> = [],
-milestoneId: Long? = null, assigneeIds: List<Long>? = null)`: `null` and an empty list leave that part out.
+milestoneId: Long? = null, assigneeIds: List<Long>? = null, open: Boolean? = null)`: `null` and an empty list leave
+that part out; `open` closes the work item, `false`, or reopens it, `true`.
 `DescriptionWrites(steering: Markers, blockedByHeadings: List<String>, backup: suspend (itemId: String, previous:
 String) -> Unit)`, an empty list for no section. `CurrentRole(capabilities: Set<String>)`, set by the caller with `withContext`.
 
@@ -769,9 +777,10 @@ GitLab requests, under the API address, `<project>` URL-encoded:
 | `labelEvents`, `milestoneEvents` | `GET /projects/<project>/issues/<number>/resource_label_events` and `…/resource_milestone_events`, `?per_page=100&page=<n>` |
 | `comments`, `addComment` | `GET /projects/<project>/issues/<number>/notes?per_page=100&page=<n>` and `POST …/notes` with `{"body": "<text>"}` |
 
-The body of `update` holds `description`, `add_labels` and `remove_labels` (names joined by ","), `milestone_id` and
-`assignee_ids`, each only when the change gives it; the body of `addLink` is `{"target_project_id": "<project>",
-"target_issue_iid": <target>, "link_type": "relates_to" | "blocks" | "is_blocked_by"}`.
+The body of `update` holds `description`, `add_labels` and `remove_labels` (names joined by ","), `milestone_id`,
+`assignee_ids` and `state_event`, "close" or "reopen", each only when the change gives it; the body of `addLink` is
+`{"target_project_id": "<project>", "target_issue_iid": <target>, "link_type": "relates_to" | "blocks" |
+"is_blocked_by"}`.
 
 GitHub requests: `POST <query endpoint>` with `{"query", "variables": {"owner", "name"}}`, and `number` or `after`; all
 read `repository(owner, name)`:
@@ -851,6 +860,10 @@ read `repository(owner, name)`:
   The REST list gives the pull requests among the issues, 394 of its 716 lines, so 8 pages instead of 5, and one more
   request for each issue that has a link. Rejected: REST with `ETag`, whose "not modified" answers are free but still
   make 8 requests, for a second way to read, to keep and to test.
+- **Closing a work item is a part of its change** (2026-12-27, #224), as for a milestone (R25): the workflow state
+  chosen with it is in the same request, and the role lock, the lock of the dry run, the plan and the refusal of a
+  description hold it back as they do the rest. It has no capability: a tracker that takes writes closes its work items.
+  Rejected: a `close(number)` of its own, a second write that could fail after the first.
 - **"writes" is a capability** (2026-12-26, #46, completes decision 0005): a connector that only reads says so once,
   instead of a refusal for each kind of write; the access of a tracker (`product.md` R7) uses the same word.
 - **A label and an event of GitHub have the ID 0** (2026-12-26, #46): its query endpoint gives them no number, and

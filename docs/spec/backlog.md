@@ -3,8 +3,8 @@
 _Role: the page of work items of the application, the inventory of the backlog read from the local cache: its
 filters, its counts, its columns, the type of each item and what it misses, the children under their parent
 with the last comment of each, the hygiene panel and the CSV export; and the
-edit of one work item, the first write the application sends, of several and of its blockers; and the page of the
-milestones, which creates and changes them. Files covered:
+edit of one work item, the first write the application sends, with its closing, of several and of its blockers; and
+the page of the milestones, which creates and changes them. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/Backlog.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/Hierarchy.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/Edit.kt`,
@@ -21,8 +21,9 @@ table, and the figures and the folded panels of the milestones (#204) on 2026-12
 list that opens on the open items, the columns of a work item with what it misses and the panel of the selection
 (R1 to R5 and R11 as rewritten), and the edit page that shows what the item has, with its blockers as boxes and
 numbers (R8 and R13 as rewritten), implemented on 2026-12-25 (#245), as are the eight columns and the menu of a
-row of the milestones (R15 as rewritten).
-Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #245.
+row of the milestones (R15 as rewritten). Closing and reopening a work item (R22), and the edit of a closed one (R8
+to R10 as rewritten), implemented on 2026-12-27 (#224).
+Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #224, #245.
 
 ## 1. Business need
 
@@ -171,9 +172,9 @@ Once an administrator exists, reading the inventory and changing an item each ne
 
 #### Editing one work item
 
-- **R8.** When the inventory lists an open item, its row ends with "Edit", labelled "Edit #<number>"
+- **R8.** When the inventory lists an item, open or closed, its row ends with "Edit", labelled "Edit #<number>"
   (`application-theme.md` R15), linking to `/work-items/<number>/edit` with the filters of the page (BKL-03). When
-  `GET /work-items/<number>/edit` is requested for an open cached item, HERMES answers 200 with a page titled "Edit
+  `GET /work-items/<number>/edit` is requested for a cached item, HERMES answers 200 with a page titled "Edit
   #<number> · HERMES" whose title is "#<number> <title>", with under it the project line, the state of the item as
   its row says it (R4) and, when the item has a web address, the link "Open in the tracker"; beside the title
   stands "Back to the work items", a neutral button, which returns to the inventory with the filters of the page
@@ -182,14 +183,15 @@ Once an administrator exists, reading the inventory and changing an item each ne
   or "unchanged: none" when the item has none, when the profile has a `dependencies` object; the milestone, a list
   of the open cached milestones after "unchanged: <its milestone>" or "unchanged: none"; the assignee, a list of
   the members of the project, read from the tracker, as "<name> (<username>)" after "unchanged: <its assignees>" or
-  "unchanged: none"; "Labels", the labels of the item as tags (`application-theme.md` R21), or "none"; the labels
-  to add and the labels to remove, two texts; and, when the profile has themes, the themes of the cached items as
-  boxes, ticked for those the item carries, with a text for new themes (BKL-04). "Save" is the main button of the
+  "unchanged: none"; whether the item is open or closed (R22); "Labels", the labels of the item as tags
+  (`application-theme.md` R21), or "none"; the labels to add and the labels to remove, two texts; and, when the
+  profile has themes, the themes of the cached items as boxes, ticked for those the item carries, with a text for
+  new themes (BKL-04). "Save" is the main button of the
   page (`application-theme.md` R9), in a bar that stays at the bottom of the window (`application-theme.md` R28).
   The first choice of a list still sends "unchanged": showing a value never writes it, and the page saved as it
   was shown writes nothing. When the members cannot be read, the page says "The members could not be read: <message>." in place
-  of that list. For an item that is closed or not cached, HERMES answers 404.
-- **R9.** When `POST /work-items/<number>` is requested for an open cached item, HERMES plans one change from the form
+  of that list. For an item that is not cached, HERMES answers 404.
+- **R9.** When `POST /work-items/<number>` is requested for a cached item, HERMES plans one change from the form
   and the cached item. A state that is a workflow state of the profile is added, and the item's other workflow states
   are removed (BKL-21); a priority that is a level of the profile's scale is added, and the item's other levels are
   removed (BKL-22); any other value is ignored. A milestone whose title is a cached milestone is set; an empty or
@@ -207,8 +209,22 @@ Once an administrator exists, reading the inventory and changing an item each ne
   When the change is empty, nothing is sent and the notice says "#<number>: nothing to change.". When the write
   fails, the cache is left as it was and the notice says "The change of #<number> failed: <message>.", which HERMES
   also writes on its standard error after "edit: ". While the dry run is on, nothing is sent and the notice says what
-  would change (`dry-run.md` R11). For an item that is closed or not cached, HERMES answers 404, and for a form sent
+  would change (`dry-run.md` R11). For an item that is not cached, HERMES answers 404, and for a form sent
   from another origin 403 (`work-queues.md` R34).
+- **R22.** When the edit page of R8 is shown, its form gives "State", in the words of a milestone (R15): a list of
+  "unchanged: open" and "close" for an open item, of "unchanged: closed" and "reopen" for a closed one. When
+  `POST /work-items/<number>` asks to close an open cached item, or to reopen a closed one, HERMES does it in the one
+  write of R10, with the rest of the form; asked for the state that the item already has, or for any other value, that
+  part changes nothing.
+  - A closing changes nothing else of the item. Its workflow state and its other labels, its milestone, its assignees,
+    its description with the blocked-by section, and its links stay, so that a reopening gives the item back as it was;
+    a workflow state chosen in the same form goes in the same write.
+  - HERMES writes nothing on the work items that it blocks. A closed blocker is lifted (`dependencies.md` R6): the next
+    synchronisation writes its status in their blocked-by sections and takes off the blocked label of those that
+    nothing else blocks (`dependencies.md` R8, R19). Until then, an item that bears that label shows as blocked. A
+    reopened item blocks them again the same way.
+  - After a closing, the notice of R10 says "#<number> closed. It is now under "Closed", where "Edit" can reopen it."
+    A link that failed (R14) and the dry run (`dry-run.md` R11) keep their own notice.
 
 #### The same change on several work items
 
@@ -320,8 +336,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
 - **Stale**: an open item whose last update day is 30 days or more before today. The profile may set this window and the
   length of the list, 20 without it (`backlog.staleDays`, `backlog.listLength`, `settings.md` R8).
 - **Edit**: what the form of R8 sends: `state`, `priority`, `milestone` (a title), `assignee` (a member's ID),
-  `addLabels`, `removeLabels`, `themes` (one per ticked box, without the prefix), `newThemes`, and `manageThemes`
-  when the form shows the themes.
+  `closing` ("close" or "reopen", R22), `addLabels`, `removeLabels`, `themes` (one per ticked box, without the
+  prefix), `newThemes`, and `manageThemes` when the form shows the themes.
 - **Theme label**: a label that starts with the theme prefix of the profile and does not go on with its separator
   (`work-queues.md` R20). Its ancestors are the labels of its shorter paths: "theme:a:b" has "theme:a".
 - **Hierarchy**: what the last refresh read (R19), one JSON text among the settings of the project (`storage.md`
@@ -362,6 +378,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   applies additions and removals of labels, not a whole list, so a label added by someone else stays.
 - A form that names a state, a priority or a milestone the profile or the cache does not know: that part is ignored
   (R9). An assignee that is not a number: ignored.
+- An item closed in the tracker since the last refresh, that the form closes too: the tracker changes nothing, and its
+  answer puts the cache right (R22).
 - Two edits of the same item at once: each sends its own write; the cache keeps the answer of the last one.
 - A description changed outside its managed regions between the read and the write of R14: impossible to produce,
   as the section is written from the live text. A blocker chosen that the tracker does not have: its link fails and
@@ -375,9 +393,9 @@ Once an administrator exists, reading the inventory and changing an item each ne
 
 - **Security.** The page and the export only read the cache. Values that come from the tracker are escaped in the
   page, and neutralised in the export when a spreadsheet would run them (R7). The requests are subject to
-  `skeleton.md` R21, and the forms to `work-queues.md` R34. An edit writes labels, a milestone and assignees only,
-  never a description, through the connector and its role write lock (`providers.md` R14); it follows no address
-  given by the form.
+  `skeleton.md` R21, and the forms to `work-queues.md` R34. An edit writes labels, a milestone, assignees, a closing
+  or a reopening (R22) and, for the blockers, the blocked-by section of the description (R14), through the connector,
+  its guards and its role write lock (`providers.md` R12, R14); it follows no address given by the form.
 - **Performance.** The page is not paginated: 10,000 cached items are filtered and listed in one answer.
 - **Accessibility.** Plain HTML with `lang`, a caption on each table, header cells with `scope="col"`, a label on
   each filter list; the completeness is text, not a colour or a drawing.
@@ -426,8 +444,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
 - R7: the header line, each column, the type, the quoting, the neutralised formula, the blockers
   (`BacklogTest.kt::writesTheCsv`); the answer's type, name and byte-order mark, the filters, the type of each line,
   the link of the page (`BacklogPageTest.kt::exportsTheFilteredListAsCsv`); the fixture `backlogCsv` replays.
-- R8: the link of an open row and none on a closed one, the form with each list, the ticked themes, a profile
-  without `dependencies` or without themes, members that cannot be read, 404 for a closed or unknown item
+- R8: the link of an open row and of a closed one, the form with each list, the ticked themes, a profile
+  without `dependencies` or without themes, members that cannot be read, 404 for an unknown item
   (`BacklogEditTest.kt::showsTheEditForm`); the title block with the state, the link to the tracker and the way
   back with the filters, what each list says the item has, with and without a value, its labels as tags, the main
   button, and a save of the untouched form that writes nothing (`BacklogEditTest.kt::showsWhatTheItemHas`).
@@ -436,6 +454,11 @@ Once an administrator exists, reading the inventory and changing an item each ne
 - R10: one write with the planned change, the cached item replaced, the notice and the return with the filters;
   nothing sent for an empty change; a failed write; 404 and 403 (`BacklogEditTest.kt::appliesAnEdit`,
   `BacklogEditTest.kt::sendsNothingWhenNothingChanges`, `BacklogEditTest.kt::saysWhenTheWriteFails`).
+- R22: the part planned for an open item and for a closed one, alone and with a workflow state, and nothing for the
+  state it has (`BacklogTest.kt::plansAClosing`); the list of an open item and of a closed one, the closing alone in
+  one write, the rest of the item kept, the item it blocks left as it was, the notice, the reopening from the page of
+  the closed item, a value that is neither, a selection that asks for it
+  (`BacklogEditTest.kt::closesAndReopensAWorkItem`).
 - R11: the box of each row, the folded panel and its fields with their lists, a profile without themes, the script
   and its hidden header box (`BacklogEditTest.kt::showsTheBulkForm`); the panel in view at the bottom of the window
   (`application-theme.md` R28).
@@ -474,6 +497,10 @@ Each feature of the inventory that this part does not cover goes to the part or 
 - **The theme labels**, created, renamed and deleted (BKL-07, BKL-34, BKL-35, BKL-36): the reference does it from
   its page of themes and returns there; they are `themes.md` R11 to R14.
 - **The home page of the morning, a page for a version and the words of the navigation** (#246, deferred).
+- **Closing several work items at once**: a slip on a selection would notify as many people as it has rows, and each
+  would be reopened one by one.
+- **The reason of a closing** (not planned, a duplicate): GitLab keeps none, and the labels of the profile that say it
+  (`notDelivered`, `product.md` R12) are added in the same form. GitHub keeps one, and HERMES only reads GitHub.
 - **A hue for a priority or a workflow state**: `application-theme.md` R22.
 - **The last comment as a tooltip and the icon of the reference** (a part of BKL-15): the text is written under
   the title, where a touch screen and a screen reader find it.
@@ -540,7 +567,7 @@ None: the page reads the cache of `storage.md` R13.
 | `GET /work-items[?state=&milestone=&label=&type=]` | 200, the inventory (R1 to R6, R18). |
 | `GET /work-items.csv[?state=&milestone=&label=&type=]` | 200, the export (R7). |
 | `GET /work-items/<number>/edit[?…filters]` | 200, the edit form; 404 (R8). |
-| `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters; 404; 403 (R10). The blockers: `shownBlockers` (one per box shown), `blockedBy` (one per box ticked), `addBlockers` and `manageBlockers` (R13, R14). |
+| `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters; 404; 403 (R10). The state: `closing`, empty, "close" or "reopen" (R22). The blockers: `shownBlockers` (one per box shown), `blockedBy` (one per box ticked), `addBlockers` and `manageBlockers` (R13, R14). |
 | `GET /milestones[?tracker=]` | 200, the page of the milestones (R15). |
 | `POST /milestones`, or `/milestones/<name>` with several trackers | 303 to the page; 403 (R16). Fields: `title`, `startDate`, `dueDate`, `description`. |
 | `POST /milestones/<id>`, or `/milestones/<name>/<id>` with several trackers | 303 to the page; 404; 403 (R17). Fields: those of the creation, and `state`, empty, "close" or "reopen". |
@@ -564,13 +591,15 @@ data class ItemEdit(
     val assigneeId: Long? = null,
     val addLabels: List<String> = emptyList(), val removeLabels: List<String> = emptyList(),
     val themes: List<String>? = null, val newThemes: String = "",
+    val open: Boolean? = null,
 )
 data class LabelChanges(val add: List<String>, val remove: List<String>)
 fun themeChanges(labels: List<String>, checked: List<String>, free: String, themes: ThemeSettings): LabelChanges
 fun planEdit(item: WorkItem, edit: ItemEdit, dependencies: DependencySettings?, milestones: List<Milestone>): WorkItemChange
 ```
 
-`ItemEdit.themes` is `null` when the form does not show the themes.
+`ItemEdit.themes` is `null` when the form does not show the themes, and `ItemEdit.open` when it asks neither for a
+closing, `false`, nor for a reopening, `true` (R22).
 
 `Completeness.missing` holds the names "state", "theme", "milestone" and "assignee", which the page reads in the
 catalogue.
@@ -586,6 +615,7 @@ catalogue.
 | R8 | `BacklogEdit.kt` (`editForm`, `unchanged`), `BacklogPage.kt` (`itemState`) | `BacklogEditTest.kt` |
 | R9 | `Edit.kt` | `BacklogTest.kt`, `ConformanceReplayTest.kt` |
 | R10 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
+| R22 | `Edit.kt`, `BacklogEdit.kt` | `BacklogTest.kt`, `BacklogEditTest.kt` |
 | R11 | `BacklogPage.kt`, `bulk.js`, `assets/app.css` (`.stay`) | `BacklogEditTest.kt`, `tools/test_application_theme.py` |
 | R12 | `BacklogEdit.kt`, `Edit.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R13 | `BacklogEdit.kt` (`editForm`, `blockerDelta`, `withBlockers`) | `BacklogEditTest.kt` |
@@ -670,6 +700,21 @@ catalogue.
   kind of blocker, so the sign says nothing more.
 - **The edit is a page, not a panel over the table** (2026-12-19, #94): the reference opens a panel in place with a
   script; a page needs none, keeps its address, and returns to the inventory with its filters.
+- **Closing is a choice of the edit form, in the words of a milestone** (2026-12-27, #224; the owner approved the
+  action on 2026-12-24, `machine-learning.md` § Decisions): the same page, address, right and dry run, and one write
+  with what else the person changes. Rejected: a "Close" button on each row, one slip away from notifying a team, on
+  hundreds of rows. The field is named `closing`, as `state` is the workflow state.
+- **A closed item has its edit** (2026-12-27, #224): reopens R8, which gave it none. A closing is taken back where it
+  was made; without the page, only the tracker could. The change of several items already took closed ones (R12).
+- **A closing leaves the labels as they are** (2026-12-27, #224): every figure counts a closed item as done whatever
+  its labels, the tracker keeps them too, and the state they name is where the item stands again once reopened.
+  Rejected: setting the last workflow state at the closing: the profile does not say that a state means "closed", and
+  nothing would remember the state to give back.
+- **The items it blocked wait for the next synchronisation** (2026-12-27, #224), as after a closing made in the
+  tracker, and as the statuses of an edit of blockers do (below). Rejected: starting the dependency run at each
+  closing: it reads the whole project and may write to items that nobody spoke of.
+- **A closing has a notice of its own** (2026-12-27, #224): the list opens on the open items, so the item just closed
+  is no longer there, and "changed" would leave the person looking for it. A closed milestone stays in its table.
 - **A failed edit is said** (2026-12-19, #94): the reference logs it and returns to the page as if it had worked
   (BKL-27). The rewrite shows the notice; the behaviour after a success is the reference's.
 - **The priority levels are the profile's scale** (2026-12-19, #94), not three fixed labels (BKL-22, genericity
@@ -805,3 +850,5 @@ None.
 - `providers.md`: R31 and R32, the two reads of the hierarchy (#176). `storage.md`: R16 names the read that follows
   a refresh, and R17 a third user. `skeleton.md`: R18, the synthetic tracker answers the two reads; R19, the demo
   has a child, two tasks and a last comment. `application-theme.md`: R8, the two chips of the line of R21.
+- With #224: `providers.md` R9, R10 and R38, `guards.md` § Out of scope, `dry-run.md` R11, `roles-permissions.md`
+  § Business rules and `skeleton.md` R18 name the closing of a work item, and `machine-learning.md` R53 proposes it.

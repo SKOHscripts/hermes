@@ -414,7 +414,7 @@ private fun MAIN.backlog(model: Inventory) {
             }),
             column("updated", Kind.DATE, 5, cell = ofItem { _, item -> item.updatedAt?.take(10)?.let { span(MONO) { +it } } }),
             column("edit", Kind.ACTIONS, 2, cell = ofItem { one, item ->
-                if (one.writes && item.state == WorkItemState.OPEN) a(href = address(filter, "${one.of.workItems}/${item.number}/edit")) { rowAction(message("backlog.column.edit"), message("backlog.edit", "${one.of.ref(item.number)}")) }
+                if (one.writes) a(href = address(filter, "${one.of.workItems}/${item.number}/edit")) { rowAction(message("backlog.column.edit"), message("backlog.edit", "${one.of.ref(item.number)}")) }
             }).takeIf { written.isNotEmpty() },
         )
         dataTable(columns, shown.flatMap { it.rows }, caption = message("backlog.caption", shown.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }))

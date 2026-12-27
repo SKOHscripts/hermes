@@ -82,12 +82,14 @@ priority, its theme, its milestone and its assignee, each in a column of its own
 their value alone ("review", "1"), and a chip "missing" stands where the item lacks one. When the tracker links work
 items as parent and children, a child is listed under its parent, the tasks of an item too, and the last comment a
 person wrote on an item is under its title; a line above the list says how that read went, and when the tracker
-could not be read for it. "Edit", at the end of a row, opens the page of an open item. Each field shows what the item
+could not be read for it. "Edit", at the end of a row, opens the page of the item. Each field shows what the item
 has today, "unchanged: review", and keeps it unless you choose another value: its workflow state, its priority, its
-milestone, its assignee, its labels and its themes, sent to the tracker in one change, and the items that block it,
-which you untick or add by their numbers. HERMES then updates the "blocked by" links of the tracker and the section
-of the description, whose previous text it keeps. A number that is not another work item of the project is refused,
-and nothing is written. To change several items at once, tick their rows and open "Change the selected work items",
+milestone, its assignee, whether it is open or closed, its labels and its themes, sent to the tracker in one change,
+and the items that block it, which you untick or add by their numbers. HERMES then updates the "blocked by" links of
+the tracker and the section of the description, whose previous text it keeps. A number that is not another work item
+of the project is refused, and nothing is written. An item that you close keeps its labels, its milestone and its
+blockers; it moves under "Closed", where "Edit" can reopen it, and the items it blocked are freed at the next
+synchronisation. To change several items at once, tick their rows and open "Change the selected work items",
 which stays at the bottom of the window: a milestone to set or to remove, labels to add or to remove, a theme to add
 or to remove. The page then says how many items changed and which ones failed. The panel "Dependencies" names every
 open item that declares a blocker, what still blocks it and what is already lifted, and the page warns when an open

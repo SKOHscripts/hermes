@@ -183,13 +183,8 @@ private fun Route.writeRoutes(of: Reached, names: List<String>, store: LocalStor
         val known = withContext(Dispatchers.IO) { store.milestones(delivery.apiUrl, delivery.project) }.any { it.id == id }
         if (id == null || !known) return@post call.respond(HttpStatusCode.NotFound)
         val form = call.receiveParameters()
-        val open = when (form["state"]) {
-            "close" -> false
-            "reopen" -> true
-            else -> null
-        }
         // A blank title keeps the old one; the dates and the description are always sent, empty clearing them (BKL-32).
-        save(call, form, "milestones.changed") { updateMilestone(id, it.copy(title = it.title?.ifEmpty { null }, open = open)) }
+        save(call, form, "milestones.changed") { updateMilestone(id, it.copy(title = it.title?.ifEmpty { null }, open = asksOpen(form["state"]))) }
     }
 }
 

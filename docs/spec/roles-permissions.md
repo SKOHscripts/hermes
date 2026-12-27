@@ -17,7 +17,7 @@ Tickets: #23, #153, #245.
 
 ### Problem and goal
 
-HERMES writes to the trackers of a team: it moves work items, renames labels, closes milestones. Until now,
+HERMES writes to the trackers of a team: it moves and closes work items, renames labels, closes milestones. Until now,
 whoever reaches the application does all of it. The owner wants to show a dashboard to a colleague, or let a
 writer edit the release notes, without handing over the rest. Each person signs in under a role, a role holds a
 set of rights, and a page that a role may not use says so instead of acting.
@@ -155,6 +155,8 @@ set of rights, and a page that a role may not use says so instead of acting.
   nothing in the tracker: it asks for the right to read.
 - **The management of the project** is what changes many work items or the project itself: the milestones, the
   themes, the sync with its dependency run, and the switch of the dry run (`dry-run.md` R4).
+- **Closing a work item** is a change of that item, sent by its form: it asks for the work items (`backlog.md` R22).
+  Closing a milestone, which counts for the whole project, asks for the management of the project.
 - **The roles, the secret of the cookies and the trace of an import** are kept in the local database, as
   settings of the application (`storage.md` R17).
 
