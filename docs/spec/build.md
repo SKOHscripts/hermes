@@ -74,8 +74,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   a profile by hand has them in the archive, and the message of a missing profile names `profiles/example.json`
   (`skeleton.md` R7).
 - **R7.** When a contributor runs `./gradlew :wall-e:linkReleaseExecutableLinuxX64`, HERMES writes the native WALL-E
-  to `wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe`. It needs no JVM, no libcurl and no OpenSSL on the host:
-  `ldd` lists none of `libcurl`, `libssl` or `libcrypto`.
+  to `wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe`. It needs no JVM, no libcurl, no OpenSSL and no
+  `libcrypt` on the host: `ldd` lists none of `libcurl`, `libssl`, `libcrypto` or `libcrypt`.
 
 #### Continuous integration
 
@@ -88,8 +88,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
     then, started again, none of its pages scrolls sideways in the browser of the runner (`application-theme.md`
     R17);
   - `native`: the linuxX64 tests of every module, then the release binary of R7, whose `--version` runs and whose
-    `ldd` output names no libcurl, OpenSSL or libcrypto. The binary is kept as the run's artefact `wall-e-linux-x64`
-    for 7 days.
+    `ldd` output names no libcurl, OpenSSL, libcrypto or libcrypt; the binary then runs in the images of pipelines
+    (`continuous-integration.md` R10) and is kept as the run's artefact `wall-e-linux-x64` for 7 days.
 
   A failure in either job turns the pull request red.
 - **R9.** The conformance replay runs in `check` on both targets: it lists the fixture files (`*.json`, at any depth)
@@ -103,7 +103,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 
 - **R10.** When the owner starts "HERMES release" from the Actions tab on `main` with a version `X.Y.Z`, the workflow
   first runs the release gate (R11); if it passes, it builds and tests both targets on the commit it checked (R8 minus
-  the artefact retention and the browser check of the pages), then publishes in one step the tag `vX.Y.Z` on that commit
+  the artefact retention, the browser check of the pages and the start of WALL-E in the images of pipelines), then publishes in one step the tag `vX.Y.Z` on that commit
   and a GitHub release named "HERMES X.Y.Z" with four files: `hermes-X.Y.Z-linux-x64.tar.gz` (the image of R6),
   `wall-e-X.Y.Z-linux-x64` (the binary of R7, executable), `wall-e-X.Y.Z-THIRD-PARTY-NOTICES.txt` (R15) and
   `SHA256SUMS`. Its notes are the version's section of
@@ -364,7 +364,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   - `native` ("WALL-E (linuxX64)"), `ubuntu-latest`: the same first three steps, `actions/cache` on `~/.konan` (the
     Kotlin/Native toolchain, which `setup-gradle` does not cache) keyed on the runner's OS and the hash of
     `gradle/libs.versions.toml`, then `./gradlew --no-daemon linuxX64Test :wall-e:linkReleaseExecutableLinuxX64`,
-    `wall-e.kexe --version`, `ldd wall-e.kexe` printed and failed on `libcurl|libssl|libcrypto`, and
+    `wall-e.kexe --version`, `ldd wall-e.kexe` printed and failed on `libcurl|libssl|libcrypt`, and
     `actions/upload-artifact` of the binary as `wall-e-linux-x64`, 7 days.
 - **Conformance replay**: `conformance/src/commonTest/kotlin/com/skohscripts/hermes/conformance/ConformanceReplayTest.kt`
   lists `conformance/fixtures/` with kotlinx-io, relative to the module directory, which both test tasks use as their
@@ -555,9 +555,12 @@ None.
 - **Pitfall: the `ldd` of a Kotlin/Native binary** lists the C library, the math library, the dynamic loader and
   zlib; a glibc older than Kotlin/Native's sysroot cannot run it, and a musl image (Alpine) cannot run it at all.
   Measured on the first build (2026-12-18): WALL-E also needs `libresolv.so.2`, `libpthread.so.0`, `libutil.so.1`,
-  `libcrypt.so.1`, `librt.so.1`, `libdl.so.2` and `libgcc_s.so.1`, and weighs 12.7 MB. `libcrypt.so.1` is missing on
-  distributions that ship only libxcrypt's `libcrypt.so.2` (it then comes from a compatibility package, such as
-  `libxcrypt-compat`): A1 checks it in the pipeline image.
+  `libcrypt.so.1`, `librt.so.1`, `libdl.so.2` and `libgcc_s.so.1`, and weighs 12.7 MB.
+- **The linker keeps only the libraries WALL-E calls** (2026-12-27, #330): `--as-needed`. `libcrypt.so.1` kept 1.0.0
+  out of the images that ship only libxcrypt's `libcrypt.so.2`, such as Fedora and Arch Linux; WALL-E never calls it:
+  the manifest of Kotlin's `posix` library asks the linker for it (`-lcrypt`). The option drops `libresolv.so.2` and
+  `libutil.so.1` too. Rejected: asking those images to install `libxcrypt-compat`, a step for every user; changing
+  `linkerKonanFlags` of the toolchain, which a new Kotlin would undo silently.
 - **Release Please writes `CHANGELOG.md` and the release notes** (owner, 2026-12-24, #208). This reopens "A changelog
   file", left out of scope on 2026-12-17 until users other than the owner depend on HERMES: the owner wants one
   release routine in the suite, the one of Kairos, which SKOHscripts/wip takes too (SKOHscripts/wip#67). Rejected:

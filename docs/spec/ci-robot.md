@@ -387,21 +387,32 @@ which `coverageLines` words. `themes` is `null` when the rule of the precise the
 `VARIABLE_ABSENT`, or `null` for a value it does not recognise; the fixture's `dryRunFlag` and `variable` are its
 parameters.
 
-The image of the job is a Linux for x86-64 with glibc 2.17 or later, not a musl one such as Alpine, with zlib and
-`libcrypt.so.1` (Debian and Ubuntu have it; Fedora and Arch Linux bring it in the package `libxcrypt-compat`), as
-`readelf` and `ldd` show on `wall-e-1.0.0-linux-x64` ([`build.md`](build.md) § Decisions and pitfalls).
+The image of the job is a Linux for x86-64 with glibc 2.17 or later, not a musl one such as Alpine, with zlib and,
+for HTTPS, the certificates of the public authorities in `/etc/ssl/certs/ca-certificates.crt` or in the file that
+`SSL_CERT_FILE` names (R7); `continuous-integration.md` R10 checks the images. The image below has them as it is. In
+Debian or Ubuntu slim images, install the package `ca-certificates`; Fedora and Arch Linux have it. WALL-E 1.0.0 also
+needs `libcrypt.so.1`, which Fedora and Arch Linux bring in the package `libxcrypt-compat`
+([`build.md`](build.md) § Decisions and pitfalls).
 
-The job, to copy into the project's `.gitlab-ci.yml` (the release, the image and the variable `WALL_E_RUN` of the
-schedule are the project's choice):
+The job, to copy into the project's `.gitlab-ci.yml`. It takes the release from GitHub and checks it; where the
+runners cannot reach GitHub, keep the file in the project and leave the download out. The project gives the variable
+`GITLAB_TRIAGE_TOKEN` (protected and masked) and `WALL_E_RUN=1` on the schedule:
 
 ```yaml
 wall-e:
+  image: buildpack-deps:trixie-curl
   stage: .pre
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $WALL_E_RUN == "1"'
   cache: []
+  variables:
+    WALL_E: wall-e-1.0.0-linux-x64
+    RELEASE: https://github.com/SKOHscripts/hermes/releases/download/v1.0.0
   script:
-    - ./wall-e --profile .hermes/profile.json
+    - curl -fsSL -O "$RELEASE/$WALL_E" -O "$RELEASE/SHA256SUMS"
+    - sha256sum --check --ignore-missing SHA256SUMS
+    - chmod +x "$WALL_E"
+    - ./"$WALL_E" --profile .hermes/profile.json
 ```
 
 ### Traceability

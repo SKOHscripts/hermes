@@ -9,6 +9,8 @@ kotlin {
         binaries.executable {
             baseName = "wall-e"
             entryPoint = "com.skohscripts.hermes.walle.main"
+            // Kotlin's POSIX bindings ask for libcrypt, which WALL-E does not call and some images lack (build R7).
+            linkerOpts("--as-needed")
         }
     }
 

@@ -64,8 +64,11 @@ Answered on 2026-12-09:
   and OpenSSL statically, so the fallback is the default; the binary still needs glibc, zlib and `libcrypt.so.1`
   ([`build.md`](../spec/build.md) § Decisions). Verdict in the image pending: acceptance step A1 of
   [`skeleton.md`](../spec/skeleton.md). Since [decision 0016](0016-pipeline-script-may-stay.md), the cutover does not
-  wait for it: the first pipeline that runs the binary gives the verdict. Not run yet on 2026-12-27: held by
-  #330.
+  wait for it: the first pipeline that runs the binary gives the verdict. Verdict in public images, 2026-12-27 (#330,
+  [`continuous-integration.md`](../spec/continuous-integration.md) R10): the binary no longer needs `libcrypt.so.1`,
+  it starts in Debian, Ubuntu, Fedora and Arch Linux images, not in Alpine, and verifies a public server's certificate
+  against the image's bundle, once `ca-certificates` is installed where an image has none. Still unproven: a company
+  pipeline, its proxy and its company authority.
 - [x] ~~The Gradle build on a work machine: Maven Central reached directly, or through a mirror or proxy set in the
   user's Gradle settings, never in the repository.~~ Replaced: the owner withdrew this check on 2026-12-27, as HERMES
   is installed from the archive of its release ([`skeleton.md`](../spec/skeleton.md), acceptance step A3).

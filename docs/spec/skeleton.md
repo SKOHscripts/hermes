@@ -297,7 +297,9 @@ names and item titles of the work environment are never committed or posted.
   with `SSL_CERT_FILE` set to the image's bundle decides whether `ci-robot.md` R7 is enough. **The owner provides**, at that time: the image, how the
   binary may reach the pipeline (copied by hand, or downloaded from GitHub if the network allows), the proxy
   variables, and the place of the company CA bundle. The verdict also ticks the native point of decision 0003 and
-  records how WALL-E is linked. Since [decision 0016](../decisions/0016-pipeline-script-may-stay.md) the cutover does
+  records how WALL-E is linked. Each change proves the public part of this step: WALL-E starts in the images of
+  pipelines and verifies a public server's certificate (`continuous-integration.md` R10, 2026-12-27); the step itself,
+  on a real project, behind the runners' proxy and with the company authority, is not run. Since [decision 0016](../decisions/0016-pipeline-script-may-stay.md) the cutover does
   not wait for this step: the owner's project keeps its script, and the first pipeline that runs the binary runs it.
 - **A2. OpenHTMLtoPDF with an embedded `data:` image.** `PdfEarlyCheckTest.kt::rendersEmbeddedDataImage`, in the
   tests of `reports`, renders a synthetic release-note-like HTML page (headings, a table, a PNG in a `data:` URI) to
