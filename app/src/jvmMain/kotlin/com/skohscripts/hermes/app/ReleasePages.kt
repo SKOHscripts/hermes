@@ -26,6 +26,8 @@ import com.skohscripts.hermes.core.forecast.burnupChart
 import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.gateItems
 import com.skohscripts.hermes.core.forecast.goNoGo
+import com.skohscripts.hermes.core.forecast.inVersionOrder
+import com.skohscripts.hermes.core.forecast.nothingToCompare
 import com.skohscripts.hermes.core.forecast.reconstructBurn
 import com.skohscripts.hermes.core.forecast.releaseReadiness
 import com.skohscripts.hermes.core.forecast.releaseRoadmap
@@ -443,9 +445,10 @@ private fun FlowContent.roadmapBody(releases: Releases, of: Reached) {
     h3 { +message("roadmap.overlaps") }
     // Those of the table: the page says one thing of two releases (forecast R26).
     val overlaps = releases.overlaps.filterValues { it.next != null }
-    if (overlaps.isEmpty()) empty(message("roadmap.overlaps.none")) else ul { for ((release, it) in overlaps) li { +message("roadmap.overlap", release, it.next!!, it.nextDays!!) } }
+    val unknown = nothingToCompare(inVersionOrder(releases.rows.map { it.span }).map { it.startDate })
+    if (overlaps.isEmpty()) empty(message(if (unknown) "roadmap.unknown" else "roadmap.overlaps.none")) else ul { for ((release, it) in overlaps) li { +message("roadmap.overlap", release, it.next!!, it.nextDays!!) } }
     h3 { +message("roadmap.gaps") }
-    if (roadmap.gaps.isEmpty()) empty(message("roadmap.gaps.none")) else ul { for (it in roadmap.gaps) li { +message("roadmap.gap", it.release, it.nextRelease, it.days, "${it.from}", "${it.to}") } }
+    if (roadmap.gaps.isEmpty()) empty(message(if (nothingToCompare(roadmap.rows.map { it.declaredStart })) "roadmap.unknown" else "roadmap.gaps.none")) else ul { for (it in roadmap.gaps) li { +message("roadmap.gap", it.release, it.nextRelease, it.days, "${it.from}", "${it.to}") } }
     h3 { +message("roadmap.rebalancing") }
     p { +message("roadmap.rebalancing.rule", "$WORKING_DAYS_PER_WEEK") }
     val overloaded = roadmap.rows.filter { it.excess > 0 }

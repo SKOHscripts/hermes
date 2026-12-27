@@ -239,4 +239,17 @@ class ReadinessTest {
         // An end on the start day, no projected end, no declared start: nothing.
         assertEquals(emptyMap(), versionOverlaps(listOf(span("v1", null, "2026-03-30"), span("v2", "2026-03-30", null), span("v3", null, "2026-09-01"), span("v4", null, null))))
     }
+
+    /** forecast R26: releases of which none but the first declares its start tell nothing, in the order of the versions; one release alone overlaps nothing. */
+    @Test
+    fun saysWhenNothingCompares() {
+        fun unknown(vararg starts: Pair<String, String?>) = nothingToCompare(inVersionOrder(starts.map { (release, start) -> ReleaseSpan(release, start?.let(LocalDate::parse), null, null) }).map { it.startDate })
+        assertEquals(
+            listOf(true, true, false, false, false),
+            listOf(
+                unknown("1.0" to null, "1.1" to null), unknown("1.10" to null, "1.9" to "2026-03-30"), unknown("1.9" to null, "1.10" to "2026-03-30"),
+                unknown("1.0" to null), unknown(),
+            ),
+        )
+    }
 }

@@ -424,7 +424,7 @@ class MilestonesPageTest {
         assertFalse("Roadmap" in client.get("/milestones").bodyAsText())
     }
 
-    /** forecast R26: the table and the roadmap name the same overlaps with the same days, whether the plan or the pace of the team keeps two releases apart; two that overlap have no gap. */
+    /** forecast R26: the table and the roadmap name the same overlaps with the same days, whether the plan or the pace of the team keeps two releases apart; two that overlap have no gap; without a start date to compare with, the roadmap says that HERMES cannot tell. */
     @Test
     fun agreesOnWhatOverlaps() = pages { client ->
         fun item(number: Long, milestone: String, closed: String? = null) = WorkItem(
@@ -439,7 +439,11 @@ class MilestonesPageTest {
             val table = releaseRows(html).drop(1).flatMap { row -> Regex("overlaps (\\S+) by (\\d+) days?").findAll(row[1]).map { "${row[0]}, ${it.groupValues[1]}: ${it.groupValues[2]}" } }
             val roadmap = Regex("<li>The projected end of (\\S+) is (\\d+) days? after the start of (\\S+)\\.</li>").findAll(html).map { "${it.groupValues[1]}, ${it.groupValues[3]}: ${it.groupValues[2]}" }.toList()
             assertEquals(listOf(overlaps, overlaps), listOf(table, roadmap), html)
-            assertEquals(overlaps.isEmpty(), "<p class=\"empty\">By the projected ends, no release is still running at the start of the next version.</p>" in html, html)
+            // Neither an overlap nor a gap is denied when no release after the first says when it starts.
+            val compares = dates.drop(1).any { it.first != null }
+            assertEquals(compares && overlaps.isEmpty(), "<p class=\"empty\">By the projected ends, no release is still running at the start of the next version.</p>" in html, html)
+            assertEquals(compares && gap == null, "<p class=\"empty\">No gap.</p>" in html, html)
+            assertEquals(if (compares) 0 else 2, Regex("<p class=\"empty\">HERMES cannot tell: no release has a start date to compare with the end of the one before it.</p>").findAll(html).count(), html)
             assertEquals(listOfNotNull(gap), Regex("<li>(Between [^<]+)</li>").findAll(html).map { it.groupValues[1] }.toList(), html)
         }
         val past = "2026-01-01" to "2026-03-31"
@@ -449,6 +453,7 @@ class MilestonesPageTest {
         check(emptyList(), "Between 0.1 and 0.2: 13 days, from 2026-03-31 to 2026-04-13.", 1, past, "2026-04-13" to "2026-05-29", "2026-05-04" to "2026-06-30")
         // No start date, as the milestones of GitHub: nobody said that 0.2 waited for today, nor that 0.3 starts with it.
         check(emptyList(), null, 1, null to "2026-03-06", null to "2026-04-30", null to "2026-06-30")
+        check(emptyList(), null, 1, past, null to "2026-04-30", null to "2026-06-30")
         // A maintenance release: 0.2 is declared to start once 0.3 is over, and ends 83 days after 0.3 started.
         check(emptyList(), "Between 0.3 and 0.2: 10 days, from 2026-05-29 to 2026-06-08.", 1, past, "2026-06-08" to "2026-06-30", "2026-03-31" to "2026-05-29")
     }

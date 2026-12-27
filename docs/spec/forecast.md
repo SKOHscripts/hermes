@@ -26,7 +26,8 @@ of R16, #245) implemented on 2026-12-25. The rank of a percentile and the mix of
 module `forecast` on 2026-12-27 (#277). One definition of an overlap for the table and the roadmap (R14, R26) on
 2026-12-27 (#343). The days off of the example (a part of R16 and R17, #345) implemented on 2026-12-27, as are the
 dashboard and the team flow of a profile that does not describe its workflow (parts of R17 and R24, #349) and the words
-of the description of a milestone (a part of R17, #353). Tickets: #18, #38, #103, #123, #126, #129, #131, #204, #245,
+of the description of a milestone (a part of R17, #353), as are the releases that nothing compares (parts of R26 and
+R28, #353). Tickets: #18, #38, #103, #123, #126, #129, #131, #204, #245,
 #277, #343, #345, #349, #353.
 
 ## 1. Business need
@@ -314,8 +315,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   one declared to start after the last day of the first, which is its due date or a later projected end (R11), is a
   gap, of the days between the two, with its two dates; starting on that day is not one. A release without due date
   and without projected end, or followed by a release without start date, leaves no gap: the dates that the roadmap
-  assumes (R25) are compared with nothing. So two releases never both overlap and leave a gap (FCS-30). A release is
-  late when its projected end (R11) is after its due date.
+  assumes (R25) are compared with nothing. So two releases never both overlap and leave a gap (FCS-30). When several
+  releases follow one another, in the order of R14 for the overlaps and of the roadmap for the gaps, and none after the
+  first declares its start, as those of GitHub, nothing is compared, and HERMES says neither that there is an overlap or
+  a gap nor that there is none. A release is late when its projected end (R11) is after its due date.
 - **R27.** When a release of the roadmap has a due date after its start, the capacity of its window is the
   throughput × the working days from the start, excluded, to the due date, included (R9) ÷ 5, the past part of
   the window included, given as a whole number. The release is overloaded when what remains of it (R10) exceeds
@@ -332,7 +335,9 @@ random computation owes its reader: the number of trials, the seed, the history 
   "Overlaps" and "Gaps" (R26), the first a list of "The projected end of <release> is N days after the start of <next
   release>." in the order of the versions, or "By the projected ends, no release is still running at the start of the
   next version.", the second a list of "Between <release> and <next release>: N days, from <day> to <day>.", or "No
-  gap."; and "Rebalancing". A bar is a box from the start to the end, filled as far as the progress, with the month
+  gap.", and under either, when nothing was compared (R26), "HERMES cannot tell: no release has a start date to compare
+  with the end of the one before it."; and "Rebalancing".
+  A bar is a box from the start to the end, filled as far as the progress, with the month
   ticks, a line on the current day and, for a late release, a dashed line from the due date to the projected end; its
   label says the release, its dates, its progress and that projected end (FCS-29). The load reads "remaining <n>",
   then "window capacity <c>" when there is one, after "overloaded +<excess>" for an excess above 0, else "spills to
@@ -499,8 +504,9 @@ random computation owes its reader: the number of trials, the seed, the history 
   the roadmap assumes, a late projection (`RoadmapTest.kt::findsTheGaps`); no gap between two releases that overlap,
   whatever their dates (`RoadmapTest.kt::neverLeavesAGapInAnOverlap`); the table and the roadmap naming the same
   overlaps with the same days, where the pace of the team joins two releases that the plan keeps apart, where it keeps
-  apart two that the plan joins, without a start date, and with a maintenance release after a later version
-  (`MilestonesPageTest.kt::agreesOnWhatOverlaps`).
+  apart two that the plan joins, without a start date or with that of the first release alone, and with a maintenance
+  release after a later version (`MilestonesPageTest.kt::agreesOnWhatOverlaps`); releases that nothing compares, in the
+  order of the versions, and one alone (`ReadinessTest.kt::saysWhenNothingCompares`).
 - R27: the capacity with a holiday, an overload and its excess, a window of one day, no throughput, nothing
   remaining (`RoadmapTest.kt::measuresTheOverload`).
 - R28: the section with its sentence, its table, its bars, its overlaps and gaps; an overload with its
@@ -549,7 +555,7 @@ Each feature of the inventory that this part does not cover goes to the part or 
     planner;
   - `releaseReadiness` (R10 to R13) groups the items by release and gives one `Readiness` each;
   - `stateCosts` (R29), with the `percentile` of `TeamFlow.kt` for its medians, and `scopeGrowth` (R30);
-  - `versionOverlaps` (R14), on `VERSION_ORDER`, the comparator of R7.
+  - `versionOverlaps` (R14), on `VERSION_ORDER`, the comparator of R7, and `nothingToCompare` (R26).
 - **`core`** (`profile/Profile.kt`): `ForecastSettings` and its rules; `parseProfile` asks `PublicHolidays` whether
   the country is known (R15).
 - **`app`** (`MilestonesPage.kt`): the page reads the work items and the milestones of the cache, measures the
@@ -594,6 +600,8 @@ None.
 | `flowItems(items, workflowStates)` | cached work items, the profile's states | the `FlowItem` of each (R10) |
 | `releaseReadiness(items, milestones, workflowStates, nearFinalStates, today, throughput, holidays, samples, trials, costs, scopeGrowth)` | `today` and the holidays as `LocalDate`, the throughput in items a week; the last five optional | one `Readiness` per release, in the order of R10 (R10 to R13) |
 | `versionOverlaps(releases)` | a `ReleaseSpan(release, startDate, projectedEnd, dueDate)` each, `Readiness.span` | an `Overlap(next, nextDays, previous, previousDays)` by title, for the flagged releases only (R14) |
+| `inVersionOrder(releases)` | the same | the releases in the order of R14 |
+| `nothingToCompare(starts)` | the start dates of releases, or `null`, in the order that compares them | whether there are several and none after the first is known (R26) |
 | `stateCosts(durations, items, workflowStates, today)` | the recorded `StateDuration`, the `FlowItem` with `stateSince`, the profile's states | `StateCosts(costs, source)`, the source one of `CostSource` (R29) |
 | `scopeGrowth(items, milestones)` | the `FlowItem` with `release` and `releaseSince`, the milestones | the growth, 0 or more (R30) |
 | `burnSeries(rebuilt, snapshots)` | two lists of `BurnPoint` in date order | the series (R31) |
@@ -637,7 +645,7 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 | R18 to R20 | `VersionDashboard.kt` | `VersionDashboardTest.kt`, `ConformanceReplayTest.kt` |
 | R21 to R23 | `TeamFlow.kt` | `TeamFlowTest.kt`, `ConformanceReplayTest.kt` |
 | R24 | `TeamFlowPanel.kt`, `BacklogPage.kt` | `BacklogPageTest.kt` |
-| R25 to R27 | `Roadmap.kt`, `Readiness.kt` | `RoadmapTest.kt`, `ConformanceReplayTest.kt` |
+| R25 to R27 | `Roadmap.kt`, `Readiness.kt` | `RoadmapTest.kt`, `ReadinessTest.kt`, `ConformanceReplayTest.kt` |
 | R28 | `ReleasePages.kt`, `MilestonesPage.kt` | `MilestonesPageTest.kt` |
 | R29, R30, R34 | `Readiness.kt` | `ReadinessTest.kt` |
 | R31 | `VersionDashboard.kt`, `ReleasePages.kt`, `BacklogPage.kt` | `VersionDashboardTest.kt`, `BacklogPageTest.kt` |
@@ -767,6 +775,10 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   stood beside the overlap of the same two releases as soon as the first was late. It now starts on a projected end
   after the due date, where the dashes of the bar stop, and ends on a declared start. A projected end before the due
   date does not lengthen it: the box runs to the due date, and so does what was promised.
+- **Nothing compared is not "none"** (2026-12-27, #353): a milestone of GitHub has no start date, so the roadmap of such
+  a repository said that no release still ran at the start of the next one, and "No gap.", whatever its releases were.
+  The sentence names no remedy, since GitHub has no such date to give. One start date after the first release is enough
+  for the two former sentences, which speak of the releases that were compared.
 - **A maintenance release after a later version** (2026-12-27, #343): R14 takes the releases one after the other in
   the order of their versions (FCS-19), so a 1.9.1 planned once 2.0 is out was said to overlap it, by all the days
   from the start of 2.0 to the end of 1.9.1. The roadmap, which follows the starts, told of a gap there, and was
