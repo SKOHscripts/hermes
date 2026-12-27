@@ -11,6 +11,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.request.post
 import io.ktor.http.HttpHeaders
@@ -58,7 +59,7 @@ class ProductRefreshTest {
 
     /** The tracker [name] of the product, which HERMES reaches through [tracker]. */
     private fun reached(name: String, tracker: DeliveryTracker) =
-        Reached(example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = address, project = "group/$name", name = name)), tracker, DryRun(store, example.deliveryTracker))
+        Reached(example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = address, project = "group/$name", name = name)), tracker, DryRun(store, example.deliveryTracker), name = name)
 
     /** Waits for what a refresh does in the background, 20 s at most of the real clock. */
     private suspend fun until(what: String, reached: suspend () -> Boolean) = withContext(Dispatchers.Default) {
@@ -87,13 +88,13 @@ class ProductRefreshTest {
         assertEquals(listOf(4, 2, 0, 1), listOf("app", "lib", "new", "site").map(::cached))
     }
 
-    /** product R8: the history of every tracker that has one, each for its own work items; one that fails keeps the days it had and stops no other, and the page says it once. */
+    /** product R8: the history of every tracker that has one, each for its own work items; one that fails, or that its limit cuts, keeps the days it had and stops no other, and the page says it once. */
     @Test
     fun readsTheHistoryOfEveryTracker() = runTest {
-        /** The tracker [name], whose work item 1 is in the release 1.0 [since] a day, or which answers [error] when asked for its history. */
-        fun recording(name: String, since: String, error: TrackerError? = null) = reached(name, object : DeliveryTracker by InMemoryTracker(emptyList()) {
+        /** The tracker [name], whose work items are in the release 1.0 [since] a day, or which answers [error] when asked for the history of [from] or of a later one. */
+        fun recording(name: String, since: String, error: TrackerError? = null, from: Long = 1) = reached(name, object : DeliveryTracker by InMemoryTracker(emptyList()) {
             override val capabilities = setOf(Capability.HISTORY)
-            override suspend fun milestoneEvents(number: Long) = if (error != null) throw TrackerException(error) else listOf(HistoryEvent(1, true, "${since}T08:00:00Z", "1.0"))
+            override suspend fun milestoneEvents(number: Long) = if (error != null && number >= from) throw TrackerException(error) else listOf(HistoryEvent(1, true, "${since}T08:00:00Z", "1.0"))
             override suspend fun labelEvents(number: Long) = emptyList<HistoryEvent>()
         })
         /** What the reading of the histories of [trackers] leaves for the next page. */
@@ -119,6 +120,18 @@ class ProductRefreshTest {
         assertEquals(unread.map { "history: $it" }, err)
         assertEquals(listOf("2026-02-01", null, null, null, "2026-02-10"), names.map { store.workItems(address, "group/$it").single().releaseSince })
 
+        // One that its limit cuts says where, beside the counts of the one read to its end (storage R26).
+        store.replaceProjectCache(address, "group/large", (1L..3L).map { WorkItem(it, "Item $it", WorkItemState.OPEN, "", milestone = "1.0") }, emptyList())
+        val large = recording("large", "2026-02-04", TrackerError.LimitReached(3600), from = 2)
+        val (sentence, incomplete) = said(listOf(app, large))
+        val from = localTime(Instant.parse(store.cutReading(large.profile.deliveryTracker)!!.from))
+        assertEquals(
+            "History read for 1 work item: 1 release entry day settled, no stay in a state found, 0 skipped. " +
+                "large: History read for 1 of 3 work items, then the tracker asked to wait. Read it again from $from: it goes on from there." to true,
+            sentence to incomplete,
+        )
+        assertEquals(listOf(null, null, null), store.workItems(address, "group/large").map { it.releaseSince })
+
         // Nothing was read: the page says why, and no count.
         assertEquals(unread.joinToString(" ") to true, said(failed))
         for (name in names) store.replaceProjectCache(address, "group/$name", emptyList(), emptyList())
@@ -137,7 +150,7 @@ class ProductRefreshTest {
         assertEquals(3, most) // the slow one holds the fourth place
     }
 
-    /** product R9: the wait the tracker asks for, then the same read again, 60 s at most in all for one refresh; beyond, it stops and says until when. */
+    /** product R9: the wait the tracker asks for, then the same read again, 60 s at most in all for one refresh or one reading of the history; beyond, it stops and says until when. */
     @Test
     fun waitsAsTheTrackerAsks() = runTest {
         /** What a refresh of a tracker that asks for each of [waits] in turn says, and the seconds it lasted. */
@@ -159,6 +172,19 @@ class ProductRefreshTest {
         val (unsaid, none) = refreshed("lib", null)
         assertEquals("lib could not be read: the tracker's limit of requests is reached: try again later. It was never read." to 0L, unsaid.unread(store, alone = false) to none)
         assertEquals("The refresh failed: the tracker's limit of requests is reached: try again later. The cache is as it was.", unsaid.unread(store, alone = true))
+
+        // The reading of a history waits the same way, for one work item after the other.
+        val waits = mutableListOf(20L, 40L, 5L)
+        val limited = object : DeliveryTracker by InMemoryTracker(emptyList()) {
+            override suspend fun milestoneEvents(number: Long) = emptyList<HistoryEvent>()
+            override suspend fun labelEvents(number: Long) = if (number > 1 && waits.isNotEmpty()) throw TrackerException(TrackerError.LimitReached(waits.removeAt(0))) else emptyList<HistoryEvent>()
+        }
+        val history = reached("history", limited).profile
+        store.replaceProjectCache(address, "group/history", items(3), emptyList())
+        for ((read, lasted) in listOf(1 to 60L, 3 to 0L)) {
+            val from = currentTime
+            assertEquals(read to lasted, backfillHistory(limited, store, history.deliveryTracker, history.dependencies, history.requestLink, null).items to (currentTime - from) / 1000)
+        }
     }
 
     /** product R6, R8: each tracker of a product is reached with its own token and no other, a learning source with that of the first; they share one learning base, which keeps their equal numbers apart, and whose copy of the day waits for them all. */

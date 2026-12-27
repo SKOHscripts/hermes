@@ -28,10 +28,10 @@ import kotlin.time.Duration.Companion.seconds
 /** How many trackers a refresh reads at once (product R8). */
 private const val READ_AT_ONCE = 4
 
-/** How long a refresh waits in all for one tracker whose limit of requests is reached (product R9). */
+/** How long a refresh, or a reading of the history, waits in all for one tracker whose limit of requests is reached (product R9). */
 private const val PATIENCE_SECONDS = 60L
 
-/** The waits that one tracker may ask for during one refresh (product R9). */
+/** The waits that one tracker may ask for during one refresh or one reading of its history (product R9). */
 internal class Patience {
     private var left = PATIENCE_SECONDS
 
@@ -169,7 +169,8 @@ internal suspend fun List<Refreshed>.said(store: LocalStore, err: (String) -> Un
 
 /**
  * Reads the history of every one of [trackers] that has one (product R8). What the next page says of it: the counts of
- * the trackers read, added up (storage R26), then a sentence for each of the others, which goes to [err] too.
+ * the trackers read, added up (storage R26), then a sentence for each of the others, that of a cut reading included,
+ * which goes to [err] too.
  */
 // shortcut: one tracker after the other, while the page waits; read them side by side with the progress of #238.
 internal suspend fun readHistories(trackers: List<Reached>, store: LocalStore, err: (String) -> Unit): Said {
@@ -179,7 +180,8 @@ internal suspend fun readHistories(trackers: List<Reached>, store: LocalStore, e
     // Beside others, a tracker without a history is not asked for one: each of its work items would count as skipped.
     for (one in trackers) if (alone || Capability.HISTORY in one.tracker.capabilities) {
         try {
-            read += backfillHistory(one.tracker, store, one.profile.deliveryTracker, one.profile.dependencies, one.profile.requestLink, one.record)
+            val counts = backfillHistory(one.tracker, store, one.profile.deliveryTracker, one.profile.dependencies, one.profile.requestLink, one.record)
+            if (counts.cut == null) read += counts else unread += one.said(message("backfill.cut", counts.cut.read, counts.cut.items, localTime(Instant.parse(counts.cut.from))))
         } catch (e: TrackerException) {
             unread += if (alone) message("backfill.failed", e.reason.message) else one.unread(e.reason)
         }

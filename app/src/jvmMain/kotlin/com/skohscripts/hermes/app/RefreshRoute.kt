@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.backlog.CutReading
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.ContentType
@@ -98,10 +99,11 @@ internal fun FlowContent.refreshButton(back: String) = form(action = "/refresh?b
 /** The days after which the history of the tracker is to read again (storage R26). */
 internal const val HISTORY_STALE_DAYS = 30
 
-/** What the page of the milestones says of the history of the tracker (storage R26): when it was read, and whether it is to read again on [today]. */
-internal fun historySentence(readAt: Instant?, today: java.time.LocalDate): String {
+/** What the page of the milestones says of the history of the tracker (storage R26): where its reading was [cut], or when it was read, and whether it is to read again on [today]. */
+internal fun historySentence(readAt: Instant?, cut: CutReading?, today: java.time.LocalDate): String {
     val days = readAt?.let { java.time.temporal.ChronoUnit.DAYS.between(it.atZone(ZoneId.systemDefault()).toLocalDate(), today) }
     return when {
+        cut != null -> message("backfill.unfinished", cut.read, cut.items, localTime(Instant.parse(cut.from)))
         readAt == null || days == null -> message("backfill.never")
         days >= HISTORY_STALE_DAYS -> message("backfill.stale", localTime(readAt), days)
         else -> message("backfill.last", localTime(readAt))

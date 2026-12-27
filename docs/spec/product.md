@@ -161,8 +161,9 @@ taken alone.
     tracker in the product, the sentences are those of `work-queues.md` R25.
   - `POST /refresh/history` (`storage.md` R26) reads the history of every tracker of the product that has one, one
     tracker after the other. The next page says once the sentence of `storage.md` R26, with the counts of the trackers
-    read added up, then, for each of the others, "<name> could not be read: <what the tracker said>." or the sentence
-    of R6, which HERMES also writes on its standard error after "history: "; it says these only when nothing was read.
+    read added up, then, for each of the others, "<name> could not be read: <what the tracker said>.", the sentence of
+    R6 or, when its limit cut the reading, its name and the sentence that `storage.md` R26 has for it, which HERMES also
+    writes on its standard error after "history: "; it says these only when nothing was read.
     A tracker that fails keeps the days and the durations it had, and stops no other. With one tracker in the product,
     the sentences are those of `storage.md` R26.
   - The trackers share one learning base (`machine-learning.md` R38): each is recorded there under its address and its
@@ -172,9 +173,9 @@ taken alone.
     delivery tracker of the product, read with its token. A project of the product, which has its own record, is never
     one.
 - **R9.** When a tracker answers that its limit of requests is reached, HERMES waits as long as the tracker says and
-  asks again, 60 s at most in all for one refresh. Beyond, it stops reading this tracker and says "<name> asks to wait
-  until <day and hour>.", then the last sentence of R8. A tracker that does not say how long is one that could not be
-  read (R8).
+  asks again, 60 s at most in all for one refresh or one reading of its history. Beyond, it stops reading this tracker
+  and says "<name> asks to wait until <day and hour>.", then the last sentence of R8. A tracker that does not say how
+  long is one that could not be read (R8). What the reading of a history keeps then, and says: `storage.md` R25, R26.
 - **R10.** When a figure rests on a tracker last read more than 24 hours before the others, it says "<name> read on
   <day>".
 - **R11.** When a work item was moved from a tracker of the product to another, HERMES keeps the one it became, and
@@ -495,8 +496,9 @@ Its product releases are the steps of the suite: each is an epic of wip with its
 - R8, R9, R10: one tracker down, one that asks to wait (`ProductRefreshTest.kt::keepsTheLastReadingOfAFailedTracker`,
   `ProductRefreshTest.kt::readsFourTrackersAtOnce`, `ProductRefreshTest.kt::reachesEachTrackerWithItsToken`,
   `ProductRefreshTest.kt::waitsAsTheTrackerAsks`, `::saysAnOldReading`); the history of every tracker, with one that
-  has none and two that fail (`ProductRefreshTest.kt::readsTheHistoryOfEveryTracker`); what a write reads again and what
-  the histories give, recorded for their tracker alone (`ProductPagesTest.kt::recordsEachTrackerApart`).
+  has none, two that fail and one cut by its limit (`ProductRefreshTest.kt::readsTheHistoryOfEveryTracker`); what a
+  write reads again and what the histories give, recorded for their tracker alone
+  (`ProductPagesTest.kt::recordsEachTrackerApart`).
 - R11, R12: a moved item, by the tracker and by its texts; a closing "not planned"
   (`ProductItemsTest.kt::countsAMovedItemOnce`, `ProductItemsTest.kt::countsNoDeliveryForNotPlanned`,
   `EntryDaysTest.kt::settlesWhatWasNotDelivered`; in the cache, the tests of `storage.md` R13, R20, R23 and R25).

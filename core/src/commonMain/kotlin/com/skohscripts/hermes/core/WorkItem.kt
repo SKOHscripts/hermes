@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.core
 
+import kotlinx.serialization.Serializable
+
 /**
  * A work item of a delivery tracker, the neutral model (decision 0004, providers R1). The fields after [webUrl] have
  * defaults, so a tracker that gives only the first four builds it as the skeleton did. Dates are the tracker's ISO 8601
@@ -100,4 +102,5 @@ data class WorkItemFamily(val parent: FamilyItem, val children: List<FamilyItem>
 data class HierarchyItem(val number: Long, val parent: Long? = null, val title: String = "", val state: WorkItemState = WorkItemState.OPEN, val webUrl: String = "")
 
 /** One event of a work item's label or milestone history (providers R8); [name] is empty when the tracker lost it. */
+@Serializable
 data class HistoryEvent(val id: Long, val added: Boolean, val createdAt: String, val name: String)

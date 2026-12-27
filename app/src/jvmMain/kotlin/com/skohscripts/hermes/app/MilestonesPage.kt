@@ -70,10 +70,10 @@ private data class ReleaseRow(val of: TrackerReleases, val row: Readiness)
 private suspend fun trackerReleases(of: Reached, store: LocalStore, today: LocalDate): TrackerReleases {
     val delivery = of.profile.deliveryTracker
     val (cached, refreshedAt) = withContext(Dispatchers.IO) { (store.workItemsOf(of) to store.milestones(delivery.apiUrl, delivery.project)) to store.refreshTime(delivery) }
-    val (durations, historyReadAt) = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) to store.historyReadAt(delivery.apiUrl, delivery.project) }
+    val (durations, historyReadAt, cut) = withContext(Dispatchers.IO) { Triple(store.stateDurations(delivery.apiUrl, delivery.project), store.historyReadAt(delivery.apiUrl, delivery.project), store.cutReading(delivery)) }
     val releases = withContext(Dispatchers.Default) { releases(of.profile, cached.first, cached.second, today, durations, historyRead = historyReadAt != null) }
     // What the page says of the history of the tracker, when the tracker has one (storage R26).
-    val history = if (Capability.HISTORY in of.tracker.capabilities) historySentence(historyReadAt, java.time.LocalDate.parse("$today")) else null
+    val history = if (Capability.HISTORY in of.tracker.capabilities) historySentence(historyReadAt, cut, java.time.LocalDate.parse("$today")) else null
     return TrackerReleases(of, refreshedAt, releases, history)
 }
 

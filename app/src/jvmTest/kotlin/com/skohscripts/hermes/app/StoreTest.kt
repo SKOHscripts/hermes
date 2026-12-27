@@ -11,6 +11,7 @@ import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
@@ -23,6 +24,7 @@ import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.providers.deliveryTracker
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.providers.requestLink
@@ -243,6 +245,88 @@ class StoreTest {
             // Read again: the same.
             assertEquals(BackfillCounts(2, 1, 1, 1), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies, profile.requestLink, null))
             assertEquals(listOf(StateDuration("state::ready", 7)), store.stateDurations(settings.apiUrl, settings.project))
+        }
+    }
+
+    /**
+     * storage R25: a reading that the limit of the tracker cuts changes nothing and keeps what it read; the next one asks for the work items left
+     * and for those that changed since, and leaves the store that one reading in one go leaves, with nothing kept.
+     */
+    @Test
+    fun goesOnFromACutReading() = runTest {
+        val profile = parseProfile(java.io.File("../profiles/example.json").readText())
+        val clock = java.time.Clock.fixed(java.time.Instant.parse("2026-03-18T10:00:00Z"), java.time.ZoneOffset.UTC)
+        // Each work item was in "state::doing" from 2 February, for as many days as its number, then in "state::ready".
+        val stays = (1L..11L).associateWith { it }.toMutableMap()
+        val releases = (1L..11L).associateWith { "0.2" }.toMutableMap()
+        val asked = mutableListOf<Long>()
+        var answers = 0
+        var wait: Long? = 3600
+        val tracker = object : DeliveryTracker by InMemoryTracker(emptyList()) {
+            override suspend fun milestoneEvents(number: Long): List<HistoryEvent> {
+                if (asked.size == answers) throw TrackerException(TrackerError.LimitReached(wait))
+                asked += number
+                return listOf(HistoryEvent(1, true, "2026-02-01T08:00:00Z", releases.getValue(number)))
+            }
+
+            override suspend fun labelEvents(number: Long): List<HistoryEvent> {
+                val left = "${java.time.LocalDate.of(2026, 2, 2).plusDays(stays.getValue(number))}T08:00:00Z"
+                return listOf(HistoryEvent(2, true, "2026-02-02T08:00:00Z", "state::doing"), HistoryEvent(3, false, left, "state::doing"), HistoryEvent(4, true, left, "state::ready"))
+            }
+        }
+        fun item(number: Long, changed: String = "2026-03-01T08:00:00Z") =
+            WorkItem(number, "Item $number", WorkItemState.OPEN, "", labels = listOf("state::ready"), milestone = releases[number], updatedAt = changed)
+        /** What the pages use of the history: the days of the work items, the durations and the time of the reading. */
+        fun shown(store: LocalStore) = Triple(
+            store.workItems(settings.apiUrl, settings.project).associate { it.number to EntryDays(it.releaseSince, it.stateSince, it.blockedSince) },
+            store.stateDurations(settings.apiUrl, settings.project), store.historyReadAt(settings.apiUrl, settings.project),
+        )
+        /** A reading whose tracker answers for [items] work items before its limit; the work items it was asked for are in [asked]. */
+        suspend fun read(store: LocalStore, items: Int = Int.MAX_VALUE, dependencies: DependencySettings? = profile.dependencies): BackfillCounts {
+            asked.clear()
+            answers = items
+            return backfillHistory(tracker, store, settings, dependencies, profile.requestLink, null)
+        }
+        LocalStore.open(dir.resolve("cut.db"), clock).use { store ->
+            store.replaceProjectCache(settings.apiUrl, settings.project, (1L..10L).map { item(it) }, emptyList()) { _, item, _ -> TrackedItem(item, StateDuration("state::ready", 99)) }
+            val before = shown(store)
+            // The limit comes first: there is nothing to go on from.
+            assertFailsWith<TrackerException> { read(store, items = 0) }
+            assertNull(store.cutReading(settings))
+
+            val start = java.time.Instant.now()
+            val cut = read(store, items = 4)
+            assertEquals(listOf(4, 0), listOf(cut.items, cut.skipped))
+            assertEquals(4 to 10, cut.cut?.let { it.read to it.items })
+            assertTrue(java.time.Instant.parse(cut.cut!!.from) in start.plusSeconds(3600)..java.time.Instant.now().plusSeconds(3600))
+            assertEquals(cut.cut, store.cutReading(settings))
+            assertEquals(before, shown(store))
+
+            // Before the next one, work item 2 changed, 3 left the project, 11 came, and the milestone of 4 was renamed, which leaves its time of
+            // change alone; the tracker then refuses again, without a time.
+            stays[2] = 20
+            releases[4] = "0.2.0"
+            val changed = listOf(item(1), item(2, "2026-03-02T08:00:00Z")) + (4L..11L).map { item(it) }
+            store.replaceProjectCache(settings.apiUrl, settings.project, changed, emptyList(), profile.tracking())
+            wait = null
+            assertEquals(5 to 10, read(store, items = 4).cut?.let { it.read to it.items })
+            assertEquals(listOf(2L, 4L, 5L, 6L), asked)
+            val minute = java.time.Duration.between(java.time.Instant.now(), java.time.Instant.parse(store.cutReading(settings)!!.from)).toSeconds()
+            assertTrue(minute in 50..60, "$minute s")
+
+            assertEquals(BackfillCounts(10, 10, 10, 0), read(store))
+            assertEquals((7L..11L).toList(), asked)
+            assertNull(store.cutReading(settings))
+            LocalStore.open(dir.resolve("whole.db"), clock).use { whole ->
+                whole.replaceProjectCache(settings.apiUrl, settings.project, changed, emptyList(), profile.tracking())
+                read(whole)
+                assertEquals(shown(whole), shown(store))
+            }
+            // Nothing is left of the cut: the next reading asks for every work item. So does the one that follows a change of the workflow states.
+            read(store, items = 3)
+            assertEquals(changed.take(3).map { it.number }, asked)
+            read(store, dependencies = profile.dependencies!!.let { it.copy(workflowStates = it.workflowStates + "state::done") })
+            assertEquals(changed.map { it.number }, asked)
         }
     }
 
