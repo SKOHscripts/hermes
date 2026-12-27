@@ -92,12 +92,15 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   the schema, which kept its number, title, state and web address only, reads with the other fields empty, and such a
   milestone reads as open. Whether a closed item was not delivered (`product.md` R12) is unknown before version 9, and
   read as delivered until the next refresh.
-- **R34.** When the links of the work items of a project were read (`product.md` R18), the store keeps them in place of
-  those of the project: for each, the number of the work item, whether the other end is its parent, blocks it, is
-  blocked by it or is mentioned (`product.md` R20), the web address of the other end, empty when the tracker hides it,
-  and its title and state when the tracker gave them. The links of a work item that the cache does not hold are left
-  out. A file older than version 10 has none. The store gives them back by number, and the web address of one cached
-  work item, which says where the project stands.
+- **R34.** When a refresh of a tracker of a product of several reads the links of its work items (`product.md` R18),
+  HERMES keeps them after the cache (R16), in place of those of the project: for each, the number of the work item,
+  whether the other end is its parent, blocks it, is blocked by it or is mentioned (`product.md` R20), the web address
+  of the other end, empty when the tracker hides it, and its title and state when the tracker gave them. The links of
+  a work item that the cache does not hold are left out. When the tracker refuses them, the last ones stay, beside the
+  mentions of what was read, and what it said is the setting `links.failure` (R17), empty after a reading that went
+  well. A refresh that does not ask for them, such as the one after a write, changes none. A file older than version
+  10 has none. The store gives them back by number, and the web address of one cached work item, which says where the
+  project stands.
 - **R31.** When two writes of the store meet, the second waits for the end of the first, and neither fails: a refresh
   replaces the cache while a reading of the history keeps its events (R25), for example. The driver gives up after 3
   seconds.
@@ -393,7 +396,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   with a setting opens at version 10 with it and without snapshot (`StorageTest.kt::keepsTheSnapshotOfEachDay`).
 - R34: the links replaced whole, one hidden and one of an unknown state included, two projects kept apart, the address
   of a work item; a file at version 9 with a cached item opens at version 10 with it and without link
-  (`StorageTest.kt::keepsTheLinksOfAProject`).
+  (`StorageTest.kt::keepsTheLinksOfAProject`); a reading refused, and one that asks for no link, keep the last ones
+  (`ProductRefreshTest.kt::keepsTheLastLinks`).
 - R24: the three days and the stays of an item, events out of order and in another case, what is left out, what
   the item does not hold, nothing conclusive, a state added twice, a stay of 0 day, no event
   (`EntryDaysTest.kt::readsTheHistoryOfAnItem`).
@@ -670,7 +674,7 @@ The version is SQLite's `PRAGMA user_version`.
 | R32 | `HistoryReading.kt`, `RefreshRoute.kt` | `HistoryReadingTest.kt` |
 | R33 | `HistoryReading.kt`, `RefreshRoute.kt` | `HistoryReadingTest.kt` |
 | R27, R31 | `LocalStore.kt` | `StorageTest.kt` |
-| R34 | `LocalStore.kt`, `Link.sq`, `Cache.sq`, `9.sqm` | `StorageTest.kt` |
+| R34 | `LocalStore.kt`, `Link.sq`, `Cache.sq`, `9.sqm`, `Store.kt` | `StorageTest.kt`, `ProductRefreshTest.kt` |
 | R14 to R16 | `Store.kt`, `Main.kt` | `StoreTest.kt` |
 
 ### Decisions and pitfalls

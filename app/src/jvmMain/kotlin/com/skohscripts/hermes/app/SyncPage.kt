@@ -192,7 +192,7 @@ internal fun Application.syncPage(
      * when [said] (history R3).
      */
     suspend fun refresh(these: List<Reached>, entries: Map<Reached, Journal.Run>, said: Boolean = true): Triple<String?, Map<Reached, String>, List<Advice>> {
-        val all = refreshProduct(these, store)
+        val all = refreshProduct(these, store, trackers)
         val unread = withContext(Dispatchers.IO) { all.mapNotNull { one -> one.unread(store)?.let { one.of to it } } }.toMap()
         for (one in all) {
             val why = unread[one.of]
