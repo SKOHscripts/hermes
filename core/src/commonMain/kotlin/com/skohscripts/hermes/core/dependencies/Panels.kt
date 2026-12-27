@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.core.dependencies
 
+import com.skohscripts.hermes.core.product.FarItem
+
 /** A dependency between two themes (dependencies R33): an open item of [blocked] waits for an item of [blocker]. */
 data class ThemeEdge(val blocker: String, val blocked: String)
 
@@ -19,16 +21,18 @@ data class ThemeOrder(
     val hasDependencies: Boolean get() = edges.isNotEmpty()
 }
 
-/** An open item and the blockers it declares (dependencies R35), those that still block and those lifted. */
+/** An open item and the blockers it declares (dependencies R35), those that still block and those lifted; those of other projects apart (product R18). */
 data class BlockedItem(
     val item: Long,
     val openBlockers: List<Long>,
     val liftedBlockers: List<Long>,
     val requestBlockers: List<Long>,
     val liftedRequests: List<Long>,
+    val openElsewhere: List<FarItem> = emptyList(),
+    val liftedElsewhere: List<FarItem> = emptyList(),
 ) {
     /** True while a work item or a request still blocks the item, as its derived state says (dependencies R7). */
-    val active: Boolean get() = openBlockers.isNotEmpty() || requestBlockers.isNotEmpty()
+    val active: Boolean get() = openBlockers.isNotEmpty() || requestBlockers.isNotEmpty() || openElsewhere.isNotEmpty()
 }
 
 /** An open item whose open [blocker] has a later release than its own (dependencies R36). */
@@ -84,8 +88,9 @@ fun blockedItems(items: List<DependencyItem>, nearFinal: List<String>): List<Blo
     return items.filter { it.open }.map { item ->
         val (open, lifted) = workItemBlockers(item, read, nearFinal)
         val (liftedRequests, requests) = item.requestBlockers.partition { it in item.liftedRequests }
-        BlockedItem(item.id, open, lifted, requests, liftedRequests)
-    }.filter { it.openBlockers.isNotEmpty() || it.liftedBlockers.isNotEmpty() || it.requestBlockers.isNotEmpty() || it.liftedRequests.isNotEmpty() }
+        val (liftedElsewhere, elsewhere) = item.elsewhere.partition { it.status.lifted }
+        BlockedItem(item.id, open, lifted, requests, liftedRequests, elsewhere, liftedElsewhere)
+    }.filter { it.active || it.liftedBlockers.isNotEmpty() || it.liftedRequests.isNotEmpty() || it.liftedElsewhere.isNotEmpty() }
         .sortedBy { it.item }
 }
 

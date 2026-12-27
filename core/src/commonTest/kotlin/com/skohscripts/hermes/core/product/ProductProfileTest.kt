@@ -205,7 +205,7 @@ class ProductProfileTest {
 }
 
 /** The keys of `dependencies` that a profile must give, with invented values. */
-private const val DEPENDENCIES = """{
+internal const val DEPENDENCIES = """{
     "headings": ["Blocked by"], "columns": ["Blocker", "Source", "Version", "Status", "Blocking"], "workItemSource": "Tracker", "requestSource": "Request",
     "liftedWords": ["lifted"], "blockingWord": "blocking", "openWord": "open", "developmentFinishedWord": "finished", "closedWord": "closed", "help": "Help.",
     "tableMarkers": {"start": "<!-- B -->", "end": "<!-- /B -->"}, "syncMarker": "<!-- S {ids} -->", "contextMarkers": {"start": "<!-- C {id} -->", "end": "<!-- /C -->"},

@@ -1,11 +1,13 @@
 package com.skohscripts.hermes.core.dependencies
 
 import com.skohscripts.hermes.core.WorkItemChange
+import com.skohscripts.hermes.core.product.FarItem
 
 /**
  * A work item as the dependency engine sees it (dependencies § Business rules), built by the caller from the tracker,
  * the section and the native links: its work-item [blockedBy] (R5), its [requestBlockers] and [liftedRequests] (R2),
- * its [priority] level (R12) and its [release], the title of its milestone.
+ * its [priority] level (R12) and its [release], the title of its milestone; the blockers that the project does not hold,
+ * [elsewhere], come with their status (product R18, R19).
  */
 data class DependencyItem(
     val id: Long,
@@ -16,6 +18,7 @@ data class DependencyItem(
     val liftedRequests: List<Long> = emptyList(),
     val priority: Int? = null,
     val release: String? = null,
+    val elsewhere: List<FarItem> = emptyList(),
 )
 
 /** The status of a work item that blocks another one (dependencies R6); only three are written, plus unread. */
@@ -33,11 +36,12 @@ fun blockerStatus(blocker: DependencyItem?, nearFinal: List<String>): BlockerSta
     else -> BlockerStatus.OPEN
 }
 
-/** True when the open [item] still waits for a request not lifted or a work item of [items] not lifted (dependencies R7). */
+/** True when the open [item] still waits for a request not lifted, or a work item of [items] or of another project not lifted (dependencies R7, product R18). */
 fun isBlocked(item: DependencyItem, items: Map<Long, DependencyItem>, nearFinal: List<String>): Boolean =
     item.open && (
         item.requestBlockers.any { it !in item.liftedRequests } ||
-            item.blockedBy.any { it != item.id && !blockerStatus(items[it], nearFinal).lifted }
+            item.blockedBy.any { it != item.id && !blockerStatus(items[it], nearFinal).lifted } ||
+            item.elsewhere.any { !it.status.lifted }
         )
 
 /**

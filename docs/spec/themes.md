@@ -89,7 +89,7 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   R16); it gives the figures of R2 and R3, the open items without state, the number of open items that are
   blocked, those that still wait for a work item or for a request (`dependencies.md` R7), the open items in the
   order of R7 and the closed ones. A theme that no work item bears gives an empty report, not an error (SUB-03,
-  SUB-15, SUB-24).
+  SUB-15, SUB-24). A work item of another project blocks as one of this one does (`product.md` R18).
 - **R7.** When HERMES orders the open work items of a theme, it computes the order over every open work item of
   the cache, then lists those of the theme: so a blocker outside the theme still gives its place to the items it
   holds. The urgency of an item is its importance, must-have, then none, then optional; then its release, the

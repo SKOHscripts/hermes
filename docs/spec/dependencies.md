@@ -68,7 +68,9 @@ reference's order and applies them, so that native WALL-E replaces the generated
   `#<n>` or `!<n>` that is not preceded by a letter, a digit, `_`, `#` or `!`, not followed by a letter, a digit or `_`,
   and that is neither inside a Markdown link `[…](…)` nor inside a work-item link. A request row in the current format
   whose last cell is one of the accepted spellings of the lifted word, in any case and once spaces, `*` and `_` around
-  it are removed, marks its requests lifted; a lifted request stays among the requests.
+  it are removed, marks its requests lifted; a lifted request stays among the requests. In a product of several
+  trackers, what names a work item of another project is taken out first, on a work-item row and in the free text, and
+  gives that one beside the numbers (`product.md` R18): its number is none of the project's.
 - **R45.** When HERMES looks for a link to a request in a text (R2, and the mentions of `machine-learning.md` R40), it
   takes what the connector of the request trackers declares, and asks the profile for nothing: for Redmine,
   `/issues/<n>` under any address, so that a row written before the tracker moved, or a link copied from another of its
@@ -84,7 +86,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   source, in that order, a missing cell or a "-" being empty, and is lifted when its third cell is one of the lifted
   spellings, as in R2, a cell's `\|` being a `|` of its text; an older-format row gives only the version noted after
   each reference as ` _(<version>)_` (a reference being `[#<n>](<address>)` or a bare `#<n>`), with no status, not
-  lifted. A blocker listed twice keeps its first row; without a section there is no row.
+  lifted. A blocker listed twice keeps its first row; without a section there is no row. A row that names a work item
+  of another project gives no number of this one (`product.md` R18).
 - **R4.** When HERMES compares the description it would write with the one in place, it counts them equivalent when
   they are equal once CR LF and CR are made LF, the spaces and tabs at the end of each line are removed, and the blank
   lines at the start and at the end are removed; leading spaces, a blank line inside the text or any other change make
@@ -97,14 +100,16 @@ reference's order and applies them, so that native WALL-E replaces the generated
   marker (never synchronised), the union is kept. The merged list holds the section's numbers in their order, each at
   its first place, then the other kept numbers in ascending order; a number that is not positive is dropped everywhere
   (the reference put it back at the end: a defect, fixed by the owner's decision). The sync marker is the profile's
-  marker, anywhere in the description, holding the numbers separated by commas; an empty marker records no link.
+  marker, anywhere in the description, holding the numbers separated by commas; an empty marker records no link. The
+  blockers of other projects are not merged: they stay as the section declares them (`product.md` R18).
 - **R6.** When HERMES decides the status of a work item that blocks another one, the status is "unread" when the
   blocker is not among the work items read, "closed" when it is closed, "development finished" when it is open with a
   label equal, in any case, to one of the near-final workflow states of the profile, and "open" otherwise; a blocker is
   lifted when its development is finished or it is closed, and an unread blocker counts as blocking (DEP-26, DEP-03).
+  The status of a blocker of another project is read with the near-final states of its own tracker (`product.md` R18).
 - **R7.** When HERMES decides whether a work item is blocked, a closed item never is; an open item is blocked when one
   of its request blockers is not marked lifted (R2), or one of its work-item blockers other than itself is not lifted
-  (R6) (DEP-03, DEP-06).
+  (R6) (DEP-03, DEP-06). A blocker of another project counts as one of its work-item blockers (`product.md` R18).
 - **R8.** When HERMES puts the derived states of the open work items in line with R7, for each one it plans one change
   of labels (DEP-06): none when the profile gives no blocked label (derived states off); a blocked item without the
   blocked label, compared in any case, gets it; an unblocked item that has it loses it, as it is written, and gets the
@@ -162,7 +167,10 @@ reference's order and applies them, so that native WALL-E replaces the generated
   cell is "-". A reference is a link `[#<n>](<address>)` when the profile gives the address of that tracker, else
   `#<n>`; the addresses of the example are replaced first (`skeleton.md` R25). The sync marker records the numbers the
   caller gives, sorted ascending without duplicates, or else keeps the marker in place, if any. Writing the section of
-  its own result again changes nothing.
+  its own result again changes nothing. In a product of several trackers, a row per work item of another project that
+  the section declares comes after them (`product.md` R18): its reference is the one its provider writes, on its web
+  address, `[group/lib#7](<address>)`; its source is the name of the work items; its status is the one of R6 or, for
+  one that nobody knows, the one its row already said, and an unknown one blocks.
 - **R14.** When HERMES puts the section into the description (DEP-21), with a steering block present (its start marker
   found), the section goes just above it: an existing section is removed first, without the steering block when the
   block starts inside it, and the text before, the section and the rest from the block on are joined by a blank line,
@@ -413,7 +421,7 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - **R47.** When a step rests on a key that the profile leaves out, or gives empty, it writes nothing and notes nothing:
   - without `headings`, nothing says what blocks a work item, nor that nothing does. The run adds and rewrites no
     section (R17, R19, R28), reads and creates no native link (R17), and neither sets nor lifts the blocked label (R20);
-    the edit page has no "Blocked by" (`backlog.md` R13);
+    the edit page has no "Blocked by" (`backlog.md` R13); a link with another project blocks nothing (`product.md` R18);
   - without `priorityScale`, it plans no priority and names no tie (R10);
   - without `releaseSuffix`, it plans no release: the propagation sets, corrects and creates no milestone (R11, R44);
   - without `workflowStates`, nothing says whether a work item has another state: the one that loses the blocked label

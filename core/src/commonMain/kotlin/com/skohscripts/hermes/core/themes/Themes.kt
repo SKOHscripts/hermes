@@ -131,7 +131,7 @@ fun themeReport(items: List<PlanItem>, theme: String, rules: ThemeRules): ThemeR
     val open = own.filter { it.open }.sortedBy { rank.getValue(it.id) }
     val blockers = open.associate { it.id to ordering.openBlockers(it.id) }
     return ThemeReport(
-        theme, figures(own, rules), open.filter { stateless(it, rules) }.map { it.id }, open.count { blockers.getValue(it.id).isNotEmpty() || it.requestBlockers.isNotEmpty() },
+        theme, figures(own, rules), open.filter { stateless(it, rules) }.map { it.id }, open.count { blockers.getValue(it.id).isNotEmpty() || it.requestBlockers.isNotEmpty() || it.blockedElsewhere.isNotEmpty() },
         open.map { it.id }, own.filter { !it.open }.map { it.id }, blockers,
     )
 }

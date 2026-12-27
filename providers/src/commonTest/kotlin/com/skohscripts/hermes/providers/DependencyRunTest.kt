@@ -28,6 +28,10 @@ import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.dependencies.syncedBlockers
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.product.ItemLink
+import com.skohscripts.hermes.core.product.LinkKind
+import com.skohscripts.hermes.core.product.LinkedTracker
+import com.skohscripts.hermes.core.product.crossLinks
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.MarkerSettings
@@ -363,6 +367,42 @@ class DependencyRunTest {
         assertEquals(exclusive, labelsAfterTheRun(false))
         assertEquals(listOf("kind::bug", "priority::2", "state::blocked"), exclusive.getValue(60))
         assertEquals(listOf("priority::4", "state::ready"), exclusive.getValue(62))
+    }
+
+    /**
+     * product R18: a blocker of another tracker of the product keeps its row, with the state that its own tracker gives it, and counts for the
+     * blocked label, as one that a native link alone names; its number is not one of the project, no link between the two is created, and a
+     * second run has nothing to write.
+     */
+    @Test
+    fun countsTheBlockersOfOtherProjects() = runTest {
+        val lib = "https://tracker.example.org/group/lib/-/issues"
+        val with = settings.copy(themes = null, mustHave = null)
+        fun linked(name: String, items: List<WorkItem>, vararg links: ItemLink) =
+            LinkedTracker(Profile(name, deliveryTracker = DeliveryTrackerSettings("gitlab", API, "group/$name", name = name), dependencies = with), LINK, REQUEST_LINK, items, links.toList())
+        val items = listOf(
+            item(7, open = false),
+            item(50, section("group/lib#7"), listOf("state::ready")),
+            item(51, section("[the API]($lib/8)", "#7"), listOf("state::blocked")),
+            item(52, labels = listOf("state::blocked")),
+        )
+        val others = listOf(item(7), item(8, labels = listOf("state::review"))).map { it.copy(webUrl = "$lib/${it.number}") }
+        val stub = stub(*items.toTypedArray())
+        fun run() = crossLinks(listOf(linked("app", stub.items.values.toList(), ItemLink(52, LinkKind.BLOCKED_BY, "$lib/7")), linked("lib", others)))
+            .let { DependencyRun(gitlab(stub), with, LINK, REQUEST_LINK, across = it.getValue("app")) }
+
+        val plan = run().plan()
+        assertEquals(
+            listOf("#50 DERIVED_STATES: \"state::blocked\" set", "#51 DERIVED_STATES: \"state::blocked\" lifted, moved to \"state::ready\""),
+            plan.writes.journal(RunStep.DERIVED_STATES),
+        )
+        assertEquals(listOf(51L to 7L), plan.writes.mapNotNull { write -> write.link?.let { write.item to it } })
+        assertEquals(emptyList(), plan.writes.filter { it.item == 7L || it.item == 52L }.journal())
+        assertEquals(emptyList(), run().apply(plan.writes).mapNotNull { it.error })
+        fun rows(number: Long) = stub.items.getValue(number).description.lines().filter { it.startsWith("| ") }.drop(2)
+        assertEquals(listOf("| [group/lib#7]($lib/7) | Tracker | - | open | **blocking** |"), rows(50))
+        assertEquals(listOf("| #7 | Tracker | - | closed | lifted |", "| [group/lib#8]($lib/8) | Tracker | - | development finished | lifted |"), rows(51))
+        assertEquals(emptyList(), run().plan().writes.journal())
     }
 
     /** dependencies R21: on the in-memory connector, without labels and links, only milestones and descriptions are planned. */

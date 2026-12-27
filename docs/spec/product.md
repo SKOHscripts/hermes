@@ -3,8 +3,10 @@
 _Role: the product a profile describes, made of one or more trackers on any mix of providers: how a work item is named
 across them, how each tracker keeps its own words while HERMES compares them, how the linked subjects, the releases and
 the people of the product are found and confirmed, and how the estimates use the whole product without losing precision.
-Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/Product.kt`; § Design names the planned
-ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`; § Success criteria names the planned ones._
+Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/Product.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CrossLinks.kt`; § Design names the planned
+ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`; § Success criteria names the planned
+ones._
 
 Status: approved by the owner on 2026-12-26; not implemented, except, on 2026-12-26 (#257): the two forms of the
 profile (R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
@@ -14,12 +16,13 @@ several trackers by a refresh (R8, R9), which skips one without its secret, the 
 connectors and the records that the start gives each tracker (R6, R8), the edits of the work items (R4), the key
 `parts` with its defaults and its refusals (R48), and the page of the work items (R2, R43, R48); on 2026-12-27, the
 pages "Categorise", "Milestones" and "Themes" with their writes, and the report of a theme (R2, R4, R43, R48), the
-reading of the history of every tracker (R8), and "Synchronise everything" with its preview, the dry run of each tracker
-and the page "History" (R4, R7, R8, R43). Until every page reads several trackers (R43), a product of more than one
-delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads one delivery
-tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until every page
-reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets: #255,
-#257, #284, #345.
+reading of the history of every tracker (R8), "Synchronise everything" with its preview, the dry run of each tracker
+and the page "History" (R4, R7, R8, R43), and what the engines make of the links of the work items with those of other
+projects (R18 to R20), which no refresh reads and no page shows yet. Until every page reads several trackers (R43), a
+product of more than one delivery tracker, or of more than one request tracker, is refused at start: "product: this
+version reads one delivery tracker and at most one request tracker". So is a tracker whose `parts` are not those of
+its role, until every page reads them: "product: this version gives a tracker the parts of its role: take parts out of
+<name>". Tickets: #255, #257, #284, #345.
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -260,12 +263,58 @@ taken alone.
 - **R18.** (lot 1) When a tracker gives a native link, or a parent, whose other end is in another tracker of the
   product, HERMES reads it like a link inside a tracker: the blocker counts as a blocker (`dependencies.md` R6 and R7),
   the child stands under its parent, and the queues order the two items (`work-queues.md` R4).
+  - A refresh reads the links of each tracker whose parts hold `links` (R48), when the product has several
+    (`providers.md` R50), and keeps them. With one tracker, HERMES asks nothing more (R2). A tracker that refuses them
+    is refreshed all the same: its links stay those of the reading before, and the page of the work items says so on a
+    line of its own, after that of the hierarchy (`backlog.md` R21): the name of the tracker, the chip "links not
+    read" and "The last refresh could not read the links with other projects: <what the tracker said>. Those shown are
+    older, or missing."
+  - A web address names a work item of the product when its project is that of a tracker, in any case: the project of
+    the web addresses of the work items in the cache or, before the first reading, that of the profile, under the path
+    of a server that has one. Until HERMES knows the project of a tracker that the profile names by a number, its
+    texts name nothing outside the product.
+  - The blocked-by section names a blocker of another project too (`dependencies.md` R2), by its web address or by its
+    reference as its provider writes it (R20), whose path is looked for on the server of the text, then in the one other
+    tracker that has it. A native link that one of the two trackers says, or that the section says too, is one link.
+  - The blocker has the status that its own tracker gives it: its state, and the near-final states of that tracker. In a
+    product of several, the native links inside a tracker block too, beside what the section declares: a GitHub
+    repository says its blockers nowhere else. A tracker whose profile has no `dependencies.headings` has no blocker
+    here either, whichever end says it (`dependencies.md` R47): its parents and its mentions stay.
+  - The panel "Dependencies" names it, `lib#7`, after the blockers of the tracker itself, followed by "(not in the
+    cache)" when HERMES has not read it and no link gives its state; so do the export, the report of a theme, and the
+    form of a work item, which changes nothing of it (`backlog.md` R13). It counts in the go/no-go of a release until
+    it is closed (`forecast.md` R20), and in the blocked work items of a theme.
+  - In the queues of its tracker, a work item that waits for one of another comes after those as urgent that wait for
+    nothing (`work-queues.md` R4, R7), and counts the work items that it unblocks elsewhere. The waiting list has a group
+    by blocker of another tracker. An urgency is not inherited from another tracker before the common scale (R13).
+  - In the list of the work items, a child follows its parent wherever the parent is, with its own children, when the
+    list holds both; "child of lib#7 <title>" is under its title in all cases, with "(closed)" after a closed one. A
+    task, which no cache holds (`backlog.md` R19), is listed under a parent of its own tracker only.
+  - A dependency run writes to its tracker alone: it keeps a row for each blocker of another project that the section
+    declares, with its state (`dependencies.md` R13), and counts them, with those that a native link alone gives, for
+    the blocked label (R8 there). It writes no row for a native link with another project, and creates no link between
+    two trackers, before R24. The priorities, the releases, the order of the themes and the releases out of order stay
+    inside a tracker.
 - **R19.** (lot 1) When the other end is outside the product, HERMES shows it with its address, and its title and state
   when the tracker gives them. An open blocker outside the product blocks; one whose state is unknown is "unread", and
   blocks too.
+  - A text names a work item outside the product by an address that ends as those of GitLab or of GitHub do,
+    `/-/issues/<n>`, `/-/work_items/<n>` or `/<owner>/<repository>/issues/<n>`, or by a path with a "/",
+    `other/tool#3`, which stands on the server of the text. HERMES reads no other address there, and an address of the
+    request tracker names a request (`dependencies.md` R45).
+  - Its title follows its address, then "(closed)" when it is; a blocker whose state is unknown is followed by "(state
+    unknown)".
+  - A link to a work item that the tracker hides from the token has no address: "a work item that the tracker does not
+    show", which blocks, and "?" in the export.
 - **R20.** (lot 1) When the description or a comment of a work item holds the address of a work item of the product, or
   its reference as its provider writes it (`group/project#12`, `owner/repository#12`, `ABC-12`), HERMES shows the two
   items as "mentioned", on both. A mention blocks nothing.
+  - A refresh looks for them in the description, outside its blocked-by section, and in the last comments that it reads
+    (`providers.md` R32), and keeps them with the links. In a GitLab, `lib#7` names the project of that name in the same
+    group. The keys of Jira come with its connector.
+  - "Mentioned with lib#7, site#6" is under the title of each of the two, in the list of the work items, when the
+    cache holds both, when no parent and no blocker ties them already, and when the two trackers take part in the links
+    (R48).
 - **R21.** (lot 2) When two work items of two trackers look like **the same work**, HERMES
   proposes the link "Same work". Both were created within 30 days of each other, one at least is open or was closed in
   the last 30 days, and they have the same title (compared as in R16) or a closeness of 0.55 or more (§ Business
@@ -568,8 +617,11 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R13 to R17: two trackers with different scales, criteria without prefix, points and hours
   (`CommonScaleTest.kt::comparesTheQueues`, `::comparesTheRanks`, `::joinsTheCriteria`, `::neverAddsTwoUnits`).
 - R18, R19, R20: a blocker, a parent and a mention across trackers and outside the product
-  (`CrossLinksTest.kt::blocksAcrossTrackers`, `::placesAChildUnderItsParent`, `::showsALinkOutsideTheProduct`,
-  `::readsTheMentions`).
+  (`CrossLinksTest.kt::blocksAcrossTrackers`, `CrossLinksTest.kt::placesAChildUnderItsParent`,
+  `CrossLinksTest.kt::showsALinkOutsideTheProduct`, `CrossLinksTest.kt::readsTheMentions`), the rows of the section
+  and the writes of a run (`CrossLinksTest.kt::keepsTheRowsOfOtherProjects`,
+  `DependencyRunTest.kt::countsTheBlockersOfOtherProjects`), and nothing of the blockers without a heading
+  (`CrossLinksTest.kt::readsNoBlockerWithoutHeading`); the refresh and the pages are proved with them.
 - R21, R22, R23: the pairs of a set of invented texts, the refusals kept
   (`SameWorkTest.kt::proposesTheSameWork`, `::proposesNothingUnderTheThreshold`, `::neverProposesARefusal`,
   `::givesTheClosestItems`); on the public texts of the measures, at least 90 % of the pairs proposed are the same work
@@ -588,11 +640,12 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R40, R41, R42: `ProductLearningTest.kt::suggestsTheWordsOfTheTracker`, `LoadTest.kt::joinsTheTrackersOfAPerson`,
   `OriginTest.kt::saysTheShareOfEachTracker`.
 - R48: the defaults of each role (`ProductProfileTest.kt::readsThePartsOfEachTracker`), a part refused with its
-  connector (`ProductProfileTest.kt::refusesAPartTheConnectorLacks`), a delivery tracker left out of a page and the line
-  that names it (`ProductPagesTest.kt::coversTheTrackersOfEachPart`), a blocker still named when its tracker is left out,
-  proved with the links between trackers (R18), and the boxes of the settings page
-  (`SettingsPageTest.kt::choosesThePartsOfEachTracker`). A request tracker put in "To do" is proved with the connector that
-  lists its work items (#260).
+  connector (`ProductProfileTest.kt::refusesAPartTheConnectorLacks`), a delivery tracker left out of a page and the
+  line that names it (`ProductPagesTest.kt::coversTheTrackersOfEachPart`), a blocker still named when its tracker is
+  left out, proved with the pages of the links (R18), what was kept of its links and its mentions then said no more
+  (`CrossLinksTest.kt::readsTheMentions`), and the boxes of the settings page
+  (`SettingsPageTest.kt::choosesThePartsOfEachTracker`). A request tracker put in "To do" is proved with the connector
+  that lists its work items (#260).
 - R43: the page of the work items, with equal numbers, a parent, a task, a link and a priority scale that one tracker
   only has (`ProductPagesTest.kt::listsTheItemsOfEveryTracker`), its filter and its export
   (`ProductPagesTest.kt::filtersByTracker`), its counts (`BacklogTest.kt::addsUpTheCounters`); "Categorise", with
@@ -644,7 +697,11 @@ Acceptance, by the owner:
     nothing is stored under it, as a name may change. `TrackerId(apiUrl, project)` comes with the engines that read
     several trackers;
   - `CommonScale.kt`: queue, rank, criterion and unit of an item (R13 to R17);
-  - `CrossLinks.kt`: links, parents and mentions between trackers, and where a link can be written (R18 to R20, R24);
+  - `CrossLinks.kt` (R18 to R20): `itemLinks` makes what a refresh keeps; `crossLinks` makes, from the caches of all
+    the trackers, the `TrackerLinks` of each: the blockers, what each work item blocks elsewhere, the parents, the
+    mentions, and the reader of its texts (`FarReader`), which a `SectionFormat` holds. `References` tells in a text
+    what names another project, and `FarItem` is a work item of one: its name in the product, its address, its title,
+    its status. Where a link can be written comes with R24;
   - `SameWork.kt`: titles, closeness, proposals (R21, R22);
   - `Groups.kt`: subjects, product releases, people (R27 to R32);
   - `ProductForecast.kt`: the trials by tracker over the same weeks, and the dates that do not hold (R33 to R36).
@@ -674,21 +731,22 @@ Acceptance, by the owner:
 - `Record.kt` in `app`: `Record.of(profile)` gives the record of another tracker in the same base. What the records
   share (the base, the turn of the writes, the copies, the restore) is in one place, `SharedBase`.
 - The engines that work inside a tracker (blocked-by section, propagation, native mirror, guards, reminders of WALL-E)
-  keep their numbers and run once by tracker. They receive the state of the blockers of other trackers as
-  `ItemRef` with a status, as they receive the requests today (`dependencies.md` R26).
+  keep their numbers and run once by tracker. They receive the blockers of other trackers as `FarItem`, each with its
+  status, as they receive the requests today (`dependencies.md` R26).
 - The engines that read several trackers (queues, forecast, report, themes, panels) take `ItemRef`. The compiler shows
   each place: `ItemRef` has no conversion from or to a number.
-- `providers/`: a connector of GitHub Issues, specified with #46. Each connector adds to its capabilities "links across
-  projects", "closing reason", "moved items" and "parents across projects".
+- `providers/`: a connector of GitHub Issues, specified with #46. Each connector adds to its capabilities "closing
+  reason" and "moved items"; one that has "links" gives those with other projects, and the parents there
+  (`providers.md` R50).
 
 ### Data model and migrations
 
 The cache, the settings, the backups, the links and the learning base are already kept by tracker and project
-(`storage.md` R6, R9 and R17, `machine-learning.md` R5): no row changes its key. One migration of the database adds:
+(`storage.md` R6, R9 and R17, `machine-learning.md` R5): no row changes its key. The migrations of the database add:
 
 | Table | Holds |
 |---|---|
-| `item_link` | the links between trackers: the two items, the kind, the source (native, mentioned, confirmed), where it is written, the day |
+| `item_link` | what the last refresh read of the links with other projects: the work item, the kind (parent, blocked by, blocks, mention), the web address of the other end, its title and its state; R23 adds the links confirmed by a person, with their day and where they are written |
 | `proposal_answer` | the proposals answered: the kind, the two sides, confirmed or refused, the day |
 | `product_subject`, `product_subject_label` | the subjects made by hand and their labels by tracker |
 | `product_release`, `product_release_part` | the product releases, their milestones and parents by tracker |
@@ -775,7 +833,8 @@ of the dry run, `/sync/dry-run/<name>`; the current ones stay for a product of o
 | R6 to R10 | `app/ProductReader.kt`, `app/RefreshRoute.kt`, `app/SyncPage.kt`, `app/DryRun.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `GitHubPagesTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt`, `ProductPagesTest.kt` |
 | R11, R12 | `core/product/Product.kt`, `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt` |
 | R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
-| R18 to R20, R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |
+| R18 to R20 | `core/product/CrossLinks.kt`, `core/dependencies/Section.kt`, `core/dependencies/Run.kt`, `core/dependencies/Panels.kt`, `core/queues/WorkQueues.kt`, `core/backlog/Hierarchy.kt`, `core/forecast/VersionDashboard.kt`, `core/themes/Themes.kt`, the connectors | `CrossLinksTest.kt`, `DependencyRunTest.kt` |
+| R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |
 | R21 to R23 | `core/product/SameWork.kt` | `SameWorkTest.kt` |
 | R27 to R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
 | R33 to R36 | `core/product/ProductForecast.kt` | `ProductForecastTest.kt` |
@@ -930,6 +989,18 @@ of the dry run, `/sync/dry-run/<name>`; the current ones stay for a product of o
   not both take an item that moved. The project read with the item decides.
 - **A GitHub issue carries two numbers**: `number`, that people write, and `id`, that the dependencies and the
   sub-issues ask for. `ItemRef` holds the first; the connector keeps the second to itself.
+- **The other end of a link is kept as its address** (2026-12-27, R18), and looked for among the trackers when a page
+  is shown: a tracker added to the profile, renamed or taken out changes what a link means without a new reading.
+  Rejected: the name of the tracker and the number in the row.
+- **In the blocked-by section a reference is a blocker, elsewhere a mention** (2026-12-27, R18, R20). "Relates to"
+  links are not read: they are neither a blocker nor a parent, and only R21 needs them, to propose nothing on a pair
+  already linked.
+- **The row of a blocker of another project is a link to its address** (2026-12-27, R18, `dependencies.md` R13), as
+  R24 asks: a short reference opens nothing from another server.
+- **What still reads a section without the other trackers** (2026-12-27, a limit): the learning base, the first day of
+  "Blocked since" when the profile has no blocked label, and WALL-E. They take the address of another project for a
+  number of their own, as with one tracker, and a rewrite by WALL-E would drop such a row. To give them the links
+  before a product of several trackers is accepted at start.
 
 ### Open questions
 
@@ -939,8 +1010,8 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
 
 - [`skeleton.md`](skeleton.md) and `profiles/profile.schema.json`: the `product` object, `context`, the two forms; a
   second example, `profiles/suite.json`.
-- [`providers.md`](providers.md): R1 (GitHub), R9 (four capabilities), R11 (links to another project, no longer "of the
-  project"), R24 (several request trackers), R30 (the network by tracker).
+- [`providers.md`](providers.md): R1 (GitHub), R9 (two capabilities), R50 (the links of a whole project), R11 (links
+  to another project, no longer "of the project"), R24 (several request trackers), R30 (the network by tracker).
 - [`storage.md`](storage.md): R9 and R16 (a refresh by tracker), R19 (the workflow state by the context of the tracker),
   the tables of § Data model.
 - [`dependencies.md`](dependencies.md): R2 and R3 (a full address in the section), R5 (links to another project kept

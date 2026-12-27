@@ -108,7 +108,7 @@ fun backlogCsvRows(items: List<WorkItem>, tracked: Set<Long>, tracker: String? =
         item.updatedAt.orEmpty(),
         item.weight?.toString().orEmpty(),
         if (item.number in tracked) "yes" else "no",
-        declared?.workItems.orEmpty().joinToString(" "),
+        text((declared?.workItems.orEmpty() + declared?.elsewhere.orEmpty().map { it.name.ifEmpty { "?" } }).joinToString(" ")),
         declared?.let { it.requests - it.liftedRequests.toSet() }.orEmpty().joinToString(" "),
         text(item.webUrl),
     )

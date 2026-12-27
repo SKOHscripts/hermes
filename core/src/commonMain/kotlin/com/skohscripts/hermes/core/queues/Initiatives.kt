@@ -145,7 +145,7 @@ fun initiativePlan(
     // An item of a circle, or behind one, never has.
     val shownAbove = above.flatMap { it.lines }.map { it.line.item }
     val standing = shownAbove.toMutableSet()
-    val candidates = ordering.waiting.filter { ordering.openBlockers(it).isNotEmpty() && ordering.requestBlockers(it).isEmpty() }
+    val candidates = ordering.waiting.filter { ordering.openBlockers(it).isNotEmpty() && ordering.requestBlockers(it).isEmpty() && ordering.blockersElsewhere(it).isEmpty() }
     do {
         val before = standing.size
         for (id in candidates) if (standing.containsAll(ordering.openBlockers(id))) standing += id
