@@ -500,7 +500,7 @@ private suspend fun serve(
             val neverRead = withContext(Dispatchers.IO) { store.refreshTime(settings) } == null
             Here(profile, tracker, requests, demo != null, menu != null && !fromAnotherMachine(call), tokens.any(String::isEmpty), neverRead)
         }
-        homePage(notice, noToken = tokens.any(String::isEmpty), menu)
+        homePage(here, notice, menu)
         featuresPage(here)
         rolesPages(roles, notice, link, network)
         sharePages(link, notice)

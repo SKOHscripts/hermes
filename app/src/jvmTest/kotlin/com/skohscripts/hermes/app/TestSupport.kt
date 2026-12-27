@@ -112,6 +112,9 @@ internal fun installation(
     neverRead: Boolean = false,
 ) = Here(profile, tracker, requests, demo, menu, noToken, neverRead)
 
+/** The home page of that installation. */
+internal fun Application.homePage(notice: Notice? = null, menu: MenuOffer? = null) = homePage({ installation() }, notice, menu)
+
 /** What tells HERMES that there is a display (desktop R1). */
 val DISPLAY = mapOf("DISPLAY" to ":0")
 

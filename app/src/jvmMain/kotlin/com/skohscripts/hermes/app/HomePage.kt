@@ -1,11 +1,11 @@
 package com.skohscripts.hermes.app
 
-import com.skohscripts.hermes.core.roles.Permission
-import io.ktor.http.HttpMethod
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import kotlinx.html.FlowContent
 import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.div
@@ -20,30 +20,32 @@ import kotlinx.html.ul
 
 internal const val DOCUMENTATION = "https://skohscripts.github.io/hermes/"
 
+/** The most features that a tile names (feature-guide R5). */
+private const val TILE_FEATURES = 4
+
 /**
- * The home page (skeleton R11): one tile per page that the navigation shows to the viewer, under its heading. It
- * is the page shown after an unlock, so it says what the unlock left to say (encryption R10); while the delivery tracker has
- * [noToken], it says so to whoever can give one (skeleton R8). It proposes the entry of the applications [menu] (desktop R5).
+ * The home page (skeleton R11): one tile per page that the navigation shows to the viewer, under its heading, with what
+ * can be done there as the installation stands [here] (feature-guide R5). It is the page shown after an unlock, so it says
+ * what the unlock left to say (encryption R10), and what fills the pages while nothing does (skeleton R8, feature-guide R8).
+ * It proposes the entry of the applications [menu] (desktop R5).
  */
-internal fun Application.homePage(notice: Notice? = null, noToken: Boolean = false, menu: MenuOffer? = null) {
+internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notice: Notice? = null, menu: MenuOffer? = null) {
     routing {
         get("/") {
             val viewer = call.viewer
+            val installation = here(call)
             val shown = notice?.take()
             val proposed = menu?.proposed(call)
             call.respondHtml {
                 pageHead(message("home.pageTitle"))
                 page("/", viewer) {
-                    h1 { +message("home.heading") }
+                    div("title-row") {
+                        h1 { +message("home.heading") }
+                        if (viewer?.shared != true) a(href = FEATURES_PAGE) { +message("features.all") }
+                    }
                     lastNotice(shown)
                     proposed?.let { menuProposal(it) }
-                    if (noToken && (viewer == null || Permission.OWN_SETTINGS in viewer.permissions)) {
-                        p {
-                            +message("home.noToken")
-                            +" "
-                            a(href = "/settings") { +message("nav.settings") }
-                        }
-                    }
+                    whatFillsThePages(installation, viewer)
                     p { +message("home.intro") }
                     // The tiles stand under the headings of the navigation, the home page itself aside.
                     for (heading in headingsFor(viewer).drop(1)) {
@@ -51,15 +53,10 @@ internal fun Application.homePage(notice: Notice? = null, noToken: Boolean = fal
                             h2 { +message(heading.key) }
                             div("tiles") {
                                 for ((address, key) in heading.pages) {
-                                    val needed = permissionFor(HttpMethod.Get, address)?.takeIf { viewer != null && it !in viewer.permissions }
                                     section("card") {
-                                        h3 { if (needed == null) a(href = address) { +message(key) } else +message(key) }
+                                        h3 { if (viewer.mayRead(address)) a(href = address) { +message(key) } else +message(key) }
                                         p { +message("home.${key.removePrefix("nav.")}.what") }
-                                        if (needed == null) {
-                                            ul { for (action in message("home.${key.removePrefix("nav.")}.do").split(';')) li { +action.trim() } }
-                                        } else {
-                                            p { +message("nav.needs", message("permission.${needed.key}")) }
-                                        }
+                                        whatCanBeDone(address, installation, viewer)
                                     }
                                 }
                             }
@@ -69,5 +66,22 @@ internal fun Application.homePage(notice: Notice? = null, noToken: Boolean = fal
                 }
             }
         }
+    }
+}
+
+/** What the [viewer] can do on the page at [address] (feature-guide R5): the first features that are available, or why there is none. */
+private fun FlowContent.whatCanBeDone(address: String, here: Here, viewer: Viewer?) {
+    val shared = viewer?.shared == true
+    val features = FEATURES.filter { it.heading == address && (!shared || it.shared) }
+    val available = features.filter { here.refuses(it, viewer) == null }
+    if (available.isEmpty()) {
+        p { because(here.refuses(features.first(), viewer)!!) }
+        return
+    }
+    // A shared view does not open the table, which would name the rest.
+    val named = if (shared) available else available.take(TILE_FEATURES)
+    ul {
+        for (feature in named) li { +feature.name }
+        if (named.size < available.size) li { a(href = "$FEATURES_PAGE#${headingAnchor(address)}") { +message("home.more", available.size - named.size) } }
     }
 }

@@ -77,7 +77,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   set` or set HERMES_DELIVERY_TRACKER_TOKEN" and, for an unreadable keyring, the keyring's error (CFG-03, keyring read
   only), then starts. It asks nothing of the tracker (`providers.md` R5), and the home page says to whoever has "own
   settings" "The delivery tracker has no token, so HERMES reads nothing. On the page "Settings", check its address and
-  its project and give its token, then start HERMES again.", with a link to that page. `hermes shadow` stops instead
+  its project and give its token, then start HERMES again.", with a link to that page. With a token, it says that the
+  first refresh is still to be made, when it is (`feature-guide.md` R8). `hermes shadow` stops instead
   (`providers.md` R33). The same service keeps, under the
   account "passphrase/<data directory>", the copy of the passphrase of an encrypted installation (`encryption.md`
   R10), which no start reads to open anything.
@@ -102,10 +103,12 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   prints the line of `encryption.md` R1 or R9 in place of this one, which it prints when its store opens.
 - **R11.** When `GET /` is requested, HERMES answers the home page "HERMES": one tile per page of the navigation, in
   its order and under the headings of the navigation (`application-theme.md` R4), with the name of the page, which
-  links to it, one sentence that says what the page is for, and the list of what can be done there; then a link
+  links to it, one sentence that says what the page is for, and the first features of the page that the role can use
+  as the installation stands, or why there is none (`feature-guide.md` R5); then a link
   "Documentation" to the documentation site. The tile of a page that the role
   may not read is not a link and names the right it needs (`roles-permissions.md` R11); a shared view has the tiles
-  of its pages only (`exports-and-sharing.md` R11). Above the tiles stands the banner of `desktop.md` R5, when it applies.
+  of its pages only (`exports-and-sharing.md` R11). Beside the title stands a link to the table of all the features
+  (`feature-guide.md` R1), and above the tiles the banner of `desktop.md` R5, when it applies.
   The navigation of every page starts with "Home". Any path or
   method that no page answers gets 404 (CFG-12, CFG-33).
 - **R12.** (moved to `backlog.md` R1 on 2026-12-19, where the page reads the cache)
@@ -275,8 +278,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `TokenTest.kt::leavesOutTheWhiteSpaceAroundAToken`.
 - R10: `LaunchTest.kt::listensOnLoopbackInPortRange`, `LaunchTest.kt::stopsOnInvalidProfile`,
   `LaunchTest.kt::refusesUnknownOptions`.
-- R11: the tiles in the order of the navigation, under its headings, the tile of a page that a role may not read,
-  the tiles of a shared view, the documentation link (`HomePageTest.kt::showsTheHomePage`); the unknown paths
+- R11: the tiles in the order of the navigation, under its headings, with the first features of their page, the tile
+  of a page that a role may not read, the tiles of a shared view, the links to the features and to the documentation
+  (`HomePageTest.kt::showsTheHomePage`); the unknown paths
   (`BacklogPageTest.kt::othersAreNotFound`).
 - R14: `DemoTest.kt::demoServesTheDemoProjectOverHttp`.
 - R15 to R17: moved to `ci-robot.md`; Ktor's CIO server serves no TLS on linuxX64, so a real handshake is still
@@ -436,7 +440,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R6, R7 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProductProfileTest.kt`, `ProfileFilesTest.kt`, `LaunchTest.kt` |
 | R8, R9 | `Token.kt`, `HomePage.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt`, `HomePageTest.kt`, `LaunchTest.kt` |
 | R10, R14, R24 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
-| R11 | `HomePage.kt`, `ToDoView.kt` | `HomePageTest.kt`, `BacklogPageTest.kt` |
+| R11 | `HomePage.kt`, `ToDoView.kt`, `Features.kt` | `HomePageTest.kt`, `BacklogPageTest.kt` |
 | R21, R23 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`KnownHosts`) | `LaunchTest.kt` |
 | R15 to R17 | moved to `ci-robot.md` | |
 | R18 to R20 | `FakeGitLab.kt`, `FakeGitLabServer.kt`, `DemoData.kt` | `FakeGitLabTest.kt`, `DemoTest.kt`, `WallETest.kt` |
