@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.queues.workflowState
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
+import kotlinx.serialization.Serializable
 
 /** The days after which a recorded state duration is deleted (storage R20). */
 const val DURATION_KEPT_DAYS = 550
@@ -47,6 +48,14 @@ data class Stay(val state: String, val days: Int, val leftOn: String)
 
 /** What the history of the tracker settles of a work item (storage R24): each entry day it gives, `null` for one it does not, and the stays it shows. */
 data class ItemHistory(val release: String? = null, val state: String? = null, val blocked: String? = null, val stays: List<Stay> = emptyList())
+
+/** Where the limit of the tracker cut a reading of the history (storage R25): the work items [read] out of the [items] cached, and the instant [from] which to go on, a text. */
+@Serializable
+data class CutReading(val read: Int, val items: Int, val from: String)
+
+/** The events of the work item [number] that a cut reading keeps for the next one, and what they rest on, [seen] in the cache and in the profile (storage R25). */
+@Serializable
+data class KeptEvents(val number: Long, val seen: String, val milestones: List<HistoryEvent>, val labels: List<HistoryEvent>)
 
 /**
  * What the [milestoneEvents] and the [labelEvents] of a work item that holds [now] settle (storage R24), the states

@@ -121,9 +121,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   and the project of the cache key, replacing the text kept before under that key; the application reads it back, and
   reads none for a key never kept. Two projects keep their settings apart: the links, the choices of the "To do" page,
   the dry run (key `dryRun`, `dry-run.md` R2), the hierarchy that the last refresh read (key `hierarchy`,
-  `backlog.md` R19), how long its last synchronisations lasted (key `sync.durations`, `dependencies.md` R43). The
-  settings of the application itself,
-  which belong to no project, are kept the same way under an empty tracker and an empty project
+  `backlog.md` R19), how long its last synchronisations lasted (key `sync.durations`, `dependencies.md` R43), what a
+  reading of the history that was cut leaves (keys `history.cut` and `history.events`, R25). The settings of the
+  application itself, which belong to no project, are kept the same way under an empty tracker and an empty project
   (`roles-permissions.md` § Data model and migrations).
 - **R18.** When the application saves one work item of a project, after it changed it in the tracker (`backlog.md`
   R10), HERMES replaces the cached item of that number, or adds it, and leaves the other items, the milestones and
@@ -186,17 +186,30 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   error and nothing is written; nothing is written either when no item was read. A second reading gives the same store
   (PRV-06, PRV-26). The events read also go to the record of the learning base, when there is one, which keeps
   them with their real days (`machine-learning.md` R6) and never fails the reading.
+  - When the tracker answers that its limit of requests is reached, HERMES waits as a refresh does (`product.md` R9).
+    Beyond that patience, the limit cuts the reading there: the work items left are not skipped, the entry days, the
+    state durations and the time of the last reading stay as they were, and HERMES keeps the events it read and when to
+    go on: once the wait that the tracker asked for is over, or one minute later when it names none. A limit met before
+    any work item is read fails the reading, as the errors above do.
+  - The reading that follows a cut one takes the events kept of each cached work item whose time of change, milestone
+    and labels are the same as then, as long as the profile has the same workflow states and blocked label, and asks the
+    tracker for the others only. When it goes to its end, it writes what one reading in one go writes, and forgets what
+    was kept; when the limit cuts it too, it keeps what both read.
 - **R26.** When the page "Milestones" is shown and the tracker has a history, the page says, under its figures, or
   under its title while it lists no release (`backlog.md` R15), "The history of the tracker was never read: the days a
   work item entered its release and its state are those the refreshes saw, its creation at first sight.", or "History
   of the tracker read on <local time>.", or, from 30 days after the reading, "History of the tracker read on <local
-  time>, N days ago: read it again.", and "Read the history" stands among the buttons of the page, after "Refresh"
+  time>, N days ago: read it again.", or, after a reading that the limit of the tracker cut (R25), whatever was read
+  before it, "The history of the tracker was read for N of M work items only: the figures do not use it yet. Read it
+  again from <local time>."; and "Read the history" stands among the buttons of the page, after "Refresh"
   (`application-theme.md` R10). When `POST /refresh/history` is requested, for the right of the refresh, HERMES runs
   the reading of R25, for each tracker that has a history when the product has several (`product.md` R8), never at the
   same time as a refresh or as another reading, and redirects (303) to `/milestones`, whose notice says "History read
   for N work items: N release entry days settled, N stays in a state found, N skipped.", with "no" for 0 and the
-  singular for 1; "No work item is cached: refresh first."; or "The history could not be read: <error>. Nothing was
-  changed.", which is also logged. A form sent from another site is refused (403, `work-queues.md` R34).
+  singular for 1; "No work item is cached: refresh first."; "History read for N of M work items, then the tracker asked
+  to wait. Read it again from <local time>: it goes on from there."; or "The history could not be read: <error>.
+  Nothing was changed."; the last two are also logged. A form sent from another site is refused (403,
+  `work-queues.md` R34).
 
 #### What another application kept
 
@@ -283,9 +296,11 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   that a request cannot carry, which
   writes nothing, the days settled and those that stay, the blocked day cleared, an item skipped, a second
   reading (`StoreTest.kt::readsTheHistoryOfTheTracker`); the stays of an item closed without being done, left out
-  (`StoreTest.kt::leavesTheStaysOfWhatWasNotDelivered`).
+  (`StoreTest.kt::leavesTheStaysOfWhatWasNotDelivered`); a reading that the limit cuts, then the one that goes on
+  and leaves the store of one reading in one go (`StoreTest.kt::goesOnFromACutReading`).
 - R26: the three sentences of the line, the button, the notice of a reading, of a failure and of an empty cache,
-  the error logged, the form of another site (`MilestonesPageTest.kt::readsTheHistoryOfTheTracker`); the right,
+  the error logged, the form of another site (`MilestonesPageTest.kt::readsTheHistoryOfTheTracker`); the sentence and
+  the notice of a reading that was cut (`MilestonesPageTest.kt::saysWhereTheReadingWasCut`); the right,
   by the test of `roles-permissions.md` that lists the right of every address.
 - R27: a write that fails keeps nothing of the others; the times given, the entry days, the durations beside
   those recorded and within the days kept, the snapshot beside the one of the refresh
@@ -452,7 +467,8 @@ The version is SQLite's `PRAGMA user_version`.
 | `holding` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex`, `requestLink: Regex` | what a work item holds, `(WorkItem) -> Held`, shared with `entryTracking` |
 | `replaceHistory` | `tracker`, `project`, `days: Map<Long, EntryDays>`, `stays: List<Stay>` | nothing; one transaction (R25) |
 | `historyReadAt` | `tracker`, `project` | `Instant?`, kept as the setting `historyReadAt` of the project (R25) |
-| `backfillHistory` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings` and `DependencySettings?`, the link to a request (`dependencies.md` R45), the record of the learning base or `null` | `BackfillCounts(items, releases, stays, skipped)`; throws `TrackerException` for an error of the project (R25) |
+| `backfillHistory` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings` and `DependencySettings?`, the link to a request (`dependencies.md` R45), the record of the learning base or `null` | `BackfillCounts(items, releases, stays, skipped, cut)`; throws `TrackerException` for an error of the project (R25) |
+| `cutReading` (application) | the profile's `DeliveryTrackerSettings` | `CutReading(read, items, from)`, the work items read out of those cached and when to go on; `null` after a reading that went to its end (R25) |
 | `POST /refresh/history` | none | 303 to `/milestones` (R26) |
 | `entryDays` (core) | `now: Held`, `previous: Held?`, `since: EntryDays`, `createdAt`, `updatedAt`, `today` | the `EntryDays(release, state, blocked)` and the `StateDuration(state, days)` of the state left, or `null` (R19, R20) |
 | `entryTracking` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex`, `requestLink: Regex` | an `EntryTracking`: `(previous: WorkItem?, item: WorkItem, today: String) -> TrackedItem(item, left)` (R19) |
@@ -482,7 +498,7 @@ The version is SQLite's `PRAGMA user_version`.
 | R22 | `LocalStore.kt`, `History.sq`, `6.sqm` | `StorageTest.kt` |
 | R23 | `LocalStore.kt`, `Snapshot.sq`, `7.sqm` | `StorageTest.kt` |
 | R24 | `EntryDays.kt` | `EntryDaysTest.kt` |
-| R25 | `Store.kt`, `LocalStore.kt`, `Cache.sq` | `StoreTest.kt`, `StorageTest.kt` |
+| R25 | `Store.kt`, `LocalStore.kt`, `Cache.sq`, `EntryDays.kt` | `StoreTest.kt`, `StorageTest.kt` |
 | R26 | `RefreshRoute.kt`, `MilestonesPage.kt`, `RoleGate.kt` | `MilestonesPageTest.kt`, `LaunchTest.kt` |
 | R27 | `LocalStore.kt` | `StorageTest.kt` |
 | R14 to R16 | `Store.kt`, `Main.kt` | `StoreTest.kt` |
@@ -508,6 +524,15 @@ The version is SQLite's `PRAGMA user_version`.
   The reference skips an item whatever the error, after it has deleted the durations of the project: a network
   cut then leaves no duration at all. Here nothing is deleted before everything is read, and an unreachable
   tracker, a refused token, a denied access or an unknown project writes nothing.
+- **The limit of the tracker cuts a reading; it neither fails it nor skips a work item** (2026-12-27, #342, R25).
+  Counted as skipped, the work items left lost their days and their durations without a word: on an invented project of
+  10 work items whose tracker refuses after 3, 3 durations of 10 were kept. What was read waits outside the figures,
+  because a stored duration does not name its work item: one part of a reading could only replace the durations of all
+  the parts. The time of change alone does not tell whether kept events still stand: the title of a milestone or of a
+  label belongs to the project, and its work items keep their time when it is renamed. Set aside: one setting for the
+  events and for what the page says, which each display of the page would decode whole.
+- **One minute when the tracker names no wait** (2026-12-27, #342, R25), so that the page always says a time: it is what
+  GitHub asks for in that case, and GitLab documents a wait on the refusals of its user and IP limits.
 - **A stay is recorded on the day it was left** (2026-12-20, #127), not on the day of the reading as in the
   reference, so that the 550 days of R20 mean the same for a duration the refreshes recorded and for one the
   history gave, and a second reading gives the same store.

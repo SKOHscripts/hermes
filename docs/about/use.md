@@ -107,7 +107,9 @@ differs, and a sentence under the figures says what it rests on. Once the histor
 when work items entered releases after their start, the projected end is followed by a second one, with a scope margin
 that counts on as much growth again. A refresh only sees what changed since the one before: "Read the history", beside
 the title of the page, asks the tracker when each work item entered its release and its states, and corrects these
-figures; the page says when it was last done and asks for it again after 30 days. Under the table, the folded panel
+figures; the page says when it was last done and asks for it again after 30 days. On a large project the tracker may
+ask to wait before the end: the page then says how many work items were read and from when to read again, and the next
+reading goes on from there. Under the table, the folded panel
 "Roadmap" places the dated releases on one time axis and tells which ones overlap, where the plan has a gap, and which
 release holds more than the team delivers in its window, with what to carry over to the next one; its line says how
 many releases are placed, and how many are overloaded or late. "New milestone", folded under it, creates one. The
