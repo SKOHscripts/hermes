@@ -1,5 +1,95 @@
 # Changelog
 
+## [1.1.0](https://github.com/SKOHscripts/hermes/compare/v1.0.0...v1.1.0) (2026-12-27)
+
+
+### Features
+
+* **app:** list every feature with its place or what it lacks [[#336](https://github.com/SKOHscripts/hermes/issues/336)] ([77a46b1](https://github.com/SKOHscripts/hermes/commit/77a46b108463a94c30ab2aae7709b16f90cefb03))
+* **app:** name on the home page what can be done here [[#336](https://github.com/SKOHscripts/hermes/issues/336)] ([4855602](https://github.com/SKOHscripts/hermes/commit/48556020fc35e91a3906c5cc67234faea148cc70))
+* **app:** offer a guided tour of the pages [[#338](https://github.com/SKOHscripts/hermes/issues/338)] ([932bba5](https://github.com/SKOHscripts/hermes/commit/932bba5397eefdd37faa839dbcc0885e0c1e7919))
+* **app:** outline the place of a page that an address names [[#336](https://github.com/SKOHscripts/hermes/issues/336)] ([a2e1f19](https://github.com/SKOHscripts/hermes/commit/a2e1f19b1b4b5a297cd5158fe853e070c6527509))
+* **app:** refresh by itself at the start and once a day [[#356](https://github.com/SKOHscripts/hermes/issues/356)] ([aa6dbbb](https://github.com/SKOHscripts/hermes/commit/aa6dbbb4eafb2da945fcb8c7738713c65e25c968))
+* **app:** restart HERMES from the settings page [[#348](https://github.com/SKOHscripts/hermes/issues/348)] ([4504ac6](https://github.com/SKOHscripts/hermes/commit/4504ac692cd7a16b39916837f5d5e3c8f6f0d51d))
+* **backlog:** close and reopen a work item from its edit page [[#224](https://github.com/SKOHscripts/hermes/issues/224)] ([9003578](https://github.com/SKOHscripts/hermes/commit/9003578f4e42ea2a7ff4386e54421a0d39833ea6))
+* **dependencies:** recognise request links without a setting [[#288](https://github.com/SKOHscripts/hermes/issues/288)] ([faf77fe](https://github.com/SKOHscripts/hermes/commit/faf77fe3a60660950cbfe32b6898af92201ac9c9))
+* **profile:** say which words still come from the example [[#345](https://github.com/SKOHscripts/hermes/issues/345)] ([02f6ec2](https://github.com/SKOHscripts/hermes/commit/02f6ec2bf6c6be06db09c5aec10172c95ecf7c2b))
+* **queues:** give "To do" as a plan to read from top to bottom [[#198](https://github.com/SKOHscripts/hermes/issues/198)] ([1d380da](https://github.com/SKOHscripts/hermes/commit/1d380da9da393e53d6ba758393a2f82c6a86cbb4))
+* **settings:** use a token as soon as it is stored [[#348](https://github.com/SKOHscripts/hermes/issues/348)] ([691da2d](https://github.com/SKOHscripts/hermes/commit/691da2d0a5fb4d93609fb39dee3b2314859a7194))
+* **sync:** mark the labels that the project does not have [[#345](https://github.com/SKOHscripts/hermes/issues/345)] ([c8b5205](https://github.com/SKOHscripts/hermes/commit/c8b520511df8d00867114ae17e76d6d48c920ca4))
+
+
+### Bug fixes
+
+* **app:** keep the filters of a page inside a narrow window [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([f550e00](https://github.com/SKOHscripts/hermes/commit/f550e008a30b8019390e088215637697b385ff30))
+* **app:** leave out the white space around a token or a key ([d44c3ff](https://github.com/SKOHscripts/hermes/commit/d44c3ff1645a160692d8943ecdd773b70efaed17))
+* **build:** run WALL-E on Fedora and Arch Linux as they are [[#330](https://github.com/SKOHscripts/hermes/issues/330)] ([08d06cf](https://github.com/SKOHscripts/hermes/commit/08d06cf02fd40fe30eb30eab2e736df802b64a37))
+* **ci:** keep the WALL-E job to copy on the last release [[#341](https://github.com/SKOHscripts/hermes/issues/341)] ([86e78fd](https://github.com/SKOHscripts/hermes/commit/86e78fd0c994546a89f9835f66b01fa8086a211a))
+* **forecast:** name the same overlaps in roadmap and table [[#343](https://github.com/SKOHscripts/hermes/issues/343)] ([fda4e8e](https://github.com/SKOHscripts/hermes/commit/fda4e8ef336b7175705c5bbc88aa37b9506332f7))
+* **history:** leave out a cause that is not plain text ([dbbf925](https://github.com/SKOHscripts/hermes/commit/dbbf9258096570106a92b8597b5574175b90b499))
+* **profile:** write no link to the project of the example [[#345](https://github.com/SKOHscripts/hermes/issues/345)] ([e6f8237](https://github.com/SKOHscripts/hermes/commit/e6f823790a55a677dd6fe2d3f00c9dc0ee6510d5))
+* **providers:** refuse a token that a request cannot carry ([ff35fd7](https://github.com/SKOHscripts/hermes/commit/ff35fd748cad8492d869da9e2e227a805401d5e2))
+* **queues:** write one hidden blocker in the singular [[#198](https://github.com/SKOHscripts/hermes/issues/198)] ([012bbe7](https://github.com/SKOHscripts/hermes/commit/012bbe76e2b9266e77085da1a57f266a1c14e8d5))
+* **settings:** let a list that may be empty be saved empty [[#347](https://github.com/SKOHscripts/hermes/issues/347)] ([2dfb23a](https://github.com/SKOHscripts/hermes/commit/2dfb23a19dd18e273c0d6a60c0f69eb13014fb9f))
+* **settings:** open the page after a reading that failed [[#356](https://github.com/SKOHscripts/hermes/issues/356)] ([18d55fa](https://github.com/SKOHscripts/hermes/commit/18d55fa519f5110aeb2de2d48e5197032e663ade))
+* **settings:** save the settings and the secrets in one press [[#346](https://github.com/SKOHscripts/hermes/issues/346)] ([188a61b](https://github.com/SKOHscripts/hermes/commit/188a61b1bbc14b776a64bac3d8065ccb29eef2f1))
+* **settings:** say how to write a setting that is refused [[#347](https://github.com/SKOHscripts/hermes/issues/347)] ([eeaf665](https://github.com/SKOHscripts/hermes/commit/eeaf665b0bb472d9de1ee5d47aaeda7a4f8e943e))
+* **settings:** show at the top of the page what was refused [[#347](https://github.com/SKOHscripts/hermes/issues/347)] ([399b742](https://github.com/SKOHscripts/hermes/commit/399b74298dbee262718293e414b1c0eb428f2647))
+* **storage:** go on with a history reading that the tracker cut [[#342](https://github.com/SKOHscripts/hermes/issues/342)] ([b0074f1](https://github.com/SKOHscripts/hermes/commit/b0074f1bd97129c4710e93a4301b0a5583cb3320))
+* **storage:** keep what is saved while a refresh reads [[#356](https://github.com/SKOHscripts/hermes/issues/356)] ([9d08c20](https://github.com/SKOHscripts/hermes/commit/9d08c2013601efec792881f98287e909c8607c69))
+* **sync:** follow a synchronisation from its first step [[#113](https://github.com/SKOHscripts/hermes/issues/113)] ([cca6214](https://github.com/SKOHscripts/hermes/commit/cca62141168ff7e7028178ecd92be814b44f86af))
+* **themes:** keep the menu of a theme inside a narrow window [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([8eab6f0](https://github.com/SKOHscripts/hermes/commit/8eab6f05b1c76078e2c6972bf42a2183cf36fcd1))
+
+
+### Refactoring
+
+* **backlog:** read the milestones page tracker by tracker [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([4c15f24](https://github.com/SKOHscripts/hermes/commit/4c15f2481d7150bcdbd6351bdb4a26b939006914))
+* **categorisation:** read the page tracker by tracker [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([e0383ae](https://github.com/SKOHscripts/hermes/commit/e0383ae7811a93028432c8cc0fc4556814944640))
+* **forecast:** take the rank and the mix from wip [[#277](https://github.com/SKOHscripts/hermes/issues/277)] ([21915a8](https://github.com/SKOHscripts/hermes/commit/21915a8db103b5f29eea84849d3b629e8b3ff02d))
+* **history:** show the runs of every tracker [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([9d7f3cd](https://github.com/SKOHscripts/hermes/commit/9d7f3cd6dab7ec63c0be8a714afd75679194acdf))
+* **product:** read the history of every tracker [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([b16b9de](https://github.com/SKOHscripts/hermes/commit/b16b9de5dcc5a8e6472f6f2a96df4f080d7dc45f))
+* **report:** link a release to the items of its tracker [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([4baee93](https://github.com/SKOHscripts/hermes/commit/4baee9329bfb4231b54db8c6e01f3c2c31eb297d))
+* **sync:** synchronise the trackers of a product together [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([3f0a149](https://github.com/SKOHscripts/hermes/commit/3f0a14952111425e6fe4de2311d8bb16c99266f7))
+* **themes:** read the themes tracker by tracker [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([c8372ec](https://github.com/SKOHscripts/hermes/commit/c8372eccec41cf769f6469920985232188df4d01))
+
+
+### Specs and documentation
+
+* **decisions:** record which checks of decisions 3, 7 and 8 are done [[#28](https://github.com/SKOHscripts/hermes/issues/28)] ([63f2a0d](https://github.com/SKOHscripts/hermes/commit/63f2a0ddad0b0bb7465a92bf84c5535fe20f36fd))
+* **decisions:** say where WALL-E is proven to run [[#330](https://github.com/SKOHscripts/hermes/issues/330)] ([3ae0534](https://github.com/SKOHscripts/hermes/commit/3ae05345c377335201b54b013e4201a59db86665))
+* **pages:** install and update HERMES with the same lines [[#355](https://github.com/SKOHscripts/hermes/issues/355)] ([d21afb8](https://github.com/SKOHscripts/hermes/commit/d21afb81555e6863c132a2f5267fb3cff954ea9b))
+* **pages:** list each feature with what it needs and its version [[#337](https://github.com/SKOHscripts/hermes/issues/337)] ([24759d1](https://github.com/SKOHscripts/hermes/commit/24759d1bd7d9cf399279d89b3831389853fea5d8))
+* **pages:** list each feature with what it needs and its version [[#337](https://github.com/SKOHscripts/hermes/issues/337)] ([98d8b4a](https://github.com/SKOHscripts/hermes/commit/98d8b4a7718cdf80a151e7045832ead2350e1426))
+* **pages:** say how to leave HERMES [[#355](https://github.com/SKOHscripts/hermes/issues/355)] ([4d99169](https://github.com/SKOHscripts/hermes/commit/4d99169ff4b32db641754a8a1494f40627f99608))
+* **plan:** record the checks that ended the cutover [[#28](https://github.com/SKOHscripts/hermes/issues/28)] ([316c2c7](https://github.com/SKOHscripts/hermes/commit/316c2c78bd3f59c285357aca28a1742a86e3b9f3))
+* **plan:** say the scenarios and the shadow run were settled [[#28](https://github.com/SKOHscripts/hermes/issues/28)] ([4175d18](https://github.com/SKOHscripts/hermes/commit/4175d180efce82af9c4b21ef573f3d8352cceb73))
+* **plan:** tell what is done of Phases 7 and 8 [[#1](https://github.com/SKOHscripts/hermes/issues/1)] ([8e8b455](https://github.com/SKOHscripts/hermes/commit/8e8b4551d8290aa0de40bd4e31216361bf72c99f))
+* **site:** say to copy the data before an update [[#345](https://github.com/SKOHscripts/hermes/issues/345)] ([17dded7](https://github.com/SKOHscripts/hermes/commit/17dded77c6769c0886961f615a2425bd930c96ef))
+* **spec:** count a stay by its project and its state alone [[#277](https://github.com/SKOHscripts/hermes/issues/277)] ([4e445ee](https://github.com/SKOHscripts/hermes/commit/4e445ee1ece800d5b4a0ae9e6efe581f66be5a0c))
+* **spec:** give a WALL-E job to copy that names its image [[#330](https://github.com/SKOHscripts/hermes/issues/330)] ([23bc6ed](https://github.com/SKOHscripts/hermes/commit/23bc6ed83adc72eba323c98e82e55ea9c0bf7dad))
+* **spec:** give the feature guide its issues and what it waits for [[#336](https://github.com/SKOHscripts/hermes/issues/336)] ([4776c35](https://github.com/SKOHscripts/hermes/commit/4776c35834e23133be4150a0f8bfa6139fe07c49))
+* **spec:** propose the feature table, the guided tour and the tips ([96160a5](https://github.com/SKOHscripts/hermes/commit/96160a543739f9408726cf0fbfc3da222363977a))
+* **spec:** say that a locally built image leaves crash reports [[#348](https://github.com/SKOHscripts/hermes/issues/348)] ([b1866e9](https://github.com/SKOHscripts/hermes/commit/b1866e97de5ca187fa5e8010c7996f26bb4ae07b))
+* **spec:** say which Linux systems run the CI robot WALL-E [[#27](https://github.com/SKOHscripts/hermes/issues/27)] ([b3e7bd2](https://github.com/SKOHscripts/hermes/commit/b3e7bd2e0e9721544a6aaf5978d740260e23d6c1))
+* **spec:** stop announcing as to come what the cutover finished [[#28](https://github.com/SKOHscripts/hermes/issues/28)] ([27d78fe](https://github.com/SKOHscripts/hermes/commit/27d78fe0d07ea4fd24ffd9af6f8eee0f1446a3c7))
+* **spec:** wrap two requirements on the build and the images [[#330](https://github.com/SKOHscripts/hermes/issues/330)] ([ef4ffa8](https://github.com/SKOHscripts/hermes/commit/ef4ffa8fffb46b12d9a9ec17a27121f2b2007832))
+
+
+### Build
+
+* pin wip at its 1.10.0 release ([250e7e5](https://github.com/SKOHscripts/hermes/commit/250e7e58cdf50a4122c73d8efd8466560133ad18))
+* pin wip at its shared forecast module [[#277](https://github.com/SKOHscripts/hermes/issues/277)] ([4e0d3a0](https://github.com/SKOHscripts/hermes/commit/4e0d3a0956625403f707adb54d237162738a8910))
+
+
+### CI
+
+* ask a mirror of Maven Central first in every Gradle job [[#324](https://github.com/SKOHscripts/hermes/issues/324)] ([19f139c](https://github.com/SKOHscripts/hermes/commit/19f139c74cc478a65699bc06b4e22a347ab5cb4a))
+* ask a mirror of Maven Central first, and carry version 1.1.0 [[#324](https://github.com/SKOHscripts/hermes/issues/324)] ([b4bba6d](https://github.com/SKOHscripts/hermes/commit/b4bba6d864ed5ff44f95fb1295194849759a4dad))
+* **build:** refuse a release of WALL-E that needs libcrypt [[#330](https://github.com/SKOHscripts/hermes/issues/330)] ([9582f27](https://github.com/SKOHscripts/hermes/commit/9582f27737ab08baa8570cdcddd0b8f53542f8e9))
+* fail WALL-E images on certificate errors only [[#330](https://github.com/SKOHscripts/hermes/issues/330)] ([2d4a3d1](https://github.com/SKOHscripts/hermes/commit/2d4a3d169db820856b125b094bd9853144253f5e))
+* start WALL-E in the images of pipelines at each change [[#330](https://github.com/SKOHscripts/hermes/issues/330)] ([75318cf](https://github.com/SKOHscripts/hermes/commit/75318cf8548fa00784f2c63a3aadf90eb3bde07d))
+* **workflow:** look for the folders of the tests only [[#365](https://github.com/SKOHscripts/hermes/issues/365)] ([5cf597e](https://github.com/SKOHscripts/hermes/commit/5cf597e6371be4c3f0bb5551671735fe12615741))
+
 ## [1.0.0](https://github.com/SKOHscripts/hermes/compare/v0.8.0...v1.0.0) (2026-12-27)
 
 
