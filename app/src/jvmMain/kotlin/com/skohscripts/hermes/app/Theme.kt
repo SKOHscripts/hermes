@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.reports.PRINT_COLOURS
+import io.ktor.http.Url
 import io.ktor.server.application.Application
 import io.ktor.server.http.content.staticResources
 import io.ktor.server.routing.routing
@@ -10,6 +11,7 @@ import kotlinx.html.DL
 import kotlinx.html.FlowContent
 import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.HTML
+import kotlinx.html.InputType
 import kotlinx.html.MAIN
 import kotlinx.html.P
 import kotlinx.html.SPAN
@@ -25,6 +27,8 @@ import kotlinx.html.h1
 import kotlinx.html.h3
 import kotlinx.html.head
 import kotlinx.html.id
+import kotlinx.html.input
+import kotlinx.html.label
 import kotlinx.html.lang
 import kotlinx.html.link
 import kotlinx.html.main
@@ -134,6 +138,38 @@ internal fun FlowOrPhrasingContent.ofTracker(tracker: String?) {
     span(MONO) { +tracker }
 }
 
+/** The project line of each tracker that a page shows, after its name in a product of several (product R43); [more] ends the line of each. */
+internal fun <T> P.projectLines(shown: List<T>, of: (T) -> Reached, more: P.(T) -> Unit = {}) = shown.forEachIndexed { index, one ->
+    val delivery = of(one).profile.deliveryTracker
+    if (index > 0) br
+    of(one).name?.let {
+        span(MONO) { +it }
+        +" "
+    }
+    +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host)
+    more(one)
+}
+
+/** The line that names what the profile keeps out of a page (product R48); nothing when it keeps nothing out. */
+internal fun FlowContent.notInThisPage(names: List<String>) {
+    if (names.isNotEmpty()) p(SECONDARY) { +message("product.notHere", names.joinToString(", ")) }
+}
+
+/** The filter "Tracker" of a form (product R43): a menu of a box for each of the [names] of its page, ticked when the filter has it among those [kept], or keeps them all; nothing for a page of one tracker. */
+internal fun FlowContent.trackerFilter(names: List<String>, kept: List<String>) {
+    if (names.size < 2) return
+    menu({ +message("filter.active", message("filter.tracker"), if (kept.isEmpty()) message("filter.all") else kept.joinToString(", ")) }) {
+        for (name in names) label {
+            input(type = InputType.checkBox, name = "tracker") {
+                value = name
+                checked = kept.isEmpty() || name in kept
+            }
+            +" "
+            span(MONO) { +name }
+        }
+    }
+}
+
 /** The sentence of an empty list or section (application-theme R20): it is not a value, and is in the secondary colour. */
 internal fun FlowContent.empty(text: String) = p("empty") { +text }
 
@@ -150,13 +186,15 @@ internal fun FlowOrPhrasingContent.dated(text: String) {
 }
 
 /**
- * A folded panel of the suite theme (application-theme R11): its [title], the line that says what it [holds],
- * then its [content], closed when the page opens.
+ * A folded panel of the suite theme (application-theme R11): its [title], which ends with the name of the [tracker] that
+ * it is about in a product of several (product R43), the line that says what it [holds], then its [content], closed
+ * when the page opens.
  */
-internal fun FlowContent.fold(title: String, holds: String, open: Boolean = false, content: DETAILS.() -> Unit) = details("fold") {
+internal fun FlowContent.fold(title: String, holds: String, open: Boolean = false, tracker: String? = null, content: DETAILS.() -> Unit) = details("fold") {
     this.open = open
     summary {
         +title
+        ofTracker(tracker)
         +" "
         span(SECONDARY) { +holds }
     }

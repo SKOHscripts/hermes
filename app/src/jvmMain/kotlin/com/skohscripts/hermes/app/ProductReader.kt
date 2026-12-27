@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
@@ -54,14 +55,36 @@ internal class Patience {
  * [name] is the one the pages give it, `null` when the product has no other (product R2, R3).
  */
 internal class Reached(val profile: Profile, val tracker: DeliveryTracker, val dryRun: DryRun, val record: Record? = null, val name: String? = null) {
-    /** The address of its work items, which a number alone never reaches when the product has several trackers (product R4). */
-    val workItems: String get() = listOfNotNull("/work-items", name).joinToString("/")
+    /** The address of [path] for this tracker, which a number alone never reaches when the product has several (product R4). */
+    fun at(path: String): String = listOfNotNull(path, name).joinToString("/")
+
+    val workItems: String get() = at("/work-items")
 
     fun ref(number: Long) = ItemRef(name, number)
 
     /** The value that names an item in a form: `lib#12`, or `12` in a product of one tracker. */
     fun value(number: Long) = "${ref(number)}".removePrefix("#")
+
+    /** [text] as a page says it of this tracker: "lib: …", or [text] alone in a product of one (product R43). */
+    fun said(text: String) = if (name == null) text else "$name${colon()}$text"
+
+    /** What a page says of this tracker, one of several, that [error] stopped HERMES from reading [at] that time (product R6, R8, R9). */
+    fun unread(error: TrackerError, at: Instant = Instant.now()): String {
+        val named = profile.deliveryTracker.name
+        val wait = (error as? TrackerError.LimitReached)?.seconds
+        return when {
+            error is TrackerError.NoToken -> message("product.noToken", named)
+            wait != null -> message("product.waits", named, localTime(at.plusSeconds(wait)))
+            else -> message("product.unread", named, error.message)
+        }
+    }
+
+    /** Whether a page whose filter "Tracker" keeps those [names], all when there are none, shows this one (product R43). */
+    fun keptBy(names: List<String>): Boolean = names.isEmpty() || name in names
 }
+
+/** Those of the [names] of a page that an address [asked] for (product R43): all of them, none, or a name that is not one filter nothing. */
+internal fun keptTrackers(asked: List<String>, names: List<String>): List<String> = names.filter { it in asked }.takeIf { it.size < names.size }.orEmpty()
 
 /**
  * The profile that each tracker of the product is recorded with in the learning base (machine-learning R7): the learning
@@ -97,13 +120,11 @@ internal fun reach(product: Product, tokens: List<String>, dryRuns: List<DryRun>
 internal class Refreshed(val of: Reached, val counts: RefreshCounts? = null, val error: TrackerError? = null, private val at: Instant = Instant.now()) {
     /** What the page says of a tracker that was not read (product R6, R8, R9), `null` for one that was; the only one of its product, [alone], has no name to say. */
     fun unread(store: LocalStore, alone: Boolean): String? {
-        if (counts != null) return null
-        val settings = of.profile.deliveryTracker
-        if (alone) return message("refresh.failed", error!!.message)
-        if (error is TrackerError.NoToken) return message("product.noToken", settings.name)
-        val wait = (error as? TrackerError.LimitReached)?.seconds
-        val what = if (wait != null) message("product.waits", settings.name, localTime(at.plusSeconds(wait))) else message("product.unread", settings.name, error!!.message)
-        return "$what " + (store.refreshTime(settings)?.let { message("product.dataFrom", it) } ?: message("product.neverRead"))
+        if (error == null) return null
+        if (alone) return message("refresh.failed", error.message)
+        val what = of.unread(error, at)
+        if (error is TrackerError.NoToken) return what
+        return "$what " + (store.refreshTime(of.profile.deliveryTracker)?.let { message("product.dataFrom", it) } ?: message("product.neverRead"))
     }
 }
 
@@ -140,4 +161,30 @@ internal suspend fun List<Refreshed>.said(store: LocalStore, err: (String) -> Un
     val counts = mapNotNull { it.counts }
     val read = if (counts.isEmpty()) null else message("refresh.done", counts.sumOf { it.items }, counts.sumOf { it.open }, counts.sumOf { it.closed }, counts.sumOf { it.pruned })
     return Said((listOfNotNull(read) + unread).joinToString(" "), failed = unread.isNotEmpty())
+}
+
+/**
+ * Reads the history of every one of [trackers] that has one (product R8). What the next page says of it: the counts of
+ * the trackers read, added up (storage R26), then a sentence for each of the others, which goes to [err] too.
+ */
+// shortcut: one tracker after the other, while the page waits; read them side by side with the progress of #238.
+internal suspend fun readHistories(trackers: List<Reached>, store: LocalStore, err: (String) -> Unit): Said {
+    val alone = trackers.size == 1
+    val read = mutableListOf<BackfillCounts>()
+    val unread = mutableListOf<String>()
+    // Beside others, a tracker without a history is not asked for one: each of its work items would count as skipped.
+    for (one in trackers) if (alone || Capability.HISTORY in one.tracker.capabilities) {
+        try {
+            read += backfillHistory(one.tracker, store, one.profile.deliveryTracker, one.profile.dependencies, one.record)
+        } catch (e: TrackerException) {
+            unread += if (alone) message("backfill.failed", e.reason.message) else one.unread(e.reason)
+        }
+    }
+    unread.forEach { err("history: $it") }
+    val done = when {
+        read.any { it.items + it.skipped > 0 } -> message("backfill.done", read.sumOf { it.items }, read.sumOf { it.releases }, read.sumOf { it.stays }, read.sumOf { it.skipped })
+        unread.isEmpty() -> message("backfill.empty")
+        else -> null
+    }
+    return Said((listOfNotNull(done) + unread).joinToString(" "), failed = unread.isNotEmpty())
 }

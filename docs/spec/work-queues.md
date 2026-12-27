@@ -555,7 +555,8 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   carry; that of `workPlan.json` measures the throughput over the window the fixture names, 4 weeks.
 
 - `RefreshRoute.kt` (application), shared with the page of work items: `refreshRoute` adds `POST /refresh` (R25)
-  and `POST /refresh/history` with `historyLine` (`storage.md` R26),
+  and `POST /refresh/history` (`storage.md` R26), both over the trackers of the product (`product.md` R8),
+  `historySentence` says when a history was read, `historyButton` writes its button,
   `Notice` keeps the notice in memory until a page takes it, `refreshed` writes the refresh line and
   `refreshButton` its button, and `fromAnotherSite` is the check of R34.
 - `ToDoPage.kt` (application): `toDoPage` adds the routes `GET /to-do`, `POST /to-do/limit` and

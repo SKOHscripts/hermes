@@ -163,8 +163,9 @@ no value of its own and nothing fetched from elsewhere.
   in a frame in dashes, as wide as the page, in the place of what will come.
 - **R12.** When a page filters a list, its filters stand on one line above the list, which wraps when the width
   lacks: a filter with a few values that the page can count is a segmented row of the theme, each segment with its
-  count in the monospace and the active one pressed; the other filters are lists, then the search field when the
-  page has one, then "Filter". In a table of work items or of releases, a number, a version and a day are in the
+  count in the monospace and the active one pressed, whose segments wrap too when the page is narrower than the row;
+  the other filters are lists, then the search field when the page has one, then "Filter".
+  In a table of work items or of releases, a number, a version and a day are in the
   monospace and stay on one line, a text that starts with a day has that day alone in the monospace, and each label
   is a plain chip. "Work items" is the first page that does both (`backlog.md` R2, R4); "Milestones" follows for its
   table (`backlog.md` R15), "Categorise" for both (`categorisation.md` R10), the pages of the themes for the labels
@@ -178,7 +179,8 @@ no value of its own and nothing fetched from elsewhere.
 - **R13.** When a page offers several values of one filter, or the forms of one row of a table, it puts them in a
   menu, which works without script: a name that opens a panel over what follows, under the name, or against the end
   of the line for the menu of a row. In the line of the filters the name is drawn as a field, followed by the values
-  that are chosen, in the secondary colour; the panel lists one box per value, and scrolls when the list is long.
+  that are chosen, in the secondary colour; the panel lists one box per value, and scrolls when the list is long. In
+  a window under 40rem, a menu of the filters has a line of its own, and its panel is no wider than that line (R17).
   The menus of a page share a name, so that a browser that knows it keeps one of them open at a time; the others
   let several stay open. An open panel is drawn above the header of a table. The name of the menu of a row is a
   short word in the colour of a link, without the mark of a folded part, with a label that says the row for who
@@ -234,9 +236,9 @@ no value of its own and nothing fetched from elsewhere.
   | Table | Always | Rank 2 | Rank 3 | Rank 4 | Rank 5 |
   |---|---|---|---|---|---|
   | "Work items" | box, number, title | state, edit | priority, milestone | theme, assignee | other labels, updated, the tracker when the product has several |
-  | "Milestones" | title, progress, edit | risk, projected end | due date | remaining, cautious date | |
+  | "Milestones" | title, progress, edit | risk, projected end | due date | remaining, cautious date | the tracker when the product has several |
   | "Themes" | name, progress, edit | open | by state | | |
-  | "Categorise" | work item, fix | score | | author, created | |
+  | "Categorise" | work item, fix | score | the tracker when the product has several | author, created | |
 
   The other tables have no rank yet: they follow R15 and R17.
 - **R17.** No page scrolls sideways, at any width of the window from 360 to 1920 px, whatever its rows hold: a title
@@ -512,12 +514,14 @@ no value of its own and nothing fetched from elsewhere.
 - R12: the filters of "Work items" in one form, the state as a segmented row with its counts in the monospace, and
   the monospace and the chips of its table (`ThemeTest.kt::showsFiltersOnOneLine`); the day a text starts with in
   the monospace, the rest as text (`ThemeTest.kt::writesTheDayOfATextInTheMonospace`); the stylesheet lets the line
-  wrap, keeps a day on one line, never shows a hidden button and takes the forms of a line of several forms as its
-  pieces (`tools/test_application_theme.py::ApplicationThemeTest.test_filters_wrap`); the period of the report, by
+  and a row of segments wrap, keeps a day on one line, never shows a hidden button and takes the forms of a line of
+  several forms as its pieces
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_filters_wrap`); the period of the report, by
   the test of `weekly-report.md` R1.
 - R13: a menu as it is written, with the name its kind shares, its label and its panel, at the start and at the end
   of the line (`ThemeTest.kt::writesAMenu`); the stylesheet draws the panel over what follows, above the header of a
-  table, at the end of the line for the menu of a row, and inside the cell in a card that scrolls
+  table, at the end of the line for the menu of a row, inside the cell in a card that scrolls, and gives a menu of the
+  filters its own line under 40rem
   (`tools/test_application_theme.py::ApplicationThemeTest.test_menu_opens_over_what_follows`); a menu of filters
   and the forms of a row opened in Chromium at 1280 and 360 px, light and dark, on the demo, one open at a time
   (manual check, listed in the pull request).
@@ -896,6 +900,11 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   a page per link for its two forms, which adds a route for a text and two numbers; a panel opened by a script, when
   nothing else on the page needs one. The same panel serves both uses, as the suite theme has no menu; it moves to
   SKOHscripts/wip the day Kairos's site needs one.
+- **On a phone a menu of the filters has a line of its own** (2026-12-27, #257, R13): under a name that ends a line,
+  its panel, which may be 22rem wide, passes the edge of a page of 360 px. Rejected: the panel at the start of the
+  line of the filters, where that of "Versions" stands under the name "Batches". Known limit: from 40rem, the page
+  still widens while a menu is open when its name ends a line and one of its values is long, by 133 px at 960 px for a
+  tracker named in 28 characters.
 - **Pitfall**: the header of a table is sticky, with an order above the page; an open panel takes a higher one, or
   the header of the next table is drawn over it: 2 for a header, 3 for its first cell while the card scrolls
   sideways, 4 for a panel. A card that scrolls (R17) cuts what stands over it: there the menu of a row opens in its

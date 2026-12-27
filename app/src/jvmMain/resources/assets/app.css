@@ -159,7 +159,9 @@ td > svg { width: 100%; min-width: var(--card-min); height: var(--line-body-m); 
 button[hidden] { display: none; }
 /* A chip hidden until it applies, on the page of a release note draft, is not drawn: the theme gives it a display. */
 .chip[hidden] { display: none; }
-/* A segment of the row holds its name and its count, kept apart; the segments touch. */
+/* A segment of the row holds its name and its count, kept apart; the segments touch, and wrap when the page is narrower
+   than the row: the profile says how many criteria "Categorise" has. */
+.segmented { flex-wrap: wrap; }
 .segmented button { gap: var(--space-2); }
 .segmented button + button { margin-left: 0; }
 /* A menu without script (R13): its name opens a panel over what follows, the header of a table included, under
@@ -186,6 +188,12 @@ td .menu-end > div { max-width: min(var(--card-min), calc(100vw - 3 * var(--spac
   background: var(--card); border: var(--line-width) solid var(--outline); border-radius: var(--radius-field);
 }
 .filters .menu > summary::after { content: "▾"; color: var(--text-2); }
+/* On a phone a menu has a line of its own: under a name that ends a line, its panel would widen the page (R17). */
+@media (max-width: 40rem) {
+  .filters .menu { flex: 1 0 100%; }
+  .filters .menu > summary { justify-content: space-between; }
+  .filters .menu > div { max-width: 100%; }
+}
 /* The words that name a row of segments stay with it when the line of the filters wraps. */
 .grouped { display: inline-flex; align-items: center; gap: var(--space-2); }
 /* A number, a version or a day of a table stays on one line, and so does a bar with its percentage in a table

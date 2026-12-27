@@ -27,7 +27,6 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
-import io.ktor.http.Url
 import io.ktor.http.formUrlEncode
 import io.ktor.http.withCharset
 import io.ktor.server.application.Application
@@ -52,7 +51,6 @@ import kotlinx.html.TH
 import kotlinx.html.ThScope
 import kotlinx.html.a
 import kotlinx.html.body
-import kotlinx.html.br
 import kotlinx.html.button
 import kotlinx.html.caption
 import kotlinx.html.classes
@@ -170,8 +168,8 @@ internal fun Parameters.backlogFilter() = BacklogFilter(
     trackers = getAll("tracker").orEmpty().filter { it.isNotEmpty() },
 )
 
-/** This filter over the trackers of those [names] (product R43): all of them, none, or a name that is not one filter nothing. */
-private fun BacklogFilter.over(names: List<String>) = copy(trackers = names.filter { it in trackers }.takeIf { it.size < names.size }.orEmpty())
+/** This filter over the trackers of those [names] (product R43). */
+private fun BacklogFilter.over(names: List<String>) = copy(trackers = keptTrackers(trackers, names))
 
 /** The value of `state` that lists every work item (backlog R2): without it a page lists the open ones. */
 private const val ALL_STATES = "all"
@@ -199,7 +197,8 @@ internal fun address(filter: BacklogFilter, path: String = "/work-items"): Strin
     return if (query.isEmpty()) path else "$path?$query"
 }
 
-private fun LocalStore.workItemsOf(one: Reached): List<WorkItem> = one.profile.deliveryTracker.let { workItems(it.apiUrl, it.project) }
+/** The cached work items of the tracker [one]. */
+internal fun LocalStore.workItemsOf(one: Reached): List<WorkItem> = one.profile.deliveryTracker.let { workItems(it.apiUrl, it.project) }
 
 /** What the page shows of the tracker [of], whose [cached] work items pass or not the [filter], on [today]. */
 private suspend fun modelOf(of: Reached, cached: List<WorkItem>, filter: BacklogFilter, store: LocalStore, today: LocalDate): BacklogModel {
@@ -234,13 +233,12 @@ private suspend fun modelOf(of: Reached, cached: List<WorkItem>, filter: Backlog
 internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore, notice: Notice, notHere: List<String> = emptyList(), today: () -> LocalDate = LocalDate::now) {
     val covered = trackers.filter { Part.BACKLOG in it.profile.deliveryTracker.parts }
     val names = covered.mapNotNull { it.name }
-    fun BacklogFilter.keeps(one: Reached) = this.trackers.isEmpty() || one.name in this.trackers
     routing {
         get("/work-items") {
             val filter = call.request.queryParameters.backlogFilter().over(names)
             val day = today()
             val cached = withContext(Dispatchers.IO) { covered.map { it to store.workItemsOf(it) } }
-            val shown = cached.filter { (one) -> filter.keeps(one) }.map { (one, items) -> modelOf(one, items, filter, store, day) }
+            val shown = cached.filter { (one) -> one.keptBy(filter.trackers) }.map { (one, items) -> modelOf(one, items, filter, store, day) }
             val model = Inventory(notice.take(), filter, names, notHere, cached.flatMap { it.second }, shown)
             call.respondHtml {
                 pageHead(message("backlog.title"))
@@ -250,7 +248,7 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
         get("/work-items.csv") {
             val filter = call.request.queryParameters.backlogFilter().over(names)
             val tables = withContext(Dispatchers.IO) {
-                covered.filter { filter.keeps(it) }.map { one ->
+                covered.filter { it.keptBy(filter.trackers) }.map { one ->
                     val delivery = one.profile.deliveryTracker
                     val tracked = trackedNumbers(store, delivery)
                     val format = one.profile.dependencies?.sectionFormat(delivery.workItemLink)
@@ -273,23 +271,12 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
 private fun MAIN.backlog(model: Inventory) {
     pageTitle(
         message("backlog.heading"),
-        line = {
-            for ((index, one) in model.shown.withIndex()) {
-                val delivery = one.of.profile.deliveryTracker
-                if (index > 0) br
-                one.of.name?.let {
-                    span(MONO) { +it }
-                    +" "
-                }
-                +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host)
-                refreshed(one.refreshedAt)
-            }
-        },
+        line = { projectLines(model.shown, { it.of }) { refreshed(it.refreshedAt) } },
     ) {
         refreshButton("/work-items")
         if (model.cached.isNotEmpty()) a(href = address(model.filter, "/work-items.csv"), classes = LINK_BUTTON) { +message("backlog.export") }
     }
-    if (model.notHere.isNotEmpty()) p(SECONDARY) { +message("product.notHere", model.notHere.joinToString(", ")) }
+    notInThisPage(model.notHere)
     lastNotice(model.notice)
     if (model.shown.isEmpty()) return
     if (model.cached.isEmpty()) {
@@ -536,7 +523,7 @@ private fun FlowContent.filterForm(model: Inventory) = form(action = "/work-item
         choice("milestone", model.filter.milestone, model.cached.mapNotNull { it.milestone?.takeIf(String::isNotEmpty) }.distinct().sorted().map { it to it })
         choice("label", model.filter.label, model.cached.flatMap { it.labels }.distinct().sorted().map { it to it })
         choice("type", model.filter.type?.word(), listOf("development", "tracked").map { it to message("type.$it") })
-        if (model.names.size > 1) trackerFilter(model)
+        trackerFilter(model.names, model.filter.trackers)
         // The search and the button that sends it wrap as one (application-theme R19).
         span("filters-send") {
             input(InputType.search, name = "search") {
@@ -549,21 +536,6 @@ private fun FlowContent.filterForm(model: Inventory) = form(action = "/work-item
                 value = stateWord(model.filter.state)
                 +message("filter.submit")
             }
-        }
-    }
-}
-
-/** The filter "Tracker" (product R43): a menu of boxes, those of the trackers shown being ticked. */
-private fun FlowContent.trackerFilter(model: Inventory) {
-    val kept = model.filter.trackers
-    menu({ +message("filter.active", message("filter.tracker"), if (kept.isEmpty()) message("filter.all") else kept.joinToString(", ")) }) {
-        for (name in model.names) label {
-            input(type = InputType.checkBox, name = "tracker") {
-                value = name
-                checked = kept.isEmpty() || name in kept
-            }
-            +" "
-            span(MONO) { +name }
         }
     }
 }

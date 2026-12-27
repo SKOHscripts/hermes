@@ -271,7 +271,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (`application-theme.md` R4); the heading with the project line and the last refresh and, beside them, "Refresh",
   which returns to this page, and "Read the history" when the tracker has one (`storage.md` R26); the notice; a
   card of figures (`application-theme.md` R11); the cached milestones in a table; then two folded panels, "Roadmap"
-  (`forecast.md` R28) and "New milestone". The figures are the team throughput (`forecast.md` R16); "units of
+  (`forecast.md` R28) and "New milestone". In a product of several trackers, it covers them, and its forms write to
+  them, as `product.md` R43 and R4 say. The figures are the team throughput (`forecast.md` R16); "units of
   remaining effort", the weighed work that remains in all the releases (`forecast.md` R32), written "≈ N" with one
   decimal; "open milestones" ("open milestone" for one); and, among them, those "with a due date". Under them,
   after a separator and in the secondary colour, the card says what was read of the history of the tracker
@@ -540,9 +541,9 @@ None: the page reads the cache of `storage.md` R13.
 | `GET /work-items.csv[?state=&milestone=&label=&type=]` | 200, the export (R7). |
 | `GET /work-items/<number>/edit[?…filters]` | 200, the edit form; 404 (R8). |
 | `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters; 404; 403 (R10). The blockers: `shownBlockers` (one per box shown), `blockedBy` (one per box ticked), `addBlockers` and `manageBlockers` (R13, R14). |
-| `GET /milestones` | 200, the page of the milestones (R15). |
-| `POST /milestones` | 303 to the page; 403 (R16). Fields: `title`, `startDate`, `dueDate`, `description`. |
-| `POST /milestones/<id>` | 303 to the page; 404; 403 (R17). Fields: those of the creation, and `state`, empty, "close" or "reopen". |
+| `GET /milestones[?tracker=]` | 200, the page of the milestones (R15). |
+| `POST /milestones`, or `/milestones/<name>` with several trackers | 303 to the page; 403 (R16). Fields: `title`, `startDate`, `dueDate`, `description`. |
+| `POST /milestones/<id>`, or `/milestones/<name>/<id>` with several trackers | 303 to the page; 404; 403 (R17). Fields: those of the creation, and `state`, empty, "close" or "reopen". |
 | `POST /work-items/bulk[?…filters]` | 303 to the inventory with the filters; 403 (R12). Fields: `item` (one per selected row), `milestone` (a title, or "-" to remove it), `addLabels`, `removeLabels`, `addTheme`, `removeTheme`. |
 
 ```kotlin

@@ -74,10 +74,11 @@ fixing a row each need their right (`roles-permissions.md` R10).
 
 - **R10.** When `GET /categorisation` is requested, HERMES answers the page "Categorise · HERMES": the navigation
   (`application-theme.md` R4), the title with the project line, the notice of the last change, shown once, then the view
-  of the cache (R4 to R7). A card of figures (`application-theme.md` R11) counts the window, before the filters: "open
-  work items complete", the percentage of R5, with "<c> of <t>"; "to complete", the work items that are not; and one
-  figure per criterion, "<name> to complete", those that lack it (TRI-04). The choices stand on one line
-  (`application-theme.md` R12), a form that asks the page again: a segmented row "Missing", "All" then one segment per
+  of the cache (R4 to R7). In a product of several trackers, it covers them as `product.md` R43 says. A card of figures
+  (`application-theme.md` R11) counts the window, before the filters: "open work items complete", the percentage of R5,
+  with "<c> of <t>"; "to complete", the work items that are not; and one figure per criterion, "<name> to complete",
+  those that lack it (TRI-04). The choices stand on one line (`application-theme.md` R12), a form that asks the page
+  again: a segmented row "Missing", "All" then one segment per
   criterion, each with the count of its figure, a segment sending its criterion with the rest of the form; "Created in
   the last", a list of "all", "7 days", "14 days" and "30 days", and of the window of the address when it is another
   one; "Order", a list of "most recent first" and "least filled first"; the box "Show the complete ones"; and "Filter",
@@ -104,7 +105,7 @@ fixing a row each need their right (`roles-permissions.md` R10).
   nothing is sent and the sentence says what would change (`dry-run.md` R11). HERMES then redirects
   (303) to the page with the choices it was sent from, read as the parameters of R10 and written again. A work
   item that is closed or unknown gets 404, a form sent from another origin 403 (`work-queues.md` R34), and without
-  criteria the route gets 404.
+  criteria the route gets 404. With several trackers, the address names the tracker of the work item (`product.md` R4).
 
 ### Business rules and data
 
@@ -173,12 +174,13 @@ fixing a row each need their right (`roles-permissions.md` R10).
 
 - **`core`** (commonMain, `categorisation/Categorisation.kt`), pure: `Criterion` and `criteria`, which reads the
   profile's texts (R1); `labelFills` (R2); `impreciseThemes` (R3); `categorise`, one row, and `triageView`, the
-  window, the counts, the filters, the order and the values offered (R4 to R7); `labelScope` and
+  window, the counts, the filters, the order (`triageOrder`) and the values offered (R4 to R7); `labelScope` and
   `scopedLabelChange` (R8); `unknownStateLabels` and `statePrefix` (R9).
 - **`core`** (`profile/Profile.kt`): `CategorisationSettings`, its two rules, and the refusal of a shared prefix
   when the profile is parsed (R1).
 - **`app`** (jvmMain, `CategorisationPage.kt`): `categorisationPage` adds `GET /categorisation` and
-  `POST /categorisation/<number>` (R10, R11); `ToDoView.kt`: `pagesNav` gains "Categorise".
+  `POST /categorisation/<number>` (R10, R11), one for each tracker of the product; `ToDoView.kt`: `pagesNav` gains
+  "Categorise".
 
 ### Data model and migrations
 
@@ -195,8 +197,8 @@ No table. The profile gains:
 
 | Request | Answer |
 |---|---|
-| `GET /categorisation[?days=&missing=&complete=&sort=]` | 200, the page (R10). |
-| `POST /categorisation/<number>` | 303 to the page; 404; 403 (R11). Fields: `label` (one per list, empty for none), `back`. |
+| `GET /categorisation[?days=&missing=&complete=&sort=&tracker=]` | 200, the page (R10). |
+| `POST /categorisation/<number>`, or `/categorisation/<name>/<number>` with several trackers | 303 to the page; 404; 403 (R11). Fields: `label` (one per list, empty for none), `back`. |
 
 ```kotlin
 data class Criterion(val name: String, val prefix: String) { val exclusive: Boolean }
@@ -205,6 +207,7 @@ fun labelFills(label: String, prefix: String): Boolean
 fun impreciseThemes(labels: List<String>, known: Set<String>, themes: ThemeSettings): List<String>
 fun categorise(item: WorkItem, criteria: List<Criterion>, known: Set<String>, themes: ThemeSettings?): Categorised
 fun triageView(items: List<WorkItem>, criteria: List<Criterion>, themes: ThemeSettings?, query: TriageQuery, today: String): TriageView
+fun triageOrder(leastFilled: Boolean): Comparator<Categorised>
 fun labelScope(label: String, prefixes: List<String>): String
 fun scopedLabelChange(current: List<String>, wanted: List<String>, prefixes: List<String>, themes: ThemeSettings? = null): LabelChanges
 fun statePrefix(workflowStates: List<String>): String?
@@ -244,8 +247,8 @@ fun unknownStateLabels(items: List<WorkItem>, prefix: String?, workflowStates: L
   the reference has a setting for it, which a profile would repeat.
 - **A theme comes with its parents** (2026-12-26, #311): the page added the label alone, and the next dependency run added
   the parents (`dependencies.md` R16), a second write and a second notification. The reference adds them at once.
-- **Pitfall: the rank of `missing` is the rank in the profile.** Reordering the criteria changes what a kept
-  address filters.
+- **Pitfall: the rank of `missing` is the rank in the profile**, or in the joined list of `product.md` R43 with several
+  trackers. Reordering the criteria changes what a kept address filters.
 
 ### Open questions
 

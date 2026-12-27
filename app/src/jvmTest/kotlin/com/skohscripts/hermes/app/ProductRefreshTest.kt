@@ -2,7 +2,9 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
@@ -11,6 +13,7 @@ import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.request.post
+import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +77,7 @@ class ProductRefreshTest {
         val day = store.refreshTime(again[1].profile.deliveryTracker)
         val notice = Notice()
         testApplication {
-            application { refreshRoute(again[0].profile, again[0].tracker, store, notice, err::add, trackers = again) }
+            application { refreshRoute(again, store, notice, err::add) }
             client.post("/refresh")
         }
         val unread = listOf("lib could not be read: the tracker answered HTTP 500. Its data is from $day.", "new could not be read: the token was refused (HTTP 401). It was never read.")
@@ -82,6 +85,44 @@ class ProductRefreshTest {
         assertEquals("Refreshed: 5 work items read, 3 open, 2 closed, 0 no longer listed. ${unread.joinToString(" ")}" to true, said.text to said.failed)
         assertEquals(unread.map { "refresh: $it" }, err)
         assertEquals(listOf(4, 2, 0, 1), listOf("app", "lib", "new", "site").map(::cached))
+    }
+
+    /** product R8: the history of every tracker that has one, each for its own work items; one that fails keeps the days it had and stops no other, and the page says it once. */
+    @Test
+    fun readsTheHistoryOfEveryTracker() = runTest {
+        /** The tracker [name], whose work item 1 is in the release 1.0 [since] a day, or which answers [error] when asked for its history. */
+        fun recording(name: String, since: String, error: TrackerError? = null) = reached(name, object : DeliveryTracker by InMemoryTracker(emptyList()) {
+            override val capabilities = setOf(Capability.HISTORY)
+            override suspend fun milestoneEvents(number: Long) = if (error != null) throw TrackerException(error) else listOf(HistoryEvent(1, true, "${since}T08:00:00Z", "1.0"))
+            override suspend fun labelEvents(number: Long) = emptyList<HistoryEvent>()
+        })
+        /** What the reading of the histories of [trackers] leaves for the next page. */
+        suspend fun said(trackers: List<Reached>): Pair<String, Boolean> {
+            val notice = Notice()
+            testApplication {
+                application { refreshRoute(trackers, store, notice, err::add) }
+                assertEquals("/milestones", client.post("/refresh/history").headers[HttpHeaders.Location])
+            }
+            return notice.take()!!.let { it.text to it.failed }
+        }
+        val app = recording("app", "2026-02-01")
+        val failed = listOf(recording("lib", "2026-02-02", TrackerError.TokenRefused()), recording("new", "2026-02-03", TrackerError.NoToken()))
+        // A tracker in memory has no history: it is not asked for one, and none of its work items counts as skipped.
+        val site = recording("site", "2026-02-10")
+        val names = listOf("app", "lib", "new", "notes", "site")
+        for (name in names) store.replaceProjectCache(address, "group/$name", listOf(WorkItem(1, "One of $name", WorkItemState.OPEN, "", milestone = "1.0")), emptyList())
+        val unread = listOf("lib could not be read: the token was refused (HTTP 401).", "new: no token, not read.")
+        assertEquals(
+            "History read for 2 work items: 2 release entry days settled, no stay in a state found, 0 skipped. ${unread.joinToString(" ")}" to true,
+            said(listOf(app) + failed + reached("notes", tracker(1)) + site),
+        )
+        assertEquals(unread.map { "history: $it" }, err)
+        assertEquals(listOf("2026-02-01", null, null, null, "2026-02-10"), names.map { store.workItems(address, "group/$it").single().releaseSince })
+
+        // Nothing was read: the page says why, and no count.
+        assertEquals(unread.joinToString(" ") to true, said(failed))
+        for (name in names) store.replaceProjectCache(address, "group/$name", emptyList(), emptyList())
+        assertEquals("No work item is cached: refresh first." to false, said(listOf(app, site)))
     }
 
     /** product R8: four trackers at once at most, each kept as soon as it is read, whatever the others still read. */

@@ -3,6 +3,7 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.conformance.FakeGitHub
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
@@ -90,6 +91,20 @@ internal fun writing(profile: Profile, store: LocalStore) = DryRun(store, profil
 /** The page of the work items of a [profile] alone, whose tracker HERMES may write to: it reads the cache of [store] only. */
 internal fun Application.backlogPage(profile: Profile, store: LocalStore, notice: Notice, today: () -> LocalDate = LocalDate::now) =
     backlogPage(listOf(Reached(profile, InMemoryTracker(emptyList()), writing(profile, store))), store, notice, today = today)
+
+/** The page "Categorise" of a [profile] alone, which writes to [tracker]. */
+internal fun Application.categorisationPage(
+    profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, dryRun: DryRun, today: () -> String = { LocalDate.now().toString() },
+) = categorisationPage(listOf(Reached(profile, tracker, dryRun)), store, notice, err, today = today)
+
+/** The page "Milestones" of a [profile] alone, which writes to [tracker]. */
+internal fun Application.milestonesPage(
+    profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, dryRun: DryRun, today: () -> String = { LocalDate.now().toString() },
+) = milestonesPage(listOf(Reached(profile, tracker, dryRun)), store, notice, err, today = today)
+
+/** The refresh of a [profile] alone, read from [tracker]. */
+internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit) =
+    refreshRoute(listOf(Reached(profile, tracker, DryRun(store, profile.deliveryTracker))), store, notice, err)
 
 private fun String.unescaped() = replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
 
