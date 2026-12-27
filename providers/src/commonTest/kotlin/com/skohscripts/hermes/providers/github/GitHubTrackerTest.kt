@@ -15,9 +15,11 @@ import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.LinkedItem
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
+import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
@@ -282,6 +284,37 @@ class GitHubTrackerTest {
             "100 children of work item #1" to { tracker().family(1) },
         )
         for ((bound, read) in bounds) assertEquals("more than $bound: not supported by this version", failure(read).message)
+    }
+
+    /**
+     * providers R50: the parent of each issue, its blockers and what it blocks, in the repository or in another, and the empty place of one
+     * that the token may not see; an issue without any is left out, and more than 100 on a side are refused.
+     */
+    @Test
+    fun readsTheNativeLinks() = runTest {
+        fake.addRepository(PROJECT, 7, (1L..4L).map { item(it) })
+        fake.addRepository("example/lib", 8, listOf(WorkItem(5, "Library", WorkItemState.CLOSED, "https://github.com/example/lib/issues/5")))
+        fake.setParent(GitHubIssue(PROJECT, 2), GitHubIssue("example/lib", 5))
+        fake.addLink(GitHubIssue(PROJECT, 1), LinkType.IS_BLOCKED_BY, GitHubIssue("example/lib", 5))
+        fake.addLink(GitHubIssue(PROJECT, 1), LinkType.IS_BLOCKED_BY, GitHubIssue("example/private", 4))
+        fake.addLink(GitHubIssue(PROJECT, 2), LinkType.BLOCKS, GitHubIssue(PROJECT, 3))
+        fake.addLink(GitHubIssue(PROJECT, 4), LinkType.RELATES_TO, GitHubIssue(PROJECT, 1))
+        val library = LinkedItem("https://github.com/example/lib/issues/5", "Library", WorkItemState.CLOSED)
+        fun own(number: Int) = LinkedItem("https://github.com/example/app/issues/$number", "Item $number", WorkItemState.OPEN)
+        assertEquals(
+            listOf(
+                NativeLinks(1, blockedBy = listOf(library, LinkedItem())),
+                NativeLinks(2, library, blocks = listOf(own(3))),
+                NativeLinks(3, blockedBy = listOf(own(2))),
+            ),
+            tracker().nativeLinks(),
+        )
+        assertEquals("NativeLinks", fake.queries.single())
+        for (side in listOf("blockedBy", "blocking")) {
+            val sides = listOf("blockedBy", "blocking").joinToString(",") { """"$it":{"pageInfo":{"hasNextPage":${it == side}},"nodes":[]}""" }
+            val answer = """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false},"nodes":[{"number":3,"parent":null,$sides}]}}}}"""
+            assertEquals("more than 100 links of work item #3: not supported by this version", failure { answering(answer).nativeLinks() }.message)
+        }
     }
 
     /** providers R37: the parents inside the repository, the last 20 comments of each issue without those of the bots, every comment of one, and a family. */

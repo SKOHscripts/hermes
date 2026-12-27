@@ -267,7 +267,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   else their numbers; the open items are all in a near-final state, else the number upstream; the release has a
   due date; the projected end does not slip (R11), else the days of the slip. A list of numbers holds the first
   six. A must-have item bears the label `workQueues.importance.mustHave` of the profile, without case; without
-  that key no item is one.
+  that key no item is one. A work item of another project blocks until it is closed, and one that nobody knows does
+  (`product.md` R18).
 
 #### The team flow
 

@@ -2,13 +2,16 @@ package com.skohscripts.hermes.core.dependencies
 
 import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.guards.blockedBySection
+import com.skohscripts.hermes.core.product.FarItem
+import com.skohscripts.hermes.core.product.FarReader
 
 /**
  * How the blocked-by section reads and is written (dependencies § Business rules): the texts of the profile and the
  * link syntax of the trackers. [headings] and [liftedWords] are accepted spellings, the first one written; [columns]
  * are the five column titles; [syncMarker] holds `{ids}` and [contextMarkers]' start `{id}`; [workItemLink] and
  * [requestLink] capture the number in their first group; [workItemUrl] and [requestUrl] hold `{id}`, `null` writing a
- * short reference; [contextTable] gives the texts of a request's context table, `null` writing none.
+ * short reference; [contextTable] gives the texts of a request's context table, `null` writing none; [elsewhere] reads
+ * the work items of other projects, in a product of several trackers (product R18).
  */
 data class SectionFormat(
     val headings: List<String>,
@@ -29,6 +32,7 @@ data class SectionFormat(
     val workItemUrl: String?,
     val requestUrl: String?,
     val contextTable: ContextTable? = null,
+    val elsewhere: FarReader? = null,
 ) {
     // A placeholder is split out before escaping: an escaped text may be quoted whole, placeholder included.
     internal val sync = Regex(placeholder(syncMarker, "{ids}", "([\\d,]*)"))
@@ -38,6 +42,12 @@ data class SectionFormat(
     internal val olderRow = Regex("^\\|\\s*$sources\\s*\\|(.*)\\|\\s*$")
 
     internal fun source(name: String) = if (name == workItemSource) BlockerSource.WORK_ITEM else BlockerSource.REQUEST
+
+    /** [text] without its references to the work items of other projects, and these. */
+    internal fun apart(text: String): Pair<String, List<FarItem>> {
+        val found = elsewhere?.invoke(text).orEmpty()
+        return found.foldRight(text) { (range, _), left -> left.replaceRange(range, " ") } to found.map { it.second }
+    }
 
     internal fun isLifted(cell: String) = cell.trim(' ', '*', '_').let { word -> liftedWords.any { it.equals(word, ignoreCase = true) } }
 }
@@ -57,8 +67,11 @@ data class ContextTable(val title: String, val columns: List<String>, val fields
  */
 class SectionRequests(val known: Map<Long, RequestInfo> = emptyMap(), val added: List<Long> = emptyList(), val linked: Collection<Long> = emptyList())
 
-/** What a section declares (dependencies R2): numbers in order, without duplicates; the lifted requests among them. */
-data class DeclaredBlockers(val workItems: List<Long>, val requests: List<Long>, val liftedRequests: List<Long>)
+/**
+ * What a section declares (dependencies R2): numbers in order, without duplicates; the lifted requests among them; the
+ * work items of other projects, [elsewhere] (product R18, R19).
+ */
+data class DeclaredBlockers(val workItems: List<Long>, val requests: List<Long>, val liftedRequests: List<Long>, val elsewhere: List<FarItem> = emptyList())
 
 enum class BlockerSource { WORK_ITEM, REQUEST }
 
@@ -69,7 +82,8 @@ data class BlockerRow(val source: BlockerSource, val id: Long, val version: Stri
 fun declaredBlockers(description: String?, format: SectionFormat): DeclaredBlockers {
     val text = description.orEmpty()
     val bounds = blockedBySection(text, format.headings) ?: return DeclaredBlockers(emptyList(), emptyList(), emptyList())
-    val (rows, rest) = scan(text.substring(bounds), format)
+    val (rows, free) = scan(text.substring(bounds), format)
+    val (rest, far) = format.apart(free)
     val workItems = rows.filter { it.source == BlockerSource.WORK_ITEM }.flatMap { it.ids }.toMutableList()
     val requests = rows.filter { it.source == BlockerSource.REQUEST }.flatMap { it.ids }.toMutableList()
     val lifted = rows.filter { it.source == BlockerSource.REQUEST && !it.older && format.isLifted(it.cells.last()) }.flatMap { it.ids }
@@ -77,7 +91,8 @@ fun declaredBlockers(description: String?, format: SectionFormat): DeclaredBlock
     requests += numbers(format.requestLink, format.workItemLink.replace(rest, " "))
     workItems += numbers(SHORT_REFERENCE, format.workItemLink.replace(MARKDOWN_LINK.replace(rest, " "), " "))
     val declaredRequests = distinctPositive(requests)
-    return DeclaredBlockers(distinctPositive(workItems), declaredRequests, distinctPositive(lifted).filter { it in declaredRequests })
+    val elsewhere = (rows.flatMap { it.elsewhere } + far).distinctBy { it.key }
+    return DeclaredBlockers(distinctPositive(workItems), declaredRequests, distinctPositive(lifted).filter { it in declaredRequests }, elsewhere)
 }
 
 /** The rows already written in the table of [description], one per blocker, the first one kept (dependencies R3). */
@@ -123,9 +138,10 @@ fun mergeBlockers(section: List<Long>, native: List<Long>, synced: List<Long>?):
 /**
  * [description] with its blocked-by section written from the profile's texts (dependencies R13) and placed above the
  * steering block, in place, or at the end (R14): the requests it declares, then the work-item blockers [workItems]
- * with their [statuses]; the native links [synced] recorded, `null` keeping the marker in place. A description without
- * a section, given no blocker, no native link and no request to add, is returned unchanged. [requests] refreshes the
- * rows and the context tables of the requests that are known, and adds requests (R26 to R28).
+ * with their [statuses], then those of other projects that it declares (product R18); the native links [synced]
+ * recorded, `null` keeping the marker in place. A description without a section, given no blocker, no native link and no
+ * request to add, is returned unchanged. [requests] refreshes the rows and the context tables of the requests that are
+ * known, and adds requests (R26 to R28).
  */
 fun withBlockedBySection(
     description: String?,
@@ -138,7 +154,8 @@ fun withBlockedBySection(
 ): String {
     val text = description.orEmpty()
     val blockers = distinctPositive(workItems)
-    if (blockedBySection(text, format.headings) == null && blockers.isEmpty() && synced.isNullOrEmpty() && requests.added.isEmpty()) return text
+    val section = blockedBySection(text, format.headings)
+    if (section == null && blockers.isEmpty() && synced.isNullOrEmpty() && requests.added.isEmpty()) return text
     val rows = blockerRows(text, format).associateBy { it.source to it.id }
     val contexts = format.table.region.find(text)?.value
         ?.let { table -> format.context.findAll(table).associate { it.groupValues[1].toLongOrNull() to it.groupValues[2].trim() } }.orEmpty()
@@ -146,7 +163,8 @@ fun withBlockedBySection(
     (synced?.distinct()?.sorted() ?: syncedBlockers(text, format))?.let { lines += format.syncMarker.replace("{ids}", it.joinToString(",")) }
     lines += "| " + format.columns.joinToString(" | ") + " |"
     lines += "| " + format.columns.joinToString(" | ") { "---" } + " |"
-    val declared = distinctPositive(declaredBlockers(text, format).requests + requests.added)
+    val read = declaredBlockers(text, format)
+    val declared = distinctPositive(read.requests + requests.added)
     for (id in declared) {
         // A request that is not known keeps what its row says (R13).
         val row = rows[BlockerSource.REQUEST to id]
@@ -156,10 +174,14 @@ fun withBlockedBySection(
     for (id in blockers) {
         // An unread blocker keeps the status its row says (R13).
         val status = statuses[id]?.let { format.word(it) } ?: rows[BlockerSource.WORK_ITEM to id]?.status.orEmpty()
-        val lifted = status == format.developmentFinishedWord || status == format.closedWord
-        lines += row(link(format.workItemUrl, id), format.workItemSource, null, status, lifted, format)
+        lines += row(link(format.workItemUrl, id), format.workItemSource, null, status, format.lifts(status), format)
     }
-    if (declared.isEmpty() && blockers.isEmpty()) lines += "| " + format.columns.joinToString(" | ") { "-" } + " |"
+    val far = section?.let { scan(text.substring(it), format).first }.orEmpty().flatMap { row -> row.elsewhere.map { it.key to row.cells.getOrNull(1) } }.toMap()
+    for (item in read.elsewhere) {
+        val status = format.word(item.status) ?: far[item.key].orEmpty()
+        lines += row("[${item.path}](${item.address})", format.workItemSource, null, status, format.lifts(status), format)
+    }
+    if (declared.isEmpty() && blockers.isEmpty() && read.elsewhere.isEmpty()) lines += "| " + format.columns.joinToString(" | ") { "-" } + " |"
     for (id in declared) {
         val known = requests.known[id]
         val table = format.contextTable
@@ -186,6 +208,9 @@ private fun SectionFormat.word(status: BlockerStatus): String? = when (status) {
     BlockerStatus.DEVELOPMENT_FINISHED -> developmentFinishedWord
     BlockerStatus.CLOSED -> closedWord
 }
+
+/** Whether a row whose status is that word says its blocker lifted (R6). */
+private fun SectionFormat.lifts(status: String) = status == developmentFinishedWord || status == closedWord
 
 private fun row(reference: String, source: String, version: String?, status: String?, lifted: Boolean, format: SectionFormat) =
     "| $reference | $source | ${cell(version)} | ${cell(status)} | ${if (lifted) format.liftedWords.first() else format.blockingWord} |"
@@ -216,7 +241,7 @@ private fun place(text: String, block: String, headings: List<String>, steering:
     return if (text.isNotBlank()) text.trimEnd() + "\n\n" + block + "\n" else block + "\n"
 }
 
-private class ScannedRow(val source: BlockerSource, val ids: List<Long>, val cells: List<String>, val older: Boolean)
+private class ScannedRow(val source: BlockerSource, val ids: List<Long>, val cells: List<String>, val older: Boolean, val elsewhere: List<FarItem> = emptyList())
 
 // Not after a word character, `#` or `!` (headings, anchors), and a whole number.
 private val SHORT_REFERENCE = Regex("(?<![\\w#!])[#!](\\d+)\\b")
@@ -234,7 +259,8 @@ private fun scan(section: String, format: SectionFormat): Pair<List<ScannedRow>,
         when {
             row != null -> {
                 val source = format.source(row.groupValues[2])
-                rows += ScannedRow(source, references(row.groupValues[1], source, format), cells(row.groupValues[3]), older = false)
+                val (own, far) = if (source == BlockerSource.WORK_ITEM) format.apart(row.groupValues[1]) else row.groupValues[1] to emptyList()
+                rows += ScannedRow(source, references(own, source, format), cells(row.groupValues[3]), older = false, far)
             }
             older != null -> {
                 val source = format.source(older.groupValues[1])

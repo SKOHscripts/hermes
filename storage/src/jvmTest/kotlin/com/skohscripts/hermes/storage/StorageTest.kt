@@ -13,6 +13,8 @@ import com.skohscripts.hermes.core.releasenotes.NoteSection
 import com.skohscripts.hermes.core.forecast.BurnPoint
 import com.skohscripts.hermes.core.history.HistoryEntry
 import com.skohscripts.hermes.core.history.Outcome
+import com.skohscripts.hermes.core.product.ItemLink
+import com.skohscripts.hermes.core.product.LinkKind
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.storage.db.HermesDatabase
 import java.nio.file.Files
@@ -57,7 +59,7 @@ class StorageTest {
             store.saveDescriptionBackup(tracker, "group/app", "12", "Before")
             assertEquals(0, store.replaceProjectCache(tracker, "group/app", listOf(item(1)), listOf(Milestone(7, "Q1", true))))
         }
-        assertEquals(9, userVersion(missing))
+        assertEquals(10, userVersion(missing))
         LocalStore.open(missing).use { store ->
             assertEquals(listOf("Before"), store.descriptionBackups(tracker, "group/app", "12").map { it.text })
             assertEquals(listOf(item(1)), store.workItems(tracker, "group/app"))
@@ -65,7 +67,7 @@ class StorageTest {
         }
         val empty = Files.createFile(file("empty.db"))
         LocalStore.open(empty).use { store -> assertEquals(emptyList(), store.workItems(tracker, "group/app")) }
-        assertEquals(9, userVersion(empty))
+        assertEquals(10, userVersion(empty))
     }
 
     /** storage R2: a file at version 1 with backups is upgraded to the current version, its backups kept. */
@@ -88,7 +90,7 @@ class StorageTest {
             store.replaceProjectCache(tracker, "group/app", listOf(item(1)), emptyList())
             assertEquals(listOf(item(1)), store.workItems(tracker, "group/app"))
         }
-        assertEquals(9, userVersion(old))
+        assertEquals(10, userVersion(old))
     }
 
     /** storage R2, R13: a file at version 2 keeps its cached rows, which read with their other fields empty and their milestones open. */
@@ -107,18 +109,18 @@ class StorageTest {
             assertEquals(listOf(Milestone(7, "Q1", open = true, dueDate = "2027-03-31")), store.milestones(tracker, "group/app"))
             assertEquals(null, store.refreshedAt(tracker, "group/app"))
         }
-        assertEquals(9, userVersion(old))
+        assertEquals(10, userVersion(old))
     }
 
     /** storage R3: a file written by a newer HERMES is refused, untouched. */
     @Test
     fun refusesAFileOfANewerHermes() {
         val newer = file()
-        sql(newer, "CREATE TABLE future (x INTEGER)", "PRAGMA user_version = 10")
+        sql(newer, "CREATE TABLE future (x INTEGER)", "PRAGMA user_version = 11")
         val before = newer.readBytes()
         val error = assertFailsWith<StoreOpenException> { LocalStore.open(newer) }
         assertEquals(
-            "The local database $newer has schema version 10, newer than version 9 that this HERMES knows: " +
+            "The local database $newer has schema version 11, newer than version 10 that this HERMES knows: " +
                 "open it with a newer HERMES.",
             error.message,
         )
@@ -317,7 +319,7 @@ class StorageTest {
             assertEquals(listOf(WorkItem(4, "Kept", WorkItemState.OPEN, "", milestone = "1.0")), store.workItems(tracker, "group/app"))
             assertEquals(emptyList(), store.stateDurations(tracker, "group/app"))
         }
-        assertEquals(9, userVersion(old))
+        assertEquals(10, userVersion(old))
     }
 
     /** storage R2, R21: a file at version 5 keeps its cache and opens without draft. */
@@ -330,7 +332,7 @@ class StorageTest {
             assertEquals(listOf(4L), store.workItems(tracker, "group/app").map { it.number })
             assertEquals(emptyList(), store.releaseNotes(tracker, "group/app"))
         }
-        assertEquals(9, userVersion(old))
+        assertEquals(10, userVersion(old))
     }
 
     /** storage R22: the entries of a run are stored in their order and read newest first, up to a limit, by project; a file at version 6 keeps its settings and opens without entry. */
@@ -356,7 +358,7 @@ class StorageTest {
             assertEquals(second + first.takeLast(1), store.history(tracker, "group/app", 2))
             assertEquals(listOf(3L, 1L, 0L), listOf("group/app", "group/other", "group/none").map { store.historySize(tracker, it) })
         }
-        assertEquals(9, userVersion(old))
+        assertEquals(10, userVersion(old))
     }
 
     /** storage R23: each refresh records what the releases hold on the day, the last of a day replacing the others, by project; a file at version 7 keeps its settings and opens without snapshot. */
@@ -390,7 +392,38 @@ class StorageTest {
             store.replaceProjectCache(tracker, "group/app", listOf(of(1, "1.0", WorkItemState.CLOSED), of(2, "1.0", WorkItemState.CLOSED)), emptyList())
             assertEquals(listOf(BurnPoint(day("2026-03-18"), 2, 1), BurnPoint(day("2026-03-19"), 0, 2)), store.releaseSnapshots(tracker, "group/app", "1.0"))
         }
-        assertEquals(9, userVersion(old))
+        assertEquals(10, userVersion(old))
+    }
+
+    /**
+     * storage R34: the links of a project are replaced whole, one hidden by its tracker and one of an unknown state included, and stay apart
+     * from those of another project; a file of version 9 keeps its work items and has no link.
+     */
+    @Test
+    fun keepsTheLinksOfAProject() {
+        val old = file()
+        JdbcSqliteDriver("jdbc:sqlite:$old").use { driver -> HermesDatabase.Schema.migrate(driver, 0, 9) }
+        sql(old, "INSERT INTO work_item (tracker, project, number, title, state, web_url) VALUES ('$tracker', 'group/app', 4, 'Kept', 'OPEN', '')", "PRAGMA user_version = 9")
+        LocalStore.open(old).use { store ->
+            assertEquals("Kept", store.workItems(tracker, "group/app").single().title)
+            assertEquals(emptyList(), store.itemLinks(tracker, "group/app"))
+            assertEquals(null, store.workItemAddress(tracker, "group/app"))
+            store.saveWorkItem(tracker, "group/app", item(5).copy(webUrl = "https://tracker.example.org/group/app/-/issues/5"))
+            assertEquals("https://tracker.example.org/group/app/-/issues/5", store.workItemAddress(tracker, "group/app"))
+
+            val lib = "https://tracker.example.org/group/lib/-/issues"
+            val links = listOf(
+                ItemLink(4, LinkKind.BLOCKED_BY, ""), ItemLink(4, LinkKind.BLOCKED_BY, "$lib/7", "Seven", WorkItemState.CLOSED),
+                ItemLink(4, LinkKind.MENTION, "$lib/7"), ItemLink(4, LinkKind.PARENT, "$lib/8", "Eight", WorkItemState.OPEN), ItemLink(5, LinkKind.BLOCKS, "$lib/7", "Seven"),
+            )
+            store.replaceItemLinks(tracker, "group/app", links.reversed())
+            store.replaceItemLinks(tracker, "group/other", links.take(1))
+            assertEquals(links, store.itemLinks(tracker, "group/app"))
+            store.replaceItemLinks(tracker, "group/app", links.drop(4))
+            assertEquals(links.drop(4), store.itemLinks(tracker, "group/app"))
+            assertEquals(links.take(1), store.itemLinks(tracker, "group/other"))
+        }
+        assertEquals(10, userVersion(old))
     }
 
     /**

@@ -2,8 +2,10 @@ package com.skohscripts.hermes.core.forecast
 
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.dependencies.BlockerStatus
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
+import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.queues.workflowState
 import kotlinx.datetime.DateTimeUnit
@@ -121,6 +123,8 @@ data class GateItem(
     val mustHave: Boolean = false,
     val blockedBy: List<Long> = emptyList(),
     val requestBlockers: List<Long> = emptyList(),
+    /** Whether a work item of another project, which is not closed, blocks it (product R18, R19). */
+    val blockedElsewhere: Boolean = false,
 )
 
 /** The six checks of the go/no-go, in order (forecast R20). */
@@ -137,14 +141,15 @@ class GoNoGo(val checks: List<GateResult>) {
     val go: Boolean get() = checks.all { it.ok }
 }
 
-/** The cached [items] as the go/no-go reads them (forecast R20), [mustHaveLabel] being the label of a must-have item. */
-fun gateItems(items: List<WorkItem>, dependencies: DependencySettings, mustHaveLabel: String?, workItemLink: Regex, requestLink: Regex): List<GateItem> {
+/** The cached [items] as the go/no-go reads them (forecast R20), [mustHaveLabel] being the label of a must-have item, with their [links] in a product of several trackers. */
+fun gateItems(items: List<WorkItem>, dependencies: DependencySettings, mustHaveLabel: String?, workItemLink: Regex, requestLink: Regex, links: TrackerLinks? = null): List<GateItem> {
     val format = dependencies.sectionFormat(workItemLink, requestLink)
     return items.map { item ->
-        val declared = declaredBlockers(item.description, format)
+        val declared = links?.blockers?.get(item.number) ?: declaredBlockers(item.description, format)
         GateItem(
             item.number, item.state == WorkItemState.OPEN, workflowState(item.labels, dependencies.workflowStates),
             mustHaveLabel != null && item.labels.any { it.equals(mustHaveLabel, ignoreCase = true) }, declared.workItems, declared.requests,
+            declared.elsewhere.any { it.status != BlockerStatus.CLOSED },
         )
     }
 }
@@ -163,8 +168,8 @@ fun goNoGo(release: List<GateItem>, all: List<GateItem>, nearFinalStates: List<S
         listOf(
             counted(GateCheck.ALL_CLOSED, open.size),
             listed(GateCheck.MUST_HAVE_CLOSED, open.filter { it.mustHave }),
-            // A blocker that is closed, or that the project does not hold, blocks nothing; a listed request always does.
-            listed(GateCheck.NO_BLOCKED_ITEM, open.filter { item -> item.blockedBy.any { it in stillOpen } || item.requestBlockers.isNotEmpty() }),
+            // A blocker that is closed, or a number that the project does not hold, blocks nothing; a listed request always does.
+            listed(GateCheck.NO_BLOCKED_ITEM, open.filter { item -> item.blockedBy.any { it in stillOpen } || item.requestBlockers.isNotEmpty() || item.blockedElsewhere }),
             counted(GateCheck.REMAINING_NEAR_FINAL, upstream),
             GateResult(GateCheck.DUE_DATE_SET, dueDate != null),
             counted(GateCheck.NO_PROJECTED_SLIP, maxOf(slipDays ?: 0, 0)),

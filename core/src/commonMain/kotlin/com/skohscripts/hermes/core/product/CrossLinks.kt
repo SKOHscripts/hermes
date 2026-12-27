@@ -1,0 +1,248 @@
+package com.skohscripts.hermes.core.product
+
+import com.skohscripts.hermes.core.NativeLinks
+import com.skohscripts.hermes.core.RecentComments
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.dependencies.BlockerStatus
+import com.skohscripts.hermes.core.dependencies.DeclaredBlockers
+import com.skohscripts.hermes.core.dependencies.DependencyItem
+import com.skohscripts.hermes.core.dependencies.blockerStatus
+import com.skohscripts.hermes.core.dependencies.declaredBlockers
+import com.skohscripts.hermes.core.dependencies.sectionFormat
+import com.skohscripts.hermes.core.guards.blockedBySection
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.core.profile.GITHUB
+import com.skohscripts.hermes.core.profile.Part
+import com.skohscripts.hermes.core.profile.Profile
+
+/** What a link says of its work item (product R18 to R20); a [MENTION] blocks nothing. */
+enum class LinkKind { PARENT, BLOCKED_BY, BLOCKS, MENTION }
+
+/**
+ * A link of the work item [number] of a tracker, as a refresh keeps it (storage R34): the web address of the [other] end, empty when
+ * the tracker hides it, with its [title] and its [state] when the tracker gives them.
+ */
+data class ItemLink(val number: Long, val kind: LinkKind, val other: String, val title: String = "", val state: WorkItemState? = null)
+
+/**
+ * A work item of another project than the one that names it (product R18, R19): its web [address], empty when the tracker hides it, its
+ * [title] when one is known, its [status] as a blocker, and its name in the product, [ref], `null` outside.
+ */
+data class FarItem(val address: String, val title: String = "", val status: BlockerStatus = BlockerStatus.UNREAD, val ref: ItemRef? = null) {
+    /** What the pages call it: `lib#7` in the product, its address outside. */
+    val name: String get() = ref?.toString() ?: address
+
+    /** Two references with the same key are one. */
+    internal val key: Any get() = ref ?: keyOf(address)
+
+    /** Its reference as the providers write it, from its address: `group/lib#7`. */
+    internal val path: String get() = WHOLE.matchEntire(address)?.destructured?.let { (project, _, number) -> "${project.removeSuffix("/-").substringAfter("://").substringAfter('/')}#$number" } ?: address
+}
+
+/** What finds the work items of other projects in a text, each with the place of its reference. */
+typealias FarReader = (text: String) -> List<Pair<IntRange, FarItem>>
+
+/** Where the project of the tracker of that [name] stands on the web: `https://gitlab.example.org`, then `group/app`. */
+class Place internal constructor(val name: String, internal val server: String, internal val path: String, internal val gitHub: Boolean) {
+    internal fun address(path: String, number: Long) = "$server/$path${if (gitHub) "" else "/-"}/issues/$number"
+}
+
+/**
+ * The place of the project of [settings] (product R18): where the web address of one of its work items, [webUrl], says it is, else where
+ * the profile does; `null` for a project that the profile names by its number, before the first reading.
+ */
+fun placeOf(settings: DeliveryTrackerSettings, webUrl: String?): Place? {
+    val gitHub = settings.provider == GITHUB
+    // A GitLab may stand under a path: https://example.org/gitlab.
+    val base = settings.apiUrl.trimEnd('/').let { if (gitHub) it.replace("://api.github.com", "://github.com").removeSuffix("/api/v3") else it.removeSuffix("/api/v4") }
+    val project = webUrl?.let(WHOLE::matchEntire)?.groupValues?.get(1)?.removeSuffix("/-")
+    val path = settings.project.takeIf { '/' in it }
+        ?: project?.let { if (it.startsWith("$base/", ignoreCase = true)) it.drop(base.length + 1) else it.substringAfter("://").substringAfter('/') } ?: return null
+    return Place(settings.name, if (project != null && project.endsWith("/$path", ignoreCase = true)) project.dropLast(path.length + 1) else base, path, gitHub)
+}
+
+/** A reference of a text to a work item of another project: its [range] in the text, the [address] it stands for and, in the product, its [ref]. */
+class Reference internal constructor(val range: IntRange, val address: String, val ref: ItemRef?)
+
+/** What tells the work items that a product holds, at its [places], from those that it does not. */
+class References(private val places: List<Place>) {
+    /** The work item of the product at the web [address], `null` for one outside. */
+    fun at(address: String): ItemRef? {
+        val (project, _, number) = WHOLE.matchEntire(address)?.destructured ?: return null
+        val place = places.firstOrNull { "${it.server}/${it.path}".equals(project.removeSuffix("/-"), ignoreCase = true) } ?: return null
+        return number.toLongOrNull()?.let { ItemRef(place.name, it) }
+    }
+
+    /**
+     * The work items of other projects that [text] names, a text of the tracker of [profile] (product R18 to R20): by a web address, or as
+     * their provider writes them, `group/lib#7`. An address of the request tracker names a request, and is left to the text.
+     */
+    fun inText(text: String, profile: Profile): List<Reference> {
+        val own = places.firstOrNull { it.name == profile.deliveryTracker.name }
+        val requests = listOfNotNull(profile.requestTracker?.apiUrl, profile.dependencies?.requestAddress?.substringBefore("{id}")).filter { "://" in it }
+        return REFERENCE.findAll(text).mapNotNull { match ->
+            val (project, kind, number, path, short) = match.destructured
+            val address = if (path.isEmpty()) "$project/$kind/$number" else short.toLongOrNull()?.let { named(path, it, own) } ?: return@mapNotNull null
+            val ref = at(address)
+            when {
+                ref != null -> Reference(match.range, address, ref).takeIf { ref.tracker != profile.deliveryTracker.name }
+                // Until its own project is known, an address may be one of its own.
+                own == null || requests.any { address.startsWith(it, ignoreCase = true) } -> null
+                else -> Reference(match.range, address, null)
+            }
+        }.toList()
+    }
+
+    /** The address of `path#number` in a text of [own]: on the same server first, then at the one other place of that path, else outside. */
+    private fun named(path: String, number: Long, own: Place?): String? {
+        val beside = places.filter { it.server.equals(own?.server, ignoreCase = true) }
+        if ('/' !in path) {
+            // GitLab leaves out the group of a project of the same group.
+            val whole = own?.takeUnless { it.gitHub }?.let { "${it.path.substringBeforeLast('/')}/$path" }
+            return beside.firstOrNull { it.path.equals(whole, ignoreCase = true) }?.let { it.address(it.path, number) }
+        }
+        val there = beside.firstOrNull { it.path.equals(path, ignoreCase = true) } ?: places.filter { it.path.equals(path, ignoreCase = true) }.singleOrNull()
+        return there?.address(there.path, number) ?: own?.address(path, number)
+    }
+}
+
+/**
+ * What a refresh keeps of the links of the tracker of [profile] (storage R34): the [native] ones of its cached [items], a parent of its own
+ * project left to the hierarchy; then the work items of the other trackers that their descriptions mention, outside the blocked-by section,
+ * or their [comments] (product R20).
+ */
+fun itemLinks(native: List<NativeLinks>, items: List<WorkItem>, comments: Map<Long, RecentComments>, profile: Profile, references: References): List<ItemLink> {
+    val cached = items.map { it.number }.toSet()
+    val given = native.filter { it.number in cached }.flatMap { links ->
+        val parent = links.parent?.takeIf { references.at(it.url)?.tracker != profile.deliveryTracker.name }
+        listOf(LinkKind.PARENT to listOfNotNull(parent), LinkKind.BLOCKED_BY to links.blockedBy, LinkKind.BLOCKS to links.blocks)
+            .flatMap { (kind, others) -> others.map { ItemLink(links.number, kind, it.url, it.title, it.state) } }
+    }
+    val mentions = items.flatMap { item ->
+        val section = blockedBySection(item.description, profile.dependencies?.headings.orEmpty())
+        val description = if (section == null) item.description else item.description.removeRange(section)
+        (listOf(description) + comments[item.number]?.comments.orEmpty().map { it.body }).flatMap { references.inText(it, profile) }
+            .filter { it.ref != null }.map { ItemLink(item.number, LinkKind.MENTION, it.address) }
+    }
+    return (given + mentions).distinctBy { Triple(it.number, it.kind, keyOf(it.other)) }
+}
+
+/** A tracker of a product as its links are read (product R18): the way its texts name a work item and a request, its cached [items], and the [links] kept. */
+class LinkedTracker(val profile: Profile, val workItemLink: Regex, val requestLink: Regex, val items: List<WorkItem>, links: List<ItemLink>) {
+    internal val name = profile.deliveryTracker.name
+    /** Whether it takes part in the links (product R48): without it, nothing is said of them but what a section declares. */
+    internal val takesPart = Part.LINKS in profile.deliveryTracker.parts
+    internal val links = if (takesPart) links else emptyList()
+    /** Whether the profile names the section that holds the blockers: without it, nothing says what blocks a work item (dependencies R47). */
+    internal val readsBlockers = !profile.dependencies?.headings.isNullOrEmpty()
+}
+
+/** What the work items of one tracker of a product have with those of other projects (product R18 to R20), by number. */
+class TrackerLinks internal constructor(
+    /** Reads the blockers of other projects in a blocked-by section of this tracker. */
+    val reader: FarReader,
+    /** What blocks each work item: what its section declares, and its native links. */
+    val blockers: Map<Long, DeclaredBlockers>,
+    /** The blockers of other projects that the native links give: a section may not name them. */
+    val native: Map<Long, List<FarItem>>,
+    /** The open work items of other trackers that each one still blocks. */
+    val blocks: Map<Long, List<FarItem>>,
+    val parents: Map<Long, FarItem>,
+    val mentions: Map<Long, List<FarItem>>,
+)
+
+/** The links between the [trackers] of a product and with what is outside (product R18 to R20), by the name of each. */
+fun crossLinks(trackers: List<LinkedTracker>): Map<String, TrackerLinks> {
+    val references = References(trackers.mapNotNull { one -> placeOf(one.profile.deliveryTracker, one.items.firstOrNull { it.webUrl.isNotEmpty() }?.webUrl) })
+    val items = trackers.flatMap { one ->
+        val nearFinal = one.profile.dependencies?.nearFinalStates.orEmpty()
+        one.items.map { item ->
+            val ref = ItemRef(one.name, item.number)
+            ref to FarItem(item.webUrl, item.title, blockerStatus(DependencyItem(item.number, item.state == WorkItemState.OPEN, item.labels), nearFinal), ref)
+        }
+    }.toMap()
+    // What the links say of a work item that no cache holds.
+    val said = trackers.flatMap { it.links }.filter { it.kind != LinkKind.MENTION }.associateBy { keyOf(it.other) }
+    fun far(address: String): FarItem {
+        val ref = references.at(address)
+        val status = when (said[keyOf(address)]?.state) {
+            null -> BlockerStatus.UNREAD
+            WorkItemState.OPEN -> BlockerStatus.OPEN
+            WorkItemState.CLOSED -> BlockerStatus.CLOSED
+        }
+        // An item cached by an old version has no address: the link gives it.
+        return items[ref]?.let { it.copy(address = it.address.ifEmpty { address }) } ?: FarItem(address, said[keyOf(address)]?.title.orEmpty(), status, ref)
+    }
+
+    // The native links, those that the other end alone says included.
+    val native = mutableMapOf<ItemRef, MutableList<FarItem>>()
+    for (one in trackers) for (link in one.links) {
+        val here = items[ItemRef(one.name, link.number)] ?: continue
+        if (link.kind == LinkKind.BLOCKED_BY) native.getOrPut(here.ref!!, ::mutableListOf) += far(link.other)
+        if (link.kind == LinkKind.BLOCKS) references.at(link.other)?.let { native.getOrPut(it, ::mutableListOf) += here }
+    }
+    val reading = trackers.filter { it.readsBlockers }.map { it.name }
+    native.keys.removeAll { it.tracker !in reading }
+    val readers = trackers.associate { one -> one.name to fun(text: String) = references.inText(text, one.profile).map { it.range to far(it.address) } }
+    val blockers = trackers.associate { one ->
+        val format = one.profile.dependencies?.sectionFormat(one.workItemLink, one.requestLink, readers.getValue(one.name))
+        one.name to one.items.associate { item ->
+            val declared = format?.let { declaredBlockers(item.description, it) } ?: DeclaredBlockers(emptyList(), emptyList(), emptyList())
+            val (own, other) = native[ItemRef(one.name, item.number)].orEmpty().partition { it.ref?.tracker == one.name }
+            item.number to if (own.isEmpty() && other.isEmpty()) declared else
+                declared.copy(workItems = (declared.workItems + own.map { it.ref!!.number }).distinct(), elsewhere = (declared.elsewhere + other).distinctBy { it.key })
+        }
+    }
+
+    val blocks = mutableMapOf<ItemRef, MutableList<FarItem>>()
+    val parents = mutableMapOf<ItemRef, FarItem>()
+    // The work items that something more than a mention ties, both ways.
+    val tied = mutableSetOf<Pair<ItemRef, ItemRef>>()
+    fun tie(one: ItemRef, other: ItemRef?) {
+        if (other != null) tied += listOf(one to other, other to one)
+    }
+    for (one in trackers) {
+        for (link in one.links.filter { it.kind == LinkKind.PARENT }) {
+            val here = ItemRef(one.name, link.number)
+            val parent = far(link.other).takeIf { it.ref?.tracker != one.name && here in items } ?: continue
+            parents[here] = parent
+            tie(here, parent.ref)
+        }
+        for (item in one.items) for (blocker in blockers.getValue(one.name).getValue(item.number).elsewhere) {
+            val here = ItemRef(one.name, item.number)
+            tie(here, blocker.ref)
+            if (item.state == WorkItemState.OPEN && blocker.ref != null && !blocker.status.lifted) blocks.getOrPut(blocker.ref, ::mutableListOf) += items.getValue(here)
+        }
+    }
+    val mentions = mutableMapOf<ItemRef, MutableSet<FarItem>>()
+    val takingPart = trackers.filter { it.takesPart }.map { it.name }
+    for (one in trackers) for (link in one.links.filter { it.kind == LinkKind.MENTION }) {
+        val here = items[ItemRef(one.name, link.number)] ?: continue
+        // The cache tells a work item from what else its tracker numbers, such as a pull request.
+        val there = items[references.at(link.other)]?.takeIf { it.ref!!.tracker != one.name && it.ref.tracker in takingPart && (here.ref!! to it.ref) !in tied } ?: continue
+        mentions.getOrPut(here.ref!!, ::mutableSetOf) += there
+        mentions.getOrPut(there.ref!!, ::mutableSetOf) += here
+    }
+
+    val order = trackers.withIndex().associate { (index, one) -> one.name to index }
+    return trackers.associate { one ->
+        fun <T> own(all: Map<ItemRef, T>): Map<Long, T> = all.filterKeys { it.tracker == one.name }.mapKeys { it.key.number }
+        one.name to TrackerLinks(
+            readers.getValue(one.name), blockers.getValue(one.name),
+            own(native).mapValues { (_, all) -> all.filter { it.ref?.tracker != one.name }.distinctBy { it.key } }.filterValues { it.isNotEmpty() },
+            own(blocks).mapValues { (_, all) -> all.distinct() }, own(parents),
+            own(mentions).mapValues { (_, all) -> all.sortedWith(compareBy({ order.getValue(it.ref!!.tracker!!) }, { it.ref!!.number })) },
+        )
+    }
+}
+
+/** The project of a web [address] and its number, whatever the form of the address; an address of another kind stands for itself. */
+private fun keyOf(address: String): Any = WHOLE.matchEntire(address)?.destructured?.let { (project, _, number) -> project.removeSuffix("/-").lowercase() to number } ?: address
+
+// The web address of a work item: that of its project, two segments at least, "/-" after them on a GitLab, then its number.
+private const val ADDRESS = """(https?://[^\s/()<>\[\]"'|]+(?:(?:/[\w.~%+-]+)+?/-|/[\w.~%+-]+/[\w.~%+-]+))/(issues|work_items)/(\d+)(?!\w)"""
+private val WHOLE = Regex("""$ADDRESS(?:[/?#].*)?""", RegexOption.IGNORE_CASE)
+
+/** An address, with the Markdown link that leads to it, or `path#number` outside an address. */
+private val REFERENCE = Regex("""(?:\[[^\]\n]*\]\()?$ADDRESS[^\s)|]*\)?|(?<![\w/.~%+#&-])([\w.-]+(?:/[\w.-]+)*)#(\d+)\b""", RegexOption.IGNORE_CASE)

@@ -49,18 +49,21 @@ fun projectHierarchy(cached: Set<Long>, nodes: List<HierarchyItem>, comments: Ma
 fun excerpt(body: String): String = body.trim().replace(Regex("\\s*\\n\\s*"), " ").take(160)
 
 /** The inventory in its order (backlog R20): [children] gives each listed child its parent, [childCounts] each parent its number of listed children. */
-data class InventoryOrder(val items: List<WorkItem>, val children: Map<Long, Long>, val childCounts: Map<Long, Int>)
+data class InventoryOrder<T, K>(val items: List<T>, val children: Map<K, K>, val childCounts: Map<K, Int>)
+
+/** The [items] of one tracker in the order of the inventory (backlog R20), their [parents] by number. */
+fun inventoryOrder(items: List<WorkItem>, parents: Map<Long, Long>): InventoryOrder<WorkItem, Long> = inventoryOrder(items, parents, WorkItem::number)
 
 /**
- * Orders [items] for the inventory (backlog R20): an item whose parent is in the list follows it, after the parent's
+ * Orders [items], each with its [key], for the inventory (backlog R20): an item whose parent is in the list follows it, after the parent's
  * earlier children and their own, each group in the order of the list; any other item keeps its place. An item whose
  * chain of parents comes back to itself keeps its place too.
  */
-fun inventoryOrder(items: List<WorkItem>, parents: Map<Long, Long>): InventoryOrder {
-    val listed = items.map { it.number }.toSet()
+fun <T, K> inventoryOrder(items: List<T>, parents: Map<K, K>, key: (T) -> K): InventoryOrder<T, K> {
+    val listed = items.map(key).toSet()
     // Whether the parents of the item lead back to it; a chain that reaches a loop of other items stops there.
-    fun inLoop(number: Long): Boolean {
-        val seen = mutableSetOf<Long>()
+    fun inLoop(number: K): Boolean {
+        val seen = mutableSetOf<K>()
         var current = parents[number]
         while (current != null && current in listed && seen.add(current)) {
             if (current == number) return true
@@ -68,13 +71,13 @@ fun inventoryOrder(items: List<WorkItem>, parents: Map<Long, Long>): InventoryOr
         }
         return false
     }
-    val parentOf = items.mapNotNull { item -> parents[item.number]?.takeIf { it in listed && !inLoop(item.number) }?.let { item.number to it } }.toMap()
-    val childrenOf = items.filter { it.number in parentOf }.groupBy { parentOf.getValue(it.number) }
-    val ordered = mutableListOf<WorkItem>()
-    fun place(item: WorkItem) {
+    val parentOf = items.map(key).mapNotNull { child -> parents[child]?.takeIf { it in listed && !inLoop(child) }?.let { child to it } }.toMap()
+    val childrenOf = items.filter { key(it) in parentOf }.groupBy { parentOf.getValue(key(it)) }
+    val ordered = mutableListOf<T>()
+    fun place(item: T) {
         ordered += item
-        childrenOf[item.number].orEmpty().forEach(::place)
+        childrenOf[key(item)].orEmpty().forEach(::place)
     }
-    items.filter { it.number !in parentOf }.forEach(::place)
+    items.filter { key(it) !in parentOf }.forEach(::place)
     return InventoryOrder(ordered, parentOf, childrenOf.mapValues { it.value.size })
 }

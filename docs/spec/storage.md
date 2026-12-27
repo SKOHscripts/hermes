@@ -48,7 +48,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 #### Opening and schema versions
 
 - **R1.** When the application opens the store on a file that does not exist or is empty, HERMES creates the file and
-  writes the current schema in it, at version 9; when the file already holds version 9, HERMES opens it as it is, with
+  writes the current schema in it, at version 10; when the file already holds version 10, HERMES opens it as it is, with
   its data.
 - **R2.** When the file holds an older version of the schema, HERMES upgrades it to the current version in one
   transaction, keeping every row; if a step fails, the file keeps its old version and its data, and the opening fails
@@ -92,6 +92,12 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   the schema, which kept its number, title, state and web address only, reads with the other fields empty, and such a
   milestone reads as open. Whether a closed item was not delivered (`product.md` R12) is unknown before version 9, and
   read as delivered until the next refresh.
+- **R34.** When the links of the work items of a project were read (`product.md` R18), the store keeps them in place of
+  those of the project: for each, the number of the work item, whether the other end is its parent, blocks it, is
+  blocked by it or is mentioned (`product.md` R20), the web address of the other end, empty when the tracker hides it,
+  and its title and state when the tracker gave them. The links of a work item that the cache does not hold are left
+  out. A file older than version 10 has none. The store gives them back by number, and the web address of one cached
+  work item, which says where the project stands.
 - **R31.** When two writes of the store meet, the second waits for the end of the first, and neither fails: a refresh
   replaces the cache while a reading of the history keeps its events (R25), for example. The driver gives up after 3
   seconds.
@@ -323,8 +329,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   the work-item and milestone cache; version 3 adds the other fields of a work item and of a milestone, and the time of
   the last refresh; version 4 adds the settings of a project; version 6 adds the release note drafts; version 7 adds the
   history of the synchronisations; version 8 adds the daily snapshots of the releases; version 9 adds whether a closed
-  work item was not delivered; version 5 adds the entry days of a work item and the durations of the states left. A file
-  without a version (version 0) and without tables is a new file.
+  work item was not delivered; version 10 adds the links of the work items with those of other projects; version 5 adds
+  the entry days of a work item and the durations of the states left. A file without a version (version 0) and without
+  tables is a new file.
 - **Item key.** A tracker, a project and an item reference, three texts, compared exactly:
   - the tracker is the address of its API as the profile gives it (`deliveryTracker.apiUrl`, for example
     `https://tracker.example.org/api/v4`), so that two instances never share a key;
@@ -370,20 +377,23 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 
 ### Success criteria
 
-- R1: a missing file and an empty file get version 9 and the tables of the backups and of the cache; a reopened file
+- R1: a missing file and an empty file get version 10 and the tables of the backups and of the cache; a reopened file
   keeps its data (`StorageTest.kt::createsTheSchemaInANewFile`).
-- R2: a file at version 1 with backups opens at version 9 with its backups and an empty cache
+- R2: a file at version 1 with backups opens at version 10 with its backups and an empty cache
   (`StorageTest.kt::upgradesAVersionOneFileKeepingItsBackups`); a file at version 2 with a cached item and a cached
-  milestone opens at version 9 with them (`StorageTest.kt::upgradesAVersionTwoFileKeepingItsCache`); a file at
-  version 5 with a cached item opens at version 9 with it and without draft
+  milestone opens at version 10 with them (`StorageTest.kt::upgradesAVersionTwoFileKeepingItsCache`); a file at
+  version 5 with a cached item opens at version 10 with it and without draft
   (`StorageTest.kt::upgradesAVersionFiveFileKeepingItsCache`); a file at
-  version 4 with a cached item opens at version 9 with it, without entry days and without durations
+  version 4 with a cached item opens at version 10 with it, without entry days and without durations
   (`StorageTest.kt::upgradesAVersionFourFileKeepingItsCache`).
 - R22: the entries of two runs stored and read newest first, limited, counted, kept apart by project; a file at
-  version 6 with a setting opens at version 9 with it and without entry (`StorageTest.kt::keepsTheHistory`).
+  version 6 with a setting opens at version 10 with it and without entry (`StorageTest.kt::keepsTheHistory`).
 - R23: the snapshot of a refresh by release, the items without release left out, a second refresh of the day that
   replaces it, the save of one item that records none, the next day, two projects kept apart; a file at version 7
-  with a setting opens at version 9 with it and without snapshot (`StorageTest.kt::keepsTheSnapshotOfEachDay`).
+  with a setting opens at version 10 with it and without snapshot (`StorageTest.kt::keepsTheSnapshotOfEachDay`).
+- R34: the links replaced whole, one hidden and one of an unknown state included, two projects kept apart, the address
+  of a work item; a file at version 9 with a cached item opens at version 10 with it and without link
+  (`StorageTest.kt::keepsTheLinksOfAProject`).
 - R24: the three days and the stays of an item, events out of order and in another case, what is left out, what
   the item does not hold, nothing conclusive, a state added twice, a stay of 0 day, no event
   (`EntryDaysTest.kt::readsTheHistoryOfAnItem`).
@@ -594,6 +604,7 @@ version is the number of migration files.
 | 7 | `6.sqm` | `history_entry` (`id` integer, the key, in the order stored; `tracker`, `project` texts; `run`, `at`, ISO instants; `source`, `outcome`, `text` texts; `item`, `request` integers or null) |
 | 8 | `7.sqm` | `release_snapshot` (`tracker`, `project`, `day`, `release` texts, the key; `open`, `closed` integers) |
 | 9 | `8.sqm` | `work_item` gains `not_delivered` (0 or 1, default 0) |
+| 10 | `9.sqm` | `item_link` (`tracker`, `project` texts, `number` integer, `kind` (`PARENT`, `BLOCKED_BY`, `BLOCKS` or `MENTION`) and `other`, a web address or empty, the key; `title` text; `state` (`OPEN` or `CLOSED`) or null) |
 
 The version is SQLite's `PRAGMA user_version`.
 
@@ -624,6 +635,9 @@ The version is SQLite's `PRAGMA user_version`.
 | `entryDays` (core) | `now: Held`, `previous: Held?`, `since: EntryDays`, `createdAt`, `updatedAt`, `today` | the `EntryDays(release, state, blocked)` and the `StateDuration(state, days)` of the state left, or `null` (R19, R20) |
 | `entryTracking` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex`, `requestLink: Regex` | an `EntryTracking`: `(previous: WorkItem?, item: WorkItem, today: String) -> TrackedItem(item, left)` (R19) |
 | `workItems`, `milestones` | `tracker`, `project` | the cached lists, sorted |
+| `itemLinks` | `tracker`, `project` | `List<ItemLink>`, by number (R34) |
+| `replaceItemLinks` | `tracker`, `project`, `links: List<ItemLink>` | nothing; one transaction (R34) |
+| `workItemAddress` | `tracker`, `project` | the web address of a cached work item, or `null` (R34) |
 | `refreshedAt` | `tracker`, `project` | `Instant?` |
 | `setting` | `tracker`, `project`, `key` | `String?` |
 | `saveSetting` | `tracker`, `project`, `key`, `value` | nothing |
@@ -632,7 +646,7 @@ The version is SQLite's `PRAGMA user_version`.
 | Constant | Value |
 |---|---|
 | `LocalStore.BACKUPS_KEPT` | 20 |
-| schema version | 9 (`HermesDatabase.Schema.version`, generated) |
+| schema version | 10 (`HermesDatabase.Schema.version`, generated) |
 | data directory | `$XDG_DATA_HOME/hermes`, else `~/.local/share/hermes`; file `hermes.db` |
 
 ### Traceability
@@ -656,10 +670,14 @@ The version is SQLite's `PRAGMA user_version`.
 | R32 | `HistoryReading.kt`, `RefreshRoute.kt` | `HistoryReadingTest.kt` |
 | R33 | `HistoryReading.kt`, `RefreshRoute.kt` | `HistoryReadingTest.kt` |
 | R27, R31 | `LocalStore.kt` | `StorageTest.kt` |
+| R34 | `LocalStore.kt`, `Link.sq`, `Cache.sq`, `9.sqm` | `StorageTest.kt` |
 | R14 to R16 | `Store.kt`, `Main.kt` | `StoreTest.kt` |
 
 ### Decisions and pitfalls
 
+- **A link is kept as its tracker writes it** (2026-12-27, #257, R34): the web address, not the tracker and the number it
+  leads to. Which tracker of the product an address names depends on the profile, which changes without a refresh: a
+  tracker added to the product turns a link outside it into one inside. The pages resolve the address each time.
 - **HERMES reads by itself** (the owner's request of 2026-12-27 to spare every manual action, #356, R28): a new user met
   empty pages until they found "Refresh", and whoever forgot it steered on the data of the day before. A reading writes
   nothing in the tracker, so the dry run is not concerned. Rejected: a clock that reads while nobody opens a page, which

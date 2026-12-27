@@ -14,6 +14,8 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.forecast.BurnPoint
 import com.skohscripts.hermes.core.history.HistoryEntry
 import com.skohscripts.hermes.core.history.Outcome
+import com.skohscripts.hermes.core.product.ItemLink
+import com.skohscripts.hermes.core.product.LinkKind
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.storage.db.HermesDatabase
@@ -204,6 +206,20 @@ class LocalStore private constructor(
                 weight?.toInt(), commentCount.toInt(), projectId, releaseSince, stateSince, blockedSince, notDelivered != 0L,
             )
         }.executeAsList()
+
+    /** The web address of a cached work item of the project, `null` when none has one: it says where the project stands (storage R34). */
+    fun workItemAddress(tracker: String, project: String): String? = database.cacheQueries.workItemAddress(tracker, project).executeAsOneOrNull()
+
+    /** What the last reading of the links of a project gave, by number (storage R34). */
+    fun itemLinks(tracker: String, project: String): List<ItemLink> = database.linkQueries.itemLinks(tracker, project) { number, kind, other, title, state ->
+        ItemLink(number, LinkKind.valueOf(kind), other, title, state?.let(WorkItemState::valueOf))
+    }.executeAsList()
+
+    /** Keeps [links] in place of those of the project (storage R34). */
+    fun replaceItemLinks(tracker: String, project: String, links: List<ItemLink>) = database.transaction {
+        database.linkQueries.deleteItemLinks(tracker, project)
+        for (link in links) database.linkQueries.insertItemLink(tracker, project, link.number, link.kind.name, link.other, link.title, link.state?.name)
+    }
 
     /** The cached milestones of a project, by identifier (storage R9, R13). */
     fun milestones(tracker: String, project: String): List<Milestone> =

@@ -10,6 +10,8 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.product.FarReader
+import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.ThemeSettings
 import com.skohscripts.wip.holidays.Workdays
@@ -101,8 +103,11 @@ data class RunPlan(val items: Int, val notes: List<RunText>, val writes: List<Ru
 /** A write once applied, with the [error] it failed with, `null` when it was sent (dependencies R22, R23). */
 data class RunResult(val write: RunWrite, val error: String?)
 
-/** The section's format from the profile's texts and the connectors' [workItemLink] and [requestLink] (dependencies § Business rules, R45). */
-fun DependencySettings.sectionFormat(workItemLink: Regex, requestLink: Regex): SectionFormat = SectionFormat(
+/**
+ * The section's format from the profile's texts and the connectors' [workItemLink] and [requestLink] (dependencies § Business rules, R45);
+ * [elsewhere] reads the blockers of other projects (product R18).
+ */
+fun DependencySettings.sectionFormat(workItemLink: Regex, requestLink: Regex, elsewhere: FarReader? = null): SectionFormat = SectionFormat(
     headings = headings,
     columns = columns,
     workItemSource = workItemSource,
@@ -121,6 +126,7 @@ fun DependencySettings.sectionFormat(workItemLink: Regex, requestLink: Regex): S
     workItemUrl = workItemAddress,
     requestUrl = requestAddress,
     contextTable = requestContext?.let { ContextTable(it.title, it.columns, it.fields) },
+    elsewhere = elsewhere,
 )
 
 /**
@@ -128,7 +134,8 @@ fun DependencySettings.sectionFormat(workItemLink: Regex, requestLink: Regex): S
  * copy of the items; [apply] sends writes one by one. [requestVersions] are the versions of request blockers known by
  * the caller, by request number (R24); [requests] is what it knows of requests (R26), and [linked] the requests that
  * the links tie to each work item, by work item number (R28); [today] is the day that the due date of a milestone it
- * creates is counted from, without which it creates none (R44).
+ * creates is counted from, without which it creates none (R44); [across] is what the items have with those of other
+ * projects, in a product of several trackers: they count, and nothing is written to them (product R18).
  */
 class DependencyRun(
     private val tracker: DeliveryTracker,
@@ -139,8 +146,9 @@ class DependencyRun(
     private val requests: Map<Long, RequestInfo> = emptyMap(),
     private val linked: Map<Long, List<Long>> = emptyMap(),
     private val today: LocalDate? = null,
+    private val across: TrackerLinks? = null,
 ) {
-    private val format = settings.sectionFormat(workItemLink, requestLink)
+    private val format = settings.sectionFormat(workItemLink, requestLink, across?.reader)
     private val steering = Markers(settings.steeringMarkers.start, settings.steeringMarkers.end)
     private val scale = settings.priorityScale
     private val labels = Capability.LABELS in tracker.capabilities
@@ -358,7 +366,8 @@ class DependencyRun(
 
     private fun Copy.dependencyItem(): DependencyItem {
         val declared = declaredBlockers(description, format)
-        return DependencyItem(number, open, labels, declared.workItems, declared.requests, declared.liftedRequests, priorityLevel(labels, scale), milestone)
+        val elsewhere = (declared.elsewhere + across?.native?.get(number).orEmpty()).distinctBy { it.key }
+        return DependencyItem(number, open, labels, declared.workItems, declared.requests, declared.liftedRequests, priorityLevel(labels, scale), milestone, elsewhere)
     }
 
     /**

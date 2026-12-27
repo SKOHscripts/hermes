@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.priorityLevel
 import com.skohscripts.hermes.core.dependencies.sectionFormat
+import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.WorkQueueSettings
 
@@ -35,13 +36,13 @@ fun queueRules(dependencies: DependencySettings, queues: WorkQueueSettings): Que
     ),
 )
 
-/** The work items of a tracker as the planner sees them, read through the profile (work-queues R20). */
-fun planItems(items: List<WorkItem>, dependencies: DependencySettings, queues: WorkQueueSettings, workItemLink: Regex, requestLink: Regex): List<PlanItem> {
+/** The work items of a tracker as the planner sees them, read through the profile (work-queues R20), with their [links] in a product of several (product R18). */
+fun planItems(items: List<WorkItem>, dependencies: DependencySettings, queues: WorkQueueSettings, workItemLink: Regex, requestLink: Regex, links: TrackerLinks? = null): List<PlanItem> {
     val format = dependencies.sectionFormat(workItemLink, requestLink)
     val themes = dependencies.themes
     val acceptance = queues.acceptance?.prefix?.trim().orEmpty()
     return items.map { item ->
-        val declared = declaredBlockers(item.description, format)
+        val declared = links?.blockers?.get(item.number) ?: declaredBlockers(item.description, format)
         PlanItem(
             id = item.number,
             open = item.state == WorkItemState.OPEN,
@@ -68,6 +69,8 @@ fun planItems(items: List<WorkItem>, dependencies: DependencySettings, queues: W
             release = item.milestone,
             releaseDue = item.milestoneDueDate,
             notDelivered = item.notDelivered,
+            blockedElsewhere = declared.elsewhere.filterNot { it.status.lifted },
+            unblocksElsewhere = links?.blocks?.get(item.number).orEmpty(),
         )
     }
 }

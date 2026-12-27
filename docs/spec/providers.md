@@ -261,6 +261,15 @@ configured address.
   left out. The last comment of a work item (PRV-21) is the last of these: the one with the latest time, the one listed
   last among equal times; a work item whose 20 last notes are all the tracker's has none. The bounds, the errors and the
   nature of the request are those of R31. The in-memory connector refuses with "the tracker does not support comments".
+- **R50.** When HERMES reads the native links of the project (`product.md` R18), the connector answers, for each work item
+  that has some, its parent, the work items that block it and those that it blocks, each with its web address, its title
+  and whether it is closed, whatever the project that holds them. It asks for them in one query by pages of 100 work
+  items: a GitLab, for the parent and the links of each, with the word of their kind; a GitHub, for `parent`, `blockedBy`
+  and `blocking`. A link "relates to" is left out. An end that the answer leaves empty, as GitHub does for an issue that
+  the token may not see, is a link without address, title nor state; GitLab does not list such a link. More than 100
+  links of a work item fail with "more than 100 links of work item #<n>: not supported by this version". The bounds, the
+  errors and the nature of the request are those of R31. The in-memory connector refuses with "the tracker does not
+  support links".
 - **R29.** When HERMES reads a file by its web address, an image of a release note, the connector asks for it with
   GET and answers its bytes. It sends the token only when the address has the scheme, the host and the port of the
   tracker's API address: any other address is asked without it (R3). An answer outside 2xx fails as in R5, a
@@ -645,6 +654,11 @@ configured address.
   clock of GitHub, and what is left out (`GitHubTrackerTest.kt::mapsEveryError`).
 - R36: `GitHubTrackerTest.kt::readsWhatSurroundsAnIssue`, `TrackerContractTest.kt::readsWhatItsCapabilitiesAllow`.
 - R37: `GitHubTrackerTest.kt::readsTheHierarchyAndTheComments`, `StoreTest.kt::refreshesFromGitHub`.
+- R50: a parent of a group, both sides, an end that the token may not read, a link "relates to", a work item without
+  number, a role without capability and a plan, more than 100 links, and the same read against the synthetic tracker over
+  three pages, with the query refused (`GitLabTrackerTest.kt::readsTheNativeLinksThroughTheQueryEndpoint`); two
+  repositories, one that the token may not see and more than 100 links of each side
+  (`GitHubTrackerTest.kt::readsTheNativeLinks`); the refusal of the in-memory connector is one of R9's.
 - R39: `WallETest.kt::knowsGitLabOnly`, `ShadowCommandTest.kt::refusesWhatItCannotRun`.
 - R38: replaced by R41, with its test (`GitHubTrackerTest.kt::offersWhatGitHubHolds`).
 - R41: what the connector declares, and what it refuses before any request
@@ -882,6 +896,7 @@ None: nothing is stored.
 | `createLabel(name, color)`, `renameLabel(name, newName)`, `deleteLabel(name)` | the label created; nothing (R27) | labels |
 | `family(number)`, with `WorkItemFamily(parent, children)`, `FamilyItem(number, title, description, state, comments)` and `HumanComment(author, body, createdAt)` | the work item and its children (R28) | hierarchy |
 | `hierarchy()`, with `HierarchyItem(number, parent, title, state, webUrl)` | every work item of the project with its parent (R31) | hierarchy |
+| `nativeLinks()`, with `NativeLinks(number, parent, blockedBy, blocks)` and `LinkedItem(url, title, state)` | the parent and the blocking links of each work item that has some (R50) | links |
 | `recentComments()` | the comments people wrote among the last notes of each work item, and the time these notes start at, by work item (R32) | comments |
 | `attachment(url)` | the bytes of the file (R29) | attachments |
 | `update(number, change)` | the work item after the change (R10) | per part of the change (R9) |
@@ -993,6 +1008,7 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
 | R28 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R29 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 | R31, R32 | `GitLabTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
+| R50 | `GitLabTracker.kt`, `GitHubTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt`, `WorkItem.kt` | `GitLabTrackerTest.kt`, `GitHubTrackerTest.kt`, `TrackerContractTest.kt` |
 | R33 | `ShadowCommand.kt`, `Main.kt` | `ShadowCommandTest.kt` |
 | R23 | `FakeRedmine.kt` | `FakeRedmineTest.kt` |
 | R24 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
@@ -1023,6 +1039,12 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
   document is a constant (`GitLabTrackerTest.kt::readsAFamilyThroughTheQueryEndpoint`). Rejected: asking the lock
   per operation (a change of `guards.md` R11 and of its fixture). The two reads of PRV-21 reuse the same function
   (R31, R32), each with its own constant document.
+- **The links of a GitLab come in one list, with their word** (2026-12-27, #257, R50): the argument `filter` of that list
+  would split the two kinds, but the free edition knows one value of it and refuses the whole query for the others, its
+  parents with it; the source also loads two filtered lists of one work item as one, which would give both sides the same
+  answer. The word is that of the REST API, which `links` reads already (R11). All this comes from GitLab's public source
+  and documentation: the query was not sent to a GitLab. The state is asked of the work item, not of the link, which has
+  none in GitLab 16.11.
 - **The parent of another project is told by its address** (2026-12-23, #176): the reference keeps the number of
   the parent and compares it with the numbers of the cache, so that an item under a group's item number 5 shows as
   a child of the project's own #5. The query asks the web address of the parent, a field the reference already

@@ -1,0 +1,11 @@
+-- Version 10: the links of the work items with those of other projects (docs/spec/storage.md R34, docs/spec/product.md R18).
+CREATE TABLE item_link (
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    other TEXT NOT NULL,
+    title TEXT NOT NULL,
+    state TEXT,
+    PRIMARY KEY (tracker, project, number, kind, other)
+);

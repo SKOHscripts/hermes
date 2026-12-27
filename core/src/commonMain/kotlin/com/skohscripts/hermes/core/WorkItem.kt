@@ -101,6 +101,14 @@ data class WorkItemFamily(val parent: FamilyItem, val children: List<FamilyItem>
  */
 data class HierarchyItem(val number: Long, val parent: Long? = null, val title: String = "", val state: WorkItemState = WorkItemState.OPEN, val webUrl: String = "")
 
+/** The other end of a native link, as its tracker gives it (providers R50); empty, without a [state], for a work item that the token may not read. */
+data class LinkedItem(val url: String = "", val title: String = "", val state: WorkItemState? = null)
+
+/** The native links of the work item [number] (providers R50): its [parent], the work items it is [blockedBy] and those it [blocks], in the project or elsewhere. */
+data class NativeLinks(val number: Long, val parent: LinkedItem? = null, val blockedBy: List<LinkedItem> = emptyList(), val blocks: List<LinkedItem> = emptyList()) {
+    val isEmpty: Boolean get() = parent == null && blockedBy.isEmpty() && blocks.isEmpty()
+}
+
 /** One event of a work item's label or milestone history (providers R8); [name] is empty when the tracker lost it. */
 @Serializable
 data class HistoryEvent(val id: Long, val added: Boolean, val createdAt: String, val name: String)

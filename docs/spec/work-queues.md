@@ -70,7 +70,9 @@ the plan, where the product owner sets the initiatives and copies the list for t
   itself left out; a blocker that is closed, in a near-final state or not among the items read counts for nothing.
   The depth of an item is 0 when it waits for nothing, and otherwise one more than the greatest depth of what it waits
   for; in a cycle, the link that closes the cycle is ignored, so every depth is finite. What an item unblocks is every
-  item that waits for it, directly or through others, itself left out.
+  item that waits for it, directly or through others, itself left out. In a product of several trackers, what an item
+  waits for in another one counts for its depth, and what it unblocks there for the number it unblocks (`product.md`
+  R18).
 - **R5.** When HERMES decides the urgency of an item on its own, it compares, in this order (QUE-02): its importance,
   must-have first, then none, then optional; its due date when that date is passed or at most the due-soon window
   ahead (30 days by default, ≥ 0, 0 switching this rule off), the earliest first, an item without such a date after
@@ -97,7 +99,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   the group of another of the circle (`plan-order.md` R7). The items of any other group are in the order of R7. The groups
   are ordered by the urgency of their first item, then the group holding the most items first, then a work-item blocker
   before a request and a request before a circle, then the blocker's number, the lowest one of a circle. The waiting
-  count is the number of items of the blocked state, in a group or not.
+  count is the number of items of the blocked state, in a group or not. A blocker of another project has a group too,
+  which comes, for the same number, after the work-item blockers of this one (`product.md` R18).
 - **R10.** When HERMES lists the inconsistencies of the data, it gives, in this order and each with its items by
   number, the kinds that have at least one item (QUE-05): in progress without assignee, an item outside the blocked
   state whose queue expects an assignee (acceptance in progress, to integrate, control and monitoring, development) and

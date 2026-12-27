@@ -15,6 +15,7 @@ import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
+import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
@@ -99,6 +100,8 @@ class InMemoryTracker(
     override suspend fun family(number: Long): WorkItemFamily = unsupported(Capability.HIERARCHY)
 
     override suspend fun hierarchy(): List<HierarchyItem> = unsupported(Capability.HIERARCHY)
+
+    override suspend fun nativeLinks(): List<NativeLinks> = unsupported(Capability.LINKS)
 
     override suspend fun recentComments(): Map<Long, RecentComments> = unsupported(Capability.COMMENTS)
 

@@ -79,6 +79,9 @@ interface DeliveryTracker {
     /** Every work item of the project with its parent, the tasks that [workItems] leaves out included (R31). */
     suspend fun hierarchy(): List<HierarchyItem>
 
+    /** The parent and the blocking links of each work item that has some, in the project or elsewhere (R50). */
+    suspend fun nativeLinks(): List<NativeLinks>
+
     /** The comments people wrote among the last notes of each work item, by number (R32). */
     suspend fun recentComments(): Map<Long, RecentComments>
 
