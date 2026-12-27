@@ -1,14 +1,16 @@
-# Maven Central refuses the requests of some runners, "HTTP 429", and Gradle then says that a plugin was not found (#64).
-# This step resolves the plugins before the first task, with the info log, which holds the cause; when that fails, the rest
-# of the job uses a mirror of Maven Central (docs/spec/continuous-integration.md R9).
+# Maven Central refuses the requests of some runners, "HTTP 429", and Gradle then says that a plugin was not found (#64) or
+# fails on a library (#324). This step puts a mirror in front of it for the whole job, then resolves the plugins before the
+# first task, with the info log, which holds the cause of a failure (docs/spec/continuous-integration.md R9).
 name: Resolve the build plugins
-description: Resolves the plugins of the Gradle build with the info log, up to three times, from a mirror after the first.
+description: Puts a mirror in front of Maven Central, then resolves the plugins with the info log, up to three times.
 runs:
   using: composite
   steps:
     - name: Resolve the build plugins
       shell: bash
       run: |
+        mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+        cp "$GITHUB_ACTION_PATH/central-mirror.init.gradle" "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/"
         log="$RUNNER_TEMP/gradle-plugins.log"
         for try in 1 2 3; do
           if ./gradlew --no-daemon --info help > "$log" 2>&1; then
@@ -18,8 +20,6 @@ runs:
           tail -n 300 "$log"
           echo "::endgroup::"
           echo "::warning title=Gradle plugins: try $try failed::Its info log is in the step \"Resolve the build plugins\": record it in issue 64."
-          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
-          cp "$GITHUB_ACTION_PATH/central-mirror.init.gradle" "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/"
           [ "$try" -lt 3 ] && sleep 30
         done
         exit 1

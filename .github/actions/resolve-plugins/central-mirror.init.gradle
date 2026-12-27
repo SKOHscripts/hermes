@@ -1,13 +1,13 @@
-// Maven Central refuses the requests of some runners, "HTTP 429" (#64). For the rest of the job, Google's mirror of it takes
-// its place (docs/spec/continuous-integration.md R9). gradle/verification-metadata.xml checks each file, wherever it comes from.
-def useMirror = { repositories ->
-    repositories.withType(MavenArtifactRepository).configureEach { repository ->
-        if (repository.url.host == 'repo.maven.apache.org') {
-            repository.url = 'https://maven-central.storage-download.googleapis.com/maven2/'
-        }
+// Maven Central refuses the requests of some runners, "HTTP 429" (#64, #324): Google's copy of it is declared before the
+// repositories of the build, so it is asked first, and Maven Central only for what the copy lacks
+// (docs/spec/continuous-integration.md R9). gradle/verification-metadata.xml checks each file, wherever it comes from.
+def mirrorFirst = { repositories ->
+    repositories.maven {
+        name = 'CentralMirror'
+        url = 'https://maven-central.storage-download.googleapis.com/maven2/'
     }
 }
 beforeSettings { settings ->
-    useMirror(settings.pluginManagement.repositories)
-    useMirror(settings.dependencyResolutionManagement.repositories)
+    mirrorFirst(settings.pluginManagement.repositories)
+    mirrorFirst(settings.dependencyResolutionManagement.repositories)
 }
