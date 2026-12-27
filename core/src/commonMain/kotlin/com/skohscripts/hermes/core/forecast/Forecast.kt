@@ -1,6 +1,8 @@
 package com.skohscripts.hermes.core.forecast
 
 import com.skohscripts.hermes.core.queues.epochDay
+import com.skohscripts.wip.forecast.ForecastRandom
+import com.skohscripts.wip.forecast.Percentiles
 import kotlin.random.Random
 
 /** The window of the team throughput, in weeks (forecast R2). */
@@ -125,7 +127,7 @@ fun monteCarloForecast(samples: List<Int>, remaining: Double, trials: Int = FORE
     if (remaining <= 0) return Forecast(0, 0, 0, 0, seed, samples.size, active)
     if (active == 0 || trials <= 0) return Forecast(null, null, null, 0, seed, samples.size, active)
     val weeks = IntArray(trials) { trial ->
-        val random = Random(mix(seed + (trial + 1) * GOLDEN))
+        val random = Random(ForecastRandom.mix(seed + (trial + 1) * ForecastRandom.GOLDEN))
         var covered = 0L
         var drawn = 0
         while (covered < remaining && drawn < HORIZON_WEEKS) {
@@ -135,28 +137,14 @@ fun monteCarloForecast(samples: List<Int>, remaining: Double, trials: Int = FORE
         if (covered < remaining) BEYOND else drawn
     }
     weeks.sort()
-    fun percentile(percent: Int) = weeks[percentileRank(trials, percent) - 1].takeIf { it != BEYOND }
+    fun percentile(percent: Int) = weeks[Percentiles.rank(trials, percent) - 1].takeIf { it != BEYOND }
     // A trial beyond the horizon has no week to compare: it is never in time, whatever is asked.
     val inTime = within?.let { limit -> weeks.count { it != BEYOND && it <= limit } }
     return Forecast(percentile(50), percentile(85), percentile(95), trials, seed, samples.size, active, weeks.count { it == BEYOND }, inTime)
 }
 
-/** The nearest rank, from 1 to [n], of the percentile [percent] among [n] sorted results; 0 for none (forecast R4). */
-fun percentileRank(n: Int, percent: Int): Int = if (n <= 0) 0 else ((percent.toLong() * n + 99) / 100).coerceIn(1L, n.toLong()).toInt()
-
 /** A trial beyond the horizon: sorted after every number of weeks. */
 private const val BEYOND = Int.MAX_VALUE
-
-/** The 64-bit golden-ratio constant of SplitMix64 (0x9E3779B97F4A7C15). */
-private const val GOLDEN = -7046029254386353131L
-
-/** The SplitMix64 finaliser: neighbouring trial numbers give unrelated generators. */
-private fun mix(x: Long): Long {
-    var z = x
-    z = (z xor (z ushr 30)) * -4658895280553007687L // 0xBF58476D1CE4E5B9
-    z = (z xor (z ushr 27)) * -7723592293110705685L // 0x94D049BB133111EB
-    return z xor (z ushr 31)
-}
 
 private val NUMBER = Regex("[0-9]+")
 
