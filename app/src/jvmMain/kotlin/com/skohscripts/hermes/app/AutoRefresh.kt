@@ -21,7 +21,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import java.time.Instant
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
@@ -108,8 +107,6 @@ internal class AutoRefresh(
     private fun journal(of: Reached) = Journal(store, of.profile, now)
 
     private fun dataOf(one: Reached): Instant? = one.profile.deliveryTracker.let { store.refreshedAt(it.apiUrl, it.project) }
-
-    private fun dayOf(instant: Instant) = instant.atZone(ZoneId.systemDefault()).toLocalDate()
 
     private fun due(): List<Reached> = trackers.filter { one ->
         val hours = one.profile.deliveryTracker.refreshAfterHours

@@ -468,7 +468,7 @@ class StorageTest {
         }
     }
 
-    /** storage R25: the history of the tracker replaces the entry days of the items named and the durations of the project, within the days kept, and dates the reading. */
+    /** storage R25, R30: the history of the tracker replaces the entry days of the items named and the durations of the project, within the days kept, and dates the reading and its data. */
     @Test
     fun replacesTheRecordedHistory() {
         val clock = MovingClock(Instant.parse("2026-03-18T09:00:00Z"))
@@ -477,6 +477,7 @@ class StorageTest {
             store.replaceProjectCache(tracker, "group/app", listOf(item(1), item(2), item(3)), emptyList(), recorded)
             store.replaceProjectCache(tracker, "group/other", listOf(item(1)), emptyList(), recorded)
             assertEquals(null, store.historyReadAt(tracker, "group/app"))
+            clock.now = clock.now.plusSeconds(7200)
             store.replaceHistory(
                 tracker, "group/app",
                 mapOf(1L to EntryDays("2026-02-01", "2026-02-24", null), 2L to EntryDays(), 9L to EntryDays("2026-01-01")),
@@ -486,11 +487,15 @@ class StorageTest {
             val days = store.workItems(tracker, "group/app").associate { it.number to EntryDays(it.releaseSince, it.stateSince, it.blockedSince) }
             assertEquals(mapOf(1L to EntryDays("2026-02-01", "2026-02-24", null), 2L to EntryDays(), 3L to EntryDays("2026-01-05", "2026-03-10", "2026-03-10")), days)
             assertEquals(listOf(StateDuration("ready", 6), StateDuration("doing", 14), StateDuration("review", 3)), store.stateDurations(tracker, "group/app"))
-            assertEquals(Instant.parse("2026-03-18T09:00:00Z"), store.historyReadAt(tracker, "group/app"))
+            assertEquals(Instant.parse("2026-03-18T11:00:00Z"), store.historyReadAt(tracker, "group/app"))
+            assertEquals(Instant.parse("2026-03-18T09:00:00Z"), store.historyDataAt(tracker, "group/app"))
             // The other project keeps what its refreshes recorded.
             assertEquals(listOf(StateDuration("doing", 99)), store.stateDurations(tracker, "group/other"))
             assertEquals("2026-01-05", store.workItems(tracker, "group/other").single().releaseSince)
             assertEquals(null, store.historyReadAt(tracker, "group/other"))
+            // A reading that an earlier version dated, without its data.
+            store.saveSetting(tracker, "group/other", "historyReadAt", "2026-03-17T09:00:00Z")
+            assertEquals(Instant.parse("2026-03-17T09:00:00Z"), store.historyDataAt(tracker, "group/other"))
         }
     }
 

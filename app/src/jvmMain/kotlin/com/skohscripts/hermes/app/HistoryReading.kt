@@ -120,8 +120,9 @@ internal class HistoryReading(
         // One of this start of HERMES that waits goes on in its time: the clock of the pause may have slept with the machine.
         of(one)?.let { return it.until != null && now() >= it.until }
         if (!one.hasHistory || data == null || delivery.refreshAfterHours == 0 && data < opened) return false
-        val last = store.historyReadAt(delivery.apiUrl, delivery.project)
-        return last == null || store.cutReading(delivery) != null || now() >= last.plus(HISTORY_STALE_DAYS.toLong(), ChronoUnit.DAYS)
+        // From data to data, not by the clock: beside the refresh that is due too, a reading may end on the old cache, without what changed since.
+        val read = store.historyDataAt(delivery.apiUrl, delivery.project)
+        return read == null || store.cutReading(delivery) != null || ChronoUnit.DAYS.between(dayOf(read), dayOf(data)) >= HISTORY_STALE_DAYS
     }
 
     /** The reading of [one] that runs, or a new one, which waits for its turn (storage R33): with [anew], of every work item unless the last one stopped. */

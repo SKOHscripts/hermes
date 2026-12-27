@@ -44,6 +44,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -70,7 +71,7 @@ class HistoryReadingTest {
     /**
      * A tracker of [items] with their past: each entered its release on 1 February and was in "state::doing" from the 2nd, for as
      * many days as its number. It does [before] at each request for the history of a work item, such as waiting or refusing, and
-     * notes the work items it gave the history of in [given].
+     * notes the work items it gave the history of in [given]. It does [listing] before it gives them all to a refresh.
      */
     private class Past(@Volatile var items: List<WorkItem>, @Volatile var before: suspend (Long) -> Unit = {}) : DeliveryTracker by InMemoryTracker(emptyList()) {
         val given: MutableList<Long> = Collections.synchronizedList(mutableListOf())
@@ -78,7 +79,13 @@ class HistoryReadingTest {
 
         @Volatile
         override var allowance: Allowance? = null
-        override suspend fun workItems(): List<WorkItem> = items
+
+        @Volatile
+        var listing: suspend () -> Unit = {}
+        override suspend fun workItems(): List<WorkItem> {
+            listing()
+            return items
+        }
 
         override suspend fun milestoneEvents(number: Long): List<HistoryEvent> {
             before(number)
@@ -168,11 +175,38 @@ class HistoryReadingTest {
             client.get("/milestones")
             delay(200.milliseconds)
             assertEquals(first, readAt())
-            time += 1.days
+            // The 30th day counts whole, as on the page.
+            time += 1.days - 1.hours
             client.get("/milestones")
             until("the history again") { readAt() == time.now }
             assertEquals(listOf(1L, 2L, 3L, 2L), past.given)
             assertEquals(settled(1, 2, 3), figures())
+        }
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * storage R30: after a month without HERMES, it reads the history of what the refresh brings, however long that takes: once what a stop had left was
+     * read beside that refresh, and when the history had been read to its end.
+     */
+    @Test
+    fun readsWhatAMonthAwayChanged() {
+        val past = Past((1L..3L).map(::item)) { if (it == 3L) awaitCancellation() }
+        pages(reached(past)) { _, _ -> until("the third work item") { past.given == listOf(1L, 2L) } }
+        past.before = {}
+        for ((changed, left) in listOf("2026-04-20T08:00:00Z" to listOf(3L), "2026-06-01T08:00:00Z" to emptyList())) {
+            val gate = CompletableDeferred<Unit>()
+            past.listing = { gate.await() }
+            past.items = listOf(item(1), item(2, changed), item(3))
+            past.given.clear()
+            time += 45.days
+            val one = reached(past)
+            pages(one) { _, history ->
+                until("what was left") { past.given == left && history.of(one) == null }
+                delay(200.milliseconds)
+                gate.complete(Unit)
+                until("what changed by $changed") { past.given == left + 2L }
+            }
         }
         assertEquals(emptyList(), err)
     }

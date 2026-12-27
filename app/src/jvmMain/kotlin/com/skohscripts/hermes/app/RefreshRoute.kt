@@ -92,6 +92,9 @@ internal fun LocalStore.refreshTime(delivery: DeliveryTrackerSettings): String? 
 /** [instant] as a page shows a time: `yyyy-MM-dd HH:mm` in the machine's time zone. */
 internal fun localTime(instant: Instant): String = instant.atZone(ZoneId.systemDefault()).format(REFRESH_TIME)
 
+/** The day of [instant] in the machine's time zone. */
+internal fun dayOf(instant: Instant): java.time.LocalDate = instant.atZone(ZoneId.systemDefault()).toLocalDate()
+
 /** The refresh line, the end of the line under a title (work-queues R25): the time of the last refresh, or that there was none. */
 internal fun P.refreshed(refreshedAt: String?) {
     +" · "
@@ -118,7 +121,7 @@ internal const val HISTORY_STALE_DAYS = 30
  * with what stopped it for who [mayRefresh], how far one of an earlier start was [cut], or when it was read, and whether to read it again.
  */
 internal fun historySentence(readAt: Instant?, cut: CutReading?, stands: Standing?, mayRefresh: Boolean, today: java.time.LocalDate): String {
-    val days = readAt?.let { java.time.temporal.ChronoUnit.DAYS.between(it.atZone(ZoneId.systemDefault()).toLocalDate(), today) }
+    val days = readAt?.let { java.time.temporal.ChronoUnit.DAYS.between(dayOf(it), today) }
     return when {
         stands?.queued == true -> message("backfill.turn")
         stands?.until != null && stands.error == null -> message("backfill.sparing", stands.read, stands.items, localTime(stands.until))
