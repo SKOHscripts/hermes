@@ -199,6 +199,26 @@ internal class Door(
     /** What the page shown after an unlock says of the keyring (R10), or `null` when it holds the passphrase. */
     fun keyringSentence(): String? = (keyringCopy as? KeyringCopy.Refused)?.let { message("keyring.unavailable", it.answer) }
 
+    /** What the keyring answers when it cannot be written, or `null` (R18): only a writing tells, on an account that holds nothing. */
+    suspend fun keyringRefusal(): String? = withContext(Dispatchers.IO) {
+        try {
+            keyring.set("probe/$directory", "probe")
+            runCatching { keyring.delete("probe/$directory") }
+            null
+        } catch (e: KeyringException) {
+            e.message.orEmpty()
+        }
+    }
+
+    /** Whether the system keyring holds a passphrase for this data directory (R19). */
+    suspend fun holdsCopy(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            !keyring.get(passphraseAccount(directory)).isNullOrEmpty()
+        } catch (e: KeyringException) {
+            false
+        }
+    }
+
     /** Makes sure that the system keyring holds [passphrase] (R10): written when it is missing or differs; a keyring that refuses stops nothing. */
     private suspend fun keepCopy(passphrase: CharArray) {
         keyringCopy = withContext(Dispatchers.IO) {
@@ -543,7 +563,7 @@ private fun FlowContent.quitButton() = form(action = "/quit", method = FormMetho
 internal fun Application.lockPages(door: Door, notice: Notice, restart: Restart, window: Boolean) {
     val directory = "${door.directory}"
 
-    fun HTML.unlockPage(asked: String, form: Boolean, problem: String? = null) {
+    fun HTML.unlockPage(asked: String, form: Boolean, problem: String? = null, kept: Boolean = false) {
         pageHead(message("unlock.pageTitle"))
         bare {
             h1 { +message("unlock.heading") }
@@ -554,7 +574,7 @@ internal fun Application.lockPages(door: Door, notice: Notice, restart: Restart,
                     passphraseField("passphrase", message("unlock.passphrase"), new = false, focus = true)
                     p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("unlock.submit") } }
                 }
-                note { +message("unlock.forgotten", directory) }
+                note { +if (kept) message("unlock.forgotten", directory) else message("unlock.noCopy") }
                 note { +message("unlock.startOver", directory) }
                 if (window) quitButton()
             } else {
@@ -579,7 +599,7 @@ internal fun Application.lockPages(door: Door, notice: Notice, restart: Restart,
         }
     }
 
-    fun HTML.protectPage(form: Boolean, problem: String? = null) {
+    fun HTML.protectPage(form: Boolean, problem: String? = null, refusal: String? = null) {
         pageHead(message("protect.pageTitle"))
         bare {
             h1 { +message("protect.heading") }
@@ -590,7 +610,7 @@ internal fun Application.lockPages(door: Door, notice: Notice, restart: Restart,
                 return@bare
             }
             p { +message("protect.intro", directory) }
-            p { +message("protect.rules", "$PASSPHRASE_MIN") }
+            p { +"${message("protect.rules", "$PASSPHRASE_MIN")} ${refusal?.let { message("protect.noCopy", it) } ?: message("protect.copy")}" }
             p { +message("protect.clearFiles") }
             form(action = "/protect", method = FormMethod.post) {
                 passphraseField("passphrase", message("protect.passphrase"), new = true, focus = true)
@@ -626,14 +646,31 @@ internal fun Application.lockPages(door: Door, notice: Notice, restart: Restart,
 
     fun ApplicationCall.enter() = response.cookies.append(Cookie(UNLOCKED_COOKIE, door.session(), path = "/", httpOnly = true, extensions = mapOf("SameSite" to "Strict")))
 
+    /** The unlock page with its form, which names the keyring only when it holds the passphrase (R19). */
+    suspend fun ApplicationCall.askPassphrase(status: HttpStatusCode = HttpStatusCode.OK, problem: String? = null) {
+        val kept = door.holdsCopy()
+        respondHtml(status) { unlockPage(asked(), form = true, problem, kept) }
+    }
+
+    /** The page of the choice, which promises a copy of the passphrase only where the keyring can keep one (R18). */
+    suspend fun ApplicationCall.askProtection(status: HttpStatusCode = HttpStatusCode.OK, problem: String? = null) {
+        val here = !door.elsewhere(this)
+        val refusal = if (here) door.keyringRefusal() else null
+        respondHtml(status) { protectPage(form = here, problem, refusal) }
+    }
+
     routing {
         get("/unlock") {
             when (val state = door.state) {
                 DoorState.Clear -> call.seeOther("/")
                 DoorState.Undecided -> call.seeOther("/protect")
                 is DoorState.Broken -> call.respondHtml(HttpStatusCode.Locked) { brokenPage(state, here = !door.elsewhere(call)) }
-                is DoorState.Locked -> call.respondHtml { unlockPage(call.asked(), form = !door.elsewhere(call)) }
-                is DoorState.Unlocked -> if (door.entered(call)) call.seeOther(call.asked()) else call.respondHtml { unlockPage(call.asked(), form = !door.elsewhere(call)) }
+                is DoorState.Locked -> if (door.elsewhere(call)) call.respondHtml { unlockPage(call.asked(), form = false) } else call.askPassphrase()
+                is DoorState.Unlocked -> when {
+                    door.entered(call) -> call.seeOther(call.asked())
+                    door.elsewhere(call) -> call.respondHtml { unlockPage(call.asked(), form = false) }
+                    else -> call.askPassphrase()
+                }
             }
         }
         post("/unlock") {
@@ -648,15 +685,15 @@ internal fun Application.lockPages(door: Door, notice: Notice, restart: Restart,
                         door.keyringSentence()?.let { notice.set(it) }
                         call.seeOther(call.asked())
                     }
-                    Tried.Wrong -> call.respondHtml(HttpStatusCode.Unauthorized) { unlockPage(call.asked(), form = true, message("unlock.wrong")) }
-                    Tried.Busy -> call.respondHtml(HttpStatusCode.TooManyRequests) { unlockPage(call.asked(), form = true, message("unlock.busy")) }
-                    is Tried.Failed -> call.respondHtml(HttpStatusCode.InternalServerError) { unlockPage(call.asked(), form = true, message("unlock.failed", tried.why)) }
+                    Tried.Wrong -> call.askPassphrase(HttpStatusCode.Unauthorized, message("unlock.wrong"))
+                    Tried.Busy -> call.askPassphrase(HttpStatusCode.TooManyRequests, message("unlock.busy"))
+                    is Tried.Failed -> call.askPassphrase(HttpStatusCode.InternalServerError, message("unlock.failed", tried.why))
                 }
             }
         }
         get("/protect") {
             when (door.state) {
-                DoorState.Undecided -> call.respondHtml { protectPage(form = !door.elsewhere(call)) }
+                DoorState.Undecided -> call.askProtection()
                 DoorState.Clear -> call.respondHtml { laterPage(call.viewer) }
                 is DoorState.Unlocked -> call.seeOther("/settings")
                 else -> call.seeOther("/unlock")
@@ -670,13 +707,13 @@ internal fun Application.lockPages(door: Door, notice: Notice, restart: Restart,
                 when (door.state) {
                     DoorState.Undecided -> if (choice == "clear") {
                         when (val chosen = door.stayInClear()) {
-                            is Chosen.Failed -> call.respondHtml(HttpStatusCode.InternalServerError) { protectPage(form = true, chosen.why) }
+                            is Chosen.Failed -> call.askProtection(HttpStatusCode.InternalServerError, chosen.why)
                             // Decided meanwhile, by another call, or just now: the page asked says how.
                             Chosen.Done, Chosen.Already -> call.seeOther("/")
                         }
                     } else {
                         passphraseProblem(CharBuffer.wrap(form["passphrase"]), CharBuffer.wrap(form["again"]))?.let { problem ->
-                            return@post call.respondHtml(HttpStatusCode.BadRequest) { protectPage(form = true, sentence(problem)) }
+                            return@post call.askProtection(HttpStatusCode.BadRequest, sentence(problem))
                         }
                         when (val chosen = door.protect(form["passphrase"])) {
                             Chosen.Done -> {
@@ -687,12 +724,16 @@ internal fun Application.lockPages(door: Door, notice: Notice, restart: Restart,
                             // Another call decided first: this one chose nothing, and gets no session for a
                             // passphrase it did not type. The door says how the installation stands.
                             Chosen.Already -> call.seeOther("/")
-                            is Chosen.Failed -> call.respondHtml(HttpStatusCode.InternalServerError) {
-                                when (val now = door.state) {
-                                    // Encrypted, with stores that did not open: the installation is locked, and its page is the unlock page.
-                                    is DoorState.Locked -> unlockPage("/", form = true, chosen.why)
-                                    is DoorState.Broken -> brokenPage(now, here = true)
-                                    else -> protectPage(form = true, chosen.why)
+                            is Chosen.Failed -> {
+                                // Encrypted, with stores that did not open: the installation is locked, and its page is the unlock page.
+                                val kept = door.holdsCopy()
+                                val refusal = door.keyringRefusal()
+                                call.respondHtml(HttpStatusCode.InternalServerError) {
+                                    when (val now = door.state) {
+                                        is DoorState.Locked -> unlockPage("/", form = true, chosen.why, kept)
+                                        is DoorState.Broken -> brokenPage(now, here = true)
+                                        else -> protectPage(form = true, chosen.why, refusal)
+                                    }
                                 }
                             }
                         }

@@ -167,6 +167,8 @@ private fun Keyring.carry(before: List<Secret>, after: List<Secret>) {
         val next = after.find { it.field == secret.field && it.account != secret.account } ?: continue
         val value = held(secret.account) ?: continue
         if (held(next.account) == null) runCatching { set(next.account, value) }
+        // The former entry leaves only once its copy is read back under the new name (R13).
+        if (held(next.account) == value) runCatching { delete(secret.account) }
     }
 }
 
@@ -499,6 +501,8 @@ internal fun Application.settingsPage(
     fun Keyring.save(fields: Parameters, before: List<Secret>, written: Boolean = false, refusal: ((Boolean) -> String)? = null): Said {
         var refused = 0
         var answer = ""
+        // The variables that give the secrets typed and refused (R12).
+        val variables = mutableListOf<String>()
         fun done(action: () -> Unit): Int = try {
             action()
             1
@@ -516,17 +520,18 @@ internal fun Application.settingsPage(
         val stored = others.sumOf { secret ->
             val typed = fields[secret.field].asSecret()
             // The key of a tracker that the same form takes out of the profile keeps its place.
-            if (typed == null) 0 else done {
+            if (typed == null) return@sumOf 0
+            done {
                 set((after.find { it.field == secret.field } ?: secret).account, typed)
                 running(secret)?.store(typed)
-            }
+            }.also { if (it == 0) variables += secret.variable }
         }
         // A secret goes to the tracker it was typed for and to no other (R9): never to the one that runs when the file names
         // another, nor when what came with it was refused.
         val saved = saved()
         if (refusal == null && saved != null) for ((field, secret) in live) if (saved.opened(field) == profile.opened(field)) secret.use()
         val changed = stored + cleared > 0
-        val failures = listOfNotNull(refusal?.invoke(changed), message("settings.secrets.refused", refused, answer).takeIf { refused > 0 })
+        val failures = listOfNotNull(refusal?.invoke(changed), message("settings.secrets.refused", refused, answer).takeIf { refused > 0 }, message("settings.secrets.variable", variables.size, variables.joinToString()).takeIf { variables.isNotEmpty() })
         val successes = listOfNotNull(
             message(if (late(saved)) "settings.saved" else "settings.saved.inUse").takeIf { refusal == null && (written || changed) },
             message("settings.secrets.done", stored, cleared).takeIf { changed },

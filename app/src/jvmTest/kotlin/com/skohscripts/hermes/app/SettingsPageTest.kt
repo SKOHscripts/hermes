@@ -326,7 +326,7 @@ class SettingsPageTest {
 
         // The keyring refuses: the profile is saved.
         keyring.failure = "no Secret Service"
-        val kept = "1 secret was not changed, the keyring refused: no Secret Service."
+        val kept = "1 secret was not changed, the keyring refused: no Secret Service. To do without the keyring, quit HERMES and start it with the variable HERMES_DELIVERY_TRACKER_TOKEN set."
         assertEquals(HttpStatusCode.SeeOther, press("v:deliveryTracker.project" to "example-group/third", "token" to "glpat-secret-4").status)
         assertEquals("failed: $kept Settings saved: restart HERMES to apply them.", client.notice())
         assertEquals("example-group/third", parseProfile(Files.readString(file)).deliveryTracker.project)
@@ -334,7 +334,7 @@ class SettingsPageTest {
         useLanguage("fr")
         try {
             val french = press("v:name" to "Not A Name", "v:forecast.extraHolidays" to "15/05/2027", "token" to "a", "requestKey" to "b").bodyAsText()
-            assertParts(french, "Rien n’a été enregistré${colon()}2 réglages sont refusés. 2 secrets n’ont pas été modifiés, le trousseau a refusé${colon()}no Secret Service.</p>")
+            assertParts(french, "Rien n’a été enregistré${colon()}2 réglages sont refusés. 2 secrets n’ont pas été modifiés, le trousseau a refusé${colon()}no Secret Service. Pour vous passer du trousseau, quittez HERMES et relancez-le en définissant les variables HERMES_DELIVERY_TRACKER_TOKEN, HERMES_REQUEST_TRACKER_KEY.</p>")
         } finally {
             useLanguage("en")
         }
@@ -378,7 +378,7 @@ class SettingsPageTest {
         }
     }
 
-    /** settings R3, R5: a profile saved under another name takes its secrets with it, and a secret typed afterwards, or in the same form, is filed under that name; an account that holds a secret keeps it. */
+    /** settings R3, R5, R13: a profile saved under another name takes its secrets with it, the former entry deleted once the copy is read back, and a secret typed afterwards, or in the same form, is filed under that name; an account that holds a secret keeps it. */
     @Test
     fun keepsTheSecretsOfARenamedProfile() {
         // As the keyring of the system, which throws for a secret it does not have.
@@ -389,7 +389,7 @@ class SettingsPageTest {
             suspend fun rename(name: String) = assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", edited(stored(), "v:name" to name)).status)
             client.form("/settings/secrets", listOf("token" to "first"))
             rename("my-product")
-            val kept = mapOf("example/delivery-tracker" to "first", "my-product/delivery-tracker" to "first")
+            val kept = mapOf("my-product/delivery-tracker" to "first")
             assertEquals(kept, keyring.secrets)
             assertParts(client.get("/settings").bodyAsText(), "Token of the delivery tracker<br><span class=\"qualifier\">defined in the keyring</span>")
 
@@ -398,17 +398,49 @@ class SettingsPageTest {
             keyring.secrets["other/delivery-tracker"] = "of another installation"
             rename("other")
             assertEquals("of another installation", keyring.secrets["other/delivery-tracker"])
+            assertEquals("second", keyring.secrets["my-product/delivery-tracker"])
 
             // Typed or cleared in the same press as the name.
             keyring.secrets["last/delivery-tracker"] = "of another installation"
             client.form("/settings/profile", edited(stored(), "v:name" to "last", "token" to "third"))
-            assertEquals(listOf("of another installation", "third"), listOf("other", "last").map { keyring.secrets["$it/delivery-tracker"] })
+            assertEquals(listOf(null, "third"), listOf("other", "last").map { keyring.secrets["$it/delivery-tracker"] })
             client.form("/settings/profile", edited(stored(), "v:name" to "end", "clear:token" to "on"))
             assertEquals(listOf(null, null), listOf("last", "end").map { keyring.secrets["$it/delivery-tracker"] })
             // A key typed while its tracker leaves the profile is kept for its return.
             client.form("/settings/profile", edited(stored(), "has:requestTracker" to null, "requestKey" to "key-2"))
             assertEquals("key-2", keyring.secrets["end/request-tracker"])
         }
+        // A copy that cannot be written: the former entry stays.
+        val refusing = object : Keyring by system {
+            override fun set(account: String, secret: String) =
+                if (account.startsWith("renamed/")) throw KeyringException("read only") else keyring.set(account, secret)
+        }
+        keyring.secrets.clear()
+        pages(keyring = refusing) { client ->
+            client.form("/settings/secrets", listOf("token" to "first"))
+            val former = keyring.secrets.toMap()
+            client.form("/settings/profile", edited(stored(), "v:name" to "renamed"))
+            assertEquals(former, keyring.secrets)
+        }
+    }
+
+    /** settings R12: a secret that the keyring refuses names the variable that gives it. */
+    @Test
+    fun namesTheVariableWhenTheKeyringRefuses() = pages { client ->
+        keyring.failure = "no Secret Service"
+        suspend fun press(vararg fields: Pair<String, String>): String? {
+            client.form("/settings/secrets", fields.toList())
+            return client.notice()
+        }
+        val refused = "failed: 1 secret was not changed, the keyring refused: no Secret Service."
+        val without = "To do without the keyring, quit HERMES and start it with"
+        assertEquals("$refused $without the variable HERMES_DELIVERY_TRACKER_TOKEN set.", press("token" to "t"))
+        assertEquals("$refused $without the variable HERMES_REQUEST_TRACKER_KEY set.", press("requestKey" to "k"))
+        assertEquals(
+            "failed: 2 secrets were not changed, the keyring refused: no Secret Service. $without the variables HERMES_DELIVERY_TRACKER_TOKEN, HERMES_REQUEST_TRACKER_KEY set.",
+            press("token" to "t", "requestKey" to "k"),
+        )
+        assertEquals(refused, press("clear:token" to "on"))
     }
 
     /** settings R5: each secret says where it comes from and is never shown; the form stores what is typed, without the white space around it, deletes what is ticked and leaves the rest; what the keyring refuses is said. */
@@ -442,7 +474,7 @@ class SettingsPageTest {
             keyring.failure = "no Secret Service"
             client.form("/settings/secrets", listOf("token" to "glpat-secret-3"))
             val refused = client.get("/settings").bodyAsText()
-            assertParts(refused, "${FAILED_NOTICE}1 secret was not changed, the keyring refused: no Secret Service.</p>", "Token of the delivery tracker<br><span class=\"qualifier\">not defined - the keyring answered: no Secret Service</span>")
+            assertParts(refused, "${FAILED_NOTICE}1 secret was not changed, the keyring refused: no Secret Service. To do without the keyring, quit HERMES and start it with the variable HERMES_DELIVERY_TRACKER_TOKEN set.</p>", "Token of the delivery tracker<br><span class=\"qualifier\">not defined - the keyring answered: no Secret Service</span>")
             assertFalse("glpat" in refused)
         }
     }

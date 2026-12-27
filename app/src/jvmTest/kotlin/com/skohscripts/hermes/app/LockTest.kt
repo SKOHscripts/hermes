@@ -148,6 +148,48 @@ class LockTest {
 
     private suspend fun Browser.unlock(with: String = passphrase, next: String? = null): HttpResponse = post("/unlock" + next?.let { "?next=$it" }.orEmpty(), "passphrase" to with)
 
+    /** encryption R18: without a keyring, the page of the choice says so in place of the promise of a copy. */
+    @Test
+    fun saysBeforeTheChoiceThatNoCopyCanBeKept() = runBlocking {
+        keyring.secrets[account] = "an older passphrase"
+        val hermes = start()
+        val browser = browser(hermes)
+        val promise = "The system keyring of this session keeps a copy of it"
+        val without = "The system keyring is not available (no Secret Service): no copy of the passphrase would be kept, and without the passphrase nothing recovers the data."
+
+        val kept = browser.get("/protect").bodyAsText()
+        assertTrue("length matters more than symbols. $promise" in kept, kept)
+        // The probe leaves nothing, and never touches the account of the passphrase.
+        assertEquals(mapOf(account to "an older passphrase"), keyring.secrets)
+
+        keyring.failure = "no Secret Service"
+        for (page in listOf(browser.get("/protect").bodyAsText(), browser.post("/protect", "passphrase" to "short", "again" to "short").bodyAsText())) {
+            assertTrue(without in page, page)
+            assertFalse(promise in page, page)
+        }
+    }
+
+    /** encryption R19: the unlock page names the keyring only when it holds the passphrase of this folder. */
+    @Test
+    fun namesTheKeyringOnlyWhenItHoldsThePassphrase() = runBlocking {
+        encrypted()
+        val browser = browser(start())
+        val named = "Forgotten? The system keyring of this session keeps it, under HERMES, passphrase/$folder."
+        val none = "Forgotten? HERMES finds no copy of it in the system keyring of this session."
+        suspend fun says(sentence: String, other: String, page: String? = null) {
+            val shown = page ?: browser.get("/unlock").bodyAsText()
+            assertTrue(sentence in shown, shown)
+            assertFalse(other in shown, shown)
+        }
+        says(none, named)
+        says(none, named, browser.unlock("not the passphrase").bodyAsText())
+        keyring.failure = "no Secret Service"
+        says(none, named)
+        keyring.failure = null
+        keyring.secrets[account] = passphrase
+        says(named, none)
+    }
+
     /**
      * encryption R1: an encrypted installation starts locked: it listens, opens none of its stores, and prints
      * where to type the passphrase in place of the line of a running HERMES.
@@ -174,6 +216,7 @@ class LockTest {
     @Test
     fun everyPageLeadsToTheUnlockPage() = runBlocking {
         encrypted()
+        keyring.secrets[account] = passphrase
         val hermes = start(env = env + DISPLAY)
         val browser = browser(hermes)
         assertEquals(HttpStatusCode.SeeOther to "/unlock?next=%2Fwork-items%3Fstate%3Dopen", browser.get("/work-items?state=open").goesTo())

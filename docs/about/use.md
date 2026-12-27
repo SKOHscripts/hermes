@@ -117,7 +117,7 @@ default, and what rests on a key that you leave out writes nothing to your track
 with a link to it.
 
 `hermes token set` asks for the token and stores it in the keyring. On a machine without keyring, set the variable
-`HERMES_DELIVERY_TRACKER_TOKEN` instead.
+`HERMES_DELIVERY_TRACKER_TOKEN` instead. The page "Settings" names it too when the keyring refuses a token.
 
 ## Write to GitHub
 
@@ -362,7 +362,10 @@ that a profile may leave out, and under each name a sentence that says what it c
 leave it blank. The same page stores the token of each tracker in the keyring of your session, or clears it, and never
 shows it. One button saves all that you typed. It checks the whole profile as a start does: with a problem the file
 stays as it is, and the top of the page says which settings are refused and what each one expects, with a link to its
-field; a token is stored all the same. The file as it was is kept next to it, with ".bak" after its name. What
+field; a token is stored all the same.
+When you change the name of the profile there, the tokens follow it: once a copy is read back under the new name,
+HERMES deletes the former entry of the keyring.
+The file as it was is kept next to it, with ".bak" after its name. What
 you save applies once HERMES restarts, a token at once. In its window, HERMES then has the button "Restart HERMES" at
 the top of the page. When the home page says that a token is missing, `hermes --check-keyring`
 tells where each token comes from, and what the keyring answered, without printing any. The rules are in the
@@ -516,7 +519,8 @@ a lost disk gives nothing readable without it.
 - **Forgotten.** HERMES keeps a copy of the passphrase in the keyring of your session, under "HERMES", account
   "passphrase/" followed by the data folder: open the application of your system that shows the keyring (on GNOME,
   "Passwords and Keys") to read it. HERMES never unlocks from that copy and never shows it. Without a keyring HERMES
-  works the same and says so: the passphrase is then kept nowhere. Without the passphrase and without that copy,
+  works the same and says so, before you choose a passphrase too: it is then kept nowhere, and the page "Unlock"
+  says that HERMES finds no copy of it. Without the passphrase and without that copy,
   nothing recovers the data: move the folder away to start over; the cache is read again from the tracker, and
   the recorded history is lost.
 - **Change it** on the settings page, "Change the passphrase", with the current one: nothing is encrypted again,
@@ -580,9 +584,9 @@ What HERMES wrote in your trackers stays there. What it put on your machine goes
    ```
 
 4. Open the application of your system that shows the keyring (on GNOME, "Passwords and Keys") and delete every entry
-   "HERMES" that is left: the token of a second tracker, or of a name that your profile had before. If you encrypted
-   your data, one of them is the passphrase, account "passphrase/" followed by the data folder, which HERMES never
-   deletes. A copy that you kept opens with this passphrase only: write it down first.
+   "HERMES" that is left: the token of a second tracker, or what a name that your profile had before still holds. If
+   you encrypted your data, one of them is the passphrase, account "passphrase/" followed by the data folder, which
+   HERMES never deletes. A copy that you kept opens with this passphrase only: write it down first.
 5. Revoke the tokens, and the key of the request tracker, in the settings of your account on each tracker. Deleted from
    your machine, they still work: a token of GitLab with the scope `api` can write wherever you can. If WALL-E runs in a
    pipeline, remove its job and revoke its token too.
