@@ -102,6 +102,10 @@ internal fun Application.milestonesPage(
     profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit, dryRun: DryRun, today: () -> String = { LocalDate.now().toString() },
 ) = milestonesPage(listOf(Reached(profile, tracker, dryRun)), store, notice, err, today = today)
 
+/** The weekly report of a [profile] alone. */
+internal fun Application.reportPage(profile: Profile, store: LocalStore, today: () -> LocalDate = LocalDate::now) =
+    reportPage(Reached(profile, InMemoryTracker(emptyList()), writing(profile, store)), store, today)
+
 /** The refresh of a [profile] alone, read from [tracker]. */
 internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit) =
     refreshRoute(listOf(Reached(profile, tracker, DryRun(store, profile.deliveryTracker))), store, notice, err)

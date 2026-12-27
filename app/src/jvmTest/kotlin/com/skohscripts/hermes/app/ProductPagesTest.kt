@@ -97,6 +97,7 @@ class ProductPagesTest {
             backlogEdit(trackers, store, notice, err::add)
             categorisationPage(trackers, store, notice, err::add, product.without(Part.BACKLOG)) { "2026-03-18" }
             milestonesPage(trackers, store, notice, err::add, product.without(Part.RELEASES)) { "2026-03-18" }
+            reportPage(trackers.first(), store) { LocalDate.parse("2026-03-18") }
             dryRunPages(trackers, store, notice)
         }
         check(createClient { followRedirects = false })
@@ -338,6 +339,22 @@ class ProductPagesTest {
         pages { client ->
             val text = visible(client.get("/milestones").bodyAsText())
             assertTrue("lib: The history of the tracker was never read" in text && "No milestone in the cache. New milestone · app" in text && "Figures" !in text, text)
+        }
+    }
+
+    /** product R43: a release of the weekly report leads to the work items of its tracker alone, and nowhere when their page does not cover it. */
+    @Test
+    fun leadsFromTheReportToItsTracker() {
+        holdTheSameReleases()
+        fun releases(html: String) = html.substringAfter("<h2>Ongoing releases").substringBefore("<h2")
+        pages { client ->
+            val html = client.get("/report").bodyAsText()
+            assertEquals(listOf("1.0", "2.0").map { "/work-items?milestone=$it&amp;tracker=app" }, Regex("href=\"(/work-items\\?[^\"]*)\"").findAll(html.substringAfter("<main")).map { it.groupValues[1] }.toList())
+        }
+        val apart = productOf(example, tracker("app", """, "parts": ["report"]"""), tracker("lib"))
+        pages(apart, reached(apart)) { client ->
+            val html = client.get("/report").bodyAsText()
+            assertTrue("<span class=\"mono\">1.0</span>" in releases(html) && "/work-items?" !in html.substringAfter("<main"), html)
         }
     }
 

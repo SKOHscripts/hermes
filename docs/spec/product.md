@@ -339,9 +339,9 @@ taken alone.
     "Roadmap" is a panel for each tracker that has a release, and "New milestone" one for each that HERMES writes to
     (R7); their titles end with " · <name>". Without any release, the page says what was read of the history of each
     tracker, after "<name>: ".
-  - The title of a release, in that table and in "Roadmap", leads to the work items of its tracker only: the address
-    says `tracker=<name>`. It is a plain text when the page of the work items does not cover that tracker (R48), whose
-    name would filter nothing there.
+  - The title of a release, in that table, in "Roadmap" and in the weekly report, leads to the work items of its tracker
+    only: the address says `tracker=<name>`. It is a plain text when the page of the work items does not cover that
+    tracker (R48), whose name would filter nothing there.
 - **R44.** (lot 1, then 2) When `GET /product` is requested, HERMES answers the page "Product · HERMES", in this order:
   the trackers (name, provider, access, last reading, open items, closed in the last 4 weeks, next release); "Waiting
   for another tracker" (R26); the product releases with their dates (R29, R33); "To confirm" (R21, R27, R29 and, for
@@ -508,7 +508,8 @@ Its product releases are the steps of the suite: each is an epic of wip with its
   criteria that differ, one that a tracker lacks and a tracker without any
   (`ProductPagesTest.kt::categorisesOverTheTrackers`); "Milestones", with the same titles in each tracker, an overlap
   that one only has, and a tracker that the page of the work items does not cover
-  (`ProductPagesTest.kt::listsTheMilestonesOfEveryTracker`).
+  (`ProductPagesTest.kt::listsTheMilestonesOfEveryTracker`); the releases of the weekly report
+  (`ProductPagesTest.kt::leadsFromTheReportToItsTracker`).
 - R44 to R47: `ProductPagesTest.kt::showsTheProduct`, `::ordersTheQueuesOverTheTrackers`,
   `::reportsTheProduct`, `::saysWhatAProviderLacks`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
@@ -672,7 +673,7 @@ of one tracker. Every page takes `tracker=<name>`, repeated for several.
 | R27 to R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
 | R33 to R36 | `core/product/ProductForecast.kt` | `ProductForecastTest.kt` |
 | R37 to R42 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt`, `OriginTest.kt` |
-| R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt` |
+| R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ReportPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt` |
 | R25, R26, R44 to R47 | `app/ProductPage.kt` and the current pages | `ProductPagesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
 

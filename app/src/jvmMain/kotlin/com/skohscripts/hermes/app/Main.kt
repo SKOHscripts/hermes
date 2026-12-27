@@ -513,7 +513,7 @@ private suspend fun serve(
         historyPage(profile, store)
         learningPage(profile, record, dataFolder, saidOfTheBase, notice, door?.elsewhere ?: { false })
         toDoPage(profile, store, notice)
-        reportPage(profile, store)
+        reportPage(ready.trackers.first(), store)
         themesPages(profile, tracker, store, notice, err, dryRun, record)
         releaseNotesPages(profile, tracker, store, notice, err)
     }

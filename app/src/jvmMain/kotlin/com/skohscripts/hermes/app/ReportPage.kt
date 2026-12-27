@@ -97,9 +97,9 @@ internal fun report(profile: Profile, items: List<WorkItem>, milestones: List<Mi
     )
 }
 
-/** The page of the weekly report (weekly-report R1 to R10): computed from the cache at each display, it writes nothing. */
-internal fun Application.reportPage(profile: Profile, store: LocalStore, today: () -> java.time.LocalDate = java.time.LocalDate::now) {
-    val delivery = profile.deliveryTracker
+/** The page of the weekly report (weekly-report R1 to R10) of the tracker [of]: computed from the cache at each display, it writes nothing. */
+internal fun Application.reportPage(of: Reached, store: LocalStore, today: () -> java.time.LocalDate = java.time.LocalDate::now) {
+    val delivery = of.profile.deliveryTracker
     routing {
         get("/report") {
             val (items, milestones, refreshedAt) = withContext(Dispatchers.IO) {
@@ -108,7 +108,7 @@ internal fun Application.reportPage(profile: Profile, store: LocalStore, today: 
             val durations = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) }
             val query = call.request.queryParameters
             // The forecast of the releases is computed off the request thread (forecast § Non-functional requirements).
-            val report = withContext(Dispatchers.Default) { report(profile, items, milestones, durations, LocalDate.parse(today().toString()), query["days"], query["since"], query["until"]) }
+            val report = withContext(Dispatchers.Default) { report(of.profile, items, milestones, durations, LocalDate.parse(today().toString()), query["days"], query["since"], query["until"]) }
             call.respondHtml {
                 pageHead(message("report.pageTitle"))
                 page("/report", call.viewer) {
@@ -119,7 +119,7 @@ internal fun Application.reportPage(profile: Profile, store: LocalStore, today: 
                             refreshed(refreshedAt)
                         },
                     )
-                    report(report)
+                    report(report, of)
                 }
             }
         }
@@ -180,7 +180,7 @@ private fun FlowContent.shares(name: String, shares: List<Share>, value: (String
     }
 }
 
-private fun MAIN.report(report: Report) {
+private fun MAIN.report(report: Report, of: Reached) {
     val window = report.window
     val stats = report.stats
     val states = report.profile.dependencies?.workflowStates.orEmpty()
@@ -331,7 +331,7 @@ private fun MAIN.report(report: Report) {
             for (row in ongoing) {
                 tr {
                     // The row counts what remains: its link lists the open items (backlog R2).
-                    td { span(MONO) { a(href = address(BacklogFilter(WorkItemState.OPEN, milestone = row.release))) { +row.release } } }
+                    td { span(MONO) { inventory(row.release, of) } }
                     td { dated(dueText(row)) }
                     td { dated(projectedText(row, report.today)) }
                     td { dated(cautiousText(row)) }
