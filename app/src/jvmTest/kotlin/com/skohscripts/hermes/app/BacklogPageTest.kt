@@ -300,7 +300,7 @@ class BacklogPageTest {
         }
     }
 
-    /** backlog R1: the page shows the cached work items with its header and the refresh line; an empty cache asks for a refresh. */
+    /** backlog R1: the page shows the cached work items with its header and the refresh line; an empty cache asks for a refresh, until the project was read. */
     @Test
     fun showsTheCachedWorkItems() = pages { client ->
         val empty = client.get("/work-items")
@@ -314,6 +314,9 @@ class BacklogPageTest {
         )) assertTrue(part in nothing, part)
         for (absent in listOf("<table", "action=\"/work-items\"", "work-items.csv", "<details", "class=\"figures\"")) assertFalse(absent in nothing, absent)
 
+        // Read, and still empty: another refresh would bring nothing.
+        cache()
+        assertTrue("<p>The project has no work item yet: those you create in the tracker show here after a refresh.</p>" in client.get("/work-items").bodyAsText())
         cache(item(1))
         assertTrue("<p class=\"muted\">1 work item</p>" in client.get("/work-items").bodyAsText())
         cache(item(2, open = false), item(1), item(3))

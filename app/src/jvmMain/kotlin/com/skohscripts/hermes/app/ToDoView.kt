@@ -269,7 +269,7 @@ internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
         }
         lastNotice(model.notice, viewer)
         if (plan.total == 0) {
-            p { +message("toDo.empty") }
+            p { +message(if (model.refreshedAt == null) "toDo.empty" else "toDo.none") }
             settingsPanel(model)
             return@page
         }

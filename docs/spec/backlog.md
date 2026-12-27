@@ -24,7 +24,8 @@ numbers (R8 and R13 as rewritten), implemented on 2026-12-25 (#245), as are the 
 row of the milestones (R15 as rewritten). Closing and reopening a work item (R22), and the edit of a closed one (R8
 to R10 as rewritten), implemented on 2026-12-27 (#224).
 A profile that names no state, priority or heading (R4, R5, R8 and R13 as rewritten) implemented on 2026-12-27 (#349).
-Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #224, #245, #349.
+The project that holds nothing (a part of R1, #353) implemented on 2026-12-27.
+Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #224, #245, #349, #353.
 
 ## 1. Business need
 
@@ -61,8 +62,10 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (R3); and the inventory of the cached work items of the profile's project (`storage.md` R13) (BKL-01, the header
   of BKL-18). The page has no card of figures. It reads nothing from the tracker. In a product of several trackers, it
   covers them as `product.md` R43 says. When the cache holds no work item
-  of the project, it shows the heading with "Refresh", then "The cache holds no work item: refresh the backlog." and
-  nothing else. While HERMES reads the project by itself, another sentence takes its place (`storage.md` R29).
+  of the project, it shows the heading with "Refresh", then one sentence and nothing else: "The cache holds no work
+  item: refresh the backlog." until every tracker of the page was read once, and after that "The project has no work
+  item yet: those you create in the tracker show here after a refresh.". While HERMES reads the project by itself,
+  another sentence takes its place (`storage.md` R29).
 - **R2.** When the address carries filters, the inventory keeps the items that pass every one of them (BKL-12): `state`,
   "open", "closed" or "all"; `milestone`, the exact title of the item's milestone; `label`, one of the item's labels,
   exactly; `type`, "tracked" or "development" (R18); `search`, a text, which an item passes when its title holds the
@@ -407,7 +410,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
 
 ### Success criteria
 
-- R1: the demo items from the cache with the header, nothing read from the tracker; the empty cache
+- R1: the demo items from the cache with the header, nothing read from the tracker; the empty cache, the empty project
   (`BacklogPageTest.kt::showsTheCachedWorkItems`); the blocks in the order of R1, without a card of figures, with
   and without a release in the filters (`BacklogPageTest.kt::ordersThePage`); the first row of the list on the
   first screen (`application-theme.md` R28).
