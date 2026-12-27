@@ -13,11 +13,12 @@ the work items closed without being done (R12), which the learning base still ta
 several trackers by a refresh (R8, R9), which skips one without its secret, the place of each token (R6), the
 connectors and the records that the start gives each tracker (R6, R8), the edits of the work items (R4), the key
 `parts` with its defaults and its refusals (R48), and the page of the work items (R2, R43, R48); on 2026-12-27, the
-page "Categorise" and the page "Milestones" with their writes (R2, R4, R43, R48), and the reading of the history of
-every tracker (R8). Until every page reads several trackers (R43), a product of more than one delivery tracker, or of
-more than one request tracker, is refused at start: "product: this version reads one delivery tracker and at most one
-request tracker". So is a tracker whose `parts` are not those of its role, until every page reads them: "product: this
-version gives a tracker the parts of its role: take parts out of <name>". Tickets: #255, #257, #284.
+pages "Categorise", "Milestones" and "Themes" with their writes, and the report of a theme (R2, R4, R43, R48), and the
+reading of the history of every tracker (R8). Until every page reads several trackers (R43), a product of more than one
+delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads one delivery
+tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until every page
+reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets: #255,
+#257, #284.
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -91,6 +92,13 @@ taken alone.
     its access, then refreshes the cache of that tracker. An ID without a name, a name that is not in the product and
     a tracker that the page does not cover answer 404. The notice starts with "<name>: ", and so does the line on the
     standard error after "milestones: ".
+  - With several trackers, the report of a theme (`themes.md` R8, R9) is at `/themes/<name>/<theme>`, and the forms of
+    "Themes" (`themes.md` R11 to R14) are sent to `/themes/<name>`, which creates, to `/themes/<name>/rename` and to
+    `/themes/<name>/delete`. Each reads and writes the labels of that tracker only, with its prefix, its separator, its
+    dry run and its access, then refreshes the cache of that tracker, whatever labels the two have in common. A theme
+    without a name, a name that is not in the product, a tracker that the page does not cover and, when others have
+    theme labels, one without them answer 404. The notice starts with "<name>: ", and so does the line on the standard
+    error after "themes: ".
   - Each tracker follows its own dry run. When it is on for some of them only, the others are written to, and the page
     of what was held back (`dry-run.md` R8) opens with their notice. That page has a block for each tracker that held
     writes of the last operation: its name, its project line, then what one tracker shows.
@@ -339,9 +347,24 @@ taken alone.
     "Roadmap" is a panel for each tracker that has a release, and "New milestone" one for each that HERMES writes to
     (R7); their titles end with " · <name>". Without any release, the page says what was read of the history of each
     tracker, after "<name>: ".
-  - The title of a release, in that table and in "Roadmap", leads to the work items of its tracker only: the address
-    says `tracker=<name>`. It is a plain text when the page of the work items does not cover that tracker (R48), whose
-    name would filter nothing there.
+  - "Themes" (`themes.md` R4, R5, R10, R11) covers the trackers whose parts hold `backlog` and that have theme labels; a
+    line names the others of that part, "No theme labels in the profile for: <names>.", and a product where none has any
+    says what `themes.md` R4 says. Under its heading, each tracker shown has the line that it has on the page of the
+    work items, and the filter "Tracker" is a form above the figures. These are added up, and "themes without work item"
+    is "–" as soon as the labels of a tracker shown could not be read. The table goes tracker after tracker, in the
+    order of the profile, each with its whole tree and the dots of its themes, with the column "Tracker" after "Theme":
+    a theme of the same name in two trackers has a row for each until it is a subject (R27). The menu of a row is named
+    "Edit <label> · <name>" for who does not see the row, and what its box confirms starts with "<name>: ". The panel of
+    the dependencies has a block for each tracker, whose order leads to the reports of that tracker. The open work items
+    without theme are one list. The themes without work item are a list for each tracker, under its name; one that has
+    none says the sentence of `themes.md` R10 after "<name>: ", and one that was not read the first sentence of R6, R8
+    or R9. "New theme" is a panel for each tracker that HERMES writes to (R7), whose title ends with " · <name>".
+  - The report of a theme holds the work items of its tracker only, written as in R3, in the block to copy too. Its
+    title and that of the block name the theme "<label> · <name>".
+  - The title of a release, in the table of "Milestones", in "Roadmap" and in the weekly report, and "Its work items" on
+    the report of a theme lead to the work items of their tracker only: the address says `tracker=<name>`. The title is
+    a plain text when the page of the work items does not cover that tracker (R48), whose name would filter nothing
+    there.
 - **R44.** (lot 1, then 2) When `GET /product` is requested, HERMES answers the page "Product · HERMES", in this order:
   the trackers (name, provider, access, last reading, open items, closed in the last 4 weeks, next release); "Waiting
   for another tracker" (R26); the product releases with their dates (R29, R33); "To confirm" (R21, R27, R29 and, for
@@ -460,7 +483,10 @@ Its product releases are the steps of the suite: each is an epic of wip with its
   and the right of the role (`ProductPagesTest.kt::fixesTheRowOfItsTracker`,
   `ProductPagesTest.kt::refusesWhatTheRoleMayNotWrite`); the creation and the change of a milestone, with trackers
   that hold the same IDs and the same titles, in the same way
-  (`ProductPagesTest.kt::writesTheMilestonesOfItsTracker`).
+  (`ProductPagesTest.kt::writesTheMilestonesOfItsTracker`); the creation, the renaming and the deletion of a theme,
+  with trackers that hold the same labels, in the same way, and with one whose prefix and separator differ
+  (`ProductPagesTest.kt::writesTheThemesOfItsTracker`); the address of the report of a theme, and those that have none
+  (`ProductPagesTest.kt::reportsTheThemeOfItsTracker`).
 - R6, R7: a missing token; no request reaches a read-only tracker, from any page or from WALL-E
   (`ProductRefreshTest.kt::skipsATrackerWithoutToken`, `ProductRefreshTest.kt::reachesEachTrackerWithItsToken`,
   `TokenTest.kt::keepsOneTokenForEachTracker`,
@@ -508,7 +534,11 @@ Its product releases are the steps of the suite: each is an epic of wip with its
   criteria that differ, one that a tracker lacks and a tracker without any
   (`ProductPagesTest.kt::categorisesOverTheTrackers`); "Milestones", with the same titles in each tracker, an overlap
   that one only has, and a tracker that the page of the work items does not cover
-  (`ProductPagesTest.kt::listsTheMilestonesOfEveryTracker`).
+  (`ProductPagesTest.kt::listsTheMilestonesOfEveryTracker`); "Themes", with trees of the same names, a tracker whose
+  labels cannot be read and one without theme labels (`ProductPagesTest.kt::listsTheThemesOfEveryTracker`); the report
+  of a theme that two trackers have, and of one that the other has
+  (`ProductPagesTest.kt::reportsTheThemeOfItsTracker`); the releases of the weekly report
+  (`ProductPagesTest.kt::leadsFromTheReportToItsTracker`).
 - R44 to R47: `ProductPagesTest.kt::showsTheProduct`, `::ordersTheQueuesOverTheTrackers`,
   `::reportsTheProduct`, `::saysWhatAProviderLacks`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
@@ -560,13 +590,14 @@ Acceptance, by the owner:
   tracker (`Reached`), each behind the lock of its access (R7), the write lock and the dry run, in this order. `reach`
   builds them, each with its token, its dry run and its `Record`; `refreshProduct` reads them, and `readHistories`
   their histories.
-- `BacklogPage.kt` in `app` has a `BacklogModel` for each tracker shown, `CategorisationPage.kt` a `Triage` and
-  `MilestonesPage.kt` a `TrackerReleases`; a row of the list holds that of its tracker. `Product.without(part)` names
-  what a page leaves out. `Theme.kt` holds what these pages share: the lines under the title, what is left out, and
-  the filter "Tracker".
-- `BacklogEdit.kt`, `CategorisationPage.kt` and `MilestonesPage.kt` in `app` serve their writes once for each
-  `Reached`, which gives them all that a tracker decides, its address among them (`Reached.at`); `bulkEdit` makes one
-  plan by tracker. `dryRunPages` finds the trackers that held the last operation by the `Operation` they share.
+- `BacklogPage.kt` in `app` has a `BacklogModel` for each tracker shown, `CategorisationPage.kt` a `Triage`,
+  `MilestonesPage.kt` a `TrackerReleases` and `ThemesPage.kt` a `Themes`; a row of the list holds that of its tracker.
+  `Product.without(part)` names what a page leaves out. `Theme.kt` holds what these pages share: the lines under the
+  title, what is left out, and the filter "Tracker".
+- `BacklogEdit.kt`, `CategorisationPage.kt`, `MilestonesPage.kt` and `ThemesPage.kt` in `app` serve their writes once
+  for each `Reached`, which gives them all that a tracker decides, its address among them (`Reached.at`); `bulkEdit`
+  makes one plan by tracker. `dryRunPages` finds the trackers that held the last operation by the `Operation` they
+  share.
 - `Record.kt` in `app`: `Record.of(profile)` gives the record of another tracker in the same base. What the records
   share (the base, the turn of the writes, the copies, the restore) is in one place, `SharedBase`.
 - The engines that work inside a tracker (blocked-by section, propagation, native mirror, guards, reminders of WALL-E)
@@ -656,14 +687,15 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 `GET /product/subjects/<id>`; `POST /product/subjects`, `/product/releases`, `/product/people` and the same with
 `/<id>` and `/<id>/delete`. The address of a work item takes the name of its tracker,
 `/work-items/<name>/<number>/edit` and `/categorisation/<name>/<number>`, and that of a milestone too,
-`/milestones/<name>/<id>`, as does the address of a creation, `/milestones/<name>`; the current ones stay for a product
-of one tracker. Every page takes `tracker=<name>`, repeated for several.
+`/milestones/<name>/<id>`, as does the address of a creation, `/milestones/<name>`, and those of a theme,
+`/themes/<name>/<theme>`, `/themes/<name>`, `/themes/<name>/rename` and `/themes/<name>/delete`; the current ones stay
+for a product of one tracker. Every page takes `tracker=<name>`, repeated for several.
 
 ### Traceability
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/BacklogEdit.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/DryRun.kt` | `ProductProfileTest.kt`, `ItemRefTest.kt`, `ProductPagesTest.kt` |
+| R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/BacklogEdit.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/DryRun.kt` | `ProductProfileTest.kt`, `ItemRefTest.kt`, `ProductPagesTest.kt` |
 | R6 to R10 | `app/ProductReader.kt`, `app/RefreshRoute.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt` |
 | R11, R12 | `core/product/Product.kt`, `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt` |
 | R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
@@ -672,7 +704,7 @@ of one tracker. Every page takes `tracker=<name>`, repeated for several.
 | R27 to R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
 | R33 to R36 | `core/product/ProductForecast.kt` | `ProductForecastTest.kt` |
 | R37 to R42 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt`, `OriginTest.kt` |
-| R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt` |
+| R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ReportPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt` |
 | R25, R26, R44 to R47 | `app/ProductPage.kt` and the current pages | `ProductPagesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
 
@@ -735,6 +767,15 @@ of one tracker. Every page takes `tracker=<name>`, repeated for several.
 - **One panel "New milestone" for each tracker** (2026-12-27, #257, R4): the panel names the tracker, and its address
   says where the milestone goes. Rejected: a list of the trackers in one form, where the choice left as it was writes
   to the wrong project.
+- **The table of "Themes" goes tracker after tracker** (2026-12-27, #257, R43): a theme has its place in the tree of its
+  tracker. Rejected: one list by name, where a theme of `lib` whose parent has no work item stands under that of `app`;
+  and one row for a name that two trackers have, which is a subject (R27), with its own page, in lot 2.
+- **The figure "themes without work item" is "–" as soon as one tracker does not answer** (2026-12-27, #257, R43): these
+  themes come from the tracker itself. Rejected: the sum of the others, too low without a word. The heading over their
+  lists counts what these hold, above the sentence of the tracker that did not answer.
+- **The report of a theme names its tracker in its path** (2026-12-27, #257, R4), as the other pages of one thing do.
+  Rejected: `/themes/<theme>?tracker=<name>`: without its parameter, the address would lead to the theme of another
+  tracker.
 - **The histories are read one tracker after the other** (2026-12-27, #257, R8): a reading asks the tracker twice for
   each work item while the page waits without a word, which #238 is about. Rejected until then: four trackers at once,
   as a refresh does; it belongs with the progress that #238 shows.
