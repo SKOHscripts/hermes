@@ -30,12 +30,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -209,6 +212,25 @@ class HistoryReadingTest {
             }
         }
         assertEquals(emptyList(), err)
+    }
+
+    /** storage R26: whoever asks makes a reading go on from the very moment when it comes to rest, here 100 times: the try that ends answers for nobody else. */
+    @Test
+    fun goesOnFromTheMomentItRests() = runBlocking {
+        val tries = AtomicInteger()
+        val past = Past(listOf(item(1))) { tries.incrementAndGet(); throw TrackerException(TrackerError.LimitReached(3600)) }
+        val one = refreshed(past)
+        reading(one).use { history ->
+            fun rests() = history.of(one)?.until?.let { it > time.now } == true
+            repeat(100) {
+                time += 2.hours
+                history.start()
+                withTimeout(20.seconds) { while (!rests()) yield() }
+                val before = tries.get()
+                history.ask()
+                until("another try") { tries.get() > before && rests() }
+            }
+        }
     }
 
     /** storage R30: with `refreshAfterHours` at 0, HERMES reads the history only behind a refresh asked since it started. */
@@ -403,7 +425,7 @@ class HistoryReadingTest {
 
             // One that rests keeps nobody waiting.
             gate.complete(Unit)
-            until("the end of lib") { readAt("group/lib") != null }
+            until("the end of lib") { readAt("group/lib") != null && history.of(second) == null }
             assertTrue(history.of(first)?.until != null)
 
             for (past in listOf(app, lib)) past.before = { awaitCancellation() }

@@ -416,8 +416,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   do about it, the error logged, the form of another site (`MilestonesPageTest.kt::readsTheHistoryOfTheTracker`); the
   sentence of a reading that an earlier start left (`MilestonesPageTest.kt::saysWhereTheReadingStopped`); how far a
   reading is, when it goes on, what stopped it, a shared view, and the button while it runs, while it waits and once it
-  has ended (`HistoryReadingTest.kt::saysWhereItStands`); the sentence of one that leaves requests to the others,
-  without a notice (`HistoryReadingTest.kt::goesFurtherWhenAsked`), and that of one that waits for its turn
+  has ended (`HistoryReadingTest.kt::saysWhereItStands`), and at the very moment when it comes to rest
+  (`HistoryReadingTest.kt::goesOnFromTheMomentItRests`); the sentence of one that leaves requests to the others, without
+  a notice (`HistoryReadingTest.kt::goesFurtherWhenAsked`), and that of one that waits for its turn
   (`HistoryReadingTest.kt::takesTurnsAtAnAddress`); the right, by the test of `roles-permissions.md` that lists the
   right of every address.
 - R31: a write beside a transaction that has read first, beside a refresh and beside a save, in clear and encrypted
@@ -588,10 +589,12 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - `HistoryReading.kt` (R25, R26, R30, R32, R33), same package: for each tracker, one coroutine of a scope of its own
   runs `backfillHistory`, which tells how far it is before each work item. A try that stops leaves a `Standing`, which
   the page reads with `HistoryReading.of`, and starts the next one after its rest. `start` starts what is due:
-  `autoRefresh` calls it beside `AutoRefresh.start` and once a refresh of HERMES has ended. `ask` is the button's. A
-  lock for each address gives the turns (R33): `read` takes it for one try, and gives it back before the rest.
-  `DeliveryTracker.sparedUntil` says when only what R32 leaves is left; the reading of the learning base asks it too,
-  for a fifth. `refreshRoute` closes the readings when the application stops, before the stores.
+  `autoRefresh` calls it beside `AutoRefresh.start` and once a refresh of HERMES has ended. `ask` is the button's.
+  `read` gives the try that runs, or starts one, and `end` ends it: each holds its entry in `tries` meanwhile, so that
+  whoever sees a reading end or come to rest may start the next one at once. A lock for each address gives the turns
+  (R33): `read` takes it for one try, and gives it back before the rest. `DeliveryTracker.sparedUntil` says when only
+  what R32 leaves is left; the reading of the learning base asks it too, for a fifth. `refreshRoute` closes the readings
+  when the application stops, before the stores.
 - The application image gains the JDK module `java.sql`, which the SQLite driver needs (`build.md` § Design).
 
 ### Data model and migrations
@@ -827,6 +830,12 @@ The version is SQLite's `PRAGMA user_version`.
   address take turns too, which costs time only. *Known bounds*: the reading of the learning base after a refresh
   (`machine-learning.md` R57), 500 work items at most, may still run beside; and when HERMES stops, a reading asked for
   again whose turn has not come is not kept, as nothing was read of it.
+- **What a reading says and whether it runs change together** (2026-12-27, #238, R26, R30). The page said that a reading
+  rested some microseconds before its try was over: "Read the history" pressed in between joined that try, and nothing
+  went on; of 1,311 presses sent at that moment, 396 were lost. The other way round, a visit that had found a reading
+  due could start it again after it had run and come to rest. *Known bound*: a person who asks while a reading that
+  leaves requests to the others (R32) writes down what it read still joins it; the page says that it rests, and asking
+  again makes it go on.
 - **A reading of the history holds no lock** (2026-12-27, #238, R28, R30): it may last hours, and "Refresh" would wait
   for it; the turns of R33 are between readings only. It looks at the cache again before it writes, and reads what
   changed meanwhile; two writes that meet wait for each other (R31).
