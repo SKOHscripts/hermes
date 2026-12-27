@@ -502,7 +502,8 @@ Each feature of the inventory that this part does not cover goes to the part or 
 - **Closing several work items at once**: a slip on a selection would notify as many people as it has rows, and each
   would be reopened one by one.
 - **The reason of a closing** (not planned, a duplicate): GitLab keeps none, and the labels of the profile that say it
-  (`notDelivered`, `product.md` R12) are added in the same form. GitHub keeps one, and HERMES only reads GitHub.
+  (`notDelivered`, `product.md` R12) are added in the same form. GitHub keeps one: an issue that HERMES closes is
+  "completed" there, and whoever means "not planned" says so on GitHub, which HERMES reads (`providers.md` R34).
 - **A hue for a priority or a workflow state**: `application-theme.md` R22.
 - **The last comment as a tooltip and the icon of the reference** (a part of BKL-15): the text is written under
   the title, where a touch screen and a screen reader find it.

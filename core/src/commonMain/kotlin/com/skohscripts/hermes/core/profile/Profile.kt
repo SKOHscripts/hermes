@@ -168,7 +168,8 @@ private const val REFRESH_AFTER_HOURS = 24
 
 /**
  * The delivery tracker of a profile. [access], [name] and [parts] come from the product that lists it (product R1, R48); a
- * profile that names its one tracker may write to it, gives it no name, and steers with all of it.
+ * profile that names its one tracker may write to it, except to a repository of GitHub, gives it no name, and steers with
+ * all of it.
  */
 @Serializable
 data class DeliveryTrackerSettings(
@@ -347,10 +348,11 @@ internal val ADDRESS = TextPattern(
 
 private val DAY = TextPattern("^\\d{4}-\\d{2}-\\d{2}$", "a day", "2027-05-15")
 
-/** The provider of the delivery trackers that HERMES reads on GitHub (providers R34). */
+/** The provider of the delivery trackers that are repositories of GitHub (providers R34). */
 const val GITHUB = "github"
 
-private val GITHUB_PROJECT = Regex("[^/\\s]+/[^/\\s]+")
+/** What GitHub lets an owner and a repository be called: they are parts of the address of a write (providers R42), so never ".." nor a sign of an address. */
+private val GITHUB_PROJECT = Regex("[\\w-]+/(?!\\.{1,2}$)[\\w.-]+")
 
 /** The keys of an earlier release that a profile may still hold, whatever their value, and that nothing reads (skeleton R6). */
 val RETIRED_KEYS: Set<String> = setOf("dependencies.requestLink")
@@ -537,7 +539,7 @@ internal fun decodeProfile(root: JsonElement): Profile {
     val tracker = profile.deliveryTracker
     val requests = profile.requestTracker?.let { it.copy(apiUrl = it.apiUrl.removeSuffix("/")) }
     return profile.copy(
-        deliveryTracker = tracker.copy(apiUrl = tracker.apiUrl.removeSuffix("/")),
+        deliveryTracker = tracker.copy(apiUrl = tracker.apiUrl.removeSuffix("/"), access = if (tracker.provider == GITHUB) Access.READ else Access.WRITE),
         dependencies = profile.dependencies?.let {
             it.copy(
                 workItemAddress = it.workItemAddress.takeIf { address -> address != EXAMPLE_WORK_ITEM },

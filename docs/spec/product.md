@@ -63,9 +63,10 @@ taken alone.
 
 - **R1.** When a profile holds a `product` object, HERMES steers the trackers it lists, from 1 to 20, of which one at
   least has the role "delivery". A profile with `deliveryTracker`, and `requestTracker` if any, stays valid: it is a
-  product of one delivery tracker and at most one request tracker, whose access is "write". A profile that holds both
-  forms is refused: "product: a profile lists its trackers in product, or names them in deliveryTracker and
-  requestTracker, not both".
+  product of one delivery tracker and at most one request tracker, whose access is "write", except that of a GitHub
+  repository, which is "read": HERMES writes to a repository only when `product` lists it with the access "write" (R7).
+  A profile that holds both forms is refused: "product: a profile lists its trackers in product, or names them in
+  deliveryTracker and requestTracker, not both".
 - **R2.** When the product has one delivery tracker, the pages are as they are without this spec: no column, no filter
   and no prefix for the tracker.
 - **R3.** When the product has several trackers, HERMES writes a work item `<name of the tracker>#<number>`, for
@@ -139,12 +140,12 @@ taken alone.
     command and the variable: "no token for <name> of profile <profile name>: give it on the page "Settings", run
     `hermes token set --tracker <name>` or set HERMES_TOKEN_<NAME>".
 - **R7.** When HERMES is about to write to a tracker whose access is "read", the default in `product`, it sends
-  nothing and answers "<name> is read-only in the profile". The pages show no form that would write to it. The lock
-  stands before every connector, for a person, for WALL-E and for an agent alike (0010).
-  - Every tracker that HERMES only reads is shown so, one whose connector writes nothing among them (`providers.md`
-    R38): the pages hide the edit of a work item and of a selection, the choices of the categorisation, and the
-    creation, the change, the renaming and the deletion of milestones and themes; the address of the edit form answers
-    404.
+  nothing and answers "<name> is read-only in the profile", with the project for a tracker that has no name (R1). The
+  pages show no form that would write to it. The lock stands before every connector, for a person, for WALL-E and for an
+  agent alike (0010).
+  - Every tracker that HERMES only reads is shown so, whatever its provider: the pages hide the edit of a work item and
+    of a selection, the choices of the categorisation, and the creation, the change, the renaming and the deletion of
+    milestones and themes; the address of the edit form answers 404.
   - A synchronisation still reads the requests and the tracker, and keeps what it reads; it plans no write and no
     dependency run, whatever the dry run says. The page "Synchronise" says "HERMES only reads this tracker: a
     synchronisation reads, and writes nothing." in place of the card of the dry run, without the link to the preview;
@@ -474,7 +475,8 @@ says "none" is hidden (R47).
 | Priority, weight, assignee | none: hidden (R47) | none | none |
 
 Its product releases are the steps of the suite: each is an epic of wip with its sub-issues in the three repositories
-(R29, by the parent). A sandbox repository joins it with the access "write" when the agents write (0010).
+(R29, by the parent). The sandbox repository of the agents, SKOHscripts/sandbox-hermes, is not in it: it is steered by a
+profile of its own, the only one that gives the access "write" (§ Decisions, "The bounds of an agent").
 
 ### Errors and edge cases
 
@@ -518,7 +520,8 @@ Its product releases are the steps of the suite: each is an epic of wip with its
 - R1, R3, R5: the two forms, the names, the context over the shared conventions, the refusals
   (`ProductProfileTest.kt::readsAProduct`, `ProductProfileTest.kt::readsTheProfileOfOneTracker`,
   `ProductProfileTest.kt::refusesBothForms`, `ProductProfileTest.kt::refusesAWrongProduct`,
-  `ProductProfileTest.kt::takesTheContextOfTheTracker`, `ProductProfileTest.kt::sharesNoAddressOfAWorkItem`).
+  `ProductProfileTest.kt::takesTheContextOfTheTracker`, `ProductProfileTest.kt::sharesNoAddressOfAWorkItem`); a GitHub
+  repository named without a list is only read (`ProfileTest.kt::readsAGitHubTracker`).
 - R2: with one tracker, every page is the same, byte for byte, as before
   (`ProductPagesTest.kt::changesNothingForOneTracker`).
 - R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`,
@@ -543,8 +546,8 @@ Its product releases are the steps of the suite: each is an epic of wip with its
   (`ProductRefreshTest.kt::skipsATrackerWithoutToken`, `ProductRefreshTest.kt::reachesEachTrackerWithItsToken`,
   `TokenTest.kt::keepsOneTokenForEachTracker`,
   `ProductAccessTest.kt::sendsNoWriteToAReadOnlyTracker`, `ProductAccessTest.kt::hidesTheFormsThatWrite`,
-  `DryRunTest.kt::synchronisesByReading`, `ProductPagesTest.kt::turnsTheDryRunOfOneTracker`; for WALL-E, the test of
-  `ci-robot.md` R6).
+  `DryRunTest.kt::synchronisesByReading`, `ProductPagesTest.kt::turnsTheDryRunOfOneTracker`,
+  `GitHubPagesTest.kt::writesToARepositoryGivenAsWritable`; for WALL-E, the test of `ci-robot.md` R6).
 - R8, R9, R10: one tracker down, one that asks to wait (`ProductRefreshTest.kt::keepsTheLastReadingOfAFailedTracker`,
   `ProductRefreshTest.kt::readsFourTrackersAtOnce`, `ProductRefreshTest.kt::reachesEachTrackerWithItsToken`,
   `ProductRefreshTest.kt::waitsAsTheTrackerAsks`, `::saysAnOldReading`); the history of every tracker, with one that
@@ -765,8 +768,8 @@ of the dry run, `/sync/dry-run/<name>`; the current ones stay for a product of o
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/BacklogEdit.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/DryRun.kt`, `app/SyncPage.kt` | `ProductProfileTest.kt`, `ItemRefTest.kt`, `ProductPagesTest.kt` |
-| R6 to R10 | `app/ProductReader.kt`, `app/RefreshRoute.kt`, `app/SyncPage.kt`, `app/DryRun.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt`, `ProductPagesTest.kt` |
+| R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/BacklogEdit.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/DryRun.kt`, `app/SyncPage.kt` | `ProductProfileTest.kt`, `ProfileTest.kt`, `ItemRefTest.kt`, `ProductPagesTest.kt` |
+| R6 to R10 | `app/ProductReader.kt`, `app/RefreshRoute.kt`, `app/SyncPage.kt`, `app/DryRun.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `GitHubPagesTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt`, `ProductPagesTest.kt` |
 | R11, R12 | `core/product/Product.kt`, `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt` |
 | R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
 | R18 to R20, R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |
@@ -888,6 +891,17 @@ of the dry run, `/sync/dry-run/<name>`; the current ones stay for a product of o
 - **The number stays inside a tracker** (2026-12-26). Rejected: a text key everywhere, which would touch every engine
   for no gain; a number of HERMES's own, which nobody could read.
 - **Read by default** (2026-12-26): a tracker added to a product is often another team's.
+- **A GitHub repository named without a list is read** (2026-12-27, #264, R1). HERMES wrote nothing to GitHub until
+  then, whatever the profile said, and an update must not turn those profiles into ones that write. Rejected: "write",
+  as for a GitLab project; and a key `deliveryTracker.access`, a second place for what the list says, until the settings
+  form edits a product.
+- **The bounds of an agent** (2026-12-27, #264, which 0010 deferred). An autonomous agent plays a person who steers,
+  through the pages of a HERMES of its own, on SKOHscripts/sandbox-hermes, whose data is invented. There it may do all
+  that the pages offer; no other tracker of its profile has the access "write", and R7 holds it to that. HERMES is not
+  given a token that opens another repository: it gets one limited to the sandbox or, without it, the address of a local
+  program that passes on the reads and the writes of the sandbox, refuses the rest and keeps a journal. A run is
+  reported in one text: what stopped the agent, the most serious first, each with what it did and what it saw; then what
+  it wrote, compared with what GitHub holds. It opens no issue: the owner chooses what becomes one.
 - **A key of the profile says where an item without state goes** (2026-12-26, the owner's choice, R14): in the suite,
   no state label means ready, while in the reference profile it means "to qualify", which stays the default. Rejected:
   a label "ready" to add in the three repositories.

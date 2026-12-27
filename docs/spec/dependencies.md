@@ -923,8 +923,11 @@ string has at least one character, and every list holds strings of at least one 
   added by the run (`withScopeRule`), not by that function.
 - **The link to a request is as wide as the request tracker writes it, and the narrower one is for GitHub** (2026-12-27,
   #288, R45): a request row whose link nothing recognises is dropped by the next rewrite (R13), so where HERMES writes,
-  beside GitLab, the path is enough, as in the pattern that the example profile gave. HERMES only reads GitHub: there a
-  link left out loses nothing, and an issue of another repository taken for a request would be a false blocker.
+  beside GitLab, the path is enough, as in the pattern that the example profile gave. Beside GitHub, an issue of another
+  repository taken for a request would be a false blocker. Since HERMES writes there too (2026-12-27, #264), a row whose
+  address the profile does not give, a request or an issue of another repository, goes at the next rewrite of the
+  section, as any other text of a section that HERMES writes: the description it replaces stays in the local store
+  (`storage.md` R5).
   Rejected: the address of the request tracker in every pattern (a tracker that moved, or a `requestAddress` on another
   host than `requestTracker.apiUrl`, would lose its rows); no pattern without a request tracker (WALL-E does not need
   one in its profile, and would delete the request rows of the project).

@@ -2,7 +2,9 @@ package com.skohscripts.hermes.providers.github
 
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.Comment
+import com.skohscripts.hermes.core.DELIVERY_TRACKER_WRITE
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.ErrorDescription
 import com.skohscripts.hermes.core.FamilyItem
 import com.skohscripts.hermes.core.HierarchyItem
@@ -21,6 +23,9 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.checkWriteLock
+import com.skohscripts.hermes.core.guardDescription
+import com.skohscripts.hermes.core.guards.DescriptionRules
 import com.skohscripts.hermes.providers.forTracker
 import com.skohscripts.hermes.providers.get
 import com.skohscripts.hermes.providers.list
@@ -36,47 +41,61 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.Url
 import io.ktor.http.content.TextContent
+import io.ktor.http.encodeURLParameter
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
- * The GitHub connector (providers R34 to R38): reads the issues of [project], `owner/repository`, at the API address
- * [apiUrl], and writes nothing. Every read is a query of the query endpoint, which leaves the pull requests out and gives
- * the parents and the links with the issues. [client] brings the engine and [token] is asked for at each request, as for
- * the GitLab connector.
+ * The GitHub connector (providers R34 to R37, R41 to R45): the issues of [project], `owner/repository`, at the API address
+ * [apiUrl]. Every read is a query of the query endpoint, which leaves the pull requests out and gives the parents and the
+ * links with the issues; every write is a REST request, whose address names the repository. [client] brings the engine,
+ * [token] is asked for at each request and [descriptionWrites] gives what a description write needs, as for the GitLab
+ * connector.
  */
-class GitHubTracker(apiUrl: String, private val project: String, private val token: () -> String, client: HttpClient, retries: Int = 3) : DeliveryTracker {
+class GitHubTracker(
+    apiUrl: String,
+    private val project: String,
+    private val token: () -> String,
+    client: HttpClient,
+    private val descriptionWrites: DescriptionWrites? = null,
+    retries: Int = 3,
+) : DeliveryTracker {
     /** With a [token] that stays the same. */
-    constructor(apiUrl: String, project: String, token: String, client: HttpClient, retries: Int = 3) : this(apiUrl, project, { token }, client, retries)
+    constructor(apiUrl: String, project: String, token: String, client: HttpClient, descriptionWrites: DescriptionWrites? = null, retries: Int = 3) :
+        this(apiUrl, project, { token }, client, descriptionWrites, retries)
 
-    private val client = client.forTracker(retries, readsOnly = true)
+    private val reader = client.forTracker(retries, readsOnly = true)
+    private val writer = client.forTracker(0)
     private val host = Url(apiUrl).host
+    private val repositoryUrl = "$apiUrl/repos/$project"
+
+    /** The end of the limit that GitHub answered to a write: no other is sent until then (R45). */
+    private var limited: TimeMark? = null
 
     // A server of one's own answers its queries beside its REST address, github.com under its address.
     private val queryUrl = (if (apiUrl.endsWith("/api/v3")) apiUrl.removeSuffix("/v3") else apiUrl) + "/graphql"
 
-    override val capabilities: Set<Capability> = setOf(
-        Capability.LABELS, Capability.MILESTONES, Capability.ASSIGNEES, Capability.LINKS, Capability.HISTORY, Capability.COMMENTS, Capability.HIERARCHY,
-    )
+    override val capabilities: Set<Capability> = Capability.entries.toSet() - setOf(Capability.RELATED_LINKS, Capability.START_DATES, Capability.ATTACHMENTS)
 
     override suspend fun workItems(): List<WorkItem> =
         nodes(ITEMS, "issues", ITEM_PAGES, ITEM_BOUND).map(::workItem).associateBy { it.number }.values.sortedBy { it.number }
 
     override suspend fun workItem(number: Long): WorkItem = workItem(query(ITEM, number))
 
-    override suspend fun labels(): List<Label> =
-        nodes(LABELS, "labels", 10, "1,000 labels").map { Label(0, it["name"].text(), "#" + it["color"].text(), projectLabel = true) }
+    override suspend fun labels(): List<Label> = nodes(LABELS, "labels", 10, "1,000 labels").map(::label)
 
-    override suspend fun milestones(): List<Milestone> = nodes(MILESTONES, "milestones", 1, "100 milestones").map {
-        Milestone(it.long("number"), it["title"].text(), it["state"].text() != "CLOSED", null, day(it["dueOn"]), it["description"].text(), it["url"].text())
-    }
+    override suspend fun milestones(): List<Milestone> = nodes(MILESTONES, "milestones", 1, "100 milestones").map { milestone(it, "dueOn", "url") }
 
     override suspend fun members(): List<Member> =
         nodes(MEMBERS, "assignableUsers", 1, "100 members").map { Member(it.long("databaseId"), it["login"].text(), it["name"].text()) }
@@ -118,17 +137,120 @@ class GitHubTracker(apiUrl: String, private val project: String, private val tok
 
     override suspend fun attachment(url: String): ByteArray = throw TrackerException(TrackerError.NotSupported(Capability.ATTACHMENTS))
 
-    override suspend fun update(number: Long, change: WorkItemChange): WorkItem = readsOnly()
-    override suspend fun addLink(number: Long, target: Long, type: LinkType): Unit = readsOnly()
-    override suspend fun removeLink(number: Long, linkId: Long): Unit = readsOnly()
-    override suspend fun createMilestone(milestone: MilestoneChange): Milestone = readsOnly()
-    override suspend fun updateMilestone(id: Long, change: MilestoneChange): Milestone = readsOnly()
-    override suspend fun createLabel(name: String, color: String): Label = readsOnly()
-    override suspend fun renameLabel(name: String, newName: String): Unit = readsOnly()
-    override suspend fun deleteLabel(name: String): Unit = readsOnly()
-    override suspend fun addComment(number: Long, body: String): Unit = readsOnly()
+    override suspend fun update(number: Long, change: WorkItemChange): WorkItem {
+        val rules = change.description?.let {
+            val writes = descriptionWrites ?: throw TrackerException(TrackerError.NoManagedRegions())
+            DescriptionRules(ATTACHMENTS, writes.steering, writes.blockedByHeadings)
+        }
+        checkLimit()
+        // Whatever the change: the same address changes a pull request, and the labels are sent as a whole list (R43).
+        val live = workItem(number)
+        if (rules != null) guardDescription(number, live.description, change.description!!, rules, descriptionWrites!!.backup)
+        val labels = (live.labels - change.removeLabels.toSet() + change.addLabels).distinctBy { it.lowercase() }
+            .takeIf { change.addLabels.isNotEmpty() || change.removeLabels.isNotEmpty() }
+        val logins = change.assigneeIds?.let { ids ->
+            val members = if (ids.isEmpty()) emptyList() else members()
+            ids.firstOrNull { id -> members.none { it.id == id } }?.let { throw unexpected("no member of $project has the ID $it") }
+            members.filter { it.id in ids }.map { it.username }
+        }
+        val body = buildJsonObject {
+            change.description?.let { put("body", it) }
+            labels?.let { put("labels", JsonArray(it.map(::JsonPrimitive))) }
+            change.milestoneId?.let { id -> put("milestone", id.takeIf { it != 0L }) }
+            logins?.let { put("assignees", JsonArray(it.map(::JsonPrimitive))) }
+            change.open?.let { put("state", if (it) "open" else "closed") }
+        }
+        val issue = send(HttpMethod.Patch, "issues/$number", body, TrackerError.WorkItemNotFound(number))
+        val state = state(issue)
+        val written = live.copy(
+            title = issue["title"].text(),
+            state = state,
+            description = issue["body"].text(),
+            labels = issue["labels"].list().map { it["name"].text() },
+            milestone = issue["milestone"]["title"].text().ifEmpty { null },
+            milestoneDueDate = day(issue["milestone"]["due_on"]),
+            assignees = issue["assignees"].list().map { it["login"].text() },
+            updatedAt = issue["updated_at"].text().ifEmpty { null },
+            closedAt = issue["closed_at"].text().ifEmpty { null },
+            commentCount = issue.long("comments").toInt(),
+            notDelivered = notDelivered(state, issue["state_reason"]),
+        )
+        val left = listOfNotNull(
+            "labels".takeIf { labels != null && labels.map { it.lowercase() }.toSet() != written.labels.map { it.lowercase() }.toSet() },
+            "milestone".takeIf { change.milestoneId != null && change.milestoneId != (issue["milestone"]["number"].text().toLongOrNull() ?: 0) },
+            "assignees".takeIf { logins != null && logins.toSet() != written.assignees.toSet() },
+        )
+        if (left.isNotEmpty()) throw unexpected("GitHub did not set the ${left.joinToString()} of work item #$number, which the token may not do")
+        return written
+    }
 
-    private fun readsOnly(): Nothing = throw TrackerException(TrackerError.NotSupported(Capability.WRITES))
+    override suspend fun addLink(number: Long, target: Long, type: LinkType) {
+        val (blocked, blocker) = when (type) {
+            LinkType.IS_BLOCKED_BY -> number to target
+            LinkType.BLOCKS -> target to number
+            LinkType.RELATES_TO -> throw TrackerException(TrackerError.NotSupported(Capability.RELATED_LINKS))
+        }
+        checkLimit()
+        val id = query(IDENTIFIER, blocker).long("fullDatabaseId")
+        send(HttpMethod.Post, "issues/$blocked/dependencies/blocked_by", buildJsonObject { put("issue_id", id) }, TrackerError.WorkItemNotFound(blocked))
+    }
+
+    // shortcut: removes the link by which [number] is blocked, the only one that a caller removes here; read the links for their type when one removes another (R44).
+    override suspend fun removeLink(number: Long, linkId: Long) {
+        send(HttpMethod.Delete, "issues/$number/dependencies/blocked_by/$linkId", notFound = TrackerError.WorkItemNotFound(number))
+    }
+
+    override suspend fun createMilestone(milestone: MilestoneChange): Milestone =
+        writeMilestone(HttpMethod.Post, "milestones", milestone.copy(dueDate = milestone.dueDate?.ifEmpty { null }, description = milestone.description?.ifEmpty { null }))
+
+    override suspend fun updateMilestone(id: Long, change: MilestoneChange): Milestone =
+        writeMilestone(HttpMethod.Patch, "milestones/$id", change, TrackerError.MilestoneNotFound(id))
+
+    private suspend fun writeMilestone(method: HttpMethod, path: String, change: MilestoneChange, notFound: TrackerError? = null): Milestone {
+        if (!change.startDate.isNullOrEmpty()) throw TrackerException(TrackerError.NotSupported(Capability.START_DATES))
+        val body = buildJsonObject {
+            change.title?.let { put("title", it) }
+            // At noon: GitHub takes the first hours of a day in UTC for the day before, when it creates a milestone (R44).
+            change.dueDate?.let { put("due_on", if (it.isEmpty()) null else "${it}T12:00:00Z") }
+            change.description?.let { put("description", it) }
+            change.open?.let { put("state", if (it) "open" else "closed") }
+        }
+        return milestone(send(method, path, body, notFound), "due_on", "html_url")
+    }
+
+    override suspend fun createLabel(name: String, color: String): Label =
+        label(send(HttpMethod.Post, "labels", buildJsonObject { put("name", name); put("color", color.removePrefix("#")) }))
+
+    override suspend fun renameLabel(name: String, newName: String) {
+        send(HttpMethod.Patch, "labels/${name.encodeURLParameter()}", buildJsonObject { put("new_name", newName) }, TrackerError.LabelNotFound(name))
+    }
+
+    override suspend fun deleteLabel(name: String) {
+        send(HttpMethod.Delete, "labels/${name.encodeURLParameter()}", notFound = TrackerError.LabelNotFound(name))
+    }
+
+    override suspend fun addComment(number: Long, body: String) {
+        send(HttpMethod.Post, "issues/$number/comments", buildJsonObject { put("body", body) }, TrackerError.WorkItemNotFound(number))
+    }
+
+    /** Sends one write to [path] of the repository (R42) and answers what GitHub says of it, `null` when it says nothing. */
+    private suspend fun send(method: HttpMethod, path: String, body: JsonObject? = null, notFound: TrackerError? = null): JsonElement? {
+        val url = "$repositoryUrl/$path"
+        checkWriteLock(method.value, Url(url).encodedPath, DELIVERY_TRACKER_WRITE, readOnlyPaths = emptyList())
+        checkLimit()
+        val text = try {
+            answer(writer, method, url, body, notFound).second
+        } catch (e: TrackerException) {
+            (e.reason as? TrackerError.LimitReached)?.let { limited = TimeSource.Monotonic.markNow() + (it.seconds ?: 60).seconds }
+            throw e
+        }
+        return if (text.isEmpty()) null else parsed(text)
+    }
+
+    /** Fails while the limit that GitHub answered to a write lasts (R45): asked before the read that a write needs, too. */
+    private fun checkLimit() {
+        limited?.takeUnless { it.hasPassedNow() }?.let { throw TrackerException(TrackerError.LimitReached(-it.elapsedNow().inWholeSeconds)) }
+    }
 
     private suspend fun events(number: Long, document: String, what: String, added: String, name: (JsonElement) -> String): List<HistoryEvent> =
         nodes(document, "timelineItems", 20, "2,000 $what events of work item #$number", number)
@@ -151,8 +273,17 @@ class GitHubTracker(apiUrl: String, private val project: String, private val tok
         closedAt = issue["closedAt"].text().ifEmpty { null },
         commentCount = issue["comments"].long("totalCount").toInt(),
         projectId = issue["repository"].long("fullDatabaseId"),
-        // A reopened issue has a reason too, and is open.
-        notDelivered = state(issue) == WorkItemState.CLOSED && issue["stateReason"].text() in setOf("NOT_PLANNED", "DUPLICATE"),
+        notDelivered = notDelivered(state(issue), issue["stateReason"]),
+    )
+
+    /** A reopened issue has a [reason] too, and is open. */
+    private fun notDelivered(state: WorkItemState, reason: JsonElement?) = state == WorkItemState.CLOSED && reason.text().uppercase() in setOf("NOT_PLANNED", "DUPLICATE")
+
+    private fun label(label: JsonElement?) = Label(0, label["name"].text(), "#" + label["color"].text(), projectLabel = true)
+
+    /** A milestone, whose [due] date and [address] a query and a write name otherwise. */
+    private fun milestone(milestone: JsonElement?, due: String, address: String) = Milestone(
+        milestone.long("number"), milestone["title"].text(), !milestone["state"].text().equals("closed", ignoreCase = true), null, day(milestone[due]), milestone["description"].text(), milestone[address].text(),
     )
 
     private fun familyItem(issue: JsonElement?) =
@@ -163,7 +294,7 @@ class GitHubTracker(apiUrl: String, private val project: String, private val tok
         .sortedBy { it["createdAt"].text() }
         .map { HumanComment(it["author"]["name"].text().ifEmpty { it["author"]["login"].text() }, it["body"].text(), it["createdAt"].text()) }
 
-    private fun state(issue: JsonElement?): WorkItemState = when (val state = issue["state"].text()) {
+    private fun state(issue: JsonElement?): WorkItemState = when (val state = issue["state"].text().uppercase()) {
         "OPEN" -> WorkItemState.OPEN
         "CLOSED" -> WorkItemState.CLOSED
         else -> throw unexpected("state $state of work item #${issue["number"].text()}")
@@ -209,33 +340,9 @@ class GitHubTracker(apiUrl: String, private val project: String, private val tok
                 after?.let { put("after", it) }
             }
         }
-        val token = token().ifEmpty { throw TrackerException(TrackerError.NoToken()) }
-        val response = client.sendOrUnreachable(host, queryUrl) {
-            method = HttpMethod.Post
-            header(HttpHeaders.Authorization, "Bearer $token")
-            header(HttpHeaders.UserAgent, "hermes") // GitHub refuses a request without one
-            setBody(TextContent(body.toString(), ContentType.Application.Json))
-        }
-        val status = response.status.value
-        val text = response.bodyAsText()
-        fun failed(reason: TrackerError) = TrackerException(reason, ErrorDescription.Http.of(status, queryUrl, text))
-        if (status !in 200..299) {
-            throw failed(
-                when {
-                    status == 401 -> TrackerError.TokenRefused()
-                    // The limit may come as a refusal of access: its headers or its message tell them apart.
-                    status == 429 || status == 403 && (response.waitSeconds() != null || "rate limit" in text) -> TrackerError.LimitReached(response.waitSeconds())
-                    status == 403 -> TrackerError.AccessDenied(project)
-                    status in 300..399 -> TrackerError.Redirection(response.headers[HttpHeaders.Location] ?: "no address")
-                    else -> TrackerError.HttpStatus(status)
-                },
-            )
-        }
-        val answer = try {
-            Json.parseToJsonElement(text) as? JsonObject ?: throw unexpected("not an object")
-        } catch (e: SerializationException) {
-            throw unexpected(e.message.orEmpty().lineSequence().first())
-        }
+        val (response, text) = answer(reader, HttpMethod.Post, queryUrl, body)
+        fun failed(reason: TrackerError) = TrackerException(reason, ErrorDescription.Http.of(response.status.value, queryUrl, text))
+        val answer = parsed(text)
         val errors = answer["errors"].list()
         if (errors.any { it["type"].text().startsWith("RATE_LIMIT") }) throw failed(TrackerError.LimitReached(response.waitSeconds()))
         errors.firstOrNull { it["type"].text() !in UNSEEN }?.let { throw unexpected("the query endpoint answered: ${it["message"].text()}") }
@@ -251,6 +358,36 @@ class GitHubTracker(apiUrl: String, private val project: String, private val tok
         return asked
     }
 
+    /** Sends one request with the token, by [client]; answers what GitHub answered and its text. A status outside 2xx is an error of R35, 404 being [notFound] when it is given. */
+    private suspend fun answer(client: HttpClient, method: HttpMethod, url: String, body: JsonObject?, notFound: TrackerError? = null): Pair<HttpResponse, String> {
+        val token = token().ifEmpty { throw TrackerException(TrackerError.NoToken()) }
+        val response = client.sendOrUnreachable(host, url) {
+            this.method = method
+            header(HttpHeaders.Authorization, "Bearer $token")
+            header(HttpHeaders.UserAgent, "hermes") // GitHub refuses a request without one
+            if (body != null) setBody(TextContent(body.toString(), ContentType.Application.Json))
+        }
+        val status = response.status.value
+        val text = response.bodyAsText()
+        if (status in 200..299) return response to text
+        val reason = when {
+            status == 401 -> TrackerError.TokenRefused()
+            // The limit may come as a refusal of access: its headers or its message tell them apart.
+            status == 429 || status == 403 && (response.waitSeconds() != null || "rate limit" in text) -> TrackerError.LimitReached(response.waitSeconds())
+            status == 403 -> TrackerError.AccessDenied(project)
+            status == 404 && notFound != null -> notFound
+            status in 300..399 -> TrackerError.Redirection(response.headers[HttpHeaders.Location] ?: "no address")
+            else -> TrackerError.HttpStatus(status)
+        }
+        throw TrackerException(reason, ErrorDescription.Http.of(status, url, text))
+    }
+
+    private fun parsed(text: String): JsonObject = try {
+        Json.parseToJsonElement(text) as? JsonObject ?: throw unexpected("not an object")
+    } catch (e: SerializationException) {
+        throw unexpected(e.message.orEmpty().lineSequence().first())
+    }
+
     /** How long GitHub asks to wait: said outright, or until the hour's count starts again when nothing is left of it. */
     private fun HttpResponse.waitSeconds(): Long? = headers[HttpHeaders.RetryAfter]?.toLongOrNull()
         ?: headers["x-ratelimit-reset"]?.toLongOrNull()?.takeIf { headers["x-ratelimit-remaining"] == "0" }?.let { it - Clock.System.now().epochSeconds }
@@ -264,6 +401,9 @@ class GitHubTracker(apiUrl: String, private val project: String, private val tok
          */
         fun workItemLink(projects: Collection<String>): Regex =
             Regex("(?<=/(?:${projects.joinToString("|") { Regex.escape(it) }}))/issues/(\\d+)", RegexOption.IGNORE_CASE)
+
+        /** The references to the files of an issue, which the description guard keeps (guards § Business rules): those that GitHub writes today, then the older ones. */
+        val ATTACHMENTS: List<Regex> = listOf(Regex("(?:/user-attachments/(?:assets|files)/|/(?:assets|files)/\\d+/|user-images\\.githubusercontent\\.com/)[^\\s)\"'>\\]]+"))
 
         /** The errors of an answer whose rest is kept: what the token may not see is empty in it. */
         private val UNSEEN = setOf("NOT_FOUND", "FORBIDDEN")
@@ -296,6 +436,7 @@ class GitHubTracker(apiUrl: String, private val project: String, private val tok
 
         private val ITEMS = issues("Items", ITEM_FIELDS)
         private val ITEM = issueQuery("Item", ITEM_FIELDS)
+        private val IDENTIFIER = issueQuery("Identifier", "fullDatabaseId")
         private val LABELS = listQuery("Labels", "labels(first: 100, after: \$after)", "name color")
         private val MILESTONES = listQuery("Milestones", "milestones(first: 100, after: \$after, orderBy: {field: NUMBER, direction: ASC})", "number title state dueOn description url")
         private val MEMBERS = listQuery("Members", "assignableUsers(first: 100, after: \$after)", "databaseId login name")
