@@ -146,6 +146,7 @@ class DependencyRun(
     private val labels = Capability.LABELS in tracker.capabilities
     private val milestones = Capability.MILESTONES in tracker.capabilities
     private val links = Capability.LINKS in tracker.capabilities
+    private val relatedLinks = Capability.RELATED_LINKS in tracker.capabilities
     private val descriptions = Capability.DESCRIPTION_WRITES in tracker.capabilities
 
     /** An item as planned: what the earlier steps changed of the [item] read (dependencies § Business rules). */
@@ -249,7 +250,7 @@ class DependencyRun(
             }
             // R5 keeps every native link, so the mirror never removes an "is blocked by" link.
             val native = linked.filter { it.type == LinkType.IS_BLOCKED_BY }.map { it.number }.toSet()
-            val relates = linked.filter { it.type == LinkType.RELATES_TO }.associate { it.number to it.linkId }
+            val relates = linked.filter { relatedLinks && it.type == LinkType.RELATES_TO }.associate { it.number to it.linkId }
             val blocks = linked.filter { it.type == LinkType.BLOCKS }.map { it.number }.toSet()
             val section = declaredBlockers(copy.description, format).workItems
             val wanted = mergeBlockers(section, native.toList(), syncedBlockers(copy.description, format)).filter { it != copy.number }

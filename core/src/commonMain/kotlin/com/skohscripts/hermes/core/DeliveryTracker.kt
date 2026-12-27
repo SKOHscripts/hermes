@@ -99,18 +99,24 @@ enum class Capability(val label: String) {
     DESCRIPTION_WRITES("description writes"),
     LABELS("labels"),
     MILESTONES("milestones"),
+
+    /** The start date of a milestone, which GitHub does not have (providers R41). */
+    START_DATES("start dates"),
     ASSIGNEES("assignees"),
     LINKS("links"),
+
+    /** To add and to remove a link "relates to", which GitHub gives to read only (providers R41). */
+    RELATED_LINKS("related links"),
     HISTORY("history"),
     COMMENTS("comments"),
     HIERARCHY("hierarchy"),
     ATTACHMENTS("attachments"),
 
-    /** Any write: a connector that only reads does not declare it (providers R38). */
+    /** Any write: a tracker that HERMES only reads does not offer it (product R7). */
     WRITES("writes"),
 }
 
-/** Whether HERMES may write to this tracker: neither its connector nor the profile says that it only reads it (product R7). */
+/** Whether HERMES may write to this tracker (product R7). */
 val DeliveryTracker.writes: Boolean get() = Capability.WRITES in capabilities
 
 /**

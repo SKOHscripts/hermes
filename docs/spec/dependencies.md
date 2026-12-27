@@ -194,13 +194,13 @@ reference's order and applies them, so that native WALL-E replaces the generated
   are R5's merge of the section's work items, the "is blocked by" links and the sync marker, the item itself left
   out. For each blocker wanted without such a link: when the item already "blocks" it, the run notes "#<n> and #<m>
   block each other: the native link is not created"; otherwise it plans the link, journaled ""blocked by" link to
-  #<m>", preceded, when a "relates to" link joins them, by that link's removal, the journal ending with " (replaces
-  "relates to")". As R5 keeps every native link, the mirror never removes an "is blocked by" link: a blocker leaves
-  only when a person removes the link. Then it writes the section (R13) with the blockers wanted, each row keeping the
-  status it says, and a
-  sync marker recording the links expected after these writes; when the result is not equivalent to the description
-  (R4), it plans the rewrite, journaled "blocked-by section: " followed by the blockers added (`+#<m>`) then removed
-  (`-#<m>`), separated by ", ", or "blocked-by section synchronised with the native links" when the list is the same.
+  #<m>", preceded, when a "relates to" link joins them and the tracker has "related links" (`providers.md` R9), by that
+  link's removal, the journal ending with " (replaces "relates to")". As R5 keeps every native link, the mirror never
+  removes an "is blocked by" link: a blocker leaves only when a person removes the link. Then it writes the section
+  (R13) with the blockers wanted, each row keeping the status it says, and a sync marker recording the links expected
+  after these writes; when the result is not equivalent to the description (R4), it plans the rewrite, journaled
+  "blocked-by section: " followed by the blockers added (`+#<m>`) then removed (`-#<m>`), separated by ", ", or
+  "blocked-by section synchronised with the native links" when the list is the same.
 - **R18.** When HERMES plans the propagation, it builds each item from its copy (the section's blockers, the priority
   of R12, the title of its milestone as its release), plans R9 to R12 with the request versions of R24, and notes the
   cycles, "cycle: #<a>, #<b> keep their values", and each tie, "#<blocked> and its blocker #<blocker> are both at the

@@ -129,15 +129,17 @@ configured address.
 #### Capabilities
 
 - **R9.** When a caller asks a connector what it supports, it gets its capabilities, among "description writes",
-  "labels", "milestones", "assignees", "links", "history", "comments", "hierarchy", "attachments" and "writes"; reading
-  work items, one by one or all of them, needs none; reading a file needs "attachments" (R29); any write needs "writes"
-  too, which a connector that only reads does not declare (R38). The GitLab connector declares all ten. When a caller
-  asks for an operation whose capability the connector does not declare, the connector fails with "the tracker does not
-  support <capability>" before it reads or writes anything: reading labels or a label history, or a change that adds or
-  removes labels, needs "labels"; reading milestones or a milestone history, or a change of milestone, needs
-  "milestones" (a history needs "history" too); reading members or a change of assignees needs "assignees"; reading,
-  adding or removing links needs "links"; reading or adding comments needs "comments"; a change of description needs
-  "description writes"; closing or reopening a work item needs "writes" alone
+  "labels", "milestones", "start dates", "assignees", "links", "related links", "history", "comments", "hierarchy",
+  "attachments" and "writes"; reading work items, one by one or all of them, needs none; reading a file needs
+  "attachments" (R29); any write needs "writes" too, which a tracker that HERMES only reads does not offer
+  (`product.md` R7). The GitLab connector declares all twelve. When a caller asks for an operation whose capability the
+  connector does not declare, the connector fails with "the tracker does not support <capability>" before it reads or
+  writes anything: reading labels or a label history, or a change that adds or removes labels, needs "labels"; reading
+  milestones or a milestone history, or a change of milestone, needs "milestones" (a history needs "history" too), and
+  giving one a start date needs "start dates"; reading members or a change of assignees needs "assignees"; reading,
+  adding or removing links needs "links", and adding a link "relates to" needs "related links", which a caller also asks
+  for before it removes one; reading or adding comments needs "comments"; a change of description needs "description
+  writes"; closing or reopening a work item needs "writes" alone
   ([decision 0005](../decisions/0005-provider-capabilities.md)).
 
 #### Writing
@@ -258,10 +260,10 @@ configured address.
 #### The in-memory connector
 
 - **R16.** HERMES has an in-memory delivery-tracker connector, seeded with work items, milestones and members, whose
-  capabilities differ from GitLab's: writes, description writes, milestones and assignees, without labels, links,
-  history, comments, hierarchy or attachments. It follows R1 (order and duplicates), R8 (one work item, milestones,
-  members), R9, R10 for what it supports, and R12 to R14, and the same abstraction tests run on it and on the GitLab
-  connector (plan, Phase 5; PRV-13: the in-memory connector of its genericity note).
+  capabilities differ from GitLab's: writes, description writes, milestones, start dates and assignees, without labels,
+  links, related links, history, comments, hierarchy or attachments. It follows R1 (order and duplicates), R8 (one work
+  item, milestones, members), R9, R10 for what it supports, and R12 to R14, and the same abstraction tests run on it and
+  on the connectors of GitLab and GitHub (plan, Phase 5; PRV-13: the in-memory connector of its genericity note).
 
 #### The GitHub connector (reads)
 
@@ -293,9 +295,9 @@ configured address.
   connector answers as R31, R32, R26 and R28 say: a sub-issue stands under its parent when both are in the repository,
   and a parent or a sub-issue of another repository is left out. GitHub writes no comment itself to record a change; a
   comment that a bot wrote is not one that a person wrote.
-- **R38.** The GitHub connector writes nothing: it does not declare "writes", "description writes" nor "attachments",
-  and each write, the closing of a work item included, fails with "the tracker does not support writes" before any
-  request. The pages show it as a tracker
+- **R38.** The GitHub connector writes nothing: it does not declare "writes", "description writes", "start dates",
+  "related links" nor "attachments", and each write, the closing of a work item included, fails with "the tracker does
+  not support writes" before any request. The pages show it as a tracker
   that HERMES only reads (`product.md` R7).
 - **R39.** When the profile names another delivery tracker than GitLab, WALL-E and `hermes shadow`, which only know
   GitLab, start nothing, say "the tracker of the profile is <provider>: this command knows GitLab only", and exit 2: no

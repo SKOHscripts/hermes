@@ -125,7 +125,7 @@ suspend fun writeWorkItems(
         }
     }
     val pairs = if (only == null) links else links.map { link -> link.copy(workItems = link.workItems.filter { it in only }) }
-    return WriteResult(written, errors, if (rules.relatedLinks && Capability.LINKS in tracker.capabilities) relate(pairs, tracker, failed) else 0)
+    return WriteResult(written, errors, if (rules.relatedLinks && Capability.RELATED_LINKS in tracker.capabilities) relate(pairs, tracker, failed) else 0)
 }
 
 /**

@@ -138,7 +138,8 @@ class TrackerContractTest {
     fun refusesWhatItsCapabilitiesLack() = runTest {
         val declared = mapOf(
             "gitlab" to Capability.entries.toSet(),
-            "in-memory" to setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES, Capability.MILESTONES, Capability.ASSIGNEES),
+            "in-memory" to setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES, Capability.MILESTONES, Capability.START_DATES, Capability.ASSIGNEES),
+            "github" to Capability.entries.toSet() - setOf(Capability.RELATED_LINKS, Capability.START_DATES, Capability.ATTACHMENTS),
         )
         for ((name, tracker) in connectors()) {
             assertEquals(declared[name], tracker.capabilities, name)

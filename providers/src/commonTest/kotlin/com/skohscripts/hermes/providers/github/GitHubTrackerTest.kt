@@ -307,7 +307,7 @@ class GitHubTrackerTest {
     @Test
     fun refusesEveryWrite() = runTest {
         val tracker = tracker()
-        assertEquals(setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES, Capability.ATTACHMENTS), Capability.entries.toSet() - tracker.capabilities)
+        assertEquals(setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES, Capability.START_DATES, Capability.RELATED_LINKS, Capability.ATTACHMENTS), Capability.entries.toSet() - tracker.capabilities)
         val writes = listOf<suspend () -> Any>(
             { tracker.update(1, WorkItemChange(description = "x")) }, { tracker.update(1, WorkItemChange(open = false)) }, { tracker.addComment(1, "x") },
             { tracker.addLink(1, 2, LinkType.BLOCKS) }, { tracker.removeLink(1, 2) },

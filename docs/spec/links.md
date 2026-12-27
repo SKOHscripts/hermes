@@ -148,11 +148,11 @@ Once an administrator exists, reading the links and changing them each need thei
   labels that start with the prefix and name none of these versions (LNK-08, LNK-19). When a work item has several
   versions and the prefix ends with "::", the standard error says "sync: work item #<n>: <m> versions under the
   scoped prefix <prefix>: the tracker keeps one label per scope; use a prefix that ends with one separator.".
-- **R13.** When the profile does not switch them off (`requestTracker.relatedLinks`, true by default), the sync
-  marks the work items of each link that has several as related to each other, pair by pair: a pair that the
-  tracker already links, whatever the type, is left, and a mark that the tracker refuses with HTTP 422 counts as
-  there (LNK-06). Any other failure is written on the standard error as "sync: related #<a> and #<b>: <message>"
-  and does not stop the others.
+- **R13.** When the profile does not switch them off (`requestTracker.relatedLinks`, true by default) and the tracker
+  has "related links" (`providers.md` R9), the sync marks the work items of each link that has several as related to
+  each other, pair by pair: a pair that the tracker already links, whatever the type, is left, and a mark that the
+  tracker refuses with HTTP 422 counts as there (LNK-06). Any other failure is written on the standard error as "sync:
+  related #<a> and #<b>: <message>" and does not stop the others.
 - **R14.** When the sync writes labels (R11, R12), it reads each work item live, plans its additions and removals
   in one change, only when there is one, sends the changes once they are all planned (`dry-run.md` R6), and keeps in
   the cache what the tracker answers. A work item that cannot
