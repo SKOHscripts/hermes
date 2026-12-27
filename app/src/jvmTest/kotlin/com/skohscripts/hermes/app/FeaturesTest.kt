@@ -79,6 +79,7 @@ class FeaturesTest {
         "the home page" to setOf("GET /"),
         "the table itself" to setOf("GET /features"),
         "the guided tour" to setOf("POST /features/tour"),
+        "the tips" to setOf("POST /features/tips"),
         "signing in and out" to setOf("GET /login", "POST /login", "POST /login/setup", "POST /logout"),
         "opening an encrypted installation" to setOf("GET /unlock", "POST /unlock"),
         "the files of the theme, and those that follow the colours of the window" to setOf("GET /assets/{...}", "GET /assets/tokens.css", "GET /assets/app.css"),
@@ -129,6 +130,9 @@ class FeaturesTest {
         inEachLanguage { language ->
             assertEquals(emptyList(), FEATURES.filter { it.name.length > 40 || it.what.length > 140 }.map { it.id }, language)
             assertEquals(FEATURES.size, FEATURES.map { it.name }.toSet().size, language)
+            // The sentences of the tips, their figures at three digits.
+            val tips = listOf("dry-run", "workbook", "initiatives").map { message("tip.$it", 999) } + message("tip.release-note", "10.0.0", 999) + message("tip.ended")
+            assertEquals(emptyList(), tips.filter { it.length > 140 }, language)
             assertEquals(emptyList(), STEPS.filter { it.text.length > 240 }.map { it.id }, language)
             assertEquals(emptyList(), FEATURES.filter { Regex("\\b(always|never|toujours|jamais)\\b", RegexOption.IGNORE_CASE).containsMatchIn("${it.name} ${it.what}") }.map { it.id }, language)
         }
@@ -263,7 +267,7 @@ class FeaturesTest {
         started(profile = null) { page ->
             inEachLanguage { language ->
                 val texts = FEATURES.filter { it.page.isNotEmpty() }.map { it.page to "${it.name} ${it.what}" } + ("/work-items" to message("features.neverRead")) +
-                    STEPS.map { it.page to it.text } + (FEATURES_PAGE to message("tour.over"))
+                    STEPS.map { it.page to it.text } + (FEATURES_PAGE to message("tour.over")) + listOf("/" to message("tip.initiatives", 20), FEATURES_PAGE to message("tip.ended"))
                 for ((address, text) in texts) for (quoted in Regex("\"([^\"]+)\"|«\\p{Z}*([^»]+?)\\p{Z}*»").findAll(text).map { it.groupValues[1] + it.groupValues[2] }) {
                     assertTrue(quoted in visible(page(address)), "$language $address: $quoted")
                 }

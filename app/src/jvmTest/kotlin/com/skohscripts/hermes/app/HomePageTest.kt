@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import java.io.File
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.LocalStore
@@ -82,7 +83,8 @@ class HomePageTest {
             override fun create() = Unit
             override fun remove() = Unit
         }
-        val (menu, offer, waits) = listOf("Add HERMES to the applications menu, with its icon?", "7 short steps, each on its page, say what HERMES does and where.", "The tour waits at step 2 of 7.")
+        val (menu, offer, waits, tip) = listOf("Add HERMES to the applications menu, with its icon?", "7 short steps, each on its page, say what HERMES does and where.", "The tour waits at step 2 of 7.", "New in HERMES 1.1.0")
+        val profile = parseProfile(File("../profiles/example.json").readText())
         class State(val name: String, val shown: List<String>, val step: String? = null, val menu: Boolean = false, val noToken: Boolean = false, val failed: Boolean? = null, val unread: Boolean = false)
         for (state in listOf(
             State("nobody has answered", listOf(offer)),
@@ -98,10 +100,14 @@ class HomePageTest {
             State("the tour waits, and the menu is proposed", listOf(menu, waits), step = "to-do", menu = true),
             State("the tour waits, and the token is missing", emptyList(), step = "to-do", noToken = true),
             State("the tour waits, and an action failed", emptyList(), step = "to-do", failed = true),
-            State("the tour is over", emptyList(), step = "over"),
+            State("the tour is over", listOf(tip), step = "over"),
             State("the tour is over, and the menu is proposed", listOf(menu), step = "over", menu = true),
+            State("the tour is over, and an action failed", emptyList(), step = "over", failed = true),
+            State("the tour is over, and HERMES could not read by itself", emptyList(), step = "over", unread = true),
+            State("the tour is over, and the token is missing", emptyList(), step = "over", noToken = true),
         )) testApplication {
-            store.saveSetting("", "", "guide:", state.step?.let { """{"step":"$it"}""" }.orEmpty())
+            // A version before the one that brought features: a tip would have something to say.
+            store.saveSetting("", "", "guide:", state.step?.let { """{"step":"$it","seen":"1.0.0"}""" }.orEmpty())
             val here = installation(noToken = state.noToken)
             application {
                 val notice = Notice().apply { state.failed?.let { set("Said by the last action.", it) } }
@@ -111,11 +117,12 @@ class HomePageTest {
                     roles = this@HomePageTest.roles
                     unread = failure::take
                 }
-                homePage({ here }, notice, MenuOffer(entry, store).takeIf { state.menu }, Tour(store, { here }))
+                val tips = Tips(store, profile, emptyList(), LinkStore(store, profile.deliveryTracker), { here })
+                homePage({ here }, notice, MenuOffer(entry, store).takeIf { state.menu }, Tour(store, { here }), tips)
             }
             val html = client.get("/").bodyAsText()
             val cards = Regex("<section class=\"card[^>]*>(.*?)</section>", RegexOption.DOT_MATCHES_ALL).findAll(html.substringBefore("tile-group")).map { visible(it.groupValues[1]) }.toList()
-            assertEquals(state.shown, cards.map { card -> listOf(menu, offer, waits).single { it in card } }, "${state.name}\n$cards")
+            assertEquals(state.shown, cards.map { card -> listOf(menu, offer, waits, tip).single { it in card } }, "${state.name}\n$cards")
             assertEquals(state.unread, "The reading failed.<br>Give the token. <a href=\"/settings#secrets\">Settings</a></p>" in html, state.name)
         }
     }

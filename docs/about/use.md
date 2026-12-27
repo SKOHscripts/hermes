@@ -86,7 +86,9 @@ applications menu to open it, and add `--no-window` where you started `hermes` a
    link to the place that does it.
 4. On the home page, press "Take the tour": seven short steps at most, each on its page, say what the page is for. You
    can start before HERMES has finished reading, and quit at any step. The home page offers the tour until you answer,
-   and the page "Features" starts it again at any time.
+   and the page "Features" starts it again at any time. Later, the home page shows a tip when your data says that a
+   feature would serve, or when a new version brought some: one a week at most, which you follow, put off or end. "Turn
+   the tips off", on the page "Features", stops them all.
 5. Press "Synchronise everything" on the page "Synchronise". HERMES starts with its **dry run** on: it reads
    everything, writes nothing to your tracker, and lists what it would have written, with a mark on each label that your
    project does not have. Read the list, correct the profile and start again until it is right, then press "Turn the dry

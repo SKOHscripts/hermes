@@ -136,6 +136,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   |---|---|---|
   | `/`, `/features` (`feature-guide.md` R1) | none | |
   | `/features/tour` (`feature-guide.md` R12) | | none |
+  | `/features/tips` (`feature-guide.md` R17) | | none |
   | `/login`, `/login/setup`, `/logout` | none | none |
   | `/unlock` (`encryption.md` R3) | none | none |
   | `/roles` and under | `settings.admin` | `settings.admin` |
