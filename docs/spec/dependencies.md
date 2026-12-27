@@ -609,7 +609,6 @@ Phase 5, named here.
 - **Stopping a synchronisation from its progress page**: the reference's page had a cancel link, which stopped the
   run between two steps when the page was left (PRV-08). Here a synchronisation goes on to its end (R41); see
   § Decisions and pitfalls.
-- **The progress of a reading of the history** (`storage.md` R25): the page still waits for the answer.
 - **The pages**: editing the blockers from the item edit form, DEP-22, is `backlog.md` R13 and R14. The panel of
   R37 is not on the report of one theme, where the reference does not show it either. The preview shows each write with its cause, not the
   current and target values side by side as the reference's page does (DEP-29), the lines of a description apart

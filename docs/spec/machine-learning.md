@@ -142,15 +142,16 @@ a person applies.
 - **R40.** When a description or a comment of a work item names another work item of a followed project (its number
   after `#`, or its web address) or a request of the links (`links.md`), HERMES keeps the mention in the base: what
   is named, the day of the text, and the sentence around it, 200 characters at most.
-- **R57.** When a project or a learning source enters the base, every work item it holds enters with it, the closed
-  ones included, however long ago they were closed. HERMES then reads from the tracker, once for each work item and
-  in the background, its history (its milestone events and its label events, `providers.md` R8) and its older
-  comments (R39), and records the events with their real days (R6): the closed work items first, the last closed
-  first, then the open ones, 500 work items at most after each refresh. A reading that the tracker refuses stops
-  until the next refresh, and the learning page says how many work items still wait (R35). A training reads every
-  closed work item of the base, whatever its age: its stays in each workflow state for the durations, its weight
-  for the effort, its labels, its release, its priority, its blockers and its links for the proposals, its texts
-  for the resemblance.
+- **R57.** When a project or a learning source enters the base, every work item it holds enters with it, the closed ones
+  included, however long ago they were closed. HERMES then reads from the tracker, once for each work item and in the
+  background, its history (its milestone events and its label events, `providers.md` R8) and its older comments (R39),
+  and records the events with their real days (R6): the closed work items first, the last closed first, then the open
+  ones. Those of the project come with the reading of its whole history (`storage.md` R25, R30); what still waits once
+  that one has ended, and what the learning sources hold, is read after each refresh, 500 work items at most. A reading
+  that the tracker refuses stops until the next refresh, and the learning page says how many work items still wait
+  (R35). A training reads every closed work item of the base, whatever its age: its stays in each workflow state for the
+  durations, its weight for the effort, its labels, its release, its priority, its blockers and its links for the
+  proposals, its texts for the resemblance.
 - **R9.** When work items of several projects are compared, a workflow state counts by its rank among the workflow
   states of the profile, and a criterion (theme, type, priority) by its name in the profile (`categorisation.md`
   R1). A work item whose labels match no workflow state gives its creation and its closing only.
@@ -726,12 +727,13 @@ by refresh.
 Implemented (#218). The rules are pure: `trackerHistory` in `Record.kt` and `afterHistory` in `Texts.kt`, both of
 `core/learning/`.
 
-- **The first reading**: every work item of the base waits for one reading of its history. After each refresh, in
-  the background, HERMES reads from the tracker the milestone events and the label events of the work items that
-  wait (`providers.md` R8: two requests a work item, one work item at a time), 500 work items at most: the closed
-  ones first, the last closed first, a closed one without closing date after them, then the open ones, by number.
-  No page waits for it; a refresh that ends while a reading runs starts no second one; stopping HERMES ends it, and
-  what was read stays.
+- **The first reading**: every work item of the base waits for one reading of its history. The reading of the whole
+  history of the project (`storage.md` R25, R30) gives those of the project; from its end on, and for the learning
+  sources, after each refresh and in the background, HERMES reads from the tracker the milestone events and the label
+  events of the work items that wait (`providers.md` R8: two requests a work item, one work item at a time), 500 work
+  items at most: the closed ones first, the last closed first, a closed one without closing date after them, then the
+  open ones, by number. No page waits for it; a refresh that ends while a reading runs starts no second one; stopping
+  HERMES ends it, and what was read stays.
 - **The events**: a release entered or left for each milestone event; for each label event, the label added or
   removed, then the workflow state entered or left when the label is a workflow state of the profile, and blocked or
   unblocked when it is its blocked label, both read without case. Each bears the day the tracker gives and is
@@ -752,16 +754,17 @@ Implemented (#218). The rules are pure: `trackerHistory` in `Record.kt` and `aft
   with their mentions; the comments a refresh read after that one stay. A read that gives no comment changes nothing.
   The tracker is asked before anything is recorded: when it refuses, neither the history nor the comments are recorded,
   and the work item waits for both. A work item with more children than that read accepts gives no older comment, and
-  its history is recorded without them. The reading on request of `storage.md` R25 reads no comment.
-- **Once**: a work item whose history was read waits no more; what happens to it afterwards is what the refreshes
-  show, dated their day. The reading on request of `storage.md` R25 reads every cached work item again and gives
-  its events to the base in the same way: the real days replace the days of the refreshes recorded since.
+  its history is recorded without them. The reading of `storage.md` R25 reads them too, and goes on when the tracker
+  refuses them: the work item then waits for both.
+- **Once**: a work item whose history was read waits no more; what happens to it afterwards is what the refreshes show,
+  dated their day. The reading of `storage.md` R25 gives the base the events of each work item that it asks for in the
+  same way: the real days replace the days of the refreshes recorded since.
 - **A work item that the tracker no longer has** waits no more and keeps its events.
 - **A refusal**, whatever else the tracker or the network answers, stops the reading until the next refresh, and
   the error output says "learning base: the reading of the history stopped at work item #<number>: <message>".
 - **A tracker without history** is not asked, and its work items wait; **an excluded project** is not read.
-- **The cache stays as it is**: the entry days and the state durations of the pages are those of `storage.md` R24
-  and R25, read on request; the first reading feeds the base only.
+- **The cache stays as it is**: the entry days and the state durations of the pages come from the reading of
+  `storage.md` R25; the first reading feeds the base only.
 
 #### The learning sources
 
@@ -1062,7 +1065,8 @@ keys until then: a key that changes nothing is not accepted.
   copy of a base of 100,000 work items in less than 60 s, in the background. No page waits for any of them (R18).
 - **Requests**: the record adds no request to a refresh, the comments being read by the request the refresh already
   makes. The first reading of a work item costs three requests, two for its history and one for its older comments,
-  for 500 work items at most after a refresh (R57): a project of 10,000 work items is read in 20 refreshes.
+  for 500 work items at most after a refresh (R57); the reading of the whole history of the project (`storage.md` R25)
+  has no such bound.
 - **Size**: the installer holds the source records and no model; a pack is 200 MB at most, its size written before
   the download; the base takes less than 1
   GB for 100,000 work items, comments included, and its automatic copies less than 3 GB together.
@@ -1351,7 +1355,9 @@ exist (#218); everything else below is planned.
   before the tracker was asked (`Record.now`), and passes over one that a refresh listed since;
   `Record.readWaiting(tracker,
   limit)` is the first reading, 500 work items at most (`FIRST_READING_LIMIT`), and answers `FirstReading(read,
-  refused)`; `Record.catchUp(tracker)` starts it in a scope of the record, on `Dispatchers.Default`, unless one
+  refused)`; `Record.recordHistory(tracker, history)` records one with its older comments, for this reading and for
+  `backfillHistory`; `Record.catchUp(tracker, store)`, which leaves the project out until `store` knows that its whole
+  history was read, starts it in a scope of the record, on `Dispatchers.Default`, unless one
   runs, and answers its job; `Record.close` cancels it and waits for its end before the base closes.
   `Record.forecasts(store)` reads the cache, computes the releases with `releases` of `ReleasePages.kt`, the
   function of the pages, on `Dispatchers.Default`, and records their forecasts; what fails there is printed too.
@@ -1362,11 +1368,11 @@ exist (#218); everything else below is planned.
 - `refreshCache` of `Store.kt` takes the record, or `null`, as its last parameter, and calls it once the cache is
   replaced and the hierarchy read, then records the forecasts, starts the copy of the day with `backUp` and the first
   reading with `catchUp` (`refreshProduct` of `ProductReader.kt` does so for several trackers, `product.md` R8);
-  `backfillHistory` takes the record the same way and hands it the events it read. `launch` of `Main.kt` opens the
-  record after the store, `reach` gives each tracker its own, which `refreshRoute` and `milestonesPage` take, `serve`
-  hands that of the first tracker to the two other pages that refresh (`syncPage`, `themesPages`) and prints the line
-  of R38, and `Launch.Running.stop` closes it first, so that a reading ends before what it reads from closes. A demo
-  is served without record.
+  `backfillHistory` takes the record the same way and hands it the events of each work item it reads. `launch` of
+  `Main.kt` opens the record after the store, `reach` gives each tracker its own, which `refreshRoute` and
+  `milestonesPage` take, `serve` hands that of the first tracker to the two other pages that refresh (`syncPage`,
+  `themesPages`) and prints the line of R38, and `Launch.Running.stop` closes it first, so that a reading ends before
+  what it reads from closes. A demo is served without record.
 - `LearningPage.kt` of `app`: `learningPage(profile, record, dataFolder, start, notice)` serves `GET /learning` and
   `POST /learning/forget` (§ The learning page); `fileSize(bytes)` writes a size; `forgetFiles(directory)` deletes
   the file of a base that no record holds, with what SQLite left beside it, and its copies. The page reads
@@ -1703,11 +1709,12 @@ The first nine rows exist; the others are planned.
     in its history, and the examples will have to choose (the first wave, #220).
   - *The blocked state comes from the history only for a profile with a blocked label*; a work item blocked by what
     its description declares has no history of it, and keeps the events of the refreshes.
-  - *The first reading feeds the base only*: it does not correct the entry days of the cache, which stay read on
-    request (`storage.md` R24, R25). A page whose figures moved after a refresh, without anyone asking, would not
-    be explained; the reading on request, which the user starts, feeds both.
-  - *One work item at a time, two requests each*, as the reading on request: 500 work items are 1,000 reads, spread
-    behind a refresh. Reading several at once waits for a measured need, with the rate limits of #238.
+  - *The first reading feeds the base only* (reopened on 2026-12-27, #238): the entry days of the cache come from the
+    reading of `storage.md` R25, which feeds both. That one was on request, as figures that move after a refresh without
+    anyone asking would not be explained; HERMES now starts it by itself (`storage.md` R30), and the page that shows the
+    figures says that it runs, then when it ended.
+  - *One work item at a time, two requests each*, as the reading of `storage.md` R25 does, for the reason given there
+    ("One work item at a time").
   - *A work item that the tracker no longer has is passed over*, not retried: it would stop every reading at the
     same place. Any other refusal stops the reading: a token refused or a tracker out of reach will refuse the
     next work item too.

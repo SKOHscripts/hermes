@@ -152,7 +152,7 @@ class LearningPageTest {
             "Comments 0 the tracker has no comments",
             "Mentions 0",
             "Forecasts of releases 0",
-            "History to read 3 read from the tracker after the next refreshes",
+            "History to read 3 read from the tracker in the background",
             "Size ${fileSize(Files.size(dir.resolve("learning.db")))}",
             "HERMES copies the base once a day, after the first refresh that changed it, into ${dir.resolve("backups")}",
             "the last 7 days that have a copy and the first copy of each of the last 4 weeks that have one",

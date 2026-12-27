@@ -67,14 +67,14 @@ private class TrackerReleases(val of: Reached, val refreshedAt: String?, val rel
 /** A row of the table: a release [of] its tracker. */
 private data class ReleaseRow(val of: TrackerReleases, val row: Readiness)
 
-/** What the page shows of the tracker [of] on [today]. */
-private suspend fun trackerReleases(of: Reached, store: LocalStore, today: LocalDate): TrackerReleases {
+/** What the page shows of the tracker [of] on [today]; the reading of its history [stands] there, said in full to who [mayRefresh] (storage R26). */
+private suspend fun trackerReleases(of: Reached, store: LocalStore, today: LocalDate, stands: Standing?, mayRefresh: Boolean): TrackerReleases {
     val delivery = of.profile.deliveryTracker
     val (cached, refreshedAt) = withContext(Dispatchers.IO) { (store.workItemsOf(of) to store.milestones(delivery.apiUrl, delivery.project)) to store.refreshTime(delivery) }
     val (durations, historyReadAt, cut) = withContext(Dispatchers.IO) { Triple(store.stateDurations(delivery.apiUrl, delivery.project), store.historyReadAt(delivery.apiUrl, delivery.project), store.cutReading(delivery)) }
     val releases = withContext(Dispatchers.Default) { releases(of.profile, cached.first, cached.second, today, durations, historyRead = historyReadAt != null) }
     // What the page says of the history of the tracker, when the tracker has one (storage R26).
-    val history = if (Capability.HISTORY in of.tracker.capabilities) historySentence(historyReadAt, cut, java.time.LocalDate.parse("$today")) else null
+    val history = if (Capability.HISTORY in of.tracker.capabilities) historySentence(historyReadAt, cut, stands, mayRefresh, java.time.LocalDate.parse("$today")) else null
     return TrackerReleases(of, refreshedAt, releases, history)
 }
 
@@ -84,7 +84,7 @@ internal fun keeping(kept: List<String>, path: String = "/milestones"): String =
 /**
  * The page of the milestones (backlog R15 to R17, forecast R16): the readiness of each release on [today], and the
  * forms that create and change a milestone, for the [trackers] whose parts hold it (product R43, R48), the names of the
- * others being [notHere].
+ * others being [notHere]; [history] says how far the reading of a history is.
  */
 internal fun Application.milestonesPage(
     trackers: List<Reached>,
@@ -92,6 +92,7 @@ internal fun Application.milestonesPage(
     notice: Notice,
     err: (String) -> Unit,
     notHere: List<String> = emptyList(),
+    history: HistoryReading? = null,
     today: () -> String = { java.time.LocalDate.now().toString() },
 ) {
     val covered = trackers.filter { Part.RELEASES in it.profile.deliveryTracker.parts }
@@ -100,7 +101,7 @@ internal fun Application.milestonesPage(
         get("/milestones") {
             val kept = call.keptTrackers(names)
             val day = LocalDate.parse(today())
-            val shown = covered.filter { it.keptBy(kept) }.map { trackerReleases(it, store, day) }
+            val shown = covered.filter { it.keptBy(kept) }.map { trackerReleases(it, store, day, history?.of(it), call.viewer?.mayRefresh != false) }
             val said = notice.take()
             call.respondHtml {
                 pageHead(message("milestones.pageTitle"))

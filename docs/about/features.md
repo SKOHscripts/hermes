@@ -77,7 +77,7 @@ passwords, a role also needs the right that goes with a feature.
 - **Open the dashboard of a release**: One release on one page: what is left, the chance to end on time, and what to check before it goes out.
 - **Create a milestone, change its dates**: Plan a release or close it without opening the tracker: HERMES writes the change there.\
   Needs: a tracker that HERMES may write to.
-- **Read the whole history of the tracker**: What happened before you installed HERMES, so that its durations and its dates rest on the real days.\
+- **Read the whole history of the tracker**: HERMES reads by itself what happened before you installed it, so that its dates rest on the real days; the button reads it all again.\
   Needs: a tracker that gives its history (GitLab and GitHub do).
 
 ## Release notes

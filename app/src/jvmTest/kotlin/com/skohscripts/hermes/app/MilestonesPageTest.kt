@@ -342,33 +342,12 @@ class MilestonesPageTest {
         assertTrue("<p role=\"status\">No work item is cached: refresh first.</p>" in client.get("/milestones").bodyAsText())
     }
 
-    /** storage R26: a reading that the limit of the tracker cut says where it stopped and from when to read again, once in the notice, then each time the page is shown until a reading goes to its end. */
+    /** storage R26: a reading of the history that stopped with an earlier start of HERMES says how far it went, that the figures do not use it yet, and when it goes on. */
     @Test
-    fun saysWhereTheReadingWasCut() {
-        val three = (1L..3L).map { WorkItem(it, "Title $it", WorkItemState.OPEN, "", milestone = "0.2") }
-        store.replaceProjectCache(API, PROJECT, three, milestones)
-        fake.addProject(PROJECT, three, milestones)
-        var limited = true
-        val withLimit = object : DeliveryTracker by tracker {
-            override suspend fun labelEvents(number: Long) =
-                if (limited && number > 2) throw TrackerException(TrackerError.LimitReached(3600)) else tracker.labelEvents(number)
-        }
-        pages(tracker = withLimit) { client ->
-            client.form("/refresh/history")
-            val from = localTime(java.time.Instant.parse(store.cutReading(profile.deliveryTracker)!!.from))
-            val cut = "History read for 2 of 3 work items, then the tracker asked to wait. Read it again from $from: it goes on from there."
-            assertEquals(cut, client.failure())
-            assertEquals(listOf("history: $cut"), errors)
-            val line = "The history of the tracker was read for 2 of 3 work items only: the figures do not use it yet. Read it again from $from."
-            val html = client.get("/milestones").bodyAsText()
-            assertTrue(cut !in html && line in html, html)
-
-            limited = false
-            client.form("/refresh/history")
-            assertEquals("History read for 3 work items: no release entry day settled, no stay in a state found, 0 skipped.", client.notice())
-            val after = client.get("/milestones").bodyAsText()
-            assertTrue(line !in after && "History of the tracker read on " in after, after)
-        }
+    fun saysWhereTheReadingStopped() = pages { client ->
+        store.saveSetting(API, PROJECT, "history.cut", """{"read":2,"items":3}""")
+        val html = client.get("/milestones").bodyAsText()
+        assertTrue("The history of the tracker was read for 2 of 3 work items only: the figures do not use it yet. HERMES goes on after the next refresh." in html, html)
     }
 
     /** forecast R28: the roadmap places the dated releases on one axis, with their load, their overlaps, their gaps and the rebalancing of the overloaded ones. */

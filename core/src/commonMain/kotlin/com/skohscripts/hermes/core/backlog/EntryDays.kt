@@ -49,11 +49,11 @@ data class Stay(val state: String, val days: Int, val leftOn: String)
 /** What the history of the tracker settles of a work item (storage R24): each entry day it gives, `null` for one it does not, and the stays it shows. */
 data class ItemHistory(val release: String? = null, val state: String? = null, val blocked: String? = null, val stays: List<Stay> = emptyList())
 
-/** Where the limit of the tracker cut a reading of the history (storage R25): the work items [read] out of the [items] cached, and the instant [from] which to go on, a text. */
+/** How far a reading of the history that stopped is (storage R25): the work items [read] out of the [items] cached. */
 @Serializable
-data class CutReading(val read: Int, val items: Int, val from: String)
+data class CutReading(val read: Int, val items: Int)
 
-/** The events of the work item [number] that a cut reading keeps for the next one, and what they rest on, [seen] in the cache and in the profile (storage R25). */
+/** The events of the work item [number] that a reading keeps for the next one, and what they rest on, [seen] in the cache and in the profile (storage R25). */
 @Serializable
 data class KeptEvents(val number: Long, val seen: String, val milestones: List<HistoryEvent>, val labels: List<HistoryEvent>)
 

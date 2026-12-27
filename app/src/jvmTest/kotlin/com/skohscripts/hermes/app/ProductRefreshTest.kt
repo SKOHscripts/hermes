@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.CutReading
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.requestLink
@@ -30,6 +31,8 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.time.Duration.Companion.milliseconds
@@ -117,19 +120,17 @@ class ProductRefreshTest {
             "History read for 2 work items: 2 release entry days settled, no stay in a state found, 0 skipped. ${unread.joinToString(" ")}" to true,
             said(listOf(app) + failed + reached("notes", tracker(1)) + site),
         )
-        assertEquals(unread.map { "history: $it" }, err)
+        // Read side by side, they may stop in any order.
+        assertEquals(unread.map { "history: $it" }, err.sorted())
         assertEquals(listOf("2026-02-01", null, null, null, "2026-02-10"), names.map { store.workItems(address, "group/$it").single().releaseSince })
 
-        // One that its limit cuts says where, beside the counts of the one read to its end (storage R26).
+        // One that its limit stops says until when, beside the counts of the one read to its end (storage R26).
         store.replaceProjectCache(address, "group/large", (1L..3L).map { WorkItem(it, "Item $it", WorkItemState.OPEN, "", milestone = "1.0") }, emptyList())
         val large = recording("large", "2026-02-04", TrackerError.LimitReached(3600), from = 2)
         val (sentence, incomplete) = said(listOf(app, large))
-        val from = localTime(Instant.parse(store.cutReading(large.profile.deliveryTracker)!!.from))
-        assertEquals(
-            "History read for 1 work item: 1 release entry day settled, no stay in a state found, 0 skipped. " +
-                "large: History read for 1 of 3 work items, then the tracker asked to wait. Read it again from $from: it goes on from there." to true,
-            sentence to incomplete,
-        )
+        val counted = Regex.escape("History read for 1 work item: 1 release entry day settled, no stay in a state found, 0 skipped. large asks to wait until ")
+        assertTrue(incomplete && Regex("$counted[-0-9]{10} [:0-9]{5}\\.").matches(sentence), sentence)
+        assertEquals(CutReading(1, 3), store.cutReading(large.profile.deliveryTracker))
         assertEquals(listOf(null, null, null), store.workItems(address, "group/large").map { it.releaseSince })
 
         // Nothing was read: the page says why, and no count.
@@ -181,10 +182,11 @@ class ProductRefreshTest {
         }
         val history = reached("history", limited).profile
         store.replaceProjectCache(address, "group/history", items(3), emptyList())
-        for ((read, lasted) in listOf(1 to 60L, 3 to 0L)) {
-            val from = currentTime
-            assertEquals(read to lasted, backfillHistory(limited, store, history.deliveryTracker, history.dependencies, history.requestLink, null).items to (currentTime - from) / 1000)
-        }
+        suspend fun reading() = backfillHistory(limited, store, history.deliveryTracker, history.dependencies, history.requestLink, null).items
+        val from = currentTime
+        assertEquals(5, assertIs<TrackerError.LimitReached>(assertFailsWith<TrackerException> { reading() }.reason).seconds)
+        assertEquals(3, reading())
+        assertEquals(60, (currentTime - from) / 1000)
     }
 
     /** product R6, R8: each tracker of a product is reached with its own token and no other, a learning source with that of the first; they share one learning base, which keeps their equal numbers apart, and whose copy of the day waits for them all. */

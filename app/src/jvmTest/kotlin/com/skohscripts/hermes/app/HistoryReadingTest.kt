@@ -1,0 +1,321 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.NoAnswer
+import com.skohscripts.hermes.core.TrackerError
+import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.CutReading
+import com.skohscripts.hermes.core.backlog.StateDuration
+import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.core.roles.Permission
+import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.server.application.install
+import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.Collections
+import kotlin.io.path.createTempDirectory
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.fail
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+class HistoryReadingTest {
+    private val example = parseProfile(File("../profiles/example.json").readText())
+    private val address = "https://tracker.example.org/api/v4"
+    private val time = Time(LocalDateTime.of(2026, 3, 10, 8, 0).atZone(ZoneId.systemDefault()).toInstant())
+    private val store = LocalStore.open(createTempDirectory("history-reading").resolve("local.db"), time)
+    private val roles = RoleStore(store, rounds = 1000)
+    private val share = ShareLink(store, roles)
+    private val err = Collections.synchronizedList(mutableListOf<String>())
+
+    @AfterTest
+    fun close() = store.close()
+
+    /** A work item of the release 0.2, ready, and [changed] at that time. */
+    private fun item(number: Long, changed: String = "2026-03-01T08:00:00Z") =
+        WorkItem(number, "Item $number", WorkItemState.OPEN, "", labels = listOf("state::ready"), milestone = "0.2", createdAt = "2026-01-05T09:00:00Z", updatedAt = changed)
+
+    /**
+     * A tracker of [items] with their past: each entered its release on 1 February and was in "state::doing" from the 2nd, for as
+     * many days as its number. It does [before] at each request for the history of a work item, such as waiting or refusing, and
+     * notes the work items it gave the history of in [given].
+     */
+    private class Past(@Volatile var items: List<WorkItem>, @Volatile var before: suspend (Long) -> Unit = {}) : DeliveryTracker by InMemoryTracker(emptyList()) {
+        val given: MutableList<Long> = Collections.synchronizedList(mutableListOf())
+        override val capabilities = setOf(Capability.HISTORY)
+        override suspend fun workItems(): List<WorkItem> = items
+
+        override suspend fun milestoneEvents(number: Long): List<HistoryEvent> {
+            before(number)
+            return listOf(HistoryEvent(1, true, "2026-02-01T08:00:00Z", "0.2"))
+        }
+
+        override suspend fun labelEvents(number: Long): List<HistoryEvent> {
+            before(number)
+            given += number
+            val left = "${LocalDate.of(2026, 2, 2).plusDays(number)}T08:00:00Z"
+            return listOf(HistoryEvent(2, true, "2026-02-02T08:00:00Z", "state::doing"), HistoryEvent(3, false, left, "state::doing"), HistoryEvent(4, true, left, "state::ready"))
+        }
+    }
+
+    /** The only project of its product, which HERMES reaches through [tracker]. */
+    private fun reached(tracker: DeliveryTracker, hours: Int = 24) =
+        Reached(example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = address, project = "group/app", refreshAfterHours = hours)), tracker, DryRun(store, example.deliveryTracker))
+
+    /** The same, once a refresh read the work items of [past]. */
+    private fun refreshed(past: Past, hours: Int = 24) = reached(past, hours).also { store.replaceProjectCache(address, "group/app", past.items, emptyList(), it.profile.tracking()) }
+
+    private fun reading(one: Reached, pause: suspend (Long) -> Unit = { awaitCancellation() }) = HistoryReading(listOf(one), store, err::add, pause = pause) { time.now }
+
+    /** Serves the pages of [one], which HERMES reads by itself. */
+    private fun pages(one: Reached, check: suspend (HttpClient, HistoryReading) -> Unit) = testApplication {
+        val history = reading(one)
+        application {
+            install(RoleGate) {
+                roles = this@HistoryReadingTest.roles
+                share = this@HistoryReadingTest.share
+            }
+            val notice = Notice()
+            val refreshing = Mutex()
+            val auto = AutoRefresh(listOf(one), store, err::add, listOf(refreshing), token = { TEST_TOKEN }) { time.now }
+            refreshRoute(listOf(one), store, notice, err::add, refreshing, auto, history)
+            milestonesPage(listOf(one), store, notice, err::add, history = history) { "2026-03-10" }
+            autoRefresh(auto, history)
+        }
+        startApplication()
+        check(createClient { followRedirects = false }, history)
+    }
+
+    /** Waits for what happens in the background, 20 s at most. */
+    private suspend fun until(what: String, seen: () -> Boolean) = withContext(Dispatchers.Default) {
+        withTimeoutOrNull(20.seconds) { while (!seen()) delay(10.milliseconds) } ?: fail("not seen: $what, $err")
+    }
+
+    private fun readAt() = store.historyReadAt(address, "group/app")
+
+    /** What the figures rest on: the days that each work item entered its release and its state, and the days of the stays. */
+    private fun figures() = store.workItems(address, "group/app").map { Triple(it.number, it.releaseSince, it.stateSince) } to store.stateDurations(address, "group/app")
+
+    /** The same, once the history of [numbers] was read. */
+    private fun settled(vararg numbers: Long) =
+        numbers.map { Triple(it, "2026-02-01", "${LocalDate.of(2026, 2, 2).plusDays(it)}") } to numbers.map { StateDuration("state::doing", it.toInt()) }
+
+    /**
+     * storage R30: once HERMES has refreshed a project for the first time, it reads its history by itself, before any page is asked;
+     * then nothing more for 30 days, after which it asks for what changed only.
+     */
+    @Test
+    fun readsBehindTheRefresh() {
+        val past = Past((1L..3L).map(::item))
+        pages(reached(past)) { client, _ ->
+            until("the history") { readAt() != null }
+            assertEquals(listOf(1L, 2L, 3L), past.given)
+            assertEquals(settled(1, 2, 3), figures())
+
+            val first = readAt()
+            past.items = listOf(item(1), item(2, "2026-03-20T08:00:00Z"), item(3))
+            time += 29.days
+            client.get("/milestones")
+            until("the refresh") { store.refreshedAt(address, "group/app") == time.now }
+            client.get("/milestones")
+            delay(200.milliseconds)
+            assertEquals(first, readAt())
+            time += 1.days
+            client.get("/milestones")
+            until("the history again") { readAt() == time.now }
+            assertEquals(listOf(1L, 2L, 3L, 2L), past.given)
+            assertEquals(settled(1, 2, 3), figures())
+        }
+        assertEquals(emptyList(), err)
+    }
+
+    /** storage R30: with `refreshAfterHours` at 0, HERMES reads the history only behind a refresh asked since it started. */
+    @Test
+    fun waitsForTheRefreshAskedFor() = runBlocking {
+        val past = Past(listOf(item(1)))
+        val one = refreshed(past, hours = 0)
+        time += 1.minutes
+        reading(one).use { history ->
+            history.start()
+            delay(200.milliseconds)
+            assertEquals(emptyList(), past.given)
+            time += 1.minutes
+            refreshed(past, hours = 0)
+            history.start()
+            until("the history") { readAt() != null }
+        }
+        assertEquals(listOf(1L), past.given)
+    }
+
+    /**
+     * storage R30: a reading that the tracker stops goes on from there by itself, without a page: after the wait that the tracker
+     * asks for, one minute when its limit names none, 15 minutes after another failure or a try that read nothing, unless the tracker
+     * asks for longer. The standard error says what stopped it, once when the next try stops for the same reason.
+     */
+    @Test
+    fun goesOnByItself() = runBlocking {
+        val down = TrackerError.Unreachable("tracker.example.org", NoAnswer.FAILED)
+        // What the tracker answers to each request, in turn: two for a work item, then nothing but answers.
+        val answers = ArrayDeque(
+            listOf(
+                null, null, TrackerError.LimitReached(3600),
+                null, null, TrackerError.LimitReached(null),
+                TrackerError.LimitReached(null),
+                // The tracker refuses a work item, then the one it gave before: it is the tracker.
+                null, null, TrackerError.HttpStatus(500), down,
+                TrackerError.LimitReached(5000),
+            ),
+        )
+        val past = Past((1L..6L).map(::item)) { answers.removeFirstOrNull()?.let { throw TrackerException(it) } }
+        val waited = Collections.synchronizedList(mutableListOf<Long>())
+        val one = refreshed(past)
+        val before = figures()
+        reading(one) { seconds ->
+            assertEquals(before to null, figures() to readAt())
+            waited += seconds
+            time += seconds.seconds
+        }.use { history ->
+            history.start()
+            until("the end") { readAt() != null && history.of(one) == null }
+        }
+        assertEquals(listOf(3600L, 60L, 900L, 900L, 5000L), waited)
+        assertEquals((1L..6L).toList(), past.given)
+        assertEquals(settled(1, 2, 3, 4, 5, 6), figures())
+        val limit = "the tracker's limit of requests is reached:"
+        assertEquals(
+            listOf("$limit it answers again in 60 min", "$limit try again later", down.message, "$limit it answers again in 84 min")
+                .map { "history: The history could not be read: $it. Nothing was changed." },
+            err,
+        )
+    }
+
+    /**
+     * storage R30: when HERMES stops, the reading stops and keeps what it read; the next start goes on from there. So does a page
+     * opened once a wait is over, when the machine slept through it.
+     */
+    @Test
+    fun goesOnAfterAStop() = runBlocking {
+        val past = Past((1L..5L).map(::item)) { if (it == 3L) awaitCancellation() }
+        val one = refreshed(past)
+        val before = figures()
+        reading(one).use { history ->
+            history.start()
+            until("the third work item") { history.of(one)?.read == 2 }
+        }
+        assertEquals(CutReading(2, 5), store.cutReading(one.profile.deliveryTracker))
+        assertEquals(before to null, figures() to readAt())
+
+        past.before = { if (it == 4L) throw TrackerException(TrackerError.LimitReached(3600)) }
+        reading(one).use { history ->
+            history.start()
+            until("the wait") { history.of(one)?.until != null }
+            past.before = {}
+            time += 59.minutes
+            history.start()
+            delay(200.milliseconds)
+            assertEquals(listOf(1L, 2L, 3L), past.given)
+            time += 1.minutes
+            history.start()
+            until("the end") { readAt() != null }
+        }
+        assertEquals((1L..5L).toList(), past.given)
+        assertEquals(settled(1, 2, 3, 4, 5), figures())
+        assertNull(store.cutReading(one.profile.deliveryTracker))
+    }
+
+    /** storage R25, R28: "Refresh" does not wait for a reading of the history, which reads what changed or came meanwhile before it writes anything. */
+    @Test
+    fun letsTheRefreshPass() {
+        val gate = CompletableDeferred<Unit>()
+        val past = Past((1L..3L).map(::item)) { if (it == 3L) gate.await() }
+        pages(reached(past)) { client, history ->
+            until("the third work item") { store.refreshedAt(address, "group/app") != null && past.given == listOf(1L, 2L) }
+            past.items = listOf(item(1, "2026-03-09T08:00:00Z"), item(3), item(4))
+            assertEquals("/milestones", client.post("/refresh?back=/milestones").headers[HttpHeaders.Location])
+            assertEquals(listOf(1L, 3L, 4L), store.workItems(address, "group/app").map { it.number })
+            assertNull(readAt())
+            gate.complete(Unit)
+            until("the end") { readAt() != null }
+            assertEquals(listOf(1L, 2L, 3L, 1L, 4L), past.given)
+            assertEquals(settled(1, 3, 4), figures())
+        }
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * storage R26: the page "Milestones" says how far the reading is and how long it still takes, then when it goes on, with what
+     * stopped it for whoever may refresh and not for a shared view, then when the history was read. "Read the history" joins a reading
+     * that runs, whose end no notice waits for, and makes one that stopped go on at once.
+     */
+    @Test
+    fun saysWhereItStands() {
+        share.create()
+        val gate = CompletableDeferred<Unit>()
+        var refusal: TrackerError? = TrackerError.LimitReached(3600)
+        val past = Past((1L..3L).map(::item)) { number ->
+            if (number == 3L) {
+                gate.await()
+                refusal?.let { throw TrackerException(it) }
+            }
+        }
+        val one = reached(past)
+        pages(one) { client, history ->
+            suspend fun page(cookie: String? = null) = client.get("/milestones") { cookie?.let { header(HttpHeaders.Cookie, it) } }.bodyAsText()
+            fun line(page: String) = Regex("<p(?: class=\"muted\")?>([^<]*[Hh]istory of the tracker[^<]*)</p>").find(page)?.groupValues?.get(1).orEmpty()
+            until("the third work item") { history.of(one)?.read == 2 }
+            val running = Regex("HERMES is reading the history of the tracker: 2 of 3 work items read, about \\d+ s left\\. The figures use it once it is read to its end\\.")
+            assertTrue(running.matches(line(page())), line(page()))
+            assertEquals("/milestones", client.post("/refresh/history").headers[HttpHeaders.Location])
+            page().let { assertTrue(noticeOf(it) == null && running.matches(line(it)), it) }
+
+            gate.complete(Unit)
+            until("the wait") { history.of(one)?.until != null }
+            val waits = "The history of the tracker was read for 2 of 3 work items: HERMES goes on by itself at ${localTime(time.now.plusSeconds(3600))}."
+            assertEquals("$waits What stopped it: the tracker's limit of requests is reached: it answers again in 60 min.", line(page()))
+            // A shared view exists beside roles only.
+            roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password")))
+            assertEquals(waits, line(page("$SHARED_COOKIE=${share.cookie()}")))
+            roles.save(emptyMap())
+
+            refusal = null
+            client.post("/refresh/history")
+            page().let {
+                assertEquals("History read for 3 work items: 3 release entry days settled, 3 stays in a state found, 0 skipped.", noticeOf(it))
+                assertEquals("History of the tracker read on ${localTime(time.now)}.", line(it))
+            }
+            assertEquals(listOf(1L, 2L, 3L), past.given)
+
+            // Asked again once it was read to its end: every work item.
+            client.post("/refresh/history")
+            assertEquals(listOf(1L, 2L, 3L, 1L, 2L, 3L), past.given)
+        }
+    }
+}

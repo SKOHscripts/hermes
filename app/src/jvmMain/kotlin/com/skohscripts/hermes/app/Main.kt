@@ -547,11 +547,12 @@ private suspend fun serve(
         // The secrets that run, by the field of the page that stores each.
         val live = product.trackers.map { tokenOf(product, it.deliveryTracker.name).field }.zip(tokens).toMap() + (REQUEST_KEY to requestKey)
         settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door, menu, live, restarts = desktop.window)
-        refreshRoute(ready.trackers, store, notice, err, refreshing, auto)
+        val history = HistoryReading(ready.trackers, store, err)
+        refreshRoute(ready.trackers, store, notice, err, refreshing, auto, history)
         backlogPage(ready.trackers, store, notice, product.without(Part.BACKLOG))
         backlogEdit(ready.trackers, store, notice, err)
         categorisationPage(ready.trackers, store, notice, err, product.without(Part.BACKLOG))
-        milestonesPage(ready.trackers, store, notice, err, product.without(Part.RELEASES))
+        milestonesPage(ready.trackers, store, notice, err, product.without(Part.RELEASES), history)
         linksPage(profile, store, notice, linkSync, share = link)
         workbookPages(profile, store, notice, linkSync)
         linkExports(profile, store, linkSync.links)
@@ -563,7 +564,7 @@ private suspend fun serve(
         reportPage(ready.trackers.first(), store, notice)
         themesPages(ready.trackers, store, notice, err, product.without(Part.BACKLOG))
         releaseNotesPages(profile, tracker, store, notice, err)
-        auto?.let { autoRefresh(it) }
+        auto?.let { autoRefresh(it, history) }
     }
 
     val runningLine = "HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop."

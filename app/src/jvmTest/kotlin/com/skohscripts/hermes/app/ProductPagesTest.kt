@@ -1199,7 +1199,7 @@ class ProductPagesTest {
                 val trackers = reached(product, record)
                 pages(product, trackers) { client ->
                     for (name in written) client.change(name)
-                    readHistories(trackers, store, err::add)
+                    HistoryReading(trackers, store, err::add, patience = 20.seconds).use { it.ask() }
                 }
             }
             LearningStore.open(folder.resolve(LEARNING_FILE)).use { base ->

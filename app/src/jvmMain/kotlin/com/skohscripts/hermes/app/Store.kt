@@ -25,6 +25,7 @@ import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.StoreFiles
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -79,76 +80,100 @@ internal fun openDemoStore(): Pair<LocalStore, Path> {
 /** How the cache follows the entry days of the work items of this profile (storage R19). */
 internal fun Profile.tracking(): EntryTracking = entryTracking(dependencies, deliveryTracker.workItemLink, requestLink, notDelivered)
 
-/** What a reading of the history did (storage R25): the items read, the release entry days it settled, the stays it found, the items skipped, and where it was [cut], `null` when it went to its end. */
-data class BackfillCounts(val items: Int, val releases: Int, val stays: Int, val skipped: Int, val cut: CutReading? = null)
+/** What a reading of the history that went to its end did (storage R25): the items read, the release entry days it settled, the stays it found and the items skipped. */
+data class BackfillCounts(val items: Int, val releases: Int, val stays: Int, val skipped: Int)
 
-/** The settings of a project that keep where its last reading of the history was cut, and the events read by then (storage R25); empty when it went to its end. */
+/** The settings of a project that keep how far a reading of its history that stopped is, empty when it went to its end, and the events read (storage R25). */
 private const val CUT_READING = "history.cut"
 private const val CUT_EVENTS = "history.events"
 
-/** How long after a limit without a time a reading of the history may go on (storage R25). */
-private const val UNSAID_WAIT_SECONDS = 60L
+/** After how many work items a reading of the history keeps what it read, and how many refusals stop one that has read nothing (storage R25). */
+private const val KEPT_EVERY = 100
+private const val FIRST_REFUSALS = 3
 
 /**
- * Reads the label and milestone events of every cached work item of [settings]'s project from [tracker], by reads
- * only, and replaces the entry days and the state durations of [store] with what they settle (storage R25). An
- * item whose events cannot be read is skipped; an error of the whole project is thrown, and nothing is written.
- * The limit of the tracker cuts the reading: [store] keeps the events read, and the next reading goes on from there.
- * The events read go to [record], when there is one, with their real days (machine-learning R6).
+ * Reads the label and milestone events of every cached work item of [settings]'s project from [tracker], by reads only, and
+ * replaces the entry days and the state durations of [store] with what they settle (storage R25), telling [at] how far it is
+ * before each. An item that the tracker refuses is skipped; what stops the reading is thrown, and [store] keeps the events
+ * read, from which the next reading goes on. They go to [record] too, when there is one, with their real days (machine-learning R6).
  */
-internal suspend fun backfillHistory(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, dependencies: DependencySettings?, requestLink: Regex, record: Record?): BackfillCounts {
-    val (items, kept) = withContext(Dispatchers.IO) {
-        store.workItems(settings.apiUrl, settings.project) to store.kept<List<KeptEvents>>(settings, CUT_EVENTS).orEmpty().associateBy { it.number }
-    }
+internal suspend fun backfillHistory(
+    tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, dependencies: DependencySettings?, requestLink: Regex, record: Record?,
+    at: (read: Int, items: Int) -> Unit = { _, _ -> },
+): BackfillCounts {
+    // In the order of the reading, the last one at the end.
+    val events = withContext(Dispatchers.IO) { store.kept<List<KeptEvents>>(settings, CUT_EVENTS) }.orEmpty().associateByTo(mutableMapOf()) { it.number }
     val held = holding(dependencies, settings.workItemLink, requestLink)
     val states = dependencies?.workflowStates.orEmpty()
     val blockedLabel = dependencies?.blockedLabel?.ifEmpty { null }
-    // What a cut reading kept of a work item stands as long as this is the same: a renamed milestone or label leaves the time of change alone.
+    // What was read of a work item stands as long as this is the same: a renamed milestone or label leaves the time of change alone.
     fun seen(item: WorkItem) = "${item.updatedAt} ${item.milestone} ${item.labels.sorted()} $states $blockedLabel"
-    val events = items.mapNotNull { item -> kept[item.number]?.takeIf { it.seen == seen(item) } }.associateByTo(mutableMapOf()) { it.number }
+    val refused = mutableSetOf<Long>()
     val patience = Patience()
-    var skipped = 0
-    var cut: CutReading? = null
-    val fresh = mutableListOf<ItemEvents>()
-    // shortcut: two reads an item, one item at a time, while the page waits; read several at once and show the progress with #238.
-    for (item in items) {
-        if (item.number in events) continue
+    var items = emptyList<WorkItem>()
+    var left = emptyList<WorkItem>()
+
+    // shortcut: every event is written again each time; give the events a table of their own once projects of tens of thousands of work items are read.
+    fun keep(cut: CutReading?) = store.transaction {
+        store.saveSetting(settings.apiUrl, settings.project, CUT_READING, cut?.let { Json.encodeToString(it) }.orEmpty())
+        store.saveSetting(settings.apiUrl, settings.project, CUT_EVENTS, Json.encodeToString(events.values.toList()))
+    }
+
+    /** Looks at the cache again for what is [left] to read; with nothing left, writes what the events settle and gives the counts. */
+    // A duration does not name its work item: those of a part of the project would replace those of the rest.
+    fun settle(): BackfillCounts? = store.transaction {
+        items = store.workItems(settings.apiUrl, settings.project)
+        val current = items.associate { it.number to seen(it) }
+        events.values.removeIf { current[it.number] != it.seen }
+        left = items.filter { it.number !in events && it.number !in refused }.sortedByDescending { it.closedAt }
+        if (left.isNotEmpty()) return@transaction null
+        val read = items.mapNotNull { item -> events[item.number]?.let { item to itemHistory(held(item), it.milestones, it.labels, states, blockedLabel) } }
+        val days = read.associate { (item, history) ->
+            // With a blocked label, an item that does not bear it is not blocked, whatever was recorded.
+            val blocked = if (blockedLabel == null) item.blockedSince else if (held(item).blocked) history.blocked ?: item.blockedSince else null
+            item.number to EntryDays(history.release ?: item.releaseSince, history.state ?: item.stateSince, blocked)
+        }
+        val stays = read.filterNot { (item, _) -> item.notDelivered }.flatMap { it.second.stays }
+        if (items.isNotEmpty()) {
+            store.replaceHistory(settings.apiUrl, settings.project, days, stays)
+            keep(null)
+        }
+        BackfillCounts(read.size, read.count { it.second.release != null }, stays.size, items.size - read.size)
+    }
+
+    suspend fun read(item: WorkItem) {
+        val asked = record?.now() ?: Instant.now()
+        val read = patience.read { ItemEvents(item.number, tracker.milestoneEvents(item.number), tracker.labelEvents(item.number), asked) }
+        events[item.number] = KeptEvents(item.number, seen(item), read.milestoneEvents, read.labelEvents)
         try {
-            val asked = record?.now()
-            val milestoneEvents = patience.read { tracker.milestoneEvents(item.number) }
-            val labelEvents = patience.read { tracker.labelEvents(item.number) }
-            events[item.number] = KeptEvents(item.number, seen(item), milestoneEvents, labelEvents)
-            if (asked != null) fresh += ItemEvents(item.number, milestoneEvents, labelEvents, asked)
-        } catch (e: TrackerException) {
-            when (val reason = e.reason) {
-                is TrackerError.Unreachable, is TrackerError.NoToken, is TrackerError.TokenWaits, is TrackerError.TokenNotSendable, is TrackerError.TokenRefused, is TrackerError.AccessDenied, is TrackerError.ProjectNotFound,
-                is TrackerError.Redirection, is TrackerError.WebPage -> throw e
-                is TrackerError.LimitReached -> {
-                    if (events.isEmpty()) throw e
-                    cut = CutReading(events.size, items.size, "${Instant.now().plusSeconds(reason.seconds ?: UNSAID_WAIT_SECONDS)}")
-                    break
+            record?.recordHistory(tracker, read)
+        } catch (_: TrackerException) {
+            // Its older comments were refused: the work item still waits in the base, which asks for them again (machine-learning R57).
+        }
+    }
+
+    try {
+        while (true) {
+            withContext(Dispatchers.IO) { settle() }?.let { return it }
+            for ((index, item) in left.withIndex()) {
+                at(events.size, items.size)
+                try {
+                    read(item)
+                } catch (e: TrackerException) {
+                    val last = events.keys.lastOrNull()
+                    if (e.reason is TrackerError.LimitReached || last == null && (refused.size + 1 == FIRST_REFUSALS || index == left.lastIndex)) throw e
+                    // It is this work item that is refused, unless the tracker no longer gives what it gave before: what it says then stops the reading.
+                    if (last != null) patience.read { tracker.labelEvents(last) }
+                    refused += item.number
                 }
-                else -> skipped++
+                if ((index + 1) % KEPT_EVERY == 0) withContext(Dispatchers.IO) { keep(CutReading(events.size, items.size)) }
             }
         }
+    } catch (e: Throwable) {
+        // Whatever stops the reading, HERMES that stops included.
+        if (items.isNotEmpty()) withContext(NonCancellable + Dispatchers.IO) { keep(CutReading(events.size, items.size)) }
+        throw e
     }
-    val read = items.mapNotNull { item -> events[item.number]?.let { item to itemHistory(held(item), it.milestones, it.labels, states, blockedLabel) } }
-    val days = read.associate { (item, history) ->
-        // With a blocked label, an item that does not bear it is not blocked, whatever was recorded.
-        val blocked = if (blockedLabel == null) item.blockedSince else if (held(item).blocked) history.blocked ?: item.blockedSince else null
-        item.number to EntryDays(history.release ?: item.releaseSince, history.state ?: item.stateSince, blocked)
-    }
-    val stays = read.filterNot { (item, _) -> item.notDelivered }.flatMap { it.second.stays }
-    if (read.isNotEmpty()) withContext(Dispatchers.IO) {
-        store.transaction {
-            // A duration does not name its work item: those of a part of the project would replace those of the rest.
-            if (cut == null) store.replaceHistory(settings.apiUrl, settings.project, days, stays)
-            store.saveSetting(settings.apiUrl, settings.project, CUT_READING, cut?.let { Json.encodeToString(it) }.orEmpty())
-            store.saveSetting(settings.apiUrl, settings.project, CUT_EVENTS, if (cut == null) "" else Json.encodeToString(events.values.toList()))
-        }
-    }
-    record?.histories(fresh)
-    return BackfillCounts(read.size, read.count { it.second.release != null }, stays.size, skipped, cut)
 }
 
 /**
@@ -160,7 +185,7 @@ internal suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, s
     val since = store.reading()
     return readProject(tracker, forRecord = record?.readsComments == true).keep(store, settings, track, record, since).also {
         record?.backUp()
-        record?.catchUp(tracker)
+        record?.catchUp(tracker, store)
     }
 }
 
@@ -224,10 +249,13 @@ private suspend fun readHierarchy(tracker: DeliveryTracker, patience: Patience, 
 
 private const val HIERARCHY_SETTING = "hierarchy"
 
+/** Forgets the events read: the next reading of the history asks for every work item (storage R26). */
+internal fun LocalStore.forgetHistory(settings: DeliveryTrackerSettings) = saveSetting(settings.apiUrl, settings.project, CUT_EVENTS, "")
+
 /** What the last refresh read of the hierarchy of the project (backlog R19); `null` when none read it, or when what is kept cannot be read. */
 internal fun LocalStore.hierarchy(settings: DeliveryTrackerSettings): Hierarchy? = kept(settings, HIERARCHY_SETTING)
 
-/** Where the last reading of the history of the project was cut (storage R25); `null` when it went to its end, or when none was started. */
+/** How far the last reading of the history of the project is, when it stopped (storage R25); `null` when it went to its end, or when none was started. */
 internal fun LocalStore.cutReading(settings: DeliveryTrackerSettings): CutReading? = kept(settings, CUT_READING)
 
 /** What the setting [key] of the project holds; `null` when it holds nothing, or what cannot be read. */

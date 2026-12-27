@@ -16,6 +16,7 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.ChildTask
+import com.skohscripts.hermes.core.backlog.CutReading
 import com.skohscripts.hermes.core.backlog.EntryDays
 import com.skohscripts.hermes.core.backlog.Hierarchy
 import com.skohscripts.hermes.core.backlog.LastComment
@@ -217,7 +218,7 @@ class StoreTest {
 
     /**
      * storage R25: the reading of the history corrects the entry days that the events settle, clears the blocked day of an item that
-     * does not bear the blocked label, rebuilds the durations, skips an item the tracker no longer has, and writes nothing when the
+     * does not bear the blocked label, rebuilds the durations, skips an item the tracker no longer has, and changes nothing when the
      * project cannot be read or the cache is empty.
      */
     @Test
@@ -281,8 +282,8 @@ class StoreTest {
     }
 
     /**
-     * storage R25: a reading that the limit of the tracker cuts changes nothing and keeps what it read; the next one asks for the work items left
-     * and for those that changed since, and leaves the store that one reading in one go leaves, with nothing kept.
+     * storage R25: a reading that the tracker stops changes nothing and keeps what it read; the next one asks for the work items left and for
+     * those that changed since, and leaves the store that one reading in one go leaves. One that follows asks for what changed only.
      */
     @Test
     fun goesOnFromACutReading() = runTest {
@@ -322,29 +323,24 @@ class StoreTest {
         LocalStore.open(dir.resolve("cut.db"), clock).use { store ->
             store.replaceProjectCache(settings.apiUrl, settings.project, (1L..10L).map { item(it) }, emptyList(), track = { _, item, _ -> TrackedItem(item, StateDuration("state::ready", 99)) })
             val before = shown(store)
-            // The limit comes first: there is nothing to go on from.
-            assertFailsWith<TrackerException> { read(store, items = 0) }
-            assertNull(store.cutReading(settings))
-
-            val start = java.time.Instant.now()
-            val cut = read(store, items = 4)
-            assertEquals(listOf(4, 0), listOf(cut.items, cut.skipped))
-            assertEquals(4 to 10, cut.cut?.let { it.read to it.items })
-            assertTrue(java.time.Instant.parse(cut.cut!!.from) in start.plusSeconds(3600)..java.time.Instant.now().plusSeconds(3600))
-            assertEquals(cut.cut, store.cutReading(settings))
+            /** A reading that the limit stops after [items] work items: how far the store says that it is. */
+            suspend fun cut(items: Int): CutReading? {
+                assertEquals(wait, assertIs<TrackerError.LimitReached>(assertFailsWith<TrackerException> { read(store, items) }.reason).seconds)
+                return store.cutReading(settings)
+            }
+            assertEquals(CutReading(0, 10), cut(items = 0))
+            assertEquals(CutReading(4, 10), cut(items = 4))
             assertEquals(before, shown(store))
 
             // Before the next one, work item 2 changed, 3 left the project, 11 came, and the milestone of 4 was renamed, which leaves its time of
-            // change alone; the tracker then refuses again, without a time.
+            // change alone; the tracker then stops it again, without a time.
             stays[2] = 20
             releases[4] = "0.2.0"
             val changed = listOf(item(1), item(2, "2026-03-02T08:00:00Z")) + (4L..11L).map { item(it) }
             store.replaceProjectCache(settings.apiUrl, settings.project, changed, emptyList(), profile.tracking())
             wait = null
-            assertEquals(5 to 10, read(store, items = 4).cut?.let { it.read to it.items })
+            assertEquals(CutReading(5, 10), cut(items = 4))
             assertEquals(listOf(2L, 4L, 5L, 6L), asked)
-            val minute = java.time.Duration.between(java.time.Instant.now(), java.time.Instant.parse(store.cutReading(settings)!!.from)).toSeconds()
-            assertTrue(minute in 50..60, "$minute s")
 
             assertEquals(BackfillCounts(10, 10, 10, 0), read(store))
             assertEquals((7L..11L).toList(), asked)
@@ -354,11 +350,69 @@ class StoreTest {
                 read(whole)
                 assertEquals(shown(whole), shown(store))
             }
-            // Nothing is left of the cut: the next reading asks for every work item. So does the one that follows a change of the workflow states.
-            read(store, items = 3)
-            assertEquals(changed.take(3).map { it.number }, asked)
+            // The next one asks for nothing, as nothing changed; one that follows a change of the workflow states, for every work item.
+            assertEquals(BackfillCounts(10, 10, 10, 0), read(store))
+            assertEquals(emptyList(), asked)
             read(store, dependencies = profile.dependencies!!.let { it.copy(workflowStates = it.workflowStates + "state::done") })
             assertEquals(changed.map { it.number }, asked)
+        }
+    }
+
+    /**
+     * storage R25: the closed work items are read first, the last closed first, then the open ones. One that the tracker refuses is
+     * skipped while the tracker still gives the events of the one read last; when it does not, the reading stops with what it said then.
+     * A reading that has read nothing yet stops at the third refusal, or at the last work item. The progress is told at each work item,
+     * and what was read is kept after every 100.
+     */
+    @Test
+    fun tellsARefusedItemFromATrackerThatIsDown() = runTest {
+        val profile = parseProfile(java.io.File("../profiles/example.json").readText())
+        val refused = TrackerError.HttpStatus(500)
+        val asked = mutableListOf<Long>()
+        var refuses: (Long) -> TrackerError? = { null }
+        val tracker = object : DeliveryTracker by InMemoryTracker(emptyList()) {
+            override suspend fun milestoneEvents(number: Long): List<HistoryEvent> {
+                asked += number
+                refuses(number)?.let { throw TrackerException(it) }
+                return emptyList()
+            }
+
+            override suspend fun labelEvents(number: Long): List<HistoryEvent> = refuses(number)?.let { throw TrackerException(it) } ?: emptyList()
+        }
+        fun closed(number: Long, day: Int) = WorkItem(number, "Item $number", WorkItemState.CLOSED, "", closedAt = "2026-03-0${day}T08:00:00Z")
+        val few = listOf(WorkItem(1, "Item 1", WorkItemState.OPEN, ""), closed(2, day = 1), closed(3, day = 5), WorkItem(4, "Item 4", WorkItemState.OPEN, ""))
+        val told = mutableListOf<Pair<Int, Int>>()
+
+        /** The work items asked for by a first reading of [items], and what it gives or what stops it. */
+        suspend fun reading(items: List<WorkItem>, refusal: (Long) -> TrackerError?): Pair<List<Long>, Any> = LocalStore.open(kotlin.io.path.createTempDirectory("refused").resolve("local.db")).use { store ->
+            asked.clear()
+            told.clear()
+            refuses = refusal
+            store.replaceProjectCache(settings.apiUrl, settings.project, items, emptyList())
+            val given = try {
+                backfillHistory(tracker, store, settings, profile.dependencies, profile.requestLink, null) { read, all -> told += read to all }
+            } catch (e: TrackerException) {
+                e.reason to store.cutReading(settings)?.read
+            }
+            asked.toList() to given
+        }
+        assertEquals(listOf(3L, 2L, 1L, 4L) to BackfillCounts(4, 0, 0, 0), reading(few) { null })
+        assertEquals((0..3).map { it to 4 }, told)
+        assertEquals(listOf(3L, 2L, 1L, 4L) to BackfillCounts(2, 0, 0, 2), reading(few) { if (it in 2L..3L) refused else null })
+        // From the third work item on, the tracker answers nothing.
+        assertEquals(listOf(3L, 2L, 1L) to (refused to 2), reading(few) { if (asked.size > 2) refused else null })
+        assertEquals(listOf(3L, 2L, 1L) to (refused to 0), reading(few) { refused })
+        assertEquals(listOf(3L) to (refused to 0), reading(few.filter { it.number == 3L }) { refused })
+
+        // What the store holds while the 121st of 150 work items is asked for.
+        LocalStore.open(dir.resolve("batches.db")).use { store ->
+            store.replaceProjectCache(settings.apiUrl, settings.project, (1L..150L).map { WorkItem(it, "Item $it", WorkItemState.OPEN, "") }, emptyList())
+            var kept: Pair<CutReading?, Int>? = null
+            fun events() = Regex("\"number\":").findAll(store.setting(settings.apiUrl, settings.project, "history.events").orEmpty()).count()
+            refuses = { number -> null.also { if (number == 121L) kept = store.cutReading(settings) to events() } }
+            backfillHistory(tracker, store, settings, profile.dependencies, profile.requestLink, null)
+            assertEquals(CutReading(100, 150) to 100, kept)
+            assertEquals(null to 150, store.cutReading(settings) to events())
         }
     }
 

@@ -277,7 +277,8 @@ Inside a list, every key of an entry is required too, null where the table says 
   work item of several requests, which lists them by number (`links.md` R21) where the reference listed them in
   the order their links were created; and a subject that ends with a space, which HERMES trims.
 - **Pitfall**: reading the history of the tracker after the import (`storage.md` R25) replaces the state durations
-  the import brought by the stays the tracker's events give; the entry days stay where the events settle none.
+  the import brought by the stays the tracker's events give; the entry days stay where the events settle none. HERMES
+  does so by itself after the first refresh (`storage.md` R30).
 - **Pitfall**: the settings file of the reference holds the path of its database. An export taken from a copy of
   the data folder, on another machine or in another place, needs that path corrected first: the script says
   that the database is not found.
