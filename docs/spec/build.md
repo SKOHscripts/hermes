@@ -163,11 +163,13 @@ first exercises it is in [`skeleton.md`](skeleton.md).
   kotlinx-serialization and kotlinx-datetime (the allowlist of R3). Its code is in `commonMain` and is compiled for
   linuxX64, so a `java.*` import or a JVM-only library fails that compilation: the native build checks the rest of the
   rule. It never talks to the network, a database, a file or the clock directly.
-- **The shared Kotlin modules of the suite.** `core` compiles the `commonMain` sources of the holidays module from
-  the `wip` submodule, `wip/kotlin/holidays`, with its own targets, and gives kotlinx-datetime to the modules that
-  depend on it, as the shared module's signatures hold its dates (decision 0011, #38). The shared module's build
-  file, which applies the Android plugin for Kairos, is not used. Without the submodule the build stops at
-  configuration and says "The wip submodule is empty: run `git submodule update --init`.".
+- **The shared Kotlin modules of the suite.** `core` compiles the `commonMain` sources of two modules of the `wip`
+  submodule with its own targets: `wip/kotlin/holidays`, the working days (`forecast.md` R9), and
+  `wip/kotlin/forecast`, the calculations under the forecasts (`forecast.md` R4, R5; decision 0007 of SKOHscripts/wip,
+  #277). It gives kotlinx-datetime to the modules that depend on it, as the signatures of the first hold its dates
+  (decision 0011, #38); the second needs no library. Their build files, which apply the Android plugin for Kairos, are
+  not used. When the folder of a module is missing, as in a submodule never filled or left at an older pin, the build
+  stops at configuration and says "The wip submodule is empty or behind: run `git submodule update --init`.".
 - **Versions.** `gradle/libs.versions.toml` holds every version: a module's build file names a dependency through
   the catalog only (a review rule; R4 catches what a build can). The keys HERMES shares with Kairos's
   `kmp/gradle/libs.versions.toml` have Kairos's names and values (SKOHscripts/Kairos at `aa9ffd6`, 2026-12-17):
@@ -304,7 +306,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **Installers** (`.deb`, `.rpm`): the portable image is enough to run HERMES and closest to the single executable
   of the reference (DSK-01); its entry in the applications menu is written by the application, on request (`desktop.md` R5).
 - **Windows and macOS**: not built until a user needs them (decision 0003).
-- **The check that the shared catalog keys are equal.** `core` compiles the shared holidays module of wip from the
+- **The check that the shared catalog keys are equal.** `core` compiles the shared modules of wip from the
   submodule's sources ("Business rules and data", decision 0011); comparing the keys both catalogs share,
   `datetime` first, is not automated yet.
 - **An automatic check of the Kairos versions.** Until the included build exists, equality with Kairos rests on the
