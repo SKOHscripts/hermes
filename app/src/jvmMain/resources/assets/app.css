@@ -321,7 +321,7 @@ tr:hover .chip-label { background: var(--card); }
 [role="status"] { background: var(--select); color: var(--on-select); }
 [role="alert"] { background: var(--red-container); color: var(--on-red-container); }
 :is([role="status"], [role="alert"]) a { color: inherit; }
-[role="note"] { color: var(--text-2); }
+[role="note"]:not(.chip) { color: var(--text-2); }
 
 /* ---- Tables of data, each in its card (R5, R15 to R17); a table that a copy takes keeps its inline styles ------ */
 /* The card is the theme's (.table-card: its colour, its hairline edge, its scroll). It is the container whose width

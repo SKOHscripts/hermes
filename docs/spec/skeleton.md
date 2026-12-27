@@ -141,9 +141,11 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **R14.** When the owner runs `hermes --demo [--port N]`, HERMES starts the synthetic tracker (R18) on a free
   loopback port, loads the example profile with its API address replaced by the synthetic tracker's and the token
   "demo-token", then starts as in R10, and also prints "Demo tracker at <api address>, project
-  example-group/example-project, token demo-token." Its local store is a temporary file, refreshed once
+  example-group/example-project, token demo-token." Its local store is in a temporary folder (`desktop.md` R19), refreshed once
   (`storage.md` R15). Its dry run starts off, unless `--dry-run` is given (`dry-run.md` R2, R3).
 
+- **R34.** Every page of a demo that has the header says so there, by the chip "Demo" and its sentence "This is the
+  demo: its project is invented, and what you change here is gone when it stops."
 - **R24.** When the owner runs `hermes` without `--profile` and the default path of R10 holds no file, HERMES writes the
   example profile (R7) there, creates its folders, prints "No profile yet: the example is copied to <path>. Change it on
   the page "Settings"." and starts with it. On a system in French, this copy has `"language": "fr"` (`work-queues.md`
@@ -338,6 +340,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `FakeGitLabTest.kt::closesAndReopensAWorkItem`,
   `FakeGitLabTest.kt::keepsTheCommentsOfAWorkItem`, `FakeGitLabTest.kt::keepsTheHistoryOfAWorkItem`,
   `FakeGitLabTest.kt::replacesTheLabelsOfAScope`.
+- R34: `DemoTest.kt::demoShowsItsLinks`.
 - R19: `DemoTest.kt::demoServesTheDemoProjectOverHttp`, `DemoTest.kt::demoShowsItsLinks`, `WallETest.kt::dryRunReadsTheDemoItems`.
 - R22: `DemoTest.kt::demoSynchronisesALink`.
 - R20: `DemoTest.kt::demoServesTheDemoProjectOverHttp`,
@@ -495,6 +498,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R15 to R17 | moved to `ci-robot.md` | |
 | R18 to R20 | `FakeGitLab.kt`, `FakeGitLabServer.kt`, `DemoData.kt` | `FakeGitLabTest.kt`, `DemoTest.kt`, `WallETest.kt` |
 | R22 | `FakeGitLabServer.kt` (`FakeRedmineServer`), `DemoData.kt`, `Main.kt` | `DemoTest.kt` |
+| R34 | `ToDoView.kt` (`pagesNav`), `RoleGate.kt`, `Main.kt` | `DemoTest.kt` |
 
 ### Decisions and pitfalls
 

@@ -54,6 +54,8 @@ internal class Here(
     val neverRead: Boolean = false,
     val tokenWaits: Boolean = false,
     private val keyWaits: Boolean = false,
+    /** Whether who asks may be offered the button of the demo, their role aside (desktop R18). */
+    val opensDemo: Boolean = false,
 ) {
     operator fun contains(need: Need): Boolean = when (need) {
         Need.NOT_A_DEMO -> !demo

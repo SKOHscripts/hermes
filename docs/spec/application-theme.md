@@ -61,7 +61,8 @@ no value of its own and nothing fetched from elsewhere.
   (`roles-permissions.md` R8), and "Quit" (`desktop.md` R4). The states of the installation are chips in the first
   row, between the navigation and the session, each a link to the page where the state changes and each saying its
   whole sentence to who points at it and to a screen reader: "Dry run" while the dry run is on (`dry-run.md` R5),
-  "No password" while the application is open (`roles-permissions.md` R4). "Reading the project", while HERMES
+  "No password" while the application is open (`roles-permissions.md` R4). "Demo", in a demo (`skeleton.md` R34), and
+  "Reading the project", while HERMES
   refreshes by itself (`storage.md` R29), is a chip of the same row and no link, as no page changes it. The name that a
   screen reader says starts with the word of the chip, "No password: <the sentence>", and a chip that is no link, this
   one or that of who may not read the page where the state changes, is still reached with the keyboard. The header writes no sentence under its

@@ -13,6 +13,15 @@ import io.ktor.server.application.call
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
+import io.ktor.server.request.receiveParameters
+import com.skohscripts.hermes.core.roles.Permission
+import kotlinx.html.ButtonType
+import kotlinx.html.FlowContent
+import kotlinx.html.FormMethod
+import kotlinx.html.InputType
+import kotlinx.html.button
+import kotlinx.html.form
+import kotlinx.html.input
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
@@ -51,13 +60,34 @@ class Machine(
     // A pipe is read as it comes.
     val readPassphrase: () -> CharArray? = { System.console()?.readPassword("Passphrase: ") ?: readlnOrNull()?.toCharArray() },
     window: () -> AppWindow = ::WebWindow,
+    /** Starts a program apart from this one, and says whether it still runs. */
+    private val spawn: (List<String>) -> () -> Boolean = { command ->
+        apart(ProcessBuilder(command)).redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()::isAlive
+    },
     val start: (List<String>) -> Unit = { command ->
         ProcessBuilder(command).redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()
     },
 ) {
+    private var demoRuns: () -> Boolean = { false }
+
+    /** Opens the demo beside this HERMES, one at a time (desktop R18, R19); the key of the message that says what happened. */
+    @Synchronized
+    internal fun openDemo(): String {
+        if (demoRuns()) return "demo.open"
+        return try {
+            demoRuns = spawn(listOf("$appPath", "--demo"))
+            "demo.starting"
+        } catch (e: IOException) {
+            "demo.failed"
+        }
+    }
+
     /** One for the process: its toolkit starts once only. */
     val window: AppWindow by lazy(window)
 }
+
+/** The launcher of an image marks its own process so: another launcher that finds the mark reads its arguments as options of Java. */
+internal fun apart(program: ProcessBuilder): ProcessBuilder = program.apply { environment().remove("_JPACKAGE_LAUNCHER") }
 
 private fun installed(name: String, env: Map<String, String>): Boolean =
     env["PATH"].orEmpty().split(File.pathSeparator).any { it.isNotEmpty() && Files.isExecutable(Path.of(it, name)) }
@@ -216,6 +246,28 @@ internal fun startFailure(env: Map<String, String>, lines: List<String>, open: B
         if (open) machine.open("$file")
     } catch (e: IOException) {
         err("Why HERMES did not start could not be written to $file: ${e.message}")
+    }
+}
+
+/** `POST /demo`, of an application that can open the demo (desktop R18): back to the page it was pressed on, which says how it went. */
+internal fun Application.demoRoute(machine: Machine, notice: Notice) {
+    routing {
+        post("/demo") {
+            if (call.fromAnotherSite() || fromAnotherMachine(call)) return@post call.respond(HttpStatusCode.Forbidden)
+            val from = call.receiveParameters()["from"]
+            val said = withContext(Dispatchers.IO) { machine.openDemo() }
+            notice.set(message(said), failed = said == "demo.failed")
+            call.seeOther(if (from == FEATURES_PAGE) FEATURES_PAGE else "/")
+        }
+    }
+}
+
+/** The button that opens the demo (desktop R18, R20), for who has "own settings", from the page at [from]. */
+internal fun FlowContent.demoButton(here: Here, viewer: Viewer?, from: String) {
+    if (!here.opensDemo || viewer != null && (viewer.shared || Permission.OWN_SETTINGS !in viewer.permissions)) return
+    form(action = "/demo", method = FormMethod.post) {
+        input(InputType.hidden, name = "from") { value = from }
+        button(type = ButtonType.submit) { +message("demo.button") }
     }
 }
 

@@ -110,7 +110,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   learning base is another file of the same directory, `learning.db`, which the store never reads nor writes
   (`machine-learning.md` R41), and its automatic copies are in `backups/` of that directory (`machine-learning.md`
   R42).
-- **R15.** When the owner runs `hermes --demo` (`skeleton.md` R14), HERMES opens the store on a temporary file, which
+- **R15.** When the owner runs `hermes --demo` (`skeleton.md` R14), HERMES opens the store in a temporary folder of its own (`desktop.md` R19), which
   it deletes when it stops, so a demo never reads or writes the user's data; it refreshes the cache of the demo
   project once (R16) before it listens, and a refresh that fails there is printed on the standard error, prefixed
   with "refresh: ", without stopping the demo.
@@ -437,7 +437,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   an existing directory kept as it is (`StoreTest.kt::opensTheStoreInTheDataDirectory`); a directory that cannot be
   created and a file of a newer HERMES stop the start with the message and code 2, and `--version` opens nothing
   (`StoreTest.kt::stopsWhenTheStoreDoesNotOpen`).
-- R15: the demo's cache holds the demo project before the first request, in a file outside the data directory, gone
+- R15: the demo's cache holds the demo project before the first request, in a folder outside the data directory, gone
   after the stop (`StoreTest.kt::demoKeepsItsStoreInATemporaryFile`).
 - R16: the cache replaced with the items and the milestones read, the four counts, no write attempted
   (`StoreTest.kt::refreshReplacesTheCacheByReadsOnly`); a read that fails raises and keeps the cache and its time
@@ -553,7 +553,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     (`cutover-import.md`): the directory, created with `rwx------` where the default
     file system has the POSIX attribute view, then `LocalStore.open` on `hermes.db`; any failure is printed and gives
     `null`, on which `launch` exits with code 2.
-  - `openDemoStore()` (R15): `LocalStore.open` on a temporary file, deleted by `Launch.Running.stop()` and, failing
+  - the demo (R15): `LocalStore.open` in its temporary folder, deleted by `Launch.Running.stop()` and, failing
     that, when the JVM exits.
   - `refreshCache(tracker, store, settings, track, record)` (R16): `workItems()`, then `milestones()` when the tracker
     has the milestones capability, then `replaceProjectCache` on `Dispatchers.IO` under `settings.apiUrl` and

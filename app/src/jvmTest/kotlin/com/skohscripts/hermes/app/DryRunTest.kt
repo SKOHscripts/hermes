@@ -452,7 +452,7 @@ class DryRunTest {
                         val header = client.get("$address$path").bodyAsText().substringAfter("<header").substringBefore("</header>").replace(Regex(">\\s+<"), "><")
                         // In the first row, between the navigation and the session, and nothing under the navigation.
                         assertEquals(on, "</nav><p class=\"app-state\">$chip" in header, path)
-                        assertFalse("role=\"note\"" in header || "$BANNER<" in header || "class=\"dry-run\"" in header, path)
+                        assertFalse("role=\"note\" title=\"$BANNER" in header || "$BANNER<" in header || "class=\"dry-run\"" in header, path)
                     }
                 }
                 client.form("$address/sync/dry-run", "state" to "on")

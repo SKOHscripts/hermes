@@ -65,7 +65,7 @@ class DemoTest {
         }
     }
 
-    /** skeleton R19: the demo starts with links whose states differ; "To do" names the request that blocks a work item; nothing is written. */
+    /** skeleton R19, R34: the demo starts with links whose states differ; "To do" names the request that blocks a work item; nothing is written. */
     @Test
     fun demoShowsItsLinks() = runTest {
         val running = assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), {}, {}) { null })
@@ -78,6 +78,8 @@ class DemoTest {
                 }
                 val toDo = visible(client.get("$address/to-do").bodyAsText())
                 assertTrue("#4027" in toDo, toDo)
+                // skeleton R34: every page says that it is the demo.
+                for (page in listOf("", "links", "to-do", "features")) assertTrue("This is the demo" in client.get("$address/$page").bodyAsText(), page)
             }
             assertEquals(0, running.demo!!.writeAttempts)
         } finally {

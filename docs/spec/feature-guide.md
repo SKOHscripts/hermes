@@ -165,6 +165,11 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
 - **R20.** When a role presses "Turn the tips off" on the page "Features", no tip is shown to it. "Turn the tips on"
   brings them back, with none of the answers given before.
 
+#### The demo from the pages
+
+- **R25.** The line of the table that names `hermes --demo` also stands for the button that opens it from the pages
+  (`desktop.md` R18, R20), which the home page shows to a newcomer whose pages nothing fills, under the sentence of R8.
+
 #### What is remembered (lots 3 and 4)
 
 - **R21.** When a role answers the tour or a tip, HERMES keeps the answer for this role, across restarts and updates.
@@ -326,6 +331,8 @@ The bounds of these texts, the four names of a tile, the 7 days and the 4 weeks,
 - R19: `TipsTest.kt::namesWhatCameSinceTheVersionSeen`, for an administrator and a reader; `TipsTest.kt::announcesTheNextVersion`,
   after each of the three answers.
 - R20: `TipsTest.kt::turnsTheTipsOff`.
+- R25: `FeaturesTest.kt::everyAddressHasItsFeature`, where the button's address belongs to that line; where it shows is
+  proved by `desktop.md` R18 and R20.
 - R21: `TourTest.kt::keepsTheAnswersOfEachRole`, `TourTest.kt::keepsTheVersionOfTheFirstAnswer`,
   `TourTest.kt::theFirstAdministratorTakesTheAnswersOver`, `TourTest.kt::aSharedViewHasNoGuide`.
 - The budgets of § Non-functional requirements are measured once, in the pull requests of lots 1 and 4.
@@ -339,8 +346,6 @@ Acceptance, by the owner:
 
 ### Out of scope / deferred
 
-- **A demo started from the pages**, for whoever does not use a terminal: the owner agreed (§ Decisions and pitfalls),
-  as part of #344.
 - **Forms hidden from the role that may not send them** (R3): a choice for `roles-permissions.md`, which refuses them
   today.
 - **Arrows that point at the elements of a page, pictures, videos**: they break or go stale at each change of a page,
@@ -454,7 +459,7 @@ The six questions that this spec left to the owner, all answered on 2026-12-27 a
 2. **The tips are on from the start** (R20): yes, one a week at most, and one press turns them off.
 3. **A fifth page "About" on the site** for the table, in English like the site (R9): yes.
 4. **A demo that starts from the pages**, without a terminal, by a button that starts `hermes --demo` beside the
-   application: yes, after lot 3, as part of #344.
+   application: yes, after lot 3, as part of #344 (done on 2026-12-27: R25, `desktop.md` R18 to R20).
 5. **The place in the plan**: Phase 7, the lots before #246, which changes the same home page.
 6. **A first refresh made by HERMES itself**, in the background, as soon as a token is there: it reads, and writes
    nothing. Yes: done with #356 (`storage.md` R28 and R29).

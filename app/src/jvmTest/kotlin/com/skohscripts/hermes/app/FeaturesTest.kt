@@ -89,9 +89,11 @@ class FeaturesTest {
         "opening an encrypted installation" to setOf("GET /unlock", "POST /unlock"),
         "the files of the theme, and those that follow the colours of the window" to setOf("GET /assets/{...}", "GET /assets/tokens.css", "GET /assets/app.css"),
         "stopping HERMES, and starting it again" to setOf("POST /quit", "GET /restart", "POST /restart"),
+        // Its feature is the command of the demo, which the button stands for (feature-guide R25).
+        "the button of the demo" to setOf("POST /demo"),
     )
 
-    /** feature-guide R6: every address that HERMES serves, with a window and without, belongs to a feature of the catalogue or to the list above; and the catalogue names no other. */
+    /** feature-guide R6, R25: every address that HERMES serves, with a window and without, belongs to a feature of the catalogue or to the list above; and the catalogue names no other. */
     @Test
     fun everyAddressHasItsFeature() = runTest {
         val env = inClear(mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN, "XDG_DATA_HOME" to "${createTempDirectory("features-data")}", "XDG_CONFIG_HOME" to "${createTempDirectory("features-config")}"))

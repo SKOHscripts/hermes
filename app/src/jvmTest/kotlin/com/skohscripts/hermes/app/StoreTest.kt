@@ -129,7 +129,7 @@ class StoreTest {
         assertEquals(emptyList(), err)
     }
 
-    /** storage R15: the demo's store is a temporary file outside the data directory, refreshed before the first request and deleted at the stop. */
+    /** storage R15: the demo's store is in a temporary folder outside the data directory, refreshed before the first request and deleted at the stop. */
     @Test
     fun demoKeepsItsStoreInATemporaryFile() = runTest {
         val before = temporaryStores()
@@ -505,5 +505,5 @@ class StoreTest {
         }
     }
 
-    private fun temporaryStores(): Set<Path> = Path.of(System.getProperty("java.io.tmpdir")).listDirectoryEntries("hermes-demo*.db").toSet()
+    private fun temporaryStores(): Set<Path> = Path.of(System.getProperty("java.io.tmpdir")).listDirectoryEntries("hermes-demo*").toSet()
 }

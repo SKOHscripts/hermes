@@ -101,7 +101,7 @@ sealed interface Launch {
         val demo: FakeGitLab?,
         private val demoServer: FakeGitLabServer?,
         private val demoRequests: FakeRedmineServer?,
-        private val demoStoreFile: Path?,
+        private val demoFolder: Path?,
         /** Completed by "Quit" (desktop R4), and by a restart (R13). */
         internal val ending: CompletableDeferred<Ending> = CompletableDeferred(),
         /** Frees the lock of the instance (desktop R3), and closes the connections to the trackers. */
@@ -123,7 +123,7 @@ sealed interface Launch {
             demoServer?.stop()
             demoRequests?.stop()
             open?.store?.close()
-            demoStoreFile?.let(Files::deleteIfExists)
+            demoFolder?.toFile()?.deleteRecursively()
             release()
         }
     }
@@ -180,12 +180,12 @@ internal suspend fun hermes(
             launch(args, env, keyring, out, { errors += it.also(err) }, machine, former, readToken)
         } catch (e: Exception) {
             // A failure that was not foreseen leaves its trace (desktop R6).
-            startFailure(env, e.stackTraceToString().lines(), window && unread, machine, err)
+            startFailure(traced(args, env), e.stackTraceToString().lines(), window && unread, machine, err)
             return 1
         }
         when (launch) {
             is Launch.Exit -> {
-                if (launch.code != 0 && window) startFailure(env, errors, unread, machine, err)
+                if (launch.code != 0 && window) startFailure(traced(args, env), errors, unread, machine, err)
                 return launch.code
             }
             is Launch.Running -> {
@@ -199,6 +199,10 @@ internal suspend fun hermes(
         }
     }
 }
+
+/** Where a start that fails writes its trace: a demo leaves the data folder alone (desktop R19). */
+private fun traced(args: List<String>, env: Map<String, String>): Map<String, String> =
+    if ("--demo" in args) env + ("XDG_DATA_HOME" to "${Files.createTempDirectory("hermes-demo")}") else env
 
 /**
  * The command line of `hermes` (skeleton R9, R10, R14, R26; build R5); [readToken] reads the line of `hermes token set`. A restart
@@ -419,11 +423,16 @@ private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -
     )
     out("Demo tracker at ${demoServer.apiUrl}, project ${DemoData.PROJECT}, token ${DemoData.TOKEN}.")
     out("Demo request tracker at ${demoRequests.apiUrl}, requests ${DemoData.requests.first().first.id} to ${DemoData.requests.last().first.id}, key ${DemoData.REQUEST_KEY}.")
-    val (store, file) = openDemoStore()
+    // Everything a demo writes is in one folder of its own, deleted when it stops: its data is not the person's (desktop R19).
+    val folder = withContext(Dispatchers.IO) { Files.createTempDirectory("hermes-demo") }
+    // Ctrl+C ends the process without a stop.
+    Runtime.getRuntime().addShutdownHook(Thread { folder.toFile().deleteRecursively() })
+    val store = LocalStore.open(folder.resolve(StoreFiles.CACHE))
     LinkStore(store, profile.deliveryTracker).change { DemoData.links }
     // A demo has no door: its data is synthetic, and its store is deleted when it stops (encryption R14).
     return serve(
-        productOf(profile), listOf(LiveSecret(DemoData.TOKEN)), LiveSecret(DemoData.REQUEST_KEY), chosen, Stores(store, null, emptyList()), fake, demoServer, demoRequests, file, out, err, network = network, desktop = desktop,
+        productOf(profile), listOf(LiveSecret(DemoData.TOKEN)), LiveSecret(DemoData.REQUEST_KEY), chosen, Stores(store, null, emptyList()), fake, demoServer, demoRequests, folder, out, err, network = network,
+        desktop = Desktop(desktop.window, desktop.env + ("XDG_DATA_HOME" to "$folder"), desktop.machine),
         forceDryRun = dryRun,
     )
 }
@@ -459,7 +468,7 @@ private suspend fun serve(
     demo: FakeGitLab?,
     demoServer: FakeGitLabServer?,
     demoRequests: FakeRedmineServer?,
-    demoStoreFile: Path?,
+    demoFolder: Path?,
     out: (String) -> Unit,
     err: (String) -> Unit,
     /** The roles file of the data folder (roles-permissions R16); a demo has none. */
@@ -498,6 +507,10 @@ private suspend fun serve(
     val share = AtomicReference<ShareLink?>(null)
     lateinit var application: Application
     var door: Door? = null
+    // The window of HERMES, none when a browser was asked for or nothing is to be opened.
+    val ownWindow = if (desktop.window && forcedBrowser(desktop.env) == null) desktop.machine.window else null
+    // The demo is another program, which only an image has a launcher for (desktop R18).
+    val opensDemo = demo == null && ownWindow != null && desktop.machine.appPath != null
 
     /** What the pages need of the stores: the delivery [trackers] behind their locks. */
     class Ready(val stores: Stores, val trackers: List<Reached>, val linkSync: LinkSync) {
@@ -546,7 +559,7 @@ private suspend fun serve(
         val here: suspend (ApplicationCall) -> Here = { call ->
             val neverRead = withContext(Dispatchers.IO) { store.refreshTime(settings) } == null
             val missing = tokens.filter { it.value.isEmpty() }
-            Here(profile, tracker, linkSync.requests, demo != null, menu != null && !fromAnotherMachine(call), missing.isNotEmpty(), neverRead, missing.all(LiveSecret::waits), requestKey.waits)
+            Here(profile, tracker, linkSync.requests, demo != null, menu != null && !fromAnotherMachine(call), missing.isNotEmpty(), neverRead, missing.all(LiveSecret::waits), requestKey.waits, opensDemo && !fromAnotherMachine(call))
         }
         val tour = Tour(store, here)
         val tips = Tips(store, profile, ready.trackers, linkSync.links, here)
@@ -555,6 +568,7 @@ private suspend fun serve(
             this.share = link
             if (network) fromAnotherMachine = ::fromAnotherMachine
             window = desktop.window
+            this.demo = demo != null
             this.dryRun = { ready.trackers.saidInHeader(linkSync.requests) }
             reading = { auto?.reading == true }
             unread = { auto?.tell() }
@@ -613,7 +627,6 @@ private suspend fun serve(
             err("refresh: ${e.message}")
         }
     }
-    val window = if (desktop.window && forcedBrowser(desktop.env) == null) desktop.machine.window else null
     val server = embeddedServer(CIO, port = port, host = if (network) "0.0.0.0" else HOST) {
         application = this
         install(KnownHosts) {
@@ -623,7 +636,7 @@ private suspend fun serve(
             }
         }
         themeAssets()
-        window?.let { windowSupport(it) }
+        ownWindow?.let { windowSupport(it) }
         // The door stands before the gate of the roles, which the pages bring (encryption R2, R16).
         door?.let { door ->
             install(LockGate) { this.door = door }
@@ -631,6 +644,7 @@ private suspend fun serve(
         }
         // A demo has no settings to apply.
         if (demo == null) restartRoutes(restart, notice, desktop.window)
+        if (opensDemo) demoRoute(desktop.machine, notice)
         first?.let { pages(it) }
     }.start(wait = false)
     when (standing) {
@@ -646,7 +660,7 @@ private suspend fun serve(
     first?.let { saidOnceOpen(it) }
     outbound.lines(product.addresses()).forEach(out)
     if (network) out("Network mode: other machines reach HERMES at http://${machineName() ?: "<address of this machine>"}:$port.")
-    val running = Launch.Running(server, port, opened::get, demo, demoServer, demoRequests, demoStoreFile, ending) {
+    val running = Launch.Running(server, port, opened::get, demo, demoServer, demoRequests, demoFolder, ending) {
         outbound.close()
         lock?.release()
     }
@@ -658,19 +672,19 @@ private suspend fun serve(
         // After a restart the page is the one that leads back to where it was asked (desktop R13).
         val page = if (former == null) "" else "restart"
         val opened = withContext(Dispatchers.IO) {
-            openWindow("http://$HOST:$port/$page", desktop.env, folder, desktop.machine, window, shown = { out("The window is open.") }, closed = { ending.complete(Ending.QUIT) }, browser = former != port)
+            openWindow("http://$HOST:$port/$page", desktop.env, folder, desktop.machine, ownWindow, shown = { out("The window is open.") }, closed = { ending.complete(Ending.QUIT) }, browser = former != port)
         }
         // A demo has no lock: no second launch looks for it.
-        if (opened && window != null && lock != null) {
+        if (opened && ownWindow != null && lock != null) {
             lock.runs(instance.copy(window = true))
             server.application.launch {
-                answerCalls(folder, window) { call ->
+                answerCalls(folder, ownWindow) { call ->
                     // An older launch carries nothing.
                     val (version, profile) = call.lines().takeIf { it.size == 2 } ?: return@answerCalls
                     other.set(message("already.other", version, profile, HermesBuild.VERSION, instance.profile.orEmpty()).takeIf { version != HermesBuild.VERSION || profile != instance.profile })
                     // Back to the home page, which says it (desktop R16).
                     if (other.get() != null) withContext(Dispatchers.IO) {
-                        openWindow("http://$HOST:$port/", desktop.env, folder, desktop.machine, window, shown = {}, closed = { ending.complete(Ending.QUIT) }, browser = false)
+                        openWindow("http://$HOST:$port/", desktop.env, folder, desktop.machine, ownWindow, shown = {}, closed = { ending.complete(Ending.QUIT) }, browser = false)
                     }
                 }
             }

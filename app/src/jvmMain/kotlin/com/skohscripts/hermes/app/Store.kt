@@ -70,13 +70,6 @@ internal fun openStore(env: Map<String, String>, err: (String) -> Unit, clock: j
     }
 }
 
-/** The store of a demo and its temporary file, which the caller deletes (storage R15). */
-internal fun openDemoStore(): Pair<LocalStore, Path> {
-    val file = Files.createTempFile("hermes-demo", ".db")
-    file.toFile().deleteOnExit()
-    return LocalStore.open(file) to file
-}
-
 /** How the cache follows the entry days of the work items of this profile (storage R19). */
 internal fun Profile.tracking(): EntryTracking = entryTracking(dependencies, deliveryTracker.workItemLink, requestLink, notDelivered)
 

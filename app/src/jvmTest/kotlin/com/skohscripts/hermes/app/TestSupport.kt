@@ -85,6 +85,7 @@ internal fun inClear(env: Map<String, String>): Map<String, String> = env.also {
 internal class FakeWindow(private val opens: Boolean = true, override val dark: Boolean = false) : AppWindow {
     override val mark = "HERMES-window/test"
     val opened = mutableListOf<String>()
+    val folders = mutableListOf<Path>()
     val saved = mutableMapOf<String, ByteArray>()
     val fronts = AtomicInteger()
     var elsewhere: (String) -> Unit = {}
@@ -92,6 +93,7 @@ internal class FakeWindow(private val opens: Boolean = true, override val dark: 
 
     override fun open(address: String, folder: Path, elsewhere: (String) -> Unit, shown: () -> Unit, closed: () -> Unit): Boolean {
         opened += address
+        folders.add(folder)
         this.elsewhere = elsewhere
         close = closed
         if (opens) shown()
@@ -128,7 +130,8 @@ internal fun installation(
     neverRead: Boolean = false,
     tokenWaits: Boolean = false,
     keyWaits: Boolean = false,
-) = Here(profile, tracker, requests, demo, menu, noToken, neverRead, tokenWaits, keyWaits)
+    opensDemo: Boolean = false,
+) = Here(profile, tracker, requests, demo, menu, noToken, neverRead, tokenWaits, keyWaits, opensDemo)
 
 /** The home page of that installation. */
 internal fun Application.homePage(notice: Notice? = null, menu: MenuOffer? = null) = homePage({ installation() }, notice, menu)
