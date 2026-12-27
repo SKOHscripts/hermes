@@ -151,6 +151,8 @@ private class Inventory(
     val shown: List<BacklogModel>,
     /** Whether HERMES is reading the project by itself (storage R29). */
     val reading: Boolean,
+    /** What the page says of a tracker read long before the others (product R10). */
+    val old: List<String>,
 ) {
     /** The items of the trackers shown, one tracker after the other, a child under its parent whichever tracker holds it (backlog R20, product R18). */
     val order = inventoryOrder(
@@ -264,7 +266,7 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
             val day = today()
             val (cached, links) = withContext(Dispatchers.IO) { covered.map { it to store.workItemsOf(it) }.let { it to store.linksOf(trackers, it.toMap()) } }
             val shown = cached.filter { (one) -> one.keptBy(filter.trackers) }.map { (one, items) -> modelOf(one, items, links[one], filter, store, day) }
-            val model = Inventory(notice.take(), filter, names, notHere, cached.flatMap { it.second }, shown, reading)
+            val model = Inventory(notice.take(), filter, names, notHere, cached.flatMap { it.second }, shown, reading, withContext(Dispatchers.IO) { store.oldReadings(shown.map { it.of }) })
             // Nobody types in a page without a work item: it comes back until there are some, but not over a notice, shown once,
             // nor over the card of the tour, whose buttons would lose the focus (storage R29).
             val reloads = reading && model.cached.isEmpty() && model.notice == null && call.viewer?.tour == null
@@ -308,6 +310,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
             +message("backlog.export")
         }
     }
+    oldReadingsLine(model.old)
     notInThisPage(model.notHere)
     lastNotice(model.notice, viewer)
     if (model.shown.isEmpty()) return

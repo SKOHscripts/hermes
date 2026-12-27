@@ -97,6 +97,23 @@ internal class Reached(
     fun keptBy(names: List<String>): Boolean = names.isEmpty() || name in names
 }
 
+/** How long before the last read of those a page counts a reading is old enough to be said (product R10). */
+private val OLD_AFTER = java.time.Duration.ofHours(24)
+
+/**
+ * "site read on <day>" for each of the [counted] trackers that [readAt] dates more than 24 hours before the last of them
+ * (product R10); one never read has no day, and is not compared.
+ */
+internal fun oldReadings(counted: List<Reached>, readAt: (Reached) -> Instant?): List<String> {
+    val read = counted.mapNotNull { one -> readAt(one)?.let { one to it } }
+    val latest = read.maxOfOrNull { it.second } ?: return emptyList()
+    return read.filter { java.time.Duration.between(it.second, latest) > OLD_AFTER }.map { (one, at) -> message("product.readOn", one.name.orEmpty(), "${dayOf(at)}") }
+}
+
+/** [oldReadings] of the trackers [counted], from the last reading that the store keeps of each. */
+internal fun LocalStore.oldReadings(counted: List<Reached>): List<String> =
+    oldReadings(counted) { one -> one.profile.deliveryTracker.let { refreshedAt(it.apiUrl, it.project) } }
+
 /** Those of the [names] of a page that an address [asked] for (product R43): all of them, none, or a name that is not one filter nothing. */
 internal fun keptTrackers(asked: List<String>, names: List<String>): List<String> = names.filter { it in asked }.takeIf { it.size < names.size }.orEmpty()
 

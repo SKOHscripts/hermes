@@ -127,6 +127,9 @@ private class Sight(
 
     fun refreshedAt(one: Reached): String? = readAt[one.name]?.let(::localTime)
 
+    /** What the page says of a tracker read long before the others (product R10). */
+    val old: List<String> get() = oldReadings(insights.trackers) { readAt[it.name] }
+
     /** Since when HERMES has seen [one], in days, then in whole weeks (R6); nothing on the first day. */
     fun age(one: Pointed): String? {
         val days = ChronoUnit.DAYS.between(one.since, day).toInt()
@@ -239,7 +242,10 @@ private fun MAIN.insights(sight: Sight, said: Said?, notHere: List<String>) {
         message("insights.heading"),
         line = if (sight.mayRead) ({ projectLines(insights.trackers, { it }) { refreshed(sight.refreshedAt(it)) } }) else null,
     ) { if (sight.mayRead) refreshButton(INSIGHTS_PAGE, emptyList()) }
-    if (sight.mayRead) notInThisPage(notHere)
+    if (sight.mayRead) {
+        oldReadingsLine(sight.old)
+        notInThisPage(notHere)
+    }
     lastNotice(said, sight.viewer)
     if (insights.trackers.isEmpty()) return
     if (sight.found.read == 0) {

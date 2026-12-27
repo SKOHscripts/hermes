@@ -5,10 +5,10 @@ a free range, the statistics of the period against the previous one, the work it
 and the ongoing releases, on the page "Report". Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/report/WeeklyReport.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReportPage.kt`. Tests: `WeeklyReportTest.kt`,
-`ReportPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt`._
+`ReportPageTest.kt`, `ProductPagesTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt`._
 
-Status: implemented on 2026-12-19 (#135); the days off of the example (the end of R10) on 2026-12-27 (#345). Tickets:
-#19, #135, #345.
+Status: implemented on 2026-12-19 (#135); the days off of the example (the end of R10) on 2026-12-27 (#345); a block for each
+tracker of a product (R11) on 2026-12-28 (#257). Tickets: #19, #135, #257, #345.
 
 ## 1. Business need
 
@@ -109,6 +109,20 @@ look back at an old period. The reference is the report of the Python HERMES, in
   cautious date, what remains and its risk, written as on the page "Milestones"; "No ongoing release." when there is
   none (RPT-14). When one has a projected end, the sentence of `forecast.md` R16 on the days off of the example follows.
 
+#### A product of several trackers
+
+- **R11.** When the product has several delivery trackers, HERMES shows, for each tracker whose parts hold `report`
+  (`product.md` R48), a block under its name, in the order of the profile: what R3 to R10 say, from the work items,
+  the words, the releases and the keys of that tracker alone. Nothing is added up. Above the blocks stand, for each
+  tracker shown, its name, its project and its last refresh, then the line that names the trackers left out
+  (`product.md` R48), one choice of the period for the page, and the filter "Tracker" (`product.md` R43). The two forms
+  of the period keep the trackers shown, and the filter keeps the period. The work items are written "lib#12". The block
+  of a tracker that was never read holds "This tracker was never read: refresh to get its report." and no figure; that
+  of a tracker whose profile names no workflow states says "The profile names no workflow states: the open work items
+  are counted without one." above its figures, with a link to the setting. Neither takes anything from the other
+  blocks. A shared view (`exports-and-sharing.md` R11) has the same blocks. With one delivery tracker, the page is that
+  of R1 to R10 (`product.md` R2).
+
 ### Business rules and data
 
 - **Days.** A period is two days, both included; its length is the days it covers. A sliding window of N days
@@ -138,7 +152,7 @@ look back at an old period. The reference is the report of the Python HERMES, in
 
 ### Non-functional requirements
 
-- **Read-only.** The page is a `GET`, its only form is a `GET`, and nothing it shows can change the store or a
+- **Read-only.** The page is a `GET`, its forms are `GET`s, and nothing it shows can change the store or a
   tracker.
 - **Performance.** The readiness of the releases runs the Monte Carlo forecast: the page computes off the request
   thread, on `Dispatchers.Default` (`forecast.md` § Non-functional requirements).
@@ -177,6 +191,10 @@ look back at an old period. The reference is the report of the Python HERMES, in
   (`ProfileTest.kt::readsTheWeeklyReportSettings`).
 - R10: one ongoing release among a closed and an empty one, its link, and none; the days off of the example, said with a
   projected end alone (`ReportPageTest.kt::showsTheOngoingReleases`).
+- R11: two trackers with the same numbers, their blocks, headings and numbers, the filter and the period kept by
+  each form, a tracker never read and one without workflow states before one that has both
+  (`ProductPagesTest.kt::reportsEachTracker`); the trackers left out, the releases of each block and the page of one
+  tracker are tested with the other pages (`product.md` R2, R43 and R48).
 - R2 to R6, R9: the fixtures `reportWindow`, `reportPeriodStats` and `flaggedItems`, replayed (the replay of
   `conformance.md`).
 
@@ -195,7 +213,8 @@ look back at an old period. The reference is the report of the Python HERMES, in
   `reportPeriodStats` builds the window of the previous period with the same function, then the indicators, the
   lead times (`leadDays`, `percentile` and `oneDecimal` of `TeamFlow.kt`), the slices and the distributions (R3 to
   R6); `flaggedItems` filters and orders the items to raise (R9).
-- `ReportPage.kt` (app): `report` reads the period of the address and assembles a `Report`, with the delivery time
+- `ReportPage.kt` (app): `reportPage` takes the trackers of the product and shows a block for each one covered (R11);
+  `report` reads the period of the address and assembles a `Report`, with the delivery time
   (`deliveryTime` over `flowItems`) and the `releases` of `ReleasePages.kt`, given the recorded durations of the
   states (`forecast.md` R32); `reportPage` serves `GET /report`;
   the rendering reuses `dueText`, `projectedText`, `cautiousText` and `riskText` of the readiness for R10.
@@ -211,7 +230,7 @@ None: the report reads the cache of `storage.md`, with the entry days of its R19
 
 | Interface | Input | Output |
 |-----------|-------|--------|
-| `GET /report` | `days`: whole number, 7 by default, 1 to 3,650; `since`, `until`: `YYYY-MM-DD` | the page (R1) |
+| `GET /report` | `days`: whole number, 7 by default, 1 to 3,650; `since`, `until`: `YYYY-MM-DD`; `tracker`: a name, repeated (R11) | the page (R1) |
 | `reportWindow` | `items`, `today`, `days = 7`, `since`, `until`: `LocalDate?` | `ReportWindow(since, until, created, closed, newBlockages, releaseEntries)`, `days` the days covered |
 | `reportPeriodStats` | `items`, `window`, `workflowStates` | `PeriodStats`: `previousSince`, `previousUntil`, `indicators` (`Indicator(key, value, previous, better)`, `delta`), `leadTimeCount`, `leadTimeP85`, `newBlockageAverageAge`, `slices` (`Slice(start, end, created, closed)`), `slicePeak`, `activeCount`, `byState`, `byRelease`, `byAssignee` (`Share(value, count, percent)`) |
 | `flaggedItems` | `items`, `label: String?` | the work items to raise, ordered (R9) |
@@ -227,6 +246,7 @@ None: the report reads the cache of `storage.md`, with the entry days of its R19
 | R7, R8 | `ReportPage.kt` | `ReportPageTest.kt` |
 | R9 | `WeeklyReport.kt` (`flaggedItems`), `ReportPage.kt`, `Profile.kt` | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt` |
 | R10 | `ReportPage.kt`, `ReleasePages.kt` (`releases`), `UnknownWords.kt` (`exampleDaysOff`) | `ReportPageTest.kt` |
+| R11 | `ReportPage.kt`, `Theme.kt` (`trackerForm`, `projectLines`, `notInThisPage`) | `ProductPagesTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -254,6 +274,12 @@ None: the report reads the cache of `storage.md`, with the entry days of its R19
 - **Pitfall: the delivery time of the essentials is the whole cache's**, as in the reference, not the period's:
   the lead-time line of R4 is the period's. The two differ on purpose.
 - **Pitfall: a sliding window of 7 days has two slices**, since it covers 8 days: the second holds the last day.
+
+- **A report of several trackers has no total** (2026-12-28, #257, R11): the figures of the product, with the part of
+  each tracker, are `product.md` R46.
+- **A tracker never read has no figure** (2026-12-28, #257, R11): every count would be 0, which reads as a quiet week.
+- **No button to copy** (2026-12-28, #257, R11): the report never had one. What is passed on is the shared view, which
+  is the same page.
 
 ### Open questions
 

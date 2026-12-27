@@ -57,6 +57,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.io.File
+import java.time.Clock
+import java.time.ZoneOffset
 import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -77,7 +79,8 @@ import kotlin.time.TestTimeSource
 
 /** The pages over a product of three trackers, app and lib, which HERMES writes to, and site, which it reads; each has a work item 12. */
 class ProductPagesTest {
-    private val store = LocalStore.open(createTempDirectory("product-pages").resolve("local.db"))
+    private val database = createTempDirectory("product-pages").resolve("local.db")
+    private val store = LocalStore.open(database)
     private val err = mutableListOf<String>()
     private val notice = Notice()
     private val names = listOf("app", "lib", "site")
@@ -131,7 +134,8 @@ class ProductPagesTest {
             themesPages(trackers, store, notice, err::add, product.without(Part.BACKLOG))
             toDoPage(trackers, store, notice, product.without(Part.QUEUES)) { LocalDate.parse("2026-03-18") }
             releaseNotesPages(trackers, store, notice, err::add, product.without(Part.RELEASES)) { "2026-03-18" }
-            reportPage(trackers.first(), store) { LocalDate.parse("2026-03-18") }
+            reportPage(trackers, store, notHere = product.without(Part.REPORT)) { LocalDate.parse("2026-03-18") }
+            insightsPage(Insights(trackers, store), store, notice, product.without(Part.BACKLOG))
             refreshRoute(trackers, store, notice, err::add)
             dryRunPages(trackers, store, notice)
             val first = trackers.first()
@@ -811,19 +815,81 @@ class ProductPagesTest {
         }
     }
 
+    /** weekly-report R11: the report has a block for each tracker, from its own work items and words; the filter and the period are kept by each form, and what one tracker lacks takes nothing from the others. */
+    @Test
+    fun reportsEachTracker() {
+        // app names no workflow state, lib does, and "new" was never read.
+        val new = """{"name": "new", "provider": "gitlab", "apiUrl": "https://site.example.org/api/v4", "project": "group/new"}"""
+        val lib = """, "context": {"dependencies": {"workflowStates": ["todo"]}}"""
+        val product = productOf(JsonObject(example - "dependencies" - "workQueues" - "categorisation" - "priorities"), tracker("app"), new, tracker("lib", lib))
+        for (name in listOf("app", "lib")) hold(name, listOf(WorkItem(12, "Twelve of $name", WorkItemState.OPEN, "", labels = listOf("to-raise"), createdAt = "2026-03-15T09:00:00Z")))
+        fun blocks(html: String) = Regex("<h2><span class=\"mono\">([a-z]+)</span></h2>").findAll(html).map { it.groupValues[1] }.toList()
+            .zip(html.split(Regex("<h2><span class=\"mono\">[a-z]+</span></h2>")).drop(1))
+        fun hidden(html: String) = Regex("<input type=\"hidden\" name=\"([a-z]+)\" value=\"([^\"]*)\">").findAll(html).map { "${it.groupValues[1]}=${it.groupValues[2]}" }.toList()
+        pages(product, reached(product)) { client ->
+            val html = client.get("/report").bodyAsText()
+            val blocks = blocks(html).toMap()
+            assertEquals(listOf("app", "new", "lib"), blocks.keys.toList(), html)
+            for (name in listOf("app", "lib")) {
+                val block = blocks.getValue(name)
+                assertTrue("$name#12" in visible(block) && "Twelve of $name" in block && "Created (1)" in block, block)
+                assertTrue("id=\"to-raise-$name\"" in block && "href=\"#to-raise-$name\"" in block && "<h3>" in block, block)
+            }
+            assertFalse("of lib" in blocks.getValue("app") || "of app" in blocks.getValue("lib"), html)
+            assertTrue("This tracker was never read: refresh to get its report." in visible(blocks.getValue("new")), html)
+            assertFalse("<table" in blocks.getValue("new") || "<dl" in blocks.getValue("new"), html)
+            val none = "The profile names no workflow states: the open work items are counted without one."
+            assertEquals(listOf("app"), blocks.filterValues { none in visible(it) }.keys.toList(), html)
+            assertEquals(emptyList(), hidden(html))
+
+            val kept = client.get("/report?tracker=lib&days=14").bodyAsText()
+            assertEquals(listOf("lib"), blocks(kept).map { it.first }, kept)
+            // Both forms of the period keep the tracker, and the filter keeps the period.
+            assertEquals(listOf("tracker=lib", "tracker=lib", "days=14"), hidden(kept))
+            val range = client.get("/report?since=2026-03-01&until=2026-03-10").bodyAsText()
+            assertEquals(listOf("since=2026-03-01", "until=2026-03-10"), hidden(range))
+        }
+    }
+
+    /** Keeps the cache of the tracker of that name as if it had been read [at] that instant. */
+    private fun readAt(name: String, at: Instant) = LocalStore.open(database, Clock.fixed(at, ZoneOffset.UTC)).use {
+        val (url, project) = "https://$name.example.org/api/v4" to "group/$name"
+        it.replaceProjectCache(url, project, store.workItems(url, project), store.milestones(url, project))
+    }
+
+    /** product R10: a page that counts over several trackers says which one was read more than 24 hours before the last read of those it counts, and no other page does. */
+    @Test
+    fun saysAnOldReading() {
+        val latest = Instant.parse("2026-03-18T09:00:00Z")
+        val old = latest.minusSeconds(24 * 3600 + 1)
+        readAt("app", latest)
+        readAt("lib", latest.minusSeconds(24 * 3600))
+        readAt("site", old)
+        val said = "site read on ${dayOf(old)}"
+        pages { client ->
+            for (address in listOf("/work-items", "/categorisation", "/themes", "/insights")) {
+                val html = visible(client.get(address).bodyAsText())
+                assertTrue(said in html && "lib read on" !in html && "app read on" !in html, "$address $html")
+            }
+            // "lib" and "site" are a second apart; a tracker that the filter leaves out is not compared.
+            for (address in listOf("/work-items?tracker=lib&tracker=site", "/work-items?tracker=app&tracker=lib", "/categorisation?tracker=lib&tracker=site", "/themes?tracker=site", "/to-do", "/milestones", "/report")) {
+                assertFalse(" read on " in visible(client.get(address).bodyAsText()), address)
+            }
+        }
+    }
+
     /** product R43: a release of the weekly report leads to the work items of its tracker alone, and nowhere when their page does not cover it. */
     @Test
     fun leadsFromTheReportToItsTracker() {
         holdTheSameReleases()
-        fun releases(html: String) = html.substringAfter("<h2>Ongoing releases").substringBefore("<h2")
-        pages { client ->
-            val html = client.get("/report").bodyAsText()
-            assertEquals(listOf("1.0", "2.0").map { "/work-items?milestone=$it&amp;tracker=app" }, Regex("href=\"(/work-items\\?[^\"]*)\"").findAll(html.substringAfter("<main")).map { it.groupValues[1] }.toList())
-        }
+        fun links(html: String) = Regex("href=\"(/work-items\\?[^\"]*)\"").findAll(html.substringAfter("<main")).map { it.groupValues[1] }.toList()
+        fun to(tracker: String) = listOf("1.0", "2.0").map { "/work-items?milestone=$it&amp;tracker=$tracker" }
+        pages { client -> assertEquals(names.flatMap(::to), links(client.get("/report").bodyAsText())) }
         val apart = productOf(example, tracker("app", """, "parts": ["report"]"""), tracker("lib"))
         pages(apart, reached(apart)) { client ->
             val html = client.get("/report").bodyAsText()
-            assertTrue("<span class=\"mono\">1.0</span>" in releases(html) && "/work-items?" !in html.substringAfter("<main"), html)
+            assertTrue("<span class=\"mono\">1.0</span>" in html, html)
+            assertEquals(to("lib"), links(html))
         }
     }
 
@@ -952,10 +1018,13 @@ class ProductPagesTest {
             val notes = client.get("/release-notes?tracker=site").bodyAsText()
             assertTrue("Not in this page, by the profile: site, requests." in visible(notes), notes)
             assertEquals(listOf("New release note · app", "New release note · lib"), panels(notes))
+            val report = client.get("/report?tracker=site").bodyAsText()
+            assertTrue("Not in this page, by the profile: site, requests." in visible(report), report)
+            assertEquals(listOf("app", "lib"), Regex("<h2><span class=\"mono\">([a-z]+)</span></h2>").findAll(report).map { it.groupValues[1] }.toList())
         }
         val none = productOf(example, tracker("site", """, "parts": ["links"]"""))
         pages(none, reached(none)) { client ->
-            for (address in listOf("/work-items", "/themes", "/to-do", "/release-notes")) client.get(address).bodyAsText().let { html ->
+            for (address in listOf("/work-items", "/themes", "/to-do", "/release-notes", "/report")) client.get(address).bodyAsText().let { html ->
                 assertTrue("Not in this page, by the profile: site." in visible(html), html)
                 assertFalse("<table" in html || "Twelve" in html || "/new" in html, html)
             }
@@ -973,7 +1042,7 @@ class ProductPagesTest {
         val addresses = listOf(
             "/work-items", "/work-items?state=all&milestone=0.1", "/work-items?tracker=app&search=12", "/work-items.csv", "/work-items.csv?search=12",
             "/categorisation", "/categorisation?days=14&missing=1&complete=1&sort=least&tracker=app", "/milestones", "/milestones?tracker=app",
-            "/to-do", "/to-do?tracker=app&limit=1", "/report", "/sync", "/sync/preview", "/history", "/history?tracker=app", HELD_PAGE,
+            "/to-do", "/to-do?tracker=app&limit=1", "/report", "/report?days=14", "/report?since=2026-03-01&tracker=app", "/sync", "/sync/preview", "/history", "/history?tracker=app", HELD_PAGE,
             "/release-notes", "/release-notes?tracker=app", "/release-notes/1", "/release-notes/1?tracker=app",
         )
         keepDraft("app", "Spring")

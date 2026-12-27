@@ -157,6 +157,11 @@ internal fun <T> P.projectLines(shown: List<T>, of: (T) -> Reached, more: P.(T) 
     more(one)
 }
 
+/** The trackers of a count that were read long before the others, under the title of its page (product R10); nothing when none was. */
+internal fun FlowContent.oldReadingsLine(said: List<String>) {
+    if (said.isNotEmpty()) p(SECONDARY) { +said.joinToString(" · ") }
+}
+
 /** The line that names what the profile keeps out of a page (product R48); nothing when it keeps nothing out. */
 internal fun FlowContent.notInThisPage(names: List<String>) {
     if (names.isNotEmpty()) p(SECONDARY) { +message("product.notHere", names.joinToString(", ")) }
@@ -177,10 +182,11 @@ internal fun FlowContent.trackerFilter(names: List<String>, kept: List<String>) 
     }
 }
 
-/** The filter "Tracker" as the only one of a page, which the form asks again at [path] (product R43); nothing for a page of one tracker. */
-internal fun FlowContent.trackerForm(path: String, names: List<String>, kept: List<String>) {
+/** The filter "Tracker" as the only one of its form, which asks the page again at [path] with what its address said besides, [hidden] (product R43); nothing for a page of one tracker. */
+internal fun FlowContent.trackerForm(path: String, names: List<String>, kept: List<String>, hidden: List<Pair<String, String>> = emptyList()) {
     if (names.size > 1) form(action = path, method = FormMethod.get) {
         classes = setOf("filters")
+        for ((name, asked) in hidden) input(type = InputType.hidden, name = name) { value = asked }
         trackerFilter(names, kept)
         button(type = ButtonType.submit) { +message("filter.submit") }
     }
