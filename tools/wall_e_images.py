@@ -22,8 +22,10 @@ IMAGES = (
 # A public GitLab, asked with a token that is none: its refusal proves the certificates, and no secret is needed.
 HTTPS = ["/wall-e", "--dry-run", "--profile", "/profile.json", "--api-url", "https://gitlab.com/api/v4",
          "--project", "gitlab-org/gitlab"]
-ANSWERED = re.compile(r"HTTP \d{3}|limit of requests")
-CERTIFICATE = re.compile(r"SSL|TLS|certificate")
+# What WALL-E prints once a server has answered, and the two errors of libcurl that are about certificates: another
+# failure of the connection says nothing of the image.
+ANSWERED = re.compile(r"HTTP \d{3}|limit of requests|unexpected redirection|unexpected answer")
+CERTIFICATE = re.compile(r"CURLE_PEER_FAILED_VERIFICATION|CURLE_SSL_CACERT")
 TOO_MANY = re.compile(r"toomanyrequests|too many requests|\b429\b", re.IGNORECASE)
 
 

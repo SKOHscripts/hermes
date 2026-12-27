@@ -74,6 +74,7 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 - R10: `tools/test_wall_e_images.py::WallEImagesTest.test_every_image_is_started_and_asked`,
   `tools/test_wall_e_images.py::WallEImagesTest.test_an_image_that_behaves_otherwise_fails`,
   `tools/test_wall_e_images.py::WallEImagesTest.test_a_busy_registry_or_server_only_warns`,
+  `tools/test_wall_e_images.py::WallEImagesTest.test_any_answer_of_the_server_proves_the_certificates`,
   `tools/test_wall_e_images.py::WallEImagesTest.test_the_job_to_copy_and_the_workflow_use_what_is_checked`; the step
   "WALL-E in the images of pipelines" is green on the implementing pull request.
 

@@ -7,7 +7,7 @@ import wall_e_images as images
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 REFUSED = "wall-e: the token was refused (HTTP 401)"
-NO_CERTIFICATE = "wall-e: cannot reach gitlab.com: TLS verification failed for request"
+NO_CERTIFICATE = "wall-e: cannot reach gitlab.com: Problem with the SSL CA cert (CURLE_SSL_CACERT_BADFILE)"
 
 
 class Docker:
@@ -59,10 +59,16 @@ class WallEImagesTest(unittest.TestCase):
     def test_a_busy_registry_or_server_only_warns(self):
         """continuous-integration R10: too many requests to the registry, or a server out of reach, warns and fails nothing."""
         for changes in ({("fedora:45", "pull"): (1, "toomanyrequests: You have reached your pull rate limit")},
-                        {(images.JOB_IMAGE, "https"): (2, "wall-e: cannot reach gitlab.com: Could not connect to server")}):
+                        {(images.JOB_IMAGE, "https"): (2, "wall-e: cannot reach gitlab.com: SSL connect error (CURLE_SSL_CONNECT_ERROR)")}):
             with self.subTest(changes=changes):
                 self.assertEqual(0, self.check(changes))
                 self.assertTrue(any(line.startswith("::warning") for line in self.said))
+
+    def test_any_answer_of_the_server_proves_the_certificates(self):
+        """continuous-integration R10: a redirection or a page that is no API answer comes from the server, so passes."""
+        for said in ("wall-e: unexpected redirection to https://example.org", "wall-e: unexpected answer from the tracker: x"):
+            with self.subTest(said=said):
+                self.assertEqual(0, self.check({(images.JOB_IMAGE, "https"): (2, said)}))
 
     def test_the_job_to_copy_and_the_workflow_use_what_is_checked(self):
         """continuous-integration R10: the job of ci-robot names the image checked, and the job that builds WALL-E runs the check before it keeps it."""
