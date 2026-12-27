@@ -59,9 +59,9 @@ kotlin {
     }
 }
 
-// FeaturesTest reads the options of WALL-E there: undeclared, a change of that file alone would take the result of the build cache.
+// FeaturesTest reads the options of WALL-E and the page of the site there: undeclared, a change of these files alone would take the result of the build cache.
 tasks.withType<Test>().configureEach {
-    inputs.file("../wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files("../wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt", "../docs/about/features.md").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // Application image (docs/spec/build.md R6): jlink then jpackage, the JDK's own tools from the Java 21 toolchain.

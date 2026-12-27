@@ -81,7 +81,7 @@ and are withdrawn in favour of the same numbers in the wip spec, except R14.
   | `name` | `HERMES` | The name in the top bar and the titles. |
   | `logo` | `assets/logo.svg` | The logo of the top bar and the icon of the pages. |
   | `sections` | About, Plan, Inventory, Specifications, Decisions, Traceability, Code map, Contributor guide | The sections HERMES has, in the sidebar order it has always had (the home page, "Overview", comes first). |
-  | `about` | `index` "What HERMES does", `story` "Story", `roadmap` "Roadmap", `use` "Using HERMES" | The user pages of `user-pages.md` R1, from `docs/about/`. |
+  | `about` | `index` "What HERMES does", `features` "Features", `story` "Story", `roadmap` "Roadmap", `use` "Using HERMES" | The user pages of `user-pages.md` R1, from `docs/about/`. |
   | `decision_issue` | `true` | Every HERMES decision names its issue (`CLAUDE.md`, "Where specs live"). |
 
 - Sources of each section: `README.md` (home description), `docs/about/`, `docs/plan/`, `docs/inventory/`,

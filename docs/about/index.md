@@ -11,7 +11,8 @@ change it writes says why.
 
 HERMES was rebuilt in the open from an earlier tool, which it replaced on 2026-12-27 (see the [story](story.md)). The
 features below are those of that tool, the *reference implementation*: each domain links to its inventory, where every
-feature has a stable ID.
+feature has a stable ID. The [table of the features](features.md) gives those of HERMES today, page by page, with what
+each one needs.
 
 ## Features by domain
 

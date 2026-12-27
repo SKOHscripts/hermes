@@ -18,6 +18,11 @@ HERMES is part of [[wip]](https://github.com/SKOHscripts/wip), a suite with
 
 The features of HERMES, domain by domain: [What HERMES does](https://skohscripts.github.io/hermes/about/).
 
+## Features
+
+Everything HERMES can do, page by page, with what each feature needs:
+[Features](https://skohscripts.github.io/hermes/about/features/).
+
 ## Story
 
 Where HERMES comes from and why it was rebuilt in the open: [Story](https://skohscripts.github.io/hermes/about/story/).
