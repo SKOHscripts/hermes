@@ -38,12 +38,16 @@ internal fun LocalStore.keepLinks(of: Reached, read: ProjectRead, product: List<
     // A tracker that refuses them leaves the last ones; the mentions come from what it did give.
     val last = if (links.failure == null) emptyList() else itemLinks(settings.apiUrl, settings.project).filter { it.kind != LinkKind.MENTION && it.number in numbers }
     val comments = (read.comments as? CommentsRead.Read)?.recent.orEmpty()
-    replaceItemLinks(settings.apiUrl, settings.project, last + itemLinks(links.native, read.items, comments, of.profile, references(product)))
+    // First: the insights read it again as soon as the links have changed (insights R6).
     saveSetting(settings.apiUrl, settings.project, LINKS_FAILURE, links.failure.orEmpty())
+    replaceItemLinks(settings.apiUrl, settings.project, last + itemLinks(links.native, read.items, comments, of.profile, references(product)))
 }
 
 /** Why the last refresh could not read the links of the tracker, `null` when it could (storage R34). */
 internal fun LocalStore.linksFailure(settings: DeliveryTrackerSettings): String? = setting(settings.apiUrl, settings.project, LINKS_FAILURE)?.ifEmpty { null }
+
+/** Whether the last refresh read the links that the tracker holds (storage R34): not so before the first one that asked for them. */
+internal fun LocalStore.linksRead(settings: DeliveryTrackerSettings): Boolean = setting(settings.apiUrl, settings.project, LINKS_FAILURE) == ""
 
 /**
  * What the cached work items of each tracker of the [product] have with those of other projects (product R18 to R20); nothing with one

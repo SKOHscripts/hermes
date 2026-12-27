@@ -3,6 +3,7 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.product.productOf
+import com.skohscripts.hermes.core.profile.InsightSettings
 import com.skohscripts.hermes.core.profile.PROFILE_RULES
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
@@ -27,11 +28,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
+import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.FormMethod
 import kotlinx.html.CommonAttributeGroupFacade
 import kotlinx.html.HTML
 import kotlinx.html.InputType
-import kotlinx.html.P
 import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
@@ -77,7 +78,7 @@ internal fun fieldOf(key: String): String = (if (RULES[key]?.type == ValueType.O
  */
 internal fun Profile.settingAddress(key: String): String {
     val around = key.substringBefore('.')
-    val closed = (around == "dependencies" && dependencies == null) || (around == "workQueues" && workQueues == null)
+    val closed = (around == "dependencies" && dependencies == null) || (around == "workQueues" && workQueues == null) || (around == "insights" && insights == InsightSettings())
     return "/settings#" + fieldOf(if (closed) around else key)
 }
 
@@ -85,7 +86,7 @@ internal fun Profile.settingAddress(key: String): String {
 internal fun Profile.changedBy(viewer: Viewer?) = deliveryTracker.name.isEmpty() && (viewer == null || Permission.ADMIN_SETTINGS in viewer.permissions)
 
 /** After a sentence, the link to the setting [key] that it speaks of, for whoever may change it (settings R10). */
-internal fun P.settingLink(profile: Profile, key: String, viewer: Viewer?) {
+internal fun FlowOrPhrasingContent.settingLink(profile: Profile, key: String, viewer: Viewer?) {
     if (!profile.changedBy(viewer)) return
     +" "
     a(href = profile.settingAddress(key)) { +message("nav.settings") }
@@ -274,7 +275,7 @@ private fun FlowContent.field(rule: ProfileRule, value: String, problems: List<S
         }
         help(rule)
         when {
-            rule.type == ValueType.BOOLEAN || rule.allowed != null -> select {
+            rule.type == ValueType.BOOLEAN || (rule.allowed != null && rule.type != ValueType.STRINGS) -> select {
                 id = name
                 this.name = name
                 describedByHelp(rule)

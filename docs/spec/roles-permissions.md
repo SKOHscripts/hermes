@@ -137,6 +137,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | Address | Reading (`GET`) | Writing (`POST`) |
   |---|---|---|
   | `/`, `/features` (`feature-guide.md` R1) | none | |
+  | `/insights` (`insights.md` R14), and `/insights/answer`, which is only written to | none | `workItems.write` |
   | `/features/tour` (`feature-guide.md` R12) | | none |
   | `/features/tips` (`feature-guide.md` R17) | | none |
   | `/login`, `/login/setup`, `/logout` | none | none |
@@ -158,7 +159,8 @@ set of rights, and a page that a role may not use says so instead of acting.
 
 - **The delivery pages** are those that read the cache of the delivery tracker: the work items, "To do", the
   categorisation, the milestones, the themes, the report and the sync page. Refreshing the cache changes
-  nothing in the tracker: it asks for the right to read.
+  nothing in the tracker: it asks for the right to read. "What HERMES sees" reads the cache too, and opens for every
+  role: one without that right reads how many insights there are, and none of them (`insights.md` R14).
 - **The management of the project** is what changes many work items or the project itself: the milestones, the
   themes, the sync with its dependency run, and the switch of the dry run (`dry-run.md` R4).
 - **Closing a work item** is a change of that item, sent by its form: it asks for the work items (`backlog.md` R22).

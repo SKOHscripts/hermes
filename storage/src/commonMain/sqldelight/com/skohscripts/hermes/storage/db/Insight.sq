@@ -1,0 +1,19 @@
+seen:
+SELECT kind, subject, first_day FROM insight_seen;
+
+forgetSeen:
+DELETE FROM insight_seen;
+
+see:
+INSERT INTO insight_seen (kind, subject, first_day) VALUES (?, ?, ?);
+
+-- The last answer to each insight, in the order they were given (insights R12).
+answers:
+SELECT kind, subject, answer, day, figure, reason FROM insight_answer ORDER BY id;
+
+-- A new number for each answer: one that takes the place of another is the last given.
+answer:
+INSERT OR REPLACE INTO insight_answer (kind, subject, answer, day, figure, reason) VALUES (?, ?, ?, ?, ?, ?);
+
+forgetAnswer:
+DELETE FROM insight_answer WHERE kind = ? AND subject = ?;

@@ -184,8 +184,8 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
 - A feature is what a person can do or read in HERMES and can name. One feature has one line, and one line one feature:
   two things that a person would look for separately are two features.
 - Signing in and out, unlocking an encrypted installation, the home page, the files of the theme, "Quit",
-  "Restart HERMES" and the guide itself are no features, nor are the folded runs of "History" and sections of "Settings"
-  (R6).
+  "Restart HERMES" and the guide itself are no features, nor are the folded runs of "History", sections of "Settings"
+  and insights of "What HERMES sees" (R6).
 - Its sentence says what it serves, not the list of its buttons, which would go stale, and says neither "always" nor
   "never".
 - The features of `docs/inventory/` (`GRD-01`) are something else: they describe the reference implementation.

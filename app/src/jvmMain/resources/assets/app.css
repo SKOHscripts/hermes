@@ -67,6 +67,8 @@ main > :is(.title-row, h1, .state):first-child { margin-top: 0; }
 main > .title-row + :is(form, section, p, details, div, ul, dl) { margin-top: var(--space-5); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .actions > form { margin: 0; }
+/* The buttons of a card stand under its text as one text under another. */
+:is(p, label) + .actions { margin-top: var(--space-3); }
 .actions button + button { margin-left: 0; }
 
 /* ---- Flow: the shared components set the margins to zero ------------------------------------------------------- */

@@ -358,6 +358,18 @@ class SettingsPageTest {
         assertParts(client.form("/settings/profile", edited(stored(), "v:dependencies.requestContext.columns" to "")).bodyAsText(), "<p role=\"alert\">dependencies.requestContext.columns: required key missing</p>")
     }
 
+    /** settings R2: a list whose texts are known is typed one by line as any other, and a text that is not one of them is refused with those that are. */
+    @Test
+    fun typesAListOfKnownTexts() = pages { client ->
+        val key = "insights.hidden"
+        val field = "<textarea rows=\"2\" cols=\"70\" id=\"v:$key\" name=\"v:$key\" aria-describedby=\"help:$key\">"
+        assertParts(client.get("/settings").bodyAsText(), "$field</textarea>")
+        assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", edited(stored(), "has:insights" to "on", "v:$key" to "K3\nK1\n")).status)
+        assertEquals(listOf("K3", "K1"), parseProfile(Files.readString(file)).insights.hidden)
+        assertParts(client.get("/settings").bodyAsText(), "${field.replace("rows=\"2\"", "rows=\"3\"")}K3\nK1</textarea>")
+        assertParts(client.form("/settings/profile", edited(stored(), "v:$key" to "K1\nK11")).bodyAsText(), "$key[1]: must be one of: K1, K2, K3")
+    }
+
     /** settings R1: the page shows the secrets, the profile, the entry of the menu, the encryption, then the link to the roles; so it does for a product and for a file that cannot be read, whose profile has no form. */
     @Test
     fun ordersThePage() = LocalStore.open(folder.resolve("hermes.db")).use { store ->

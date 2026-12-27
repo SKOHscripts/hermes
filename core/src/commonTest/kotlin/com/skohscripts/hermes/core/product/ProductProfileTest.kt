@@ -179,9 +179,9 @@ class ProductProfileTest {
         assertEquals(Triple(listOf("state::idea"), "state::ready", false), Triple(second.workQueues.stateQueues.toSpecify, second.workQueues.solvableState, second.categorisation.preciseThemes))
 
         assertEquals(
-            listOf("forecast", "categorisation.preciseThemes", "weightUnit").map { "product.trackers[1].context.$it: a tracker may not change this key" } +
+            listOf("forecast", "insights", "categorisation.preciseThemes", "weightUnit").map { "product.trackers[1].context.$it: a tracker may not change this key" } +
                 "product.trackers[2].context.workQueues: a tracker may not change this key",
-            problems(product(app, with(site, """{"forecast": {}, "categorisation": {"criteria": [], "preciseThemes": true}, "weightUnit": "none"}"""), with(requests, """{"workQueues": {}}"""))),
+            problems(product(app, with(site, """{"forecast": {}, "insights": {}, "categorisation": {"criteria": [], "preciseThemes": true}, "weightUnit": "none"}"""), with(requests, """{"workQueues": {}}"""))),
         )
         assertEquals(listOf("product.trackers[0].context: expected an object"), problems(product(with(app, "[]"))))
         // Wrong for all, then wrong for one, then put right by the one tracker that reads it.

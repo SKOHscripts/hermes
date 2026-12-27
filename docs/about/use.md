@@ -352,6 +352,17 @@ you choose how many lines each queue shows and which initiatives come first.
 Try it on invented data with `hermes --demo`; the rules are in the
 [work queues specification](../spec/work-queues.md).
 
+The "What HERMES sees" page points out what your links and your plan say and no list shows: a work item that holds three
+others or more, directly or by a chain; one planned in a release that ends before the one of its blocker; one that waits
+for a work item put off, or closed without being done; work items that wait for each other in a circle. Each insight
+gives the fact with its figure, what it changes, what HERMES suggests, and the work items that it comes from. Its button
+opens the form that makes the change, filled in: nothing is written until you save. "Put aside" hides it for four weeks
+("Later"), or until its figure grows by half ("Not useful"), with a reason if you like, which stays on your machine. The
+page ends with what HERMES checks, and says what it could not check and why. It names nobody. The keys are under
+`insights` in your profile: the labels that mean "postponed", from how many work items one is said to hold the others,
+how many insights the page shows, and the checks to leave out. The rules are in the
+[insights specification](../spec/insights.md).
+
 Until you set a password, anyone who reaches the application can do everything in it: a chip "No password", in the
 header of every page, says so and leads to the page that sets one, which creates the role "Admin". From then on,
 people sign in: they choose a role and enter its password, and stay signed in for 14 days. On the "Roles" page, the
@@ -464,10 +475,10 @@ brings you back to it. "All the features", beside its title, opens the page "Fea
 by page. The name of a feature leads to its place; when the feature is not available, its line says what it needs, a
 key of your profile or a right for example. You can search the table, or keep what the last version brought.
 
-The navigation has two rows. The first holds "Home" and five headings: "Work items" (To do, Work items, Categorise,
-Themes), "Releases" (Milestones, Release notes), "Links" (Links, Synchronise, History), "Report" and "Settings"
-(Settings, Roles, Learning). A heading opens the first of its pages, and the second row shows the pages of the heading
-you are in. The tiles of the home page stand under the same headings.
+The navigation has two rows. The first holds "Home" and five headings: "Work items" (To do, What HERMES sees, Work
+items, Categorise, Themes), "Releases" (Milestones, Release notes), "Links" (Links, Synchronise, History), "Report" and
+"Settings" (Settings, Roles, Learning). A heading opens the first of its pages, and the second row shows the pages of
+the heading you are in. The tiles of the home page stand under the same headings.
 
 ## The CI robot
 

@@ -29,6 +29,11 @@ passwords, a role also needs the right that goes with a feature.
 - **Share the queues between initiatives**: An initiative groups themes and has a weight: the heavier it is, the more lines it gets.
 - **Choose how many lines a queue shows**: A short list keeps the next work in sight; what it leaves out is counted under each queue.
 
+## What HERMES sees
+
+- **See what HERMES points out** (since 1.2.0): A work item that holds many others, a plan that contradicts itself: the fact, what it changes, and what to do.
+- **Follow a suggestion, or put it aside** (since 1.2.0): A button opens the form that makes the change, filled in; "Put aside" hides it for a while, with your reason.
+
 ## Work items
 
 - **Filter and search the work items**: Every work item of the project, open or closed, with what each one lacks: a state, a theme, a milestone.

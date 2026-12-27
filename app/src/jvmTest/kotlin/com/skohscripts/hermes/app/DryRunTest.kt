@@ -139,6 +139,7 @@ class DryRunTest {
 
         val forms = listOf(
             Form("/refresh", false), Form("/refresh/history", false), Form("/to-do/limit", false, "limit" to "5"), Form("/to-do/initiatives", false, "rank" to "1", "name" to "Core", "themes" to "core"),
+            Form("/insights/answer", false, "insight" to "K1 ", "answer" to "again"),
             Form("/links", false, "request" to "4021", "workItems" to "5,6"),
             Form("/links/{request}", false, "workItems" to "5,6,7", sentTo = "/links/4021"),
             Form("/links/{request}/sync", true, sentTo = "/links/4021/sync"),

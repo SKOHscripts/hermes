@@ -90,7 +90,7 @@ internal val HEADINGS = listOf(
     Heading("nav.home", listOf("/" to "nav.home")),
     Heading(
         "nav.heading.workItems",
-        listOf("/to-do" to "nav.toDo", "/work-items" to "nav.workItems", "/categorisation" to "nav.categorise", "/themes" to "nav.themes"),
+        listOf("/to-do" to "nav.toDo", INSIGHTS_PAGE to "nav.insights", "/work-items" to "nav.workItems", "/categorisation" to "nav.categorise", "/themes" to "nav.themes"),
     ),
     Heading("nav.heading.releases", listOf("/milestones" to "nav.milestones", "/release-notes" to "nav.releaseNotes")),
     Heading("nav.heading.links", listOf("/links" to "nav.links", "/sync" to "nav.sync", "/history" to "nav.history")),

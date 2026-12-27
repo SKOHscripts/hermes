@@ -280,7 +280,8 @@ None.
 - **The forms that write are hidden by the stylesheet** in a shared view (`application-theme.md` R7), and
   refused by the gate: the pages still carry them.
 - **The to-do list, the categorisation and the synchronisation page are not part of a shared view**: they are
-  workplaces, and the reference left them out too.
+  workplaces, and the reference left them out too. So is "What HERMES sees" (`insights.md` R14): what it suggests is for
+  the team that decides.
 - **No HTTPS.** The certificate of a machine on a local network is its owner's business; a proxy that adds HTTPS
   in front of HERMES makes every request come from the machine itself, so R14 protects nothing behind one: set
   the administrator password before.

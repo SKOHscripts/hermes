@@ -251,7 +251,7 @@ class TipsTest {
         }
     }
 
-    private val whole = "New in HERMES 1.1.0 "
+    private val whole = "New in HERMES 1.2.0 "
 
     /** feature-guide R19: what came after the version that the role has seen and that it may use, three names at most; nothing for who never answered the tour, nor for who first answered it on this version. */
     @Test

@@ -14,6 +14,9 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.forecast.BurnPoint
 import com.skohscripts.hermes.core.history.HistoryEntry
 import com.skohscripts.hermes.core.history.Outcome
+import com.skohscripts.hermes.core.insights.Answered
+import com.skohscripts.hermes.core.insights.InsightAnswer
+import com.skohscripts.hermes.core.insights.InsightKind
 import com.skohscripts.hermes.core.product.ItemLink
 import com.skohscripts.hermes.core.product.LinkKind
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
@@ -53,6 +56,9 @@ class LocalStore private constructor(
 ) : AutoCloseable {
     /** The readings begun and the work items saved so far, in one count: a clock may give two of them the same time (storage R16, R18). */
     private val order = AtomicLong()
+
+    /** How often the cached work items have changed, counted once each change is written: who reads them in between reads them again (insights R6). */
+    private val changed = AtomicLong()
 
     /** The rank of the last save of each work item on its own, and that of the reading that each project was last replaced with. */
     private val saved = ConcurrentHashMap<Triple<String, String, Long>, Long>()
@@ -115,7 +121,7 @@ class LocalStore private constructor(
             }
             kept[tracker to project] = since
             (before.keys - current.map { it.number }.toSet()).size
-        }
+        }?.also { changed.incrementAndGet() }
     }
 
     /** Whether the tracker gave [read] a later time of change than [own], which HERMES saved: the texts may write it in two zones. */
@@ -136,6 +142,7 @@ class LocalStore private constructor(
             database.cacheQueries.deleteWorkItem(tracker, project, item.number)
             record(tracker, project, listOf(track(before, item, today().toString())))
         }
+        changed.incrementAndGet()
     }
 
     /** The durations of the workflow states that the items of a project left, oldest record first (storage R20). */
@@ -216,9 +223,12 @@ class LocalStore private constructor(
     }.executeAsList()
 
     /** Keeps [links] in place of those of the project (storage R34). */
-    fun replaceItemLinks(tracker: String, project: String, links: List<ItemLink>) = database.transaction {
-        database.linkQueries.deleteItemLinks(tracker, project)
-        for (link in links) database.linkQueries.insertItemLink(tracker, project, link.number, link.kind.name, link.other, link.title, link.state?.name)
+    fun replaceItemLinks(tracker: String, project: String, links: List<ItemLink>) {
+        database.transaction {
+            database.linkQueries.deleteItemLinks(tracker, project)
+            for (link in links) database.linkQueries.insertItemLink(tracker, project, link.number, link.kind.name, link.other, link.title, link.state?.name)
+        }
+        changed.incrementAndGet()
     }
 
     /** The cached milestones of a project, by identifier (storage R9, R13). */
@@ -284,6 +294,36 @@ class LocalStore private constructor(
 
     /** How many entries the project has (storage R22). */
     fun historySize(tracker: String, project: String): Long = database.historyQueries.countOfProject(tracker, project).executeAsOne()
+
+    /** How often the cached work items or their links have changed since the store was opened (insights R6): it moves once a change is written. */
+    val changes: Long get() = changed.get()
+
+    /** The day, `YYYY-MM-DD`, on which HERMES first saw each insight [inForce] on [today], by kind and subject (insights R6): those that left are forgotten. */
+    fun seeInsights(inForce: Set<Pair<InsightKind, String>>, today: String): Map<Pair<InsightKind, String>, String> = transaction {
+        val q = database.insightQueries
+        val before = q.seen { kind, subject, firstDay -> (InsightKind.valueOf(kind) to subject) to firstDay }.executeAsList().toMap()
+        val now = inForce.associateWith { before[it] ?: today }
+        if (now != before) {
+            q.forgetSeen()
+            for ((one, firstDay) in now) q.see(one.first.name, one.second, firstDay)
+        }
+        now
+    }
+
+    /** The last answer to each insight, in the order they were given (insights R11, R12). */
+    fun insightAnswers(): List<Answered> = database.insightQueries.answers { kind, subject, answer, day, figure, reason ->
+        Answered(InsightKind.valueOf(kind), subject, InsightAnswer.valueOf(answer), day, figure.toInt(), reason)
+    }.executeAsList()
+
+    /** Keeps [answer] in the place of the one before to the same insight (insights R11). */
+    fun answerInsight(answer: Answered) {
+        database.insightQueries.answer(answer.kind.name, answer.subject, answer.answer.name, answer.day, answer.figure.toLong(), answer.reason)
+    }
+
+    /** Forgets the answer to the insight of that [kind] and [subject], which is shown again (insights R11). */
+    fun forgetAnswer(kind: InsightKind, subject: String) {
+        database.insightQueries.forgetAnswer(kind.name, subject)
+    }
 
     private fun releaseNote(id: Long, document: String, createdAt: Long, updatedAt: Long): ReleaseNote =
         Json.decodeFromString(ReleaseNote.serializer(), document).copy(id = id, createdAt = createdAt, updatedAt = updatedAt)

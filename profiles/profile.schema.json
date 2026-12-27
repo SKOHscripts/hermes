@@ -751,6 +751,43 @@
         }
       }
     },
+    "insights": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shown": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "holdsAtLeast": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 50
+        },
+        "postponed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "hidden": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "enum": [
+              "K1",
+              "K2",
+              "K3"
+            ]
+          },
+          "minItems": 0
+        }
+      }
+    },
     "learning": {
       "type": "object",
       "additionalProperties": false,

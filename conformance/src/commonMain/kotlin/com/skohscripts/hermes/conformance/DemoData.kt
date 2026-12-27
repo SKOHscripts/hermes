@@ -41,10 +41,10 @@ object DemoData {
         // In progress without assignee: an inconsistency for the "To do" page.
         7L to Steering(listOf("state::doing", "priority::2", "theme:robot")),
         8L to Steering(listOf("state::ready", "priority::1", "theme:connector", "scope::must-have"), dueDate = "2026-01-15"),
-        // Blocked by a work item only: planned after it. Blocked by a request: waiting.
+        // Blocked by a work item only: planned after it. Blocked by a request: waiting. Item 8 holds three others, one of them by a chain (insights R1).
         9L to Steering(listOf("state::blocked", "priority::3", "theme:packaging"), blockedBy = "#8"),
-        10L to Steering(listOf("state::blocked", "priority::2", "theme:packaging", "to-raise"), blockedBy = "https://requests.example.org/issues/4027"),
-        11L to Steering(listOf("state::ready", "priority::3", "theme:robot", "scope::optional")),
+        10L to Steering(listOf("state::blocked", "priority::2", "theme:packaging", "to-raise"), blockedBy = "#9\nhttps://requests.example.org/issues/4027"),
+        11L to Steering(listOf("state::ready", "priority::3", "theme:robot", "scope::optional"), blockedBy = "#8"),
     )
 
     /** The labels that the project has and no work item bears yet, those that a synchronisation of the demo sets. */
