@@ -57,7 +57,12 @@ class LocalStore private constructor(
     private val kept = ConcurrentHashMap<Pair<String, String>, Long>()
 
     /** Runs the writes of [block] as one: all of them are kept, or none when one fails (storage R27). */
-    fun <T> transaction(block: () -> T): T = database.transactionWithResult { block() }
+    fun <T> transaction(block: () -> T): T = database.transactionWithResult {
+        // A write first, though of no row: SQLite makes it wait for the end of another write, while it refuses at once a transaction that
+        // writes after it has read when another one wrote in between (storage R31).
+        database.cacheQueries.deleteWorkItems("", "")
+        block()
+    }
 
     /**
      * Saves [previous] before a rewrite and keeps the item's [BACKUPS_KEPT] newest backups, by order of saving
@@ -86,8 +91,8 @@ class LocalStore private constructor(
      */
     fun replaceProjectCache(tracker: String, project: String, items: List<WorkItem>, milestones: List<Milestone>, track: EntryTracking = NO_TRACKING, since: Long = reading()): Int? {
         val q = database.cacheQueries
-        return database.transactionWithResult {
-            if ((kept[tracker to project] ?: 0) > since) return@transactionWithResult null
+        return transaction {
+            if ((kept[tracker to project] ?: 0) > since) return@transaction null
             val before = workItems(tracker, project).associateBy { it.number }
             val read = items.associateBy { it.number }
             val meanwhile = before.values.filter { (saved[Triple(tracker, project, it.number)] ?: 0) > since && !changedAfter(read[it.number], it) }
@@ -124,7 +129,7 @@ class LocalStore private constructor(
     fun saveWorkItem(tracker: String, project: String, item: WorkItem, track: EntryTracking = NO_TRACKING) {
         // Before the write: a refresh that ends meanwhile leaves the row, which this then replaces.
         saved[Triple(tracker, project, item.number)] = reading()
-        database.transaction {
+        transaction {
             val before = workItems(tracker, project).firstOrNull { it.number == item.number }
             database.cacheQueries.deleteWorkItem(tracker, project, item.number)
             record(tracker, project, listOf(track(before, item, today().toString())))

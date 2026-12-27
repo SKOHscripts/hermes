@@ -89,6 +89,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   the schema, which kept its number, title, state and web address only, reads with the other fields empty, and such a
   milestone reads as open. Whether a closed item was not delivered (`product.md` R12) is unknown before version 9, and
   read as delivered until the next refresh.
+- **R31.** When two writes of the store meet, the second waits for the end of the first, and neither fails: a refresh
+  replaces the cache while a reading of the history keeps its events (R25), for example. The driver gives up after 3
+  seconds.
 
 #### The store in the application
 
@@ -345,6 +348,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`MilestonesPageTest.kt::readsTheHistoryOfTheTracker`); the sentence and
   the notice of a reading that was cut (`MilestonesPageTest.kt::saysWhereTheReadingWasCut`); the right,
   by the test of `roles-permissions.md` that lists the right of every address.
+- R31: a write beside a transaction that has read first, beside a refresh and beside a save
+  (`StorageTest.kt::letsTwoWritesMeet`).
 - R27: a write that fails keeps nothing of the others; the times given, the entry days, the durations beside
   those recorded and within the days kept, the snapshot beside the one of the refresh
   (`StorageTest.kt::writesWhatAnotherApplicationKept`).
@@ -569,7 +574,7 @@ The version is SQLite's `PRAGMA user_version`.
 | R24 | `EntryDays.kt` | `EntryDaysTest.kt` |
 | R25 | `Store.kt`, `LocalStore.kt`, `Cache.sq`, `EntryDays.kt` | `StoreTest.kt`, `StorageTest.kt` |
 | R26 | `RefreshRoute.kt`, `MilestonesPage.kt`, `RoleGate.kt` | `MilestonesPageTest.kt`, `LaunchTest.kt` |
-| R27 | `LocalStore.kt` | `StorageTest.kt` |
+| R27, R31 | `LocalStore.kt` | `StorageTest.kt` |
 | R14 to R16 | `Store.kt`, `Main.kt` | `StoreTest.kt` |
 
 ### Decisions and pitfalls
@@ -628,6 +633,11 @@ The version is SQLite's `PRAGMA user_version`.
   events and for what the page says, which each display of the page would decode whole.
 - **One minute when the tracker names no wait** (2026-12-27, #342, R25), so that the page always says a time: it is what
   GitHub asks for in that case, and GitLab documents a wait on the refusals of its user and IP limits.
+- **A transaction writes before it reads** (2026-12-27, #238, R31). SQLite makes a first write wait for the end of
+  another, but refuses at once, whatever that patience, a transaction that writes after it has read when another write
+  came in between. A refresh and a save read the cache first: beside another write, they failed with "database is
+  locked", seen in a test. A statement that deletes no row now comes first. Set aside: a lock in the application, which
+  each new writer would have to know.
 - **A stay is recorded on the day it was left** (2026-12-20, #127), not on the day of the reading as in the
   reference, so that the 550 days of R20 mean the same for a duration the refreshes recorded and for one the
   history gave, and a second reading gives the same store.

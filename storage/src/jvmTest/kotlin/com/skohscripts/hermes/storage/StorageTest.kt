@@ -21,6 +21,7 @@ import java.sql.DriverManager
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.concurrent.thread
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.readBytes
 import kotlin.test.Test
@@ -28,6 +29,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StorageTest {
@@ -576,6 +578,35 @@ class StorageTest {
             assertEquals(emptyList(), store.workItems("t", "g/other"))
             assertEquals(listOf(Milestone(5, "1.0", true)), store.milestones("t", "g/p"))
             assertEquals(Instant.parse("2026-03-18T10:00:00Z"), store.refreshedAt("t", "g/p"))
+        }
+    }
+
+    /** storage R31: when two writes meet, the second waits for the end of the first and neither fails, though the first reads before it writes. */
+    @Test
+    fun letsTwoWritesMeet() {
+        LocalStore.open(file()).use { store ->
+            /** Saves a setting beside [first], from the moment that [first] says that it is under way. */
+            fun meet(name: String, first: (underWay: () -> Unit) -> Unit) {
+                var failure: Throwable? = null
+                val second = thread(start = false) { runCatching { store.saveSetting(tracker, "group/app", "met", name) }.onFailure { failure = it } }
+                first {
+                    second.start()
+                    second.join(300)
+                }
+                second.join()
+                assertNull(failure, name)
+                assertEquals(name, store.setting(tracker, "group/app", "met"))
+            }
+            meet("a transaction") { underWay ->
+                store.transaction {
+                    store.workItems(tracker, "group/app")
+                    underWay()
+                    store.saveSetting(tracker, "group/app", "other", "")
+                }
+            }
+            meet("a refresh") { underWay -> store.replaceProjectCache(tracker, "group/app", listOf(item(1, "One")), emptyList(), { before, item, _ -> TrackedItem(item, null).also { if (before == null) underWay() } }) }
+            meet("a save") { underWay -> store.saveWorkItem(tracker, "group/app", item(1, "Two")) { _, item, _ -> TrackedItem(item, null).also { underWay() } } }
+            assertEquals(listOf("Two"), store.workItems(tracker, "group/app").map { it.title })
         }
     }
 
