@@ -3,7 +3,6 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.BlockedItem
-import com.skohscripts.hermes.core.dependencies.BlockerStatus
 import com.skohscripts.hermes.core.dependencies.DependencyItem
 import com.skohscripts.hermes.core.dependencies.ThemeOrder
 import com.skohscripts.hermes.core.dependencies.VersionInversion
@@ -175,11 +174,6 @@ private fun FlowContent.blockers(panels: DependencyPanels, workItems: List<Long>
             if (item == null) +" ${message("dependencyPanel.unread")}"
         }
     }
-    for (item in elsewhere) {
-        separated {
-            far(item)
-            if (item.status == BlockerStatus.UNREAD && item.name.isNotEmpty()) +" ${message(if (item.ref == null) "elsewhere.stateUnknown" else "dependencyPanel.unread")}"
-        }
-    }
+    for (item in elsewhere) separated { farBlocker(item) }
     for (request in requests) separated { linked(message("history.request", "$request"), panels.settings.requestAddress?.replace("{id}", "$request")) }
 }

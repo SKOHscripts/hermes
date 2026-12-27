@@ -108,8 +108,8 @@ internal fun Application.milestonesPage(
                 pageHead(message("milestones.pageTitle"))
                 page("/milestones", call.viewer, WIDE) {
                     pageTitle(message("milestones.heading"), line = { projectLines(shown, { it.of }) { refreshed(it.refreshedAt) } }) {
-                        refreshButton("/milestones")
-                        if (shown.any { it.history != null }) historyButton()
+                        refreshButton("/milestones", kept)
+                        if (shown.any { it.history != null }) historyButton(kept)
                     }
                     notInThisPage(notHere)
                     lastNotice(said, call.viewer)

@@ -238,7 +238,7 @@ private fun MAIN.insights(sight: Sight, said: Said?, notHere: List<String>) {
     pageTitle(
         message("insights.heading"),
         line = if (sight.mayRead) ({ projectLines(insights.trackers, { it }) { refreshed(sight.refreshedAt(it)) } }) else null,
-    ) { if (sight.mayRead) refreshButton(INSIGHTS_PAGE) }
+    ) { if (sight.mayRead) refreshButton(INSIGHTS_PAGE, emptyList()) }
     if (sight.mayRead) notInThisPage(notHere)
     lastNotice(said, sight.viewer)
     if (insights.trackers.isEmpty()) return

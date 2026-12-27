@@ -62,15 +62,21 @@ internal fun LocalStore.linksOf(product: List<Reached>, read: Map<Reached, List<
     return product.associateWith { links.getValue(it.profile.deliveryTracker.name) }
 }
 
-/** A work item of another project (product R18, R19): its name in the product, or its address and its title outside, linked. */
-internal fun FlowOrPhrasingContent.far(item: FarItem, titled: Boolean = item.ref == null) {
+/** A work item of another project (product R18, R19): its name in the product, or its address and its title outside, linked in the [linkStyle] that a copy keeps. */
+internal fun FlowOrPhrasingContent.far(item: FarItem, titled: Boolean = item.ref == null, linkStyle: String? = null) {
     if (item.name.isEmpty()) {
         +message("elsewhere.hidden")
         return
     }
-    linked(item.name, item.address)
+    linked(item.name, item.address, linkStyle)
     if (titled && item.title.isNotEmpty()) +" ${item.title}"
     if (titled && item.status == BlockerStatus.CLOSED) +" ${message("elsewhere.closed")}"
+}
+
+/** A blocker of another project, which says that its state is unknown (product R18, R19). */
+internal fun FlowOrPhrasingContent.farBlocker(item: FarItem, linkStyle: String? = null) {
+    far(item, linkStyle = linkStyle)
+    if (item.status == BlockerStatus.UNREAD && item.name.isNotEmpty()) +" ${message(if (item.ref == null) "elsewhere.stateUnknown" else "dependencyPanel.unread")}"
 }
 
 /** The [items], separated by commas. */

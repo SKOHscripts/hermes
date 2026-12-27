@@ -81,6 +81,9 @@ internal class Reached(val profile: Profile, val tracker: DeliveryTracker, val d
         }
     }
 
+    /** The place on a page of what it shows of each tracker: "waiting-lib", or [id] alone in a product of one (product R43). */
+    fun place(id: String) = listOfNotNull(id, name).joinToString("-")
+
     /** Whether a page whose filter "Tracker" keeps those [names], all when there are none, shows this one (product R43). */
     fun keptBy(names: List<String>): Boolean = names.isEmpty() || name in names
 }
