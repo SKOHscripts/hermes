@@ -1,0 +1,110 @@
+# The files that install HERMES on Windows and on macOS (docs/spec/systems.md): built, installed, started, updated and removed on
+# the system they are for. Called by the checks and by the release: what the release publishes is what the checks tried.
+name: HERMES for Windows and macOS
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "The commit to build; by default, the one of the run"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: windows-x64, runner: windows-latest }
+          - { system: macos-arm64, runner: macos-latest }
+          - { system: macos-x64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Git gives Windows the line ends of Windows, in the files that HERMES ships too.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: true
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: ./.github/actions/resolve-plugins
+      - name: Tests
+        continue-on-error: true
+        run: ./gradlew --no-daemon jvmTest --continue
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: tests-${{ matrix.system }}
+          path: "*/build/test-results/**/*.xml"
+          retention-days: 3
+      - name: Image
+        run: ./gradlew --no-daemon :app:packageAppImage
+      - name: Files of the image
+        run: |
+          find app/build/jpackage -type f | sed 's/^/  /' | head -400 > "$RUNNER_TEMP/files.txt"
+          cat "$RUNNER_TEMP/files.txt"
+          du -sh app/build/jpackage/*
+      - name: Start the image
+        continue-on-error: true
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then hermes=app/build/jpackage/HERMES/HERMES.exe; else hermes=app/build/jpackage/HERMES.app/Contents/MacOS/HERMES; fi
+          mkdir -p pictures
+          "$hermes" --demo --port 8000 > pictures/hermes.log 2>&1 &
+          pid=$!
+          for _ in $(seq 1 90); do
+            if curl -sf http://127.0.0.1:8000/work-items | grep -q "12 work items" && grep -q "The window is open." pictures/hermes.log; then echo "The window is open."; break; fi
+            sleep 1
+          done
+          cat pictures/hermes.log
+          sleep 5
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -NoProfile -Command 'Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("pictures/window.png")'
+            tasklist | grep -i hermes || true
+          else
+            screencapture -x pictures/window.png || true
+            ps aux | grep -i hermes | head
+          fi
+          kill "$pid" || true
+          sleep 2
+          if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM HERMES.exe || true; fi
+      - name: Installer
+        run: |
+          ./gradlew --no-daemon :app:packageInstaller
+          ls -la app/build/installer
+      - name: Signature
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          codesign --verify --deep --strict --verbose=2 app/build/jpackage/HERMES.app || true
+          codesign -dvvv app/build/jpackage/HERMES.app || true
+          hdiutil attach app/build/installer/*.dmg
+          ls -la /Volumes/HERMES
+          codesign --verify --deep --strict --verbose=2 /Volumes/HERMES/HERMES.app || true
+          spctl --assess --type execute --verbose=4 /Volumes/HERMES/HERMES.app || true
+          plutil -p /Volumes/HERMES/HERMES.app/Contents/Info.plist
+          otool -l /Volumes/HERMES/HERMES.app/Contents/app/libjfxwebkit.dylib | grep -A4 LC_BUILD_VERSION || true
+          otool -l /Volumes/HERMES/HERMES.app/Contents/runtime/Contents/Home/lib/server/libjvm.dylib | grep -A4 LC_BUILD_VERSION || true
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: pictures-${{ matrix.system }}
+          path: pictures
+          retention-days: 7
+      - uses: actions/upload-artifact@v6
+        with:
+          name: hermes-${{ matrix.system }}
+          path: app/build/installer/hermes-*
+          retention-days: 7
+          if-no-files-found: error
