@@ -20,6 +20,7 @@ import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
+import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
@@ -32,7 +33,9 @@ import com.skohscripts.hermes.providers.gitlab.GitLabStub
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respondError
 import io.ktor.client.engine.mock.respondOk
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
@@ -289,6 +292,23 @@ class TrackerContractTest {
             assertEquals("the tracker has no token, give it on the page \"Settings\"", failure { tracker.workItems() })
         }
         assertEquals(0, asked)
+    }
+
+    /** providers R3, R5: a connector asks for its token at each request, so one that changes serves at once, and one that is refused sends nothing. */
+    @Test
+    fun asksForItsTokenAtEachRequest() = runTest {
+        val sent = mutableListOf<String?>()
+        val client = HttpClient(MockEngine { request -> sent += request.headers["PRIVATE-TOKEN"] ?: request.headers["Authorization"]; respondError(HttpStatusCode.Unauthorized) })
+        var token = ""
+        val given = { if (token == "later") throw TrackerException(TrackerError.TokenWaits()) else token }
+        for (tracker in listOf(GitLabTracker(API, PROJECT, given, client), GitHubTracker("https://api.github.com", PROJECT, given, client))) {
+            val answers = listOf("", "one", "two", "later").map { now -> token = now; failure { tracker.workItems() } }
+            assertEquals(
+                listOf("the tracker has no token, give it on the page \"Settings\"", "the token was refused (HTTP 401)", "the token was refused (HTTP 401)", "the token is stored, restart HERMES to use it"),
+                answers,
+            )
+        }
+        assertEquals(listOf<String?>("one", "two", "Bearer one", "Bearer two"), sent)
     }
 
     /** providers R5: a token that the header of a request cannot carry is refused before any request, by a sentence that holds nothing of it. */

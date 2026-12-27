@@ -136,7 +136,7 @@ internal fun FlowOrPhrasingContent.because(reason: Reason) {
 internal fun FlowContent.whatFillsThePages(here: Here, viewer: Viewer?) {
     fun may(right: Permission) = viewer == null || (!viewer.shared && right in viewer.permissions)
     val (text, place) = when {
-        here.noToken -> if (may(Permission.OWN_SETTINGS)) "home.noToken" to "/settings" else return
+        here.noToken -> if (may(Permission.OWN_SETTINGS)) (if (here.tokenWaits) "home.tokenWaits" else "home.noToken") to "/settings" else return
         here.neverRead && may(Permission.DELIVERY_READ) && viewer?.reading?.invoke() != true -> "features.neverRead" to "/work-items#refresh"
         else -> return
     }

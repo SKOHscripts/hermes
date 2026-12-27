@@ -116,7 +116,15 @@ internal fun secretsOf(profile: Profile): List<Secret> = secretsOf(productOf(pro
 
 /** The secrets of [product]: the token of each delivery tracker, in their order, then the key of the request tracker. */
 internal fun secretsOf(product: Product): List<Secret> = product.trackers.map { tokenOf(product, it.deliveryTracker.name) } +
-    listOfNotNull(Secret("requestKey", requestKeyAccount(product.name), REQUEST_KEY_VARIABLE).takeIf { product.requestTrackers.isNotEmpty() })
+    listOfNotNull(Secret(REQUEST_KEY, requestKeyAccount(product.name), REQUEST_KEY_VARIABLE).takeIf { product.requestTrackers.isNotEmpty() })
+
+/** The field of the key of the request tracker. */
+internal const val REQUEST_KEY = "requestKey"
+
+/** What the secret of [field] opens: one that was stored serves at once only where the file still names the same (settings R9). */
+// shortcut: the only tracker of the product; compare each by its name once HERMES runs several (product R43), or a token would leave for a former address.
+private fun Profile.opened(field: String): Any? =
+    if (field == REQUEST_KEY) requestTracker?.apiUrl else deliveryTracker.let { Triple(it.provider, it.apiUrl, it.project) }
 
 /**
  * Where the token of the delivery tracker [name] of [product] is (product R6). The only one keeps the place of
@@ -321,12 +329,30 @@ private fun FlowContent.secretFields(states: List<Pair<Secret, SecretState>>) {
 }
 
 /**
- * The settings page (settings R1 to R5): the profile of [file] and the secrets of [profile] in [keyring] as one form.
- * A demo has no [file]: it shows no form.
+ * The settings page (settings R1 to R5, R9): the profile of [file] and the secrets of [profile] in [keyring] as one form.
+ * HERMES runs with [profile] and with the secrets that are [live], by their field; it [restarts] from its window
+ * (desktop R13). A demo has no [file]: it shows no form.
  */
-internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder: Path?, env: Map<String, String>, keyring: Keyring?, notice: Notice, door: Door? = null, menu: MenuOffer? = null) {
+internal fun Application.settingsPage(
+    profile: Profile,
+    file: Path?,
+    dataFolder: Path?,
+    env: Map<String, String>,
+    keyring: Keyring?,
+    notice: Notice,
+    door: Door? = null,
+    menu: MenuOffer? = null,
+    live: Map<String, LiveSecret> = emptyMap(),
+    restarts: Boolean = false,
+) {
+    /** The profile of the file, which the next start reads; `null` when it cannot be. */
+    fun saved(): Profile? = file?.let { runCatching { parseProduct(Files.readString(it)).single() }.getOrNull() }
+
+    /** Whether HERMES runs with something else than what was [saved], until it restarts (R4). */
+    fun late(saved: Profile?) = saved != profile || live.values.any(LiveSecret::waits)
+
     /** The secrets under the name that the file gives, where the next start looks for them (R5). */
-    fun secrets(): List<Secret> = secretsOf(file?.let { runCatching { parseProduct(Files.readString(it)).single() }.getOrNull() } ?: profile)
+    fun secrets(): List<Secret> = secretsOf(saved() ?: profile)
     val sections = listOf("" to PROFILE_RULES.filter { '.' !in it.key && it.type != ValueType.OBJECT }) +
         PROFILE_RULES.filter { '.' !in it.key && it.type == ValueType.OBJECT }.map { top -> top.key to PROFILE_RULES.filter { it.key == top.key || it.key.startsWith("${top.key}.") } }
 
@@ -380,14 +406,18 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
         }
     }
 
-    /** The page; [json] is the profile of the file, or a form that was refused, with the [problems] of each key (R3). */
-    fun HTML.settings(viewer: Viewer?, shown: Said?, json: JsonObject?, ticked: (String) -> Boolean, problems: Map<String, List<String>>, states: List<Pair<Secret, SecretState>>, entry: EntryState?) {
+    /** The page; [json] is the profile of the file, or a form that was refused, with the [problems] of each key (R3). It offers to [restart] (R4). */
+    fun HTML.settings(viewer: Viewer?, shown: Said?, json: JsonObject?, ticked: (String) -> Boolean, problems: Map<String, List<String>>, states: List<Pair<Secret, SecretState>>, entry: EntryState?, restart: Boolean = false) {
         pageHead(message("settings.pageTitle"))
-        page("/settings", viewer) {
-            // What the forms of this page did is said at its top (application-theme R6).
-            attributes["data-top"] = "true"
+        page("/settings", viewer, top = true) {
             h1 { +message("settings.heading") }
             lastNotice(shown)
+            if (restart) {
+                form(action = "/restart", method = FormMethod.post, classes = "actions") {
+                    button(type = ButtonType.submit) { +message("restart.submit") }
+                    span { +message("restart.waits") }
+                }
+            }
             if (problems.isNotEmpty()) {
                 ul {
                     for ((key, found) in problems) {
@@ -455,19 +485,28 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
             answer = e.message.orEmpty()
             0
         }
+        // One that a variable gives stays the one that runs, as at the next start.
+        fun running(secret: Secret) = live[secret.field]?.takeIf { env[secret.variable].asSecret() == null }
         val (ticked, others) = before.partition { fields["clear:${it.field}"] != null }
-        val cleared = ticked.sumOf { done { delete(it.account) } }
+        val cleared = ticked.sumOf { done { delete(it.account).also { _ -> running(it)?.clear() } } }
         val after = secrets()
         carry(before, after)
         val stored = others.sumOf { secret ->
             val typed = fields[secret.field].asSecret()
             // The key of a tracker that the same form takes out of the profile keeps its place.
-            if (typed == null) 0 else done { set((after.find { it.field == secret.field } ?: secret).account, typed) }
+            if (typed == null) 0 else done {
+                set((after.find { it.field == secret.field } ?: secret).account, typed)
+                running(secret)?.store(typed)
+            }
         }
+        // A secret goes to the tracker it was typed for and to no other (R9): never to the one that runs when the file names
+        // another, nor when what came with it was refused.
+        val saved = saved()
+        if (refusal == null && saved != null) for ((field, secret) in live) if (saved.opened(field) == profile.opened(field)) secret.use()
         val changed = stored + cleared > 0
         val failures = listOfNotNull(refusal?.invoke(changed), message("settings.secrets.refused", refused, answer).takeIf { refused > 0 })
         val successes = listOfNotNull(
-            message("settings.saved").takeIf { refusal == null && (written || changed) },
+            message(if (late(saved)) "settings.saved" else "settings.saved.inUse").takeIf { refusal == null && (written || changed) },
             message("settings.secrets.done", stored, cleared).takeIf { changed },
         )
         return Said((failures + successes).joinToString(" ").ifEmpty { message("settings.unchanged") }, failures.isNotEmpty())
@@ -480,9 +519,11 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
     routing {
         get("/settings") {
             val (json, found) = withContext(Dispatchers.IO) { stored() to states() }
+            // Not with a file that cannot be read: HERMES would not start again.
+            val restart = restarts && !fromAnotherMachine(call) && withContext(Dispatchers.IO) { saved() }?.let(::late) == true
             val entry = entry(call)
             val shown = notice.take()
-            call.respondHtml { settings(call.viewer, shown, json, { json?.at(it) != null }, emptyMap(), found, entry) }
+            call.respondHtml { settings(call.viewer, shown, json, { json?.at(it) != null }, emptyMap(), found, entry, restart) }
         }
         post("/settings/profile") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)

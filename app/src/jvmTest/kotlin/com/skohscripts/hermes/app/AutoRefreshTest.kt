@@ -30,11 +30,13 @@ import io.ktor.server.application.install
 import io.ktor.server.request.httpMethod
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -128,7 +130,11 @@ class AutoRefreshTest {
         tracker, DryRun(store, example.deliveryTracker), name = name,
     )
 
-    private fun auto(vararg trackers: Reached) = AutoRefresh(trackers.toList(), store, err::add, listOf(refreshing, syncing)) { time.now }
+    /** What HERMES reads the trackers with, which the page "Settings" may change. */
+    @Volatile
+    private var token = TEST_TOKEN
+
+    private fun auto(vararg trackers: Reached) = AutoRefresh(trackers.toList(), store, err::add, listOf(refreshing, syncing), { token }) { time.now }
 
     /** Serves the pages of [trackers], which HERMES reads by itself with [auto]. */
     private fun pages(auto: AutoRefresh, vararg trackers: Reached, check: suspend (HttpClient) -> Unit) = testApplication {
@@ -147,6 +153,7 @@ class AutoRefreshTest {
             refreshRoute(trackers.toList(), store, notice, err::add, refreshing, auto)
             backlogPage(trackers.toList(), store, notice)
             historyPage(trackers.first().profile, store)
+            settingsPage(trackers.first().profile, null, null, emptyMap(), null, notice)
             autoRefresh(auto)
         }
         startApplication()
@@ -162,7 +169,7 @@ class AutoRefreshTest {
     private suspend fun ended(auto: AutoRefresh) = until("the end of the reading") { !auto.reading && !refreshing.isLocked && !syncing.isLocked }
 
     /** What the page [html] says at its top that HERMES could not read by itself (storage R29). */
-    private fun unreadOf(html: String) = Regex("<main id=\"content\">\\s*$FAILED_NOTICE([^<]*)</p>").find(html)?.groupValues?.get(1)
+    private fun unreadOf(html: String) = Regex("<main id=\"content\"[^>]*>\\s*$FAILED_NOTICE([^<]*)</p>").find(html)?.groupValues?.get(1)
 
     /** The entries of the history, by run, the last run first. */
     private fun runs(project: String = "group/app") = historyRuns(store.history(address, project, 100)).map { run -> run.source to run.entries.map { it.outcome to it.text } }
@@ -284,7 +291,31 @@ class AutoRefreshTest {
         }
     }
 
-    /** storage R28: HERMES asks a tracker that it could not read nothing by itself for 15 minutes, or for as long as the tracker asks it to wait; after a "Refresh" that failed too. */
+    /** desktop R13: a restart cuts what HERMES reads by itself, which keeps nothing and starts no more, but not the synchronisation that waited for this reading; a restart refused leaves the reading to the next page. */
+    @Test
+    fun makesWayForARestart() = runBlocking {
+        val tracker = Asked { awaitCancellation() }
+        val auto = auto(reached(tracker))
+        val restart = Restart(CompletableDeferred())
+        restart.syncing = syncing
+        restart.auto = auto
+        auto.start()
+        until("the reading") { tracker.times == 1 }
+        val gate = CompletableDeferred<Unit>()
+        val synchronisation = launch(start = CoroutineStart.UNDISPATCHED) { syncing.withLock { gate.await() } }
+        assertEquals("HERMES did not restart: a synchronisation is not over. Try again once it ends.", restart.ask())
+        gate.complete(Unit)
+        synchronisation.join()
+
+        auto.start()
+        until("the reading of the next page") { tracker.times == 2 }
+        assertNull(restart.ask())
+        assertFalse(auto.reading)
+        assertNull(auto.start())
+        assertNull(store.refreshedAt(address, "group/app"))
+    }
+
+    /** storage R28: HERMES asks a tracker that it could not read nothing by itself for 15 minutes, or for as long as the tracker asks it to wait; after a "Refresh" that failed too. Another token ends this wait, and without any it asks nothing. */
     @Test
     fun leavesAFailedTrackerAlone() {
         val tracker = Asked(failing(TrackerError.HttpStatus(500)))
@@ -311,6 +342,18 @@ class AutoRefreshTest {
             leftAlone(15.minutes)
             assertEquals(5, tracker.times)
             assertFalse(refreshing.isLocked || syncing.isLocked)
+
+            // Without token nothing is asked; another one is tried at once, and its failure is news.
+            token = ""
+            time += 24.hours
+            assertNull(auto.start())
+            for (other in listOf("another", "a third")) {
+                token = other
+                auto.start()!!.join()
+                assertTrue(auto.tell() != null)
+                assertNull(auto.start())
+            }
+            assertEquals(7, tracker.times)
         }
     }
 
@@ -447,7 +490,7 @@ class AutoRefreshTest {
             val admin = "$SESSION_COOKIE=${roles.cookie("Admin")}"
             suspend fun open(path: String, cookie: String = admin) = client.get(path) { header(HttpHeaders.Cookie, cookie) }.bodyAsText()
             /** What the next two pages say, the first of which may make HERMES read. */
-            suspend fun said() = listOf("/history", "/work-items").mapNotNull { path -> unreadOf(open(path)).also { ended(auto) } }
+            suspend fun said() = listOf("/work-items", "/settings").mapNotNull { path -> unreadOf(open(path)).also { ended(auto) } }
             suspend fun later(): List<String> {
                 time += 15.minutes
                 return said()

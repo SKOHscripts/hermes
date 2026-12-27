@@ -8,6 +8,7 @@ import javafx.scene.control.Alert
 import javafx.scene.image.Image
 import javafx.scene.input.KeyCode
 import javafx.scene.input.KeyEvent
+import javafx.scene.web.WebEngine
 import javafx.scene.web.WebView
 import javafx.stage.FileChooser
 import javafx.stage.Screen
@@ -30,6 +31,14 @@ import java.util.logging.Logger
 internal class WebWindow : AppWindow {
     override val mark = "HERMES-window/${UUID.randomUUID()}"
     private lateinit var stage: Stage
+    private lateinit var engine: WebEngine
+
+    /** The pages of the HERMES that runs, and what stops it: a restart brings others (desktop R13). */
+    @Volatile
+    private var site = ""
+
+    @Volatile
+    private var closed: () -> Unit = {}
 
     /** Where the last file went, first the folder of the downloads. */
     private var folder: Path? = null
@@ -42,14 +51,23 @@ internal class WebWindow : AppWindow {
         )
     }
 
-    override fun open(address: String, folder: Path, elsewhere: (String) -> Unit, shown: () -> Unit, closed: () -> Unit): Boolean = try {
+    override fun open(address: String, folder: Path, elsewhere: (String) -> Unit, shown: () -> Unit, closed: () -> Unit): Boolean {
+        site = address.substringBeforeLast('/') + "/"
+        this.closed = closed
+        if (!::stage.isInitialized) return first(address, folder, elsewhere, shown)
+        // Closed while HERMES restarted: it stops, as it would have.
+        Platform.runLater { if (stage.isShowing) engine.load(address) else closed() }
+        return true
+    }
+
+    private fun first(address: String, folder: Path, elsewhere: (String) -> Unit, shown: () -> Unit): Boolean = try {
         // Both would go to the home directory otherwise: the native libraries of a run out of the image, and the storage of the pages.
         System.setProperty("javafx.cachedir", "${folder.resolve("native")}")
         LOG.level = Level.SEVERE
         val opened = CompletableFuture<Unit>()
         Platform.startup {
             try {
-                show(address, folder, elsewhere, shown, closed)
+                show(address, folder, elsewhere, shown)
                 opened.complete(Unit)
             } catch (e: Throwable) {
                 opened.completeExceptionally(e)
@@ -63,18 +81,18 @@ internal class WebWindow : AppWindow {
         false // a library of the system is missing
     }
 
-    private fun show(address: String, folder: Path, elsewhere: (String) -> Unit, shown: () -> Unit, closed: () -> Unit) {
+    private fun show(address: String, folder: Path, elsewhere: (String) -> Unit, shown: () -> Unit) {
         // Closing the window asks HERMES to stop, which ends the toolkit with it.
         Platform.setImplicitExit(false)
         // The class of the window, which the desktop entry names (desktop R5).
         com.sun.glass.ui.Application.GetApplication().name = WINDOW_CLASS
         val view = WebView()
-        val engine = view.engine
+        engine = view.engine
         engine.userDataDirectory = folder.resolve("pages").toFile()
         engine.userAgent = "${engine.userAgent} $mark"
         engine.locationProperty().addListener { _, _, link ->
             if (link.isNullOrEmpty()) return@addListener
-            val goes = linkGoes(link, address)
+            val goes = linkGoes(link, site)
             if (goes == LinkGoes.STAYS) return@addListener
             // Before the engine asks for it: the page that holds the link stays.
             Platform.runLater { engine.loadWorker.cancel() }

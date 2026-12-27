@@ -32,6 +32,7 @@ interface AppWindow {
     /**
      * Shows [address], whose links to other addresses go to [elsewhere]; what its engine keeps goes to [folder]. [shown]
      * is called once its first page is there, and [closed] when the person closes it. False when no window can open here.
+     * Called again after a restart, the same window shows [address] and the new [closed] counts (desktop R13).
      */
     fun open(address: String, folder: Path, elsewhere: (String) -> Unit, shown: () -> Unit, closed: () -> Unit): Boolean
 

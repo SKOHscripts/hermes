@@ -38,20 +38,22 @@ private const val SOURCE = "refresh"
 
 /**
  * The refreshes that HERMES starts by itself (storage R28, R29): it reads those of the [trackers] whose data is due, in
- * the background, while it holds the [locks] of all that reads or writes the project. A tracker without token is none of them.
+ * the background, while it holds the [locks] of all that reads or writes the project.
  */
 internal class AutoRefresh(
     private val trackers: List<Reached>,
     private val store: LocalStore,
     private val err: (String) -> Unit,
     private val locks: List<Mutex>,
+    /** What HERMES reads a tracker with now, empty without token: the page "Settings" may change it (settings R9). */
+    private val token: (Reached) -> String,
     private val now: () -> Instant = Instant::now,
 ) : AutoCloseable {
     /**
      * A tracker that could not be read: [why], [until] when it is left alone, the time of its [data] then, which a refresh that
-     * succeeds moves, and the sentence that says so, [unsaid] until somebody has it.
+     * succeeds moves, the [token] that did not read it, and the sentence that says so, [unsaid] until somebody has it.
      */
-    private class Unread(val why: KClass<*>, val until: Instant, val data: Instant?, val unsaid: AtomicReference<String?>)
+    private class Unread(val why: KClass<*>, val until: Instant, val data: Instant?, val token: String, val unsaid: AtomicReference<String?>)
 
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val unread = ConcurrentHashMap<Reached, Unread>()
@@ -94,8 +96,11 @@ internal class AutoRefresh(
     }
 
     /** What HERMES could not read, to say now: once, and no more when it was read since (storage R29). */
-    fun tell(): Said? = trackers.mapNotNull { one -> unread[one]?.let { left -> left.unsaid.getAndSet(null)?.takeIf { left.data == dataOf(one) } } }
+    fun tell(): Said? = trackers.mapNotNull { one -> unread[one]?.let { left -> left.unsaid.getAndSet(null)?.takeIf { left.data == dataOf(one) && left.token == token(one) } } }
         .distinct().takeIf { it.isNotEmpty() }?.let { Said(it.joinToString(" "), failed = true) }
+
+    /** Ends the reading, if any, for a restart (desktop R13): a page starts it again. */
+    suspend fun cut() = background.coroutineContext.job.children.forEach { it.cancelAndJoin() }
 
     /** Ends the reading, before the stores close: what it had not kept yet is not kept (storage R28). */
     override fun close() = runBlocking { background.coroutineContext.job.cancelAndJoin() }
@@ -111,8 +116,8 @@ internal class AutoRefresh(
         val data = dataOf(one)
         val at = now()
         when {
-            hours == 0 -> false
-            unread[one]?.let { it.data == data && at < it.until } == true -> false
+            hours == 0 || token(one).isEmpty() -> false
+            unread[one]?.let { it.data == data && it.token == token(one) && at < it.until } == true -> false
             data == null -> true
             else -> at >= data.plus(hours.toLong(), ChronoUnit.HOURS) || (hours <= DAY_HOURS && dayOf(data) < dayOf(at))
         }
@@ -141,13 +146,15 @@ internal class AutoRefresh(
 
     /**
      * Leaves [one] alone for a while, as it could not be read: [why] is the reason that its tracker gave, or what nobody foresaw,
-     * and [text] says so, `null` when somebody has it. Whether it is news: not the same kind of reason again since its data was read.
+     * and [text] says so, `null` when somebody has it. Whether it is news: not the same kind of reason again since its data was read,
+     * with the same token.
      */
     private fun rests(one: Reached, why: Any, text: String?): Boolean {
         val data = dataOf(one)
-        val before = unread[one]?.takeIf { it.why == why::class && it.data == data }
+        val token = token(one)
+        val before = unread[one]?.takeIf { it.why == why::class && it.data == data && it.token == token }
         val seconds = maxOf(REST_SECONDS, (why as? TrackerError.LimitReached)?.seconds ?: 0)
-        unread[one] = Unread(why::class, now().plusSeconds(seconds), data, if (text == null) AtomicReference() else before?.unsaid ?: AtomicReference(text))
+        unread[one] = Unread(why::class, now().plusSeconds(seconds), data, token, if (text == null) AtomicReference() else before?.unsaid ?: AtomicReference(text))
         return before == null
     }
 }

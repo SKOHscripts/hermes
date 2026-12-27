@@ -411,7 +411,7 @@ class StoreTest {
             setParent(GitHubIssue(settings.project, 2), GitHubIssue(settings.project, 1))
             setComments(GitHubIssue(settings.project, 1), HumanComment("Ana", "Checked.", "2026-02-05T08:00:00Z") to false)
         }
-        val tracker = deliveryTracker(settings, TEST_TOKEN, mockClient(fake))
+        val tracker = deliveryTracker(settings, { TEST_TOKEN }, mockClient(fake))
         LocalStore.open(dir.resolve("github.db")).use { store ->
             refreshCache(tracker, store, settings, NO_TRACKING, null)
             assertEquals(items, store.workItems(settings.apiUrl, settings.project).map { it.copy(releaseSince = null, stateSince = null, blockedSince = null) })

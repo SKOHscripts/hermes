@@ -8,9 +8,10 @@ it, `app/src/jvmMain/resources/assets/window/`. Tests: `DesktopTest.kt`, `AppWin
 `LaunchTest.kt`, `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-19 (#164), with a window of its own (#303, decision 0023) and the entry of the menu
-proposed (#304) since 2026-12-26. The application image and its release are in `build.md`; the command
+proposed (#304) since 2026-12-26, and the restart from a page (#348) since 2026-12-27.
+The application image and its release are in `build.md`; the command
 line, the port and the host rule in `skeleton.md`; the network mode in `exports-and-sharing.md`.
-Tickets: #24, #164, #303, #304.
+Tickets: #24, #164, #303, #304, #348.
 
 ## 1. Business need
 
@@ -24,7 +25,7 @@ once, and stops from its window.
 ### Users and roles
 
 - **The owner of an installation**, who starts HERMES from the desktop.
-- **Whoever has "own settings"** quits it.
+- **Whoever has "own settings"** quits it, and restarts it to apply what they saved.
 
 ### Requirements
 
@@ -73,6 +74,22 @@ once, and stops from its window.
   service is not stopped from a page (DSK-05). While an
   installation waits for its passphrase, or for the choice of its protection, the pages of `encryption.md` show the
   button, and `POST /quit` is answered to the machine itself.
+
+#### Restarting
+
+- **R13.** Started with a window, and not as a demo, HERMES restarts when who has "own settings" presses the button of
+  "Settings" (`settings.md` R4) on the machine itself. The page "HERMES is restarting" follows, and comes back to
+  "Settings" by itself, in the window as in a browser, with the notice "HERMES restarted: what you saved applies."
+  HERMES stops, then starts again in the same process, with the command line it was started with: the same profile, the
+  same data folder, the same options. It keeps its port and its window, and opens no other browser. The passphrase of an
+  encrypted installation is asked again first (`encryption.md` R1).
+
+  Nothing that writes is cut. HERMES does not restart while a synchronisation is not over ("HERMES did not restart: a
+  synchronisation is not over. Try again once it ends."), nor while it does what another page asked ("HERMES did not
+  restart: it is still doing what another page asked. Try again in a moment."): "Settings" says so, as a failure. Once
+  the restart is accepted, a request that may write does nothing and is answered 503, "HERMES is restarting, and nothing
+  was done. Go back and try again in a moment." A page that only reads is cut. So is what HERMES reads by itself
+  (`storage.md` R28), which it reads again once it is back, or from the next page when the restart was refused.
 
 #### The entry of the applications menu
 
@@ -125,7 +142,17 @@ once, and stops from its window.
   "HERMES already runs (data folder <folder>)." without address.
 - **A desktop on Wayland** shows the window through XWayland, which knows the window class. Without XWayland the window
   cannot open: R2.
-- **HERMES is closed while it writes to the tracker**: it stops as with "Quit". What was written stays, the rest is not.
+- **HERMES is closed while it writes to the tracker**: it stops as with "Quit", cuts what runs, and waits for its end, 5
+  seconds at most. What was written stays, the rest is not.
+- **HERMES cannot start again**, a restart being a start (R13): R6 applies, and HERMES ends with its window.
+- **The window is closed while HERMES restarts**: HERMES stops.
+- **Another launch takes the data folder while HERMES restarts**: this one ends, as a second launch does (R3).
+- **Another program takes the port while HERMES restarts**: without `--port`, HERMES takes the next free one, where its
+  window follows; without a window of its own, it opens a browser there. With `--port`, it cannot start again.
+- **A browser asks for its page before HERMES is back**: it shows its own error, and the page is to be loaded again, as
+  "HERMES is restarting" says. The window has no such wait: HERMES loads its page once it is back.
+- **Another version of HERMES was extracted beside this one**: a restart goes on with the version that runs. "Quit",
+  then the other copy, starts the other.
 - **A second launch may not take the focus**: a desktop may announce that HERMES is ready instead of bringing its window
   to the front.
 - **The Python version writes the same file at each start of its window**: the menu then opens that version, which HERMES
@@ -137,8 +164,10 @@ once, and stops from its window.
 
 ### Non-functional requirements
 
-- **Security.** `POST /quit` is refused from another site (`work-queues.md` R34) and asks for a right; the window keeps
-  the session cookie apart from the user's own browser, in memory. It loads no page of another site (R8).
+- **Security.** `POST /quit` and `POST /restart` are refused from another site (`work-queues.md` R34) and ask for a
+  right; a restart is refused from another machine (R13); the window keeps the session cookie apart from the user's own
+  browser, in memory. It loads no page of another site (R8). No token, key or passphrase goes from a run to the one that
+  follows a restart.
 - **Nothing outside the data folder**: what the engine of the window writes goes to its folder `window`.
 - Opening the window never delays or fails a start.
 
@@ -153,6 +182,15 @@ once, and stops from its window.
   freed at stop (`LaunchTest.kt::runsOncePerDataFolder`).
 - R4: the button, the page, the application stopped by it and by closing the window; neither button nor address without
   window; the right asked (`LaunchTest.kt::quitsFromTheWindow`).
+- R13: the restart asked on the page: the same port, though a start would take another, the same options and the same
+  window, back on "Settings" with what was saved in use; no file of the data folder left open; closing the window
+  afterwards, which stops HERMES; another site refused; neither button nor address without window
+  (`LaunchTest.kt::restartsFromThePage`). What it refuses, and what it stops once it is accepted
+  (`DesktopTest.kt::cutsNothingThatWrites`), during a synchronisation too
+  (`SyncPageTest.kt::doesNotRestartDuringASynchronisation`), and while HERMES reads by itself
+  (`AutoRefreshTest.kt::makesWayForARestart`). No browser opened again (`DesktopTest.kt::opensTheWindow`).
+- By hand, on a virtual screen: the window that comes back by itself, and one closed during a restart (R13). By hand
+  too, in the network mode: neither button nor restart from another machine.
 - R8: the addresses that stay in the window, those that go to the browser, and those that go nowhere
   (`AppWindowTest.kt::sendsOtherAddressesToTheBrowser`).
 - R9: each kind of file saved whole under its name, the page kept, a browser that downloads as before
@@ -197,6 +235,11 @@ once, and stops from its window.
   `desktopEntryFields` and `desktopEntry`, the text of the entry of R12.
 - `app`, `Desktop.kt`: `Machine`, what a launch asks of the machine (the launcher of the image, its window, starting a
   program), replaced in tests; `withWindow`, the starts of R1; `openWindow`; `InstanceLock`; `startFailure`. `Main.kt` takes the lock before the store, and waits for the quit; `quitRoute` of `Desktop.kt` is R4.
+  `Restart` says whether HERMES may restart, and `restartRoutes` serves its page and its address (R13).
+- `app`, `Main.kt`: `hermes` launches the command line, waits for its `Ending`, stops it, and launches it again for a
+  restart. `Launch.Running.stop` frees all that the next launch takes: the port, the files of the data folder, the
+  connections to the trackers, and the lock last. Only `Machine`, which holds the window, and the port go from one
+  launch to the next.
 - `app`, `MenuEntry.kt`: `MenuEntry`, what a system does its own way: the state, creating, removing; `LinuxEntry`, the one
   there is, given by `menuEntry`; `MenuOffer`, the refusal, kept in the store as the setting `menuEntryRefused` of the
   application; the banner, the part of the settings page and the route, which know no system.
@@ -219,6 +262,8 @@ window keeps), `browser/` (the profile of the browser of R2), `start-failure.txt
 | `hermes --no-window` | Starts and opens nothing (R1). |
 | `HERMES_BROWSER`, `HERMES_NO_BROWSER` | R2. |
 | `POST /quit` | Stops the application started with a window (R4). |
+| `POST /restart` | Restarts the application started with a window (R13): 303 to `/restart`, or to `/settings`, which says why not. |
+| `GET /restart` | The page that waits for the restart; 303 to `/settings` when HERMES is not restarting, so once it is back (R13). |
 | `POST /settings/menu-entry` | Fields `do` (`create`, `remove` or `refuse`; 400 otherwise) and `from`, the page to come back to, `/` or `/settings` (R5). |
 
 ### Traceability
@@ -228,6 +273,7 @@ window keeps), `browser/` (the profile of the browser of R2), `start-failure.txt
 | R1, R2 | `core/.../desktop/Desktop.kt`, `app/.../Desktop.kt`, `WebWindow.kt` | `DesktopTest.kt`, `ConformanceReplayTest.kt` |
 | R8, R9, R10, R11 | `app/.../AppWindow.kt`, `WebWindow.kt` | `AppWindowTest.kt` |
 | R3, R4, R7 | `app/.../Desktop.kt`, `Main.kt` | `LaunchTest.kt` |
+| R13 | `app/.../Desktop.kt`, `Main.kt`, `WebWindow.kt`, `Network.kt` (`Outbound.close`), `AutoRefresh.kt` (`cut`) | `LaunchTest.kt`, `DesktopTest.kt`, `SyncPageTest.kt`, `AutoRefreshTest.kt` |
 | R5, R12 | `core/.../desktop/Desktop.kt`, `app/.../MenuEntry.kt`, `HomePage.kt`, `SettingsPage.kt` | `MenuEntryTest.kt`, `LaunchTest.kt`, `ConformanceReplayTest.kt` |
 | R6 | `app/.../Desktop.kt`, `Main.kt` | `DesktopTest.kt` |
 
@@ -239,6 +285,26 @@ window keeps), `browser/` (the profile of the browser of R2), `start-failure.txt
 - **A window of its own rather than a browser found on the machine** (2026-12-26, decision 0023).
 - **The server saves the files of the window** (2026-12-26): the engine drops an answer that it cannot show, without its
   body, and asking for it again would not work for a form. Rejected: a download from the window with a copy of its cookies.
+- **A restart in the same process** (2026-12-27, #348). What started HERMES goes on: the launcher with its options and
+  its working folder, the terminal and its Ctrl+C, the service that watches the program, and the window, which stays on
+  the screen. It is the same on every system, so that Windows and macOS (#305) need nothing more. The price is that a
+  launch must give back all that it takes. Over 80 restarts in a row of the image with its window, twice, one took 0.35
+  s, and 0.6 s at most; the files, the connections, the threads and the heap after a collection stayed the same. The
+  memory of the process ended 24 MB lower the first time and 104 MB higher the second. Rejected: starting the launcher
+  of the image again, then leaving. The new process would wait for the lock and the port of the former, would escape the
+  terminal or the service, and would need its own way on each system and outside an image, where there is no launcher.
+- **A person asks for the restart** (2026-12-27, #348). Rejected: restarting by itself after a save, which would ask for
+  the passphrase again and cut the pages that other people read in the network mode (`exports-and-sharing.md` R13).
+- **Only the machine itself restarts HERMES** (2026-12-27, #348), as for the entry of the menu (R5): an encrypted
+  installation then waits for its passphrase, which is typed there and nowhere else (`encryption.md` R4). From another
+  machine, the button would lock out everybody, whoever pressed it included.
+- **A restart is refused, not put off** (2026-12-27, #348): a synchronisation can last minutes, and HERMES would then
+  stop at a moment that nobody chose. What HERMES reads by itself does not refuse it: a first reading can last minutes
+  too, at the very moment when somebody restarts HERMES for what they have just saved, and it writes nothing in the
+  tracker.
+- **A browser has its page before HERMES stops** (2026-12-27, #348): the restart begins when `GET /restart` is asked
+  for, or 5 seconds after it was accepted, for a browser that does not follow the redirection. The page asks for itself
+  again after 3 seconds, and a restart takes less.
 - **The mark in the `User-Agent`**: the window sends it by itself with every request, the stylesheets included. It is no
   protection: it only keeps a browser on the same machine from having its downloads taken by the dialog.
 - **The fonts of the window are files of their own**, in `assets/window/`: the engine reads no WOFF2 and no variable font.
@@ -261,6 +327,9 @@ window keeps), `browser/` (the profile of the browser of R2), `start-failure.txt
   everywhere. The replay of `desktop/desktopEntry` compares the fields other than the name and the icon.
 - **A failed start opens a text file**, not a dialog: no toolkit to start, and the file is the one R6 writes.
 - **No delay before the window** (DSK-08): the server listens when the launch returns.
+- **Pitfall**: a client of Ktor made from another one with `config`, as each connector makes its own, keeps the engine
+  of the first open after its `close`. `Outbound.close` ends the engine itself; without it each restart left a selector
+  and its sockets behind (R13).
 - **Pitfall**: the engine takes the name of the window class from an internal class of JavaFX,
   `com.sun.glass.ui.Application`; the check of the image in CI reads the class of the window.
 - **Pitfall**: GNOME looks for the program of an entry before it reads the codes of its command, so it finds none when the

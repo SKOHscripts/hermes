@@ -7,9 +7,32 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.runTest
 
 class DesktopTest {
+    /** desktop R13: HERMES does not restart while a request that may write is answered, and says why; once the restart is accepted, such a request does nothing, and the restart is accepted once. */
+    @Test
+    fun cutsNothingThatWrites() = runTest {
+        val ending = CompletableDeferred<Ending>()
+        val restart = Restart(ending)
+        assertTrue(
+            restart.write {
+                assertEquals("HERMES did not restart: it is still doing what another page asked. Try again in a moment.", restart.ask())
+                restart.start()
+            },
+        )
+        assertFalse(ending.isCompleted)
+        assertNull(restart.ask())
+        assertFalse(restart.write { fail("written during a restart") })
+        assertNull(restart.ask())
+        restart.start()
+        assertEquals(Ending.RESTART, ending.await())
+    }
+
     private val folder = createTempDirectory("desktop-test")
     private val data = folder.resolve("data/hermes")
     private val started = mutableListOf<List<String>>()
@@ -44,7 +67,7 @@ class DesktopTest {
         if (System.getProperty("os.name").startsWith("Linux")) for (env in listOf(emptyMap(), mapOf("DISPLAY" to "", "WAYLAND_DISPLAY" to ""))) assertFalse(withWindow(listOf("--window"), env), "$env")
     }
 
-    /** desktop R1, R2: the window of HERMES opens, its links to elsewhere go to the default browser, and no browser starts; when it does not open, the first installed browser of the list does, started with the address as its application, its own profile and the window class; `HERMES_BROWSER` names another, by command or by path; without a browser that starts, the default browser opens. */
+    /** desktop R1, R2, R13: the window of HERMES opens, its links to elsewhere go to the default browser, and no browser starts, nor after a restart without window; when it does not open, the first installed browser of the list does, started with the address as its application, its own profile and the window class; `HERMES_BROWSER` names another, by command or by path; without a browser that starts, the default browser opens. */
     @Test
     fun opensTheWindow() {
         val window = FakeWindow()
@@ -57,6 +80,8 @@ class DesktopTest {
         for (none in listOf(null, FakeWindow(opens = false))) {
             started.clear()
             assertFalse(openedIn(none))
+            assertEquals(listOf(default), started)
+            assertFalse(openWindow("http://127.0.0.1:8003/restart", env(), data, machine, none, {}, {}, browser = false))
             assertEquals(listOf(default), started)
         }
 

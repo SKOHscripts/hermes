@@ -94,7 +94,7 @@ class ProductPagesTest {
 
     /** The trackers of [product] as HERMES reaches them, each with its token but the one [without]. */
     private fun reached(product: Product, record: Record? = null, without: String? = null): List<Reached> =
-        reach(product, product.trackers.map { one -> "token-${Url(one.deliveryTracker.apiUrl).host.substringBefore('.')}".takeIf { one.deliveryTracker.name != without }.orEmpty() }, dryRuns.take(product.trackers.size), Stores(store, record, emptyList())) { mockClient(fakes.getValue(Url(it).host.substringBefore('.'))) }
+        reach(product, product.trackers.map { one -> LiveSecret("token-${Url(one.deliveryTracker.apiUrl).host.substringBefore('.')}".takeIf { one.deliveryTracker.name != without }.orEmpty()) }, dryRuns.take(product.trackers.size), Stores(store, record, emptyList())) { mockClient(fakes.getValue(Url(it).host.substringBefore('.'))) }
 
     private fun setting(name: String, key: String, value: String) = store.saveSetting("https://$name.example.org/api/v4", "group/$name", key, value)
 

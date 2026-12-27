@@ -83,12 +83,16 @@ class SyncPageTest {
         profile: Profile = example,
         requests: StubRequests? = this.requests,
         patience: Duration = Duration.INFINITE,
+        restart: Restart = Restart(CompletableDeferred()),
         check: suspend (HttpClient, LinkSync) -> Unit,
     ) = testApplication {
         // One time for every sync of a test: the block it stamps does not change with the minute the test runs at.
         val sync = LinkSync(profile, store, writing(profile, store), requests, err::add, watched, clock = { Instant.parse("2026-03-01T09:00:00Z") })
         application {
-            syncPage(profile, store, Notice(), sync, watched, err::add, writing(profile, store), patience = patience, ticks = ticks, now = { kept.also { kept = it.plusSeconds(60) } })
+            val notice = Notice()
+            restart.syncing = sync.syncing
+            restartRoutes(restart, notice, window = true)
+            syncPage(profile, store, notice, sync, watched, err::add, writing(profile, store), patience = patience, ticks = ticks, now = { kept.also { kept = it.plusSeconds(60) } })
         }
         check(createClient { followRedirects = false }, sync)
     }
@@ -146,6 +150,34 @@ class SyncPageTest {
         assertEquals("v0.2 - maintenance", fake.workItem(PROJECT, 12).milestone)
         val said = store.history(API, PROJECT, 100).map { it.text }
         assertTrue(created in said && said.any { it.startsWith("propagation: milestone \"v0.2 - maintenance\"") }, "$said")
+    }
+
+    /** desktop R13: HERMES does not restart while a synchronisation is not over, though the request that started it was answered, and says why; once it is over HERMES restarts, and no other one starts. */
+    @Test
+    fun doesNotRestartDuringASynchronisation() {
+        val ending = CompletableDeferred<Ending>()
+        pages(patience = Duration.ZERO, restart = Restart(ending)) { client, sync ->
+            val reached = CompletableDeferred<Unit>()
+            val gate = CompletableDeferred<Unit>()
+            requests.onRead = {
+                reached.complete(Unit)
+                gate.await()
+            }
+            suspend fun restart() = client.post("/restart").headers[HttpHeaders.Location]
+            sync.links.change { listOf(RequestLink(101, listOf(12))) }
+            client.post("/sync")
+            reached.await()
+            assertEquals("/settings", restart())
+            assertEquals("HERMES did not restart: a synchronisation is not over. Try again once it ends.", client.failure())
+            gate.complete(Unit)
+            withTimeout(30.seconds) { while (sync.syncing.isLocked) delay(20) }
+            assertEquals("/restart", restart())
+            val refused = client.post("/sync")
+            assertEquals(HttpStatusCode.ServiceUnavailable to "HERMES is restarting, and nothing was done. Go back and try again in a moment.", refused.status to refused.bodyAsText())
+            assertFalse(ending.isCompleted)
+            assertEquals(HttpStatusCode.OK, client.get("/restart").status)
+            assertEquals(Ending.RESTART, ending.await())
+        }
     }
 
     /** dependencies R41, R42: a synchronisation that outlasts the wait is followed on its page and goes on to its end, a second one starts none, and one that stops says why; the page names each step in turn and the time spent, loads itself again, and leads to where the synchronisation ended. */

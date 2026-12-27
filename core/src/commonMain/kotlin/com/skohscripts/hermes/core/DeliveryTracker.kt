@@ -178,6 +178,8 @@ sealed class TrackerError(val message: String) {
     class Unreachable(host: String, cause: String) : TrackerError("cannot reach $host: $cause")
     /** HERMES has no token for the tracker, and asks it nothing (skeleton R8, product R6). */
     class NoToken : TrackerError("the tracker has no token, give it on the page \"Settings\"")
+    /** A token was stored since the start and serves at the next one (settings R9): HERMES asks nothing, neither the tracker nor for a token. */
+    class TokenWaits : TrackerError("the token is stored, restart HERMES to use it")
     /** The token holds a character that the header of a request cannot carry: HERMES asks nothing (providers R5, R20). */
     class TokenNotSendable : TrackerError("the token holds a line break or another character that a request cannot carry, copy it again")
     class TokenRefused : TrackerError("the token was refused (HTTP 401)")

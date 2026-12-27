@@ -201,7 +201,7 @@ class LockTest {
         assertFalse("<nav" in page, "no navigation leads anywhere while HERMES is locked")
         assertTrue(hermes.locked)
         assertEquals(HttpStatusCode.OK, browser.post("/quit").status)
-        assertTrue(hermes.quit.isCompleted)
+        assertEquals(Ending.QUIT, hermes.ending.await())
     }
 
     /**
@@ -290,7 +290,7 @@ class LockTest {
                     // Unlocked, the gate of the roles is there, as the door adds it when it opens; it is made to take
                     // every call for one of the machine, so that the forms of the door answer for themselves.
                     if (state is DoorState.Unlocked) install(RoleGate) { roles = RoleStore(rolesStore, rounds = 1000) }
-                    lockPages(door, Notice(), CompletableDeferred(), window = false)
+                    lockPages(door, Notice(), Restart(CompletableDeferred()), window = false)
                 }
                 val client = createClient { followRedirects = false }
                 suspend fun form(path: String, vararg fields: Pair<String, String>) = client.submitForm(path, parameters { fields.forEach { (name, value) -> append(name, value) } })
@@ -332,7 +332,7 @@ class LockTest {
         testApplication {
             application {
                 install(LockGate) { this.door = broken }
-                lockPages(broken, Notice(), CompletableDeferred(), window = true)
+                lockPages(broken, Notice(), Restart(CompletableDeferred()), window = true)
             }
             val page = createClient { followRedirects = false }.get("/unlock")
             assertEquals(HttpStatusCode.Locked, page.status)
@@ -356,7 +356,7 @@ class LockTest {
         testApplication {
             application {
                 install(LockGate) { this.door = door }
-                lockPages(door, Notice(), CompletableDeferred(), window = false)
+                lockPages(door, Notice(), Restart(CompletableDeferred()), window = false)
             }
             val client = createClient { followRedirects = false }
             suspend fun unlock(with: String) = client.submitForm("/unlock", parameters { append("passphrase", with) })
@@ -417,7 +417,7 @@ class LockTest {
             testApplication {
                 application {
                     install(LockGate) { this.door = door }
-                    lockPages(door, Notice(), CompletableDeferred(), window = false)
+                    lockPages(door, Notice(), Restart(CompletableDeferred()), window = false)
                     // The pages, as a call sees them that started before the gate of the roles was added.
                     routing {
                         get("/work-items") { call.respondText("what a tracker gave") }
@@ -635,12 +635,12 @@ class LockTest {
         val offer = later.get("/protect").bodyAsText()
         assertTrue("<h1>Encrypt this installation</h1>" in offer && "<input type=\"hidden\" name=\"choice\" value=\"ask\">" in offer && "name=\"passphrase\"" !in offer, offer)
         assertEquals(HttpStatusCode.SeeOther to "/protect", later.post("/protect", "passphrase" to passphrase, "again" to passphrase).goesTo())
-        assertFalse(clear.quit.isCompleted)
-        val stopping = later.post("/protect", "choice" to "ask")
-        assertEquals(HttpStatusCode.OK, stopping.status)
-        assertTrue("<h1>HERMES is stopping</h1>" in stopping.bodyAsText() && clear.quit.isCompleted)
+        assertFalse(clear.ending.isCompleted)
+        assertEquals(HttpStatusCode.SeeOther to "/restart", later.post("/protect", "choice" to "ask").goesTo())
         assertEquals(Protection.Undecided, ProtectionFile.read(folder))
         assertFalse(notInClear(folder.resolve("hermes.db")), "nothing is encrypted until the next start")
+        assertTrue("<h1>HERMES is restarting</h1>" in later.get("/restart").bodyAsText())
+        assertEquals(Ending.RESTART, clear.ending.await())
         clear.quitNow()
 
         // The next start asks, and the passphrase encrypts what the directory holds.

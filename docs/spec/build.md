@@ -519,7 +519,9 @@ None.
   11, its C++ runtime linked in, so that it loads none from the machine) and the one of Ubuntu's JDK 21 (GCC 13)
   print nothing with either. Releases are built with Temurin, so nothing changes in HERMES, and the start of the
   packaged application fails in the checks and in the release if a JDK brings the message to the image (R8). An
-  image built on a machine whose JDK does it keeps the two lines, with no other effect. Rejected: a shell script in
+  image built on a machine whose JDK does it keeps the two lines, and leaves a crash report of 60 KB among those of the
+  system at each start (2026-12-27, #348); HERMES itself, its port and its end are untouched, and a restart from a page
+  does not go through the launcher (`desktop.md` R13). Rejected: a shell script in
   place of the native launchers, one more launcher to keep in step with jpackage for two lines that no release
   prints.
 - **`jdk.crypto.ec` added to the runtime by hand** (2026-12-17): `jdeps` does not report it, and without it a TLS

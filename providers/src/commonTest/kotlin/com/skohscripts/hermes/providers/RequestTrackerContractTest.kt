@@ -44,6 +44,18 @@ class RequestTrackerContractTest {
         assertEquals(0, fake.writeAttempts)
     }
 
+    /** providers R19, R20: the connector asks for its key at each request, so one that changes serves at once, and one that was cleared sends nothing. */
+    @Test
+    fun asksForItsKeyAtEachRequest() = runTest {
+        var key = "former"
+        val tracker = RedmineTracker("https://requests.example.org", { key }, redmineClient(fake))
+        assertEquals("the token was refused (HTTP 401)", assertFailsWith<TrackerException> { tracker.request(102) }.message)
+        key = KEY
+        assertEquals(seed[1], tracker.request(102))
+        key = ""
+        assertEquals("the tracker has no token, give it on the page \"Settings\"", assertFailsWith<TrackerException> { tracker.request(102) }.message)
+    }
+
     /** providers R21, R22: sub-requests are read where the capability is declared, and refused before any read where it is not. */
     @Test
     fun refusesSubRequestsWithoutTheCapability() = runTest {

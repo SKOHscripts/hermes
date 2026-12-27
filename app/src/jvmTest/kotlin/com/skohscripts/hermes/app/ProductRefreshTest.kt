@@ -199,7 +199,7 @@ class ProductRefreshTest {
         fakes.getValue("app").addProject("group/library", items(2))
 
         val product = product(names.joinToString { listed(it) })
-        val tokens = names.map { resolveToken(mapOf("HERMES_TOKEN_SITE" to "token-site"), keyring, product, it) }
+        val tokens = names.map { LiveSecret(resolveToken(mapOf("HERMES_TOKEN_SITE" to "token-site"), keyring, product, it)) }
         openRecord(product.recorded().first(), createTempDirectory("product-record"), err::add)!!.use { record ->
             val dryRuns = product.trackers.map { DryRun(store, it.deliveryTracker) }
             val trackers = reach(product, tokens, dryRuns, Stores(store, record, emptyList())) { address -> mockClient(fakes.getValue(Url(address).host.substringBefore('.'))) }

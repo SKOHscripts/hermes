@@ -121,7 +121,7 @@ internal suspend fun backfillHistory(tracker: DeliveryTracker, store: LocalStore
             if (asked != null) fresh += ItemEvents(item.number, milestoneEvents, labelEvents, asked)
         } catch (e: TrackerException) {
             when (val reason = e.reason) {
-                is TrackerError.Unreachable, is TrackerError.NoToken, is TrackerError.TokenNotSendable, is TrackerError.TokenRefused, is TrackerError.AccessDenied, is TrackerError.ProjectNotFound -> throw e
+                is TrackerError.Unreachable, is TrackerError.NoToken, is TrackerError.TokenWaits, is TrackerError.TokenNotSendable, is TrackerError.TokenRefused, is TrackerError.AccessDenied, is TrackerError.ProjectNotFound -> throw e
                 is TrackerError.LimitReached -> {
                     if (events.isEmpty()) throw e
                     cut = CutReading(events.size, items.size, "${Instant.now().plusSeconds(reason.seconds ?: UNSAID_WAIT_SECONDS)}")

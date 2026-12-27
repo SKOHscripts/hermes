@@ -144,13 +144,14 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     the profile (`skeleton.md` § Business rules and data, `product.md` § Interfaces): 24 hours without it; with 0,
     HERMES never reads this tracker by itself.
   - HERMES reads nothing by itself in a demo (R15), for a shared view (`exports-and-sharing.md` R11), for a page that it
-    refuses, nor from a tracker without token (`skeleton.md` R8).
+    refuses, nor from a tracker without a token that serves (`skeleton.md` R8). Once "Settings" has stored one that does
+    (`settings.md` R9), the page that follows starts the reading.
   - It starts nothing while a refresh, a reading of the history or a synchronisation runs. One of those asked while
     HERMES reads by itself waits for the end, but "Refresh" then takes what HERMES read, and reads the other trackers
     only.
   - A tracker that could not be read keeps its data (`product.md` R8), and HERMES asks it nothing by itself for 15
     minutes, or for as long as it asks to wait (`product.md` R9) when that is longer; the same after a "Refresh" that
-    could not read it.
+    could not read it. Another token ends this wait.
   - When HERMES stops, it first stops reading, and keeps nothing of what it had not kept yet.
 - **R29.** When HERMES reads by itself (R28), it says so, and says a success with no notice, as nobody asked for one:
   - While it reads, the header of every page has the chip "Reading the project" (`application-theme.md` R4), whose
@@ -219,8 +220,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   recorded on the day it was left, those left more than 550 days ago left out (R20), and those of a work item closed
   without being done (`product.md` R12); and records the time of the
   reading. An item whose events cannot be read is skipped and counted. When the tracker cannot be reached, has
-  no token (`skeleton.md` R8) or one that a request cannot carry (`providers.md` R5), refuses it, denies the access or
-  does not know the project, the reading fails with that
+  no token (`skeleton.md` R8), one that waits for the next start (`settings.md` R9) or one that a request cannot carry
+  (`providers.md` R5), refuses it, denies the access or does not know the project, the reading fails with that
   error and nothing is written; nothing is written either when no item was read. A second reading gives the same store
   (PRV-06, PRV-26). The events read also go to the record of the learning base, when there is one, which keeps
   them with their real days (`machine-learning.md` R6) and never fails the reading.
@@ -388,7 +389,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   not, and a stop meanwhile, which keeps nothing (`AutoRefreshTest.kt::makesNoPageWait`); a shared view, somebody who is
   not signed in and a role that may not refresh (`AutoRefreshTest.kt::readsForWhoMayRefresh`); a refresh, a reading of
   the history or a synchronisation that runs, and "Refresh" asked meanwhile (`AutoRefreshTest.kt::readsBesideNothing`);
-  the 15 minutes and the wait that the tracker asks for (`AutoRefreshTest.kt::leavesAFailedTrackerAlone`); the start,
+  the 15 minutes and the wait that the tracker asks for, which another token ends, and nothing asked without any
+  (`AutoRefreshTest.kt::leavesAFailedTrackerAlone`); the start,
   without a page asked, one without token, a demo, and the unlock of an encrypted installation
   (`AutoRefreshTest.kt::readsOnceThePagesOpen`).
 - R29: the chip, the page "Work items" that fills, a reading that ends while this page is made, and the runs of the history
@@ -577,6 +579,8 @@ The version is SQLite's `PRAGMA user_version`.
 - **15 minutes after a failure** (2026-12-27, #356, R28): without a pause, each page would ask a tracker that is out of
   reach. It is short enough for a network that comes back, a private network opened after HERMES for example, to need
   nobody, and the same failure is said once, so that the tries that follow disturb nobody either.
+- **Another token ends the pause** (2026-12-27, #348, R28): whoever has just corrected a token that was refused would
+  otherwise wait 15 minutes for the first reading, or have to find "Refresh".
 - **What a page saves during a refresh wins** (2026-12-27, #356, R16, R18): a refresh that nobody asked for reads while
   people work, and would put back the older state of what they had just changed until the next day. Set aside: making the
   write wait for the end of the reading; and comparing the time of change of every item, saved meanwhile or not: a

@@ -74,7 +74,8 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   - the profile: "The profile names no request tracker", "The profile has no <key>" or "The record is off", with a link
     to the field of the key on "Settings" for whoever may change the profile; what "Settings" says of a profile that
     has no form there (`settings.md` R2); then, for a request tracker without a key, "No key for the request tracker",
-    with a link to the secrets for whoever may give one;
+    or that the key is stored and waits for a restart (`settings.md` R9), with a link to the secrets for whoever may
+    give one;
   - the role: "Needs the right: <right>", as the navigation says it (`roles-permissions.md` R11), for the right to read
     the page, then for the right of the feature.
 
@@ -101,9 +102,10 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   have no version, and the tests fix their number: a feature added later cannot come without its own.
 - **R8.** When the project was never read, the home page and the page "Features" say what fills the pages, whatever was
   answered to the tour. Without a token, it is the sentence of the home page for whoever has "own settings"
-  (`skeleton.md` R8). With one, it is, for whoever may refresh, while HERMES is not reading the project by itself
-  (`storage.md` R28; it never does when the profile says so, and rests after a reading that failed): "Nothing was read
-  yet: "Refresh", on the page "Work items", reads the project and changes nothing in it.", with a link to this button.
+  (`skeleton.md` R8), or that the token waits for a restart (`settings.md` R9). With one, it is, for whoever may
+  refresh, while HERMES is not reading the project by itself (`storage.md` R28; it never does when the profile says so,
+  and rests after a reading that failed): "Nothing was read yet: "Refresh", on the page "Work items", reads the project
+  and changes nothing in it.", with a link to this button.
 
 #### The table on the site (lot 2)
 
@@ -175,8 +177,9 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
 
 - A feature is what a person can do or read in HERMES and can name. One feature has one line, and one line one feature:
   two things that a person would look for separately are two features.
-- Signing in and out, unlocking an encrypted installation, the home page, the files of the theme, "Quit" and the guide
-  itself are no features, nor are the folded runs of "History" and sections of "Settings" (R6).
+- Signing in and out, unlocking an encrypted installation, the home page, the files of the theme, "Quit",
+  "Restart HERMES" and the guide itself are no features, nor are the folded runs of "History" and sections of "Settings"
+  (R6).
 - Its sentence says what it serves, not the list of its buttons, which would go stale, and says neither "always" nor
   "never".
 - The features of `docs/inventory/` (`GRD-01`) are something else: they describe the reference implementation.
@@ -480,7 +483,7 @@ Chosen on 2026-12-27, and approved by the owner that day:
   page says once that a key is changed in the file where "Settings" has no form. The words of the needs are in
   `FeaturesTest.kt`, not among the messages: the application says what is lacking, and would never show them.
 - **The answers in the store, by role.** Rejected: the address of the page, which a refresh, a filter and a form lose; a
-  cookie, which the window of HERMES forgets when it closes (`desktop.md`), while the setup asks to start HERMES again.
+  cookie, which the window of HERMES forgets when it closes (`desktop.md`).
 - **The tour on the real pages.** Rejected: a series of dialogs, which speak of pages that nobody sees; an interactive
   tour on invented data, which `hermes --demo` gives already.
 - **The tour is offered to each role, whether new or not.** Guessing who is new costs a rule that is sometimes wrong;

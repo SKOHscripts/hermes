@@ -95,7 +95,9 @@ Once an administrator exists, reading the links and changing them each need thei
   keyring (service "HERMES", account "<profile name>/request-tracker"), without the white space around it as for the
   token (`skeleton.md` R8), and starts without one when neither holds
   it or the keyring cannot be read: the page of links then says "No key for the request tracker: run `hermes token
-  set --request-tracker` or set HERMES_REQUEST_TRACKER_KEY." and offers no sync (LNK-27). When the owner runs
+  set --request-tracker` or set HERMES_REQUEST_TRACKER_KEY." and offers no sync (LNK-27). A key stored on the page
+  "Settings" offers the sync at once, or once HERMES restarts, and the page of links then says so instead (`settings.md`
+  R9). When the owner runs
   `hermes token set --request-tracker [--profile PATH]`, HERMES stores the line read as that key, as `skeleton.md`
   R9 does for the token, and prints "Key of the request tracker stored in the keyring for profile <name>.".
 - **R8.** When `POST /links/sync` is requested and the key is known, HERMES reads each linked request through the
@@ -361,7 +363,8 @@ Once an administrator exists, reading the links and changing them each need thei
 
 - R7: the environment, the keyring, neither, the white space around the key, the command and its sentence
   (`TokenTest.kt::keepsTheRequestTrackerKey`);
-  the page without the key (`LinksPageTest.kt::synchronisesTheRequests`).
+  the page without the key (`LinksPageTest.kt::synchronisesTheRequests`); a key stored while HERMES runs is
+  `settings.md` R9.
 - R8: the data kept, the followed fields and their previous values, an error and its clearing, the date of the
   last sync (`LinksTest.kt::keepsWhatARequestSays`, `LinkSyncTest.kt::synchronisesTheLinks`); the route, its notice, a
   link changed during the sync, 404 and 403 (`LinksPageTest.kt::synchronisesTheRequests`).

@@ -77,7 +77,8 @@ configured address.
   bound, or names a next page that is not greater than the current one. The bounds are 100 pages of work items
   (10,000), 10 pages of labels (1,000) and 20 pages of each history of a work item (2,000 events) and of its comments
   (2,000); milestones and members are read in one page of 100 (PRV-15).
-- **R3.** Every request carries the token in the `PRIVATE-TOKEN` header and goes only to the configured API address.
+- **R3.** Every request carries the token in the `PRIVATE-TOKEN` header and goes only to the configured API address. The
+  connector asks for the token at each request, so that one given while the application runs serves (`settings.md` R9).
   When the tracker answers with a redirection (3xx), the request fails with an error naming the target address, and
   the token is not sent to it.
 - **R4.** When a later slice needs to change a tracker, the connector offers only the writes of R10, R11, R25, R26
@@ -90,6 +91,7 @@ configured address.
   |---|---|
   | Connection refused, DNS failure, TLS failure or no answer within 20 s, after the retries of R7 | "cannot reach <host>: <cause>" |
   | No token was given to HERMES (`skeleton.md` R8): nothing is sent | "the tracker has no token, give it on the page "Settings"" |
+  | A token was stored since the application started, and serves once it restarts (`settings.md` R9): nothing is sent | "the token is stored, restart HERMES to use it" |
   | The token holds a control character, such as a line break, that the header of a request cannot carry: nothing is sent | "the token holds a line break or another character that a request cannot carry, copy it again" |
   | HTTP 401 | "the token was refused (HTTP 401)" |
   | HTTP 403 | "access to <project> is denied (HTTP 403)" |
@@ -314,8 +316,9 @@ configured address.
   request is never in the answer: a request without sub-requests has none. A child without an ID is left out (the read
   of LNK-12).
 - **R19.** Every request the Redmine connector sends is a `GET`, or the `PUT` of R40, carries the key in the
-  `X-Redmine-API-Key` header and goes only to the configured address. When the tracker answers with a redirection (3xx),
-  the request fails with an error naming the target address, and the key is not sent to it.
+  `X-Redmine-API-Key` header and goes only to the configured address. The connector asks for the key at each request, as
+  R3 says of the token. When the tracker answers with a redirection (3xx), the request fails with an error naming the
+  target address, and the key is not sent to it.
 - **R20.** When a read of the request tracker fails, the error is one of these, its message never contains the key,
   it carries the description of R6, and the read was tried again as R7 says, every attempt giving up after 20 s
   (PRV-16 and PRV-17, for the request tracker):
@@ -323,6 +326,7 @@ configured address.
   | Case | Message |
   |---|---|
   | Connection refused, DNS failure, TLS failure or no answer within 20 s, after the retries of R7 | "cannot reach <host>: <cause>" |
+  | The key was cleared since the application started (`settings.md` R9): nothing is sent | "the tracker has no token, give it on the page "Settings"" |
   | The key holds a control character that the header of a request cannot carry: nothing is sent, and there is nothing to describe | "the token holds a line break or another character that a request cannot carry, copy it again" |
   | HTTP 401 | "the token was refused (HTTP 401)" |
   | HTTP 403 | "access to request #<id> is denied (HTTP 403)" |
@@ -474,6 +478,8 @@ configured address.
   and members (`GitLabTrackerTest.kt::stopsAfterOneHundredPages`, `GitLabTrackerTest.kt::stopsWhenNextPageGoesBack`,
   `GitLabTrackerTest.kt::boundsEveryPaginatedRead`).
 - R3: `GitLabTrackerTest.kt::sendsTheTokenHeader`, `GitLabTrackerTest.kt::refusesRedirection`.
+- R3, R5: a token that changes, and the two refusals without one
+  (`TrackerContractTest.kt::asksForItsTokenAtEachRequest`).
 - R4: a change and the links send only the writes of R10 and R11, none holds a weight, none deletes a work item or
   touches a comment (`GitLabTrackerTest.kt::sendsOnlyTheWritesOfThisSpec`).
 - R26: the comments read over two pages, the system ones told apart, a comment added, planned and locked, the
@@ -544,6 +550,7 @@ configured address.
 - R18: a tree of three levels in the tracker's order, a request without children, a tree deeper than 5 levels, children
   under `subtasks`, a child without an ID (`RedmineTrackerTest.kt::readsTheLeavesOfTheSubRequestTree`).
 - R19: `RedmineTrackerTest.kt::sendsOnlyReadsWithTheKey`.
+- R19, R20: a key that changes, then is cleared (`RequestTrackerContractTest.kt::asksForItsKeyAtEachRequest`).
 - R40: the live text, what is sent, the fields that do not move, nothing to change, the three refusals of the guard, the
   role, the capability, an unknown request, a backup that fails, a write not tried again
   (`RedmineTrackerTest.kt::writesADescription`).

@@ -38,7 +38,8 @@ internal enum class Need(val key: String? = null) {
 /**
  * How the installation stands for the guide (feature-guide R3, R8): its [profile], its trackers as the start built them,
  * whether it is a [demo], whether the page "Settings" offers the entry of the applications [menu] to who asks, whether the
- * delivery tracker has [noToken], and whether its project was [neverRead].
+ * delivery tracker has [noToken], and whether its project was [neverRead]. A token or the key of the request tracker that was
+ * stored and waits for the next start ([tokenWaits], [keyWaits]) is not asked for again (settings R9).
  */
 // shortcut: one delivery tracker, as a start has; with several, a feature is available when one of them gives it (feature-guide, #257).
 internal class Here(
@@ -49,6 +50,8 @@ internal class Here(
     private val menu: Boolean = false,
     val noToken: Boolean = false,
     val neverRead: Boolean = false,
+    val tokenWaits: Boolean = false,
+    private val keyWaits: Boolean = false,
 ) {
     operator fun contains(need: Need): Boolean = when (need) {
         Need.NOT_A_DEMO -> !demo
@@ -92,7 +95,7 @@ internal class Here(
         Need.REQUESTS -> message("feature.lacks.requests")
         Need.RECORD -> message("feature.lacks.record")
         Need.FORM -> message("settings.product")
-        Need.REQUEST_KEY -> message("feature.lacks.requestKey")
+        Need.REQUEST_KEY -> message(if (keyWaits) "links.keyWaits" else "feature.lacks.requestKey")
         Need.DEPENDENCIES, Need.WORK_QUEUES, Need.THEMES, Need.CRITERIA -> message("feature.lacks.key", need.key!!)
     }
 }

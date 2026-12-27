@@ -41,7 +41,6 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.util.pipeline.PipelinePhase
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -538,10 +537,10 @@ private fun FlowContent.quitButton() = form(action = "/quit", method = FormMetho
 
 /**
  * The pages of the door (encryption R2, R3, R9, R11, R16): unlocking, choosing how an installation is protected,
- * and changing its passphrase. [quit] stops HERMES, which an installation in clear asks to be encrypted at its
- * next start; [window] adds "Quit" to the pages that no navigation frames.
+ * and changing its passphrase. An installation in clear is encrypted at a start: it asks for a [restart]. [window] adds
+ * "Quit" to the pages that no navigation frames.
  */
-internal fun Application.lockPages(door: Door, notice: Notice, quit: CompletableDeferred<Unit>, window: Boolean) {
+internal fun Application.lockPages(door: Door, notice: Notice, restart: Restart, window: Boolean) {
     val directory = "${door.directory}"
 
     fun HTML.unlockPage(asked: String, form: Boolean, problem: String? = null) {
@@ -608,7 +607,7 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
         }
     }
 
-    /** What an installation in clear is told when it asks to be encrypted: HERMES stops, and its next start asks. */
+    /** What an installation in clear is told when it asks to be encrypted: HERMES restarts, and asks. */
     fun HTML.laterPage(viewer: Viewer?) {
         pageHead(message("protect.later.pageTitle"))
         page("/settings", viewer) {
@@ -698,19 +697,7 @@ internal fun Application.lockPages(door: Door, notice: Notice, quit: Completable
                             }
                         }
                     }
-                    DoorState.Clear -> if (choice == "ask") {
-                        door.askAgain()
-                        call.respondHtml {
-                            pageHead(message("quit.pageTitle"))
-                            bare {
-                                h1 { +message("quit.heading") }
-                                p { +message("protect.later.stopping") }
-                            }
-                        }
-                        quit.complete(Unit)
-                    } else {
-                        call.seeOther("/protect")
-                    }
+                    DoorState.Clear -> if (choice == "ask") call.restarts(restart, notice) { door.askAgain() } else call.seeOther("/protect")
                     is DoorState.Unlocked -> call.seeOther("/settings")
                     else -> call.seeOther("/unlock")
                 }

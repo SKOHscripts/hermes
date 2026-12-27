@@ -36,15 +36,19 @@ import kotlinx.serialization.json.putJsonObject
 /**
  * The Redmine connector (providers R17 to R21, R40): reads requests at the address [apiUrl], with the same derived client
  * as the GitLab connector: no redirection followed, 20 s per attempt, a read retried up to [retries] more times, with
- * [apiKey] in their header. It writes one thing, the description of a request, and only when [descriptionWrites] is given.
+ * [apiKey], asked for at each request, in their header. It writes one thing, the description of a request, and only
+ * when [descriptionWrites] is given.
  */
 class RedmineTracker(
     private val apiUrl: String,
-    private val apiKey: String,
+    private val apiKey: () -> String,
     client: HttpClient,
     retries: Int = 3,
     private val descriptionWrites: DescriptionWrites? = null,
 ) : RequestTracker {
+    /** With an [apiKey] that stays the same. */
+    constructor(apiUrl: String, apiKey: String, client: HttpClient, retries: Int = 3, descriptionWrites: DescriptionWrites? = null) : this(apiUrl, { apiKey }, client, retries, descriptionWrites)
+
     private val client = client.forTracker(retries)
     private val host = Url(apiUrl).host
 
@@ -107,6 +111,7 @@ class RedmineTracker(
 
     /** The answer to one request about request [id]: every request of the connector goes through here (R19, R20). */
     private suspend fun send(method: HttpMethod, id: Long, url: String, body: JsonObject? = null): String {
+        val apiKey = apiKey().ifEmpty { throw TrackerException(TrackerError.NoToken()) }
         val response = client.sendOrUnreachable(host, url) {
             this.method = method
             header("X-Redmine-API-Key", apiKey)

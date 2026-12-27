@@ -64,6 +64,7 @@ class FeaturesTest {
         assertEquals("The profile has no workQueues" to "/settings#has:workQueues", reason("queues", installation(example.copy(workQueues = null))))
         assertEquals("The record is off" to "/settings#v:learning.record", reason("record", installation(example.copy(learning = example.learning!!.copy(record = false)))))
         assertEquals("No key for the request tracker" to "/settings#secrets", reason("sync-requests", installation(requests = null)))
+        assertEquals("The key of the request tracker is stored, and HERMES uses it once it restarts." to "/settings#secrets", reason("sync-requests", installation(requests = null, keyWaits = true)))
         assertEquals("Needs the right: Work items: write" to null, reason("edit-item", installation(), reader))
         assertEquals("HERMES only reads this tracker" to null, reason("edit-item", installation(tracker = reading), reader))
 
@@ -81,7 +82,7 @@ class FeaturesTest {
         "signing in and out" to setOf("GET /login", "POST /login", "POST /login/setup", "POST /logout"),
         "opening an encrypted installation" to setOf("GET /unlock", "POST /unlock"),
         "the files of the theme, and those that follow the colours of the window" to setOf("GET /assets/{...}", "GET /assets/tokens.css", "GET /assets/app.css"),
-        "stopping HERMES" to setOf("POST /quit"),
+        "stopping HERMES, and starting it again" to setOf("POST /quit", "GET /restart", "POST /restart"),
     )
 
     /** feature-guide R6: every address that HERMES serves, with a window and without, belongs to a feature of the catalogue or to the list above; and the catalogue names no other. */

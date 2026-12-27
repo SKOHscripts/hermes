@@ -102,19 +102,19 @@ internal fun Product.recorded(): List<Profile> = trackers.mapIndexed { index, on
 
 /**
  * The delivery trackers of [product] as HERMES reaches them (product R6, R7), in its order: each has a connector that
- * holds its own token of [tokens] and no other, behind its lock of [dryRuns] and its access, and its record in the one
+ * asks for its own token of [tokens] and no other, behind its lock of [dryRuns] and its access, and its record in the one
  * learning base of [stores]. The connectors of the learning sources have the token of the first.
  */
 // The one place that builds a connector that can write: the pages know it behind the lock of the dry run only, whichever it is
 // (dry-run R1). The connector of `hermes shadow` is built with a plan, and sends none (providers R33).
-internal fun reach(product: Product, tokens: List<String>, dryRuns: List<DryRun>, stores: Stores, client: (apiUrl: String) -> HttpClient): List<Reached> {
+internal fun reach(product: Product, tokens: List<LiveSecret>, dryRuns: List<DryRun>, stores: Stores, client: (apiUrl: String) -> HttpClient): List<Reached> {
     val recorded = product.recorded()
     return product.trackers.mapIndexed { index, one ->
         val settings = one.deliveryTracker
         val record = if (index == 0) stores.record else stores.record?.of(recorded[index])
         // The connector of a learning source refuses every write, whatever the dry run says (machine-learning R7).
-        record?.connect = sourceConnector { source -> deliveryTracker(settings, tokens[index], client(settings.apiUrl), source) }
-        val connector = deliveryTracker(settings, tokens[index], client(settings.apiUrl), descriptionWrites = descriptionWrites(one, stores.store))
+        record?.connect = sourceConnector { source -> deliveryTracker(settings, tokens[index]::give, client(settings.apiUrl), source) }
+        val connector = deliveryTracker(settings, tokens[index]::give, client(settings.apiUrl), descriptionWrites = descriptionWrites(one, stores.store))
         // The access of the profile stands first: a read-only tracker says so, whatever the dry run says (product R7).
         Reached(one, behindAccess(settings, dryRuns[index].lock(connector)), dryRuns[index], record, settings.name.takeIf { product.trackers.size > 1 })
     }
