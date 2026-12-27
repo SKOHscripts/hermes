@@ -149,8 +149,8 @@ private suspend fun readProduct(trackers: List<Reached>, store: LocalStore): Lis
     trackers.map { one ->
         async {
             try {
-                val read = places.withPermit { readProject(one.tracker, forRecord = one.record?.readsComments == true) }
-                Refreshed(one, keeping.withLock { read.keep(store, one.profile.deliveryTracker, one.profile.tracking(), one.record) })
+                val (since, read) = places.withPermit { store.reading() to readProject(one.tracker, forRecord = one.record?.readsComments == true) }
+                Refreshed(one, keeping.withLock { read.keep(store, one.profile.deliveryTracker, one.profile.tracking(), one.record, since) })
             } catch (e: TrackerException) {
                 Refreshed(one, error = e.reason)
             }

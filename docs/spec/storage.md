@@ -13,7 +13,7 @@ migrations and queries of `storage/src/commonMain/sqldelight/com/skohscripts/her
 
 Status: implemented on 2026-12-18 (#67); the application opens the store and refreshes the cache since 2026-12-19
 (#83), keeps the settings of a project since #86, and the entry days of the work items since 2026-12-19 (#133).
-Tickets: #67, #83, #86, #133.
+Tickets: #67, #83, #86, #133, #356.
 
 ## 1. Business need
 
@@ -117,6 +117,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   background, writes the copy of the day of that base (`machine-learning.md` R42) and reads the history of the work
   items (`machine-learning.md` R57), then the learning sources of the profile (`machine-learning.md` R7). When a read
   fails, HERMES leaves the cache as it was and raises the tracker's error to the caller (the cache side of PRV-20).
+  When a refresh of the project that began after this one has already ended, as the one that follows the change of a
+  milestone may, this one gives its counts and leaves the cache and the base as the other left them.
 - **R17.** When the application keeps a setting of a project, a key and a text, HERMES stores it under the tracker
   and the project of the cache key, replacing the text kept before under that key; the application reads it back, and
   reads none for a key never kept. Two projects keep their settings apart: the links, the choices of the "To do" page,
@@ -127,7 +129,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`roles-permissions.md` § Data model and migrations).
 - **R18.** When the application saves one work item of a project, after it changed it in the tracker (`backlog.md`
   R10), HERMES replaces the cached item of that number, or adds it, and leaves the other items, the milestones and
-  the time of the last refresh as they were. The item gets its entry days as at a refresh (R19, PRV-22).
+  the time of the last refresh as they were. The item gets its entry days as at a refresh (R19, PRV-22). A refresh that
+  was reading at that moment may have read the item before the change, or not have seen it: when it ends, the item stays
+  as it was saved, unless the refresh read a later time of change.
 
 #### Entry days and state durations
 
@@ -337,11 +341,13 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - R16: the cache replaced with the items and the milestones read, the four counts, no write attempted
   (`StoreTest.kt::refreshReplacesTheCacheByReadsOnly`); a read that fails raises and keeps the cache and its time
   (`StoreTest.kt::keepsTheCacheWhenARefreshFails`); the entry days of the profile's tracking at first sight and
-  after a change, with the duration of the state left (`StoreTest.kt::refreshFollowsTheEntryDays`).
+  after a change, with the duration of the state left (`StoreTest.kt::refreshFollowsTheEntryDays`); a refresh that
+  another one overtook (`StoreTest.kt::leavesWhatALaterRefreshKept`).
 - R17: no text before, the text kept, replaced, apart by project and by tracker, and still there after a refresh
   and a reopening (`StorageTest.kt::keepsTheSettingsOfAProject`).
 - R18: an item replaced with every field, another one added, the rest and the refresh time untouched
-  (`StorageTest.kt::replacesOneCachedWorkItem`).
+  (`StorageTest.kt::replacesOneCachedWorkItem`); an item saved while a refresh reads, with the same time of change, a
+  later one in the list, and one saved before (`StorageTest.kt::keepsWhatWasSavedDuringARefresh`).
 - R19: the bounds at first sight, and no day for what an item does not hold
   (`EntryDaysTest.kt::boundsTheEntryDaysAtFirstSight`); a day that stays, changes, is filled and goes, each of the
   three on its own (`EntryDaysTest.kt::followsTheEntryDays`); what the tracking of a profile reads, with the
@@ -424,6 +430,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     has the milestones capability, then `replaceProjectCache` on `Dispatchers.IO` under `settings.apiUrl` and
     `settings.project`, then the hierarchy and the recent comments (`readHierarchy`) and `record?.refreshed` with both
     (`machine-learning.md` § The record of a refresh, as built); returns `RefreshCounts(items, open, closed, pruned)`.
+    Each reading takes a rank from the store before it begins (`LocalStore.reading`), as each save of one item does, in
+    one count kept in memory: `replaceProjectCache` compares them (R16, R18).
   - `launch` (`Main.kt`) opens the store after it has chosen the port, and `Launch.Running` holds it and closes it
     when it stops.
 - The application image gains the JDK module `java.sql`, which the SQLite driver needs (`build.md` § Design).
@@ -459,7 +467,8 @@ The version is SQLite's `PRAGMA user_version`.
 | `addStateDurations` | `tracker`, `project`, `stays: List<Stay>` | nothing; those left more than 550 days ago are left out (R25, R27) |
 | `addSnapshot` | `tracker`, `project`, `day`, `release`, `open`, `closed` | nothing; throws when the release has a snapshot of that day (R27) |
 | `descriptionBackups` | `tracker`, `project`, `item` | `List<DescriptionBackup>`, newest first |
-| `replaceProjectCache` | `tracker`, `project`, `items: List<WorkItem>`, `milestones: List<Milestone>`, `track: EntryTracking = NO_TRACKING` | the pruned count; throws on failure (R11) |
+| `reading` | none | the rank of a reading, a `Long` to take before the tracker is read (R16, R18) |
+| `replaceProjectCache` | `tracker`, `project`, `items: List<WorkItem>`, `milestones: List<Milestone>`, `track: EntryTracking = NO_TRACKING`, `since: Long`, the rank of the reading, a new one without it | the pruned count, `null` when a reading that began later was kept already (R16); throws on failure (R11) |
 | `saveWorkItem` | `tracker`, `project`, `item: WorkItem`, `track: EntryTracking = NO_TRACKING` | nothing; throws on failure (R18) |
 | `stateDurations` | `tracker`, `project` | `List<StateDuration>`, oldest record first (R20) |
 | `releaseSnapshots` | `tracker`, `project`, `release` | `List<BurnPoint>`, one for each day that has a snapshot, oldest first (R23) |
@@ -492,7 +501,7 @@ The version is SQLite's `PRAGMA user_version`.
 | R5 to R8 | `LocalStore.kt`, `DescriptionBackup.sq` | `StorageTest.kt` |
 | R9 to R13 | `LocalStore.kt`, `Cache.sq`, `2.sqm` | `StorageTest.kt` |
 | R17 | `LocalStore.kt`, `Setting.sq`, `3.sqm` | `StorageTest.kt` |
-| R18 | `LocalStore.kt` (`saveWorkItem`), `Cache.sq` | `StorageTest.kt` |
+| R18 | `LocalStore.kt` (`saveWorkItem`, `replaceProjectCache`), `Cache.sq` | `StorageTest.kt` |
 | R19, R20 | `EntryDays.kt`, `LocalStore.kt`, `Cache.sq`, `4.sqm`, `Store.kt` | `EntryDaysTest.kt`, `StorageTest.kt`, `StoreTest.kt`, `ConformanceReplayTest.kt` |
 | R21 | `LocalStore.kt`, `ReleaseNote.sq`, `5.sqm` | `StorageTest.kt` |
 | R22 | `LocalStore.kt`, `History.sq`, `6.sqm` | `StorageTest.kt` |
@@ -505,6 +514,12 @@ The version is SQLite's `PRAGMA user_version`.
 
 ### Decisions and pitfalls
 
+- **What a page saves during a refresh wins** (2026-12-27, #356, R16, R18): a refresh that nobody asked for reads while
+  people work, and would put back the older state of what they had just changed until the next day. Set aside: making the
+  write wait for the end of the reading; and comparing the time of change of every item, saved meanwhile or not: a
+  tracker restored from a backup would then never replace what the cache holds. The time of change alone does not
+  decide between two equal ones: what was saved during the reading wins. The order is a count and not the clock, which
+  gives two events the same millisecond and may be put back.
 - **The tracking is a function the store is handed** (2026-12-19, #133): what a release, a state and a blocked
   item are comes from the profile, which the store does not know. The application hands `entryTracking` of the
   profile to each refresh and each save; the store reads the previous item and calls it in the transaction that
