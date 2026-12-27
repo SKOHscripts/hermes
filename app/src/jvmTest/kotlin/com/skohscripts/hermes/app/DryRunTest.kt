@@ -164,7 +164,7 @@ class DryRunTest {
             // Turning the mode off changes nothing under the option.
             Form("/sync/dry-run", false, "state" to "off"),
             Form("/login/setup", false), Form("/login", false), Form("/logout", false),
-            Form("/features/tour", false, "step" to "over"),
+            Form("/features/tour", false, "step" to "over"), Form("/features/tips", false, "tips" to "off"),
         )
         for (options in listOf(listOf("--demo"), listOf("--demo", "--dry-run"))) {
             val running = assertIs<Launch.Running>(launch(options, emptyMap(), MemoryKeyring(), {}, err::add) { null })

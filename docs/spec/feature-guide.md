@@ -2,17 +2,15 @@
 
 _Role: what lets a person find what HERMES can do without reading a manual: the table of its features, in the
 application and on the site, from one catalogue that the tests compare with the code; the guided tour of the pages; the
-tips, which name a feature when the data shows that it would serve. Files covered: `Features.kt`, `FeaturesPage.kt` and
-`Tour.kt`, and for the lists of its tiles and the card of the tour `HomePage.kt`, under
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/`, with the texts `feature.*`, `features.*` and `tour.*` of the two
-catalogues of the messages, and `docs/about/features.md` for the site; § Design names those of the other lot. Tests:
-`FeaturesTest.kt`, `FeaturesPageTest.kt`, `TourTest.kt` and `HomePageTest.kt`; § Success criteria names those of the
-other lot._
+tips, which name a feature when the data shows that it would serve. Files covered: `Features.kt`, `FeaturesPage.kt`,
+`Tour.kt` and `Tips.kt`, and for the lists of its tiles and the cards of the tour and of a tip `HomePage.kt`, under
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/`, with the texts `feature.*`, `features.*`, `tour.*` and `tip.*` of the two
+catalogues of the messages, and `docs/about/features.md` for the site. Tests:
+`FeaturesTest.kt`, `FeaturesPageTest.kt`, `TourTest.kt`, `TipsTest.kt` and `HomePageTest.kt`._
 
-Status: approved on 2026-12-27, not implemented, except lots 1 to 3, the table in the application (#336) and on the site
-(#337), and the guided tour (#338), on that day. The owner approved both the tour and the tips that day, with every
-choice that this spec proposed (§ Decisions and pitfalls). Tickets: #336 (lot 1), #337 (lot 2), #338 (lot 3), #339
-(lot 4).
+Status: approved on 2026-12-27; implemented on that day: the table in the application (#336) and on the site (#337),
+the guided tour (#338) and the tips (#339). The owner approved both the tour and the tips that day, with every choice
+that this spec proposed (§ Decisions and pitfalls). Tickets: #336 (lot 1), #337 (lot 2), #338 (lot 3), #339 (lot 4).
 
 Decisions: [0002](../decisions/0002-ui-architecture.md) (pages that work without script),
 [0005](../decisions/0005-provider-capabilities.md) (nothing disappears without a reason the user can read),
@@ -155,7 +153,8 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   "Later" brings it back after 4 weeks if its sign still holds. "Do not show again" ends it, and HERMES says that the
   page "Features" turns off all of them.
 - **R18.** When a role has answered the tour, the first tip waits 7 days; each other one waits 7 days after the last
-  answer. A tip that nobody answers stays while its sign holds, and no other takes its place.
+  answer. A tip that nobody answers stays while its sign holds: it does not leave for another as time passes, but one that
+  stands before it in § The tips comes first as soon as its sign holds.
 - **R19.** When features that are available to a role (R3) came after the last version that it has seen, the first tip
   is "New in HERMES <version>", with their names, three at most, then "and <n> more", and "Show me" opens the table from
   the first version that brought one of them (R4). A role that skipped two versions gets the features of both. After
@@ -236,10 +235,16 @@ cannot know it is not made (R16).
 | Tip | Its sign | The feature was used when | Its sentence |
 |---|---|---|---|
 | what is new (R19) | a feature came after the last version that the role has seen | the tip was answered for this version, "Later" aside | the names of the features |
-| `dry-run` | the dry run is on, not forced by `--dry-run`, and it held back the writes of the last 3 synchronisations or more, as the history says (`dry-run.md` R7) | the project keeps a choice of the dry run | "The dry run held back the writes of the last <n> synchronisations: nothing was sent. When its list is right, turn it off." |
-| `release-note` | 3 children or more of one work item were closed within 30 days | the project has a draft | "<n> work items under "<title>" were closed within 30 days: a release note can be drafted from them." |
-| `workbook` | the profile names other stakeholders than `priorities.owner`, and 5 linked requests or more, not finished, have no rating from any of them | a workbook was imported once | "<n> requests wait for the rating of other stakeholders: a workbook collects the ratings in one file." |
+| `dry-run` | the dry run is on, not forced by `--dry-run`, and it held back the writes of each of the last 3 synchronisations or more, as the history says (`dry-run.md` R7): a synchronisation of the links alone is not counted | the project keeps a choice of the dry run | "The dry run held back the writes of the last <n> synchronisations: nothing was sent. When its list is right, turn it off." |
+| `release-note` | a release was finished: a closed milestone with 3 closed work items or more, delivered ones (`product.md` R12), the last of which was closed within the last 14 days; of several, the last one finished | the project has a draft | ""<milestone>" ended with <n> work items delivered: a release note can be drafted from them." |
+| `workbook` | the profile names other stakeholders than `priorities.owner`, and 5 requests or more, linked with a work item and not finished (closed, or of a status that ends one, `links.md` R27), have no rating from any of them | a workbook was imported once | "<n> requests wait for the rating of other stakeholders: a workbook collects the ratings in one file." |
 | `initiatives` | 2 themes or more have open work items, and the queues of "To do" leave out 20 lines or more | the project has initiatives | ""To do" leaves out <n> lines: initiatives say which themes come first." |
+
+The figure of `dry-run` counts synchronisations. `release-note`, `workbook` and `initiatives` read the first tracker,
+as their pages do; `dry-run` reads each tracker and names, in a product of several, the first where it holds. The
+version of "New in HERMES <version>" is the latest that brought one of the features it names; a role whose version
+HERMES does not know, as it never answered the tour, is told nothing new. An answer to a tip counts only once the tour
+is over, as the card of a tip shows only then.
 
 The bounds of these texts, the four names of a tile, the 7 days and the 4 weeks, which are those of an insight
 (`insights.md` R11), are constants and not settings: whoever wants no tip turns them off (R20).
@@ -301,20 +306,22 @@ The bounds of these texts, the four names of a tile, the 7 days and the 4 weeks,
 - R8: both pages without a token, with one, then after the refresh (`HomePageTest.kt::saysWhatFillsThePages`, also while
   HERMES reads by itself, `FeaturesPageTest.kt::saysWhatFillsThePages`).
 - R9: `FeaturesTest.kt::theTableOfTheSiteIsTheCatalogue`.
-- R10, R14: offered once, over for good, taken up again the next day, started again, finished at its last step
-  (`TourTest.kt::offersTheTourUntilItIsAnswered`, `TourTest.kt::isOverForGood`,
+- R10: offered until it is answered, with how many steps it has, and started at any time
+  (`TourTest.kt::offersTheTourUntilItIsAnswered`).
+- R11: the steps whose feature is available, and no other (`TourTest.kt::leavesOutTheStepsThatAreNotAvailable`).
+- R12: `TourTest.kt::followsTheStepsFromPageToPage`, `TourTest.kt::leavesTheTourAloneForAFormOutOfDate`; the tour is
+  walked to its end in a browser at 360 and 1280 px, where no page scrolls sideways (`tools/layout_check.mjs`).
+- R14: over for good, taken up again the next day, finished at its last step (`TourTest.kt::isOverForGood`,
   `TourTest.kt::waitsAtItsStepTheNextDay`, `TourTest.kt::followsTheStepsFromPageToPage`).
-- R11, R12: `TourTest.kt::leavesOutTheStepsThatAreNotAvailable`, `TourTest.kt::followsTheStepsFromPageToPage`,
-  `TourTest.kt::leavesTheTourAloneForAFormOutOfDate`; the tour is walked to its end in a browser at 360 and 1280 px,
-  where no page scrolls sideways (`tools/layout_check.mjs`).
 - R13: `TourTest.kt::saysThatNothingWasReadUntilTheRefresh`, `TourTest.kt::saysThatThePagesFillByThemselves`.
 - R15: one row for each state of the home page, and what it shows, the proposal of the menu entry beside the tour among
   them (`HomePageTest.kt::showsOneCardAtMost`); no page but the home page shows a tip
   (`TipsTest.kt::onlyTheHomePageShowsATip`).
 - R16: for each tip, one test where it shows, one just under its sign, one where the feature was used
   (`TipsTest.kt::everyTipHasASignAndAProof`).
-- R17, R18: `TipsTest.kt::answersATip`, `::waitsBetweenTwoTips`, `::staysUntilItIsAnswered`.
-- R19: `TipsTest.kt::namesWhatCameSinceTheVersionSeen`, for an administrator and a reader; `::announcesTheNextVersion`,
+- R17: `TipsTest.kt::answersATip`.
+- R18: `TipsTest.kt::waitsBetweenTwoTips`, `TipsTest.kt::staysUntilItIsAnswered`.
+- R19: `TipsTest.kt::namesWhatCameSinceTheVersionSeen`, for an administrator and a reader; `TipsTest.kt::announcesTheNextVersion`,
   after each of the three answers.
 - R20: `TipsTest.kt::turnsTheTipsOff`.
 - R21: `TourTest.kt::keepsTheAnswersOfEachRole`, `TourTest.kt::keepsTheVersionOfTheFirstAnswer`,
@@ -366,8 +373,10 @@ Acceptance, by the owner:
   "Report" (`weekly-report.md` R1) show for it, as the other pages of the tour did already.
 - `RoleStore.save`, by which every way to create the first administrator goes, hands the answers of the open application
   over to that role (R21).
-- `app/.../Tips.kt` holds the tips, each with its sign, its proof and its sentence, and `POST /features/tips`.
-  `HomePage.kt` receives one card, already chosen.
+- `Tips.kt` holds the tips, each with its sign, its proof and its sentence, the first one that shows (`card`), the
+  card (`tipCard`) that `HomePage.kt` shows, or another page after it, and `POST /features/tips`. A sign is read only
+  when the tips before it have none to show, and the lines of `initiatives` are counted once for each reading of the
+  project, day and limit.
 
 #### Order of the work
 
@@ -419,7 +428,7 @@ decides.
 | R5, R8, R15 | `app/HomePage.kt`, `app/FeaturesPage.kt`, `app/Tour.kt` | `HomePageTest.kt`, `FeaturesPageTest.kt`, `TipsTest.kt` |
 | R9 | `docs/about/features.md` | `FeaturesTest.kt` |
 | R10 to R14, R21 | `app/Tour.kt`, `app/RoleGate.kt`, `app/Theme.kt`, `app/HomePage.kt`, `app/FeaturesPage.kt` | `TourTest.kt`, `tools/layout_check.mjs` |
-| R16 to R20 | `app/Tips.kt` | `TipsTest.kt` |
+| R16 to R20 | `app/Tips.kt`, `app/HomePage.kt`, `app/FeaturesPage.kt`, `app/RoleGate.kt` | `TipsTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -499,6 +508,20 @@ Chosen on 2026-12-27, and approved by the owner that day:
 - **No record of the features used**, which would give the proof for all: empty on the day it comes, it would point out
   to whoever has used HERMES for months what they do every day.
 
+Chosen while building the tips (#339), on 2026-12-27:
+
+- **The sign of `release-note` is a release that was finished.** The first one, 3 children of one work item closed
+  within 30 days, held on 22 of 23 days of wip, 24 of 24 of HERMES and 30 of 91 of Kairos, replayed on their issues: a
+  tip that is always there says nothing. The one kept holds on 2 of 23, 1 of 24 and 44 of 91.
+- **A release is finished on the day of its last closed work item.** HERMES keeps no day for the closing of a
+  milestone, and keeping one would take a migration. The day of GitHub was replayed too (2 of 23, 1 of 24, 48 of 91):
+  milestones closed all at once would announce old releases.
+- **Which tip was shown is not kept** (R18): opening a page writes nothing, so the order alone chooses.
+- **The history is read in the language in use**: after a change of language, the runs held back before count for
+  nothing, and the tip `dry-run` comes 3 synchronisations later.
+- **What the signs of `release-note` and `initiatives` count is kept** for one reading of the project and one day, as
+  reading 10,000 work items at each opening is slow. A work item changed by a form counts at the next one.
+
 Chosen while building the tour (#338), on 2026-12-27:
 
 - **Four texts of the steps were corrected on a project that had just been read** (§ The steps of the tour). "Work
@@ -525,10 +548,8 @@ Lot 1 changed [`skeleton.md`](skeleton.md) R8 and R11, [`application-theme.md`](
 changed [`user-pages.md`](user-pages.md) R1 to R3 and the configuration in [`docs-site.md`](docs-site.md). Lot 3 changed
 [`skeleton.md`](skeleton.md) R8 and R11, [`desktop.md`](desktop.md) R5, [`application-theme.md`](application-theme.md)
 R10, R17 and R28, [`roles-permissions.md`](roles-permissions.md) R5 and R10, [`storage.md`](storage.md) R17 and
-[`weekly-report.md`](weekly-report.md) R1. Still to come, with lot 4:
+[`weekly-report.md`](weekly-report.md) R1. Lot 4 changed [`roles-permissions.md`](roles-permissions.md) R10, [`desktop.md`](desktop.md) R5 and
+[`dry-run.md`](dry-run.md) R7. Still to come:
 
-- [`roles-permissions.md`](roles-permissions.md): R10 and its table (one more address that asks for no right).
-- [`desktop.md`](desktop.md): R5 (a tip waits for the answer to its proposal).
-- [`dry-run.md`](dry-run.md): R7 (a tip reads its note in the history).
 - [`insights.md`](insights.md): R3, once the home page shows insights.
 - [`product.md`](product.md): R47 and R48 (the table and the page "Product" say the same reasons).

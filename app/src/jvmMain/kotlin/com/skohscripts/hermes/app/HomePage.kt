@@ -27,10 +27,10 @@ private const val TILE_FEATURES = 4
  * The home page (skeleton R11): one tile per page that the navigation shows to the viewer, under its heading, with what
  * can be done there as the installation stands [here] (feature-guide R5). It is the page shown after an unlock, so it says
  * what the unlock left to say (encryption R10), and what fills the pages while nothing does (skeleton R8, feature-guide R8).
- * It proposes the entry of the applications [menu] (desktop R5) and the guided [tour] (feature-guide R10), which waits while a failure
- * is told (feature-guide R15).
+ * It proposes the entry of the applications [menu] (desktop R5) and the guided [tour] (feature-guide R10) or, without one, a
+ * [tips] card (R16); both wait while a failure is told (feature-guide R15).
  */
-internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notice: Notice? = null, menu: MenuOffer? = null, tour: Tour? = null) {
+internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notice: Notice? = null, menu: MenuOffer? = null, tour: Tour? = null, tips: Tips? = null) {
     routing {
         get("/") {
             val viewer = call.viewer
@@ -39,7 +39,10 @@ internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notic
             val proposed = menu?.proposed(call)
             // Taken before the page does (storage R29): the tour waits while a failure is told.
             val unread = viewer?.takeIf { it.mayRefresh }?.unread?.invoke()
-            val walk = tour?.onHome(call, installation).takeIf { unread == null && shown?.failed != true }
+            val quiet = unread == null && shown?.failed != true
+            val walk = tour?.onHome(call, installation).takeIf { quiet }
+            // One card at most (feature-guide R15): a tip stands neither beside the tour nor beside the proposal of the menu entry.
+            val tip = tips?.takeIf { quiet && walk == null && proposed == null && !installation.noToken }?.card(call)
             call.respondHtml {
                 pageHead(message("home.pageTitle"))
                 page("/", viewer) {
@@ -51,6 +54,7 @@ internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notic
                     lastNotice(shown)
                     proposed?.let { menuProposal(it) }
                     walk?.let { tourOffer(it) }
+                    tip?.let { tipCard(it) }
                     whatFillsThePages(installation, viewer)
                     p { +message("home.intro") }
                     // The tiles stand under the headings of the navigation, the home page itself aside.

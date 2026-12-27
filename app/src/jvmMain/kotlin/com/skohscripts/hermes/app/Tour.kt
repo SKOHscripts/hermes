@@ -40,6 +40,14 @@ private const val OVER = "over"
 /** The setting of the application that keeps the answers of [role] to the guide (feature-guide R21), without a name while nobody signs in. */
 internal fun guideOf(role: String?): String = "guide:${role.orEmpty()}"
 
+/** What [role] answered to the guide, the tour and the tips (feature-guide R21); nothing when it cannot be read. */
+internal fun LocalStore.guide(role: String?): JsonObject =
+    setting("", "", guideOf(role))?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() } ?: JsonObject(emptyMap())
+
+internal fun LocalStore.saveGuide(role: String?, answers: JsonObject) = saveSetting("", "", guideOf(role), "$answers")
+
+internal fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+
 /** A step of the tour (feature-guide, "The steps of the tour"): the [page] where it shows, and the feature that it speaks of, which the last one has not. */
 internal class Step(val page: String, private val feature: String? = null) {
     val id: String = headingAnchor(page)
@@ -72,12 +80,6 @@ internal class Walk(val here: Here, val steps: List<Step>, val reached: Step?)
  * of each role, kept in [store] (R21). [today] is the day of an answer.
  */
 internal class Tour(private val store: LocalStore, private val here: suspend (ApplicationCall) -> Here, private val today: () -> LocalDate = LocalDate::now) {
-    /** What [viewer] answered; nothing when it cannot be read. */
-    private fun answers(viewer: Viewer?): JsonObject =
-        store.setting("", "", guideOf(viewer?.role))?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() } ?: JsonObject(emptyMap())
-
-    private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
-
     /** Where [viewer] stands after these [answers]; `null` when the tour is over, or has no two steps. */
     private fun walk(answers: JsonObject, here: Here, viewer: Viewer?): Walk? {
         val kept = answers.text("step")
@@ -91,14 +93,14 @@ internal class Tour(private val store: LocalStore, private val here: suspend (Ap
     suspend fun onHome(call: ApplicationCall, here: Here): Walk? {
         val viewer = call.viewer
         if (viewer?.shared == true || here.noToken) return null
-        return walk(withContext(Dispatchers.IO) { answers(viewer) }, here, viewer)
+        return walk(withContext(Dispatchers.IO) { store.guide(viewer?.role) }, here, viewer)
     }
 
     /** What the page that [call] asks for shows to [viewer] (feature-guide R12): the step of this page, on the day when the tour came to it (R14). */
     suspend fun onPage(call: ApplicationCall, viewer: Viewer): Walk? {
         val path = call.request.path()
         if (viewer.shared || call.request.httpMethod != HttpMethod.Get || STEPS.none { it.page == path }) return null
-        val answers = withContext(Dispatchers.IO) { answers(viewer) }
+        val answers = withContext(Dispatchers.IO) { store.guide(viewer.role) }
         if (answers.text("day") != "${today()}") return null
         return walk(answers, here(call), viewer)?.takeIf { it.reached?.page == path }
     }
@@ -111,11 +113,11 @@ internal class Tour(private val store: LocalStore, private val here: suspend (Ap
         val viewer = call.viewer
         val here = here(call)
         return withContext(Dispatchers.IO) {
-            val before = answers(viewer)
+            val before = store.guide(viewer?.role)
             // The version of the first answer stays, with what this version does not know (R21).
             val after = JsonObject(mapOf("seen" to JsonPrimitive(HermesBuild.VERSION)) + before + mapOf("step" to JsonPrimitive(asked), "day" to JsonPrimitive("${today()}")))
             val page = walk(if (asked == OVER) before else after, here, viewer)?.reached?.page
-            if (asked == OVER || page != null) store.saveSetting("", "", guideOf(viewer?.role), "$after")
+            if (asked == OVER || page != null) store.saveGuide(viewer?.role, after)
             page
         }
     }
@@ -135,18 +137,23 @@ internal fun Application.tourRoute(tour: Tour, notice: Notice) {
     }
 }
 
-/** A card of the tour, which its [title] names: what it [says], then the buttons of [moves], each with the step that it asks for; [from] is the page that sends them, when it is not that of a step. */
-private fun FlowContent.tourCard(title: String, moves: List<Pair<String, String>>, from: String? = null, says: SECTION.() -> Unit) = section("card state") {
-    attributes["aria-labelledby"] = "tour"
-    h2 {
-        id = "tour"
-        +title
-    }
-    says()
+/** A card of the guide, which its [title] names: what it [says], then the buttons of [moves], each with the step that it asks for; [from] is the page that sends them, when it is not that of a step. */
+private fun FlowContent.tourCard(title: String, moves: List<Pair<String, String>>, from: String? = null, says: SECTION.() -> Unit) = guideCard("tour", title, says) {
     form(action = TOUR, method = FormMethod.post) {
         if (from != null) hiddenInput(name = "from") { value = from }
         p("actions") { for ((name, step) in moves) move(name, step) }
     }
+}
+
+/** A card of the guide, the tour or a tip: the region [id] that its [title] names, what it [says], then its [buttons]. */
+internal fun FlowContent.guideCard(id: String, title: String, says: SECTION.() -> Unit, buttons: SECTION.() -> Unit) = section("card state") {
+    attributes["aria-labelledby"] = id
+    h2 {
+        this.id = id
+        +title
+    }
+    says()
+    buttons()
 }
 
 private fun FlowOrPhrasingContent.move(name: String, step: String) = button(type = ButtonType.submit, name = "step") {

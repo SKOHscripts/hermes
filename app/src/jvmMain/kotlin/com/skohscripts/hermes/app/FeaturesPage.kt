@@ -37,7 +37,7 @@ private const val FIRST_VERSION = "1.0.0"
 private val NUMBERS = Regex("""\d+(\.\d+)*""")
 
 /** The version that [text] writes, to compare as numbers: 1.10.0 comes after 1.9.0; `null` when it writes none. */
-private fun version(text: String?): Version? = text?.takeIf(NUMBERS::matches)?.let(Version::parse)
+internal fun version(text: String?): Version? = text?.takeIf(NUMBERS::matches)?.let(Version::parse)
 
 private val MARKS = Regex("""\p{M}+""")
 
@@ -50,15 +50,18 @@ internal fun headingAnchor(heading: String): String = heading.removePrefix("/")
 /**
  * The page "Features" (feature-guide R1 to R4, R8): everything HERMES can do, under the name of its page, with a link to its
  * place or the reason why it is not available to who asks, as the installation stands [here]. `q` searches it, and
- * `since` keeps what a version and the later ones brought. The guided tour starts and ends there (R10, R14).
+ * `since` keeps what a version and the later ones brought. The guided tour starts and ends there (R10, R14), and the tips are turned
+ * off and on there (R20).
  */
-internal fun Application.featuresPage(notice: Notice? = null, here: suspend (ApplicationCall) -> Here) {
+internal fun Application.featuresPage(notice: Notice? = null, tips: Tips? = null, here: suspend (ApplicationCall) -> Here) {
     val versions = FEATURES.mapNotNull { it.since }.distinct().sortedByDescending(::version)
     routing {
         get(FEATURES_PAGE) {
             val viewer = call.viewer
             val installation = here(call)
             val said = notice?.take()
+            // A shared view has no guide (feature-guide R21).
+            val tipsOn = tips?.takeIf { viewer?.shared != true }?.on(viewer)
             val asked = call.request.queryParameters["q"].orEmpty().trim()
             val words = plain(asked).split(' ').filter { it.isNotEmpty() }
             val since = version(call.request.queryParameters["since"])
@@ -70,7 +73,10 @@ internal fun Application.featuresPage(notice: Notice? = null, here: suspend (App
                 pageHead(message("features.pageTitle"))
                 page(FEATURES_PAGE, viewer) {
                     val first = stepsFor(installation, viewer).firstOrNull()
-                    pageTitle(message("features.heading"), { +message("features.intro") }, actions = first?.let { { takeTheTour(it) } })
+                    pageTitle(message("features.heading"), { +message("features.intro") }, actions = {
+                        first?.let { takeTheTour(it) }
+                        tipsOn?.let { tipsSwitch(it) }
+                    })
                     lastNotice(said)
                     // The card of the tour says it already (R13).
                     if (viewer?.tour == null) whatFillsThePages(installation, viewer)

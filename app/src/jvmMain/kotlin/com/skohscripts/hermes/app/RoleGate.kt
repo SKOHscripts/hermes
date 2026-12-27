@@ -153,7 +153,7 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
     val read = method == HttpMethod.Get || method == HttpMethod.Head
     return when {
         // The table of the features says what each role may do, to every role (feature-guide R1).
-        asksForNobody(read, path) || ((path == "/" || path == FEATURES_PAGE) && read) || (path == TOUR && !read) -> null
+        asksForNobody(read, path) || ((path == "/" || path == FEATURES_PAGE) && read) || ((path == TOUR || path == TIPS) && !read) -> null
         under("/roles") -> Permission.ADMIN_SETTINGS
         // A sync writes on both trackers, a link only in HERMES.
         under("/links") && path.endsWith("/sync") && !read -> Permission.PROJECT_MANAGE

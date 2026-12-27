@@ -528,6 +528,7 @@ private suspend fun serve(
             Here(profile, tracker, linkSync.requests, demo != null, menu != null && !fromAnotherMachine(call), missing.isNotEmpty(), neverRead, missing.all(LiveSecret::waits), requestKey.waits)
         }
         val tour = Tour(store, here)
+        val tips = Tips(store, profile, ready.trackers, linkSync.links, here)
         install(RoleGate) {
             this.roles = roles
             this.share = link
@@ -539,9 +540,10 @@ private suspend fun serve(
             this.tour = tour
         }
         menu?.let { menuEntryRoute(it, notice) }
-        homePage(here, notice, menu, tour)
-        featuresPage(notice, here)
+        homePage(here, notice, menu, tour, tips)
+        featuresPage(notice, tips, here)
         tourRoute(tour, notice)
+        tipsRoute(tips, notice)
         rolesPages(roles, notice, link, network)
         sharePages(link, notice)
         // The secrets that run, by the field of the page that stores each.

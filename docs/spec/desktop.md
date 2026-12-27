@@ -99,8 +99,8 @@ once, and stops from its window.
   - on the home page, a banner: without an entry, "Add HERMES to the applications menu, with its icon?" and the button
     "Add"; when the entry opens another copy, a version extracted elsewhere for example, "The applications menu opens
     another copy of HERMES. Make it open this one?" and the button "Update"; with either, "No thanks", after which the
-    banner does not come back; the card of the guided tour stands under it, and does not wait for its answer
-    (`feature-guide.md` R15);
+    banner does not come back; the card of the guided tour stands under it, and does not wait for its answer,
+    while no tip shows beside it (`feature-guide.md` R15);
   - on the settings page, under "Applications menu", which of the three states applies, and the buttons "Add" or "Update"
     when the menu does not open this copy, and "Remove" when it opens one.
 

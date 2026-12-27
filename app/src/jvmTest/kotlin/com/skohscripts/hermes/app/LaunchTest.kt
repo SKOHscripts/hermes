@@ -92,7 +92,7 @@ class LaunchTest {
             val served = running.addresses().map { it to permissionFor(HttpMethod.parse(it.substringBefore(' ')), it.substringAfter(' ')) }
             assertEquals(
                 mapOf(
-                    null to "GET /, GET /assets/{...}, GET /features, GET /login, GET /shared/{token}, GET /unlock, POST /features/tour, POST /login, POST /login/setup, POST /logout, POST /unlock",
+                    null to "GET /, GET /assets/{...}, GET /features, GET /login, GET /shared/{token}, GET /unlock, POST /features/tips, POST /features/tour, POST /login, POST /login/setup, POST /logout, POST /unlock",
                     Permission.OWN_SETTINGS to "GET /restart, GET /settings, POST /settings/secrets",
                     // Choosing how the installation is protected and changing its passphrase are the administrator's (encryption R9, R11),
                     // as are forgetting, saving and restoring the learning base (machine-learning R8, R44).

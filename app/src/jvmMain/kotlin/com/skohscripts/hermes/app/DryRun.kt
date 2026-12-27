@@ -88,6 +88,9 @@ internal class DryRun(private val store: LocalStore, private val delivery: Deliv
             else -> true
         }
 
+    /** Whether somebody turned the mode on or off for this project (dry-run R2). */
+    val chosen: Boolean get() = store.setting(delivery.apiUrl, delivery.project, DRY_RUN) != null
+
     @Volatile
     var last: HeldBack? = null
         private set
