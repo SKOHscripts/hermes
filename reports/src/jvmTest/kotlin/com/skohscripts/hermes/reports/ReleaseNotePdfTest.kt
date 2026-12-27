@@ -2,14 +2,19 @@ package com.skohscripts.hermes.reports
 
 import com.skohscripts.hermes.core.releasenotes.NoteSection
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionURI
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
 import org.apache.pdfbox.text.PDFTextStripper
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.InetSocketAddress
 import java.util.Base64
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -137,6 +142,34 @@ class ReleaseNotePdfTest {
         )) {
             assertTrue(part in html, "missing: $part in $html")
         }
+    }
+
+    /** release-notes R14: while the PDF is made, no address left in a text is asked for, whatever names it; a link stays a link. */
+    @Test
+    fun asksNothingOfTheNetwork() {
+        val asked = CopyOnWriteArrayList<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") {
+            asked += it.requestURI.path
+            it.sendResponseHeaders(404, -1)
+            it.close()
+        }
+        server.start()
+        val host = "http://127.0.0.1:${server.address.port}"
+        val text = """
+            ![shot]($host/shot.png) <img src="$host/tag.png"> [the page]($host/page)
+
+            <link rel="stylesheet" href="$host/sheet.css"><style>@import url($host/import.css);</style>
+            <div style="background-image: url($host/back.png)">Framed.</div>
+        """.trimIndent()
+        val bytes = try {
+            pdf(releaseNoteHtml(note.copy(intro = text), texts))
+        } finally {
+            server.stop(0)
+        }
+        assertEquals(emptyList(), asked)
+        val links = Loader.loadPDF(bytes).use { document -> document.pages.flatMap { it.annotations }.filterIsInstance<PDAnnotationLink>().mapNotNull { (it.action as? PDActionURI)?.uri } }
+        assertTrue("$host/page" in links, "$links")
     }
 
     /** release-notes R12, R13: the PDF has the texts of the note, the two feet of each page, the name of the note and the page with the page count, and the image of a `data:` address, without its size in braces. */
