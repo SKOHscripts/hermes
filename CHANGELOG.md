@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.0.0](https://github.com/SKOHscripts/hermes/compare/v0.8.0...v1.0.0) (2026-12-27)
+
+
+### Features
+
+* **queues:** explain how the list is built before the queues [[#317](https://github.com/SKOHscripts/hermes/issues/317)] ([952e850](https://github.com/SKOHscripts/hermes/commit/952e850f52d0dac4ea5b6fdd50152a0a5d0ac05a))
+* **queues:** keep the last column for real dependencies [[#317](https://github.com/SKOHscripts/hermes/issues/317)] ([10ebffd](https://github.com/SKOHscripts/hermes/commit/10ebffde8262b55d65abeaa318127432b5038d73))
+
+
+### Bug fixes
+
+* **release-notes:** leave the size of an image out of the PDF [[#316](https://github.com/SKOHscripts/hermes/issues/316)] ([e7ae46c](https://github.com/SKOHscripts/hermes/commit/e7ae46c708efc705061ec88c6b61b5e1d4ce6265))
+* **release-notes:** make the PDF without calling the network [[#321](https://github.com/SKOHscripts/hermes/issues/321)] ([e18a10f](https://github.com/SKOHscripts/hermes/commit/e18a10f7ffe50cb8b9d34a1ca6938fe7ac51bd5e))
+
+
+### Specs and documentation
+
+* **plan:** name the two features without a parity fixture [[#28](https://github.com/SKOHscripts/hermes/issues/28)] ([a287833](https://github.com/SKOHscripts/hermes/commit/a28783366ecd642c3e8607cc72db81e7b4328ad8))
+* **plan:** say that the new HERMES replaced the Python version [[#28](https://github.com/SKOHscripts/hermes/issues/28)] ([3e28430](https://github.com/SKOHscripts/hermes/commit/3e28430b5e6334361662bdcef31adde1be6cfec7))
+* **spec:** plan the list read from top to bottom after 1.0.0 [[#198](https://github.com/SKOHscripts/hermes/issues/198)] ([c2c0bba](https://github.com/SKOHscripts/hermes/commit/c2c0bba37d305c60c878af17ecab3a33fad24921))
+* **spec:** withdraw the Gradle build on a work machine [[#28](https://github.com/SKOHscripts/hermes/issues/28)] ([3aeb04e](https://github.com/SKOHscripts/hermes/commit/3aeb04e8f14f2f83919d970ac4ecdea2298e26e7))
+
 ## [0.8.0](https://github.com/SKOHscripts/hermes/compare/v0.7.0...v0.8.0) (2026-12-26)
 
 
