@@ -396,9 +396,7 @@ parameters.
 The image of the job is a Linux for x86-64 with glibc 2.17 or later, not a musl one such as Alpine, with zlib and,
 for HTTPS, the certificates of the public authorities in `/etc/ssl/certs/ca-certificates.crt` or in the file that
 `SSL_CERT_FILE` names (R7); `continuous-integration.md` R10 checks the images. The image below has them as it is. In
-Debian or Ubuntu slim images, install the package `ca-certificates`; Fedora and Arch Linux have it. WALL-E 1.0.0 also
-needs `libcrypt.so.1`, which Fedora and Arch Linux bring in the package `libxcrypt-compat`
-([`build.md`](build.md) § Decisions and pitfalls).
+Debian or Ubuntu slim images, install the package `ca-certificates`; Fedora and Arch Linux have it.
 
 The job, to copy into the project's `.gitlab-ci.yml`. It takes the release from GitHub and checks it; where the
 runners cannot reach GitHub, keep the file in the project and leave the download out. `WALL_E_VERSION` is the last
