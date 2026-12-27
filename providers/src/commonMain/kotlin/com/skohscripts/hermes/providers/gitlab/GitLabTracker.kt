@@ -62,17 +62,21 @@ import kotlinx.serialization.json.put
  * application, Curl in WALL-E; the connector derives its own client from it, which never follows a redirection, gives
  * up on an attempt after 20 s, connection included, and retries a read up to [retries] more times (R7).
  * [descriptionWrites] gives the managed regions and the backup (R12, R13); with a [plan], writes are recorded there and
- * never sent (R15).
+ * never sent (R15). The [token] is asked for at each request (settings R9).
  */
 class GitLabTracker(
     private val apiUrl: String,
     private val project: String,
-    private val token: String,
+    private val token: () -> String,
     client: HttpClient,
     private val descriptionWrites: DescriptionWrites? = null,
     retries: Int = 3,
     private val plan: MutableList<PlannedWrite>? = null,
 ) : DeliveryTracker {
+    /** With a [token] that stays the same, as in one run of a command. */
+    constructor(apiUrl: String, project: String, token: String, client: HttpClient, descriptionWrites: DescriptionWrites? = null, retries: Int = 3, plan: MutableList<PlannedWrite>? = null) :
+        this(apiUrl, project, { token }, client, descriptionWrites, retries, plan)
+
     private val client = client.forTracker(retries)
     private val host = Url(apiUrl).host
     private val projectUrl = "$apiUrl/projects/${project.encodeURLParameter()}"
@@ -334,10 +338,10 @@ class GitLabTracker(
             plan += PlannedWrite(method.value, path, body)
             return null
         }
-        if (withToken && token.isEmpty()) throw TrackerException(TrackerError.NoToken())
+        val token = if (withToken) token().ifEmpty { throw TrackerException(TrackerError.NoToken()) } else null
         val response = client.sendOrUnreachable(Url(url).host, url) {
             this.method = method
-            if (withToken) header("PRIVATE-TOKEN", token)
+            token?.let { header("PRIVATE-TOKEN", it) }
             if (body != null) setBody(TextContent(body.toString(), ContentType.Application.Json))
         }
         val status = response.status.value

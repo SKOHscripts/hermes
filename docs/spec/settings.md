@@ -7,10 +7,10 @@ secrets kept in the keyring, and the command that says what the keyring holds. F
 
 Status: the settings page, the secrets and the diagnostic implemented on 2026-12-19 (#155), the sentence of each
 setting on 2026-12-22 (#203), the key no longer used on 2026-12-27 (#288), one press that saves all on 2026-12-27
-(#346), what was refused at the top of the page on 2026-12-27 (#347). The home page is `skeleton.md` R11. The profile,
-its keys and its checks are in `skeleton.md` and in the domain specs it names; the roles are in
-`roles-permissions.md`.
-Tickets: #23, #155, #203, #288, #346, #347.
+(#346), what was refused at the top of the page on 2026-12-27 (#347), a secret that serves at once on 2026-12-27 (#348).
+The home page is `skeleton.md` R11. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it
+names; the roles are in `roles-permissions.md`.
+Tickets: #23, #155, #203, #288, #346, #347, #348.
 
 ## 1. Business need
 
@@ -57,10 +57,9 @@ changes without opening a specification.
   profile is checked at start, then does what the form asks of the secrets (R5), whatever became of the profile (CFG-25,
   CFG-28).
   - *Without problem*, it keeps the file as it was under its name followed by ".bak", writes the new file in one move,
-    without the keys that HERMES no longer uses, and says "Settings saved: restart HERMES to apply them.", followed by
-    "Secrets: 1 stored, 0 cleared." when the form held a secret or a ticked box. A form that says what the file
-    already says leaves the file and its copy as they are; without any secret either, the page says "Nothing was
-    changed."
+    without the keys that HERMES no longer uses, and says the sentence of R4, followed by "Secrets: 1 stored, 0
+    cleared." when the form held a secret or a ticked box. A form that says what the file already says leaves the file
+    and its copy as they are; without any secret either, the page says "Nothing was changed."
   - *With a problem*, it leaves the file as it is and answers 400 with the form as it was sent. The page starts with a
     notice of failure (`application-theme.md` R27), "Nothing was saved: 2 settings are refused.", then one line for
     each of these settings: its key, a link to its field, and what is expected there (`skeleton.md` R6). Each problem
@@ -70,8 +69,10 @@ changes without opening a specification.
   - *When the name of the profile changes*, the secrets that the keyring holds under the former name are copied under
     the new one, where the next start looks for them; an account that already holds a secret keeps it. A secret typed
     in the same form goes under the new name, whatever is there, and a box "Clear" clears the one of the former name.
-- **R4.** A setting saved applies at the next start of the application: the page says so under its heading
-  (CFG-26).
+- **R4.** A profile saved applies once HERMES restarts, a secret at once (R9). The page says so under its heading: "What
+  you save here applies once HERMES restarts. A token or a key serves at once." The notice of a save says "Settings
+  saved: restart HERMES to apply them." while the file differs from the profile that runs or a secret waits (R9), and
+  "Settings saved, and in use." otherwise (CFG-26).
 - **R7.** Under the name of each key, before its field, the form says in one or two sentences what the key changes
   and what applies when it is left blank, on "default", or, for an object, left out. The sentences follow the
   language of the profile (`work-queues.md` R35), and a screen reader reads the sentence of a key as the
@@ -96,13 +97,25 @@ changes without opening a specification.
   variable <name>" when the environment gives it, or "not defined", with what the keyring answered when it gave no
   secret; then a field that never shows the secret, and a box "Clear". A save stores in the keyring each secret typed,
   without the white space around it (`skeleton.md` R8), deletes from it each secret whose box is ticked, and leaves the
-  others. It says "Settings saved: restart HERMES to apply them. Secrets: 1 stored, 0 cleared.", or "Nothing was
-  changed."; when the keyring refuses, the notice is one of failure that says "1 secret was not changed, the keyring
+  others. It says the sentence of R4, then "Secrets: 1 stored, 0 cleared.", or "Nothing was changed."; when the keyring
+  refuses, the notice is one of failure that says "1 secret was not changed, the keyring
   refused: <its answer>." before what was saved, and what could be saved is. The secrets are in the form of the profile
   when the page shows one (R1, R3). Otherwise, for "own settings" alone, for a profile that lists its trackers or whose
   file cannot be read, they have a form of their own, with one button, "Save the secrets", and
   `POST /settings/secrets`, for "own settings". The accounts are those of the name that the profile file gives, which
   the next start reads. A secret is never written to a file by HERMES (CFG-03, CFG-10, CFG-27).
+- **R9.** A secret that the page stores serves at once: the next refresh, the next synchronisation and every page take
+  it, HERMES reads the project by itself with a new token (`storage.md` R28), and one that the page clears serves no more. HERMES uses at once what its next start would use for the tracker that
+  it runs with, and nothing else:
+  - *a secret typed for another tracker waits*: while the file names another one than HERMES runs with (another provider,
+    address or project for the token, another address for the key), and when the profile that came with the secret was
+    refused. It serves once HERMES restarts, or from the save after which the file names the tracker that runs;
+  - *a secret that a variable gives* stays the one that serves (`skeleton.md` R8), whatever the page stores.
+
+  While a secret waits and no other serves, HERMES does not ask for it again. The home page says "The token of the
+  delivery tracker is stored, and HERMES uses it once it restarts.", the pages of the links and of the synchronisation
+  "The key of the request tracker is stored, and HERMES uses it once it restarts.", and a refresh "the token is stored,
+  restart HERMES to use it" (`providers.md` R5).
 
 #### The diagnostic
 
@@ -135,6 +148,10 @@ changes without opening a specification.
 - **No keyring** (no Secret Service): the page says what the keyring answered next to each secret, and storing fails
   with the same answer, while the profile is saved all the same (R5); the environment variables stay the way to run
   without a keyring.
+- **A secret changed while HERMES reads a tracker**: the requests that are left take the new one. Without any, the read
+  stops and says so (`providers.md` R5, R20).
+- **A secret stored from a terminal while HERMES runs** (`skeleton.md` R9): it serves at the next start, the only moment
+  when HERMES reads the keyring to use it.
 - **A form sent from another site** is refused (`work-queues.md` R34).
 
 ### Non-functional requirements
@@ -174,13 +191,20 @@ changes without opening a specification.
 - R5: the three states, a secret stored, cleared and left, the white space around it, the keyring that refuses, and no
   secret in any page (`SettingsPageTest.kt::keepsTheSecrets`); one button for an administrator, and one for "own settings" alone
   (`RolesPagesTest.kt::givesOneButtonToSaveTheSettings`).
+- R4, R9: a secret that serves at once, one for another tracker and one of a refused profile that wait, the save after
+  which they serve, one cleared, one that the keyring refuses, one that a variable gives, and the sentence of each save
+  (`SettingsPageTest.kt::usesASecretAtOnce`).
+- R9: the started application, which reads by itself with a token just stored; a refresh with it, without, and with one
+  that waits (`LaunchTest.kt::readsWithATokenJustTyped`); what the home page and the page of the links say
+  (`HomePageTest.kt::saysThatTheTokenWaits`, `LinksPageTest.kt::takesAKeyStoredWhileItRuns`). That the connectors ask at
+  each request is `providers.md` R3 and R19.
 - R3, R5: the secrets of a profile saved under another name, one typed afterwards, and an account that holds another
   (`SettingsPageTest.kt::keepsTheSecretsOfARenamedProfile`).
 - R6: the lines of the diagnostic for each state, without any secret (`LaunchTest.kt::checksTheKeyring`).
 
 ### Out of scope
 
-- **Applying a setting without restart** (CFG-26): see the decisions.
+- **Applying the profile without restart** (CFG-26): see the decisions.
 - **A file that keeps a secret when no keyring exists** (CFG-03): see the decisions.
 - **Older setting names, the `.env` file and a database in the launch folder** (CFG-05, CFG-30, CFG-31,
   CFG-32): dropped (`docs/inventory/settings.md` § Decisions); what a reference settings file needs is done once
@@ -203,7 +227,9 @@ changes without opening a specification.
 `app`, `SettingsPage.kt`: `fieldValue`, what a field shows for a key of a profile; `profileOf`, the profile that
 a form describes, as JSON; `settingsPage`, the page, its form and, in `Keyring.save`, what a form asks of the secrets
 with the words of the notice, for the two routes; `checkKeyring`, the lines of R6. The form and its reading both walk
-`PROFILE_RULES`, so they cannot differ on a key. `Keyring` (`Token.kt`) gains `delete`.
+`PROFILE_RULES`, so they cannot differ on a key. `Keyring` (`Token.kt`) gains `delete`. `LiveSecret` (`Token.kt`) is a
+secret while HERMES runs: the connectors, built once, are given its `give` and ask for it at each request. `Keyring.save`
+keeps in it what it stored in the keyring, and lets it serve when the file names the tracker that runs (R9).
 `settingHelp` gives the sentence of a key, `settings.help.<key>` in the two catalogues (R7); the names that a value
 holds between braces, such as `{id}`, are arguments of the sentence, as braces mean something in a pattern. A key no
 longer used has its own, `settings.retired.<key>` (R2).
@@ -226,6 +252,7 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 | Requirement | Code | Tests |
 |---|---|---|
 | R1 to R5 | `SettingsPage.kt`, `Token.kt` | `SettingsPageTest.kt`, `RolesPagesTest.kt` |
+| R9 | `Token.kt::LiveSecret`, `SettingsPage.kt`, `Main.kt`, `HomePage.kt`, `LinksPage.kt`, `SyncPage.kt` | `SettingsPageTest.kt`, `LaunchTest.kt`, `HomePageTest.kt`, `LinksPageTest.kt` |
 | R8 | `Profile.kt` (`ForecastSettings`, `BacklogSettings`, `WorkQueueSettings`), `ReleasePages.kt`, `BacklogPage.kt`, `ToDoPage.kt` | `ProfileTest.kt`, `BacklogPageTest.kt`, `MilestonesPageTest.kt`, `ToDoPageTest.kt` |
 | R7 | `SettingsPage.kt::settingHelp`, `messages.properties`, `messages_fr.properties`, `app.css` | `SettingsPageTest.kt::saysWhatEachSettingIsFor` |
 | R6 | `SettingsPage.kt`, `Main.kt` | `LaunchTest.kt` |
@@ -265,9 +292,15 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 - **The schema of the profile does not carry the sentences** (2026-12-22, #203): it would be a third copy of each, in
   one language only, to keep equal to the catalogues. Who edits the file by hand reads them on the page, and the full
   rules in the spec of each domain. To revisit if the file is again edited by hand more often than the form.
-- **A setting applies at the next start**, where the reference applied it at once: the pages are built from the
+- **The profile applies at the next start**, where the reference applied it at once: the pages are built from the
   profile read at start, and rebuilding them while requests run is not worth a setting changed once a month.
-  To revisit with the desktop application, which can restart itself.
+- **A secret serves at once** (2026-12-27, #348; reopens the decision above, which held for secrets too): whoever had just
+  given a token was asked for it again by the home page and by the refresh, until they found that HERMES had to stop. The
+  connectors ask for their secret at each request, so nothing is built again. Rejected: connectors built again at each
+  save, which every page holds; the keyring asked at each request, hundreds of times for one refresh.
+- **A secret typed for another tracker waits** (2026-12-27, #348): at a first start, the token is typed on the form that
+  changes the address too, while HERMES still runs with the address of the example. Used at once, it would leave for the
+  wrong tracker, at the page that follows the save, since HERMES reads by itself (`storage.md` R28). A profile that is refused says nothing sure of the tracker, so what came with it waits as well.
 - **No file ever holds a secret.** The reference fell back on its settings file when the keyring refused; here
   the environment variables are the way without a keyring (`skeleton.md` R8), and a secret in clear on the disk
   is not written for convenience.

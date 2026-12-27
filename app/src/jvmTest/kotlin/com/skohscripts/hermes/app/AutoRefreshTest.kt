@@ -128,7 +128,11 @@ class AutoRefreshTest {
         tracker, DryRun(store, example.deliveryTracker), name = name,
     )
 
-    private fun auto(vararg trackers: Reached) = AutoRefresh(trackers.toList(), store, err::add, listOf(refreshing, syncing)) { time.now }
+    /** What HERMES reads the trackers with, which the page "Settings" may change. */
+    @Volatile
+    private var token = TEST_TOKEN
+
+    private fun auto(vararg trackers: Reached) = AutoRefresh(trackers.toList(), store, err::add, listOf(refreshing, syncing), { token }) { time.now }
 
     /** Serves the pages of [trackers], which HERMES reads by itself with [auto]. */
     private fun pages(auto: AutoRefresh, vararg trackers: Reached, check: suspend (HttpClient) -> Unit) = testApplication {
@@ -284,7 +288,7 @@ class AutoRefreshTest {
         }
     }
 
-    /** storage R28: HERMES asks a tracker that it could not read nothing by itself for 15 minutes, or for as long as the tracker asks it to wait; after a "Refresh" that failed too. */
+    /** storage R28: HERMES asks a tracker that it could not read nothing by itself for 15 minutes, or for as long as the tracker asks it to wait; after a "Refresh" that failed too. Another token ends this wait, and without any it asks nothing. */
     @Test
     fun leavesAFailedTrackerAlone() {
         val tracker = Asked(failing(TrackerError.HttpStatus(500)))
@@ -311,6 +315,18 @@ class AutoRefreshTest {
             leftAlone(15.minutes)
             assertEquals(5, tracker.times)
             assertFalse(refreshing.isLocked || syncing.isLocked)
+
+            // Without token nothing is asked; another one is tried at once, and its failure is news.
+            token = ""
+            time += 24.hours
+            assertNull(auto.start())
+            for (other in listOf("another", "a third")) {
+                token = other
+                auto.start()!!.join()
+                assertTrue(auto.tell() != null)
+                assertNull(auto.start())
+            }
+            assertEquals(7, tracker.times)
         }
     }
 

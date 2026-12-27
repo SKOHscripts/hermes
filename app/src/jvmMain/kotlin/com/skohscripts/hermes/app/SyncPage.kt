@@ -409,7 +409,7 @@ internal fun Application.syncPage(
                     ol {
                         li {
                             +message(if (first.tracker.writes) "sync.step.requests" else "sync.step.requestsOnly")
-                            if (sync.requests == null) under { +message(if (first.profile.requestTracker == null) "sync.noRequests" else "links.noKey") }
+                            if (sync.requests == null) under { +(if (first.profile.requestTracker == null) message("sync.noRequests") else sync.keyless) }
                             if (sections) under { +message("sync.step.sections") }
                         }
                         li { +message("sync.step.refresh") }

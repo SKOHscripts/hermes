@@ -305,7 +305,7 @@ leave it blank. The same page stores the token of each tracker in the keyring of
 shows it. One button saves all that you typed. It checks the whole profile as a start does: with a problem the file
 stays as it is, and the top of the page says which settings are refused and what each one expects, with a link to its
 field; a token is stored all the same. The file as it was is kept next to it, with ".bak" after its name. What
-you save applies at the next start of HERMES. When the home page says that a token is missing, `hermes --check-keyring`
+you save applies once HERMES restarts; a token serves at once. When the home page says that a token is missing, `hermes --check-keyring`
 tells where each token comes from, and what the keyring answered, without printing any. The rules are in the
 [settings specification](../spec/settings.md).
 

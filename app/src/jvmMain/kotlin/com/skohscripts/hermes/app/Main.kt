@@ -246,11 +246,11 @@ suspend fun launch(
     val product = loaded(path, err) { product -> product.also { it.single() } } ?: return Launch.Exit(2)
     val tokens = product.trackers.map { tracker ->
         try {
-            resolveToken(env, keyring, product, tracker.deliveryTracker.name)
+            LiveSecret(resolveToken(env, keyring, product, tracker.deliveryTracker.name))
         } catch (e: TokenException) {
             // The pages open without it, and say where to give it (skeleton R8).
             e.message!!.lines().forEach(err)
-            ""
+            LiveSecret()
         }
     }
     val trackers = product.addresses()
@@ -290,7 +290,7 @@ suspend fun launch(
     // The roles of the data folder, or else those handed with the image (desktop R7).
     val roles = listOfNotNull(folder.resolve("roles.json"), machine.appPath?.parent?.parent?.resolve("roles.json")).let { all -> all.firstOrNull(Files::exists) ?: all.first() }
     return serve(
-        product, tokens, resolveRequestKey(env, keyring, product.name), chosen, stores, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock,
+        product, tokens, LiveSecret(resolveRequestKey(env, keyring, product.name).orEmpty()), chosen, stores, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock,
         outbound, dryRun, standing,
     )
 }
@@ -380,7 +380,7 @@ private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -
     val (store, file) = openDemoStore()
     // A demo has no door: its data is synthetic, and its store is deleted when it stops (encryption R14).
     return serve(
-        productOf(profile), listOf(DemoData.TOKEN), DemoData.REQUEST_KEY, chosen, Stores(store, null, emptyList()), fake, demoServer, demoRequests, file, out, err, network = network, desktop = desktop,
+        productOf(profile), listOf(LiveSecret(DemoData.TOKEN)), LiveSecret(DemoData.REQUEST_KEY), chosen, Stores(store, null, emptyList()), fake, demoServer, demoRequests, file, out, err, network = network, desktop = desktop,
         forceDryRun = dryRun,
     )
 }
@@ -407,8 +407,9 @@ internal fun sectionWrites(profile: Profile, store: LocalStore): DescriptionWrit
 private suspend fun serve(
     product: Product,
     /** The token of each delivery tracker, in their order; empty when none is given: the tracker is not read, and the home page says so (skeleton R8). */
-    tokens: List<String>,
-    requestKey: String?,
+    tokens: List<LiveSecret>,
+    /** The key of the request tracker; empty when none is given: it is not read (links R7). */
+    requestKey: LiveSecret,
     port: Int,
     /** The stores that the start opened; `null` for an installation that waits at its door (encryption R1, R9). */
     stores: Stores?,
@@ -449,9 +450,8 @@ private suspend fun serve(
     var door: Door? = null
 
     /** What the pages need of the stores: the delivery [trackers] behind their locks. */
-    class Ready(val stores: Stores, val trackers: List<Reached>, val requests: RequestTracker?) {
+    class Ready(val stores: Stores, val trackers: List<Reached>, val linkSync: LinkSync) {
         val tracker: DeliveryTracker get() = trackers.first().tracker
-        val dryRun: DryRun get() = trackers.first().dryRun
     }
 
     fun ready(stores: Stores): Ready {
@@ -459,18 +459,17 @@ private suspend fun serve(
         val dryRuns = product.trackers.map { DryRun(stores.store, it.deliveryTracker, forceDryRun, byDefault = demo == null) }
         val dryRun = dryRuns.first()
         val trackers = reach(product, tokens, dryRuns, stores, outbound::client)
-        // Without its key the request tracker is not read (links R7).
         val requests = profile.requestTracker?.let { tracker ->
-            requestKey?.let { key -> dryRun.lock(RedmineTracker(tracker.apiUrl, key, outbound.client(tracker.apiUrl), descriptionWrites = sectionWrites(profile, stores.store))) }
+            dryRun.lock(RedmineTracker(tracker.apiUrl, requestKey::give, outbound.client(tracker.apiUrl), descriptionWrites = sectionWrites(profile, stores.store)))
         }
-        return Ready(stores, trackers, requests)
+        return Ready(stores, trackers, LinkSync(profile, stores.store, dryRun, requests, err, trackers.first().tracker, Journal(stores.store, profile), key = requestKey))
     }
 
     /** What a start says once its stores are open. */
     suspend fun saidOnceOpen(ready: Ready) {
         // Said at each start: a tool that keeps a history says so, and where (machine-learning R38).
         if (ready.stores.record != null && dataFolder != null) out("The history of the work items is recorded in ${dataFolder.resolve(LEARNING_FILE)} at each refresh (profile key learning.record).")
-        ready.trackers.held(ready.requests).saidAtStart()?.let(out)
+        ready.trackers.held(ready.linkSync.requests).saidAtStart()?.let(out)
     }
 
     /** The gate of the roles and the pages, which read the stores: served from the start, or from the unlock (encryption R3). */
@@ -478,9 +477,8 @@ private suspend fun serve(
         val store = ready.stores.store
         val record = ready.stores.record
         val saidOfTheBase = ready.stores.saidOfTheBase
-        val dryRun = ready.dryRun
         val tracker = ready.tracker
-        val requests = ready.requests
+        val linkSync = ready.linkSync
         val roles = RoleStore(store)
         val link = ShareLink(store, roles)
         share.set(link)
@@ -488,16 +486,15 @@ private suspend fun serve(
         door?.roles = roles
         // One refresh at a time, asked or not, and none by itself beside a synchronisation (storage R28).
         val refreshing = Mutex()
-        val journal = Journal(store, profile)
-        val linkSync = LinkSync(profile, store, dryRun, requests, err, tracker, journal)
-        // The project of a demo is read once, before it listens (storage R15); a tracker without token is not asked (skeleton R8).
-        val auto = if (demo != null) null else AutoRefresh(ready.trackers.filterIndexed { index, _ -> tokens[index].isNotEmpty() }, store, err, listOf(refreshing, linkSync.syncing))
+        // The project of a demo is read once, before it listens (storage R15).
+        val auto = if (demo != null) null else AutoRefresh(ready.trackers, store, err, listOf(refreshing, linkSync.syncing), token = { tokens[ready.trackers.indexOf(it)].value })
         // A demo keeps nothing, not even a refusal; a start without window has no desktop to change.
         val menu = if (desktop.window && demo == null) menuEntry(desktop.machine.appPath, desktop.env)?.let { MenuOffer(it, store) } else null
         // How the installation stands for the guide (feature-guide R3, R8): the menu is the one of this machine, and the project may be read at any time.
         val here: suspend (ApplicationCall) -> Here = { call ->
             val neverRead = withContext(Dispatchers.IO) { store.refreshTime(settings) } == null
-            Here(profile, tracker, requests, demo != null, menu != null && !fromAnotherMachine(call), tokens.any(String::isEmpty), neverRead)
+            val missing = tokens.filter { it.value.isEmpty() }
+            Here(profile, tracker, linkSync.requests, demo != null, menu != null && !fromAnotherMachine(call), missing.isNotEmpty(), neverRead, missing.all(LiveSecret::waits), requestKey.waits)
         }
         val tour = Tour(store, here)
         install(RoleGate) {
@@ -505,7 +502,7 @@ private suspend fun serve(
             this.share = link
             if (network) fromAnotherMachine = ::fromAnotherMachine
             window = desktop.window
-            this.dryRun = { ready.trackers.saidInHeader(requests) }
+            this.dryRun = { ready.trackers.saidInHeader(linkSync.requests) }
             reading = { auto?.reading == true }
             unread = { auto?.tell() }
             this.tour = tour
@@ -516,7 +513,9 @@ private suspend fun serve(
         tourRoute(tour, notice)
         rolesPages(roles, notice, link, network)
         sharePages(link, notice)
-        settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door, menu)
+        // The secrets that run, by the field of the page that stores each.
+        val live = product.trackers.map { tokenOf(product, it.deliveryTracker.name).field }.zip(tokens).toMap() + (REQUEST_KEY to requestKey)
+        settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door, menu, live)
         refreshRoute(ready.trackers, store, notice, err, refreshing, auto)
         backlogPage(ready.trackers, store, notice, product.without(Part.BACKLOG))
         backlogEdit(ready.trackers, store, notice, err)

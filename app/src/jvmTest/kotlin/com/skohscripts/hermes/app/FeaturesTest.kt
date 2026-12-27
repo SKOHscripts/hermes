@@ -64,6 +64,7 @@ class FeaturesTest {
         assertEquals("The profile has no workQueues" to "/settings#has:workQueues", reason("queues", installation(example.copy(workQueues = null))))
         assertEquals("The record is off" to "/settings#v:learning.record", reason("record", installation(example.copy(learning = example.learning!!.copy(record = false)))))
         assertEquals("No key for the request tracker" to "/settings#secrets", reason("sync-requests", installation(requests = null)))
+        assertEquals("The key of the request tracker is stored, and HERMES uses it once it restarts." to "/settings#secrets", reason("sync-requests", installation(requests = null, keyWaits = true)))
         assertEquals("Needs the right: Work items: write" to null, reason("edit-item", installation(), reader))
         assertEquals("HERMES only reads this tracker" to null, reason("edit-item", installation(tracker = reading), reader))
 

@@ -74,7 +74,8 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   - the profile: "The profile names no request tracker", "The profile has no <key>" or "The record is off", with a link
     to the field of the key on "Settings" for whoever may change the profile; what "Settings" says of a profile that
     has no form there (`settings.md` R2); then, for a request tracker without a key, "No key for the request tracker",
-    with a link to the secrets for whoever may give one;
+    or that the key is stored and waits for a restart (`settings.md` R9), with a link to the secrets for whoever may give
+    one;
   - the role: "Needs the right: <right>", as the navigation says it (`roles-permissions.md` R11), for the right to read
     the page, then for the right of the feature.
 
@@ -101,9 +102,10 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   have no version, and the tests fix their number: a feature added later cannot come without its own.
 - **R8.** When the project was never read, the home page and the page "Features" say what fills the pages, whatever was
   answered to the tour. Without a token, it is the sentence of the home page for whoever has "own settings"
-  (`skeleton.md` R8). With one, it is, for whoever may refresh, while HERMES is not reading the project by itself
-  (`storage.md` R28; it never does when the profile says so, and rests after a reading that failed): "Nothing was read
-  yet: "Refresh", on the page "Work items", reads the project and changes nothing in it.", with a link to this button.
+  (`skeleton.md` R8), or that the token waits for a restart (`settings.md` R9). With one, it is, for whoever may
+  refresh, while HERMES is not reading the project by itself (`storage.md` R28; it never does when the profile says so,
+  and rests after a reading that failed): "Nothing was read yet: "Refresh", on the page "Work items", reads the project
+  and changes nothing in it.", with a link to this button.
 
 #### The table on the site (lot 2)
 

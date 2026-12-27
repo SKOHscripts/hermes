@@ -77,10 +77,11 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   set` or set HERMES_DELIVERY_TRACKER_TOKEN" and, for an unreadable keyring, the keyring's error (CFG-03, keyring read
   only), then starts. Without a token, it asks nothing of the tracker (`providers.md` R5), and the home page says to
   whoever has "own settings" "The delivery tracker has no token, so HERMES reads nothing. On the page "Settings", check
-  its address and its project and give its token, then start HERMES again.", with a link to that page. `hermes shadow`
-  stops instead (`providers.md` R33). With a token, HERMES reads the project by itself once its pages answer
-  (`storage.md` R28), and the home page says when the first refresh is still to be made (`feature-guide.md` R8). The
-  guided tour waits for the token (`feature-guide.md` R15). The same service keeps, under the
+  its address and its project and give its token.", with a link to that page: a token given there serves at once, or
+  once HERMES restarts (`settings.md` R9). `hermes shadow` stops instead (`providers.md` R33). With a token, HERMES
+  reads the project by itself once its pages answer (`storage.md` R28), and the home page says when the first refresh is
+  still to be made (`feature-guide.md` R8). The guided tour waits for the token (`feature-guide.md` R15). The same
+  service keeps, under the
   account "passphrase/<data directory>", the copy of the passphrase of an encrypted installation (`encryption.md`
   R10), which no start reads to open anything.
 - **R9.** When the owner runs `hermes token set [--tracker NAME] [--profile PATH]`, HERMES reads one line from the
@@ -274,7 +275,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R8: `TokenTest.kt::environmentWinsOverKeyring`, `TokenTest.kt::saysThatTheTokenIsMissing`,
   `HomePageTest.kt::saysThatTheTokenIsMissing`, `LaunchTest.kt::startsWithoutProfileNorToken`; the white space around a
   token (`TokenTest.kt::leavesOutTheWhiteSpaceAroundAToken`).
-- R24: the example copied, its pages open, a token typed there taken by the next start, which leaves the profile as it is
+- R24: the example copied, its pages open, a token typed there taken at once and by the next start, which leaves the
+  profile as it is
   (`LaunchTest.kt::startsWithoutProfileNorToken`); nothing created by the other commands nor for a `--profile` that names
   no file, and a folder that cannot be written (`LaunchTest.kt::stopsOnInvalidProfile`).
 - R9: `TokenTest.kt::setStoresWithoutEcho`, `TokenTest.kt::emptyLineStoresNothing`,

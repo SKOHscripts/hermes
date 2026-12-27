@@ -282,6 +282,22 @@ class LinksPageTest {
         assertEquals(HttpStatusCode.NotFound, client.form("/links/205/delete", "confirm" to "on").status)
     }
 
+    /** settings R9: a key stored while HERMES runs offers the sync at once; one that waits for the next start is not asked for again. */
+    @Test
+    fun takesAKeyStoredWhileItRuns() = testApplication {
+        val key = LiveSecret()
+        application { linksPage(example, store, Notice(), LinkSync(example, store, writing(example, store), StubRequests(mutableMapOf(), emptyMap()), key = key)) }
+        val client = createClient { followRedirects = false }
+        suspend fun page() = client.get("/links").bodyAsText()
+        page().let { html -> assertTrue("No key for the request tracker" in html && "/links/sync" !in html, html) }
+        key.store("key")
+        page().let { html -> assertTrue("<p>The key of the request tracker is stored, and HERMES uses it once it restarts.</p>" in html && "No key" !in html && "/links/sync" !in html, html) }
+        assertEquals(HttpStatusCode.NotFound, client.form("/links/sync").status)
+        key.use()
+        page().let { html -> assertTrue("key" !in visible(html) && "<form action=\"/links/sync\" method=\"post\"" in html, html) }
+        assertEquals(HttpStatusCode.SeeOther, client.form("/links/sync").status)
+    }
+
     /** links R7, R8, R10: without the key the page says so and offers no sync; with it the sync reads each request, keeps an error on its link, discovers, and the page shows what was read; what a form changed during the sync is kept. */
     @Test
     fun synchronisesTheRequests() {

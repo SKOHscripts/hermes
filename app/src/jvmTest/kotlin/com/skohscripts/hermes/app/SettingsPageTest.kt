@@ -38,8 +38,10 @@ class SettingsPageTest {
     private val file: Path = folder.resolve("profile.json").also { Files.writeString(it, text) }
     private val keyring = MemoryKeyring()
 
-    private fun pages(file: Path? = this.file, env: Map<String, String> = emptyMap(), keyring: Keyring = this.keyring, check: suspend (HttpClient) -> Unit) = testApplication {
-        application { settingsPage(example, file, folder, env, keyring.takeIf { file != null }, Notice()) }
+    private fun pages(
+        file: Path? = this.file, env: Map<String, String> = emptyMap(), keyring: Keyring = this.keyring, live: Map<String, LiveSecret> = emptyMap(), check: suspend (HttpClient) -> Unit,
+    ) = testApplication {
+        application { settingsPage(example, file, folder, env, keyring.takeIf { file != null }, Notice(), live = live) }
         check(createClient { followRedirects = false })
     }
 
@@ -123,7 +125,7 @@ class SettingsPageTest {
         pages { client ->
             val html = client.get("/settings").bodyAsText()
             assertParts(
-                html, "<h1>Settings</h1>", "<p>A setting saved here applies at the next start of HERMES.</p>", "<p>The profile is the file $file; the data folder is $folder.</p>",
+                html, "<h1>Settings</h1>", "<p>What you save here applies once HERMES restarts. A token or a key serves at once.</p>", "<p>The profile is the file $file; the data folder is $folder.</p>",
                 "<form action=\"/settings/profile\" method=\"post\" id=\"profile\">", "<details class=\"fold\" open=\"open\">", "<summary>General</summary>", "<summary>deliveryTracker</summary>", "<summary>priorities</summary>",
                 "<label for=\"v:name\"><code>name</code> <span class=\"qualifier\">(required)</span></label>",
                 "<input type=\"text\" name=\"v:name\" value=\"example\" size=\"70\" id=\"v:name\" aria-describedby=\"help:name\">",
@@ -369,14 +371,14 @@ class SettingsPageTest {
             assertEquals(HttpStatusCode.SeeOther, client.form("/settings/secrets", listOf("token" to " glpat-secret-1\r\n", "requestKey" to "")).status)
             assertEquals(mapOf("example/delivery-tracker" to "glpat-secret-1"), keyring.secrets)
             val html = client.get("/settings").bodyAsText()
-            assertParts(html, "<p role=\"status\">Settings saved: restart HERMES to apply them. Secrets: 1 stored, 0 cleared.</p>", "Token of the delivery tracker<br><span class=\"qualifier\">defined in the keyring</span>", "Key of the request tracker<br><span class=\"qualifier\">not defined</span>")
+            assertParts(html, "<p role=\"status\">Settings saved, and in use. Secrets: 1 stored, 0 cleared.</p>", "Token of the delivery tracker<br><span class=\"qualifier\">defined in the keyring</span>", "Key of the request tracker<br><span class=\"qualifier\">not defined</span>")
             assertFalse("glpat" in html)
 
             client.form("/settings/secrets", listOf("token" to "", "requestKey" to "key-2"))
             assertEquals(mapOf("example/delivery-tracker" to "glpat-secret-1", "example/request-tracker" to "key-2"), keyring.secrets)
             client.form("/settings/secrets", listOf("token" to "ignored", "clear:token" to "on"))
             assertEquals(mapOf("example/request-tracker" to "key-2"), keyring.secrets)
-            assertEquals("Settings saved: restart HERMES to apply them. Secrets: 0 stored, 1 cleared.", client.notice())
+            assertEquals("Settings saved, and in use. Secrets: 0 stored, 1 cleared.", client.notice())
             client.form("/settings/secrets", listOf("token" to "", "requestKey" to " \n"))
             assertEquals("Nothing was changed.", client.notice())
             assertEquals(HttpStatusCode.Forbidden, client.form("/settings/secrets", listOf("token" to "x"), origin = "https://evil.example").status)
@@ -386,6 +388,51 @@ class SettingsPageTest {
             val refused = client.get("/settings").bodyAsText()
             assertParts(refused, "${FAILED_NOTICE}1 secret was not changed, the keyring refused: no Secret Service.</p>", "Token of the delivery tracker<br><span class=\"qualifier\">not defined - the keyring answered: no Secret Service</span>")
             assertFalse("glpat" in refused)
+        }
+    }
+
+    /** settings R4, R9: a secret stored or cleared serves at once, for as long as the file names the tracker that runs; one typed for another tracker, or with a profile that is refused, waits, until a save that names the one that runs; one that a variable gives stays. */
+    @Test
+    fun usesASecretAtOnce() {
+        val live = mapOf("token" to LiveSecret(), REQUEST_KEY to LiveSecret("key-1"))
+        fun given() = live.values.map { secret -> runCatching { secret.give() }.getOrElse { it.message } }
+        val waiting = "the token is stored, restart HERMES to use it"
+        val address = example.deliveryTracker.apiUrl
+        pages(live = live) { client ->
+            suspend fun press(vararg changes: Pair<String, String?>) = client.form("/settings/profile", edited(stored(), *changes)).status
+            // Both go with the address they were typed for, which the file does not name yet, or which was refused.
+            press("v:deliveryTracker.apiUrl" to "https://other.example.org/api/v4", "v:requestTracker.apiUrl" to "https://other.example.org", "token" to "token-2", "requestKey" to "key-2")
+            assertEquals(listOf<String?>(waiting, "key-1"), given())
+            assertEquals("Settings saved: restart HERMES to apply them. Secrets: 2 stored, 0 cleared.", client.notice())
+            assertEquals(HttpStatusCode.BadRequest, press("v:deliveryTracker.apiUrl" to "other.example.org", "token" to "token-3"))
+            assertEquals(listOf<String?>(waiting, "key-1"), given())
+            // The file names the trackers that run again: what waits is for them, although this form holds no secret.
+            press("v:deliveryTracker.apiUrl" to address, "v:requestTracker.apiUrl" to example.requestTracker!!.apiUrl)
+            assertEquals(listOf<String?>("token-3", "key-2"), given())
+            assertEquals("Settings saved, and in use.", client.notice())
+            // Another key of the profile keeps nothing back.
+            press("v:language" to "fr", "token" to "token-4", "clear:requestKey" to "on")
+            assertEquals(listOf<String?>("token-4", ""), given())
+            assertEquals("Settings saved: restart HERMES to apply them. Secrets: 1 stored, 1 cleared.", client.notice())
+            keyring.failure = "no Secret Service"
+            press("token" to "token-5")
+            assertEquals(listOf<String?>("token-4", ""), given())
+            keyring.failure = null
+        }
+        // The next start would take the one of the variable too.
+        pages(env = mapOf(TOKEN_VARIABLE to "token-4"), live = live) { client ->
+            client.form("/settings/secrets", listOf("token" to "token-6"))
+            client.form("/settings/secrets", listOf("clear:token" to "on"))
+            assertEquals(listOf<String?>("token-4", ""), given())
+        }
+        // Another address, project or provider, in the same save as the token: the tracker that runs never gets it.
+        for (change in listOf("v:deliveryTracker.apiUrl" to "https://other.example.org/api/v4", "v:deliveryTracker.project" to "group/other", "v:deliveryTracker.provider" to "github")) {
+            Files.writeString(file, text)
+            val token = LiveSecret()
+            pages(live = mapOf("token" to token)) { client ->
+                assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", edited(stored(), change, "token" to "token-7")).status, "$change")
+                assertEquals(true to "", token.waits to token.value, "$change")
+            }
         }
     }
 }

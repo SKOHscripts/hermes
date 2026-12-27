@@ -38,7 +38,7 @@ class HomePageTest {
             install(RoleGate) { roles = this@HomePageTest.roles }
             homePage({ installation(noToken = true, neverRead = true) })
         }
-        val said = Regex("<p>The delivery tracker has no token, so HERMES reads nothing\\. .* start HERMES again\\. <a href=\"/settings\">Settings</a></p>")
+        val said = Regex("<p>The delivery tracker has no token, so HERMES reads nothing\\. .* give its token\\. <a href=\"/settings\">Settings</a></p>")
         assertTrue(said.containsMatchIn(client.get("/").bodyAsText()))
         roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password"), "reader" to roles.role(listOf(Permission.LINKS_READ), "reader-password")))
         for ((role, shown) in listOf("Admin" to true, "reader" to false)) {
@@ -172,6 +172,13 @@ class HomePageTest {
 
         assertEquals(listOf("Not in a demo"), demo[0]["Settings"])
         assertEquals(listOf("Not in a demo"), demo[0]["Learning"])
+    }
+
+    /** settings R9: the home page asks no more for a token that waits for a restart, but says that it waits; it says nothing once the token serves. */
+    @Test
+    fun saysThatTheTokenWaits() = testApplication {
+        application { homePage({ installation(noToken = true, neverRead = true, tokenWaits = true) }) }
+        client.get("/").bodyAsText().let { html -> assertTrue("<p>The token of the delivery tracker is stored, and HERMES uses it once it restarts. <a href=\"/settings\">Settings</a></p>" in html && "has no token" !in html, html) }
     }
 
     /** skeleton R11: the home page has one tile per page of the navigation, in its order and under its heading, each with what the page is for and what can be done there, and a link to the documentation; the tile of a page that the role may not read names the right it needs, and a shared view has the tiles of its pages only. */

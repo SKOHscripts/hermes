@@ -12,11 +12,12 @@ import io.ktor.client.HttpClient
 
 /**
  * The connector of the provider that [settings] names (providers § Design), for its project or for another [project] of
- * the same tracker, such as a learning source. A connector that only reads leaves [descriptionWrites] aside.
+ * the same tracker, such as a learning source; it asks for its [token] at each request. A connector that only reads
+ * leaves [descriptionWrites] aside.
  */
 fun deliveryTracker(
     settings: DeliveryTrackerSettings,
-    token: String,
+    token: () -> String,
     client: HttpClient,
     project: String = settings.project,
     descriptionWrites: DescriptionWrites? = null,

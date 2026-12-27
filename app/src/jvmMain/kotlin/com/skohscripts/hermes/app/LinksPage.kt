@@ -119,20 +119,26 @@ internal class SyncEnd(val text: String, val held: Boolean, val failed: Boolean 
 
 /**
  * The sync of the requests of [profile]'s project (links R8 to R14), shared by the pages that start it: it reads the
- * requests from [requests], `null` without the tracker's key (links R7), and plans what they change on their work
+ * requests from [requests], `null` without the tracker's [key] (links R7), and plans what they change on their work
  * items; then it sends it to [tracker], unless [dryRun] holds it back (dry-run R6 to R9).
  */
 internal class LinkSync(
     private val profile: Profile,
     private val store: LocalStore,
     private val dryRun: DryRun,
-    val requests: RequestTracker? = null,
+    private val requestTracker: RequestTracker? = null,
     err: (String) -> Unit = {},
     private val tracker: DeliveryTracker? = null,
     private val journal: Journal? = null,
     /** The time a synchronisation stamps what it writes with: the clock of the machine, unless a test gives another. */
     private val clock: () -> Instant = Instant::now,
+    /** The key of the request tracker, which may come or go while HERMES runs (settings R9); none is asked for without it. */
+    private val key: LiveSecret? = null,
 ) {
+    val requests: RequestTracker? get() = requestTracker.takeIf { key == null || key.value.isNotEmpty() }
+
+    /** Why the requests of a profile that names their tracker are not read (links R7). */
+    val keyless: String get() = message(if (key?.waits == true) "links.keyWaits" else "links.noKey")
     val links = LinkStore(store, profile.deliveryTracker)
     val failed = { message: String -> err("sync: $message") }
 
@@ -230,6 +236,7 @@ internal class LinkSync(
      * notice, and whether a request or a work item failed (application-theme R27).
      */
     suspend fun send(reading: Reading, entries: Journal.Run?): Pair<String, Boolean> {
+        val requests = requests
         val (sentence, refused) = sendItems(reading, entries)
         if (section == null || requests?.writes != true) return sentence to refused
         var failures = 0
@@ -357,7 +364,6 @@ internal fun Application.linksPage(
 ) {
     val delivery = profile.deliveryTracker
     val links = sync.links
-    val requests = sync.requests
     val failed = sync.failed
     val configured = profile.requestTracker != null
     val stakeholders = profile.stakeholders
@@ -365,6 +371,7 @@ internal fun Application.linksPage(
 
     /** Links the leaves of [request] when it is given (links R9); the sentence that goes after the form's notice. */
     suspend fun discovered(request: Long?): String {
+        val requests = sync.requests
         if (requests == null || request == null) return ""
         val all = withContext(Dispatchers.IO) { links.all() }
         val found = discoverSubRequests(all, all.filter { it.request == request }, requests, failed)
@@ -382,6 +389,7 @@ internal fun Application.linksPage(
             // Shown to who gives nothing they do not have (exports-and-sharing R12).
             val shareAddress = call.viewer.let { viewer -> if (viewer == null || (!viewer.shared && viewer.permissions.containsAll(SHARED_RIGHTS))) withContext(Dispatchers.IO) { share?.address(call) } else null }
             val shown = notice.take()
+            val requests = sync.requests
             val query = call.request.queryParameters.linkQuery()
             val closed = cached.values.filter { it.state == WorkItemState.CLOSED }.map { it.number }.toSet()
             val rows = recorded.map { linkRow(it, closed, stakeholders) }
@@ -405,7 +413,7 @@ internal fun Application.linksPage(
                         p { +message("links.noTracker") }
                         return@page
                     }
-                    if (requests == null) p { +message("links.noKey") }
+                    if (requests == null) p { +sync.keyless }
                     // The form of a new link stands above the tables, where the main button of the page is in sight
                     // (links R3, application-theme R28): folded when the page has links to show, open when it has none.
                     fun newLink(open: Boolean) = fold("new-link", message("links.new"), message("links.new.holds"), open) {
@@ -504,12 +512,13 @@ internal fun Application.linksPage(
         }
         post("/links/sync") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            if (requests == null) return@post call.respond(HttpStatusCode.NotFound)
+            val requests = sync.requests ?: return@post call.respond(HttpStatusCode.NotFound)
             call.afterSync(sync.run(requests, confirmed = call.form().confirmed()), notice, "/links")
         }
         post("/links/{request}/sync") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val request = call.parameters["request"]?.toLongOrNull()
+            val requests = sync.requests
             if (requests == null || withContext(Dispatchers.IO) { links.all() }.none { it.request == request }) return@post call.respond(HttpStatusCode.NotFound)
             val form = call.form()
             call.afterSync(sync.run(requests, request, form.confirmed(), form.back()), notice, form.back())

@@ -49,9 +49,13 @@ import kotlin.time.Clock
 /**
  * The GitHub connector (providers R34 to R38): reads the issues of [project], `owner/repository`, at the API address
  * [apiUrl], and writes nothing. Every read is a query of the query endpoint, which leaves the pull requests out and gives
- * the parents and the links with the issues. [client] brings the engine, as for the GitLab connector.
+ * the parents and the links with the issues. [client] brings the engine and [token] is asked for at each request, as for
+ * the GitLab connector.
  */
-class GitHubTracker(apiUrl: String, private val project: String, private val token: String, client: HttpClient, retries: Int = 3) : DeliveryTracker {
+class GitHubTracker(apiUrl: String, private val project: String, private val token: () -> String, client: HttpClient, retries: Int = 3) : DeliveryTracker {
+    /** With a [token] that stays the same. */
+    constructor(apiUrl: String, project: String, token: String, client: HttpClient, retries: Int = 3) : this(apiUrl, project, { token }, client, retries)
+
     private val client = client.forTracker(retries, readsOnly = true)
     private val host = Url(apiUrl).host
 
@@ -205,7 +209,7 @@ class GitHubTracker(apiUrl: String, private val project: String, private val tok
                 after?.let { put("after", it) }
             }
         }
-        if (token.isEmpty()) throw TrackerException(TrackerError.NoToken())
+        val token = token().ifEmpty { throw TrackerException(TrackerError.NoToken()) }
         val response = client.sendOrUnreachable(host, queryUrl) {
             method = HttpMethod.Post
             header(HttpHeaders.Authorization, "Bearer $token")

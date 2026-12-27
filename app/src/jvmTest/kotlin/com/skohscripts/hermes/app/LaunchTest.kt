@@ -1,5 +1,10 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.conformance.FakeGitLab
+import com.skohscripts.hermes.conformance.FakeGitLabServer
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.Encrypting
 import com.skohscripts.hermes.storage.ProtectionFile
@@ -23,7 +28,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 
 class LaunchTest {
     private val out = mutableListOf<String>()
@@ -455,7 +464,7 @@ class LaunchTest {
         }
     }
 
-    /** skeleton R8, R24: a start without anything copies the example profile to the default path and opens the pages, which ask nothing of the tracker and say what to give; the token typed there serves the next start, which leaves the profile as it is. */
+    /** skeleton R8, R24: a start without anything copies the example profile to the default path and opens the pages, which ask nothing of the tracker and say what to give; the token typed there serves at once, and the next start, which leaves the profile as it is. */
     @Test
     fun startsWithoutProfileNorToken() = runTest {
         val path = Path.of(env["XDG_CONFIG_HOME"]!!, "hermes", "profile.json")
@@ -474,6 +483,7 @@ class LaunchTest {
                 for (reading in listOf("/refresh?back=/work-items" to "/work-items", "/refresh/history" to "/milestones")) client.post("$address${reading.first}")
                 assertEquals("refresh: The refresh failed: the tracker has no token, give it on the page \"Settings\". The cache is as it was.", err[1])
                 client.submitForm("$address/settings/secrets", Parameters.build { append("token", TEST_TOKEN) })
+                assertFalse(missing in client.get("$address/").bodyAsText())
             } finally {
                 first.stop()
             }
@@ -489,6 +499,47 @@ class LaunchTest {
             } finally {
                 next.stop()
             }
+        }
+    }
+
+    /** settings R9: with a token typed on the page while HERMES runs, HERMES reads the project by itself, then at each refresh, and with one that is cleared no more; one typed with another address does not reach the tracker that runs. */
+    @Test
+    fun readsWithATokenJustTyped() = runBlocking {
+        val example = File("../profiles/example.json").readText()
+        val project = parseProfile(example).deliveryTracker.project
+        val fake = FakeGitLab(TEST_TOKEN).apply { addProject(project, listOf(WorkItem(12, "Export the report", WorkItemState.OPEN, ""))) }
+        val server = FakeGitLabServer.start(fake)
+        val path = createTempDirectory("live-token").resolve("profile.json")
+        Files.writeString(path, example.replace(Regex("\"apiUrl\": \"[^\"]*/api/v4\""), "\"apiUrl\": \"${server.apiUrl}\""))
+        val running = assertIs<Launch.Running>(launch(listOf("--profile", "$path"), env - TOKEN_VARIABLE, MemoryKeyring(), out::add, err::add) { null }, "$err")
+        try {
+            HttpClient { followRedirects = false }.use { client ->
+                val address = "http://127.0.0.1:${running.port}"
+                suspend fun refreshed(): String {
+                    client.post("$address/refresh?back=/work-items")
+                    return noticeOf(client.get("$address/work-items").bodyAsText())!!
+                }
+                /** Presses the button, then opens the page that a browser goes to. */
+                suspend fun save(vararg fields: Pair<String, String>) {
+                    client.submitForm("$address/settings/secrets", Parameters.build { fields.forEach { (name, value) -> append(name, value) } })
+                    client.get("$address/settings")
+                }
+                assertEquals("failed: The refresh failed: the tracker has no token, give it on the page &quot;Settings&quot;. The cache is as it was.", refreshed())
+                // The file names another address by now, as after a save that nobody restarted for.
+                val text = Files.readString(path)
+                Files.writeString(path, text.replace(server.apiUrl, "https://other.example.org/api/v4"))
+                save("token" to "for-another-address")
+                assertEquals("failed: The refresh failed: the token is stored, restart HERMES to use it. The cache is as it was.", refreshed())
+                Files.writeString(path, text)
+                save("token" to TEST_TOKEN)
+                withTimeout(30.seconds) { while (running.store.refreshedAt(server.apiUrl, project) == null) delay(20) }
+                assertEquals("Refreshed: 1 work items read, 1 open, 0 closed, 0 no longer listed.", refreshed())
+                save("clear:token" to "on")
+                assertEquals("failed: The refresh failed: the tracker has no token, give it on the page &quot;Settings&quot;. The cache is as it was.", refreshed())
+            }
+        } finally {
+            running.stop()
+            server.stop()
         }
     }
 

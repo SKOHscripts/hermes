@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.TrackerError
+import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.product.Product
 
 /** The system keyring, under the service "HERMES" (skeleton R8, R9); in memory in the tests, since CI has none. */
@@ -25,6 +27,41 @@ fun tokenAccount(profileName: String) = "$profileName/delivery-tracker"
 
 /** This text as a secret: without the white space around it, which a copy or a file adds, or `null` when nothing is left (skeleton R8). */
 internal fun String?.asSecret(): String? = this?.trim()?.ifEmpty { null }
+
+/**
+ * A secret that HERMES reads a tracker with, which the connector asks for at each request (settings R9): the [value] that
+ * the start found, empty without one, until the page "Settings" stores another or clears it.
+ */
+internal class LiveSecret(value: String = "") {
+    @Volatile
+    var value: String = value
+        private set
+
+    // What was stored since, and is not in use yet: it may be for a tracker that only the next start knows.
+    @Volatile
+    private var stored: String? = null
+
+    /** Whether a secret was stored that only the next start uses. */
+    val waits: Boolean get() = stored != null
+
+    /** The secret for one request; without any, a refusal that asks for a restart rather than for a secret that was given. */
+    fun give(): String = if (value.isEmpty() && waits) throw TrackerException(TrackerError.TokenWaits()) else value
+
+    fun store(secret: String) {
+        stored = secret
+    }
+
+    /** Uses from now on the secret that waits, if any. */
+    fun use() {
+        stored?.let { value = it }
+        stored = null
+    }
+
+    fun clear() {
+        value = ""
+        stored = null
+    }
+}
 
 /** The token of the delivery tracker [name] of [product]: the environment first, then the keyring, where its own place is (skeleton R8, product R6). */
 internal fun resolveToken(env: Map<String, String>, keyring: Keyring, product: Product, name: String = product.trackers.first().deliveryTracker.name): String {
