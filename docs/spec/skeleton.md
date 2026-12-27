@@ -21,7 +21,7 @@ project, the application lists them on a page, and native WALL-E reads the same 
 Status: implemented on 2026-12-18; acceptance step A5 passed on 2026-12-18, and steps A2 and A4 passed with the owner
 (#28); step A3 withdrawn; step A1 waits for a pipeline that runs WALL-E
 ([decision 0016](../decisions/0016-pipeline-script-may-stay.md)). The words of the example (R25) implemented on
-2026-12-27 (#345). The first profile in French (a part of R24) implemented on 2026-12-27 (#353).
+2026-12-27 (#345). The first profile in French (a part of R24) and `--help` (R26) implemented on 2026-12-27 (#353).
 Tickets: #27, #345, #353.
 
 ## 1. Business need
@@ -150,6 +150,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   R35): the first of the variables `LC_ALL`, `LC_MESSAGES` and `LANG` that is not empty names it. It never replaces a
   file, nor changes the language of one. When the file cannot be written, it stops (exit 2)
   with "profile <path>: cannot be written: <cause>". No other command creates a profile.
+- **R26.** When the command line of `hermes` holds `--help`, whatever else it holds, HERMES prints the usage, the
+  commands of § Interfaces, on the standard output, does nothing else and exits 0.
 
 #### WALL-E
 
@@ -309,6 +311,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   profile in English that stays so (`LaunchTest.kt::writesTheFirstProfileInFrench`);
   nothing created by the other commands nor for a `--profile` that names
   no file, and a folder that cannot be written (`LaunchTest.kt::stopsOnInvalidProfile`).
+- R26: alone, after a command and beside an unknown option (`LaunchTest.kt::printsTheUsage`).
 - R9: `TokenTest.kt::setStoresWithoutEcho`, `TokenTest.kt::emptyLineStoresNothing`,
   `TokenTest.kt::leavesOutTheWhiteSpaceAroundAToken`.
 - R10: `LaunchTest.kt::listensOnLoopbackInPortRange`, `LaunchTest.kt::stopsOnInvalidProfile`,
@@ -449,6 +452,7 @@ None: nothing is stored.
 | `hermes token set [--tracker NAME \| --request-tracker] [--profile PATH]` | Stores the token (R9), or the key of the request tracker (`links.md` R7). |
 | `hermes import FILE [--profile PATH] [--write]` | Imports the export of the reference implementation (`cutover-import.md` R3). |
 | `hermes shadow FILE [--profile PATH]` | Plans the shadow run of the connector's writes, and sends none (`providers.md` R33). |
+| `hermes --help` | The usage (R26). |
 | `hermes --version` | `HERMES <version>` (`build.md` R5). |
 | `wall-e ...` | In `ci-robot.md` § Interfaces. |
 
@@ -478,7 +482,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R6, R7 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProductProfileTest.kt`, `ProfileFilesTest.kt`, `LaunchTest.kt` |
 | R25 | `ExampleWords.kt`, `Profile.kt` (`decodeProfile`), `Main.kt` (`loaded`), `UnknownWords.kt` | `ExampleWordsTest.kt`, `ProfileTest.kt`, `ProfileFilesTest.kt`, `LaunchTest.kt`, `DemoTest.kt`, `WallETest.kt` |
 | R8, R9 | `Token.kt`, `HomePage.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt`, `HomePageTest.kt`, `LaunchTest.kt` |
-| R10, R14, R24 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
+| R10, R14, R24, R26 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
 | R28 | `Theme.kt` (`versionFoot`), `app.css`, `messages.properties`, `messages_fr.properties` | `HomePageTest.kt` |
 | R11 | `HomePage.kt`, `ToDoView.kt`, `Features.kt` | `HomePageTest.kt`, `BacklogPageTest.kt` |
 | R21, R23 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`KnownHosts`) | `LaunchTest.kt` |
@@ -605,7 +609,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **The writable-repository list of decision 0010 is not a key yet**: the skeleton writes nothing; the key arrives
   in Phase 7 (`providers.md` § Out of scope), with its guard in the connector's request layer.
 - **Texts the spec left open** (2026-12-18, at implementation), all on the standard error with exit 2 unless said:
-  `hermes` prints "unknown option <option>" or "option <option> needs a value" followed by its usage (the six lines
+  `hermes` prints "unknown option <option>" or "option <option> needs a value" followed by its usage (the lines
   of § Interfaces, after "usage: "), "--port must be a number from 1 to 65535", "--demo reads the example profile:
   leave out --profile", "profile <path>: cannot be read: <cause>", and "cannot store the token in the keyring:
   <cause>"; `hermes token set` prompts "Token: " on a terminal. The table's caption is "Work items of <project>". The

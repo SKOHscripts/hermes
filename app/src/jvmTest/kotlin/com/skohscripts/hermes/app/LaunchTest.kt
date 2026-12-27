@@ -51,6 +51,15 @@ class LaunchTest {
     private suspend fun run(vararg args: String, env: Map<String, String> = this.env) =
         launch(args.toList(), env, MemoryKeyring(), out::add, err::add) { null }
 
+    /** skeleton R26: `hermes --help`, alone or beside anything else, prints the usage and exits 0. */
+    @Test
+    fun printsTheUsage() = runTest {
+        val lines = listOf(listOf("--help"), listOf("token", "set", "--help"), listOf("import", "--help"), listOf("shadow", "--help"), listOf("--unknown", "--help"))
+        for (args in lines) assertEquals(Launch.Exit(0), run(*args.toTypedArray()), "$args")
+        assertEquals(List(lines.size) { USAGE } to emptyList<String>(), out to err)
+        assertTrue(USAGE.endsWith("\n       hermes --help | --version"), USAGE)
+    }
+
     /** build R5: `hermes --version` prints "HERMES <hermes.version of gradle.properties>" and exits 0. */
     @Test
     fun versionPrintsHermesVersion() = runTest {

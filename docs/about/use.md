@@ -122,6 +122,7 @@ with a link to it.
 
 `hermes token set` asks for the token and stores it in the keyring. On a machine without keyring, set the variable
 `HERMES_DELIVERY_TRACKER_TOKEN` instead. The page "Settings" names it too when the keyring refuses a token.
+`hermes --help` lists the commands.
 
 ## Write to GitHub
 

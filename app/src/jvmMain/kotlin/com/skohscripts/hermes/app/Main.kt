@@ -64,7 +64,7 @@ const val USAGE = """usage: hermes [--profile PATH] [--port N] [--network] [--no
        hermes token set [--tracker NAME | --request-tracker] [--profile PATH]
        hermes import FILE [--profile PATH] [--write]
        hermes shadow FILE [--profile PATH]
-       hermes --version"""
+       hermes --help | --version"""
 
 private const val HOST = "127.0.0.1"
 private val DEFAULT_PORTS = 8000..8019
@@ -201,7 +201,7 @@ internal suspend fun hermes(
 }
 
 /**
- * The command line of `hermes` (skeleton R9, R10, R14; build R5); [readToken] reads the line of `hermes token set`. A restart
+ * The command line of `hermes` (skeleton R9, R10, R14, R26; build R5); [readToken] reads the line of `hermes token set`. A restart
  * gives the [former] port, whose pages are open (desktop R13).
  */
 suspend fun launch(
@@ -214,6 +214,8 @@ suspend fun launch(
     former: Int? = null,
     readToken: () -> String?,
 ): Launch {
+    // Asked anywhere on the line, as whoever hesitates over a command adds it at the end (skeleton R26).
+    if ("--help" in args) return Launch.Exit(0).also { out(USAGE) }
     if (args.firstOrNull() == "import") return Launch.Exit(withContext(Dispatchers.IO) { importCommand(args.drop(1), env, out, err, readPassphrase = machine.readPassphrase) })
     if (args.firstOrNull() == "shadow") return Launch.Exit(shadowCommand(args.drop(1), env, keyring, out, err))
     val tokenSet = args.take(2) == listOf("token", "set")

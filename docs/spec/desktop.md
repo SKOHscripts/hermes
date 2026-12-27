@@ -34,10 +34,10 @@ once, and stops from its window.
 - **R1.** `hermes` starts (`skeleton.md` R10), then opens the home page in a window of its own, which needs no browser
   (DSK-03, DSK-08). `--no-window` serves the pages and opens nothing, as a service asks (DSK-16); so does a start on
   Linux without a display, where `DISPLAY` and `WAYLAND_DISPLAY` are both empty. The other commands (`token`, `import`,
-  `shadow`, `--version`, `--check-keyring`) open none. `--window`, the option of 0.7.0, asks for what is the default. The
-  window has the title of its page, the icon of HERMES and the window class `HERMES`. On an encrypted installation it
-  opens on the unlock page, which leads to the home page (`encryption.md` R2, R3). Its first page shown, HERMES prints
-  "The window is open.".
+  `shadow`, `--help`, `--version`, `--check-keyring`) open none. `--window`, the option of 0.7.0, asks for what is the
+  default. The window has the title of its page, the icon of HERMES and the window class `HERMES`. On an encrypted
+  installation it opens on the unlock page, which leads to the home page (`encryption.md` R2, R3). Its first page
+  shown, HERMES prints "The window is open.".
 - **R2.** When the window of R1 cannot open, a browser does: the first installed among `google-chrome-stable`,
   `google-chrome`, `chromium-browser`, `chromium`, `brave-browser`, `microsoft-edge`, `microsoft-edge-stable`,
   `vivaldi-stable` and `vivaldi` (DSK-13), started with the address as its application, a profile of its own in the data
