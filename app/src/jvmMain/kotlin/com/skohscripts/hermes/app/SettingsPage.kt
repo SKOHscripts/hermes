@@ -75,6 +75,9 @@ internal fun fieldValue(json: JsonObject, rule: ProfileRule): String = when (val
     else -> ""
 }
 
+/** Whether [this] rule is a list that a profile must hold and that may be empty: a blank field writes it empty (settings R2). */
+private val ProfileRule.mayBeEmpty get() = type == ValueType.STRINGS && required && minItems == 0
+
 /**
  * The profile that the form [fields] describes (settings R2): `v:<key>` is the value of a key and `has:<key>` the
  * box of an object that a profile may leave out, whose keys count only when it is ticked.
@@ -89,7 +92,7 @@ internal fun profileOf(fields: Parameters): JsonObject {
         val value: Any = when (rule.type) {
             ValueType.OBJECT -> if (kept(rule)) LinkedHashMap<String, Any>() else null
             ValueType.STRING -> text.takeIf(String::isNotBlank)?.let(::JsonPrimitive)
-            ValueType.STRINGS -> text.lines().map(String::trim).filter(String::isNotEmpty).takeIf { it.isNotEmpty() }?.let { JsonArray(it.map(::JsonPrimitive)) }
+            ValueType.STRINGS -> text.lines().map(String::trim).filter(String::isNotEmpty).takeIf { it.isNotEmpty() || rule.mayBeEmpty }?.let { JsonArray(it.map(::JsonPrimitive)) }
             // A number typed wrong goes to the check as it is, which says so with the words of any problem.
             ValueType.INTEGER -> text.trim().takeIf(String::isNotEmpty)?.let { it.toIntOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(it) }
             ValueType.BOOLEAN -> text.toBooleanStrictOrNull()?.let(::JsonPrimitive)
@@ -226,7 +229,7 @@ private fun FlowContent.field(rule: ProfileRule, value: String, problems: List<S
         label {
             htmlFor = name
             code { +rule.key }
-            if (rule.required) {
+            if (rule.required && !rule.mayBeEmpty) {
                 +" "
                 span(QUALIFIER) { +message("settings.required") }
             }

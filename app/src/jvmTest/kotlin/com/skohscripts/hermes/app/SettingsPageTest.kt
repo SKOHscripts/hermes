@@ -224,6 +224,20 @@ class SettingsPageTest {
         assertEquals(kept, Files.readString(file))
     }
 
+    /** settings R2: a list that the profile must hold and that may be empty is saved empty when its field is blank, and no "(required)" stands beside it; a list that needs an item keeps both. */
+    @Test
+    fun savesAnEmptyList() = pages { client ->
+        val lists = listOf("dependencies.nearFinalStates", "dependencies.workflowStates", "categorisation.criteria")
+        assertEquals(lists, PROFILE_RULES.filter { it.type == ValueType.STRINGS && it.required && it.minItems == 0 }.map { it.key })
+        val html = client.get("/settings").bodyAsText()
+        for (key in lists) assertParts(html, "<label for=\"v:$key\"><code>$key</code></label>")
+        assertParts(html, "<code>dependencies.headings</code> <span class=\"qualifier\">(required)</span>")
+        assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", edited(stored(), *lists.map { "v:$it" to " \n" }.toTypedArray())).status)
+        val saved = parseProfile(Files.readString(file))
+        assertEquals(List(3) { emptyList<String>() }, listOf(saved.dependencies!!.nearFinalStates, saved.dependencies!!.workflowStates, saved.categorisation!!.criteria))
+        assertParts(client.form("/settings/profile", edited(stored(), "v:dependencies.headings" to "")).bodyAsText(), "<p role=\"alert\">dependencies.headings: required key missing</p>")
+    }
+
     /** settings R3, R5: a profile saved under another name takes its secrets with it, and a secret typed afterwards is filed under that name; an account that holds a secret keeps it. */
     @Test
     fun keepsTheSecretsOfARenamedProfile() {

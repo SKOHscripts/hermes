@@ -9,7 +9,7 @@ Status: the settings page, the secrets and the diagnostic implemented on 2026-12
 setting on 2026-12-22 (#203), the key no longer used on 2026-12-27 (#288). The home page is `skeleton.md` R11. The
 profile, its keys and its checks are in `skeleton.md` and in the domain specs it names; the roles are in
 `roles-permissions.md`.
-Tickets: #23, #155, #203, #288.
+Tickets: #23, #155, #203, #288, #347.
 
 ## 1. Business need
 
@@ -43,7 +43,9 @@ changes without opening a specification.
   whole number; a choice among "default", "yes" and "no" for a key that is true or false; a choice among its
   values for a key that allows only some. An object that the profile may leave out has a box "Present": its
   keys are written only when the box is ticked, and an object with the box ticked and no key filled is written
-  empty. A field left blank, or on "default", writes no key (CFG-01). A profile that lists its trackers in `product`
+  empty. A field left blank, or on "default", writes no key (CFG-01), but for a list that the profile must hold and
+  that may be empty, `dependencies.nearFinalStates` for example: it is written empty, and its field is not marked
+  "(required)" as those of the other keys that the profile must hold. A profile that lists its trackers in `product`
   (`product.md` R1) has no form: the page says "This profile lists its trackers in its product key: change it in the
   file.", and `POST /settings/profile` answers 409 and leaves the file as it is. When the file, of either form, holds a
   key that HERMES no longer uses (`skeleton.md` R6), a text under "Profile" says so: what replaces the key, that a
@@ -132,7 +134,8 @@ changes without opening a specification.
 - R2: the fields of each kind with the values of the example profile, the sections and the boxes; the example
   profile sent back as the form shows it gives the same profile
   (`SettingsPageTest.kt::showsTheSettings`, `SettingsPageTest.kt::savesTheProfile`); for a product, no form, and a form
-  sent all the same refused, the file untouched (`SettingsPageTest.kt::leavesAProductToItsFile`).
+  sent all the same refused, the file untouched (`SettingsPageTest.kt::leavesAProductToItsFile`); the lists that may be
+  empty, saved so from a blank field (`SettingsPageTest.kt::savesAnEmptyList`).
 - R2, R3: a key no longer used, named with what replaces it for both forms of the profile, left out by a save and
   kept in the copy (`SettingsPageTest.kt::leavesOutAKeyNoLongerUsed`).
 - R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals with their fields,
@@ -205,6 +208,9 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 
 - **A form drawn from the rule table**, not a page written key by key: the profile has some ninety keys, and
   each domain adds its own. A key added comes with its field, and a test fails until it has its sentence (R7).
+- **A blank list is written `[]` when the profile must hold it and may hold it empty** (2026-12-27, #347): it wrote no
+  key, and the check refused a profile that the page had no way to correct. Rejected: making these keys optional,
+  which changes the format of the file for a matter of form.
 - **The windows are keys of the profile, each in the object of what it changes** (2026-12-26, #276), as the reference
   had them as settings. The weeks and the days start at 2: a window of one week measures the week, not the pace of the
   team.
