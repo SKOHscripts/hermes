@@ -17,12 +17,12 @@ connectors and the records that the start gives each tracker (R6, R8), the edits
 `parts` with its defaults and its refusals (R48), and the page of the work items (R2, R43, R48); on 2026-12-27, the
 pages "Categorise", "Milestones" and "Themes" with their writes, and the report of a theme (R2, R4, R43, R48), the
 reading of the history of every tracker (R8), "Synchronise everything" with its preview, the dry run of each tracker
-and the page "History" (R4, R7, R8, R43), the links of the work items with those of other projects (R18 to R20), and
-"To do" with its settings (R2, R4, R43, R48). Until every page reads several trackers (R43), a product of more than one
-delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads one delivery
-tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until every page
-reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets: #255,
-#257, #284, #345.
+and the page "History" (R4, R7, R8, R43), the links of the work items with those of other projects (R18 to R20), "To
+do" with its settings (R2, R4, R43, R48), and "Release notes" (R62, R63). Until every page reads several trackers
+(R43), a product of more than one delivery tracker, or of more than one request tracker, is refused at start: "product:
+this version reads one delivery tracker and at most one request tracker". So is a tracker whose `parts` are not those
+of its role, until every page reads them: "product: this version gives a tracker the parts of its role: take parts out
+of <name>". Tickets: #255, #257, #284, #345.
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -494,6 +494,24 @@ taken alone.
   of each tracker, and it has the list of R26.
 - **R47.** (lot 1) When a provider lacks what a column, an action or a page needs, this is hidden for its items only,
   and the page "Product" says what is absent and why (0005).
+- **R62.** (lot 1) When the product has several trackers, "Release notes" (`release-notes.md` R5) covers those whose
+  parts hold `releases` (R48). Under its heading, each tracker shown has a line: its name and its project line. The
+  filter "Tracker" (R43) is a form above the list. The drafts are one list over the trackers shown, the last saved
+  first, with the column "Tracker" after the title, and their parents written as in R3. "New release note" is a folded
+  panel for each of these trackers, those that HERMES only reads included, as a draft writes nothing to a tracker; its
+  title ends with " · <name>", and its button is not a main one (`application-theme.md` R9).
+  - The page of a draft has the name and the project line of its tracker alone. It writes the parents and the number of
+    each section as in R3.
+  - What the draft holds keeps the numbers of its tracker without its name: the title and the headings that HERMES gives
+    it (`release-notes.md` R3, R4), its texts and its PDF, which is the same whatever other trackers the product has.
+- **R63.** (lot 1) When the product has several trackers, the address of a draft names its tracker,
+  `/release-notes/<name>/<id>`, with its forms and its PDF under it, and the form of a new one is sent to
+  `/release-notes/<name>/new`. Each form asks that tracker only (`release-notes.md` R20) and returns to the trackers
+  that the page showed. Its notice starts with "<name>: ", and so does, after "release
+  notes: ", the line on the standard error of a read of the work items that failed; that of an image gives its whole
+  address. The number of a draft is its own over all the trackers (`storage.md` R21), and leads to it without a name
+  too, or after another one (`release-notes.md` R18). A number that no draft has, a draft of a tracker that the page
+  does not cover, and a creation without a name or for such a tracker answer 404.
 
 ### Business rules and data
 
@@ -583,7 +601,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - **Privacy**: no e-mail address; the accounts joined (R32) stay in the local database, in no export and in no file of
   the learning base saved on request.
 - **Security**: a token goes only to the address of its tracker; an address found in a text is never requested unless
-  it is that of a tracker of the product.
+  it is that of a tracker of the product, or of an image of a release note, asked for without a token
+  (`release-notes.md` R14, R20).
 - **Compatibility**: a profile of today opens with no change, and its database is migrated without losing a row.
 
 ### Success criteria
@@ -690,6 +709,12 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   its copies take (`ProductPagesTest.kt::copiesThePlansShown`); the preview of a synchronisation
   (`ProductPagesTest.kt::previewsEveryTracker`); the runs of the history, the filter, and the limit over the trackers
   shown (`ProductPagesTest.kt::showsTheHistoryOfEveryTracker`).
+- R62: the drafts of three trackers with the same numbers, their order, the filter, the panels, and the page of a draft
+  whose text names no tracker (`ProductPagesTest.kt::listsTheDraftsOfEveryTracker`).
+- R63: a draft created, saved, resynced, exported and deleted at the address of its tracker, the notices, the failed
+  reads, the trackers shown, and the addresses that lead nowhere
+  (`ProductPagesTest.kt::keepsTheDraftsOfItsTracker`); the right of each address
+  (`ProductPagesTest.kt::refusesWhatTheRoleMayNotWrite`).
 - R44 to R47: `ProductPagesTest.kt::showsTheProduct`, `::ordersTheQueuesOverTheTrackers`,
   `::reportsTheProduct`, `::saysWhatAProviderLacks`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
@@ -748,7 +773,8 @@ Acceptance, by the owner:
 - `BacklogPage.kt` in `app` has a `BacklogModel` for each tracker shown, `CategorisationPage.kt` a `Triage`,
   `MilestonesPage.kt` a `TrackerReleases`, `ThemesPage.kt` a `Themes` and `ToDoPage.kt` a `ToDoModel`; a row of a list
   holds that of its tracker. `Product.without(part)` names what a page leaves out. `Theme.kt` holds what these pages
-  share: the lines under the title, what is left out, and the filter "Tracker".
+  share: the lines under the title, what is left out, and the filter "Tracker". `ReleaseNotesPage.kt` serves a draft
+  once for all the trackers, whose `Reached` it finds by the number of the draft (R63).
 - `BacklogEdit.kt`, `CategorisationPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt` and `ToDoPage.kt` in `app` serve their
   forms once for each `Reached`, which gives them all that a tracker decides, its address among them (`Reached.at`);
   `bulkEdit` makes one plan by tracker. `dryRunPages` finds the trackers that held the last operation by the `Operation`
@@ -855,8 +881,9 @@ Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, 
 `/work-items/<name>/<number>/edit` and `/categorisation/<name>/<number>`, and that of a milestone too,
 `/milestones/<name>/<id>`, as does the address of a creation, `/milestones/<name>`, and those of a theme,
 `/themes/<name>/<theme>`, `/themes/<name>`, `/themes/<name>/rename` and `/themes/<name>/delete`, that of the switch
-of the dry run, `/sync/dry-run/<name>`, and those of the settings of "To do", `/to-do/limit/<name>` and
-`/to-do/initiatives/<name>`; the current ones stay for a product of one tracker. Every page takes `tracker=<name>`,
+of the dry run, `/sync/dry-run/<name>`, those of the settings of "To do", `/to-do/limit/<name>` and
+`/to-do/initiatives/<name>`, and those of a draft, `/release-notes/<name>/<id>` and under, and of its creation,
+`/release-notes/<name>/new`; the current ones stay for a product of one tracker. Every page takes `tracker=<name>`,
 repeated for several.
 
 ### Traceability
@@ -875,6 +902,7 @@ repeated for several.
 | R37 to R42 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt`, `OriginTest.kt` |
 | R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ToDoPage.kt`, `app/ToDoView.kt`, `app/ReportPage.kt`, `app/SyncPage.kt`, `app/HistoryPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `app/Insights.kt`, `app/InsightsPage.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt`, `InsightsPageTest.kt` |
 | R25, R26, R44 to R47 | `app/ProductPage.kt` and the current pages | `ProductPagesTest.kt` |
+| R62, R63 | `app/ReleaseNotesPage.kt` | `ProductPagesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
 
 ### Decisions and pitfalls
@@ -953,6 +981,11 @@ repeated for several.
   folded: their names lead to the queues, and the list of the second tracker starts several screens down.
 - **"Refresh" returns to the trackers shown by their names** (2026-12-27, #257, R43), read as those of any address are.
   Rejected: the whole address of the page in `back`, which a form could then send anywhere (`work-queues.md` R25).
+- **The drafts of the release notes are one list over the trackers** (2026-12-27, #257, R62): a person looks for the
+  one saved last, whatever its tracker. Rejected: a list for each tracker.
+- **A new draft has an address of its own, `/release-notes/<name>/new`** (2026-12-27, #257, R63), where the other pages
+  create at `/<page>/<name>`: a name may be "7", and `/release-notes/7` is where a page opened with one tracker saves
+  the draft 7 (`release-notes.md` R19). What was typed there would be read as a new draft, and lost.
 - **The histories are read side by side, except at one address** (2026-12-27, #257, R8; reopened twice the same day,
   #238). One tracker after the other suited a page that waited for them all; in the background, one whose limit is
   reached would hold the others for up to an hour. The trackers at one address share that limit: they take turns again,
@@ -1083,8 +1116,8 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
 - [`forecast.md`](forecast.md): R1 to R3 (closed without being done), R10 to R13, R16, R25 to R28 (product releases).
 - [`machine-learning.md`](machine-learning.md): R7 (a source on another tracker of the product), R10 (replaced by R37),
   R21, R35, R61, R64, R67 (the reach "product") and the keys `minimumExamples`, `minimumReleases`, `textsReach`, R33.
-- [`weekly-report.md`](weekly-report.md), [`release-notes.md`](release-notes.md),
-  [`exports-and-sharing.md`](exports-and-sharing.md): the product, with the part of each tracker.
+- [`weekly-report.md`](weekly-report.md), [`exports-and-sharing.md`](exports-and-sharing.md): the product, with the
+  part of each tracker.
 - [`settings.md`](settings.md): one secret by tracker, the list of trackers in the form.
 - [`guards.md`](guards.md), [`dry-run.md`](dry-run.md): the access of the tracker before the other locks; the dry run by
   tracker.
