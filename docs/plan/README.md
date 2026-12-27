@@ -68,7 +68,7 @@ reason in the issue (owner, 2026-12-22). The release 1.0.0 ends Phase 6.
 | 3. Specifications | `docs/spec/<domain>.md`, requirement IDs | Inventory ↔ spec ↔ test bijection enforced in CI | done |
 | 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | done; the checks on the owner's machine are in #28 |
 | 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | done; the owner accepted the differences left (#28) |
-| 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | done: the Python version was retired and version 1.0.0 released on 2026-12-27; two checks are left to the owner (#28, #172) |
+| 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | done: the Python version was retired and version 1.0.0 released on 2026-12-27; one check is left to the owner, the import of their data (#28) |
 | 7. Second provider | GitHub Issues connector and the profile of the [wip] suite | wip, HERMES and Kairos steered from HERMES without changing the core | in progress: the connector is there |
 | 8. Kairos integration and ML forecasting | Optional connector on both sides, versioned contract; ML forecasts on top of the baseline | Both tools work together and each still works alone; ML used only where it beats the baseline | not started |
 
@@ -196,9 +196,8 @@ then shadow run with zero difference, then done.
 - The dry run of the application, for the weeks when both versions ran side by side and only one of them wrote, is
   specified in [`dry-run.md`](../spec/dry-run.md) (#201).
 - What the daily use of the new application asked for: a softer look, on the screen approved for the suite (#204), the
-  exported documents and the copied lists in the same colours (#172, whose look in a real mail client is left to check),
-  the message that the packaged application printed when it started or was stopped (#166), and the progress page of
-  "Synchronise everything" (#113).
+  exported documents and the copied lists in the same colours (#172), the message that the packaged application printed
+  when it started or was stopped (#166), and the progress page of "Synchronise everything" (#113).
 - The CI job that sometimes fails to resolve the Kotlin plugin (#64).
 - The record of the history of the work items for learning, and its backups (#218): the owner asked on 2026-12-24
   that nothing be lost from now on ([decision 0013](../decisions/0013-learning-record-and-proposals.md)), so the
