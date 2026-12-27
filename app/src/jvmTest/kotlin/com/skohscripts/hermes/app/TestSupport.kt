@@ -152,6 +152,10 @@ internal fun Application.syncPage(
     patience: Duration = 1.seconds, ticks: TimeSource = TimeSource.Monotonic, now: () -> Instant = Instant::now,
 ) = syncPage(listOf(Reached(profile, tracker, dryRun)), store, notice, sync, err, patience, ticks, now)
 
+/** The history of the project of a [profile] alone. */
+internal fun Application.historyPage(profile: Profile, store: LocalStore) =
+    historyPage(listOf(Reached(profile, InMemoryTracker(emptyList()), writing(profile, store))), store)
+
 /** The refresh of a [profile] alone, read from [tracker]. */
 internal fun Application.refreshRoute(profile: Profile, tracker: DeliveryTracker, store: LocalStore, notice: Notice, err: (String) -> Unit) =
     refreshRoute(listOf(Reached(profile, tracker, DryRun(store, profile.deliveryTracker))), store, notice, err)

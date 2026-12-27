@@ -14,8 +14,8 @@ several trackers by a refresh (R8, R9), which skips one without its secret, the 
 connectors and the records that the start gives each tracker (R6, R8), the edits of the work items (R4), the key
 `parts` with its defaults and its refusals (R48), and the page of the work items (R2, R43, R48); on 2026-12-27, the
 pages "Categorise", "Milestones" and "Themes" with their writes, and the report of a theme (R2, R4, R43, R48), the
-reading of the history of every tracker (R8), and "Synchronise everything" with its preview and the dry run of each
-tracker (R4, R7, R8, R43). Until every page reads several trackers (R43), a product of more than one
+reading of the history of every tracker (R8), and "Synchronise everything" with its preview, the dry run of each tracker
+and the page "History" (R4, R7, R8, R43). Until every page reads several trackers (R43), a product of more than one
 delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads one delivery
 tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until every page
 reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets: #255,
@@ -405,8 +405,11 @@ taken alone.
     there.
   - The preview of a synchronisation (`dependencies.md` R31) has a block for each tracker, as the page of what was held
     back (R4).
-  - One synchronisation is a run of the history (`history.md` R1) for each tracker, in the order of the profile, with
-    what was read of it and written to it.
+  - "History" (`history.md` R5) has the runs of every tracker in one list, the last first, and the filter "Tracker" as a
+    form above them. One synchronisation is a run for each tracker, in the order of the profile, with what was read of
+    it and written to it, and so is a refresh that HERMES made by itself (`storage.md` R28), for each tracker it read.
+    The line of a run ends its source with " · <name>", and its work items are written as in R3. The 2,000 newest
+    entries are those of the trackers shown, taken together.
 - **R44.** (lot 1, then 2) When `GET /product` is requested, HERMES answers the page "Product · HERMES", in this order:
   the trackers (name, provider, access, last reading, open items, closed in the last 4 weeks, next release); "Waiting
   for another tracker" (R26); the product releases with their dates (R29, R33); "To confirm" (R21, R27, R29 and, for
@@ -594,7 +597,8 @@ Its product releases are the steps of the suite: each is an epic of wip with its
   of a theme that two trackers have, and of one that the other has
   (`ProductPagesTest.kt::reportsTheThemeOfItsTracker`); the releases of the weekly report
   (`ProductPagesTest.kt::leadsFromTheReportToItsTracker`); the preview of a synchronisation
-  (`ProductPagesTest.kt::previewsEveryTracker`).
+  (`ProductPagesTest.kt::previewsEveryTracker`); the runs of the history, the filter, and the limit over the trackers
+  shown (`ProductPagesTest.kt::showsTheHistoryOfEveryTracker`).
 - R44 to R47: `ProductPagesTest.kt::showsTheProduct`, `::ordersTheQueuesOverTheTrackers`,
   `::reportsTheProduct`, `::saysWhatAProviderLacks`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
@@ -769,7 +773,7 @@ of the dry run, `/sync/dry-run/<name>`; the current ones stay for a product of o
 | R27 to R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
 | R33 to R36 | `core/product/ProductForecast.kt` | `ProductForecastTest.kt` |
 | R37 to R42 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt`, `OriginTest.kt` |
-| R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ReportPage.kt`, `app/SyncPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt` |
+| R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ReportPage.kt`, `app/SyncPage.kt`, `app/HistoryPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt` |
 | R25, R26, R44 to R47 | `app/ProductPage.kt` and the current pages | `ProductPagesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
 
@@ -850,6 +854,10 @@ of the dry run, `/sync/dry-run/<name>`; the current ones stay for a product of o
 - **The 50 writes are counted over the trackers written to together** (2026-12-27, #257, R4): one button sends them, and
   a person must know what it sends. Rejected: 50 for each tracker, which lets four trackers receive 200 writes without
   a word; and counting those of a tracker in dry run, which are not sent.
+- **One synchronisation is one run of the history for each tracker** (2026-12-27, #257, R43): the entries stay under
+  their tracker, as `storage.md` keeps them, and the filter "Tracker" shows whole runs. A refresh that HERMES made by
+  itself follows: it was one run of the first tracker, whose name it would have borne. Rejected: one run with the
+  tracker as a column, which the filter would cut into pieces.
 - **The text of a write keeps the numbers of its tracker** (2026-12-27, #257, R3): it says what is written there, where
   "#12" is that of the tracker. Rejected: the name before each number, which the engines that work inside one tracker
   do not know.

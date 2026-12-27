@@ -491,7 +491,7 @@ private suspend fun serve(
         val journal = Journal(store, profile)
         val linkSync = LinkSync(profile, store, dryRun, requests, err, tracker, journal)
         // The project of a demo is read once, before it listens (storage R15); a tracker without token is not asked (skeleton R8).
-        val auto = if (demo != null) null else AutoRefresh(ready.trackers.filterIndexed { index, _ -> tokens[index].isNotEmpty() }, store, journal, err, listOf(refreshing, linkSync.syncing))
+        val auto = if (demo != null) null else AutoRefresh(ready.trackers.filterIndexed { index, _ -> tokens[index].isNotEmpty() }, store, err, listOf(refreshing, linkSync.syncing))
         install(RoleGate) {
             this.roles = roles
             this.share = link
@@ -524,7 +524,7 @@ private suspend fun serve(
         linkExports(profile, store, linkSync.links)
         syncPage(ready.trackers, store, notice, linkSync, err)
         dryRunPages(ready.trackers, store, notice)
-        historyPage(profile, store)
+        historyPage(ready.trackers, store)
         learningPage(profile, record, dataFolder, saidOfTheBase, notice, door?.elsewhere ?: { false })
         toDoPage(profile, store, notice)
         reportPage(ready.trackers.first(), store)

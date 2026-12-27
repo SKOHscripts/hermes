@@ -43,7 +43,6 @@ private const val SOURCE = "refresh"
 internal class AutoRefresh(
     private val trackers: List<Reached>,
     private val store: LocalStore,
-    private val journal: Journal,
     private val err: (String) -> Unit,
     private val locks: List<Mutex>,
     private val now: () -> Instant = Instant::now,
@@ -101,6 +100,8 @@ internal class AutoRefresh(
     /** Ends the reading, before the stores close: what it had not kept yet is not kept (storage R28). */
     override fun close() = runBlocking { background.coroutineContext.job.cancelAndJoin() }
 
+    private fun journal(of: Reached) = Journal(store, of.profile, now)
+
     private fun dataOf(one: Reached): Instant? = one.profile.deliveryTracker.let { store.refreshedAt(it.apiUrl, it.project) }
 
     private fun dayOf(instant: Instant) = instant.atZone(ZoneId.systemDefault()).toLocalDate()
@@ -123,7 +124,9 @@ internal class AutoRefresh(
             last = read
             // A failure that was said already is no news.
             val news = read.map { it to listOf(it).said(store) {} }.filter { (one, said) -> one.error == null || rests(one.of, one.error, said.text) }
-            journal.record(SOURCE) { run -> for ((one, said) in news) if (said.failed) run.error(said.text) else run.ok(one.of.said(said.text)) }
+            if (news.isEmpty()) return
+            // A run for each tracker, as a synchronisation has (product R43).
+            news.map { (one) -> journal(one.of) }.record(SOURCE) { runs -> for ((said, run) in news.map { it.second }.zip(runs)) if (said.failed) run.error(said.text) else run.ok(said.text) }
             for ((_, said) in news) if (said.failed) err("refresh: ${said.text}")
         } catch (e: CancellationException) {
             throw e
@@ -132,7 +135,7 @@ internal class AutoRefresh(
             val said = message("refresh.failed", e.message ?: "$e")
             if (due.count { rests(it, e, said) } == 0) return
             err("refresh: $said")
-            journal.record(SOURCE) { it.error(said) }
+            due.map(::journal).record(SOURCE) { runs -> runs.forEach { it.error(said) } }
         }
     }
 

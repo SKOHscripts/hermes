@@ -17,6 +17,8 @@ import com.skohscripts.hermes.core.dependencies.RunDuration
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.dependencies.withBlockedBySection
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.history.HistoryEntry
+import com.skohscripts.hermes.core.history.Outcome
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.Part
@@ -121,6 +123,7 @@ class ProductPagesTest {
             val first = trackers.first()
             val links = LinkSync(first.profile, store, first.dryRun, requests.takeIf { first.profile.requestTracker != null }, err::add, first.tracker, Journal(store, first.profile))
             syncPage(trackers, store, notice, links, err::add, patience = Duration.INFINITE, ticks = ticks, now = { clock.also { clock = it.plusSeconds(60) } })
+            historyPage(trackers, store)
         }
         check(createClient { followRedirects = false })
     }
@@ -590,7 +593,7 @@ class ProductPagesTest {
         val addresses = listOf(
             "/work-items", "/work-items?state=all&milestone=0.1", "/work-items?tracker=app&search=12", "/work-items.csv", "/work-items.csv?search=12",
             "/categorisation", "/categorisation?days=14&missing=1&complete=1&sort=least&tracker=app", "/milestones", "/milestones?tracker=app",
-            "/sync", "/sync/preview", HELD_PAGE,
+            "/sync", "/sync/preview", "/history", "/history?tracker=app", HELD_PAGE,
         )
         val answers = listOf(listed, named).map { product ->
             val answers = mutableListOf<String>()
@@ -1098,6 +1101,40 @@ class ProductPagesTest {
             assertTrue(leads())
             dryRuns[1].turn(true)
             assertFalse(leads())
+        }
+    }
+
+    /** product R43: the history has the runs of every tracker in one list, the last first, one synchronisation being a run for each; the filter "Tracker" keeps those of the address, and the limit is that of the trackers shown, taken together. */
+    @Test
+    fun showsTheHistoryOfEveryTracker() {
+        holdTheSameBlockers()
+        val product = steered()
+        fun runs(html: String) = Regex("<summary>(<span class=\"mono\">.*?)</summary>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { visible(it.groupValues[1]).drop("2026-03-18 10:00 ".length) }.toList()
+        fun entries(name: String, count: Int, day: Int) = store.addHistory("https://$name.example.org/api/v4", "group/$name", List(count) {
+            Instant.parse("2025-03-${day}T09:00:00Z").toString().let { start -> HistoryEntry(start, Instant.parse(start).plusSeconds(it.toLong()).toString(), "links", Outcome.OK, "Entry $it of $name", item = 12) }
+        })
+        pages(product, reached(product)) { client ->
+            client.synchronise()
+            val html = client.get("/history").bodyAsText()
+            val synchronised = listOf("app · 14 entries: 11 done 3 notes", "lib · 10 entries: 8 done 2 notes", "site · 1 entry: 1 done").map { "whole synchronisation · " + it.replace(" · ", " ") }
+            assertEquals(synchronised, runs(html))
+            val tables = html.split("<table>").drop(1).map(::visible)
+            assertTrue("app#13 done propagation: " in tables[0] && "lib#13 done propagation: " in tables[1] && "app#" !in tables[1] && "Refreshed: 2 work items read" in tables[2] && "2 work items read" !in tables[1], "$tables")
+            assertTrue("<a href=\"https://lib.example.org/items/13\">lib#13</a>" in html && "href=\"https://requests.example.org/issues/101\"" in html, html)
+            assertEquals(listOf("app", "lib", "site"), tables.map { it.substringBefore(" Time ").substringAfterLast(" · ") })
+            assertEquals(1, Regex(" open=\"open\"").findAll(html).count())
+
+            // Of 2,590 older entries, the 1,975 newest are shown under those of the synchronisation: all those of lib, then what is left for app.
+            entries("app", 1600, day = 10)
+            entries("lib", 990, day = 11)
+            val limited = client.get("/history").bodyAsText()
+            assertEquals(synchronised + listOf("links · lib 990 entries: 990 done", "links · app 985 entries: 985 done"), runs(limited))
+            assertTrue("Entry 615 of app" in limited && "Entry 614 of app" !in limited && "Only the 2,000 newest entries are shown." in limited)
+            val lib = client.get("/history?tracker=lib").bodyAsText()
+            // The runs of one tracker stay in the order they were written, whatever the clock said.
+            assertEquals(listOf("links · lib 990 entries: 990 done", synchronised[1]), runs(lib))
+            assertFalse("newest entries" in lib || "group/app on" in lib)
+            assertEquals(listOf("app" to false, "lib" to true, "site" to false), Regex("name=\"tracker\" value=\"([^\"]*)\"( checked=\"checked\")?").findAll(lib).map { it.groupValues[1] to it.groupValues[2].isNotEmpty() }.toList())
         }
     }
 

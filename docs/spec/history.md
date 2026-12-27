@@ -35,7 +35,8 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
   its outcome ("done", "note" or "failed"), the work item or the request it is about when there is one, and its
   text. The entries are saved when the run ends, failed or not (PRV-10). The entries that the import of
   `cutover-import.md` R12 brought bear the source "the Python version (import)", "la version Python (import)" in
-  French. In a product of several trackers, a whole synchronisation is a run for each (`product.md` R43).
+  French. In a product of several trackers, a whole synchronisation is a run for each, and so is a refresh that HERMES
+  made by itself, for each one it read (`product.md` R43).
 - **R2.** The synchronisation of the requests writes: one entry "done" for each request whose last-synchronised time
   changed (`links.md` R8), with "First synchronisation: status <status>." or what changed among the status and the
   version, as "status <before> → <after>", or "The data of the request changed." for anything else; one entry "done" for
@@ -50,8 +51,8 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
   "failed" with the sentence of its failure (PRV-20). It comes after the entries of the requests and before those of
   the work items written, as every write waits for the whole plan (`dry-run.md` R6). The second refresh, which reads
   again what the run wrote, writes an entry only when it fails. A refresh that HERMES made by itself writes one
-  entry the same way for each tracker it read, with the name of the tracker in a product of several, and none for a
-  failure said already (`storage.md` R29).
+  entry the same way for each tracker it read, in the run of that tracker, and none for a failure said already
+  (`storage.md` R29).
 - **R4.** The dependency run writes one entry "note" for each of its notes, worded in the language of the profile
   (`dependencies.md` R32), then one entry for each write, about
   its work item, with the text of the write, which says its cause, worded the same way: "done", or "failed" followed
@@ -71,7 +72,8 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
   before the cause, at "cannot reach <host>". A work item is
   "#<number>", in the monospace, linked to its address when the cache has it; a request is "request #<number>",
   linked when the profile gives the address of a request (PRV-28, PRV-29). When older entries exist, the page says
-  "Only the 2,000 newest entries are shown." Without entry: "Nothing was synchronised yet."
+  "Only the 2,000 newest entries are shown." Without entry: "Nothing was synchronised yet." In a product of several
+  trackers, the page covers them as `product.md` R43 says.
 - **R6.** The navigation has the entry "History", and the roles ask for the right "history" to read it
   (`roles-permissions.md` R10).
 
