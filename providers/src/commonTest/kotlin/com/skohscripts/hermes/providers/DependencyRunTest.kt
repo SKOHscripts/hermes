@@ -7,8 +7,10 @@ import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.LinkedItem
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
+import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.PlannedWrite
 import com.skohscripts.hermes.core.PlanningTracker
 import com.skohscripts.hermes.core.TrackerError
@@ -31,6 +33,7 @@ import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.product.ItemLink
 import com.skohscripts.hermes.core.product.LinkKind
 import com.skohscripts.hermes.core.product.LinkedTracker
+import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.product.crossLinks
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.DependencySettings
@@ -39,6 +42,7 @@ import com.skohscripts.hermes.core.profile.MustHaveSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.RequestTrackerSettings
 import com.skohscripts.hermes.core.profile.ThemeSettings
+import com.skohscripts.hermes.core.robot.linksAround
 import com.skohscripts.hermes.providers.gitlab.GitLabStub
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import io.ktor.client.HttpClient
@@ -403,6 +407,54 @@ class DependencyRunTest {
         assertEquals(listOf("| [group/lib#7]($lib/7) | Tracker | - | open | **blocking** |"), rows(50))
         assertEquals(listOf("| #7 | Tracker | - | closed | lifted |", "| [group/lib#8]($lib/8) | Tracker | - | development finished | lifted |"), rows(51))
         assertEquals(emptyList(), run().plan().writes.journal())
+    }
+
+    /**
+     * ci-robot R18: a run that reads one tracker of several takes the state of a blocker of another one from a native link, else from its row,
+     * which alone tells that its development is finished; neither saying it, the blocker blocks. Its row stays, its number is none of the project, and a second run has nothing to write.
+     */
+    @Test
+    fun believesTheRowsOfTrackersNotRead() = runTest {
+        val lib = "https://tracker.example.org/group/lib/-/issues"
+        val with = settings.copy(themes = null, mustHave = null)
+        val product = Product("team", listOf("app", "lib").map { Profile(it, deliveryTracker = DeliveryTrackerSettings("gitlab", API, "group/$it", name = it), dependencies = with) }, emptyList())
+        fun written(number: Long, status: String, blocking: String) = "| [group/lib#$number]($lib/$number) | Tracker | - | $status | $blocking |"
+        val stub = stub(
+            item(3, labels = listOf("priority::4")),
+            item(50, section("$lib/3"), listOf("priority::1", "state::ready")),
+            item(51, section(written(4, "closed", "lifted")), listOf("priority::1", "state::blocked")),
+            item(52, section(written(5, "development finished", "lifted")), listOf("priority::1", "state::blocked")),
+            // Only a native link names the blocker of this one, and it knows better than the row of the next one.
+            item(53, labels = listOf("priority::1", "state::blocked")),
+            item(54, section(written(6, "closed", "lifted")), listOf("priority::1", "state::ready")),
+            // An open link does not say that the development is finished: the row does. A closed one leaves nothing to say.
+            item(55, section(written(8, "development finished", "lifted")), listOf("priority::1", "state::blocked")),
+            item(56, section(written(9, "development finished", "lifted")), listOf("priority::1", "state::blocked")),
+        )
+        val native = listOf(53L to 7, 54L to 6, 55L to 8, 56L to 9).map { (number, blocker) ->
+            NativeLinks(number, blockedBy = listOf(LinkedItem("$lib/$blocker", state = if (blocker == 9) WorkItemState.CLOSED else WorkItemState.OPEN)))
+        }
+        fun run() = stub.items.values.toList().let { items ->
+            DependencyRun(gitlab(stub), with, LINK, REQUEST_LINK, across = product.linksAround(product.trackers.first(), items, native, LINK, REQUEST_LINK), believesRows = true) to items
+        }
+
+        val (first, items) = run()
+        val plan = first.plan(items)
+        assertEquals(
+            listOf("set" to listOf(50L, 54), "lifted, moved to \"state::ready\"" to listOf(51L, 52, 55, 56)).flatMap { (says, items) -> items.map { it to "\"state::blocked\" $says" } }.sortedBy { it.first },
+            plan.writes.filter { it.step == RunStep.DERIVED_STATES }.map { it.item to it.text },
+        )
+        assertEquals(emptyList(), plan.writes.filter { it.link != null || it.item == 3L || it.item == 53L }.journal())
+        assertEquals(emptyList(), first.apply(plan.writes).mapNotNull { it.error })
+        fun row(number: Long) = stub.items.getValue(number).description.lines().filter { it.startsWith("| ") }.drop(2).single()
+        assertEquals(
+            listOf(written(3, "-", "**blocking**"), written(4, "closed", "lifted"), written(5, "development finished", "lifted"), written(6, "open", "**blocking**"), written(8, "development finished", "lifted"), written(9, "closed", "lifted")),
+            listOf(50L, 51, 52, 54, 55, 56).map(::row),
+        )
+        // The project is read by the caller alone.
+        assertEquals(emptyList(), stub.requests.filter { it.method.value == "GET" && it.url.encodedPath.endsWith("/issues") })
+        val (second, now) = run()
+        assertEquals(emptyList(), second.plan(now).writes.journal())
     }
 
     /** dependencies R21: on the in-memory connector, without labels and links, only milestones and descriptions are planned. */

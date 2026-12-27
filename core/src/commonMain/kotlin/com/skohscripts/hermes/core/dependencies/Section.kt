@@ -11,7 +11,8 @@ import com.skohscripts.hermes.core.product.FarReader
  * are the five column titles; [syncMarker] holds `{ids}` and [contextMarkers]' start `{id}`; [workItemLink] and
  * [requestLink] capture the number in their first group; [workItemUrl] and [requestUrl] hold `{id}`, `null` writing a
  * short reference; [contextTable] gives the texts of a request's context table, `null` writing none; [elsewhere] reads
- * the work items of other projects, in a product of several trackers (product R18).
+ * the work items of other projects, in a product of several trackers (product R18), whose state the rows tell when a run
+ * that does not read them [believesRows] (ci-robot R18).
  */
 data class SectionFormat(
     val headings: List<String>,
@@ -33,6 +34,7 @@ data class SectionFormat(
     val requestUrl: String?,
     val contextTable: ContextTable? = null,
     val elsewhere: FarReader? = null,
+    val believesRows: Boolean = false,
 ) {
     // A placeholder is split out before escaping: an escaped text may be quoted whole, placeholder included.
     internal val sync = Regex(placeholder(syncMarker, "{ids}", "([\\d,]*)"))
@@ -91,7 +93,7 @@ fun declaredBlockers(description: String?, format: SectionFormat): DeclaredBlock
     requests += numbers(format.requestLink, format.workItemLink.replace(rest, " "))
     workItems += numbers(SHORT_REFERENCE, format.workItemLink.replace(MARKDOWN_LINK.replace(rest, " "), " "))
     val declaredRequests = distinctPositive(requests)
-    val elsewhere = (rows.flatMap { it.elsewhere } + far).distinctBy { it.key }
+    val elsewhere = (rows.flatMap { row -> row.elsewhere.map { format.believed(it, row.cells.getOrNull(1)) } } + far).distinctBy { it.key }
     return DeclaredBlockers(distinctPositive(workItems), declaredRequests, distinctPositive(lifted).filter { it in declaredRequests }, elsewhere)
 }
 
@@ -207,6 +209,17 @@ private fun SectionFormat.word(status: BlockerStatus): String? = when (status) {
     BlockerStatus.OPEN -> openWord
     BlockerStatus.DEVELOPMENT_FINISHED -> developmentFinishedWord
     BlockerStatus.CLOSED -> closedWord
+}
+
+/**
+ * The blocker [item] of another project as the row whose status is [word] says it, for a run that does not read its tracker (ci-robot R18):
+ * a link tells an open work item from a closed one, and not that its development is finished.
+ */
+private fun SectionFormat.believed(item: FarItem, word: String?): FarItem = when {
+    !believesRows || item.status.lifted -> item
+    word == developmentFinishedWord -> item.copy(status = BlockerStatus.DEVELOPMENT_FINISHED)
+    word == closedWord && item.status == BlockerStatus.UNREAD -> item.copy(status = BlockerStatus.CLOSED)
+    else -> item
 }
 
 /** Whether a row whose status is that word says its blocker lifted (R6). */

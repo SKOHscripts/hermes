@@ -17,6 +17,7 @@ import com.skohscripts.hermes.core.learning.forecastsOf
 import com.skohscripts.hermes.core.learning.mentionRules
 import com.skohscripts.hermes.core.learning.recording
 import com.skohscripts.hermes.core.learning.trackerHistory
+import com.skohscripts.hermes.core.product.FarReader
 import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.requestLink
@@ -229,6 +230,10 @@ internal class Record private constructor(
     @Volatile
     var connect: ((String) -> DeliveryTracker)? = null
 
+    /** Gives what reads the work items of other projects in the texts of the project, or of a learning source (product R18); set with [connect]. */
+    @Volatile
+    var elsewhere: (source: String?) -> FarReader? = { null }
+
     /** Why a learning source could not be read during this run, by path, for the learning page (R7, R35). */
     val sourceFailures: MutableMap<String, String> = ConcurrentHashMap()
 
@@ -273,7 +278,7 @@ internal class Record private constructor(
                 failing = false
                 if (delivery.project in excluded) return@withContext null
                 val parents = hierarchy?.takeIf { it.failure == null }?.parents
-                val kept = items.map(recording(profile.dependencies, delivery.workItemLink, requestLink, parents.orEmpty()))
+                val kept = items.map(recording(profile.dependencies, delivery.workItemLink, requestLink, parents.orEmpty(), elsewhere(null)))
                 val counts = base.recordRefresh(delivery.apiUrl, delivery.project, kept, today(), now().toString(), parentsRead = parents != null, mentions = mentions)
                 if (!wantsComments) {
                     // What left the base leaves its file too, as an excluded project does; the comments of the
@@ -454,7 +459,7 @@ internal class Record private constructor(
         val comments = if (wantsComments && Capability.COMMENTS in tracker.capabilities) beside("comments") { tracker.recentComments() } else null
         val named = rules(source)
         writing {
-            val kept = items.map(recording(profile.dependencies, delivery.workItemLink, requestLink, parents.orEmpty()))
+            val kept = items.map(recording(profile.dependencies, delivery.workItemLink, requestLink, parents.orEmpty(), elsewhere(source)))
             base.recordRefresh(delivery.apiUrl, source, kept, day, now().toString(), parentsRead = parents != null, mentions = named, followed = false)
             if (comments != null) base.recordComments(delivery.apiUrl, source, comments, day, named)
             base.markSource(delivery.apiUrl, delivery.project, source, day)

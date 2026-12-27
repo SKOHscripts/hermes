@@ -13,6 +13,7 @@ import com.skohscripts.hermes.core.categorisation.labelFills
 import com.skohscripts.hermes.core.dependencies.SectionFormat
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
+import com.skohscripts.hermes.core.product.FarReader
 import com.skohscripts.hermes.core.profile.CategorisationSettings
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.ReminderSettings
@@ -192,14 +193,18 @@ fun coverageLines(coverage: Coverage, cap: Int, startDate: String): List<String>
 
 /**
  * The reminders on [tracker] (ci-robot R8, R14, R16, R17): [plan] reads the comments and the links it needs and writes
- * nothing; [apply] sends one action. [categorisation] holds the reminder settings, [dependencies] the themes and the section.
+ * nothing; [apply] sends one action. [categorisation] holds the reminder settings, [dependencies] the themes and the section, in which
+ * [elsewhere] tells the work items of other projects (R18).
  */
-class ReminderRun(private val tracker: DeliveryTracker, categorisation: CategorisationSettings, dependencies: DependencySettings, workItemLink: Regex, requestLink: Regex) {
+class ReminderRun(
+    private val tracker: DeliveryTracker, categorisation: CategorisationSettings, dependencies: DependencySettings, workItemLink: Regex, requestLink: Regex,
+    elsewhere: FarReader? = null,
+) {
     private val settings = requireNotNull(categorisation.reminders) { "the profile has no reminder settings" }
     private val criteria = categorisation.criteria()
     private val themes = dependencies.themes
     private val preciseThemes = themes.takeIf { categorisation.preciseThemes }
-    private val section = dependencies.sectionFormat(workItemLink, requestLink)
+    private val section = dependencies.sectionFormat(workItemLink, requestLink, elsewhere)
 
     /**
      * Plans the reminders of [items] at [now]: [cap] first reminders and follow-ups at most, all of them with [force];

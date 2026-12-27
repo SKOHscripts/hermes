@@ -525,7 +525,7 @@ private suspend fun serve(
         val requests = profile.requestTracker?.let { tracker ->
             dryRun.lock(RedmineTracker(tracker.apiUrl, requestKey::give, outbound.client(tracker.apiUrl, err), descriptionWrites = sectionWrites(profile, stores.store)))
         }
-        return Ready(stores, trackers, LinkSync(profile, stores.store, dryRun, requests, err, trackers.first().tracker, Journal(stores.store, profile), key = requestKey))
+        return Ready(stores, trackers, LinkSync(profile, stores.store, dryRun, requests, err, trackers.first().tracker, Journal(stores.store, profile), key = requestKey, tracking = trackers.first()::tracking))
     }
 
     /** What a start says once its stores are open. */

@@ -23,6 +23,7 @@ do" with its settings (R2, R4, R43, R48), and "Release notes" (R62, R63). Until 
 this version reads one delivery tracker and at most one request tracker". So is a tracker whose `parts` are not those
 of its role, until every page reads them: "product: this version gives a tracker the parts of its role: take parts out
 of <name>". Tickets: #255, #257, #284, #345.
+WALL-E does not refuse such a product: it works on the tracker of its pipeline (`ci-robot.md` R18 to R20).
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -283,7 +284,9 @@ taken alone.
   - The panel "Dependencies" names it, `lib#7`, after the blockers of the tracker itself, followed by "(not in the
     cache)" when HERMES has not read it and no link gives its state; so do the export, the report of a theme, and the
     form of a work item, which changes nothing of it (`backlog.md` R13). It counts in the go/no-go of a release until
-    it is closed (`forecast.md` R20), and in the blocked work items of a theme.
+    it is closed (`forecast.md` R20), and in the blocked work items of a theme. Declared in a section, it counts for
+    "Blocked since" when the profile has no blocked label (`storage.md` R19), and the learning base keeps it by its path
+    (`machine-learning.md` R5), in the texts of a learning source too.
   - In the queues of its tracker, a work item that waits for one of another comes after those as urgent that wait for
     nothing (`work-queues.md` R4, R7), and counts the work items that it unblocks elsewhere. The waiting list has a group
     by blocker of another tracker. "To do" names both after those of the tracker, a blocker as the panel "Dependencies"
@@ -295,8 +298,9 @@ taken alone.
   - A dependency run writes to its tracker alone: it keeps a row for each blocker of another project that the section
     declares, with its state (`dependencies.md` R13), and counts them, with those that a native link alone gives, for
     the blocked label (R8 there). It writes no row for a native link with another project, and creates no link between
-    two trackers, before R24. The priorities, the releases, the order of the themes and the releases out of order stay
-    inside a tracker.
+    two trackers, before R24. WALL-E, which reads its own tracker alone, takes the state of these blockers from its
+    native links and from their rows (`ci-robot.md` R18). The priorities, the releases, the order of the themes and
+    the releases out of order stay inside a tracker.
 - **R19.** (lot 1) When the other end is outside the product, HERMES shows it with its address, and its title and state
   when the tracker gives them. An open blocker outside the product blocks; one whose state is unknown is "unread", and
   blocks too.
@@ -669,7 +673,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   `ProductPagesTest.kt::saysWhatIsMentioned`,
   `ProductPagesTest.kt::readsTheLinksOfTheTrackersThatTakePart`,
   `ProductPagesTest.kt::saysThatTheLinksCouldNotBeRead`), and their synchronisation
-  (`ProductPagesTest.kt::synchronisesWithTheBlockersOfOtherProjects`).
+  (`ProductPagesTest.kt::synchronisesWithTheBlockersOfOtherProjects`); these blockers in the entry days of the cache
+  and in the learning base (`ProductPagesTest.kt::recordsTheBlockersOfOtherProjects`).
 - R21, R22, R23: the pairs of a set of invented texts, the refusals kept
   (`SameWorkTest.kt::proposesTheSameWork`, `::proposesNothingUnderTheThreshold`, `::neverProposesARefusal`,
   `::givesTheClosestItems`); on the public texts of the measures, at least 90 % of the pairs proposed are the same work
@@ -791,7 +796,9 @@ Acceptance, by the owner:
   keep their numbers and run once by tracker. They receive the blockers of other trackers as `FarItem`, each with its
   status, as they receive the requests today (`dependencies.md` R26).
 - `ProductLinks.kt` in `app` keeps what a refresh read of the links (`keepLinks`), says whether it read them
-  (`linksRead`), gives the pages those of the product (`linksOf`), and writes a work item of another project (`far`).
+  (`linksRead`), gives the pages those of the product (`linksOf`), writes a work item of another project (`far`), and
+  gives the entry days (`storage.md` R19) and the learning base (`machine-learning.md` R5) what reads them in a section
+  (`farReader`), through `Reached.tracking` and `Record`.
 - The engines that read several trackers (queues, forecast, report, themes, panels) take `ItemRef`. The compiler shows
   each place: `ItemRef` has no conversion from or to a number.
 - `providers/`: a connector of GitHub Issues, specified with #46. Each connector adds to its capabilities "closing
@@ -894,7 +901,7 @@ repeated for several.
 | R6 to R10 | `app/ProductReader.kt`, `app/RefreshRoute.kt`, `app/SyncPage.kt`, `app/DryRun.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `GitHubPagesTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt`, `ProductPagesTest.kt` |
 | R11, R12 | `core/product/Product.kt`, `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt` |
 | R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
-| R18 to R20 | `core/product/CrossLinks.kt`, `core/dependencies/Section.kt`, `core/dependencies/Run.kt`, `core/dependencies/Panels.kt`, `core/queues/WorkQueues.kt`, `core/backlog/Hierarchy.kt`, `core/forecast/VersionDashboard.kt`, `core/themes/Themes.kt`, `core/insights/Insight.kt`, `app/ProductLinks.kt`, `app/Store.kt`, `app/Insights.kt`, the current pages, the connectors | `CrossLinksTest.kt`, `DependencyRunTest.kt`, `InsightsTest.kt`, `ProductPagesTest.kt`, `ProductRefreshTest.kt`, `InsightsPageTest.kt` |
+| R18 to R20 | `core/product/CrossLinks.kt`, `core/dependencies/Section.kt`, `core/dependencies/Run.kt`, `core/dependencies/Panels.kt`, `core/queues/WorkQueues.kt`, `core/backlog/Hierarchy.kt`, `core/forecast/VersionDashboard.kt`, `core/themes/Themes.kt`, `core/insights/Insight.kt`, `core/backlog/EntryDays.kt`, `core/learning/Record.kt`, `app/ProductLinks.kt`, `app/ProductReader.kt`, `app/Record.kt`, `app/Store.kt`, `app/Insights.kt`, the current pages, the connectors | `CrossLinksTest.kt`, `DependencyRunTest.kt`, `EntryDaysTest.kt`, `RecordRulesTest.kt`, `InsightsTest.kt`, `ProductPagesTest.kt`, `ProductRefreshTest.kt`, `InsightsPageTest.kt` |
 | R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |
 | R21 to R23 | `core/product/SameWork.kt` | `SameWorkTest.kt` |
 | R27 to R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
@@ -1086,10 +1093,9 @@ repeated for several.
 - **What the patterns of the references repeat is bounded** (2026-12-27, R18, R20): 25 names in a path, above the 22 of
   the deepest project of GitLab, and 300 characters in the text of a link. Anybody writes in a public project, and a
   text of 6 kB, "a/a/a…", overflowed the stack: one work item stopped the reading of the whole product.
-- **What still reads a section without the other trackers** (2026-12-27, a limit): the learning base, the first day of
-  "Blocked since" when the profile has no blocked label, and WALL-E. They take the address of another project for a
-  number of their own, as with one tracker, and a rewrite by WALL-E would drop such a row. To give them the links
-  before a product of several trackers is accepted at start.
+- **The learning base names a blocker of another project by its path** (2026-12-27, R18), `group/lib#7`, as the base
+  names a project. Rejected: `lib#7`, which changes when the profile renames the tracker, and its address, which a
+  tracker writes in several forms: each would be a blocker lifted and another declared.
 
 ### Open questions
 
@@ -1121,5 +1127,4 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
 - [`settings.md`](settings.md): one secret by tracker, the list of trackers in the form.
 - [`guards.md`](guards.md), [`dry-run.md`](dry-run.md): the access of the tracker before the other locks; the dry run by
   tracker.
-- [`ci-robot.md`](ci-robot.md): WALL-E runs for the tracker of its pipeline only, and names it.
 - [`user-pages.md`](user-pages.md): the pages "What HERMES does" and "Use".

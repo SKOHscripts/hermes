@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
+import com.skohscripts.hermes.core.product.FarReader
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.queues.workflowState
 import kotlinx.datetime.LocalDate
@@ -89,15 +90,15 @@ typealias EntryTracking = (previous: WorkItem?, item: WorkItem, today: String) -
 /** The tracking that follows nothing: a work item keeps the days it carries. */
 val NO_TRACKING: EntryTracking = { _, item, _ -> TrackedItem(item) }
 
-/** What a work item holds by the profile (storage R19): see [entryTracking]. */
-fun holding(dependencies: DependencySettings?, workItemLink: Regex, requestLink: Regex): (WorkItem) -> Held {
-    val format = dependencies?.sectionFormat(workItemLink, requestLink)
+/** What a work item holds by the profile (storage R19), a blocker that [elsewhere] reads in another project included: see [entryTracking]. */
+fun holding(dependencies: DependencySettings?, workItemLink: Regex, requestLink: Regex, elsewhere: FarReader? = null): (WorkItem) -> Held {
+    val format = dependencies?.sectionFormat(workItemLink, requestLink, elsewhere)
     return fun(item: WorkItem): Held {
         if (dependencies == null) return Held(item.milestone, null, false)
         val label = dependencies.blockedLabel
         val blocked = if (label.isNullOrEmpty()) {
             // A lifted request blocks nothing, as in the plan (work-queues R20).
-            declaredBlockers(item.description, format!!).let { it.workItems.isNotEmpty() || (it.requests - it.liftedRequests.toSet()).isNotEmpty() }
+            declaredBlockers(item.description, format!!).let { it.workItems.isNotEmpty() || it.elsewhere.isNotEmpty() || (it.requests - it.liftedRequests.toSet()).isNotEmpty() }
         } else {
             item.labels.any { it.equals(label, ignoreCase = true) }
         }
@@ -109,10 +110,13 @@ fun holding(dependencies: DependencySettings?, workItemLink: Regex, requestLink:
  * The tracking of a profile (storage R19): the release is the milestone, the state the workflow state of
  * [dependencies], and an item is blocked when it bears their blocked label or, without one, when its blocked-by
  * section declares a blocker. Without [dependencies] only the release is followed. A closed item that bears one of the
- * labels [notDelivered] was not done, and the state it left has no duration (product R12).
+ * labels [notDelivered] was not done, and the state it left has no duration (product R12). [elsewhere] reads the
+ * blockers of other projects, in a product of several trackers (product R18).
  */
-fun entryTracking(dependencies: DependencySettings?, workItemLink: Regex, requestLink: Regex, notDelivered: List<String> = emptyList()): EntryTracking {
-    val held = holding(dependencies, workItemLink, requestLink)
+fun entryTracking(
+    dependencies: DependencySettings?, workItemLink: Regex, requestLink: Regex, notDelivered: List<String> = emptyList(), elsewhere: FarReader? = null,
+): EntryTracking {
+    val held = holding(dependencies, workItemLink, requestLink, elsewhere)
     return { previous, item, today ->
         val (days, left) = entryDays(held(item), previous?.let(held), EntryDays(previous?.releaseSince, previous?.stateSince, previous?.blockedSince), item.createdAt, item.updatedAt, today)
         val undone = item.notDelivered || item.state == WorkItemState.CLOSED && item.labels.any { label -> notDelivered.any { it.equals(label, ignoreCase = true) } }

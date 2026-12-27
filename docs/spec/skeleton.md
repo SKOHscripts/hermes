@@ -478,7 +478,7 @@ None: nothing is stored.
 | `HERMES_DELIVERY_TRACKER_TOKEN` | `hermes` | Token, before the keyring (R8). |
 | `XDG_CONFIG_HOME` | `hermes` | Default profile path (R10). |
 | `LC_ALL`, `LC_MESSAGES`, `LANG` | `hermes` | The language of the first profile (R24). |
-| `CI_API_V4_URL`, `CI_PROJECT_ID`, `GITLAB_TRIAGE_TOKEN`, `TRIAGE_DRY_RUN`, `SSL_CERT_FILE`, proxies | `wall-e` | In `ci-robot.md` § Interfaces. |
+| `CI_API_V4_URL`, `CI_PROJECT_ID`, `CI_PROJECT_PATH`, `GITHUB_API_URL`, `GITHUB_REPOSITORY`, `GITLAB_TRIAGE_TOKEN`, `TRIAGE_DRY_RUN`, `SSL_CERT_FILE`, proxies | `wall-e` | In `ci-robot.md` § Interfaces. |
 | `HERMES_PDF_SAMPLE` | `PdfEarlyCheckTest.kt` | Local sample of A2. |
 
 Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalProperties: false` at every level),

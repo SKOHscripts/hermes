@@ -157,7 +157,7 @@ private fun Route.writeRoutes(of: Reached, names: List<String>, store: LocalStor
             try {
                 val planning = of.dryRun.planning(of.tracker)
                 val saved = (planning ?: of.tracker).write(MilestoneChange(form["title"].orEmpty().trim(), dates[0], dates[1], form["description"].orEmpty()))
-                if (planning == null) refreshCache(of.tracker, store, delivery, of.profile.tracking(), of.record)
+                if (planning == null) refreshCache(of.tracker, store, delivery, of.tracking(), of.record)
                 notice.set(of.said(planning?.projectNotice() ?: message(done, saved.title)))
             } catch (e: TrackerException) {
                 val failed = of.said(message("milestones.failed", e.message.orEmpty()))

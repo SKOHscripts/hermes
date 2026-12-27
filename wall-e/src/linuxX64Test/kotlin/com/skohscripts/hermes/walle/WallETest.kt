@@ -7,6 +7,8 @@ import com.skohscripts.hermes.conformance.Fault
 import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.LinkedItem
+import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import kotlinx.cinterop.ByteVar
@@ -64,6 +66,12 @@ class WallETest {
     private fun project(vararg items: WorkItem = arrayOf(item(1, labels = listOf("theme:a:b")), item(2, section("#3")), item(3))) =
         FakeGitLab(TOKEN).apply { addProject(PROJECT, items.toList()) }
 
+    /** The profile of the tests with these [trackers] in place of its own, each the keys of one, written to [path]. */
+    private fun several(path: String, vararg trackers: String) = path.also {
+        val listed = "\"product\": {\"trackers\": [${trackers.joinToString { "{$it}" }}]}"
+        writeFile(it, readFile(PROFILE).replace(Regex("\"deliveryTracker\": \\{[^}]*\\}"), listed).replace(Regex(",\\s*\"requestTracker\": \\{[^}]*\\}"), ""))
+    }
+
     private fun real(apiUrl: String) = arrayOf("--profile", PROFILE, "--api-url", apiUrl, "--project", PROJECT)
 
     /** build R5: `wall-e --version` prints "wall-e <hermes.version of gradle.properties>" and exits 0. */
@@ -111,7 +119,7 @@ class WallETest {
         assertEquals(0, fake.writeAttempts)
     }
 
-    /** ci-robot R1, R3, R5, R8: the real run prints its notes, its summary and each write, sends them in order, and exits 0; without reminders in the profile it prints nothing more. */
+    /** ci-robot R1, R3, R5, R8, R19: the real run prints its notes, its summary and each write, sends them in order, and exits 0; without reminders in the profile it prints nothing more, nor the name of the one tracker. */
     @Test
     fun runsTheDependencyRunForReal() {
         val fake = project()
@@ -336,6 +344,81 @@ class WallETest {
             assertEquals(0, fake.writeAttempts)
             writeFile(product, listing(", \"access\": \"write\""))
             assertEquals(0, wallE("--profile", product, "--force"), "$err")
+        }
+    }
+
+    /** ci-robot R18, R19, R20: of several trackers, WALL-E reads and writes that of its pipeline only, under its access, and names it; without one it sends nothing (exit 2), and a repository of GitHub stops it (providers R39). */
+    @Test
+    fun worksOnTheTrackerOfItsPipeline() {
+        val items = listOf(item(1, labels = listOf("theme:a:b")), item(2, section("#3")), item(3))
+        val fake = FakeGitLab(TOKEN).apply { listOf(PROJECT, "group/lib", "group/doc").forEach { addProject(it, items) } }
+        // Another GitLab, with a project of the same path: any request that reached it, with the token, would fail the run.
+        val far = FakeGitLab(TOKEN).apply { fault = Fault.Status(500) }
+        withTracker(fake) { apiUrl ->
+            val farServer = FakeGitLabServer.start(far)
+            try {
+                val product = several(
+                    "build/wall-e-several-trackers.json",
+                    """"name": "app", "provider": "gitlab", "apiUrl": "$apiUrl", "project": "$PROJECT", "access": "write"""",
+                    """"name": "far", "provider": "gitlab", "apiUrl": "${farServer.apiUrl}", "project": "group/lib", "access": "write"""",
+                    """"name": "lib", "provider": "gitlab", "apiUrl": "$apiUrl", "project": "group/lib", "access": "write"""",
+                    """"name": "doc", "provider": "gitlab", "apiUrl": "$apiUrl", "project": "group/doc"""",
+                    """"name": "site", "provider": "github", "apiUrl": "https://api.github.com", "project": "group/site", "access": "write"""",
+                )
+                suspend fun inPipeline(vararg variables: Pair<String, String>) = wallE("--profile", product, env = mapOf("GITLAB_TRIAGE_TOKEN" to TOKEN, *variables))
+
+                assertEquals(0, inPipeline("CI_API_V4_URL" to apiUrl, "CI_PROJECT_ID" to "42", "CI_PROJECT_PATH" to "group/lib"), "$err")
+                assertEquals(emptyList(), err)
+                assertEquals(listOf("Mode: write (TRIAGE_DRY_RUN absent).", "Tracker: lib, group/lib at $apiUrl."), out.take(2))
+                assertTrue(out.any { it.startsWith("3 work item(s) read from group/lib: 6 write(s) planned") }, "$out")
+                assertTrue(fake.writes.isNotEmpty() && fake.writes.all { "/projects/group%2Flib/" in it.path }, "${fake.writes}")
+
+                val sent = fake.writeAttempts
+                clear()
+                assertEquals(2, inPipeline("CI_API_V4_URL" to apiUrl, "CI_PROJECT_PATH" to "group/doc"))
+                assertEquals(listOf("wall-e: doc is read-only in the profile"), err)
+                clear()
+                assertEquals(2, inPipeline("GITHUB_API_URL" to "https://api.github.com", "GITHUB_REPOSITORY" to "group/site"))
+                assertEquals(listOf("wall-e: the tracker site of the profile is github: this command knows GitLab only"), err)
+                clear()
+                assertEquals(2, inPipeline("CI_API_V4_URL" to apiUrl, "CI_PROJECT_ID" to "9", "CI_PROJECT_PATH" to "group/other"))
+                assertTrue(err.single().startsWith("wall-e: profile $product: product: none of its delivery trackers is 9 or group/other at $apiUrl, the project of this run: it lists app ("), "$err")
+                // The mode is the first line, printed before any request: without it, nothing was sent.
+                assertEquals(emptyList(), out)
+                assertEquals(sent, fake.writeAttempts)
+            } finally {
+                farServer.stop()
+            }
+        }
+    }
+
+    /** ci-robot R18: a blocker of another project of the profile, named by a section or by a native link, keeps its row and the blocked label, and nothing reaches the work item of its number here; native links that cannot be read stop the run (exit 2), unless the tracker takes no part in them. */
+    @Test
+    fun keepsTheBlockersOfOtherProjects() {
+        val lib = "https://gitlab.example.org/group/lib/-/issues"
+        val fake = project(item(2, section("$lib/3"), listOf("priority::1", "state::ready")), item(3, labels = listOf("priority::3")), item(4, labels = listOf("priority::1", "state::blocked")))
+        fake.setNativeLinks(PROJECT, NativeLinks(4, blockedBy = listOf(LinkedItem("$lib/5", "Five", WorkItemState.OPEN))))
+        withTracker(fake) { apiUrl ->
+            // The other tracker is never asked: nothing answers at its address.
+            fun profile(more: String = "") = several(
+                "build/wall-e-other-projects.json", """"name": "app", "provider": "gitlab", "apiUrl": "$apiUrl", "project": "$PROJECT", "access": "write"$more""",
+                """"name": "lib", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "group/lib"""",
+            )
+            suspend fun inPipeline(profile: String) = wallE("--profile", profile, env = mapOf("GITLAB_TRIAGE_TOKEN" to TOKEN, "CI_API_V4_URL" to apiUrl, "CI_PROJECT_PATH" to PROJECT))
+
+            assertEquals(0, inPipeline(profile()), "$err")
+            assertEquals("| [group/lib#3]($lib/3) | Tracker | - | - | **blocking** |", fake.workItem(PROJECT, 2).description.lines().last { it.startsWith("| ") })
+            assertEquals(listOf("priority::1", "state::blocked"), fake.workItem(PROJECT, 2).labels)
+            assertEquals(setOf("/projects/group%2Fapp/issues/2"), fake.writes.map { it.path.substringAfter("/api/v4") }.toSet())
+
+            val sent = fake.writeAttempts
+            clear()
+            fake.failingQueries = setOf("NativeLinks")
+            assertEquals(2, inPipeline(profile()))
+            assertTrue(err.last().startsWith("wall-e: the links of app with other projects cannot be read: "), "$err")
+            assertEquals(sent, fake.writeAttempts)
+            clear()
+            assertEquals(0, inPipeline(profile(""", "parts": ["backlog"]""")), "$err")
         }
     }
 

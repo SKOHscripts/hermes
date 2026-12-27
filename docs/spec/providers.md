@@ -327,7 +327,8 @@ configured address.
 - **R39.** When the profile names another delivery tracker than GitLab, WALL-E and `hermes shadow`, which only know
   GitLab, start nothing, say "the tracker of the profile is <provider>: this command knows GitLab only", and exit 2: no
   token and no request leaves for the tracker. For `hermes shadow` this is final; for WALL-E it holds until it runs in
-  the scheduled jobs of GitHub (§ Out of scope).
+  the scheduled jobs of GitHub (§ Out of scope). When the profile lists several delivery trackers, WALL-E says it of that
+  of its pipeline (`ci-robot.md` R18), "the tracker <name> of the profile is <provider>: this command knows GitLab only".
 
 #### The GitHub connector (writes)
 
@@ -788,8 +789,9 @@ Each feature of the inventory that this spec does not cover is in the spec named
 - **Keeping the last 20 descriptions**, the store's part of GRD-07: `storage.md` R5; the connector hands each one over
   (R13).
 - **The links "relates to" of GitHub**: read, not written (R41); a REST request that writes them would bring them.
-- **WALL-E beside GitHub** (R39): its schedule, its variables and its token are those of a GitLab pipeline. Until it
-  runs in the scheduled jobs of GitHub, "Synchronise everything" sends the same run from the application. Not planned.
+- **WALL-E beside GitHub** (R39): its schedule, its variables and its token are those of a GitLab pipeline. In a job of
+  GitHub it only recognises the repository, to say what stops it (`ci-robot.md` R18). Until it runs there, "Synchronise
+  everything" sends the same run from the application. Not planned.
 - **The files of a GitHub issue**: their addresses are those of the site, not of the API, so the token does not open
   them; a release note says that an image could not be read.
 - **Several repositories at once, a link to another repository, an issue moved to another one, the reason of a closing,

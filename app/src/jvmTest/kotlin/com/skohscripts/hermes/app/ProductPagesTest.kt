@@ -133,7 +133,7 @@ class ProductPagesTest {
             refreshRoute(trackers, store, notice, err::add)
             dryRunPages(trackers, store, notice)
             val first = trackers.first()
-            val links = LinkSync(first.profile, store, first.dryRun, requests.takeIf { first.profile.requestTracker != null }, err::add, first.tracker, Journal(store, first.profile))
+            val links = LinkSync(first.profile, store, first.dryRun, requests.takeIf { first.profile.requestTracker != null }, err::add, first.tracker, Journal(store, first.profile), tracking = first::tracking)
             syncPage(trackers, store, notice, links, err::add, patience = Duration.INFINITE, ticks = ticks, now = { clock.also { clock = it.plusSeconds(60) } })
             historyPage(trackers, store)
         }
@@ -1793,6 +1793,43 @@ class ProductPagesTest {
             assertEquals(listOf("links · lib 990 entries: 990 done", synchronised[1]), runs(lib))
             assertFalse("newest entries" in lib || "group/app on" in lib)
             assertEquals(listOf("app" to false, "lib" to true, "site" to false), Regex("name=\"tracker\" value=\"([^\"]*)\"( checked=\"checked\")?").findAll(lib).map { it.groupValues[1] to it.groupValues[2].isNotEmpty() }.toList())
+        }
+    }
+
+    /** product R18: a refresh, an edit and a synchronisation count the blockers of other projects that a section declares for the day a work item was blocked, without a blocked label in the profile; the learning base names them by their path, for the project and for a learning source. */
+    @Test
+    fun recordsTheBlockersOfOtherProjects() {
+        val shared = JsonObject(example + mapOf("dependencies" to JsonObject(example.getValue("dependencies").jsonObject - "blockedLabel"), "learning" to Json.parseToJsonElement("""{"sources": ["group/library"]}""")))
+        val tickets = """{"name": "tickets", "provider": "redmine", "apiUrl": "https://requests.example.org", "project": "example", "role": "requests"}"""
+        val product = productOf(shared, tracker("app", """, "access": "write""""), tracker("lib"), tickets)
+        fun waiting(number: Long, vararg blockers: String) =
+            WorkItem(number, "Item $number", WorkItemState.OPEN, "", "Goal\n\n## Blocked by\n\n${blockers.joinToString(" ")}", createdAt = "2026-03-01T08:00:00Z", updatedAt = "2026-03-10T08:00:00Z")
+        val app = fakes.getValue("app")
+        app.addProject("group/app", listOf(waiting(21, at("lib", 12), "#22"), waiting(22, "group/lib#13")))
+        // A source reads its own addresses as its own, and those of the project or from outside the product as those of others.
+        app.addProject("group/library", listOf(waiting(5, "https://app.example.org/group/library/-/issues/6", at("app", 21), "group/lib#12", "https://app.example.org/other/tool/-/issues/9")))
+        val folder = createTempDirectory("product-pages-blockers")
+        fun blockedSince() = store.workItems("https://app.example.org/api/v4", "group/app").map { it.blockedSince }
+        openRecord(product.recorded().first(), folder, err = {})!!.use { record ->
+            val trackers = reached(product, record)
+            pages(product, trackers) { client ->
+                assertEquals(emptyList(), refreshProduct(trackers, store).mapNotNull { it.error })
+                record.catchUp(trackers.first().tracker, store).join()
+                assertEquals(listOf("2026-03-10", "2026-03-10"), blockedSince())
+                client.form("/work-items/app/22", "addLabels" to "ready")
+                assertEquals(listOf("ready"), app.workItem("group/app", 22).labels)
+                assertEquals(listOf("2026-03-10", "2026-03-10"), blockedSince())
+                // The synchronisation keeps in the cache the work item to which it wrote for the request.
+                setting("app", "links", """[{"request": 101, "workItems": [22]}]""")
+                client.synchronise()
+                assertTrue(app.workItem("group/app", 22).labels.size > 1, "${app.workItem("group/app", 22).labels}")
+                assertEquals(listOf("2026-03-10", "2026-03-10"), blockedSince())
+            }
+        }
+        LearningStore.open(folder.resolve(LEARNING_FILE)).use { base ->
+            fun blockers(project: String) = base.items("https://app.example.org/api/v4", project).map { it.blockers }
+            assertEquals(listOf(listOf("#22", "group/lib#12"), listOf("group/lib#13", "request 101")), blockers("group/app"))
+            assertEquals(listOf(listOf("#6", "group/app#21", "group/lib#12", "other/tool#9")), blockers("group/library"))
         }
     }
 
