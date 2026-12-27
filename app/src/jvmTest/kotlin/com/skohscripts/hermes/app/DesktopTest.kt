@@ -1,5 +1,12 @@
 package com.skohscripts.hermes.app
 
+import kotlin.time.Duration.Companion.seconds
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -110,6 +117,25 @@ class DesktopTest {
         }
         assertEquals(listOf(window("chromium"), default), opened(machine = failing))
         opened(machine = Machine(appPath = null) { throw IOException("no program") })
+    }
+
+    /** desktop R15, R16: a call of the window carries what was asked, and brings the window to the front; a call of an older launch carries nothing. */
+    @Test
+    fun callsTheWindowWithWhatWasAsked() = runBlocking {
+        val window = FakeWindow()
+        val asked = CopyOnWriteArrayList<String>()
+        Files.createDirectories(data)
+        val answering = launch(Dispatchers.Default) { answerCalls(data, window) { asked += it } }
+        try {
+            for ((i, call) in listOf("1.9.0\n/home/someone/api.json", "").withIndex()) {
+                assertTrue(callWindow(data, call))
+                withTimeout(5.seconds) { while (window.fronts.get() <= i) delay(10) }
+            }
+        } finally {
+            answering.cancel()
+        }
+        assertEquals(listOf("1.9.0\n/home/someone/api.json", ""), asked.toList())
+        assertEquals(emptyList(), Files.list(data).use { files -> files.filter { "activate" in "${it.fileName}" }.toList() })
     }
 
     /** desktop R6: why a start failed is kept in the data folder and said on the error output; the file is opened when nobody reads that output. */

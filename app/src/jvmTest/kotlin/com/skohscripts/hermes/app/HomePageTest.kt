@@ -1,5 +1,9 @@
 package com.skohscripts.hermes.app
 
+import kotlinx.html.stream.createHTML
+import kotlinx.html.p
+import kotlinx.html.html
+import com.skohscripts.hermes.core.HermesBuild
 import java.io.File
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
@@ -31,6 +35,49 @@ class HomePageTest {
         .findAll(html).map { it.groupValues[1] to tiles(it.groupValues[2]).size }.toList()
 
     private fun tiles(html: String) = Regex("<section class=\"card\">(.*?)</section>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { it.groupValues[1] }.toList()
+
+    /** skeleton R28: every page, with its header or without, ends with the version and the way to all of them, in a shared view too. */
+    @Test
+    fun saysTheVersionAtTheFootOfEveryPage() = testApplication {
+        application {
+            install(RoleGate) {
+                roles = this@HomePageTest.roles
+                share = this@HomePageTest.share
+            }
+            homePage()
+        }
+        fun foot(words: String) = Regex("</main>\\s*<footer class=\"note\">\\s*HERMES <span class=\"mono\">\\Q${HermesBuild.VERSION}\\E</span> · <a href=\"https://github.com/SKOHscripts/hermes/releases\">$words</a>\\s*</footer>")
+        val bare = { createHTML().html { bare { p { +"x" } } } }
+        share.create()
+        for (html in listOf(client.get("/").bodyAsText(), client.get("/") { header(HttpHeaders.Cookie, "$SHARED_COOKIE=${share.cookie()}") }.bodyAsText(), bare())) {
+            assertTrue(foot("All releases").containsMatchIn(html), html)
+        }
+        useLanguage("fr")
+        try {
+            assertTrue(foot("Toutes les versions").containsMatchIn(bare()), bare())
+        } finally {
+            useLanguage("en")
+        }
+    }
+
+    /** desktop R15, R16: the home page says which other HERMES was asked for, to the machine, never to a shared view. */
+    @Test
+    fun saysWhichOtherHermesWasAsked() = testApplication {
+        application {
+            install(RoleGate) {
+                roles = this@HomePageTest.roles
+                share = this@HomePageTest.share
+            }
+            homePage({ installation() }, other = { "Another one was asked." })
+        }
+        val said = "<p role=\"status\">Another one was asked.</p>"
+        assertTrue(said in client.get("/").bodyAsText())
+        // Where nobody signs in, everybody is the machine's own: a shared view is one once there are roles.
+        roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password")))
+        share.create()
+        val shared = client.get("/") { header(HttpHeaders.Cookie, "$SHARED_COOKIE=${share.cookie()}") }.bodyAsText()
+        assertFalse("Another one" in shared, shared)
+    }
 
     /** skeleton R8: while the delivery tracker has no token, the home page says so and leads to the settings, for a role that may give one only. */
     @Test

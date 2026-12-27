@@ -284,14 +284,23 @@ suspend fun launch(
         return Launch.Exit(2)
     }
     val folder = dataDirectory(env)
+    // As the lock of the instance says it (desktop R14).
+    val asked = "${Path.of(path).toAbsolutePath().normalize()}"
     // One instance per data folder (desktop R3); a folder that cannot be written is said by the store.
     val lock = try {
         InstanceLock.take(folder) ?: return Launch.Exit(0).also {
             val running = withContext(Dispatchers.IO) { InstanceLock.holder(folder) }
             val address = running?.let { "http://$HOST:${it.port}/" }
             val ignored = if (dryRun) " Its dry run is unchanged: --dry-run is ignored." else ""
-            out((if (address == null) "HERMES already runs (data folder $folder)." else "HERMES already runs at $address (data folder $folder).") + ignored)
-            if (window && address != null && !(running.window && callWindow(folder))) openBrowser(address, env, folder, machine)
+            val already = (if (address == null) "HERMES already runs (data folder $folder)." else "HERMES already runs at $address (data folder $folder).") + ignored
+            out(already)
+            val differs = running?.otherThan(HermesBuild.VERSION, asked)?.also(out)
+            if (window && address != null) {
+                val called = running.window && callWindow(folder, "${HermesBuild.VERSION}\n$asked")
+                if (!called) openBrowser(address, env, folder, machine)
+                // Only a window that says its version says the rest too (R16).
+                if (differs != null && !(called && running.version != null)) alreadyRunning(folder, listOf(already, differs), machine, err)
+            }
         }
     } catch (e: IOException) {
         null
@@ -468,6 +477,8 @@ private suspend fun serve(
     useLanguage(profile.language)
     val settings = profile.deliveryTracker
     val notice = Notice()
+    // The other HERMES that a second launch asked for, said by the home page (desktop R16).
+    val other = AtomicReference<String?>()
     // Not to who is asked how to protect the installation: they restarted for that, and saved nothing.
     if (former != null && standing != DoorState.Undecided) notice.set(message("restart.done"))
     val ending = CompletableDeferred<Ending>()
@@ -540,7 +551,7 @@ private suspend fun serve(
             this.tour = tour
         }
         menu?.let { menuEntryRoute(it, notice) }
-        homePage(here, notice, menu, tour, tips)
+        homePage(here, notice, menu, tour, tips, other::get)
         featuresPage(notice, tips, here)
         tourRoute(tour, notice)
         tipsRoute(tips, notice)
@@ -629,7 +640,8 @@ private suspend fun serve(
         outbound.close()
         lock?.release()
     }
-    lock?.runs(Instance(port, window = false))
+    val instance = Instance(port, window = false, HermesBuild.VERSION, profileFile?.let { "${it.normalize()}" })
+    lock?.runs(instance)
     if (desktop.window) {
         server.application.quitRoute(ending)
         val folder = dataDirectory(desktop.env)
@@ -640,8 +652,18 @@ private suspend fun serve(
         }
         // A demo has no lock: no second launch looks for it.
         if (opened && window != null && lock != null) {
-            lock.runs(Instance(port, window = true))
-            server.application.launch { answerCalls(folder, window) }
+            lock.runs(instance.copy(window = true))
+            server.application.launch {
+                answerCalls(folder, window) { call ->
+                    // An older launch carries nothing.
+                    val (version, profile) = call.lines().takeIf { it.size == 2 } ?: return@answerCalls
+                    other.set(message("already.other", version, profile, HermesBuild.VERSION, instance.profile.orEmpty()).takeIf { version != HermesBuild.VERSION || profile != instance.profile })
+                    // Back to the home page, which says it (desktop R16).
+                    if (other.get() != null) withContext(Dispatchers.IO) {
+                        openWindow("http://$HOST:$port/", desktop.env, folder, desktop.machine, window, shown = {}, closed = { ending.complete(Ending.QUIT) }, browser = false)
+                    }
+                }
+            }
         }
     }
     return running

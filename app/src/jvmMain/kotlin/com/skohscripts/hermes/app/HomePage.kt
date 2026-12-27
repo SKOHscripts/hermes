@@ -30,7 +30,7 @@ private const val TILE_FEATURES = 4
  * It proposes the entry of the applications [menu] (desktop R5) and the guided [tour] (feature-guide R10) or, without one, a
  * [tips] card (R16); both wait while a failure is told (feature-guide R15).
  */
-internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notice: Notice? = null, menu: MenuOffer? = null, tour: Tour? = null, tips: Tips? = null) {
+internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notice: Notice? = null, menu: MenuOffer? = null, tour: Tour? = null, tips: Tips? = null, other: () -> String? = { null }) {
     routing {
         get("/") {
             val viewer = call.viewer
@@ -52,6 +52,8 @@ internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notic
                         if (viewer?.shared != true) a(href = FEATURES_PAGE) { +message("features.all") }
                     }
                     lastNotice(shown)
+                    // It names a profile file: for the machine itself, never a shared view (desktop R16).
+                    if (viewer?.shared != true && !fromAnotherMachine(call)) lastNotice(other()?.let { Said(it, failed = false) })
                     proposed?.let { menuProposal(it) }
                     walk?.let { tourOffer(it) }
                     tip?.let { tipCard(it) }

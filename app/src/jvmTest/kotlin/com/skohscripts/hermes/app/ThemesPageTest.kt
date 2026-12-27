@@ -93,7 +93,7 @@ class ThemesPageTest {
         for (part in parts) assertTrue(part in html || part in flat(html), "$part\n${flat(html)}")
     }
 
-    private fun section(html: String, heading: String) = visible(html.substringAfter(">$heading</h2>").substringBefore("<h2"))
+    private fun section(html: String, heading: String) = visible(html.substringAfter(">$heading</h2>").substringBefore("<h2").substringBefore("</main>"))
 
     private fun lines(html: String) = Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { visible(it.groupValues[1]) }.toList()
 

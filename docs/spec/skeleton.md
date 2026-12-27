@@ -130,7 +130,10 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   (`feature-guide.md` R1), and above the tiles the banner of `desktop.md` R5, when it applies, then the card of the
   guided tour, when it is offered or waits (`feature-guide.md` R15).
   The navigation of every page starts with "Home". Any path or
-  method that no page answers gets 404 (CFG-12, CFG-33).
+  method that no page answers gets 404 (CFG-12, CFG-33). The version stands at the foot of the page (R28).
+- **R28.** Every page ends with "HERMES <version>", the version in the monospace (`application-theme.md` R12), and
+  a link "All releases" to the releases of HERMES on GitHub, which only a press follows. It is the same in a demo and
+  in a shared view, and names neither a profile nor a folder.
 - **R12.** (moved to `backlog.md` R1 on 2026-12-19, where the page reads the cache)
 - **R13.** (withdrawn on 2026-12-19: the page reads the cache, and a tracker that cannot be read is the notice of a
   failed refresh, `work-queues.md` R25)
@@ -306,6 +309,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `TokenTest.kt::leavesOutTheWhiteSpaceAroundAToken`.
 - R10: `LaunchTest.kt::listensOnLoopbackInPortRange`, `LaunchTest.kt::stopsOnInvalidProfile`,
   `LaunchTest.kt::refusesUnknownOptions`.
+- R28: the foot of a page with its header, of one without, and of a shared view, in both languages
+  (`HomePageTest.kt::saysTheVersionAtTheFootOfEveryPage`).
 - R11: the tiles in the order of the navigation, under its headings, with the first features of their page, the tile
   of a page that a role may not read, the tiles of a shared view, the links to the features and to the documentation
   (`HomePageTest.kt::showsTheHomePage`); the unknown paths
@@ -469,6 +474,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R25 | `ExampleWords.kt`, `Profile.kt` (`decodeProfile`), `Main.kt` (`loaded`), `UnknownWords.kt` | `ExampleWordsTest.kt`, `ProfileTest.kt`, `ProfileFilesTest.kt`, `LaunchTest.kt`, `DemoTest.kt`, `WallETest.kt` |
 | R8, R9 | `Token.kt`, `HomePage.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt`, `HomePageTest.kt`, `LaunchTest.kt` |
 | R10, R14, R24 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
+| R28 | `Theme.kt` (`versionFoot`), `app.css`, `messages.properties`, `messages_fr.properties` | `HomePageTest.kt` |
 | R11 | `HomePage.kt`, `ToDoView.kt`, `Features.kt` | `HomePageTest.kt`, `BacklogPageTest.kt` |
 | R21, R23 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`KnownHosts`) | `LaunchTest.kt` |
 | R15 to R17 | moved to `ci-robot.md` | |

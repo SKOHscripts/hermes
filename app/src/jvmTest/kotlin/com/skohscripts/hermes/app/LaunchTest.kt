@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.HermesBuild
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.FakeGitLabServer
 import com.skohscripts.hermes.conformance.FakeRedmine
@@ -275,7 +276,77 @@ class LaunchTest {
         }
     }
 
-    /** desktop R3: a second launch on the same data folder starts nothing and says where the first runs; it brings the window of the first to the front, or opens a browser when the first has none, unless it is told not to; the lock is freed when the first stops; a demo is not counted. */
+    /** desktop R14, R15, R16: a second launch of another version or with another profile says which one runs and which one was asked, in the terminal and in the window, or in a file that it opens when the instance that runs cannot. */
+    @Test
+    fun saysWhichVersionAndWhichProfileRun() = runBlocking {
+        val shop = exampleProfile()
+        val api = exampleProfile()
+        val started = mutableListOf<List<String>>()
+        val window = FakeWindow()
+        val machine = Machine(appPath = null, window = { window }) { started += it }
+        suspend fun start(profile: String, vararg args: String) = launch(listOf("--profile", profile) + args, env + DISPLAY, MemoryKeyring(), out::add, err::add, machine) { null }
+        val folder = Path.of(env.getValue("XDG_DATA_HOME"), "hermes")
+        val lock = folder.resolve("instance.lock")
+        val file = folder.resolve("already-running.txt")
+        val version = HermesBuild.VERSION
+        fun differs(runs: String) = "The one that runs is $runs; you asked for HERMES $version with the profile $api. Quit the one that runs, then start HERMES again."
+
+        val service = assertIs<Launch.Running>(start(shop, "--no-window"))
+        try {
+            val already = "HERMES already runs at http://127.0.0.1:${service.port}/ (data folder $folder)."
+            val other = differs("HERMES $version with the profile $shop")
+            out.clear()
+            assertEquals(Launch.Exit(0), start(shop, "--no-window"))
+            assertEquals(listOf(already), out)
+            out.clear()
+            assertEquals(Launch.Exit(0), start(api, "--no-window"))
+            assertEquals(listOf(already, other), out)
+            assertTrue(started.isEmpty() && !Files.exists(file), "$started")
+            // From the menu: no window to say it, so the file does.
+            assertEquals(Launch.Exit(0), start(api))
+            assertEquals(listOf(already, other), Files.readAllLines(file))
+            assertEquals(listOf(listOf("xdg-open", "http://127.0.0.1:${service.port}/"), listOf("xdg-open", "$file")), started)
+            // An older one, which left its port alone, has a window that cannot say it either.
+            started.clear()
+            Files.writeString(lock, "${service.port} window")
+            assertEquals(Launch.Exit(0), start(api))
+            assertEquals(differs("an older HERMES, which does not say its version"), Files.readAllLines(file).last())
+            assertEquals(listOf(listOf("xdg-open", "$file")), started)
+            assertEquals("$version\n$api", Files.readString(folder.resolve("activate")))
+        } finally {
+            service.stop()
+        }
+
+        // Taking the lock empties what a former run left.
+        Files.delete(folder.resolve("activate"))
+        Files.writeString(lock, "8000 window")
+        InstanceLock.take(folder)!!.release()
+        assertEquals("", Files.readString(lock))
+
+        started.clear()
+        Files.delete(file)
+        val windowed = assertIs<Launch.Running>(start(shop))
+        try {
+            val home = "http://127.0.0.1:${windowed.port}/"
+            HttpClient().use { client ->
+                assertEquals(Launch.Exit(0), start(api))
+                withTimeout(10.seconds) { while (window.opened.size < 2 || window.fronts.get() < 1) delay(10) }
+                assertEquals(listOf(home, home), window.opened)
+                val said = "You asked for HERMES $version with the profile $api. This window is still HERMES $version with the profile $shop: quit it, then start HERMES again."
+                assertTrue(said in client.get(home).bodyAsText())
+                assertTrue(said in client.get(home).bodyAsText(), "until it stops")
+                assertEquals(Launch.Exit(0), start(shop))
+                withTimeout(10.seconds) { while (window.fronts.get() < 2) delay(10) }
+                assertFalse("You asked for" in client.get(home).bodyAsText())
+            }
+            assertTrue(started.isEmpty() && !Files.exists(file), "$started")
+        } finally {
+            windowed.stop()
+        }
+        assertEquals(emptyList(), err)
+    }
+
+    /** desktop R3, R14: a second launch on the same data folder starts nothing and says where the first runs; it brings the window of the first to the front, or opens a browser when the first has none, unless it is told not to; the lock is freed when the first stops; a demo is not counted. */
     @Test
     fun runsOncePerDataFolder() = runTest {
         val path = exampleProfile()
@@ -286,7 +357,7 @@ class LaunchTest {
         val first = assertIs<Launch.Running>(start("--no-window"))
         val folder = "${env["XDG_DATA_HOME"]}/hermes"
         try {
-            assertEquals("${first.port}", Files.readString(Path.of(folder, "instance.lock")))
+            assertEquals("${first.port} \n${HermesBuild.VERSION}\n$path", Files.readString(Path.of(folder, "instance.lock")))
             out.clear()
             assertEquals(Launch.Exit(0), start("--no-window"))
             assertEquals(listOf("HERMES already runs at http://127.0.0.1:${first.port}/ (data folder $folder)."), out)

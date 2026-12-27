@@ -361,7 +361,8 @@ no value of its own and nothing fetched from elsewhere.
 - **R26.** Every page has the landmarks of a document: its header in `header`, its content in one `main`, and, as
   the first thing the keyboard reaches, the link "Skip to the content", which leads to `main` and is drawn only
   while it has the focus. A page without a header (the sign-in, the first start, the page that unlocks an
-  installation) has its `main` and no such link.
+  installation) has its `main` and no such link. Every page ends with a `footer` after `main`, which says the
+  version (`skeleton.md` R28).
 - **R27.** When a page shows the notice of the last action (`work-queues.md` R25), the notice says whether the
   action failed. The notice of an action that did what was asked is a status, as it was. The notice of an action
   that failed, wholly or for some of what was asked, is an alert for assistive technologies and starts with the

@@ -35,6 +35,7 @@ import java.nio.channels.FileChannel
 import java.nio.channels.OverlappingFileLockException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -104,24 +105,40 @@ internal fun openBrowser(address: String, env: Map<String, String>, dataFolder: 
     if (window == null || !machine.started(window)) machine.open(address)
 }
 
-/** Where an instance runs, and whether it has a [window] of its own to bring to the front (desktop R3). */
-internal data class Instance(val port: Int, val window: Boolean)
+/**
+ * Where an instance runs, whether it has a [window] of its own to bring to the front (desktop R3), and what it runs (R14):
+ * its [version] and the path of its [profile], which an older one does not say.
+ */
+internal data class Instance(val port: Int, val window: Boolean, val version: String? = null, val profile: String? = null) {
+    /** What a launch of [asked] with [with] says when this instance is not that one (R15), or `null`. */
+    fun otherThan(asked: String, with: String): String? {
+        if (version == asked && (profile == null || profile == with)) return null
+        val runs = if (version == null) "an older HERMES, which does not say its version" else "HERMES $version" + profile?.let { " with the profile $it" }.orEmpty()
+        return "The one that runs is $runs; you asked for HERMES $asked with the profile $with. Quit the one that runs, then start HERMES again."
+    }
+}
 
 /** The file that a second launch writes to call the window of the first (desktop R3). */
 private fun activation(folder: Path) = folder.resolve("activate")
 
-/** Calls the window of the instance that runs on [folder]; false when the call cannot be written. */
-internal fun callWindow(folder: Path): Boolean = try {
-    Files.writeString(activation(folder), "")
+/** Calls the window of the instance that runs on [folder], saying what was [asked] (R16); false when the call cannot be written. */
+internal fun callWindow(folder: Path, asked: String = ""): Boolean = try {
+    // Moved into place: the call is never read half written.
+    val next = Files.writeString(folder.resolve("activate.new"), asked)
+    Files.move(next, activation(folder), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     true
 } catch (e: IOException) {
     false
 }
 
-/** Brings [window] to the front each time a second launch on [folder] calls it. */
-internal suspend fun answerCalls(folder: Path, window: AppWindow) {
+/** Brings [window] to the front each time a second launch on [folder] calls it, once [asked] has read what it asked (R16). */
+internal suspend fun answerCalls(folder: Path, window: AppWindow, asked: suspend (String) -> Unit = {}) {
     while (true) {
-        if (withContext(Dispatchers.IO) { runCatching { Files.deleteIfExists(activation(folder)) }.getOrDefault(false) }) window.front()
+        val call = withContext(Dispatchers.IO) { runCatching { Files.readString(activation(folder)).also { Files.delete(activation(folder)) } }.getOrNull() }
+        if (call != null) {
+            asked(call)
+            window.front()
+        }
         delay(300)
     }
 }
@@ -130,7 +147,10 @@ internal suspend fun answerCalls(folder: Path, window: AppWindow) {
 internal class InstanceLock private constructor(private val channel: FileChannel) {
     fun runs(at: Instance) {
         channel.truncate(0)
-        channel.write(ByteBuffer.wrap((if (at.window) "${at.port} window" else "${at.port}").toByteArray()), 0)
+        val first = if (at.window) "${at.port} window" else "${at.port}"
+        // The space before the line break keeps the words of the first line as an older launch reads them.
+        val said = if (at.version == null) first else "$first \n${at.version}\n${at.profile.orEmpty()}"
+        channel.write(ByteBuffer.wrap(said.toByteArray()), 0)
         channel.force(false)
     }
 
@@ -149,19 +169,37 @@ internal class InstanceLock private constructor(private val channel: FileChannel
             } catch (e: OverlappingFileLockException) {
                 false // held by this very process
             }
-            if (!locked) channel.close()
+            // Emptied: what a former run wrote is not what this one is (R14).
+            if (locked) channel.truncate(0) else channel.close()
             return if (locked) InstanceLock(channel) else null
         }
 
         /** The instance that holds the lock of [folder], waited for one second, or `null`. */
         fun holder(folder: Path): Instance? {
             repeat(5) {
-                val words = runCatching { Files.readString(file(folder)).trim().split(' ') }.getOrDefault(emptyList())
-                words.firstOrNull()?.toIntOrNull()?.let { return Instance(it, "window" in words) }
+                val lines = runCatching { Files.readString(file(folder)).lines() }.getOrDefault(emptyList())
+                val words = lines.firstOrNull().orEmpty().trim().split(' ')
+                words.first().toIntOrNull()?.let {
+                    return Instance(it, "window" in words, lines.getOrNull(1)?.ifEmpty { null }, lines.getOrNull(2)?.ifEmpty { null })
+                }
                 Thread.sleep(200)
             }
             return null
         }
+    }
+}
+
+/**
+ * Says [lines] to whoever started HERMES from the menu, when the instance that runs cannot (desktop R16): a file of
+ * the data folder, opened as that of a failed start.
+ */
+internal fun alreadyRunning(folder: Path, lines: List<String>, machine: Machine, err: (String) -> Unit) {
+    val file = folder.resolve("already-running.txt")
+    try {
+        Files.write(file, lines)
+        machine.open("$file")
+    } catch (e: IOException) {
+        err("$file cannot be written: ${e.message}")
     }
 }
 
