@@ -10,7 +10,8 @@ and fixes one work item at a time. Files covered:
 
 Status: implemented on 2026-12-19 (#119); the author reminders of WALL-E, which read the same criteria, are in
 `ci-robot.md` (#120); the figures of the page, its choices on one line and the chips of its table (#204) on
-2026-12-24; the link to the setting that lacks (a part of R10, #349) on 2026-12-27. Tickets: #14, #119, #204, #349.
+2026-12-24; the link to the setting that lacks (#349) and the column of a tracker only read (#353), parts of R10,
+on 2026-12-27. Tickets: #14, #119, #204, #349, #353.
 
 ## 1. Business need
 
@@ -84,7 +85,8 @@ fixing a row each need their right (`roles-permissions.md` R10).
   one; "Order", a list of "most recent first" and "least filled first"; the box "Show the complete ones"; and "Filter",
   which keeps the criterion of the row. Then the table of the rows: the work item, "#<number>" in the monospace, linked
   to its address and followed by its title; its author, "unknown" without one; the day it was created, in the monospace;
-  its score, "<s>/<n>" in a chip, outlined while a criterion is missing (TRI-12); and "Fix", one cell that holds every
+  its score, "<s>/<n>" in a chip, outlined while a criterion is missing (TRI-12); and "Fix", called "Missing" when
+  HERMES writes to the tracker of no row (`product.md` R7), one cell that holds every
   criterion under its name, with the values the item has, each in a chip, "missing" in an outlined chip without any, "to
   specify" in an outlined chip after a theme that is (R3), and the list of R11, then "Save", the button of R11, on a row
   that has a list. The criteria share one cell so that the table folds (`application-theme.md` R16): a column that holds
@@ -150,7 +152,8 @@ fixing a row each need their right (`roles-permissions.md` R10).
 - R9: the labels counted and ordered, no common prefix (`CategorisationTest.kt::listsUnknownStateLabels`, and the
   replay).
 - R10: the page, its figures, its choices and what each sends, its rows and their chips, its hints, a window that
-  the list does not offer, and a profile without criteria (`CategorisationPageTest.kt::listsWhatToCategorise`).
+  the list does not offer, and a profile without criteria (`CategorisationPageTest.kt::listsWhatToCategorise`); the name
+  of the last column on a tracker only read (`CategorisationPageTest.kt::namesWhatItCannotFix`).
 - R11: an exclusive value replaced, a value added, a theme and its parents in one write, nothing to change, a label that is no value, a failure, the
   return address, 404 and 403 (`CategorisationPageTest.kt::fixesARow`).
 

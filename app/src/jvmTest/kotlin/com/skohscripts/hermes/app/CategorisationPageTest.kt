@@ -2,6 +2,8 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.Fault
+import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.CategorisationSettings
@@ -58,7 +60,7 @@ class CategorisationPageTest {
         labels = labels.toList(), author = author, createdAt = created, projectId = 1,
     )
 
-    private fun pages(profile: Profile = example, check: suspend (HttpClient) -> Unit) = testApplication {
+    private fun pages(profile: Profile = example, tracker: DeliveryTracker = this.tracker, check: suspend (HttpClient) -> Unit) = testApplication {
         application { categorisationPage(profile, tracker, store, Notice(), err::add, writing(profile, store)) { "2026-03-18" } }
         check(createClient { followRedirects = false })
     }
@@ -165,6 +167,19 @@ class CategorisationPageTest {
             val html = client.get("/categorisation").bodyAsText()
             assertTrue("<p>The profile has no categorisation criteria." in html && "<table" !in html && "to complete" !in html, html)
             assertEquals(HttpStatusCode.NotFound, client.form("/categorisation/12", "label" to "priority::2").status)
+        }
+    }
+
+    /** categorisation R10: on a tracker that HERMES only reads, no row can be fixed, and the column says what is missing. */
+    @Test
+    fun namesWhatItCannotFix() {
+        val read = object : DeliveryTracker by tracker {
+            override val capabilities = tracker.capabilities - Capability.WRITES
+        }
+        pages(tracker = read) { client ->
+            val html = client.get("/categorisation").bodyAsText()
+            assertEquals(listOf("Work item", "Author", "Created", "Score", "Missing"), rows(html)[0])
+            assertFalse("action=\"/categorisation/" in html, html)
         }
     }
 
