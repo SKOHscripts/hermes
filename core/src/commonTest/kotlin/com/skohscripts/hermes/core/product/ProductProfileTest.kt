@@ -61,6 +61,9 @@ class ProductProfileTest {
             problems(product(app, site, shared = shared)),
         )
         assertEquals("https://app.example.org/{id}", parseProduct(product(app, requests, shared = shared)).single().dependencies!!.workItemAddress)
+        // That of the example counts as absent (skeleton R25): a product written from the example is not refused for it.
+        val copied = parseProduct(product(app, site, shared = dependencies("https://gitlab.example.org/example-group/example-project/-/issues/{id}")))
+        assertEquals(listOf(null, null), copied.trackers.map { it.dependencies!!.workItemAddress })
         val each = parseProduct(product(with(app, own("app")), with(site, own("site")), shared = dependencies(null)))
         assertEquals(listOf("app", "site").map { "https://$it.example.org/{id}" }, each.trackers.map { it.dependencies!!.workItemAddress })
         assertEquals(listOf("https://app.example.org/{id}", null), parseProduct(product(with(app, own("app")), site, shared = dependencies(null))).trackers.map { it.dependencies!!.workItemAddress })

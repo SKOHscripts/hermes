@@ -106,6 +106,7 @@ no value of its own and nothing fetched from elsewhere.
   a text (an outline, `release-notes.md` R15), and, on "Links", the status of a resolved request (green), a drift
   (amber), a sync that failed (red, `links.md` R10, R16) and the workbook to import again (amber,
   `collaborative-priorities.md` R14), and, on "Synchronise", the dry run while it is on (amber, `dry-run.md` R4),
+  and, in its preview and in what was held back, a label that the project does not have (an outline, `dry-run.md` R8),
   and, on "History", the outcome of an entry and the notes and failures of a run (green for "done", an outline
   for a note, red for a failure, `history.md` R5), and, on "Report", the state of a work item to raise (green when
   closed, `weekly-report.md` R9), and, on "Roles", a role that is not enabled (an outline, `roles-permissions.md`

@@ -15,6 +15,7 @@ import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.priorities.Review
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.providers.redmine.RedmineTracker
 import com.skohscripts.hermes.storage.LocalStore
@@ -30,6 +31,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.testing.testApplication
+import kotlinx.html.div
+import kotlinx.html.stream.createHTML
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -78,6 +81,29 @@ class LinksPageTest {
     }
 
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/links").bodyAsText())?.groupValues?.get(1)
+
+    /** links R3: as long as stakeholders of the profile come from the example, the page names them, with the way to their field for who may change it; a shared view says nothing of it. */
+    @Test
+    fun saysThatTheStakeholdersComeFromTheExample() {
+        fun find(html: String) = Regex("<p>[^<]*the example profile.*?</p>").find(html)?.value
+        fun said(profile: Profile): String? {
+            var html = ""
+            pages(profile) { html = it.get("/links").bodyAsText() }
+            return find(html)
+        }
+        fun said(profile: Profile, viewer: Viewer) = find(createHTML(prettyPrint = false).div { exampleStakeholders(profile, viewer) })
+        val first = example.copy(example = example)
+        val link = " <a href=\"/settings#v:priorities.stakeholders\">Settings</a>"
+        val three = "<p>Amy Lind, Bo Chen, Cy Moreau come from the example profile: replace them with those who rate your requests."
+        assertEquals("$three$link</p>", said(first))
+        val one = first.copy(priorities = first.priorities!!.copy(stakeholders = listOf("amy=Ana Roe", "bo=Bo Chen")))
+        assertEquals("<p>Bo Chen comes from the example profile: replace them with those who rate your requests.$link</p>", said(one))
+        assertEquals(null, said(first.copy(priorities = first.priorities!!.copy(stakeholders = listOf("ana=Ana Roe")))))
+        assertEquals(null, said(example))
+        val rights = setOf(Permission.LINKS_READ, Permission.OWN_SETTINGS)
+        assertEquals("$three</p>", said(first, Viewer("Reader", rights, open = false)))
+        assertEquals(null, said(first, Viewer(null, rights, open = false, shared = true)))
+    }
 
     /** The notice of an action that failed (application-theme R27). */
     private suspend fun HttpClient.failure() = Regex("$FAILED_NOTICE([^<]*)</p>").find(get("/links").bodyAsText())?.groupValues?.get(1)

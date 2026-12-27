@@ -91,13 +91,13 @@ class FakeGitLab(private val token: String) {
     /** The writes applied, in order, as the connector's plan mode records them (method, encoded path, JSON body). */
     val writes = mutableListOf<PlannedWrite>()
 
-    /** Adds or replaces [project] (a path such as `group/project`, or a numeric ID), its work items, oldest first, its milestones and its members. */
-    fun addProject(project: String, items: List<WorkItem>, milestones: List<Milestone> = emptyList(), members: List<Member> = emptyList()) {
+    /** Adds or replaces [project] (a path such as `group/project`, or a numeric ID), its work items, oldest first, its milestones, its members and the [labels] that no work item bears. */
+    fun addProject(project: String, items: List<WorkItem>, milestones: List<Milestone> = emptyList(), members: List<Member> = emptyList(), labels: List<String> = emptyList()) {
         projects[project] = items.associateByTo(LinkedHashMap()) { it.number }
         this.milestones[project] = milestones
         this.members[project] = members
-        labels[project] = mutableListOf()
-        bear(project, items.flatMap { it.labels })
+        this.labels[project] = mutableListOf()
+        bear(project, items.flatMap { it.labels } + labels)
     }
 
     /** GitLab creates the label a work item is given when the project has none of that name. */

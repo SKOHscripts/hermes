@@ -7,7 +7,8 @@ and the ongoing releases, on the page "Report". Files covered:
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReportPage.kt`. Tests: `WeeklyReportTest.kt`,
 `ReportPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt`._
 
-Status: implemented on 2026-12-19 (#135). Tickets: #19, #135.
+Status: implemented on 2026-12-19 (#135); the days off of the example (the end of R10) on 2026-12-27 (#345). Tickets:
+#19, #135, #345.
 
 ## 1. Business need
 
@@ -106,7 +107,7 @@ look back at an old period. The reference is the report of the Python HERMES, in
   (`forecast.md` R16) that are neither done nor empty, each with its title, linked to its work items on the page of work
   items (those of its tracker, `product.md` R43), its due date with the days left, its projected end with its slip, its
   cautious date, what remains and its risk, written as on the page "Milestones"; "No ongoing release." when there is
-  none (RPT-14).
+  none (RPT-14). When one has a projected end, the sentence of `forecast.md` R16 on the days off of the example follows.
 
 ### Business rules and data
 
@@ -174,8 +175,8 @@ look back at an old period. The reference is the report of the Python HERMES, in
   the panel with its chips, its figure in the essentials, neither without the key, "None."
   (`ReportPageTest.kt::showsTheFlaggedItems`); the key of the profile, optional, refused empty or misnamed
   (`ProfileTest.kt::readsTheWeeklyReportSettings`).
-- R10: one ongoing release among a closed and an empty one, its link, and none
-  (`ReportPageTest.kt::showsTheOngoingReleases`).
+- R10: one ongoing release among a closed and an empty one, its link, and none; the days off of the example, said with a
+  projected end alone (`ReportPageTest.kt::showsTheOngoingReleases`).
 - R2 to R6, R9: the fixtures `reportWindow`, `reportPeriodStats` and `flaggedItems`, replayed (the replay of
   `conformance.md`).
 
@@ -225,7 +226,7 @@ None: the report reads the cache of `storage.md`, with the entry days of its R19
 | R3 to R6 | `WeeklyReport.kt` (`reportPeriodStats`), `ReportPage.kt` | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ConformanceReplayTest.kt` |
 | R7, R8 | `ReportPage.kt` | `ReportPageTest.kt` |
 | R9 | `WeeklyReport.kt` (`flaggedItems`), `ReportPage.kt`, `Profile.kt` | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt` |
-| R10 | `ReportPage.kt`, `ReleasePages.kt` (`releases`) | `ReportPageTest.kt` |
+| R10 | `ReportPage.kt`, `ReleasePages.kt` (`releases`), `UnknownWords.kt` (`exampleDaysOff`) | `ReportPageTest.kt` |
 
 ### Decisions and pitfalls
 

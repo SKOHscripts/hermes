@@ -47,6 +47,9 @@ data class Profile(
     /** Those of [RETIRED_KEYS] that the file still holds, for the application and WALL-E to say (skeleton R6). */
     @Transient
     val retired: List<String> = emptyList(),
+    /** The example profile, to tell its words from those of the project (skeleton R25); `null` in the demo, which runs on it. */
+    @Transient
+    val example: Profile? = null,
 ) {
     /** The stakeholders who rate the requests, the owner marked (collaborative-priorities R2, R3). */
     val stakeholders: List<Stakeholder> get() = stakeholders(priorities?.stakeholders.orEmpty().mapNotNull(::stakeholderOf), priorities?.owner)
@@ -352,6 +355,11 @@ private val GITHUB_PROJECT = Regex("[^/\\s]+/[^/\\s]+")
 /** The keys of an earlier release that a profile may still hold, whatever their value, and that nothing reads (skeleton R6). */
 val RETIRED_KEYS: Set<String> = setOf("dependencies.requestLink")
 
+/** The addresses that the example gives to a work item, to its request tracker and to a request: the first and the last are replaced (skeleton R25). */
+internal const val EXAMPLE_WORK_ITEM = "https://gitlab.example.org/example-group/example-project/-/issues/{id}"
+private const val EXAMPLE_REQUESTS = "https://requests.example.org"
+private const val EXAMPLE_REQUEST = "$EXAMPLE_REQUESTS/issues/{id}"
+
 /** The profile table as data; profiles/profile.schema.json says the same (ProfileFilesTest). */
 val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("\$schema", ValueType.STRING, required = false),
@@ -380,8 +388,8 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
 ) + markers("dependencies.tableMarkers") + listOf(
     text("dependencies.syncMarker", pattern = holding("ids", "<!-- BLOCKERS:SYNC {ids} -->", what = "the numbers go")),
 ) + markers("dependencies.contextMarkers", startPattern = holding("id", "<!-- BLOCKERS:CONTEXT {id} -->")) + markers("dependencies.steeringMarkers") + listOf(
-    text("dependencies.workItemAddress", required = false, pattern = holding("id", "https://gitlab.example.org/example-group/example-project/-/issues/{id}")),
-    text("dependencies.requestAddress", required = false, pattern = holding("id", "https://requests.example.org/issues/{id}")),
+    text("dependencies.workItemAddress", required = false, pattern = holding("id", EXAMPLE_WORK_ITEM)),
+    text("dependencies.requestAddress", required = false, pattern = holding("id", EXAMPLE_REQUEST)),
     texts("dependencies.nearFinalStates"),
     texts("dependencies.workflowStates"),
     text("dependencies.blockedLabel", required = false),
@@ -418,7 +426,7 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     text("workQueues.importance.optional", required = false),
     ProfileRule("requestTracker", ValueType.OBJECT, required = false),
     ProfileRule("requestTracker.provider", ValueType.STRING, required = true, allowed = listOf("redmine")),
-    ProfileRule("requestTracker.apiUrl", ValueType.STRING, required = true, pattern = ADDRESS.copy(example = "https://requests.example.org")),
+    ProfileRule("requestTracker.apiUrl", ValueType.STRING, required = true, pattern = ADDRESS.copy(example = EXAMPLE_REQUESTS)),
     texts("requestTracker.followedFields", required = false),
     texts("requestTracker.solvableStatuses", minItems = 1, required = false),
     text("requestTracker.versionLabelPrefix", required = false),
@@ -527,9 +535,16 @@ internal fun decodeProfile(root: JsonElement): Profile {
     val country = profile.forecast.holidayCountry
     if (country != null && !PublicHolidays.isSupported(country)) throw ProfileException(listOf("forecast.holidayCountry: no holiday calendar for $country"))
     val tracker = profile.deliveryTracker
+    val requests = profile.requestTracker?.let { it.copy(apiUrl = it.apiUrl.removeSuffix("/")) }
     return profile.copy(
         deliveryTracker = tracker.copy(apiUrl = tracker.apiUrl.removeSuffix("/")),
-        requestTracker = profile.requestTracker?.let { it.copy(apiUrl = it.apiUrl.removeSuffix("/")) },
+        dependencies = profile.dependencies?.let {
+            it.copy(
+                workItemAddress = it.workItemAddress.takeIf { address -> address != EXAMPLE_WORK_ITEM },
+                requestAddress = if (requests != null && it.requestAddress == EXAMPLE_REQUEST) it.requestAddress.replace(EXAMPLE_REQUESTS, requests.apiUrl) else it.requestAddress,
+            )
+        },
+        requestTracker = requests,
         retired = RETIRED_KEYS.filter { (root as JsonObject).at(it) != null },
     )
 }

@@ -346,7 +346,7 @@ internal fun Application.settingsPage(
     restarts: Boolean = false,
 ) {
     /** The profile of the file, which the next start reads; `null` when it cannot be. */
-    fun saved(): Profile? = file?.let { runCatching { parseProduct(Files.readString(it)).single() }.getOrNull() }
+    fun saved(): Profile? = file?.let { runCatching { parseProduct(Files.readString(it)).single().copy(example = profile.example) }.getOrNull() }
 
     /** Whether HERMES runs with something else than what was [saved], until it restarts (R4). */
     fun late(saved: Profile?) = saved != profile || live.values.any(LiveSecret::waits)

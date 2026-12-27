@@ -28,6 +28,29 @@ class ProfileFilesTest {
         assertEquals(ReminderSettings("needs-categorisation", "2026-01-01"), profile.categorisation!!.reminders)
     }
 
+    /** skeleton R25: the committed example holds each word that the pages say, and the two addresses that HERMES replaces: whoever changes one here changes what a page says. */
+    @Test
+    fun exampleWordsAreThoseOfTheFile() {
+        val example = parseProfile(File(profiles, "example.json").readText())
+        assertEquals(
+            mapOf(
+                "dependencies.priorityScale" to listOf("priority::1", "priority::2", "priority::3", "priority::4"),
+                "dependencies.blockedLabel" to listOf("state::blocked"),
+                "dependencies.fallbackState" to listOf("state::ready"),
+                "requestTracker.versionLabelPrefix" to listOf("version:"),
+                "priorities.arbitrateLabel" to listOf("to-arbitrate"),
+                "priorities.stakeholders" to listOf("Amy Lind", "Bo Chen", "Cy Moreau"),
+                "forecast.holidayCountry" to listOf("FR"),
+                "forecast.extraHolidays" to listOf("2026-05-15"),
+            ),
+            example.copy(example = example).exampleWords().groupBy({ it.key }, { it.text }),
+        )
+        val dependencies = Json.parseToJsonElement(File(profiles, "example.json").readText()).jsonObject["dependencies"]!!.jsonObject
+        assertEquals("https://requests.example.org/issues/{id}", dependencies["requestAddress"]!!.jsonPrimitive.content)
+        assertEquals("https://gitlab.example.org/example-group/example-project/-/issues/{id}", dependencies["workItemAddress"]!!.jsonPrimitive.content)
+        assertEquals(null, example.dependencies!!.workItemAddress)
+    }
+
     /** skeleton R7: the schema and PROFILE_RULES have the same keys, types, required keys and rules, and the schema refuses unknown keys at every level; so do the trackers of a product, listed instead of the one of the profile. */
     @Test
     fun schemaMatchesValidation() {

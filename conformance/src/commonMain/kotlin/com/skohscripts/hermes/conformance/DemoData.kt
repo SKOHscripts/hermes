@@ -45,6 +45,9 @@ object DemoData {
         11L to Steering(listOf("state::ready", "priority::3", "theme:robot", "scope::optional")),
     )
 
+    /** The labels that the project has and no work item bears yet, those that a synchronisation of the demo sets. */
+    private val unborne = listOf("version:0.1", "version:0.2", "to-arbitrate", "priority::4")
+
     /** The two versions of the demo project. */
     val milestones: List<Milestone> = listOf(Milestone(1, "0.1", true), Milestone(2, "0.2", true))
 
@@ -102,7 +105,7 @@ object DemoData {
     )
 
     fun fake(token: String = TOKEN): FakeGitLab = FakeGitLab(token).apply {
-        addProject(PROJECT, workItems, milestones, members)
+        addProject(PROJECT, workItems, milestones, members, unborne)
         setFamily(PROJECT, family)
         // The same family as the hierarchy of the project reads it, and one item of the backlog under another.
         for (task in family.children) addTask(PROJECT, HierarchyItem(task.number, family.parent.number, task.title, task.state))

@@ -23,7 +23,8 @@ private const val API = "https://gitlab.example.org/api/v4"
 private const val PROJECT = "example-group/example-project"
 
 class DependencyPanelsPageTest {
-    private val example = parseProfile(File("../profiles/example.json").readText())
+    // With the address of its own work items, for those that are not cached: that of the example counts as absent (skeleton R25).
+    private val example = parseProfile(File("../profiles/example.json").readText()).let { it.copy(dependencies = it.dependencies!!.copy(workItemAddress = "https://gitlab.example.org/$PROJECT/-/issues/{id}")) }
     private val store = LocalStore.open(createTempDirectory("dependency-panels-test").resolve("hermes.db"))
     private val fake = FakeGitLab(TEST_TOKEN)
     private val tracker = GitLabTracker(API, PROJECT, TEST_TOKEN, mockClient(fake), retries = 0)

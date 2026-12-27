@@ -143,6 +143,23 @@ class ProfileTest {
         assertEquals(null, parseProfile(valid).dependencies)
     }
 
+    /** skeleton R25: the addresses of the example never serve: that of a work item is left out, that of a request is taken at the address of the request tracker; those that somebody wrote stay. */
+    @Test
+    fun replacesTheAddressesOfTheExample() {
+        fun addresses(workItem: String, request: String, requests: String?) = parseProfile(
+            withDependencies("""$dependencies, "workItemAddress": "$workItem", "requestAddress": "$request"""").dropLast(1) +
+                requests?.let { """, "requestTracker": {"provider": "redmine", "apiUrl": "$it"}""" }.orEmpty() + "}",
+        ).dependencies!!.let { it.workItemAddress to it.requestAddress }
+        val workItem = "https://gitlab.example.org/example-group/example-project/-/issues/{id}"
+        val request = "https://requests.example.org/issues/{id}"
+        assertEquals(null to "https://support.example.com/redmine/issues/{id}", addresses(workItem, request, "https://support.example.com/redmine/"))
+        assertEquals(null to request, addresses(workItem, request, "https://requests.example.org"))
+        // A number alone would lead to a work item.
+        assertEquals(null to request, addresses(workItem, request, null))
+        val mine = "https://gitlab.example.com/acme/app/-/issues/{id}" to "https://tickets.example.com/{id}"
+        assertEquals(mine, addresses(mine.first, mine.second, "https://support.example.com"))
+    }
+
     /** dependencies R25: every problem of the dependencies object is listed, placeholders included. */
     @Test
     fun listsEveryProblemOfTheDependencySettings() {

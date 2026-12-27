@@ -378,6 +378,7 @@ internal fun Application.syncPage(
             val written = trackers.writtenTo(sync.requests)
             val dry = trackers.held(sync.requests)
             val sections = sync.requests?.writes == true
+            val words = written.wordsWritten(store, first)
             val running = last.get()?.job?.isActive == true
             call.respondHtml {
                 syncHead("sync.pageTitle")
@@ -402,7 +403,7 @@ internal fun Application.syncPage(
                     )
                     lastNotice(shown)
                     // The option of the command line holds them all: one card says it (dry-run R3).
-                    for (one in if (first.dryRun.forced) written.take(1) else written) dryRunState(one, one in dry)
+                    for (one in if (first.dryRun.forced) written.take(1) else written) dryRunState(one, one in dry, words.getValue(one), call.viewer)
                     for (one in trackers - written) p { +one.said(message("sync.readOnly")) }
                     h2 { +message("sync.does") }
                     // The steps in their order, each one that this profile leaves out with its reason.
@@ -469,7 +470,7 @@ internal fun Application.syncPage(
         }
         get("/sync/preview") {
             // Nothing is sent, and nothing read is kept.
-            val blocks = plan().map { it to it.of.cached(store) }
+            val blocks = plan().map { one -> one.of.cached(store).let { Triple(one.of, one.planned.checked(one.of.tracker, it), it) } }
             call.respondHtml {
                 syncHead("preview.pageTitle")
                 page("/sync/preview", call.viewer) {
@@ -478,7 +479,7 @@ internal fun Application.syncPage(
                         line = trackers.singleOrNull()?.let { one -> { projectLine(one) } },
                         actions = { a(href = "/sync", classes = LINK_BUTTON) { +message("preview.back") } },
                     )
-                    for ((one, cached) in blocks) trackerWrites(one.of, one.planned, "preview.figure.total", cached)
+                    for ((of, planned, cached) in blocks) trackerWrites(of, planned, "preview.figure.total", cached)
                 }
             }
         }

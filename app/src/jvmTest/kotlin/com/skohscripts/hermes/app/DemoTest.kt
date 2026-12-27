@@ -39,6 +39,31 @@ class DemoTest {
         }
     }
 
+    /** skeleton R25: the demo runs on the example on purpose: none of its pages says that a word comes from the example, nor that its project lacks a label (dry-run R4, R8), whether it writes or holds back. */
+    @Test
+    fun saysNoWordOfTheExample() = runTest {
+        for (options in listOf(emptyList(), listOf("--dry-run"))) {
+            val running = assertIs<Launch.Running>(launch(listOf("--demo") + options, emptyMap(), MemoryKeyring(), {}, {}) { null })
+            try {
+                HttpClient { followRedirects = false }.use { client ->
+                    val address = "http://127.0.0.1:${running.port}"
+                    client.submitForm("$address/links", parameters { append("request", "4021"); append("workItems", "5,11") })
+                    client.submitForm("$address/links", parameters { append("request", "4024"); append("workItems", "7") })
+                    val preview = visible(client.get("$address/sync/preview").bodyAsText())
+                    assertTrue("Labels added: version:0.2" in preview, preview)
+                    client.submitForm("$address/sync")
+                    while (client.get("$address/sync/progress").status != HttpStatusCode.SeeOther) Thread.sleep(20)
+                    for (page in listOf("/sync", "/sync/preview", "/sync/held", "/links", "/milestones", "/work-items?milestone=0.2", "/report")) {
+                        val html = visible(client.get("$address$page").bodyAsText())
+                        for (part in listOf("the example", "not in the project", "in the project: the tracker")) assertTrue(part !in html, "$page: $part\n$html")
+                    }
+                }
+            } finally {
+                running.stop()
+            }
+        }
+    }
+
     /** skeleton R22: the demo serves a synthetic request tracker with the key "demo-key", so that a link is recorded, its sub-requests discovered and its requests read. */
     @Test
     fun demoSynchronisesALink() = runTest {

@@ -41,7 +41,8 @@ private const val API = "https://gitlab.example.org/api/v4"
 private const val PROJECT = DemoData.PROJECT
 
 class ToDoPageTest {
-    private val example = parseProfile(File("../profiles/example.json").readText())
+    // With the address of its own work items, for those that are not cached: that of the example counts as absent (skeleton R25).
+    private val example = parseProfile(File("../profiles/example.json").readText()).let { it.copy(dependencies = it.dependencies!!.copy(workItemAddress = "https://gitlab.example.org/$PROJECT/-/issues/{id}")) }
     private val store = LocalStore.open(createTempDirectory("to-do-test").resolve("hermes.db"))
     private val fake = DemoData.fake(TEST_TOKEN)
     private val errors = mutableListOf<String>()

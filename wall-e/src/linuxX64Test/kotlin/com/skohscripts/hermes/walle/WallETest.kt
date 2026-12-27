@@ -152,6 +152,20 @@ class WallETest {
         assertTrue("\n| [#901](https://requests.example.org/issues/901) | Request | " in fake.workItem(PROJECT, 1).description, fake.workItem(PROJECT, 1).description)
     }
 
+    /**
+     * skeleton R25: with the addresses of a first profile, WALL-E writes a blocker as its number, which the tracker makes a link of, and a request at the address of the request tracker, also in
+     * place of the links to the example that an earlier version wrote.
+     */
+    @Test
+    fun writesNoAddressOfTheExample() {
+        val profile = "build/wall-e-first-profile.json"
+        writeFile(profile, readFile(PROFILE).replace("\"apiUrl\": \"https://requests.example.org\"", "\"apiUrl\": \"https://support.example.com\""))
+        val fake = project(item(2, section("https://gitlab.example.org/example-group/example-project/-/issues/3", "https://requests.example.org/issues/901")), item(3))
+        withTracker(fake) { apiUrl -> assertEquals(0, wallE("--profile", profile, "--api-url", apiUrl, "--project", PROJECT), "$err") }
+        val written = fake.workItem(PROJECT, 2).description
+        assertTrue("\n| #3 | Tracker | " in written && "\n| [#901](https://support.example.com/issues/901) | Request | " in written && "example.org" !in written, written)
+    }
+
     /** ci-robot R2: the variable decides the mode, --dry-run forces the dry run, and an unknown value stops WALL-E. */
     @Test
     fun takesTheModeFromTheVariable() {

@@ -2,6 +2,9 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.FakeGitLabServer
+import com.skohscripts.hermes.conformance.FakeRedmine
+import com.skohscripts.hermes.conformance.FakeRedmineServer
+import com.skohscripts.hermes.core.Request
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.parseProfile
@@ -609,6 +612,46 @@ class LaunchTest {
         } finally {
             running.stop()
             server.stop()
+        }
+    }
+
+    /**
+     * skeleton R25: with the profile that a first start copies, where only the trackers and their secrets are given, a synchronisation writes no address of the example: a blocker is its number,
+     * which the tracker makes a link of, and a request leads to the request tracker of the profile. The next one has nothing to put right.
+     */
+    @Test
+    fun writesNoAddressOfTheExample() = runTest {
+        val project = "acme/app"
+        fun item(number: Long, description: String) = WorkItem(number, "Item $number", WorkItemState.OPEN, "https://gitlab.example.com/$project/-/issues/$number", description, projectId = 1)
+        val fake = FakeGitLab(TEST_TOKEN).apply { addProject(project, listOf(item(1, "Goal\n\n## Blocked by\n\n#2\n"), item(2, "Goal"))) }
+        val tracker = FakeGitLabServer.start(fake)
+        val requests = FakeRedmineServer.start(FakeRedmine("key").apply { addRequest(Request(101, "Export for all", "New", "Batch A", "0.2")) })
+        val path = Path.of(env["XDG_CONFIG_HOME"]!!, "hermes", "profile.json")
+        val configured = File("../profiles/example.json").readText()
+            .replace("\"apiUrl\": \"https://gitlab.example.org/api/v4\"", "\"apiUrl\": \"${tracker.apiUrl}\"").replace("\"project\": \"example-group/example-project\"", "\"project\": \"$project\"")
+            .replace("\"apiUrl\": \"https://requests.example.org\"", "\"apiUrl\": \"${requests.apiUrl}\"")
+        Files.createDirectories(path.parent)
+        Files.writeString(path, configured)
+        val running = assertIs<Launch.Running>(run(env = env + (REQUEST_KEY_VARIABLE to "key")), "$err")
+        try {
+            HttpClient { followRedirects = false }.use { client ->
+                val address = "http://127.0.0.1:${running.port}"
+                suspend fun send(path: String, vararg fields: Pair<String, String>) = client.submitForm("$address$path", Parameters.build { fields.forEach { (name, value) -> append(name, value) } })
+                send("/links", "request" to "101", "workItems" to "1")
+                send("/sync/dry-run", "state" to "off", "confirm" to "yes")
+                send("/sync")
+                while (client.get("$address/sync/progress").status != HttpStatusCode.SeeOther) Thread.sleep(20)
+                val written = fake.workItem(project, 1).description
+                assertTrue("\n| [#101](${requests.apiUrl}/issues/101) | Request |" in written && "\n| #2 | Tracker |" in written, written)
+                assertFalse("example.org" in fake.writes.joinToString { "${it.body}" })
+                assertTrue("<p class=\"empty\">Nothing to write.</p>" in client.get("$address/sync/preview").bodyAsText())
+                // The page of the links leads to the request too.
+                assertTrue("<a href=\"${requests.apiUrl}/issues/101\">#101</a>" in client.get("$address/links").bodyAsText())
+            }
+        } finally {
+            running.stop()
+            tracker.stop()
+            requests.stop()
         }
     }
 

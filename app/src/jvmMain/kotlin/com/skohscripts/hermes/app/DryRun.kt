@@ -15,6 +15,7 @@ import com.skohscripts.hermes.core.dependencies.RunText
 import com.skohscripts.hermes.core.links.PlannedSection
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.core.profile.ExampleWord
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -160,6 +161,8 @@ internal class Planned(
     val run: RunPlan? = null,
     /** Why there is no run, when there should be one. */
     val noRun: String? = null,
+    /** The labels that the project does not have, known once a page shows the writes ([checked]). */
+    val newLabels: NewLabels = NewLabels(),
 ) {
     /** A write is one row of the list (dry-run § Business rules). */
     val size: Int get() = changes.size + sections.size + (run?.writes?.size ?: 0)
@@ -176,13 +179,16 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
     routing {
         for (one in trackers) post(one.at("/sync/dry-run")) {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val on = when (call.form()["state"]) {
+            val form = call.form()
+            val on = when (form["state"]) {
                 "on" -> true
                 "off" -> false
                 else -> return@post call.respond(HttpStatusCode.BadRequest)
             }
             if (one.dryRun.forced) {
                 notice.set(one.said(message("dryRun.forced")), failed = true)
+            } else if (!on && form["confirm"] == null && one.wordsWritten(store, links = one === trackers.first()).isNotEmpty()) {
+                notice.set(one.said(message("dryRun.unconfirmed")), failed = true)
             } else {
                 one.dryRun.turn(on)
                 notice.set(one.said(message(if (on) "dryRun.nowOn" else "dryRun.nowOff")))
@@ -192,7 +198,7 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
         get(HELD_PAGE) {
             val kept = trackers.mapNotNull { one -> one.dryRun.last?.let { one to it } }
             val held = kept.maxByOrNull { (_, last) -> last.at }?.second
-            val blocks = kept.filter { (_, last) -> last.operation === held?.operation }.map { (one, last) -> Triple(one, last, one.cached(store)) }
+            val blocks = kept.filter { (_, last) -> last.operation === held?.operation }.map { (one, last) -> one.cached(store).let { Triple(one, last.checked(one.tracker, it), it) } }
             // What the operation wrote to the trackers whose dry run is off.
             val written = if (trackers.size > 1) notice.take() else null
             call.respondHtml {
@@ -240,8 +246,8 @@ internal fun P.projectLine(of: Reached) = +message("page.projectLine", of.profil
 internal suspend fun Reached.cached(store: LocalStore): Map<Long, WorkItem> =
     withContext(Dispatchers.IO) { store.workItems(profile.deliveryTracker.apiUrl, profile.deliveryTracker.project).associateBy { it.number } }
 
-/** The state of the mode of the tracker [of] in a card, as a chip beside its name, with its button, on the page "Synchronise" (dry-run R4, product R4). */
-internal fun FlowContent.dryRunState(of: Reached, on: Boolean) = section("card state") {
+/** The state of the mode of the tracker [of] in a card, as a chip beside its name, with its button, on the page "Synchronise", and the [words] of the example that would be written there (dry-run R4, product R4). */
+internal fun FlowContent.dryRunState(of: Reached, on: Boolean, words: List<ExampleWord>, viewer: Viewer?) = section("card state") {
     val forced = of.dryRun.forced
     val delivery = of.profile.deliveryTracker
     // The option of the command line holds every tracker: its card names none (dry-run R3).
@@ -256,12 +262,15 @@ internal fun FlowContent.dryRunState(of: Reached, on: Boolean) = section("card s
     }
     if (forced) {
         p { +message("dryRun.forced") }
+        writtenWords(words, of.profile, viewer)
         return@section
     }
     p { +message(if (on) "dryRun.on" else "dryRun.off") }
     if (on) note { +message("dryRun.on.hint", delivery.project, Url(delivery.apiUrl).host) }
+    writtenWords(words, of.profile, viewer)
     form(action = of.at("/sync/dry-run"), method = FormMethod.post) {
         hiddenInput(name = "state") { value = if (on) "off" else "on" }
+        if (on) confirmWords(words, of)
         p {
             button(type = ButtonType.submit) {
                 val turn = message(if (on) "dryRun.turnOff" else "dryRun.turnOn")
@@ -308,9 +317,10 @@ private fun FlowContent.plannedWrites(planned: Planned, project: String, total: 
         if (read.isNotEmpty()) div("method") { for (sentence in read) p(SECONDARY) { +sentence } }
     }
     if (planned.failures.isNotEmpty()) ul { for (failure in planned.failures) li { +failure } }
+    countedLabels(planned.newLabels)
     if (planned.read != null) {
         if (hasRun) blockHeading(tracker, message("preview.links.heading"))
-        changesTable(planned.changes, project, hasRun, tracker, item)
+        changesTable(planned.changes, planned.newLabels, project, hasRun, tracker, item)
     }
     if (planned.sections.isNotEmpty()) {
         blockHeading(tracker, message("preview.sections.heading"))
@@ -318,11 +328,11 @@ private fun FlowContent.plannedWrites(planned: Planned, project: String, total: 
     }
     if (!hasRun) return
     if (planned.read != null) blockHeading(tracker, message("preview.run.heading"))
-    if (planned.run == null) p { +planned.noRun.orEmpty() } else runTable(planned.run, project, under = planned.read != null, tracker, item)
+    if (planned.run == null) p { +planned.noRun.orEmpty() } else runTable(planned.run, planned.newLabels, project, under = planned.read != null, tracker, item)
 }
 
 /** The [changes] in order: the work item, and what would change (links R24, dry-run R12). */
-private fun FlowContent.changesTable(changes: List<PlannedChange>, project: String, withRun: Boolean, tracker: String?, item: (Long) -> Pair<String, String>?) {
+private fun FlowContent.changesTable(changes: List<PlannedChange>, new: NewLabels, project: String, withRun: Boolean, tracker: String?, item: (Long) -> Pair<String, String>?) {
     if (changes.isEmpty()) {
         empty(message("preview.nothing"))
         return
@@ -337,6 +347,7 @@ private fun FlowContent.changesTable(changes: List<PlannedChange>, project: Stri
                         val words = wouldChange(change)
                         if (change is PlannedChange.Update) {
                             +asSentence(words)
+                            markedLabels(change.added, new)
                             if (change.before.description != change.after.description) descriptionLines(change.before.description, change.after.description)
                         } else {
                             +words
@@ -349,7 +360,7 @@ private fun FlowContent.changesTable(changes: List<PlannedChange>, project: Stri
 }
 
 /** The planned writes of the dependency run, in order, with its notes, [under] the heading of the run when the page has one (dependencies R31). */
-private fun FlowContent.runTable(plan: RunPlan, project: String, under: Boolean, tracker: String?, item: (Long) -> Pair<String, String>?) {
+private fun FlowContent.runTable(plan: RunPlan, new: NewLabels, project: String, under: Boolean, tracker: String?, item: (Long) -> Pair<String, String>?) {
     if (plan.notes.isNotEmpty()) {
         if (under) h3 { +message("preview.notes") } else blockHeading(tracker, message("preview.notes"))
         ul { for (note in plan.notes) li { +note.worded() } }
@@ -367,6 +378,7 @@ private fun FlowContent.runTable(plan: RunPlan, project: String, under: Boolean,
                     td { +message("preview.step.${write.step.name}") }
                     td {
                         +write.says.worded()
+                        markedLabels(write.added, new)
                         write.change?.description?.let { descriptionLines(write.read.orEmpty(), it) }
                     }
                 }

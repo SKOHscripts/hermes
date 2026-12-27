@@ -12,6 +12,7 @@ import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.NewerStoreException
 import com.skohscripts.hermes.storage.SavedBaseException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -122,12 +123,14 @@ class BackupTest {
     @Test
     fun aCopyThatFailsStopsNothing() = runTest {
         val errors = mutableListOf<String>()
+        val said = CompletableDeferred<Unit>()
         // A file where the directory of the copies should be.
         Files.writeString(dir.resolve("backups"), "not a directory")
         LocalStore.open(dir.resolve("hermes.db")).use { store ->
-            openRecord(profile, dir, errors::add, noon("2026-03-02"))!!.use { record ->
+            openRecord(profile, dir, { errors += it; said.complete(Unit) }, noon("2026-03-02"))!!.use { record ->
                 val counts = refreshCache(InMemoryTracker(listOf(WorkItem(1, "One", WorkItemState.OPEN, ""))), store, settings, profile.tracking(), record)
-                record.backUp().join()
+                // The copy that the refresh starts: backUp() would try again, and fail again, once this one is over.
+                said.await()
                 assertEquals(1, counts.items)
                 assertTrue(assertNotNull(record.copyFailure).startsWith("the copy of 2026-03-02 failed: "), record.copyFailure)
                 assertEquals(listOf("learning base: ${record.copyFailure}"), errors)

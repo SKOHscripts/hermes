@@ -22,6 +22,7 @@ import com.skohscripts.hermes.core.history.Outcome
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.Part
+import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.core.roles.READER
 import com.skohscripts.hermes.providers.requestLink
@@ -1101,6 +1102,54 @@ class ProductPagesTest {
             assertTrue(leads())
             dryRuns[1].turn(true)
             assertFalse(leads())
+        }
+    }
+
+    /** dry-run R4: in a product, the card of each tracker names the words of the example that a synchronisation writes there, those of the links on the card of the first alone, and its switch asks for a box of its own; the one card of the option of the command line names the words of them all. */
+    @Test
+    fun namesTheWordsOfTheExampleForEachTracker() {
+        holdTheSameBlockers()
+        val product = steered()
+        // As a start reads the profiles (skeleton R25), but the request tracker of the example is another one: this one is the team's.
+        val compared = parseProfile("$example").let { it.copy(requestTracker = it.requestTracker!!.copy(apiUrl = "https://other.example.org")) }
+        fun first(dryRun: (Reached) -> DryRun) = reached(product).map { Reached(it.profile.copy(example = compared), it.tracker, dryRun(it), name = it.name) }
+        fun cards(html: String) = Regex("<section class=\"card state\" id=\"([^\"]*)\">(.*?)</section>", RegexOption.DOT_MATCHES_ALL).findAll(html).associate { card ->
+            card.groupValues[1] to Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(card.groupValues[2]).map { visible(it.groupValues[1]).replace(" :", ":") }.toList()
+        }
+        val scale = "dependencies.priorityScale: priority::1, priority::2, priority::3, priority::4"
+        val others = listOf("dependencies.blockedLabel: state::blocked", "dependencies.fallbackState: state::ready", "priorities.arbitrateLabel: to-arbitrate", "priorities.stakeholders: Amy Lind, Bo Chen, Cy Moreau")
+        pages(product, first { it.dryRun }) { client ->
+            dryRuns.forEach { it.turn(true) }
+            val html = client.get("/sync").bodyAsText()
+            assertEquals(mapOf("dry-run-app" to listOf(scale) + others, "dry-run-lib" to listOf(scale)), cards(html))
+            assertEquals(listOf("app", "lib").map { "Write these words to the tracker · $it" }, Regex("<input type=\"checkbox\"[^>]*aria-label=\"([^\"]*)\"").findAll(html).map { it.groupValues[1] }.toList())
+            client.form("/sync/dry-run/lib", "state" to "off")
+            assertEquals("failed: lib: Tick the box to turn the dry run off: the profile still holds words of the example.", noticeOf(client.get("/sync").bodyAsText()))
+            client.form("/sync/dry-run/lib", "state" to "off", "confirm" to "yes")
+            assertEquals("lib: The dry run is now off.", noticeOf(client.get("/sync").bodyAsText()))
+            assertEquals(listOf(true, false), dryRuns.take(2).map { it.on })
+        }
+        // The scale is that of app, whose work items bear it, and still that of the example for lib.
+        hold("app", listOf(WorkItem(12, "Twelve of app", WorkItemState.OPEN, "", labels = listOf("priority::1"))))
+        pages(product, first { DryRun(store, it.profile.deliveryTracker, forced = true) }) { client -> assertEquals(mapOf("dry-run" to others + scale), cards(client.get("/sync").bodyAsText())) }
+    }
+
+    /** dry-run R8: in a product, the block of a tracker counts and marks the labels that its own project does not have, whatever another one has. */
+    @Test
+    fun marksTheLabelsThatEachProjectLacks() {
+        holdTheSameBlockers()
+        fakes.getValue("app").addProject("group/app", store.workItems("https://app.example.org/api/v4", "group/app"), labels = listOf("priority::3", "priority::4", "state::blocked"))
+        val product = steered()
+        pages(product, reached(product)) { client ->
+            dryRuns.forEach { it.turn(true) }
+            assertEquals(HELD_PAGE, client.synchronise())
+            for (page in listOf("/sync/preview", HELD_PAGE)) {
+                val said = client.get(page).bodyAsText().split("<h2>").drop(1).associate { block ->
+                    block.substringBefore("</h2>") to
+                        (Regex("<p>([^<]*) in the project: the tracker would create").find(block)?.groupValues?.get(1) to Regex("not in the project</span> ([^<]*)</span>").findAll(block).map { it.groupValues[1] }.toSet())
+                }
+                assertEquals(mapOf("app" to (null to emptySet()), "lib" to ("3 labels do not exist" to setOf("priority::3", "priority::4", "waiting"))), said - "site", page)
+            }
         }
     }
 

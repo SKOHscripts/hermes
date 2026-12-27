@@ -409,6 +409,32 @@ class DryRunTest {
         assertTrue(dryRun.on)
     }
 
+    /** dry-run R4: turning the mode off while a synchronisation would write words of the example takes a box to tick, under these words: without it the mode stays on, which the notice says; turning it on asks nothing, nor does a profile without such words. */
+    @Test
+    fun asksBeforeItWritesTheWordsOfTheExample() {
+        val box = "<input type=\"checkbox\" name=\"confirm\" value=\"yes\" required=\"required\"> Write these words to the tracker"
+        pages(example.copy(example = example)) { client, _ ->
+            val on = client.get("/sync").bodyAsText()
+            assertTrue(on.indexOf("<code>dependencies.priorityScale</code>") in 0..<on.indexOf(box) && on.indexOf(box) < on.indexOf("Turn the dry run off</button>"), on)
+            assertEquals(HttpStatusCode.SeeOther to "/sync", client.form("/sync/dry-run", "state" to "off").goesTo())
+            assertEquals("Tick the box to turn the dry run off: the profile still holds words of the example.", client.failure())
+            assertTrue(dryRun.on)
+
+            assertEquals(HttpStatusCode.SeeOther to "/sync", client.form("/sync/dry-run", "state" to "off", "confirm" to "yes").goesTo())
+            assertFalse(dryRun.on)
+            val off = client.get("/sync").bodyAsText()
+            assertTrue("The dry run is now off." in off && "<code>dependencies.priorityScale</code>" in off && box !in off, off)
+            client.form("/sync/dry-run", "state" to "on")
+            assertTrue(dryRun.on)
+        }
+        val mine = example.dependencies!!.copy(priorityScale = listOf("P1"), blockedLabel = null, fallbackState = null)
+        pages(example.copy(dependencies = mine, example = example)) { client, _ ->
+            assertFalse(box in client.get("/sync").bodyAsText())
+            client.form("/sync/dry-run", "state" to "off")
+            assertFalse(dryRun.on)
+        }
+    }
+
     /**
      * dry-run R5: every page of the navigation shows the chip of the mode in the first row of its header, with its sentence and as a link to the page that changes it for
      * who may read it, and no sentence under the navigation; none shows it once the mode is off, nor a shared view.

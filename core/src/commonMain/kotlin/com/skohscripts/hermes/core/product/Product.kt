@@ -2,6 +2,7 @@ package com.skohscripts.hermes.core.product
 
 import com.skohscripts.hermes.core.profile.ADDRESS
 import com.skohscripts.hermes.core.profile.Access
+import com.skohscripts.hermes.core.profile.EXAMPLE_WORK_ITEM
 import com.skohscripts.hermes.core.profile.GITHUB
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
@@ -10,6 +11,7 @@ import com.skohscripts.hermes.core.profile.ProfileRule
 import com.skohscripts.hermes.core.profile.RequestTrackerSettings
 import com.skohscripts.hermes.core.profile.TextPattern
 import com.skohscripts.hermes.core.profile.ValueType
+import com.skohscripts.hermes.core.profile.at
 import com.skohscripts.hermes.core.profile.checkObject
 import com.skohscripts.hermes.core.profile.decodeProfile
 import com.skohscripts.hermes.core.profile.parseJson
@@ -145,8 +147,8 @@ fun parseProduct(text: String): Product {
     alone(delivery.first(), context = NOTHING)
     shared = problems.toSet()
     problems.clear()
-    // An address of one project, which the links and the descriptions of every tracker would take.
-    if (delivery.size > 1 && "workItemAddress" in (root["dependencies"] as? JsonObject).orEmpty()) problems += "dependencies.workItemAddress: the address of one project: with several delivery trackers, give it in the context of each"
+    // An address of one project, which the links and the descriptions of every tracker would take; that of the example serves nowhere (skeleton R25).
+    if (delivery.size > 1 && root.at("dependencies.workItemAddress").let { it != null && it != JsonPrimitive(EXAMPLE_WORK_ITEM) }) problems += "dependencies.workItemAddress: the address of one project: with several delivery trackers, give it in the context of each"
     val profiles = delivery.map { tracker ->
         alone(tracker)?.let { it.copy(deliveryTracker = it.deliveryTracker.copy(access = tracker.access, name = tracker.name, parts = tracker.parts)) }
     }
