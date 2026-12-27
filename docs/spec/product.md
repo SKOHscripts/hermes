@@ -238,6 +238,18 @@ taken alone.
   from the tracker (§ Business rules, what each provider gives). Where the tracker does not say it, two items with the
   same title, the same description and the same second of creation are proposed as "Moved" (R23), and count twice until
   a person confirms.
+  - A refresh of a product of several trackers asks each one that tells them (`providers.md` R54) which of its work
+    items moved, whatever its parts; a product of one asks nothing (R2).
+  - A work item that is closed, or no longer listed, and whose destination is the web address of a work item of a tracker
+    of the product, is left out of what the refresh read before anything is kept: it is not cached, neither a task nor a
+    parent in the hierarchy, and the learning base gets nothing new of it. So the refresh that drops one kept before
+    counts it once as no longer listed. The destination counts even when its tracker was not read yet, or failed. A
+    project that the profile names by its number is recognised after its first reading.
+  - One still open, or whose destination is outside the product or hidden from the token, stays, counted as before.
+  - A tracker that refuses the question stops nothing: what it said last stands. The reading that follows a write from
+    "Milestones" or "Themes" leaves out the same ones, without asking.
+  - WALL-E reads its tracker alone and still sees the old one, closed; a request linked to the old number is not followed
+    to the new one. A move that GitHub makes is not told: the issue leaves its repository, and the cache with it.
 - **R12.** When a work item was closed without being done, HERMES counts it closed, but never as delivered: not in the
   throughput, nor in the samples, the durations, the progress or the past releases. This is told by the reason the
   tracker gives (not planned, duplicate, rejected), or by one of the labels of the key `notDelivered`, compared without
@@ -544,7 +556,9 @@ taken alone.
     - no attached files, for a tracker with the part `releases`: "The &lt;provider&gt; connector cannot read the files attached
       to an issue: release notes embed none of their images.";
     - no "relates to" links, for a tracker that HERMES writes to and has the part `links`: "The &lt;provider&gt; connector
-      reads “relates to” links and writes none: HERMES adds and removes none."
+      reads “relates to” links and writes none: HERMES adds and removes none.";
+    - no moved items, for a tracker with the part `links`: "The &lt;provider&gt; connector does not say where a moved work
+      item went: a blocker that names its old number stays unread."
   - What a tracker that HERMES only reads cannot do comes from its access, shown in the list of the trackers, and is no
     lack of its provider. Without a line, the section is absent.
 - **R62.** (lot 1) When the product has several trackers, "Release notes" (`release-notes.md` R5) covers those whose
@@ -705,6 +719,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`ProductPagesTest.kt::followsTheStepsOfEveryTracker`).
 - R11, R12: a moved item, by the tracker and by its texts; a closing "not planned"
   (`ProductItemsTest.kt::countsAMovedItemOnce`, `ProductItemsTest.kt::countsNoDeliveryForNotPlanned`,
+  `ProductRefreshTest.kt::dropsTheMovedItems`, `ProductPagesTest.kt::keepsAMovedItemOutAfterAWrite`,
   `EntryDaysTest.kt::settlesWhatWasNotDelivered`; in the cache, the tests of `storage.md` R13, R20, R23 and R25).
 - R13 to R17: two trackers with different scales, criteria without prefix, points and hours
   (`CommonScaleTest.kt::comparesTheQueues`, `::comparesTheRanks`, `::joinsTheCriteria`, `::neverAddsTwoUnits`).
@@ -954,7 +969,7 @@ repeated for several.
 | R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/BacklogEdit.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ToDoPage.kt`, `app/DryRun.kt`, `app/SyncPage.kt` | `ProductProfileTest.kt`, `ProfileTest.kt`, `ItemRefTest.kt`, `ProductPagesTest.kt` |
 | R6 to R10 | `app/ProductReader.kt`, `app/RefreshRoute.kt`, `app/SyncPage.kt`, `app/DryRun.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `GitHubPagesTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt`, `ProductPagesTest.kt` |
 | R10 | `app/ProductReader.kt` (`oldReadings`), `app/Theme.kt` (`oldReadingsLine`), `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/ThemesPage.kt`, `app/InsightsPage.kt` | `ProductPagesTest.kt` |
-| R11, R12 | `core/product/Product.kt`, `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt` |
+| R11, R12 | `core/product/CrossLinks.kt` (`movedAway`), `app/ProductLinks.kt` (`movedFrom`), `app/Store.kt` (`readProject`), `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt`, `ProductRefreshTest.kt`, `ProductPagesTest.kt` |
 | R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
 | R18 to R20 | `core/product/CrossLinks.kt`, `core/dependencies/Section.kt`, `core/dependencies/Run.kt`, `core/dependencies/Panels.kt`, `core/queues/WorkQueues.kt`, `core/backlog/Hierarchy.kt`, `core/forecast/VersionDashboard.kt`, `core/themes/Themes.kt`, `core/insights/Insight.kt`, `core/backlog/EntryDays.kt`, `core/learning/Record.kt`, `app/ProductLinks.kt`, `app/ProductReader.kt`, `app/Record.kt`, `app/Store.kt`, `app/Insights.kt`, the current pages, the connectors | `CrossLinksTest.kt`, `DependencyRunTest.kt`, `EntryDaysTest.kt`, `RecordRulesTest.kt`, `InsightsTest.kt`, `ProductPagesTest.kt`, `ProductRefreshTest.kt`, `InsightsPageTest.kt` |
 | R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |

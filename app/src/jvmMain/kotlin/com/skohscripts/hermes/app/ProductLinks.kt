@@ -1,6 +1,9 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.product.movedAway
 import com.skohscripts.hermes.core.dependencies.BlockerStatus
 import com.skohscripts.hermes.core.product.FarItem
 import com.skohscripts.hermes.core.product.FarReader
@@ -17,6 +20,9 @@ import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import kotlinx.html.FlowContent
 import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.p
@@ -42,10 +48,39 @@ internal fun LocalStore.farReader(product: List<Profile>, one: Profile, source: 
     return references(if (source == null) product else product + own).reader(own)
 }
 
-/** Keeps what a refresh [read] of the links of the tracker [of] of the [product] (storage R34); nothing when it did not ask for them. */
+/** The setting of a project of a product that keeps, by number, where its moved work items went (storage R34). */
+private const val MOVED = "links.moved"
+
+/** The moves last told of the project of [one], those whose destination the [product] still holds (product R11). */
+internal fun LocalStore.keptMoves(one: Profile, product: List<Profile>): Map<Long, String> {
+    val settings = one.deliveryTracker
+    val kept = setting(settings.apiUrl, settings.project, MOVED) ?: return emptyMap()
+    val references = references(product)
+    return runCatching { Json.decodeFromString<Map<Long, String>>(kept) }.getOrDefault(emptyMap()).filterValues { references.at(it) != null }
+}
+
+/** Those of the [items] of the project of [one] that the last moves told take out of it (product R11). */
+internal fun LocalStore.movedAway(items: List<WorkItem>, one: Profile, product: List<Profile>): Map<Long, String> = movedAway(items, keptMoves(one, product), references(product))
+
+/**
+ * The work items of [items], those of the tracker [of] of the [product], that moved to a tracker of the product (product R11): as the
+ * tracker says, else as it last said when it refuses or does not tell. One alone in its product is asked nothing (R2).
+ */
+internal suspend fun LocalStore.movedFrom(of: Reached, product: List<Profile>, patience: Patience, items: List<WorkItem>): Map<Long, String> {
+    if (of.name == null) return emptyMap()
+    val told = if (Capability.MOVED_ITEMS !in of.tracker.capabilities) null else try {
+        patience.read { of.tracker.movedItems() }
+    } catch (e: TrackerException) {
+        null
+    }
+    return withContext(Dispatchers.IO) { movedAway(items, told ?: keptMoves(of.profile, product), references(product)) }
+}
+
+/** Keeps what a refresh [read] of the moves and of the links of the tracker [of] of the [product] (storage R34); of the links, nothing when it did not ask for them. */
 internal fun LocalStore.keepLinks(of: Reached, read: ProjectRead, product: List<Reached>) {
-    val links = read.links ?: return
     val settings = of.profile.deliveryTracker
+    if (of.name != null) saveSetting(settings.apiUrl, settings.project, MOVED, Json.encodeToString(read.moved))
+    val links = read.links ?: return
     val numbers = read.items.map { it.number }.toSet()
     // A tracker that refuses them leaves the last ones; the mentions come from what it did give.
     val last = if (links.failure == null) emptyList() else itemLinks(settings.apiUrl, settings.project).filter { it.kind != LinkKind.MENTION && it.number in numbers }

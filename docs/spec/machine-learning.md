@@ -682,7 +682,9 @@ by refresh.
   date instead, marked as the tracker's, unless the tracker gives none, an unreadable one or a later day.
 - **At first sight**, a work item enters with what is known of it and no event, but a closed one, which gets its
   closing (R57): what happened before is the history of the tracker's to say (R6, R57).
-- **A work item that the refresh no longer lists** stays in the base, with its events (R8).
+- **A work item that the refresh no longer lists** stays in the base, with its events (R8). So does one that moved to
+  another tracker of the product (`product.md` R11): the base keeps its last copy and adds no closing of the move, and
+  a closing that an earlier refresh recorded stays.
 - **The day the record began** is kept in the base, and never moves.
 - **An excluded project** (`learning.excluded`, a path as the profile writes it, on the tracker of the profile)
   leaves the base at each refresh, with its events, its comments, its mentions and its forecasts; when it is the

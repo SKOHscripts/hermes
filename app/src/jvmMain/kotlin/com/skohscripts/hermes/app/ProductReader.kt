@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.backlog.EntryTracking
@@ -59,6 +60,8 @@ internal class Patience {
 internal class Reached(
     val profile: Profile, val tracker: DeliveryTracker, val dryRun: DryRun, val record: Record? = null, val name: String? = null,
     private val elsewhere: () -> FarReader? = { null },
+    /** Those of its work items that moved, as last told (product R11): what a reading after a write leaves out. */
+    val moved: (List<WorkItem>) -> Map<Long, String> = { emptyMap() },
 ) {
     /** The address of [path] for this tracker, which a number alone never reaches when the product has several (product R4). */
     fun at(path: String): String = listOfNotNull(path, name).joinToString("/")
@@ -144,9 +147,11 @@ internal fun reach(product: Product, tokens: List<LiveSecret>, dryRuns: List<Dry
         record?.elsewhere = { source -> stores.store.farReader(product.trackers, one, source) }
         val connector = deliveryTracker(settings, tokens[index]::give, client(settings.apiUrl), descriptionWrites = descriptionWrites(one, stores.store))
         // The access of the profile stands first: a read-only tracker says so, whatever the dry run says (product R7).
-        Reached(one, behindAccess(settings, dryRuns[index].lock(connector)), dryRuns[index], record, settings.name.takeIf { product.trackers.size > 1 }) {
-            stores.store.farReader(product.trackers, one)
-        }
+        Reached(
+            one, behindAccess(settings, dryRuns[index].lock(connector)), dryRuns[index], record, settings.name.takeIf { product.trackers.size > 1 },
+            elsewhere = { stores.store.farReader(product.trackers, one) },
+            moved = { items -> if (product.trackers.size < 2) emptyMap() else stores.store.movedAway(items, one, product.trackers) },
+        )
     }
 }
 
@@ -183,7 +188,7 @@ private suspend fun readProduct(trackers: List<Reached>, store: LocalStore, prod
     trackers.map { one ->
         async {
             try {
-                val (since, read) = places.withPermit { store.reading() to readProject(one.tracker, forRecord = one.record?.readsComments == true, withLinks = one.takesLinks) }
+                val (since, read) = places.withPermit { store.reading() to readProject(one.tracker, forRecord = one.record?.readsComments == true, withLinks = one.takesLinks) { patience, items -> store.movedFrom(one, product.map { it.profile }, patience, items) } }
                 Refreshed(one, keeping.withLock { read.keep(store, one.profile.deliveryTracker, one.tracking(), one.record, since) { store.keepLinks(one, read, product) } })
             } catch (e: TrackerException) {
                 Refreshed(one, error = e.reason)

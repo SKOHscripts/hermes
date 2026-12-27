@@ -4,6 +4,7 @@ import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
+import com.skohscripts.hermes.core.HierarchyItem
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.LinkedItem
 import com.skohscripts.hermes.core.NativeLinks
@@ -190,6 +191,50 @@ class ProductRefreshTest {
         val alone = reached("app", linked(3) { emptyList() }).let { Reached(it.profile, it.tracker, it.dryRun) }
         val apart = reached("app", linked(3) { emptyList() }).let { Reached(it.profile.copy(deliveryTracker = app.copy(parts = setOf(Part.BACKLOG))), it.tracker, it.dryRun, name = "app") }
         for (trackers in listOf(listOf(alone), listOf(apart, reached("lib", tracker(2))))) assertEquals(3, refreshProduct(trackers, store).first().counts?.items)
+        assertEquals(3, asked)
+    }
+
+    /**
+     * product R11: in a product of several trackers, a closed work item that moved to one of them is not cached, nor a task of its parent,
+     * nor a parent, whatever the parts of its tracker; a refused query keeps the last moves, and so does a refresh after a write. One
+     * alone in its product asks nothing.
+     */
+    @Test
+    fun dropsTheMovedItems() = runTest {
+        var asked = 0
+        val items = items(4).map { if (it.number == 3L) it.copy(state = WorkItemState.CLOSED) else it }
+        val there = "https://tracker.example.org/group/lib/-/issues/9"
+        fun moving(moves: () -> Map<Long, String>) = object : DeliveryTracker by InMemoryTracker(items) {
+            override val capabilities = setOf(Capability.MOVED_ITEMS, Capability.HIERARCHY)
+            override suspend fun workItems() = items
+            override suspend fun hierarchy() = items.map { HierarchyItem(it.number, mapOf(1L to 2L, 4L to 1L)[it.number], it.title, it.state, "") }
+            override suspend fun movedItems(): Map<Long, String> {
+                asked++
+                return moves()
+            }
+        }
+        // 1 and 3 are closed: 3 went outside. 2 is open, whatever the tracker says.
+        val told = { mapOf(1L to there, 2L to there, 3L to "https://tracker.example.org/other/tool/-/issues/1") }
+        val app = reached("app", tracker(0)).profile.deliveryTracker
+        fun numbers() = store.workItems(address, "group/app").map { it.number }.sorted()
+        suspend fun refreshed(one: Reached) = refreshProduct(listOf(one, reached("lib", tracker(2))), store).first().counts!!
+        assertEquals(4, refreshed(reached("app", moving { emptyMap() })).items)
+        val apart = reached("app", tracker(0)).profile.copy(deliveryTracker = app.copy(parts = setOf(Part.BACKLOG)))
+        val counts = refreshed(Reached(apart, moving(told), DryRun(store, app), name = "app"))
+        assertEquals(listOf(3, 1, 1), listOf(counts.items, counts.closed, counts.pruned))
+        assertEquals(listOf(2L, 3L, 4L), numbers())
+        assertEquals(store.hierarchy(app)!!.let { it.parents to it.tasks }, emptyMap<Long, Long>() to emptyMap())
+
+        assertEquals(3, refreshed(reached("app", moving { throw TrackerException(TrackerError.HttpStatus(500)) })).items)
+        assertEquals(listOf(2L, 3L, 4L), numbers())
+        val kept = store.keptMoves(app.let { reached("app", tracker(0)).profile }, listOf(reached("app", tracker(0)).profile, reached("lib", tracker(0)).profile))
+        assertEquals(mapOf(1L to there), kept)
+        refreshCache(moving { emptyMap() }, store, app, NO_TRACKING, null, moved = { kept })
+        assertEquals(listOf(2L, 3L, 4L), numbers())
+        assertEquals(3, asked)
+
+        refreshProduct(listOf(Reached(reached("app", tracker(0)).profile, moving(told), DryRun(store, app))), store)
+        assertEquals(listOf(1L, 2L, 3L, 4L), numbers())
         assertEquals(3, asked)
     }
 

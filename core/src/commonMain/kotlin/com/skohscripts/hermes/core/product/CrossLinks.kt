@@ -113,6 +113,15 @@ class References(private val places: List<Place>) {
 }
 
 /**
+ * Those of the [moves] that a tracker tells, by number, which take a work item out of its [items] (product R11): one closed, or no longer
+ * listed, whose destination is a work item of the product.
+ */
+fun movedAway(items: List<WorkItem>, moves: Map<Long, String>, references: References): Map<Long, String> {
+    val open = items.filter { it.state == WorkItemState.OPEN }.map { it.number }.toSet()
+    return moves.filter { (number, to) -> number !in open && references.at(to) != null }
+}
+
+/**
  * What a refresh keeps of the links of the tracker of [profile] (storage R34): the [native] ones of its cached [items], a parent of its own
  * project left to the hierarchy; then the work items of the other trackers that their descriptions mention, outside the blocked-by section,
  * or their [comments] (product R20).

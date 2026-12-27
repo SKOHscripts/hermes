@@ -43,6 +43,7 @@ internal val LACKS: Map<Capability, Pair<String, (Reached) -> Boolean>> = mapOf(
     Capability.ATTACHMENTS to ("product.lacks.attachments" to { one -> Part.RELEASES in one.profile.deliveryTracker.parts }),
     // A tracker that is only read gets no write anyway: its access says it, not its provider.
     Capability.RELATED_LINKS to ("product.lacks.relatedLinks" to { one -> one.tracker.writes && Part.LINKS in one.profile.deliveryTracker.parts }),
+    Capability.MOVED_ITEMS to ("product.lacks.movedItems" to { one -> Part.LINKS in one.profile.deliveryTracker.parts }),
 )
 
 /** A row of the trackers (product R44); [open], [closed] and [next] are `null` when the page does not say them. */
