@@ -581,10 +581,10 @@ class StorageTest {
         }
     }
 
-    /** storage R31: when two writes meet, the second waits for the end of the first and neither fails, though the first reads before it writes. */
+    /** storage R31: when two writes meet, the second waits for the end of the first and neither fails, though the first reads before it writes, whether the store is encrypted or not. */
     @Test
-    fun letsTwoWritesMeet() {
-        LocalStore.open(file()).use { store ->
+    fun letsTwoWritesMeet() = listOf(null, ByteArray(32) { 7 }).forEachIndexed { index, key ->
+        LocalStore.open(file("$index.db"), key = key).use { store ->
             /** Saves a setting beside [first], from the moment that [first] says that it is under way. */
             fun meet(name: String, first: (underWay: () -> Unit) -> Unit) {
                 var failure: Throwable? = null

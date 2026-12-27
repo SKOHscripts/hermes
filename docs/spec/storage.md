@@ -376,7 +376,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`MilestonesPageTest.kt::saysWhereTheReadingStopped`); how far a reading is, when it goes on, what stopped it, a shared
   view, and the button while it runs, while it waits and once it has ended (`HistoryReadingTest.kt::saysWhereItStands`);
   the right, by the test of `roles-permissions.md` that lists the right of every address.
-- R31: a write beside a transaction that has read first, beside a refresh and beside a save
+- R31: a write beside a transaction that has read first, beside a refresh and beside a save, in clear and encrypted
   (`StorageTest.kt::letsTwoWritesMeet`).
 - R27: a write that fails keeps nothing of the others; the times given, the entry days, the durations beside
   those recorded and within the days kept, the snapshot beside the one of the refresh
