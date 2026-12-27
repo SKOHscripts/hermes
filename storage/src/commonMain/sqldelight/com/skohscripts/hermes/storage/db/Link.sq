@@ -1,0 +1,8 @@
+deleteItemLinks:
+DELETE FROM item_link WHERE tracker = ? AND project = ?;
+
+insertItemLink:
+INSERT INTO item_link (tracker, project, number, kind, other, title, state) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+itemLinks:
+SELECT number, kind, other, title, state FROM item_link WHERE tracker = ? AND project = ? ORDER BY number, kind, other;

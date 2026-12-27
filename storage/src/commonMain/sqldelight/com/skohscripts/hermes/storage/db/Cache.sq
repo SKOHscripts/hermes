@@ -9,6 +9,10 @@ FROM work_item
 WHERE tracker = ? AND project = ?
 ORDER BY number;
 
+-- The web address of one work item, which says where the project stands (storage R34).
+workItemAddress:
+SELECT web_url FROM work_item WHERE tracker = ? AND project = ? AND web_url != '' LIMIT 1;
+
 deleteWorkItems:
 DELETE FROM work_item WHERE tracker = ? AND project = ?;
 

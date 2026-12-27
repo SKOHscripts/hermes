@@ -264,11 +264,11 @@ taken alone.
   product, HERMES reads it like a link inside a tracker: the blocker counts as a blocker (`dependencies.md` R6 and R7),
   the child stands under its parent, and the queues order the two items (`work-queues.md` R4).
   - A refresh reads the links of each tracker whose parts hold `links` (R48), when the product has several
-    (`providers.md` R50), and keeps them. With one tracker, HERMES asks nothing more (R2). A tracker that refuses them
-    is refreshed all the same: its links stay those of the reading before, and the page of the work items says so on a
-    line of its own, after that of the hierarchy (`backlog.md` R21): the name of the tracker, the chip "links not
-    read" and "The last refresh could not read the links with other projects: <what the tracker said>. Those shown are
-    older, or missing."
+    (`providers.md` R50), and keeps them (`storage.md` R34). With one tracker, HERMES asks nothing more (R2). A
+    tracker that refuses them is refreshed all the same: its links stay those of the reading before, and the page of
+    the work items says so on a line of its own, after that of the hierarchy (`backlog.md` R21): the name of the
+    tracker, the chip "links not read" and "The last refresh could not read the links with other projects: <what the
+    tracker said>. Those shown are older, or missing."
   - A web address names a work item of the product when its project is that of a tracker, in any case: the project of
     the web addresses of the work items in the cache or, before the first reading, that of the profile, under the path
     of a server that has one. Until HERMES knows the project of a tracker that the profile names by a number, its
@@ -746,7 +746,7 @@ The cache, the settings, the backups, the links and the learning base are alread
 
 | Table | Holds |
 |---|---|
-| `item_link` | what the last refresh read of the links with other projects: the work item, the kind (parent, blocked by, blocks, mention), the web address of the other end, its title and its state; R23 adds the links confirmed by a person, with their day and where they are written |
+| `item_link` | what the last refresh read of the links with other projects: the work item, the kind (parent, blocked by, blocks, mention), the web address of the other end, its title and its state (`storage.md` R34); R23 adds the links confirmed by a person, with their day and where they are written |
 | `proposal_answer` | the proposals answered: the kind, the two sides, confirmed or refused, the day |
 | `product_subject`, `product_subject_label` | the subjects made by hand and their labels by tracker |
 | `product_release`, `product_release_part` | the product releases, their milestones and parents by tracker |
@@ -989,9 +989,9 @@ of the dry run, `/sync/dry-run/<name>`; the current ones stay for a product of o
   not both take an item that moved. The project read with the item decides.
 - **A GitHub issue carries two numbers**: `number`, that people write, and `id`, that the dependencies and the
   sub-issues ask for. `ItemRef` holds the first; the connector keeps the second to itself.
-- **The other end of a link is kept as its address** (2026-12-27, R18), and looked for among the trackers when a page
-  is shown: a tracker added to the profile, renamed or taken out changes what a link means without a new reading.
-  Rejected: the name of the tracker and the number in the row.
+- **The other end of a link is kept as its address** (2026-12-27, R18, `storage.md` R34), and looked for among the
+  trackers when a page is shown: a tracker added to the profile, renamed or taken out changes what a link means
+  without a new reading. Rejected: the name of the tracker and the number in the row.
 - **In the blocked-by section a reference is a blocker, elsewhere a mention** (2026-12-27, R18, R20). "Relates to"
   links are not read: they are neither a blocker nor a parent, and only R21 needs them, to propose nothing on a pair
   already linked.
