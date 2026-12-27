@@ -20,12 +20,13 @@ connectors and the records that the start gives each tracker (R6, R8), the edits
 pages "Categorise", "Milestones" and "Themes" with their writes, and the report of a theme (R2, R4, R43, R48), the
 reading of the history of every tracker (R8), "Synchronise everything" with its preview, the dry run of each tracker
 and the page "History" (R4, R7, R8, R43), the links of the work items with those of other projects (R18 to R20), "To
-do" with its settings (R2, R4, R43, R48), "Release notes" (R62, R63), and the page "Product" with its trackers, what waits for another tracker and what a provider
-lacks (R26, R47, R44 as far as these). Until every page reads several trackers
-(R43), a product of more than one delivery tracker, or of more than one request tracker, is refused at start: "product:
-this version reads one delivery tracker and at most one request tracker". So is a tracker whose `parts` are not those
-of its role, until every page reads them: "product: this version gives a tracker the parts of its role: take parts out
-of <name>". Tickets: #255, #257, #284, #345.
+do" with its settings (R2, R4, R43, R48), "Release notes" (R62, R63) and the page "Product" with its trackers, what
+waits for another tracker and what a provider lacks (R26, R47, R44 as far as these); on 2026-12-28,
+the weekly report with a block for each tracker (R43). Until every page reads several trackers (R43), a product of
+more than one delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads
+one delivery tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until
+every page reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets:
+#255, #257, #284, #345.
 WALL-E does not refuse such a product: it works on the tracker of its pipeline (`ci-robot.md` R18 to R20).
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
@@ -481,6 +482,7 @@ taken alone.
     the report of a theme lead to the work items of their tracker only: the address says `tracker=<name>`. The title is
     a plain text when the page of the work items does not cover that tracker (R48), whose name would filter nothing
     there.
+  - The weekly report (`weekly-report.md` R11) covers the trackers whose parts hold `report`, with one block for each.
   - "To do" (`work-queues.md` R22 to R40) covers the trackers whose parts hold `queues`. Under its heading, each tracker
     shown has the line that it has on the page of the work items, and the filter "Tracker" is a form above the figures.
     The card of the figures, the list, the view by release, "Capacity" and "Settings of this page" each hold a block for
@@ -749,7 +751,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`ProductPagesTest.kt::reportsTheThemeOfItsTracker`); the releases of the weekly report
   (`ProductPagesTest.kt::leadsFromTheReportToItsTracker`); "To do", with the same numbers in every tracker, one whose
   profile does not say the workflow and one without open work item (`ProductPagesTest.kt::plansEachTracker`), and what
-  its copies take (`ProductPagesTest.kt::copiesThePlansShown`); the preview of a synchronisation
+  its copies take (`ProductPagesTest.kt::copiesThePlansShown`); the weekly report, with a block for each tracker, one
+  never read and one without workflow (`weekly-report.md` R11); the preview of a synchronisation
   (`ProductPagesTest.kt::previewsEveryTracker`); the runs of the history, the filter, and the limit over the trackers
   shown (`ProductPagesTest.kt::showsTheHistoryOfEveryTracker`).
 - R62: the drafts of three trackers with the same numbers, their order, the filter, the panels, and the page of a draft
@@ -1172,8 +1175,7 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
 - [`forecast.md`](forecast.md): R1 to R3 (closed without being done), R10 to R13, R16, R25 to R28 (product releases).
 - [`machine-learning.md`](machine-learning.md): R7 (a source on another tracker of the product), R10 (replaced by R37),
   R21, R35, R61, R64, R67 (the reach "product") and the keys `minimumExamples`, `minimumReleases`, `textsReach`, R33.
-- [`weekly-report.md`](weekly-report.md), [`exports-and-sharing.md`](exports-and-sharing.md): the product, with the
-  part of each tracker.
+- [`exports-and-sharing.md`](exports-and-sharing.md): the product, with the part of each tracker.
 - [`settings.md`](settings.md): one secret by tracker, the list of trackers in the form.
 - [`guards.md`](guards.md), [`dry-run.md`](dry-run.md): the access of the tracker before the other locks; the dry run by
   tracker.

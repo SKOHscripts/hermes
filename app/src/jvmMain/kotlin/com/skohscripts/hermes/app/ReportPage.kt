@@ -3,6 +3,7 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.backlog.BacklogFilter
 import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.forecast.DeliveryTime
@@ -23,7 +24,6 @@ import com.skohscripts.hermes.core.report.flaggedItems
 import com.skohscripts.hermes.core.report.reportPeriodStats
 import com.skohscripts.hermes.core.report.reportWindow
 import com.skohscripts.hermes.storage.LocalStore
-import io.ktor.http.Url
 import io.ktor.server.application.Application
 import io.ktor.server.html.respondHtml
 import io.ktor.server.routing.get
@@ -31,7 +31,6 @@ import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
-import kotlinx.html.MAIN
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
@@ -97,50 +96,78 @@ internal fun report(profile: Profile, items: List<WorkItem>, milestones: List<Mi
     )
 }
 
-/** The page of the weekly report (weekly-report R1 to R10) of the tracker [of]: computed from the cache at each display, it writes nothing. [notice] ends the guided tour there (feature-guide R14). */
-internal fun Application.reportPage(of: Reached, store: LocalStore, notice: Notice? = null, today: () -> java.time.LocalDate = java.time.LocalDate::now) {
-    val delivery = of.profile.deliveryTracker
+/** The report of the tracker [of], as its block of the page shows it (weekly-report R11). */
+private class TrackerReport(val of: Reached, val refreshedAt: String?, val report: Report)
+
+/**
+ * The page of the weekly report (weekly-report R1 to R11): one block for each of the [trackers] whose parts hold it
+ * (product R43, R48), the names of the others being [notHere]. Computed from the cache at each display, it writes
+ * nothing. [notice] ends the guided tour there (feature-guide R14).
+ */
+internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, notice: Notice? = null, notHere: List<String> = emptyList(), today: () -> java.time.LocalDate = java.time.LocalDate::now) {
+    val covered = trackers.filter { Part.REPORT in it.profile.deliveryTracker.parts }
+    val names = covered.mapNotNull { it.name }
     routing {
         get("/report") {
-            val (items, milestones, refreshedAt) = withContext(Dispatchers.IO) {
-                Triple(store.workItems(delivery.apiUrl, delivery.project), store.milestones(delivery.apiUrl, delivery.project), store.refreshTime(delivery))
-            }
-            val durations = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) }
             val query = call.request.queryParameters
+            val kept = call.keptTrackers(names)
             val said = notice?.take()
-            // The forecast of the releases is computed off the request thread (forecast § Non-functional requirements).
-            val report = withContext(Dispatchers.Default) { report(of.profile, items, milestones, durations, LocalDate.parse(today().toString()), query["days"], query["since"], query["until"]) }
+            val day = LocalDate.parse(today().toString())
+            val shown = covered.filter { it.keptBy(kept) }.map { of ->
+                val delivery = of.profile.deliveryTracker
+                val (items, milestones, refreshedAt) = withContext(Dispatchers.IO) {
+                    Triple(store.workItems(delivery.apiUrl, delivery.project), store.milestones(delivery.apiUrl, delivery.project), store.refreshTime(delivery))
+                }
+                val durations = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) }
+                // The forecast of the releases is computed off the request thread (forecast § Non-functional requirements).
+                TrackerReport(of, refreshedAt, withContext(Dispatchers.Default) { report(of.profile, items, milestones, durations, day, query["days"], query["since"], query["until"]) })
+            }
             call.respondHtml {
                 pageHead(message("report.pageTitle"))
                 page("/report", call.viewer) {
-                    pageTitle(
-                        message("report.heading"),
-                        line = {
-                            +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host)
-                            refreshed(refreshedAt)
-                        },
-                    )
+                    pageTitle(message("report.heading"), line = { projectLines(shown, { it.of }) { refreshed(it.refreshedAt) } })
                     lastNotice(said)
-                    report(report, of)
+                    notInThisPage(notHere)
+                    // The period is one for all: the address says it, whichever the tracker.
+                    shown.firstOrNull()?.let { periodForms(it.report, kept) }
+                    trackerForm("/report", names, kept, listOf("days", "since", "until").mapNotNull { key -> query[key]?.let { key to it } })
+                    for (one in shown) {
+                        val name = one.of.name
+                        if (name != null) {
+                            h2 { span(MONO) { +name } }
+                            // Figures that are all 0 would read as a quiet week (weekly-report R11).
+                            if (one.refreshedAt == null) {
+                                empty(message("report.neverRead"))
+                                continue
+                            }
+                            if (one.report.profile.dependencies?.workflowStates.isNullOrEmpty()) {
+                                p {
+                                    +message("report.noStates")
+                                    settingLink(one.of.profile, "dependencies.workflowStates", call.viewer)
+                                }
+                            }
+                        }
+                        report(one.report, one.of)
+                    }
                 }
             }
         }
     }
 }
 
-private fun FlowContent.item(item: WorkItem) {
-    span(MONO) { linked("#${item.number}", item.webUrl.ifEmpty { null }) }
+private fun FlowContent.item(item: WorkItem, of: Reached) {
+    span(MONO) { linked("${of.ref(item.number)}", item.webUrl.ifEmpty { null }) }
     +" ${item.title}"
 }
 
 /** A list of work items, [LISTED] at most, each followed by what [detail] says of it; "None." when empty (weekly-report R7, R8). */
-private fun FlowContent.itemList(heading: String, items: List<WorkItem>, detail: (WorkItem) -> List<String?>) {
-    h2 { +message(heading, "${items.size}") }
+private fun FlowContent.itemList(of: Reached, heading: String, items: List<WorkItem>, detail: (WorkItem) -> List<String?>) {
+    blockHeading(of.name, message(heading, "${items.size}"))
     if (items.isEmpty()) return empty(message("report.none"))
     ul {
         for (item in items.take(LISTED)) {
             li {
-                item(item)
+                item(item, of)
                 for (said in detail(item).filterNotNull()) {
                     +" · "
                     dated(said)
@@ -169,7 +196,7 @@ private fun change(indicator: Indicator): String {
     return "${if (delta > 0) "↑ +" else "↓ "}${figure(indicator, delta)}$judged"
 }
 
-private fun FlowContent.shares(name: String, shares: List<Share>, value: (String?) -> String) = cardTable(message(name), captioned = false) {
+private fun FlowContent.shares(of: Reached, name: String, shares: List<Share>, value: (String?) -> String) = cardTable(of.named(message(name)), captioned = false) {
     thead { tr { for (column in listOf(name, "report.count", "report.share")) th(ThScope.col) { +message(column) } } }
     tbody {
         for (share in shares) {
@@ -182,14 +209,14 @@ private fun FlowContent.shares(name: String, shares: List<Share>, value: (String
     }
 }
 
-private fun MAIN.report(report: Report, of: Reached) {
+/** The choice of the period (weekly-report R1), whose two forms keep the trackers [kept] (product R43). */
+private fun FlowContent.periodForms(report: Report, kept: List<String>) {
     val window = report.window
-    val stats = report.stats
-    val states = report.profile.dependencies?.workflowStates.orEmpty()
     // The period on one line (application-theme R12): the sliding windows as segments, then the free range, a form
     // of its own, as its first day is required.
     div("filters") {
         form(action = "/report", method = FormMethod.get) {
+            for (name in kept) input(type = InputType.hidden, name = "tracker") { value = name }
             span("segmented") {
                 role = "group"
                 attributes["aria-label"] = message("report.windows")
@@ -203,6 +230,7 @@ private fun MAIN.report(report: Report, of: Reached) {
             }
         }
         form(action = "/report", method = FormMethod.get) {
+            for (name in kept) input(type = InputType.hidden, name = "tracker") { value = name }
             p {
                 for ((name, required) in listOf("since" to true, "until" to false)) {
                     label {
@@ -221,9 +249,16 @@ private fun MAIN.report(report: Report, of: Reached) {
             }
         }
     }
+}
+
+/** The report of one tracker (weekly-report R3 to R10), under its name in a product of several (R11). */
+private fun FlowContent.report(report: Report, of: Reached) {
+    val window = report.window
+    val stats = report.stats
+    val states = report.profile.dependencies?.workflowStates.orEmpty()
     // The essentials of the period (weekly-report R7), with the period they are those of.
     section("card") {
-        attributes["aria-label"] = message("figures.label")
+        attributes["aria-label"] = of.named(message("figures.label"))
         dl("figures") {
             figure(message("report.figure.created"), "${window.created.size}")
             figure(message("report.figure.closed"), "${window.closed.size}")
@@ -231,25 +266,23 @@ private fun MAIN.report(report: Report, of: Reached) {
             figure(message("report.figure.entries", window.releaseEntries.size), "${window.releaseEntries.size}")
             val delivery = report.delivery
             if (delivery.sampleSize > 0) figure(message("report.figure.delivery"), "${delivery.days}", message("readiness.percent", "${delivery.targetPercent}"))
-            report.flagged?.let { figure(message("report.figure.toRaise"), "${it.size}", href = "#to-raise") }
+            report.flagged?.let { figure(message("report.figure.toRaise"), "${it.size}", href = "#${of.place("to-raise")}") }
         }
         div("method") { p(SECONDARY) { +message("report.period", "${window.since}", "${window.until}", window.days) } }
     }
 
     report.flagged?.let { flagged ->
-        h2 {
-            id = "to-raise"
-            +message("report.flagged", "${flagged.size}", report.profile.weeklyReport?.flagLabel.orEmpty())
-        }
+        val heading = message("report.flagged", "${flagged.size}", report.profile.weeklyReport?.flagLabel.orEmpty())
+        blockHeading(of.name, heading, of.place("to-raise"))
         if (flagged.isEmpty()) {
             empty(message("report.none"))
         } else {
-            cardTable(message("report.flagged", "${flagged.size}", report.profile.weeklyReport?.flagLabel.orEmpty()), captioned = false) {
+            cardTable(of.named(heading), captioned = false) {
                 thead { tr { for (column in listOf("item", "state", "workflowState", "release", "updated")) th(ThScope.col) { +message("report.column.$column") } } }
                 tbody {
                     for (item in flagged) {
                         tr {
-                            td { item(item) }
+                            td { item(item, of) }
                             td { stateChip(item.state == WorkItemState.OPEN) }
                             td { workflowState(item.labels, states)?.let { valueChip(it) } }
                             td { span(MONO) { +item.milestone.orEmpty() } }
@@ -261,8 +294,8 @@ private fun MAIN.report(report: Report, of: Reached) {
         }
     }
 
-    h2 { +message("report.statistics") }
-    cardTable(message("report.statistics.caption", "${stats.previousSince}", "${stats.previousUntil}")) {
+    blockHeading(of.name, message("report.statistics"))
+    cardTable(of.named(message("report.statistics.caption", "${stats.previousSince}", "${stats.previousUntil}"))) {
         thead { tr { for (column in listOf("indicator", "value", "previous", "change")) th(ThScope.col) { +message("report.column.$column") } } }
         tbody {
             for (indicator in stats.indicators) {
@@ -282,8 +315,8 @@ private fun MAIN.report(report: Report, of: Reached) {
     )
     if (lines.isNotEmpty()) p { +lines.joinToString(" ") }
 
-    h2 { +message("report.throughput") }
-    cardTable(message("report.throughput"), captioned = false) {
+    blockHeading(of.name, message("report.throughput"))
+    cardTable(of.named(message("report.throughput")), captioned = false) {
         thead { tr { for (column in listOf("slice", "created", "closed")) th(ThScope.col) { +message("report.column.$column") } } }
         tbody {
             for (slice in stats.slices) {
@@ -306,24 +339,24 @@ private fun MAIN.report(report: Report, of: Reached) {
         }
     }
 
-    h2 { +message("report.active", "${stats.activeCount}") }
+    blockHeading(of.name, message("report.active", "${stats.activeCount}"))
     if (stats.activeCount == 0) {
         empty(message("report.active.none"))
     } else {
-        shares("report.byState", stats.byState) { if (it == CLOSED_GROUP) message("state.closed") else it ?: message("report.noState") }
-        shares("report.byRelease", stats.byRelease) { it ?: message("report.noRelease") }
-        shares("report.byAssignee", stats.byAssignee) { it ?: message("report.unassigned") }
+        shares(of, "report.byState", stats.byState) { if (it == CLOSED_GROUP) message("state.closed") else it ?: message("report.noState") }
+        shares(of, "report.byRelease", stats.byRelease) { it ?: message("report.noRelease") }
+        shares(of, "report.byAssignee", stats.byAssignee) { it ?: message("report.unassigned") }
     }
 
-    itemList("report.created", window.created) { listOf(it.createdAt?.take(10), it.milestone) }
-    itemList("report.closed", window.closed) { listOf(it.closedAt?.take(10), it.milestone) }
-    itemList("report.newBlockages", window.newBlockages) { listOf(message("report.blockedSince", it.blockedSince.orEmpty())) }
-    itemList("report.releaseEntries", window.releaseEntries) { listOf(message("report.entered", it.milestone.orEmpty(), it.releaseSince.orEmpty())) }
+    itemList(of, "report.created", window.created) { listOf(it.createdAt?.take(10), it.milestone) }
+    itemList(of, "report.closed", window.closed) { listOf(it.closedAt?.take(10), it.milestone) }
+    itemList(of, "report.newBlockages", window.newBlockages) { listOf(message("report.blockedSince", it.blockedSince.orEmpty())) }
+    itemList(of, "report.releaseEntries", window.releaseEntries) { listOf(message("report.entered", it.milestone.orEmpty(), it.releaseSince.orEmpty())) }
 
-    h2 { +message("report.releases") }
+    blockHeading(of.name, message("report.releases"))
     val ongoing = report.releases.rows.filter { it.risk != Risk.DONE && it.risk != Risk.EMPTY }
     if (ongoing.isEmpty()) return empty(message("report.releases.none"))
-    cardTable(message("report.releases"), captioned = false) {
+    cardTable(of.named(message("report.releases")), captioned = false) {
         thead {
             tr {
                 for (column in listOf("report.column.release", "milestones.dueDate", "readiness.projectedEnd", "readiness.cautiousDate", "readiness.remaining", "readiness.risk")) th(ThScope.col) { +message(column) }

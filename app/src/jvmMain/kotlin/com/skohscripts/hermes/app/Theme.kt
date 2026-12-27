@@ -177,10 +177,11 @@ internal fun FlowContent.trackerFilter(names: List<String>, kept: List<String>) 
     }
 }
 
-/** The filter "Tracker" as the only one of a page, which the form asks again at [path] (product R43); nothing for a page of one tracker. */
-internal fun FlowContent.trackerForm(path: String, names: List<String>, kept: List<String>) {
+/** The filter "Tracker" as the only one of its form, which asks the page again at [path] with what its address said besides, [hidden] (product R43); nothing for a page of one tracker. */
+internal fun FlowContent.trackerForm(path: String, names: List<String>, kept: List<String>, hidden: List<Pair<String, String>> = emptyList()) {
     if (names.size > 1) form(action = path, method = FormMethod.get) {
         classes = setOf("filters")
+        for ((name, asked) in hidden) input(type = InputType.hidden, name = name) { value = asked }
         trackerFilter(names, kept)
         button(type = ButtonType.submit) { +message("filter.submit") }
     }

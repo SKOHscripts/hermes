@@ -298,7 +298,8 @@ internal fun FlowContent.trackerWrites(of: Reached, planned: Planned, total: Str
 }
 
 /** A heading of what an operation would write, under the name of the [tracker] when it opens the block. */
-private fun FlowContent.blockHeading(tracker: String?, text: String) = if (tracker == null) h2 { +text } else h3 { +text }
+internal fun FlowContent.blockHeading(tracker: String?, text: String, anchor: String? = null) =
+    if (tracker == null) h2 { anchor?.let { id = it }; +text } else h3 { anchor?.let { id = it }; +text }
 
 /**
  * What an operation read and would write (links R24, dependencies R31, dry-run R8): the writes counted by kind, with
