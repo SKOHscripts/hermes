@@ -79,6 +79,9 @@ private const val REASON_LENGTH = 500
 
 private const val DAYS_IN_WEEK = 7
 
+/** The insights that the weekly report proposes (insights R3). */
+private const val PROPOSED = 3
+
 /** Where an argument goes in a sentence that waits for it. */
 private val PLACE = Regex("""\{(\d+)\}""")
 
@@ -202,11 +205,8 @@ private class Sight(
  * the profile says, then the number of the others; `null` when there is none, and for a view opened by a share link (R14).
  */
 internal suspend fun Insights?.block(call: ApplicationCall, store: LocalStore, holds: (Insight) -> Boolean): (FlowContent.() -> Unit)? {
-    val viewer = call.viewer
-    if (this == null || settings.perPage == 0 || viewer?.shared == true || !viewer.mayRead("/work-items")) return null
-    // A page stays without them when they cannot be computed: HERMES says why in the background (R6).
-    val sight = runCatching { sight(call, store) }.getOrElse { if (it is CancellationException) throw it else return null }
-    val held = sight.shown.filter { holds(it.insight) }
+    if (this == null || settings.perPage == 0) return null
+    val (sight, held) = held(call, store, holds) ?: return null
     if (held.isEmpty()) return null
     return {
         section("card seen") {
@@ -229,6 +229,50 @@ internal suspend fun Insights?.block(call: ApplicationCall, store: LocalStore, h
             }
         }
     }
+}
+
+/**
+ * The insights that the weekly report proposes (insights R3): the [PROPOSED] heaviest of those that it [holds], less those that its
+ * address [removed], each with the link that removes it, at the address that [without] gives for its name; `null` as for a [block].
+ */
+internal suspend fun Insights?.proposals(
+    call: ApplicationCall, store: LocalStore, removed: List<String>, holds: (Insight) -> Boolean, without: (String) -> String,
+): (FlowContent.() -> Unit)? {
+    val (_, held) = this?.held(call, store, holds) ?: return null
+    // The name is short, and says nothing of the tracker in the address.
+    val kept = held.take(PROPOSED).map { it to "${it.kind} ${it.subject}".hashCode().toUInt().toString(16) }.filter { it.second !in removed }
+    if (kept.isEmpty()) return null
+    return {
+        section("card seen") {
+            id = "insights-block"
+            h2 { +message("insights.heading") }
+            div {
+                for ((one, name) in kept) {
+                    val (fact, _, suggests) = one.insight.sentences()
+                    div("actions") {
+                        p {
+                            strong { sentence(fact) }
+                            +" "
+                            sentence(suggests)
+                        }
+                        a(href = without(name)) {
+                            attributes["aria-label"] = message("insights.remove") + colon() + fact.joinToString("", transform = ::text)
+                            +message("insights.remove")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** What another page may show of the insights that it [holds] (insights R3, R14). */
+private suspend fun Insights.held(call: ApplicationCall, store: LocalStore, holds: (Insight) -> Boolean): Pair<Sight, List<Pointed>>? {
+    val viewer = call.viewer
+    if (viewer?.shared == true || !viewer.mayRead("/work-items")) return null
+    // A page stays without them when they cannot be computed: HERMES says why in the background (R6).
+    val sight = runCatching { sight(call, store) }.getOrElse { if (it is CancellationException) throw it else return null }
+    return sight to sight.shown.filter { holds(it.insight) }
 }
 
 private suspend fun Insights.sight(call: ApplicationCall, store: LocalStore): Sight {

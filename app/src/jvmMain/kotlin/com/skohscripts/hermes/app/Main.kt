@@ -603,7 +603,7 @@ private suspend fun serve(
         productPage(ready.trackers, store, notice, insights)
         learningPage(profile, record, dataFolder, saidOfTheBase, notice, door?.elsewhere ?: { false })
         toDoPage(ready.trackers, store, notice, product.without(Part.QUEUES), insights)
-        reportPage(ready.trackers, store, notice, product.without(Part.REPORT))
+        reportPage(ready.trackers, store, notice, product.without(Part.REPORT), insights)
         themesPages(ready.trackers, store, notice, err, product.without(Part.BACKLOG), insights)
         releaseNotesPages(ready.trackers, store, notice, err, product.without(Part.RELEASES))
         auto?.let { autoRefresh(it, history) }

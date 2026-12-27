@@ -517,6 +517,7 @@ class InsightsPageTest {
             themesPages(trackers.toList(), store, notice, errors::add, insights = insights)
             toDoPage(trackers.toList(), store, notice, insights = insights) { day }
             productPage(trackers.toList(), store, notice, insights) { day }
+            reportPage(trackers.toList(), store, insights = insights) { day }
         }
         check(createClient { followRedirects = false })
     }
@@ -615,6 +616,50 @@ class InsightsPageTest {
         fun twin(name: String, open: Boolean) = item(9, open = open).copy(title = "Export the report", createdAt = "2026-03-0${if (open) 1 else 3}T08:00:00Z", closedAt = "2026-03-10T08:00:00Z".takeIf { !open }, webUrl = "https://gitlab.example.org/group/$name/-/issues/9")
         others(reached(fake(listOf(twin("web", true)), "group/web"), of("web"), "web"), reached(fake(listOf(twin("cli", false)), "group/cli"), of("cli"), "cli")) { client ->
             assertEquals(listOf("web#9 is open, and the same work is done in cli#9."), held(client.at("/product")))
+        }
+    }
+
+    /** insights R3: the report proposes the 3 heaviest, each with "Remove", which the address keeps beside the period and which brings in no other; several trackers have them once, above their blocks, those of the trackers shown; a shared view has none. */
+    @Test
+    fun proposesThreeInsights() {
+        fun removals(html: String) = Regex("<a[^>]*href=\"(/report[^\"]*)\"[^>]*>Remove</a>").findAll(block(html)).map { it.groupValues[1].replace("&amp;", "&") }.toList()
+        val more = (1L..4).flatMap { blocker -> listOf(item(blocker)) + (1..8 - blocker).map { item(blocker * 100 + it, blocker) } }
+        val roles = RoleStore(store, rounds = 1)
+        roles.save(mapOf("Admin" to roles.role(Permission.entries, "a")))
+        val share = ShareLink(store, roles).apply { create() }
+        others(reached(fake(more), profile.copy(insights = InsightSettings(perPage = 0)))) { client ->
+            val html = client.at("/report?days=14")
+            assertEquals(listOf("#1 holds 7 open work items.", "#2 holds 6 open work items.", "#3 holds 5 open work items."), held(html))
+            assertFalse("<button" in block(html), html)
+            val first = removals(html).first()
+            assertTrue(first.startsWith("/report?days=14&remove="), first)
+            val without = client.at(first)
+            assertEquals(listOf("#2 holds 6 open work items.", "#3 holds 5 open work items."), held(without))
+            val name = first.substringAfter("remove=")
+            // The forms of the period keep what was removed.
+            assertEquals(2, Regex("name=\"remove\" value=\"$name\"").findAll(without).count(), without)
+            assertEquals(listOf("#3 holds 5 open work items."), held(client.at(removals(without).first())))
+        }
+        others(reached(fake(more)), roles = roles, share = share) { client ->
+            val shared = client.at("/report", "$SHARED_COOKIE=${share.cookie()}")
+            assertTrue("<h1" in shared, shared)
+            assertFalse("insights-block" in shared, shared)
+        }
+        fun of(name: String) = profile.copy(deliveryTracker = profile.deliveryTracker.copy(name = name, project = "group/$name"))
+        fun chain(name: String) = fake(listOf(item(1), item(2, 1), item(3, 1), item(4, 1)), "group/$name")
+        others(reached(chain("app"), of("app"), "app"), reached(chain("lib"), of("lib"), "lib")) { client ->
+            val html = client.at("/report")
+            assertEquals(listOf("app#1 holds 3 open work items.", "lib#1 holds 3 open work items."), held(html))
+            assertEquals(1, Regex("id=\"insights-block\"").findAll(html).count())
+            assertTrue(html.indexOf("id=\"insights-block\"") < html.indexOf("<h2><span"), html)
+            val lib = client.at("/report?tracker=lib")
+            assertEquals(listOf("lib#1 holds 3 open work items."), held(lib))
+            // The filter is in the address of "Remove", and keeps what was removed, as the two forms of the period do.
+            val without = removals(lib).single()
+            assertTrue("tracker=lib" in without, without)
+            val name = without.substringAfter("remove=")
+            val both = client.at("/report?remove=$name")
+            assertEquals(3, Regex("name=\"remove\" value=\"$name\"").findAll(both).count(), both)
         }
     }
 

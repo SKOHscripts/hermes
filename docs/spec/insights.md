@@ -11,11 +11,9 @@ answer. Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/i
 `InsightsPageTest.kt`; § Success criteria names the planned ones._
 
 Status: approved by the owner on 2026-12-26; not implemented, except lot 1, on 2026-12-27 (#273): the facts K1 to K3,
-their page, their weight by the number of work items, and their answers (R1, R2, R4 to R6, R10 to R12, R14 to R18). Of
-lot 1, three things wait for another change:
+their page, their weight by the number of work items, and their answers (R1 to R6, R10 to R12, R14 to R18). Of
+lot 1, two things wait for another change:
 
-- The insights that the weekly report proposes (R3) wait for the report over several trackers (`product.md` R43,
-  #257).
 - K3 and the figures by tracker (R15) are on the page, and nobody can see them until HERMES starts with several delivery
   trackers (`product.md` R43, #257). K3 compares the titles; the closeness of the texts comes with `product.md` R21
   (#258).
@@ -86,10 +84,14 @@ changes, what to do, and how often it was right. The person reads five lines, an
   - An insight put aside (R11) or of a kind rarely followed (R12) is on no other page. A person who may not read the
     work items (R14) has no block.
   - In a product of several trackers, "To do" holds the insights about a work item of a tracker that its filter keeps,
-    and "Milestones" likewise; the page of a release and the report of a theme are those of one tracker each. A
-    release of the same name in two trackers has on each work item page the insights of the trackers shown.
-  - Each insight that the report proposes has the link "Remove". The choice is in the address of the report, beside its
-    period, and nothing is written.
+    "Milestones", the page of a release and the weekly report likewise, a release of the same name in two trackers
+    having on its page the insights of each one shown; the report of a theme is that of one tracker.
+  - The weekly report proposes the 3 heaviest of the insights that it holds, whatever `insights.perPage` says, under
+    the title "What HERMES sees", above its figures and, in a product of several trackers, once, above the blocks of the
+    trackers. Each has its fact, what HERMES suggests and the link "Remove", and no button. The choice is in the address
+    of the report (`remove`, repeated), beside its period, and nothing is written; a removed one brings in no fourth.
+    The choice of the period and the filter "Tracker" keep it. What is removed is not on the page, which is what a person
+    passes on.
   - A view opened by a share link (`exports-and-sharing.md` R11) shows no insight.
 - **R4.** When no insight is in force, the page says "Nothing to point out. <n> kinds checked on <day>." HERMES never
   lowers a threshold to fill the page. When no kind could be checked (R17), it says "HERMES could not check anything."
@@ -287,6 +289,7 @@ the panel and leads to the first work item that waits.
 | the report of a theme (`themes.md` R8) | those that are about a work item of this theme, or concern one |
 | "Themes" | none in lot 1: it holds the themes, which K7 and K8 are about |
 | "Product" (`product.md` R44) | those about work items of two trackers or more |
+| the weekly report (`weekly-report.md` R1) | all |
 
 #### Example
 
@@ -334,7 +337,7 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   `InsightsPageTest.kt::showsTheFiveParts`, `InsightsPageTest.kt::saysThatThereIsNothing`).
 - R3: two at most by page, three in the report (`InsightsPageTest.kt::showsTwoOnAPage`,
   `InsightsPageTest.kt::showsOnAPageWhatItHolds`, `InsightsPageTest.kt::showsNoBlockToWhoMayNotSee`,
-  `InsightsPageTest.kt::showsTheTrackersOfThePage`, `InsightsPageTest.kt::keepsThePageWithoutTheBlock`; in the report, to come, `ReportPageTest.kt::proposesThreeInsights`).
+  `InsightsPageTest.kt::showsTheTrackersOfThePage`, `InsightsPageTest.kt::keepsThePageWithoutTheBlock`; in the report, `InsightsPageTest.kt::proposesThreeInsights`).
 - R5: the heaviest first on the page (`InsightsPageTest.kt::showsTheHeaviestFirst`); the order by the number of work
   items, the same twice (`InsightWeightTest.kt::ordersByWhatItChanges`, `InsightWeightTest.kt::isReproducible`); with
   lot 2, the three ranks and the same seed.
@@ -426,7 +429,7 @@ cache when the record is off.
 | Key of `insights` | Meaning | Default | Bounds |
 |---|---|---|---|
 | `shown` | insights shown on their page (R1) | 5 | 1 to 20 |
-| `perPage` | insights at most on another page (R3), 0 for none | 2 | 0 to 5 |
+| `perPage` | insights at most on another page than the report (R3), 0 for none | 2 | 0 to 5 |
 | `holdsAtLeast` | open work items held (K1) | 3 | 2 to 50 |
 | `postponed` | labels that mean "postponed" (K2) | none | |
 | `hidden` | kinds never shown, `K1` to `K3` in lot 1 | none | |
@@ -434,6 +437,7 @@ cache when the record is off.
 | Route | What it reads | What it answers |
 |---|---|---|
 | `GET /insights` | | the page (R1) |
+| `GET /report` | `remove`, repeated: what names a proposal in its "Remove" link | the report without it (R3) |
 | `POST /insights/answer` | `insight`, the kind and the subject, the kind alone for the "Show again" of a kind; `answer`: `applied`, `later`, `useless` or `again`; `reason`; `open`, the form that the button opens | 303 to that form when it is one of those that the insight opens, to `/insights` otherwise; 403 from another origin (`work-queues.md` R34) |
 
 The form of a work item (`backlog.md` R8) takes from an insight `from=insights`, which brings back to `/insights`, and
@@ -481,6 +485,10 @@ what it fills in, `fill-` before the name of the field: `fill-state`, `fill-mile
 - **Two sentences and a button on the other pages** (2026-12-28, #273): the five parts of two insights would push the
   list that the person came for out of sight. The fact and the suggestion are read at once; the rest, the answers
   "Later" and "Not useful" among them, is on the page of the insights.
+- **No button in the report** (2026-12-28, #273): the report is what one passes on; a button writes, and is on the
+  other pages.
+- **Removed by the address** (2026-12-28, #273): nothing to keep, and the browser's "Back" brings a proposal back. A
+  proposal is named there by a hash of its kind and subject, which hold the address of the tracker.
 - **Held by where it is, not by a name** (2026-12-28, #273): a release holds an insight when one of its work items,
   concerned or about, is in it; so does a theme. A blocker outside the release is what its page does not show.
 - **A work item put off counts among those that are held** (2026-12-27, #273), as "holds 4 open work items" must stay
