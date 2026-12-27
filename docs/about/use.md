@@ -50,9 +50,10 @@ need no administrator right.
    ([The CI robot](#the-ci-robot)).
 
 Your profile (`~/.config/hermes`), your data (`~/.local/share/hermes`) and the entry of your applications menu are
-elsewhere, and stay. Until version 0.7.0, a second command, `hermes-desktop`, opened the window: `hermes` now does it,
-so start it once from its folder and press "Update" on the home page, for your applications menu to open it, and add
-`--no-window` where you started `hermes` as a service.
+elsewhere, and stay. An older HERMES refuses the data that a newer one has upgraded: to be able to go back, copy
+`~/.local/share/hermes` before you start the new version. Until version 0.7.0, a second command, `hermes-desktop`,
+opened the window: `hermes` now does it, so start it once from its folder and press "Update" on the home page, for your
+applications menu to open it, and add `--no-window` where you started `hermes` as a service.
 
 ## First start
 
