@@ -288,13 +288,15 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual({"margin": "0"}, rules[".actions > form"])
 
     def test_filters_wrap(self):
-        """application-theme R12: the filters share a line that wraps, the forms of a line of several forms are its pieces, the labels of a row wrap in their cell, and a day stays on one line."""
+        """application-theme R12: the filters share a line that wraps, as the segments of a row do, the forms of a line of several forms are its pieces, the labels of a row wrap in their cell, and a day stays on one line."""
         sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
         rules = {selector.strip(): dict(re.findall(r"([a-z-]+):\s*([^;]+);", body)) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet)}
         self.assertEqual("flex", rules[".filters"]["display"])
         self.assertEqual("wrap", rules[".filters"]["flex-wrap"])
         self.assertEqual("wrap", rules[".chips"]["flex-wrap"])
         self.assertEqual({"white-space": "nowrap"}, rules["td .mono"])
+        # The profile gives the segments of "Categorise": five of them are wider than a page of 360 px.
+        self.assertEqual({"flex-wrap": "wrap"}, rules[".segmented"])
         # The segments of a row touch: the margin between two buttons of the application is not theirs.
         self.assertEqual({"margin-left": "0"}, rules[".segmented button + button"])
         # A hidden button stays hidden, whatever the rule of the buttons says of their display.
@@ -303,9 +305,8 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual({"margin": "0"}, rules[".filters > form, .filters > form > p"])
 
     def test_menu_opens_over_what_follows(self):
-        """application-theme R13: the panel of a menu is drawn over what follows, above the header of a table, at the end of the line for the menu of a row, and inside its cell in a card that scrolls."""
-        sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.DOTALL)
-        rules = {selector.strip(): dict(re.findall(r"([a-z-]+):\s*([^;]+);", body)) for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet)}
+        """application-theme R13: the panel of a menu is drawn over what follows, above the header of a table, at the end of the line for the menu of a row, inside its cell in a card that scrolls, and on a phone under a name that has its own line."""
+        sheet, rules = SHEET_TEXT(), RULES()
         self.assertEqual("relative", rules[".menu"]["position"])
         panel = rules[".menu > div"]
         self.assertEqual(("absolute", "100%", "0"), (panel["position"], panel["top"], panel["left"]))
@@ -323,6 +324,10 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertIn("content", rules[".filters .menu > summary::after"])
         # In a card that scrolls the panel would be cut: it opens in its cell there, and over the page in a card that fits.
         self.assertEqual("static", RULES()[".table-card:not([data-fits]) td .menu > div"]["position"])
+        # On a phone, a panel under a name that ends a line of the filters would widen the page.
+        phone = _rules(MEDIA()["(max-width: 40rem)"])
+        self.assertEqual({"flex": "1 0 100%"}, phone[".filters .menu"])
+        self.assertEqual({"max-width": "100%"}, phone[".filters .menu > div"])
 
     def test_method_under_the_figures(self):
         """application-theme R11: what the figures of a card rest on stands under them, after a separator; the numbers of a row stand on one line, and a card of state is as wide as a text."""
