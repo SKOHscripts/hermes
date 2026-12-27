@@ -48,7 +48,7 @@ class FeaturesTest {
         // Each installation has what the one above lacks, and lacks the rest.
         val steering = "steering-block"
         assertEquals("Not in a demo" to null, reason(steering, installation(bare, reading, demo = true)))
-        assertEquals("HERMES only reads this tracker" to null, reason(steering, installation(bare, reading)))
+        assertEquals("HERMES only reads this tracker, as the profile gives it no access \"write\"" to null, reason(steering, installation(bare, reading)))
         assertEquals("The profile names no request tracker" to "/settings#has:requestTracker", reason(steering, installation(bare)))
         assertEquals("The profile has no dependencies" to "/settings#has:dependencies", reason(steering, installation(example.copy(dependencies = null))))
         // The right to open the page, as the navigation says it, then the right to do what the feature says.
@@ -66,7 +66,7 @@ class FeaturesTest {
         assertEquals("No key for the request tracker" to "/settings#secrets", reason("sync-requests", installation(requests = null)))
         assertEquals("The key of the request tracker is stored, and HERMES uses it once it restarts." to "/settings#secrets", reason("sync-requests", installation(requests = null, keyWaits = true)))
         assertEquals("Needs the right: Work items: write" to null, reason("edit-item", installation(), reader))
-        assertEquals("HERMES only reads this tracker" to null, reason("edit-item", installation(tracker = reading), reader))
+        assertEquals("HERMES only reads this tracker, as the profile gives it no access \"write\"" to null, reason("edit-item", installation(tracker = reading), reader))
 
         // The form does not change a profile that lists its trackers: no reason leads to it.
         val listed = parseProduct("""{"name": "listed", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "example-group/example-project", "access": "write"}]}}""").trackers.single()

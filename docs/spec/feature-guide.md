@@ -69,8 +69,8 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
 - **R3.** When a feature is not available, its name is not a link, and its line gives the first of these reasons that
   holds, in the words of its page when the page gives one:
   - the start: "Not in a demo", or "Only in the window of the installed HERMES, on Linux";
-  - the tracker: "HERMES only reads this tracker" (`product.md` R7), or "The <provider> connector does not give the
-    history";
+  - the tracker: "HERMES only reads this tracker, as the profile gives it no access "write"" (`product.md` R7), or "The
+    <provider> connector does not give the history";
   - the profile: "The profile names no request tracker", "The profile has no <key>" or "The record is off", with a link
     to the field of the key on "Settings" for whoever may change the profile; what "Settings" says of a profile that
     has no form there (`settings.md` R2); then, for a request tracker without a key, "No key for the request tracker",
@@ -188,12 +188,11 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
 
 - What a feature takes from the installation is a list of needs, those of `Need` in `Features.kt`, in the order of the
   reasons of R3: that HERMES is not a demo; that "Settings" offers the entry of the applications menu to who asks
-  (`desktop.md` R5); that HERMES may write to the delivery tracker, which neither a connector that only reads
-  (`providers.md` R38) nor the access "read" (`product.md` R7) allows, or, for the dry run, to one of the two trackers;
-  that the connector gives the history; that the profile names a request tracker, has `dependencies`, `workQueues`,
-  `dependencies.themes` or `categorisation`, or does not turn `learning.record` off; that "Settings" has the form of
-  the profile, which a demo and a profile that lists its trackers in `product` do not have (`settings.md` R2); that the
-  request tracker has a key.
+  (`desktop.md` R5); that HERMES may write to the delivery tracker, which the access "read" (`product.md` R7) does not
+  allow, or, for the dry run, to one of the two trackers; that the connector gives the history; that the profile names a
+  request tracker, has `dependencies`, `workQueues`, `dependencies.themes` or `categorisation`, or does not turn
+  `learning.record` off; that "Settings" has the form of the profile, which a demo and a profile that lists its trackers
+  in `product` do not have (`settings.md` R2); that the request tracker has a key.
 - What it takes from the role is the right to read its page, then the right of the address that does what the feature
   says (`roles-permissions.md` R10). A reader sees "Edit a work item" with "Needs the right: Work items: write", and
   the tile of the home page does not promise it.
@@ -201,10 +200,10 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   available on a project without a milestone, whose page says that it has none; a base that did not open is said on the
   page "Learning".
 - **With several trackers** (#257), a feature is available when one of them at least gives it. Its line then names the
-  others with the reason of each, "Not for <name>: HERMES only reads this tracker.", in the words of the page "Product"
-  (`product.md` R47), and so for a tracker that the profile leaves out of a page (`product.md` R48). The tour does not
-  change. The sign of a tip is read tracker by tracker, and the tip names the first one where it holds. The sentence of
-  R8 goes with the first tracker read.
+  others with the reason of each, such as "Not for <name>: HERMES only reads this tracker, as the profile gives it no
+  access "write".", in the words of the page "Product" (`product.md` R47), and so for a tracker that the profile leaves
+  out of a page (`product.md` R48). The tour does not change. The sign of a tip is read tracker by tracker, and the tip
+  names the first one where it holds. The sentence of R8 goes with the first tracker read.
 
 #### The catalogue
 
