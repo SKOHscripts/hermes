@@ -103,7 +103,9 @@ class References(private val places: List<Place>) {
         if ('/' !in path) {
             // GitLab leaves out the group of a project of the same group.
             val whole = own?.takeUnless { it.gitHub }?.let { "${it.path.substringBeforeLast('/')}/$path" }
-            return beside.firstOrNull { it.path.equals(whole, ignoreCase = true) }?.let { it.address(it.path, number) }
+            val there = beside.firstOrNull { it.path.equals(whole, ignoreCase = true) }
+            // One outside the product too, but "cf.#3": its number is one of the project of the text.
+            return there?.address(there.path, number) ?: whole?.takeIf { path.last() !in ".-" }?.let { own.address(it, number) }
         }
         val there = beside.firstOrNull { it.path.equals(path, ignoreCase = true) } ?: places.filter { it.path.equals(path, ignoreCase = true) }.singleOrNull()
         return there?.address(there.path, number) ?: own?.address(path, number)

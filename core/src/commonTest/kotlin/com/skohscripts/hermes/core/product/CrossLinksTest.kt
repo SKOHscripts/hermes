@@ -227,12 +227,13 @@ class CrossLinksTest {
         val steering = Markers("<!-- ST -->", "<!-- /ST -->")
         fun write(text: String, format: SectionFormat, vararg own: Long) = withBlockedBySection(text, own.toList(), own.associateWith { BlockerStatus.OPEN }, null, format, steering)
         fun rows(text: String) = text.lines().filter { it.startsWith("| ") }.drop(2)
-        val text = item(1, "#2", "[the API]($gitLab/group/lib/-/issues/7) or group/lib#7", "other/tool#3", "https://github.com/acme/kit/issues/4").description
+        val text = item(1, "#2", "[the API]($gitLab/group/lib/-/issues/7) or group/lib#7", "other/tool#3", "https://github.com/acme/kit/issues/4", "tool#5").description
         val written = write(text, format(item(7, open = false)), 2)
         assertEquals(
             listOf(
                 "| #2 | Tracker | - | open | blocking |", "| [group/lib#7]($gitLab/group/lib/-/issues/7) | Tracker | - | closed | lifted |",
                 "| [other/tool#3]($gitLab/other/tool/-/issues/3) | Tracker | - | - | blocking |", "| [acme/kit#4](https://github.com/acme/kit/issues/4) | Tracker | - | - | blocking |",
+                "| [group/tool#5]($gitLab/group/tool/-/issues/5) | Tracker | - | - | blocking |",
             ),
             rows(written),
         )
@@ -242,6 +243,10 @@ class CrossLinksTest {
         assertEquals(rows(written).drop(1), rows(write(written, format())))
         assertEquals("| [group/lib#7]($gitLab/group/lib/-/issues/7) | Tracker | - | open | blocking |", rows(write(written, format(item(7)))).first())
         assertEquals(DeclaredBlockers(emptyList(), emptyList(), emptyList()), declaredBlockers(write("\n\n## Blocked by\n\n#2", format()), format()))
+        // What ends as no name of a project does leaves the number to the project of the text; GitHub has no such short form.
+        assertEquals(DeclaredBlockers(listOf(3, 4), emptyList(), emptyList()), declaredBlockers("## Blocked by\n\ncf.#3 --#4", format()))
+        val site = product.trackers.last()
+        assertEquals(emptyList(), References(listOf(placeOf(site.deliveryTracker, null)!!)).inText("kit#4", site).map { it.address })
     }
 
     /** product R18, R20: a text made to trap the reading names nothing, and the references after it are read; a project under 20 groups is found. */

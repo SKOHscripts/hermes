@@ -315,8 +315,11 @@ taken alone.
   blocks too.
   - A text names a work item outside the product by an address that ends as those of GitLab or of GitHub do,
     `/-/issues/<n>`, `/-/work_items/<n>` or `/<owner>/<repository>/issues/<n>`, or by a path with a "/",
-    `other/tool#3`, which stands on the server of the text. HERMES reads no other address there, and an address of the
-    request tracker names a request (`dependencies.md` R45).
+    `other/tool#3`, which stands on the server of the text. On GitLab a project of the same group is named without it,
+    `tool#3`, which is `group/tool#3`: the word before the "#" does not end with "." or "-" (in `cf.#3`, `#3` is a number
+    of the project of the text). Any such word counts, `PR#12` in a blocked-by section too: a row too many is seen, a
+    lost blocker is not. HERMES reads no other address there, and an address of the request tracker names a request
+    (`dependencies.md` R45).
   - Its title follows its address, then "(closed)" when it is; a blocker whose state is unknown is followed by "(state
     unknown)".
   - A link to a work item that the tracker hides from the token has no address: "a work item that the tracker does not
