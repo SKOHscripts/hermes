@@ -71,6 +71,8 @@ main > .title-row + :is(form, section, p, details, div, ul, dl) { margin-top: va
 
 /* ---- Flow: the shared components set the margins to zero ------------------------------------------------------- */
 h1 { margin-top: var(--space-6); }
+/* The foot of a page, its version, stands apart from the content (skeleton R28). */
+body > footer { margin-top: var(--space-7); }
 /* The line under a title, which names the project and its tracker, stays close to it. */
 h1 + .muted { margin-top: var(--space-1); }
 h2 { margin-top: var(--space-7); }

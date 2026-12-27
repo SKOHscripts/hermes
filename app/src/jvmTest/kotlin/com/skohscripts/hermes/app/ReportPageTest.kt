@@ -69,7 +69,7 @@ class ReportPageTest {
     private fun tableRows(html: String, heading: String) = rows(html.substringAfter("<h2>$heading").substringBefore("<h2"))
 
     /** What the page says under the heading [heading], up to the next one. */
-    private fun section(html: String, heading: String) = visible(html.substringAfter(">$heading</h2>").substringBefore("<h2"))
+    private fun section(html: String, heading: String) = visible(html.substringAfter(">$heading</h2>").substringBefore("<h2").substringBefore("</main>"))
 
     /** The essentials, in their card of figures: each name with its number, then its note. */
     private fun essentials(html: String) = Regex("<dt>(.*?)</dt>\\s*<dd><span class=\"figure(?: zero)?\">([^<]+)</span>(?:<span class=\"muted\">([^<]+)</span>)?</dd>", RegexOption.DOT_MATCHES_ALL)

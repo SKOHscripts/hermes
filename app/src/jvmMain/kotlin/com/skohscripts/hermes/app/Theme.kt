@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.app
 
+import kotlinx.html.footer
+import com.skohscripts.hermes.core.HermesBuild
 import com.skohscripts.hermes.reports.PRINT_COLOURS
 import io.ktor.http.Url
 import io.ktor.server.application.Application
@@ -281,10 +283,25 @@ internal fun HTML.page(current: String, viewer: Viewer?, classes: String? = null
         viewer?.tour?.let { tourStep(it, viewer) }
         content()
     }
+    versionFoot()
 }
 
 /** The body of a page without a header (application-theme R26): its [content] in `main`, and no link to skip to it. */
-internal fun HTML.bare(content: MAIN.() -> Unit) = body { main { content() } }
+internal fun HTML.bare(content: MAIN.() -> Unit) = body {
+    main { content() }
+    versionFoot()
+}
+
+/** Where every version of HERMES is published. */
+internal const val RELEASES = "https://github.com/SKOHscripts/hermes/releases"
+
+/** The foot of every page (skeleton R28): the version that runs, and the way to all of them. It names neither a profile nor a folder: a shared view reads it too. */
+private fun FlowContent.versionFoot() = footer("note") {
+    +"HERMES "
+    span(MONO) { +HermesBuild.VERSION }
+    +" · "
+    a(href = RELEASES) { +message("foot.releases") }
+}
 
 /** Whom a page is for when it does not say it: somebody who may do nothing. */
 private val NOBODY = Viewer(null, emptySet(), open = false)

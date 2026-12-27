@@ -45,7 +45,10 @@ need no administrator right.
 2. Paste the lines of the installation again: they delete the folder `~/.local/opt/hermes` and extract the latest
    version in its place. When their only answer is a number followed by `hermes`, HERMES still runs, and nothing has
    changed.
-3. Start HERMES as before.
+3. Start HERMES as before. The foot of every page says the version that runs, with a link to all the releases.
+   Should it still be the former one, HERMES was not quit: a start then brings back the one that runs, says which
+   version that is and which one you asked for, and asks you to quit it. It says the same when you start it with
+   another profile.
 4. If WALL-E runs in a pipeline, update it too: an older one can refuse the profile of a newer HERMES
    ([The CI robot](#the-ci-robot)).
 

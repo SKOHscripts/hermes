@@ -64,7 +64,20 @@ once, and stops from its window.
   a window, it brings to the front the window of the instance that runs; one that runs without a window opens in a browser,
   as R2 says. With `--dry-run` it adds that the dry run of that instance is unchanged (`dry-run.md` R3). The demo, which has data of its own, is not counted
   (DSK-02, DSK-09). `hermes import` holds the same lock while it works, and is refused while HERMES runs
-  (`cutover-import.md` R5).
+  (`cutover-import.md` R5). What it says of the version and the profile is in R14 to R16.
+- **R14.** The instance that runs writes in `instance.lock` its port, whether it has a window, its version and the path
+  of its profile. Taking the lock empties the file, so that it never says what a former run was. A file of an older
+  version, which holds neither version nor profile, is still read.
+- **R15.** When the version or the profile of a second launch is not that of the instance that runs, it prints after
+  the line of R3: "The one that runs is HERMES <version> with the profile <path>; you asked for HERMES <version> with
+  the profile <path>. Quit the one that runs, then start HERMES again." For an older instance, which does not say its
+  version, the first part is "The one that runs is an older HERMES, which does not say its version".
+- **R16.** A second launch that opens a window says R15 there too, since a start from the menu has no terminal. The
+  instance that runs with a window goes back to its home page, which says "You asked for HERMES <version> with the
+  profile <path>. This window is still HERMES <version> with the profile <path>: quit it, then start HERMES again."
+  until it stops, or until a launch that matches calls it. It says it to the machine itself only, never in a shared
+  view (`exports-and-sharing.md` R11). An instance that cannot say it, older or without a window, is left as it is:
+  the second launch writes the lines of R15 in `already-running.txt` of the data folder and opens that file.
 
 #### Quitting
 
@@ -131,7 +144,8 @@ once, and stops from its window.
 
 - **An installed browser** is an executable file of that name in a folder of `PATH`.
 - **The lock of an instance** is the file `instance.lock` of the data folder, locked by the application while it
-  runs, which holds its port, followed by ` window` when it has a window of its own.
+  runs, which holds its port, followed by ` window` when it has a window of its own; then, a line each, its version
+  and the path of its profile (R14).
 - **A request of the window** carries in its `User-Agent` a mark drawn at each start: what the window alone receives (R9,
   R10) is given to no other browser.
 
@@ -180,6 +194,12 @@ once, and stops from its window.
   fixture `desktop/appBrowser` by `ConformanceReplayTest.kt`).
 - R3: a second launch on the same data folder, with and without window, beside an instance that has one or not; the lock
   freed at stop (`LaunchTest.kt::runsOncePerDataFolder`).
+- R14: the version and the profile written beside the port, the file emptied at the lock, and the file of an older
+  version read (`LaunchTest.kt::saysWhichVersionAndWhichProfileRun`, `LaunchTest.kt::runsOncePerDataFolder`).
+- R15, R16: a second launch with another profile, beside an instance that shows it and beside an older one: the lines,
+  the file opened, the call of the window (`LaunchTest.kt::saysWhichVersionAndWhichProfileRun`); the call that carries
+  what was asked (`DesktopTest.kt::callsTheWindowWithWhatWasAsked`); the sentence of the home page, for the machine
+  alone (`HomePageTest.kt::saysWhichOtherHermesWasAsked`).
 - R4: the button, the page, the application stopped by it and by closing the window; neither button nor address without
   window; the right asked (`LaunchTest.kt::quitsFromTheWindow`).
 - R13: the restart asked on the page: the same port, though a start would take another, the same options and the same
@@ -273,11 +293,22 @@ window keeps), `browser/` (the profile of the browser of R2), `start-failure.txt
 | R1, R2 | `core/.../desktop/Desktop.kt`, `app/.../Desktop.kt`, `WebWindow.kt` | `DesktopTest.kt`, `ConformanceReplayTest.kt` |
 | R8, R9, R10, R11 | `app/.../AppWindow.kt`, `WebWindow.kt` | `AppWindowTest.kt` |
 | R3, R4, R7 | `app/.../Desktop.kt`, `Main.kt` | `LaunchTest.kt` |
+| R14, R15, R16 | `app/.../Desktop.kt` (`InstanceLock`, `Instance`, `callWindow`, `answerCalls`), `Main.kt`, `HomePage.kt` | `LaunchTest.kt`, `DesktopTest.kt`, `HomePageTest.kt` |
 | R13 | `app/.../Desktop.kt`, `Main.kt`, `WebWindow.kt`, `Network.kt` (`Outbound.close`), `AutoRefresh.kt` (`cut`) | `LaunchTest.kt`, `DesktopTest.kt`, `SyncPageTest.kt`, `AutoRefreshTest.kt` |
 | R5, R12 | `core/.../desktop/Desktop.kt`, `app/.../MenuEntry.kt`, `HomePage.kt`, `SettingsPage.kt` | `MenuEntryTest.kt`, `LaunchTest.kt`, `ConformanceReplayTest.kt` |
 | R6 | `app/.../Desktop.kt`, `Main.kt` | `DesktopTest.kt` |
 
 ### Decisions and pitfalls
+
+- **Who says which version runs** (2026-12-27, #352): the second launch is the newer one, and the instance that runs
+  may be too old to say anything. So it prints the lines, and writes a file that it opens when the window of the first
+  cannot say them, as R6 does for a start that fails. The home page keeps the sentence while it runs, as long as it is
+  true; a locked installation shows it once unlocked. Set aside: a notice taken once, which a page of a shared view
+  could take; asking the network whether a newer version exists (decision 0014).
+- **A call that differs sends the window home** (2026-12-27, #352): what was typed in a form and not saved is lost.
+  Accepted: the window would otherwise come back without saying why.
+- **The lock file is emptied when it is taken** (2026-12-27, #352): a launch read the port and the version of a former
+  run while the new one was starting, or while `hermes import` held the lock.
 
 - **The window is the default, and one launcher** (2026-12-26, #303): from 2026-12-19, `hermes` served and
   `hermes-desktop` opened the window. The owner started the first, saw nothing, and had no button to quit. Who starts a
