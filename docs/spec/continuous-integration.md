@@ -50,6 +50,15 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   The build checks the files of the mirror as it checks any other, against `gradle/verification-metadata.xml`
   (`build.md` R4).
 
+- **R10.** On every pull request and every push to `main`, "HERMES checks" starts the WALL-E it built, `--version`,
+  in `buildpack-deps:trixie-curl` (the image of the job of `ci-robot.md`), `debian:13-slim`, `ubuntu:26.04`,
+  `fedora:45`, `archlinux:base` and `alpine:3`, and fails when one of the first five does not print it, or when
+  Alpine does anything but refuse the program for want of glibc's loader. In the five, WALL-E then asks
+  `https://gitlab.com` over HTTPS with a token that is none: an answer of the server proves the certificates of the
+  image. It is expected from the image of the job, Fedora and Arch Linux, and a refused certificate from the slim
+  Debian and Ubuntu, which have none. A registry that answers "too many requests", or a server out of reach, raises a
+  warning and fails nothing.
+
 ### Success criteria
 
 - R1, R3: "HERMES checks" is green on the first commit of `main`, and its three jobs run in parallel.
@@ -62,6 +71,11 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   first Gradle command, in three tries with the info log
   (`tools/test_ci.py::CiTest.test_gradle_jobs_resolve_the_plugins_first`); the step is green on the implementing pull
   request, which says what a build from an empty cache asked, and of whom.
+- R10: `tools/test_wall_e_images.py::WallEImagesTest.test_every_image_is_started_and_asked`,
+  `tools/test_wall_e_images.py::WallEImagesTest.test_an_image_that_behaves_otherwise_fails`,
+  `tools/test_wall_e_images.py::WallEImagesTest.test_a_busy_registry_or_server_only_warns`,
+  `tools/test_wall_e_images.py::WallEImagesTest.test_the_job_to_copy_and_the_workflow_use_what_is_checked`; the step
+  "WALL-E in the images of pipelines" is green on the implementing pull request.
 
 ### Out of scope / deferred
 
@@ -91,6 +105,8 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   lines in a folded group, a warning, 30 seconds, and the same command, three tries in all (R9). This init script
   declares the mirror before the settings of the build declare their own repositories, so Gradle asks it first, for the
   plugins and for the libraries, in every command of the job.
+- `tools/wall_e_images.py`, run with the path of the binary by a step of `native` before the artefact is kept (R10). Each image is pulled from
+  Google's copy of Docker Hub, then from Docker Hub; WALL-E and `profiles/example.json` are mounted read-only.
 - `release.yml` ("HERMES release"): the gate, the builds and the publication of `build.md` R10 and R11.
 - `release-please.yml` ("HERMES release PR"): the release pull request of `build.md` R12, which writes `CHANGELOG.md`.
   It starts `checks.yml` on that pull request's branch, since a pull request opened with the workflow's own token
@@ -99,6 +115,11 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   `actions/upload-pages-artifact` and `actions/deploy-pages`.
 
 ### Decisions and pitfalls
+
+- **The images are named by major version** (2026-12-27, #330), so that they get their fixes without anyone moving a
+  digest; Arch Linux has no version, and Alpine only has to keep refusing. A tag that disappears fails the check: the
+  list is then updated. The registry is the only thing forgiven, and only for "too many requests", which says nothing
+  of the change under test; a release is built from a commit of `main`, so it does not run the check again.
 
 - **Gradle replaces `pytest`** (2026-12-04, #2). The application is rewritten in Kotlin Multiplatform; `tools/` stays in
   Python and keeps its own job. Java 21 and the Gradle actions are the ones Kairos uses. The Gradle project lives at
