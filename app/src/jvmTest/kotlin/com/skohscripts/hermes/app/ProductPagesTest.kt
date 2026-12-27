@@ -455,6 +455,34 @@ class ProductPagesTest {
         assertEquals(listOf("app#13", "app#12 , lib#12", "lib#14", "blocked"), panel(client.get("/work-items").bodyAsText()).first())
     }
 
+    /**
+     * product R18, R19: in "To do", a work item that waits for one of another tracker, or outside the product, comes after those as urgent that
+     * wait for nothing, with what it waits for, in the queues, the waiting list and the view by release; what it unblocks elsewhere counts, and
+     * is named. A tracker that the filter leaves out still blocks.
+     */
+    @Test
+    fun plansWithTheLinksOfOtherProjects() = pages { client ->
+        holdTheLinks()
+        val app = trackers.first().profile.deliveryTracker
+        store.replaceProjectCache(app.apiUrl, app.project, store.workItemsOf(trackers.first()).map { if (it.number == 12L) it else it.copy(labels = listOf("state::blocked")) }, emptyList())
+        val html = client.get("/to-do").bodyAsText()
+        fun block(html: String, name: String) = planCopy(html).substringAfter(">$name</p>")
+        fun lines(html: String, name: String) = rows(block(html, name).substringAfter("<table").substringBefore("</table>")).drop(1).map { it.first() to it.last() }
+        val tool = "https://lib.example.org/other/tool/-"
+        val waits = "lib#12" to "unblocks app#13 · blocked by $tool/issues/9 (state unknown), site#40 (not in the cache), site#13"
+        assertEquals(listOf("app#12" to ""), lines(html, "app"))
+        assertEquals(listOf("lib#13" to "", waits), lines(html, "lib"))
+        assertEquals(listOf("site#13" to "unblocks lib#12", "site#12" to ""), lines(html, "site"))
+        assertEquals(
+            listOf(listOf("lib#12", "app#13 Thirteen of app"), listOf("a work item that the tracker does not show", "app#14 Fourteen of app"), listOf("$tool/work_items/3 Fix the tool", "app#14 Fourteen of app")),
+            rows(block(html, "app").substringAfter("id=\"waiting-app\"").substringBefore("</table>")).drop(1).sortedBy { it.last() },
+        )
+        assertTrue("<a href=\"${at("site", 13)}\" style=\"" in block(html, "lib") && "<a href=\"${at("lib", 12)}\" style=\"" in block(html, "site"), html)
+        assertFalse("#0" in html, html)
+        for (said in listOf("app#13 Thirteen of app · blocked · unassigned · blocked by lib#12", "Cites an open blocker without the blocked state (1): lib#12")) assertTrue(said in visible(html), "$said\n${visible(html)}")
+        assertEquals(listOf("lib#13" to "", waits), lines(client.get("/to-do?tracker=lib").bodyAsText(), "lib"))
+    }
+
     /** product R20: the address of a work item of the product in a description or in a comment shows the two as mentioned, on both. */
     @Test
     fun saysWhatIsMentioned() = pages { client ->

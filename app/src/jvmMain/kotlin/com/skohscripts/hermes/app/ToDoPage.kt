@@ -4,6 +4,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.forecast.Throughput
 import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.teamThroughput
+import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.WorkQueueSettings
@@ -85,19 +86,21 @@ internal fun orderedRows(ranks: List<String>, names: List<String>, themes: List<
         .sortedBy { it.first }
         .map { it.second }
 
-/** The plan of the cached work items of the tracker [of] on that [day], with its settings kept in [store]; [oneOffLimit] takes the place of its limit (work-queues R30). */
-private fun toDoModel(of: Reached, store: LocalStore, oneOffLimit: Int?, day: String): ToDoModel {
+/**
+ * The plan of the [cached] work items of the tracker [of] on that [day], with their [links] to other projects (product R18) and its settings
+ * kept in [store]; [oneOffLimit] takes the place of its limit (work-queues R30).
+ */
+private fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?, store: LocalStore, oneOffLimit: Int?, day: String): ToDoModel {
     val profile = of.profile
     val delivery = profile.deliveryTracker
     val settings = ToDoSettings(store, delivery.apiUrl, delivery.project)
-    val cached = store.workItemsOf(of)
     val dependencies = profile.dependencies ?: DependencySettings()
     val queues = profile.workQueues ?: WorkQueueSettings()
     val keptLimit = settings.queueLimit
     val limit = oneOffLimit ?: keptLimit
     val initiatives = settings.initiatives
     val otherWeight = settings.otherWeight
-    val planned = planItems(cached, dependencies, queues, delivery.workItemLink, requestLink = profile.requestLink)
+    val planned = planItems(cached, dependencies, queues, delivery.workItemLink, requestLink = profile.requestLink, links = links)
     val separator = dependencies.themes?.separator ?: ":"
     // The throughput of the forecast, over the whole cache (forecast R2).
     val throughput = teamThroughput(flowItems(cached, dependencies.workflowStates), dependencies.nearFinalStates, day, profile.forecast.throughputWeeks)
@@ -133,7 +136,11 @@ internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, no
             val oneOff = call.request.queryParameters["limit"]?.toIntOrNull()?.takeIf { it >= 0 }
             val kept = call.keptTrackers(names)
             val day = today().toString()
-            val shown = withContext(Dispatchers.IO) { covered.filter { it.keptBy(kept) }.map { toDoModel(it, store, oneOff, day) } }
+            val shown = withContext(Dispatchers.IO) {
+                val cached = covered.filter { it.keptBy(kept) }.associateWith { store.workItemsOf(it) }
+                val links = store.linksOf(trackers, cached)
+                cached.map { (one, items) -> toDoModel(one, items, links[one], store, oneOff, day) }
+            }
             val page = ToDo(shown, names, kept, notHere, notice.take(), reading, day)
             call.respondHtml { toDoView(page, call.viewer) }
         }

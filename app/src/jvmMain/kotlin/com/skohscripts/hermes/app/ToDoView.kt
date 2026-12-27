@@ -747,12 +747,12 @@ private fun FlowContent.plan(model: ToDoModel) {
                                 }
                             }
                             td {
-                                val (kind, blocker, items) = group.group
+                                val (kind, blocker, items, elsewhere) = group.group
                                 val notShown = kind == WaitingKind.WORK_ITEM && blocker in hiddenLines
-                                // A reference stays on one line, a sentence wraps.
-                                style = if (kind == WaitingKind.CIRCLE || notShown) TD else NARROW
+                                // A reference stays on one line, a sentence wraps, and so do an address and its title.
+                                style = if (kind == WaitingKind.CIRCLE || notShown || elsewhere != null && elsewhere.ref == null) TD else NARROW
                                 when (kind) {
-                                    WaitingKind.WORK_ITEM -> item(model, blocker, WARNING)
+                                    WaitingKind.WORK_ITEM -> if (elsewhere == null) item(model, blocker, WARNING) else farBlocker(elsewhere, WARNING)
                                     WaitingKind.REQUEST -> request(model, blocker)
                                     WaitingKind.CIRCLE -> circle(model, items)
                                 }
@@ -889,10 +889,13 @@ private fun TABLE.queueRows(model: ToDoModel, queue: InitiativeQueue, named: Boo
 private fun FlowContent.dependencies(model: ToDoModel, line: InitiativeLine) {
     val parts = mutableListOf<FlowContent.() -> Unit>()
     val unblocks = line.line.unblocks
-    if (unblocks.isNotEmpty()) {
+    val elsewhere = line.line.unblocksElsewhere
+    if (unblocks.isNotEmpty() || elsewhere.isNotEmpty()) {
         parts += {
             +"${message("line.unblocks")} "
             references(unblocks) { item(model, it) }
+            if (unblocks.isNotEmpty() && elsewhere.isNotEmpty()) +", "
+            references(elsewhere) { far(it, linkStyle = LINK) }
         }
     }
     line.line.inheritsFrom?.takeIf { it !in unblocks }?.let { source ->
@@ -916,25 +919,27 @@ private fun FlowContent.dependencies(model: ToDoModel, line: InitiativeLine) {
     }
 }
 
-/** "blocked by" and all that [number] still waits for, work items then requests (work-queues R27, R39); `null` when it waits for nothing. */
+/** "blocked by" and all that [number] still waits for, work items, those of other projects (product R18), then requests (work-queues R27, R39); `null` when it waits for nothing. */
 private fun blockedBy(model: ToDoModel, number: Long): (FlowContent.() -> Unit)? {
-    val items = model.releases.openBlockers[number].orEmpty()
-    val requests = model.planned[number]?.requestBlockers.orEmpty()
-    if (items.isEmpty() && requests.isEmpty()) return null
+    val planned = model.planned.getValue(number)
+    val blockers = buildList<FlowContent.() -> Unit> {
+        for (id in model.releases.openBlockers[number].orEmpty()) add { item(model, id, WARNING) }
+        for (far in planned.blockedElsewhere) add { farBlocker(far, WARNING) }
+        for (id in planned.requestBlockers) add { request(model, id) }
+    }
+    if (blockers.isEmpty()) return null
     return {
         span {
             style = WARNING
             +"${message("line.blockedBy")} "
-            references(items) { item(model, it, WARNING) }
-            if (items.isNotEmpty() && requests.isNotEmpty()) +", "
-            references(requests) { request(model, it) }
+            references(blockers) { it() }
         }
     }
 }
 
-private fun FlowContent.references(numbers: List<Long>, reference: FlowContent.(Long) -> Unit) = numbers.forEachIndexed { index, number ->
+private fun <T> FlowContent.references(items: List<T>, reference: FlowContent.(T) -> Unit) = items.forEachIndexed { index, item ->
     if (index > 0) +", "
-    reference(number)
+    reference(item)
 }
 
 /** "#<number>", after the name of its tracker in a product of several (product R3), linked to the cached item's address, else to the address the profile gives for a work item. */

@@ -220,8 +220,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   separated by " · ": "unblocks #a, #b"; "priority for #x" when its urgency comes from an item it does not unblock
   directly; and "blocked by" with all that the item still waits for whatever its state, its work items then its requests
   (R9), written as the blockers of R28, or, in "after unblocking", "after #a, #b" in its place (`plan-order.md` R8). The
-  cell of an item tied to no other is empty. Under the table, "+ <h> more, in the same order." when lines are left out by
-  the limit.
+  work items of other projects follow those of the tracker (`product.md` R18). The cell of an item tied to no other is
+  empty. Under the table, "+ <h> more, in the same order." when lines are left out by the limit.
 - **R28.** When the plan has waiting groups, the page shows "Waiting (<count>): by blocker, " followed by "the first
   initiative first" when initiatives are kept and "the most penalising first" otherwise, then a table (QUE-30):
   "Initiative", only when initiatives are kept; "Blocker", a work item as in R27, linked when it is cached or when

@@ -18,11 +18,11 @@ connectors and the records that the start gives each tracker (R6, R8), the edits
 pages "Categorise", "Milestones" and "Themes" with their writes, and the report of a theme (R2, R4, R43, R48), the
 reading of the history of every tracker (R8), "Synchronise everything" with its preview, the dry run of each tracker
 and the page "History" (R4, R7, R8, R43), the links of the work items with those of other projects (R18 to R20), and
-"To do" with its settings (R2, R4, R43, R48), which does not show these links yet. Until every page reads several
-trackers (R43), a product of more than one delivery tracker, or of more than one request tracker, is refused at start:
-"product: this version reads one delivery tracker and at most one request tracker". So is a tracker whose `parts` are
-not those of its role, until every page reads them: "product: this version gives a tracker the parts of its role: take
-parts out of <name>". Tickets: #255, #257, #284, #345.
+"To do" with its settings (R2, R4, R43, R48). Until every page reads several trackers (R43), a product of more than one
+delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads one delivery
+tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until every page
+reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets: #255,
+#257, #284, #345.
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -286,7 +286,9 @@ taken alone.
     it is closed (`forecast.md` R20), and in the blocked work items of a theme.
   - In the queues of its tracker, a work item that waits for one of another comes after those as urgent that wait for
     nothing (`work-queues.md` R4, R7), and counts the work items that it unblocks elsewhere. The waiting list has a group
-    by blocker of another tracker. An urgency is not inherited from another tracker before the common scale (R13).
+    by blocker of another tracker. "To do" names both after those of the tracker, a blocker as the panel "Dependencies"
+    does, whether or not the page shows their tracker. An urgency is not inherited from another tracker before the
+    common scale (R13).
   - In the list of the work items, a child follows its parent wherever the parent is, with its own children, when the
     list holds both; "child of lib#7 <title>" is under its title in all cases, with "(closed)" after a closed one. A
     task, which no cache holds (`backlog.md` R19), is listed under a parent of its own tracker only.
@@ -461,10 +463,10 @@ taken alone.
     shown has the line that it has on the page of the work items, and the filter "Tracker" is a form above the figures.
     The card of the figures, the list, the view by release, "Capacity" and "Settings of this page" each hold a block for
     each tracker, under its name, in the order of the profile. The queues, the waiting list, the inconsistencies, the
-    explanation, the releases and the two forms of a block are those of its tracker, from its work items, its words, its
-    pace and its settings alone. Nothing is added up: the line of "Capacity" gives that of each tracker, after
-    "<name>: ". The two forms change HERMES only, and a tracker that it only reads (R7) has them too; the names of their
-    buttons end with " · <name>" for who does not see the block.
+    explanation, the releases and the two forms of a block are those of its tracker alone, from its work items with their
+    links (R18), its words, its pace and its settings. Nothing is added up: the line of "Capacity" gives that of each
+    tracker, after "<name>: ". The two forms change HERMES only, and a tracker that it only reads (R7) has them too; the
+    names of their buttons end with " · <name>" for who does not see the block.
   - A tracker whose profile does not say the workflow has its blocks all the same (`work-queues.md` R23); one without
     open work item (R24 there) has that of its settings only. What it lacks is said above the figures, after "<name>: ",
     and takes nothing from the others.
@@ -644,7 +646,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`CrossLinksTest.kt::readsAnyText`); a refresh whose links are refused, and one of a tracker alone
   in its product, which asks for none (`ProductRefreshTest.kt::keepsTheLastLinks`); in the pages, three trackers that
   name the work items of each other and some outside (`ProductPagesTest.kt::placesAChildUnderAParentOfAnotherTracker`,
-  `ProductPagesTest.kt::namesTheBlockersOfOtherProjects`, `ProductPagesTest.kt::saysWhatIsMentioned`,
+  `ProductPagesTest.kt::namesTheBlockersOfOtherProjects`, `ProductPagesTest.kt::plansWithTheLinksOfOtherProjects`,
+  `ProductPagesTest.kt::saysWhatIsMentioned`,
   `ProductPagesTest.kt::readsTheLinksOfTheTrackersThatTakePart`,
   `ProductPagesTest.kt::saysThatTheLinksCouldNotBeRead`), and their synchronisation
   (`ProductPagesTest.kt::synchronisesWithTheBlockersOfOtherProjects`).
