@@ -348,6 +348,7 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                             } else {
                                 label {
                                     input(type = InputType.checkBox, name = "has:${rule.key}") {
+                                        id = "has:${rule.key}"
                                         checked = ticked(rule.key)
                                         describedByHelp(rule)
                                     }
@@ -374,8 +375,20 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
     fun HTML.settings(viewer: Viewer?, shown: Said?, json: JsonObject?, ticked: (String) -> Boolean, problems: Map<String, List<String>>, states: List<Pair<Secret, SecretState>>, entry: EntryState?) {
         pageHead(message("settings.pageTitle"))
         page("/settings", viewer) {
+            // What the forms of this page did is said at its top (application-theme R6).
+            attributes["data-top"] = "true"
             h1 { +message("settings.heading") }
             lastNotice(shown)
+            if (problems.isNotEmpty()) {
+                ul {
+                    for ((key, found) in problems) {
+                        li {
+                            a(href = "#${if (RULES[key]?.type == ValueType.OBJECT) "has" else "v"}:$key") { code { +key } }
+                            +": ${found.map { it.substringAfter(": ") }.distinct().joinToString("; ")}"
+                        }
+                    }
+                }
+            }
             if (file == null || keyring == null) {
                 p { +message("settings.demo") }
                 return@page
@@ -392,8 +405,8 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
                     profileFields(json, ticked, problems)
                 }
                 // The form is longer than the window: its button stays at the bottom of the window from the top of the page on
-                // (application-theme R28). A bar inside the form would only show once the form is reached, so the button stands
-                // after the form and names it.
+                // (application-theme R28). A bar inside the form would only show once the form is reached, which the list of
+                // what was refused can push out of the window, so the button stands after the form and names it.
                 p("stay") {
                     button(type = ButtonType.submit, classes = MAIN_BUTTON) {
                         attributes["form"] = PROFILE_FORM

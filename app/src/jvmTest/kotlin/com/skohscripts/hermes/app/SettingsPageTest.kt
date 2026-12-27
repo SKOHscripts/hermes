@@ -129,7 +129,7 @@ class SettingsPageTest {
                 "<input type=\"text\" name=\"v:name\" value=\"example\" size=\"70\" id=\"v:name\" aria-describedby=\"help:name\">",
                 "<select id=\"v:deliveryTracker.provider\" name=\"v:deliveryTracker.provider\" aria-describedby=\"help:deliveryTracker.provider\"><option value=\"gitlab\" selected=\"selected\">gitlab</option><option value=\"github\">github</option></select>",
                 "<textarea rows=\"4\" cols=\"70\" id=\"v:priorities.stakeholders\" name=\"v:priorities.stakeholders\" aria-describedby=\"help:priorities.stakeholders\">amy=Amy Lind*2\nbo=Bo Chen\ncy=Cy Moreau</textarea>",
-                "<input type=\"checkbox\" name=\"has:priorities.steeringBlock\" checked=\"checked\" aria-describedby=\"help:priorities.steeringBlock\"> <code>priorities.steeringBlock</code> present",
+                "<input type=\"checkbox\" name=\"has:priorities.steeringBlock\" id=\"has:priorities.steeringBlock\" checked=\"checked\" aria-describedby=\"help:priorities.steeringBlock\"> <code>priorities.steeringBlock</code> present",
                 "<input type=\"checkbox\" name=\"has:forecast\"", "<a href=\"/roles\">Roles</a>",
             )
             assertEquals(1, Regex("<details class=\"fold\" open").findAll(html).count())
@@ -174,7 +174,7 @@ class SettingsPageTest {
         }
     }
 
-    /** settings R2, R3, R4: the form sent back as shown gives the same profile; a change is checked as a profile at start, written in one move with the file before kept as ".bak", and said to apply at the next start; with a problem nothing is saved, the notice counts the settings refused, and each problem is under its field, its section opened. */
+    /** settings R2, R3, R4: the form sent back as shown gives the same profile; a change is checked as a profile at start, written in one move with the file before kept as ".bak", and said to apply at the next start; with a problem nothing is saved, the top of the page counts the settings refused and links to their fields, and each problem is under its field, its section opened. */
     @Test
     fun savesTheProfile() = pages { client ->
         val before = stored()
@@ -208,15 +208,25 @@ class SettingsPageTest {
         )
         assertEquals(3, Regex("<details class=\"fold\" open").findAll(html).count())
         assertEquals(kept, Files.readString(file))
-        assertParts(html, "${FAILED_NOTICE}Nothing was saved: 3 settings are refused.</p>")
+        // It starts with how many settings are refused, then a link to the field of each and how to write it.
+        val top = html.substringAfter("<h1>Settings</h1>").substringBefore("A setting saved here").replace(Regex(">\\s+<"), "><")
+        assertTrue("${FAILED_NOTICE}Nothing was saved: 3 settings are refused.</p><ul><li><a href=\"#v:name\"><code>name</code></a>: $written</li>" in top, top)
+        val fields = Regex("href=\"#([^\"]+)\"").findAll(top).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("v:name", "v:deliveryTracker.apiUrl", "v:priorities.divergenceThreshold"), fields)
+        for (field in fields) assertEquals(1, Regex(" id=\"${Regex.escape(field)}\"").findAll(html).count(), field)
+        // The script shows the page from there after a form, instead of where it was left (application-theme R6).
+        for (page in listOf(html, client.get("/settings").bodyAsText())) assertParts(page, "<main id=\"content\" data-top=\"true\">")
 
-        // A problem that the rule table cannot say comes alone, once the others are gone.
+        // A problem that the rule table cannot say comes alone, once the others are gone; that of an object leads to its box.
         val alone = client.form("/settings/profile", edited(stored(), "v:priorities.owner" to "zed")).bodyAsText()
         assertParts(alone, "${FAILED_NOTICE}Nothing was saved: 1 setting is refused.</p>", "<p role=\"alert\">priorities.owner: no stakeholder has the ID zed</p>")
+        val block = client.form("/settings/profile", edited(stored(), "has:priorities.steeringBlock" to "on", "has:dependencies" to null)).bodyAsText()
+        assertParts(block, "<a href=\"#has:priorities.steeringBlock\"><code>priorities.steeringBlock</code></a>: needs dependencies.steeringMarkers</li>", " id=\"has:priorities.steeringBlock\"")
         // The items of a list that are refused are one setting, said once.
         val days = client.form("/settings/profile", edited(stored(), "v:forecast.extraHolidays" to "15/05/2027\n2027-05-15\n16/05/2027")).bodyAsText()
         assertParts(
-            days, "Nothing was saved: 1 setting is refused.", "<p role=\"alert\">forecast.extraHolidays[2]: expected a day, as 2027-05-15</p>",
+            days, "Nothing was saved: 1 setting is refused.", "<code>forecast.extraHolidays</code></a>: expected a day, as 2027-05-15</li>",
+            "<p role=\"alert\">forecast.extraHolidays[2]: expected a day, as 2027-05-15</p>",
         )
         assertEquals(kept, Files.readString(file))
         assertEquals(HttpStatusCode.Forbidden, client.form("/settings/profile", shown(stored()), origin = "https://evil.example").status)

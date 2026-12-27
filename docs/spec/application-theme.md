@@ -78,7 +78,8 @@ no value of its own and nothing fetched from elsewhere.
   the hairline edge of the theme's cards (theme R12). Under its title, a page that reads the project names it and
   its tracker in one line, in the secondary colour.
 - **R6.** When a page is shown again after one of its forms was sent, or after a link to the same page was followed,
-  it is shown at the scroll position it was left at (CFG-35).
+  it is shown at the scroll position it was left at (CFG-35). "Settings" is shown from its top after one of its forms:
+  that is where it says what was saved and what was refused (`settings.md` R3).
 - **R7.** In a shared view, the forms that write are not shown: a form that wraps a table keeps its table and loses
   its boxes and its fields, and the links to an edit page go with them. A folded panel or a menu (R13) that holds
   such forms and neither a link nor a table goes with them: its name would open on nothing. The gate refuses them in
@@ -484,7 +485,8 @@ no value of its own and nothing fetched from elsewhere.
   not wider than the screen (manual check, 2026-12-25); the pages looked at in Firefox at 1280 and 360 px, light and
   dark (manual check, listed in the pull request).
 - R6: the position kept after a form and after a link to the same page, not after a link to another page (manual check
-  with the script run on a stand-in page, listed in the pull request).
+  with the script run on a stand-in page, listed in the pull request); "Settings" from its top after a save that was
+  accepted and after two that were refused in a row (manual check in Firefox, 2026-12-27).
 - R7: the header of a shared view carries the mark, the stylesheet hides the forms and the edit links under it, with
   a folded panel and a menu that hold nothing else, and the banner follows the header
   (`ThemeTest.kt::hidesTheFormsOfASharedView`).
@@ -778,7 +780,7 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R1, R2, R3 | `Theme.kt`, `RoleGate.kt`, `app/build.gradle.kts` | `ThemeTest.kt` |
 | R4 | `ToDoView.kt`, `assets/app.css` | `ThemeTest.kt` |
 | R5 | `assets/app.css`, `Theme.kt`, `ReleasePages.kt` (`versionDashboard`, `roadmap`), the pages that read the project | `tools/test_application_theme.py`, `ThemeTest.kt` |
-| R6 | `assets/app.js` | manual |
+| R6 | `assets/app.js`, `SettingsPage.kt` | manual |
 | R7 | `assets/app.css`, `ToDoView.kt` | `ThemeTest.kt` |
 | R8 | `Theme.kt`, `ReleasePages.kt`, `MilestonesPage.kt`, `BacklogPage.kt`, `ToDoView.kt`, `DependencyPanels.kt`, `ReportPage.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `WorkbookPages.kt`, `DryRun.kt`, `HistoryPage.kt`, `RolesPages.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ReportPageTest.kt` |
 | R9 | `Theme.kt`, `ToDoView.kt`, `ReleaseNotesPage.kt`, `LinksPage.kt`, `SyncPage.kt`, `SettingsPage.kt`, `RolesPages.kt`, `assets/app.css` | `ThemeTest.kt` |
@@ -1102,6 +1104,10 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 - **A box beside its sentence** (2026-12-25, #245): a label wrapped its box alone on a first line when its
   sentence was longer than the panel of a menu ("Delete … and its sub-themes"). A label that starts with a box
   does not wrap: the sentence wraps in its own column.
+- **"Settings" is shown from its top after a save** (2026-12-27, #347): the page is longer than the window and came
+  back where it was left, so that the notice of a save was out of sight, and that of a second refusal in a row would
+  have been. The page says it of itself with `data-top`, which `assets/app.js` reads. Rejected: the notice in the bar of
+  the button, where the list of what was refused would cover the fields it links to.
 - **One helper writes the notice** (2026-12-25, #245): each page wrote its own paragraph, always as a status, so a
   failure was announced as calmly as a success and looked the same. The word "failed" is in a chip: red alone
   would say nothing (§ Business rules).

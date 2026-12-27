@@ -505,6 +505,8 @@ p:has(> label) { display: flex; flex-wrap: wrap; align-items: center; gap: var(-
 .setting { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--space-1); margin-top: var(--space-5); max-width: none; overflow-wrap: anywhere; }
 .setting code { min-width: 0; }
 .setting > small { max-width: var(--measure); }
+/* A link to a field that was refused leaves in sight what stands above the field: its name and what it changes. */
+.setting :is(input, select, textarea) { scroll-margin-top: 30vh; }
 ::placeholder { color: var(--text-2); opacity: 1; }
 /* A group of fields is a card, with the hairline edge of the theme's cards (R5). */
 fieldset {

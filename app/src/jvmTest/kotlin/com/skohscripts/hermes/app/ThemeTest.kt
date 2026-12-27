@@ -473,7 +473,7 @@ class ThemeTest {
                     assertEquals(1, Regex("<main[ >]").findAll(body).count(), path)
                     assertEquals(1, Regex("<header[ >]").findAll(body).count(), path)
                     // Nothing of the page stands outside the header and the content.
-                    assertTrue("</header><main id=\"content\">" in body && body.endsWith("</main></body></html>"), "$path: $body")
+                    assertTrue("</header><main id=\"content\"" in body && body.endsWith("</main></body></html>"), "$path: $body")
                 }
                 // The sign-in page: the form of the first administrator, while the application is open.
                 val signIn = flat(client.get("$address/login").bodyAsText()).substringAfter("</head>")

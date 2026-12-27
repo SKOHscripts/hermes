@@ -7,7 +7,7 @@ secrets kept in the keyring, and the command that says what the keyring holds. F
 
 Status: the settings page, the secrets and the diagnostic implemented on 2026-12-19 (#155), the sentence of each
 setting on 2026-12-22 (#203), the key no longer used on 2026-12-27 (#288), one press that saves all on 2026-12-27
-(#346). The home page is `skeleton.md` R11. The profile,
+(#346), what was refused at the top of the page on 2026-12-27 (#347). The home page is `skeleton.md` R11. The profile,
 its keys and its checks are in `skeleton.md` and in the domain specs it names; the roles are in
 `roles-permissions.md`.
 Tickets: #23, #155, #203, #288, #346, #347.
@@ -62,8 +62,9 @@ changes without opening a specification.
     already says leaves the file and its copy as they are; without any secret either, the page says "Nothing was
     changed."
   - *With a problem*, it leaves the file as it is and answers 400 with the form as it was sent. The page starts with a
-    notice of failure (`application-theme.md` R27), "Nothing was saved: 2 settings are refused." Each problem
-    is under the field of its key, and the sections that have one are opened. A page never sends a secret back, so
+    notice of failure (`application-theme.md` R27), "Nothing was saved: 2 settings are refused.", then one line for
+    each of these settings: its key, a link to its field, and what is expected there (`skeleton.md` R6). Each problem
+    is under the field of its key too, and the sections that have one are opened. A page never sends a secret back, so
     those typed are stored all the same, and the notice becomes "The profile was not saved: 2 settings are refused.
     Secrets: 1 stored, 0 cleared." A number that is not one is a problem of its field, as any other.
   - *When the name of the profile changes*, the secrets that the keyring holds under the former name are copied under
@@ -143,7 +144,8 @@ changes without opening a specification.
   (`autocomplete="new-password"`), such as the one of the sign-in page. The profile file that a save writes is for its
   owner alone to read (rights 600).
 - The form asks nothing of a tracker.
-- **Accessibility.** Each field has its key as its label and its sentence as its description (`aria-describedby`).
+- **Accessibility.** Each field has its key as its label and its sentence as its description (`aria-describedby`). The
+  link to a field that is refused leaves both in sight above it.
 
 ### Success criteria
 
@@ -157,8 +159,8 @@ changes without opening a specification.
   empty, saved so from a blank field (`SettingsPageTest.kt::savesAnEmptyList`).
 - R2, R3: a key no longer used, named with what replaces it for both forms of the profile, left out by a save and
   kept in the copy (`SettingsPageTest.kt::leavesOutAKeyNoLongerUsed`).
-- R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals counted, each
-  under its field, the file untouched; a file that cannot be written
+- R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals counted at the top of the
+  page, each with a link to its field, the file untouched; a file that cannot be written
   (`SettingsPageTest.kt::savesTheProfile`).
 - R3, R5: one press for a change and a secret; a secret alone, which leaves the copy; nothing changed; the secrets
   stored when the profile is refused, and the profile saved when the keyring refuses
@@ -247,6 +249,8 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 - **A form that says what the file says leaves the file** (2026-12-27, #346): whoever stores a token sends the whole
   form, and writing the same profile again would replace the copy ".bak", the only way back. The form of a file that
   holds a key no longer used differs from it, so a press for a token alone takes that key out too (R2).
+- **The notice counts the settings and not the problems** (2026-12-27, #347): a list with three wrong lines is one field
+  to correct, with one link.
 - **A blank list is written `[]` when the profile must hold it and may hold it empty** (2026-12-27, #347): it wrote no
   key, and the check refused a profile that the page had no way to correct. Rejected: making these keys optional,
   which changes the format of the file for a matter of form.

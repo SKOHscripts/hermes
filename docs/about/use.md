@@ -37,7 +37,8 @@ on the home page, for your applications menu to open it, and add `--no-window` w
 2. Open "Settings". Under "Secrets", type the token of your tracker: a personal access token of GitLab with the scope
    `api`, or one of GitHub that may read the issues of the repository. Under "deliveryTracker", give the provider, the
    address and the project of your tracker. Then press "Save the settings", once for all: HERMES stores the token in the
-   keyring of your session, and the rest in your profile. The other sections of the example hold invented labels, names
+   keyring of your session, and the rest in your profile. When a setting is refused, the top of the page names it, with
+   a link to its field and an example of what to write. The other sections of the example hold invented labels, names
    and addresses: write yours, or clear the box "present" of the sections you do not use.
    For a repository of GitHub, the provider is `github`, the address `https://api.github.com` and the project
    `owner/repository`. HERMES reads its issues, with their milestones, labels, sub-issues, comments and history, and
@@ -269,7 +270,8 @@ The "Settings" page changes your profile without an editor: one field per key, b
 that a profile may leave out, and under each name a sentence that says what it changes and what applies when you
 leave it blank. The same page stores the token of each tracker in the keyring of your session, or clears it, and never
 shows it. One button saves all that you typed. It checks the whole profile as a start does: with a problem the file
-stays as it is and each problem is written under its field; a token is stored all the same. The file as it was is kept next to it, with ".bak" after its name. What
+stays as it is, and the top of the page says which settings are refused and what each one expects, with a link to its
+field; a token is stored all the same. The file as it was is kept next to it, with ".bak" after its name. What
 you save applies at the next start of HERMES. When the home page says that a token is missing, `hermes --check-keyring`
 tells where each token comes from, and what the keyring answered, without printing any. The rules are in the
 [settings specification](../spec/settings.md).
