@@ -120,11 +120,13 @@ no value of its own and nothing fetched from elsewhere.
   of a work item (`backlog.md` R8), "Sign in" on the sign-in page and "Create the administrator" on the first start.
   Every other button is neutral. The main button is in sight when the page opens (R28). A page that only reads has no
   main button, and a button that deletes is never the main one.
-- **R10.** On a page that says when the cache was last refreshed ("To do", "Work items", "Themes", "Milestones",
-  "Report"), the title stands with the line under it and, beside them, the buttons of the page, which go under them
+- **R10.** On a page that says when the cache was last refreshed ("To do", "What HERMES sees", "Work items",
+  "Themes", "Milestones", "Report"), the title stands with the line under it and, beside them, the buttons of the
+  page, which go under them
   when the width lacks. The line names the project and its tracker (R5), then says " · last refresh <yyyy-MM-dd
-  HH:mm>", the time in the monospace, or " · never refreshed". Where the page can refresh the cache ("To do", "Work
-  items", "Milestones"), "Refresh" is the first of the buttons, a text button of the theme (`work-queues.md` R25). A
+  HH:mm>", the time in the monospace, or " · never refreshed". Where the page can refresh the cache ("To do",
+  "What HERMES sees", "Work items", "Milestones"), "Refresh" is the first of the buttons, a text button of the theme
+  (`work-queues.md` R25). A
   download of the page stands there too, as a link with the look of a neutral button: "Export as CSV" on "Work items"
   (`backlog.md` R7). "Read the history" follows "Refresh" on "Milestones", a neutral button (`storage.md` R26). The
   pages that say no refresh write their title and the line under it in the same block: "Categorise"
@@ -404,7 +406,7 @@ no value of its own and nothing fetched from elsewhere.
   | Heading | Pages, in order |
   |---|---|
   | Home / Accueil | the home page |
-  | Work items / Fiches | To do, Work items, Categorise, Themes |
+  | Work items / Fiches | To do, What HERMES sees, Work items, Categorise, Themes |
   | Releases / Versions | Milestones, Release notes |
   | Links / Liaisons | Links, Synchronise, History |
   | Report / Rapport | Report |
@@ -857,11 +859,12 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 - **No main button on the pages that edit a list in place** ("Work items", "Categorise", "Themes", "Milestones"):
   each row or panel has its own "Save", and none of them is what the page is for.
 - **The navigation on two rows** (owner, 2026-12-22, approved on the preview on 2026-12-24, #204): thirteen entries of
-  equal weight became "Home" and five headings; "Learning" is the fourteenth, under "Settings" (#218). Rejected: a menu
-  that opens under the pointer or by a script (it hides the pages and asks for a script on every page); a side panel
-  that folds (CFG-35).
+  equal weight became "Home" and five headings; "Learning" is the fourteenth, under "Settings" (#218), and "What HERMES
+  sees" the fifteenth, under "Work items" (#273). Rejected: a menu that opens under the pointer or by a script (it hides
+  the pages and asks for a script on every page); a side panel that folds (CFG-35).
 - **A heading leads to a page, it is not a page**: the first page of its list that the role may read, so that a
-  heading is never a dead end. "Work items" leads to "To do", the page of every day.
+  heading is never a dead end. "Work items" leads to "To do", the page of every day, and to "What HERMES sees" for a role
+  that may not read the work items: that page opens for every role (`insights.md` R14).
 - **A page under a page of the navigation marks it** (2026-12-24): the form of a work item shows the second row of
   "Work items" with that page marked and still a link, which is the way back. Before, such a page marked nothing.
   The mark is `aria-current="true"`, kept apart from `page`, which says the page shown.

@@ -174,6 +174,9 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("initiatives", "/to-do", "to-do-settings", action = "POST /to-do/initiatives"),
     Feature("queue-lines", "/to-do", "to-do-settings", action = "POST /to-do/limit"),
 
+    Feature("insights", INSIGHTS_PAGE, since = "1.2.0"),
+    Feature("insight-answers", INSIGHTS_PAGE, action = "POST $INSIGHTS_PAGE/answer", since = "1.2.0"),
+
     Feature("backlog", "/work-items"),
     Feature("refresh", "/work-items", "refresh", action = "POST /refresh"),
     Feature("edit-item", "/work-items", "work-items", WRITES, "POST /work-items/{number}", setOf("GET /work-items/{number}/edit")),

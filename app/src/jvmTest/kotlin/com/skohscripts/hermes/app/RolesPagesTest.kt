@@ -193,8 +193,8 @@ class RolesPagesTest {
         assertEquals(HttpStatusCode.OK, links.status)
         assertParts(
             links.bodyAsText(), "<a href=\"/links\" aria-current=\"true\">Links</a>", "<a href=\"/links\" aria-current=\"page\">Links</a>",
-            // A heading is greyed when the role may read none of its pages, with the right of the first one.
-            "<span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Work items</span>",
+            // A heading is greyed when the role may read none of its pages, with the right of the first one; the page of the insights opens for every role (insights R14).
+            "<li><a href=\"/insights\">Work items</a></li>", "<span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Report</span>",
             "<span aria-disabled=\"true\" title=\"Needs the right: Own settings\">Settings</span>",
             "<span aria-disabled=\"true\" title=\"Needs the right: History: read\">History</span>", "Signed in as Links",
         )

@@ -105,7 +105,8 @@ changes without opening a specification.
   that setting for whoever may change it; the link leads to the box of the object around it when the profile leaves this
   object out, since the keys of a box that is not ticked are not written (R2). For a profile that lists its trackers,
   which has no form (R2), the sentence stands alone. These pages are "To do" (`work-queues.md` R23), "Categorise"
-  (`categorisation.md` R10), "Themes" (`themes.md` R4) and "Links" (`links.md` R3); the table of the features and the
+  (`categorisation.md` R10), "Themes" (`themes.md` R4), "Links" (`links.md` R3) and "What HERMES sees"
+  (`insights.md` R17); the table of the features and the
   home page lead to the same place (`feature-guide.md` R3).
 
 #### The secrets

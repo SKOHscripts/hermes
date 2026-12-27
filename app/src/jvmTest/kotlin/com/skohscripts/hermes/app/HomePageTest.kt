@@ -130,7 +130,7 @@ class HomePageTest {
             override fun create() = Unit
             override fun remove() = Unit
         }
-        val (menu, offer, waits, tip) = listOf("Add HERMES to the applications menu, with its icon?", "7 short steps, each on its page, say what HERMES does and where.", "The tour waits at step 2 of 7.", "New in HERMES 1.1.0")
+        val (menu, offer, waits, tip) = listOf("Add HERMES to the applications menu, with its icon?", "7 short steps, each on its page, say what HERMES does and where.", "The tour waits at step 2 of 7.", "New in HERMES 1.2.0")
         val profile = parseProfile(File("../profiles/example.json").readText())
         class State(val name: String, val shown: List<String>, val step: String? = null, val menu: Boolean = false, val noToken: Boolean = false, val failed: Boolean? = null, val unread: Boolean = false)
         for (state in listOf(
@@ -257,19 +257,20 @@ class HomePageTest {
         val all = tiles(html)
         // Every page of the navigation but the home page itself, in its order.
         assertEquals(PAGES.drop(1).map { (address, key) -> "<a href=\"$address\">${message(key)}</a>" }, all.map { Regex("<h3>(.*?)</h3>").find(it)!!.groupValues[1] })
-        assertEquals(13, all.size)
+        assertEquals(14, all.size)
         // The tiles stand under the headings of the navigation, the home page aside.
-        assertEquals(listOf("Work items" to 4, "Releases" to 2, "Links" to 3, "Report" to 1, "Settings" to 3), groups(html))
+        assertEquals(listOf("Work items" to 5, "Releases" to 2, "Links" to 3, "Report" to 1, "Settings" to 3), groups(html))
         assertTrue(all.all { Regex("<p>[^<]+</p>\\s*<ul>\\s*(<li>.+?</li>\\s*)+</ul>").containsMatchIn(it) }, html)
-        assertTrue("<p>The work items of the project, as the last refresh read them.</p>" in all[1] && "<li><a href=\"/features#work-items\">and 5 more</a></li>" in all[1], all[1])
+        assertTrue("<p>The work items of the project, as the last refresh read them.</p>" in all[2] && "<li><a href=\"/features#work-items\">and 5 more</a></li>" in all[2], all[2])
 
         // A role sees every tile; the one of a page it may not read is no link and names the right.
         roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password"), "reader" to roles.role(listOf(Permission.LINKS_READ), "reader-password")))
         assertEquals(HttpStatusCode.SeeOther, client.get("/").status)
         val reader = tiles(client.get("/") { header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie("reader")}") }.bodyAsText())
-        assertEquals(13, reader.size)
-        assertEquals(listOf("<a href=\"/links\">Links</a>"), reader.mapNotNull { Regex("<h3>(<a .*?)</h3>").find(it)?.groupValues?.get(1) })
-        val closed = reader[1]
+        assertEquals(14, reader.size)
+        // The page of the insights opens for every role, and says how many it does not show (insights R14).
+        assertEquals(listOf("<a href=\"/insights\">What HERMES sees</a>", "<a href=\"/links\">Links</a>"), reader.mapNotNull { Regex("<h3>(<a .*?)</h3>").find(it)?.groupValues?.get(1) })
+        val closed = reader[2]
         assertTrue("<h3>Work items</h3>" in closed && "<p>Needs the right" in closed && "<ul>" !in closed, closed)
 
         // A shared view has the tiles of its five pages.

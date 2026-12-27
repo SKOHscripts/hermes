@@ -7,19 +7,21 @@ answer. Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/i
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/insights/InsightAnswers.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Insights.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/InsightsPage.kt`; § Design names the planned ones. Tests:
-`InsightKindsTest.kt`, `InsightsTest.kt`, `InsightWeightTest.kt`, `InsightAnswerTest.kt`, `InsightsPageTest.kt`;
-§ Success criteria names the planned ones._
+`InsightKindsTest.kt`, `InsightsTest.kt`, `InsightWeightTest.kt`, `InsightAnswerTest.kt`, `InsightsBudgetTest.kt`,
+`InsightsPageTest.kt`; § Success criteria names the planned ones._
 
 Status: approved by the owner on 2026-12-26; not implemented, except lot 1, on 2026-12-27 (#273): the facts K1 to K3,
-their page, their weight by the number of work items, their answers, and the blocks of the other pages (R1 to R6, R10 to
-R12, R14 to R18). Of lot 1, four things wait for another change:
+their page, their weight by the number of work items, and their answers (R1, R2, R4 to R6, R10 to R12, R14 to R18). Of
+lot 1, four things wait for another change:
 
-- K3 is computed and tested, and is on no page until HERMES starts with several delivery trackers (`product.md` R43,
-  #257). It compares the titles; the closeness of the texts comes with `product.md` R21 (#258).
-- On GitHub, K1 and K2 are not checked until a refresh keeps the links between the work items (`product.md` R18, #257),
-  and the page says so (R17).
+- The blocks of the other pages and of the weekly report (R3), with their key `insights.perPage`, come with the second
+  pull request of #273.
+- K3 and the figures by tracker (R15) are on the page, and nobody can see them until HERMES starts with several delivery
+  trackers (`product.md` R43, #257). K3 compares the titles; the closeness of the texts comes with `product.md` R21
+  (#258).
+- On a GitHub repository that HERMES only reads, alone in its product, K1 and K2 are not checked: a refresh reads the
+  links of the trackers in a product of several only (`product.md` R18). The page says so (R17).
 - The page "Product" shows its insights when it exists (`product.md` R44).
-- The button of a K3 leads to the tracker until HERMES closes a work item (#224).
 
 Lot 2 is not started: R7 to R9, R13, the trials of R5 and the kinds K4 to K10. Tickets: #256, #273 (lot 1).
 
@@ -55,10 +57,13 @@ changes, what to do, and how often it was right. The person reads five lines, an
   kinds checked, the day of the check, and for each kind how often it was right (R8).
   - The day of the check is the one the trackers were read on: a fact is what they said that day. With several trackers,
     it is the oldest of their days.
-  - Under "What HERMES checks", each kind has a line: its name, what it looks for, how reliable it is, and how many
-    insights it gives. A kind of the key `insights.hidden` has none; one that could not be checked says why (R17).
-  - "Refresh" stands beside the title (`work-queues.md` R25). While the cache holds no work item, the page says "The
-    cache holds no work item: refresh the backlog." and nothing else.
+  - Under "What HERMES checks", each kind has a line: its name, what it looks for, how reliable it is, the day of the
+    check, and how many insights it gives. A kind of the key `insights.hidden` has none; one that could not be checked
+    says why (R17).
+  - The facts come from the page "Work items": the page covers the same trackers, names those that the profile leaves out
+    (`product.md` R48), and has their last refresh under its title and "Refresh" beside it (`work-queues.md` R25).
+  - While the cache holds no work item, the page says "The cache holds no work item: refresh the backlog." and nothing
+    else.
 - **R2.** When HERMES shows an insight, it has five parts, in this order: the **fact**, one sentence with its figure;
   what it **changes** (R5); what HERMES **suggests**, one sentence that starts with a verb; how **reliable** this kind
   is (R8); and "Where this comes from" (`machine-learning.md` R66), with the work items concerned, 20 at most, then
@@ -77,7 +82,8 @@ changes, what to do, and how often it was right. The person reads five lines, an
   - A view opened by a share link (`exports-and-sharing.md` R11) shows no insight.
 - **R4.** When no insight is in force, the page says "Nothing to point out. <n> kinds checked on <day>." HERMES never
   lowers a threshold to fill the page. When no kind could be checked (R17), it says "HERMES could not check anything."
-  instead.
+  instead; when all those in force are put aside (R11) or rarely followed (R12), "Nothing else to point out." and the
+  same count.
 - **R5.** When insights are ordered, their **weight** is what the suggestion would change. First, those that change the
   chance that a release keeps its due date by 5 points or more, the largest change first; then those that move a P85
   date by 2 working days or more; then the others, by the number of open work items they concern. The change is
@@ -87,8 +93,11 @@ changes, what to do, and how often it was right. The person reads five lines, an
 - **R6.** When a refresh ends, the insights are computed again, in the background. One that no longer holds leaves by
   itself. One that stays says since when: "seen for 3 weeks". Two insights with the same work item and the same
   suggestion make one, with both facts.
-  - They are computed again too when a page needs them after the cache changed, so that a change made in HERMES counts
+  - They are computed again too when the page needs them after the cache changed, so that a change made in HERMES counts
     at once.
+  - In the background, HERMES looks every 10 seconds whether the cache or the day has changed, from its start: what it
+    reads by itself (`storage.md` R28) and an edit count as a refresh does. A failure is written once on the standard
+    error, after "insights: ", and the next look tries again.
   - The age is counted from the first day HERMES saw the insight, in days up to 6, then in whole weeks. An insight that
     left and comes back starts again.
   - In lot 1, a K1 and a K2 about the same work item marked as postponed make one, with the suggestion of K1: '#30 holds
@@ -113,14 +122,16 @@ changes, what to do, and how often it was right. The person reads five lines, an
   the release of some work items, a link to remove, a due date, a label. The person sends it. Nothing is written
   without them, and the guards, the access of the tracker and the dry run apply as everywhere.
   - The form is the one whose sending ends the insight (§ What each button opens). Its page says "HERMES filled this
-    form in: nothing is written until you save."
+    form in: nothing is written until you save.", and leads back to the insights, sent or not.
+  - Only what an insight changes is filled in, and only with what the form offers for that work item: an address that
+    asks for anything else fills nothing.
   - The button asks for the right `workItems.write` and for a tracker that HERMES may write to (`product.md` R7).
     Without one of them, the link to the work item in its tracker takes its place.
   - Pressing the button is the answer "applied" (R12). It does not hide the insight, which leaves when it no longer
     holds.
 - **R11.** When the person answers "Later", the insight comes back after 4 weeks if it still holds. When they answer
   "Not useful", it does not come back for the same work items, subject or release, unless its figure grows by half.
-  They may give a reason, in free text, kept on this machine.
+  They may give a reason, in free text, 500 characters at most, kept on this machine.
   - The growth is counted from the figure of the day of the answer.
   - The insights put aside are at the end of the list, in the folded panel "Put aside": the fact, the answer, its day
     and its reason, and the button "Show again", which cancels the answer.
@@ -134,7 +145,8 @@ changes, what to do, and how often it was right. The person reads five lines, an
 - **R14.** When a person may not read the page an insight comes from, they do not see it, and the count says "<n> not
   shown to your role".
   - `GET /insights` asks for no right of its own, as the home page: each insight asks for the right that reads the page
-    it comes from. The facts of lot 1 all come from "Work items".
+    it comes from. The facts of lot 1 all come from "Work items". A view opened by a share link does not hold the page
+    (`exports-and-sharing.md` R11).
   - An answer asks for `workItems.write` as well.
 
 #### One tracker or several (lots 1 and 2)
@@ -143,7 +155,10 @@ changes, what to do, and how often it was right. The person reads five lines, an
   in two trackers makes one insight, with the figure of each. The kinds that need two trackers are neither shown nor
   counted with one.
   - The links are read over the whole product at once, so that a chain goes from one tracker to another: "wip#81 holds 5
-    open work items: 2 in hermes, 3 in kairos."
+    open work items: 2 in hermes, 3 in kairos." What waits for what is what `product.md` R18 reads: the descriptions, and
+    the links that the trackers hold.
+  - A blocker that the page does not read, outside the product or in a tracker that it leaves out, makes wait as a
+    request does, as long as it is open.
   - In lot 1, K3 is the kind that needs two trackers.
 
 #### Bounds (lots 1 and 2)
@@ -152,10 +167,17 @@ changes, what to do, and how often it was right. The person reads five lines, an
   assignee (`machine-learning.md` R34). The list of its work items shows what the lists of HERMES show.
 - **R17.** When the profile has an `insights` object, HERMES reads its keys (§ Interfaces). Learning may be off: the
   kinds that need it say so and wait; the others work.
-  - K1 and K2 need the blockers. Without the `dependencies` of the profile, which say how the blockers are written,
-    their line says "not checked: the profile does not say how the blockers are written (key dependencies)". On GitHub
-    it says "not checked: HERMES does not keep the links between the work items of GitHub yet". A kind that was not
-    checked is not counted among those that were.
+  - K1 and K2 need the blockers. Without the key `dependencies.headings`, which says how they are written, their line
+    says "Not checked: the profile does not say how the blockers are written (key dependencies.headings).", with the link
+    to that setting (`settings.md` R10).
+  - On GitHub, the blockers are links that a refresh reads in a product of several trackers only, and that the
+    synchronisation writes in the descriptions (`dependencies.md` R17): K1 and K2 are checked where HERMES may write,
+    once it has synchronised, and in a product of several where the last refresh read the links. Elsewhere, their line
+    says "Not checked: HERMES has not read the links between the work items of this GitHub repository."
+  - With several trackers, the line names those that were not checked. A kind that none of them allows is not counted
+    among those that were checked (R4).
+  - Without a label in `insights.postponed`, the line of K2 says that HERMES does not know which work items are put off,
+    with the link to that setting.
   - The object belongs to the product: the `context` of a tracker may not hold it (`product.md` § Interfaces).
 - **R18.** When a kind is added to HERMES, it comes with its condition, its suggestion, its weight, and, if it predicts,
   its control and its replay on public projects, with the figures in § The kinds.
@@ -205,8 +227,6 @@ Bounds in brackets are the lowest values accepted; the figures are those of deci
 
 #### The sentences of the facts
 
-A sentence about several work items gives their number in place of their references.
-
 | Fact | What it says | What it changes | What HERMES suggests |
 |---|---|---|---|
 | K1 | #8 holds 4 open work items, and is marked "deferred". | 2 of them can start as soon as it is done. | Take #8 first, or remove the link if it no longer holds. |
@@ -216,23 +236,35 @@ A sentence about several work items gives their number in place of their referen
 | K2, a circle | These 3 work items wait for each other: #4, #5, #6. | None of them can start. | Remove one of the links. |
 | K3 | app#12 is open, and the same work is done in lib#7. | It may already be done. | Take what was done in lib#7, or close this one. |
 
+About several work items, a sentence gives their number in place of their references; a list names 5 of them, then the
+number of the others.
+
+| Fact | What it says | What it changes | What HERMES suggests |
+|---|---|---|---|
+| K1, over several trackers | #81 holds 5 open work items: 2 in hermes, 3 in kairos. With its label: #81 is marked "deferred", and holds 5 open work items: 2 in hermes, 3 in kairos. | as for one tracker | as for one tracker |
+| K2, a release that ends before | 2 work items are planned in a release that ends before the one of #8, which they wait for: 0.2, due 2026-11-15. | As planned, they cannot be done in their release. | Move #8 before them, move them after it, or remove the links. |
+| K2, postponed | 2 work items wait for #8, marked "deferred". | They cannot be done while #8 is put off. | Take #8 up again, put these work items off too, or remove the links. |
+| K2, not done | 2 work items wait for #8, which was closed without being done. | What they wait for will not come. | Check these work items without #8, then remove the links. |
+| K3 | 2 work items are open, and the same work is done in lib#7. | They may already be done. | Take what was done in lib#7, or close these. |
+
 #### What each button opens
 
-| Fact | Button | What opens, filled in |
-|---|---|---|
 A button opens the form of one work item (`backlog.md` R8). When several wait, the change is that of the work item they
 wait for: one change then ends the insight for all of them.
 
 | Fact | Button | What is filled in |
 |---|---|---|
-| K1 | "Start #8" | the first state of `workQueues.stateQueues.development`, and its postponed label to remove; "Edit #8", with nothing changed, when the profile names no such state |
+| K1 | "Start #8" | the first state of `workQueues.stateQueues.development` that the form offers, and its postponed label to remove; "Edit #8", with nothing changed, when there is none |
 | K2, a release that ends before | "Move #9 to 0.2"; "Move #8 to 0.1" for several, the release that ends first among theirs | the milestone |
 | K2, postponed | 'Mark #9 "deferred"'; "Take #8 up again" for several | the label to add; the label to remove |
 | K2, not done, and a circle | "Remove the link", for each work item that waits | the box of its blocker, not ticked (`backlog.md` R13) |
-| K3 | | none in lot 1: the link to the open work item in its tracker |
+| K3 | "Close app#12" | its state, closed (`backlog.md` R22); its links and the rest stay |
 
 "Remove the link" stands in "Where this comes from", beside each work item that waits directly for another one of the
-insight, whatever the fact, when HERMES may write descriptions there. The panel is open when it holds the only buttons.
+insight, whatever the fact, when the form can remove the link: HERMES may write descriptions there, and that of the work
+item names the blocker, of the same tracker. The panel is open when it holds the only buttons. Where no form can be sent
+(R10), the link "Open #8 in the tracker" takes the place of the button; for K2, not done, and a circle, it stands above
+the panel and leads to the first work item that waits.
 
 #### Where an insight is shown
 
@@ -256,8 +288,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 
 - *First start, or a project of under 60 work items*: only the facts are computed. In lot 2, the page says "The signs
   that predict need more history: <n> of 60 work items."
-- *A tracker could not be read*: its insights keep the day of its last reading. With several trackers (#257), those over
-  the product say "without <name>".
+- *A tracker could not be read*: its insights keep the day of its last reading. One that was never read is named after
+  the day: "Read in the trackers on 2026-03-18, without web".
 - *A burst of imported work items* (lot 2): a day with 30 new work items or more by the same account within an hour is
   left out of K5 and K7, and said in the origin.
 - *A cycle of blockers*: K1 counts each work item once. The cycle itself is a K2: "These <n> work items wait for each
@@ -265,8 +297,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 - *A hundred insights in force*: the page shows 5 and folds the rest; no page shows more than its bound.
 - *The suggestion cannot be written* (a read-only tracker, a missing capability, no right): the button gives way to the
   link to the work item in its tracker.
-- *The insight no longer holds when its answer arrives*: nothing is kept, and the notice says "This insight no longer
-  holds."
+- *The insight no longer holds when its answer arrives*, or its button names a form that it does not open: nothing is
+  kept, and the notice says "This insight no longer holds."
 - *The tracker of the work item to move has no open release of that name*: no button proposes the move, and the link to
   the work item in its tracker takes its place.
 - *The trials fail or take too long* (10 s, lot 2): the weight is the number of work items, and the insight says "effect
@@ -285,30 +317,44 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 ### Success criteria
 
 - R1, R2, R4: the page, its five parts, its empty state, its bound (`InsightsPageTest.kt::showsTheHeaviestFirst`,
-  `::showsTheFiveParts`, `::saysThatThereIsNothing`).
+  `InsightsPageTest.kt::showsTheFiveParts`, `InsightsPageTest.kt::saysThatThereIsNothing`).
 - R3: two at most by page, three in the report (`InsightsPageTest.kt::showsTwoOnAPage`,
   `ReportPageTest.kt::proposesThreeInsights`).
-- R5: the order by the number of work items, the same twice (`InsightWeightTest.kt::ordersByWhatItChanges`,
-  `::isReproducible`); with lot 2, the three ranks and the same seed.
-- R6: an insight leaves, stays with its age, joins another (`InsightsTest.kt::leavesWhenItNoLongerHolds`,
-  `::saysSinceWhen`, `::joinsTwoFacts`); a refresh computes them (`InsightsPageTest.kt::followsTheCache`).
+- R5: the heaviest first on the page (`InsightsPageTest.kt::showsTheHeaviestFirst`); the order by the number of work
+  items, the same twice (`InsightWeightTest.kt::ordersByWhatItChanges`, `InsightWeightTest.kt::isReproducible`); with
+  lot 2, the three ranks and the same seed.
+- R6: an insight leaves and joins another (`InsightsTest.kt::leavesWhenItNoLongerHolds`,
+  `InsightsTest.kt::joinsTwoFacts`); the first day that it was seen is kept, and the changes of the cache are counted
+  (`StorageTest.kt::keepsTheFirstDayOfAnInsight`, `StorageTest.kt::countsTheChangesOfTheCache`); a change computes them
+  again, and the page says since when (`InsightsPageTest.kt::followsTheCache`, `InsightsPageTest.kt::saysSinceWhen`).
 - R7, R8, R9: a sign with the control's score is not shown; under 20 cases, the public measure is said
-  (`InsightGateTest.kt::hidesASignNoBetterThanItsControl`, `::saysThePublicMeasure`, `::saysWhyAKindIsHidden`).
+  (`InsightGateTest.kt::hidesASignNoBetterThanItsControl`, `InsightGateTest.kt::saysThePublicMeasure`,
+  `InsightGateTest.kt::saysWhyAKindIsHidden`).
 - R10: the form is filled, nothing is written before it is sent, the link takes the place of the button
-  (`InsightsPageTest.kt::opensTheFormFilled`, `::writesNothingByItself`, `::leadsToTheTrackerThatItCannotWrite`).
+  (`InsightsPageTest.kt::opensTheFormFilled`, `InsightsPageTest.kt::writesNothingByItself`,
+  `InsightsPageTest.kt::leadsToTheTrackerThatItCannotWrite`).
 - R11, R12: the three answers, the kind that folds (`InsightAnswerTest.kt::comesBackAfterFourWeeks`,
-  `::neverRepeatsADismissal`, `::foldsAKindRarelyFollowed`); what the page makes of them
-  (`InsightsPageTest.kt::putsAsideAndShowsAgain`).
+  `InsightAnswerTest.kt::neverRepeatsADismissal`, `InsightAnswerTest.kt::foldsAKindRarelyFollowed`); the last answer to
+  each insight is kept (`StorageTest.kt::keepsTheLastAnswerToEachInsight`); what the page makes of them
+  (`InsightsPageTest.kt::putsAsideAndShowsAgain`, `InsightsPageTest.kt::foldsAKindRarelyFollowed`,
+  `InsightsPageTest.kt::keepsNoAnswerToWhatLeft`).
 - R13: `InsightAnswerTest.kt::saysWhatCameOfIt`.
-- R14, R16: `InsightsPageTest.kt::hidesWhatTheRoleCannotRead`, `InsightsTest.kt::namesNoPerson`.
-- R15: `InsightsTest.kt::groupsTheTrackers`, `::hidesTheKindsOfSeveralTrackers`.
-- R17: `InsightsTest.kt::worksWithoutLearning`; what was not checked (`InsightsPageTest.kt::saysWhatWasNotChecked`); the
-  keys and their bounds (`ProfileTest.kt::readsWhatTheInsightsWatch`). R18:
-  `InsightsTest.kt::everyPredictingKindHasAControl` (lot 2).
-- Each kind: one test where it holds and one just under its threshold: K1 (`InsightKindsTest.kt::holdsTheOthers`,
-  `::leavesOutWhatWaits`), K2 (`::saysThatAReleaseEndsBefore`, `::saysThatABlockerIsPostponed`,
-  `::saysThatABlockerWasNotDone`, `::saysThatWorkItemsWaitForEachOther`), K3 (`::saysWhatIsDoneElsewhere`).
-- Performance: `InsightKindsTest.kt::readsTenTrackersInTime`.
+- R14, R16: `InsightsPageTest.kt::hidesWhatTheRoleCannotRead`, `InsightsPageTest.kt::namesNoPerson`.
+- R15: `InsightsTest.kt::readsTheLinksOfTheProduct`, `InsightsPageTest.kt::followsTheLinksBetweenTrackers`,
+  `InsightsTest.kt::groupsTheTrackers`, `InsightsTest.kt::hidesTheKindsOfSeveralTrackers`; the page over several
+  trackers (`InsightsPageTest.kt::coversTheTrackers`).
+- R17: the page is the same without learning (`InsightsPageTest.kt::worksWithoutLearning`); what was not checked
+  (`InsightsPageTest.kt::saysWhatWasNotChecked`, `InsightsPageTest.kt::followsTheLinksBetweenTrackers`,
+  `InsightsTest.kt::saysWhyTheLinksAreNotKnown`); the kinds that the profile hides
+  (`InsightsTest.kt::hidesTheKindsOfSeveralTrackers`); the keys and their bounds
+  (`ProfileTest.kt::readsWhatTheInsightsWatch`).
+- R18: each kind has one test where it holds and one just under its threshold: K1
+  (`InsightKindsTest.kt::holdsTheOthers`, `InsightKindsTest.kt::leavesOutWhatWaits`), K2
+  (`InsightKindsTest.kt::saysThatAReleaseEndsBefore`, `InsightKindsTest.kt::saysThatABlockerIsPostponed`,
+  `InsightKindsTest.kt::saysThatABlockerWasNotDone`, `InsightKindsTest.kt::saysThatWorkItemsWaitForEachOther`), K3
+  (`InsightKindsTest.kt::saysWhatIsDoneElsewhere`); what a fact reads of a work item comes from the profile of its
+  tracker (`InsightKindsTest.kt::readsTheProfileOfTheTracker`); the budget of the facts
+  (`InsightsBudgetTest.kt::readsTenTrackersInTime`). In lot 2, `InsightsTest.kt::everyPredictingKindHasAControl`.
 
 Acceptance, by the owner:
 
@@ -341,12 +387,13 @@ Acceptance, by the owner:
 - The core gives data, without a sentence: `app/InsightsPage.kt` writes them in the language of the pages. It holds the
   page and the block that the other pages show.
 - `app/Insights.kt` keeps the insights in memory, and computes them again when the cache or the day changed.
-  `LocalStore.changes` counts the changes of the cache; a request that moved it starts a computation in the background
-  once it is answered, so no route has to say that it refreshed (R6).
+  `LocalStore.changes` counts the changes of the cache, and `followInsights` looks at it in the background, so that no
+  route has to say that it refreshed (R6).
+- `app/BacklogEdit.kt` fills in the form that a button opens (R10).
 
 ### Data model and migrations
 
-Version 10 of the cache database (`storage.md` R28) adds two tables:
+The local database has two tables for the insights (`storage.md` § Data model and migrations):
 
 - `insight_seen` (kind, subject, first day): the insights in force, replaced as a whole by each computation;
 - `insight_answer` (kind, subject, answer, reason, day, figure): the last answer to each insight, in the order they were
@@ -361,7 +408,7 @@ cache when the record is off.
 | Key of `insights` | Meaning | Default | Bounds |
 |---|---|---|---|
 | `shown` | insights shown on their page (R1) | 5 | 1 to 20 |
-| `perPage` | insights at most on another page (R3) | 2 | 0 to 5 |
+| `perPage`, to come with R3 | insights at most on another page (R3) | 2 | 0 to 5 |
 | `holdsAtLeast` | open work items held (K1) | 3 | 2 to 50 |
 | `postponed` | labels that mean "postponed" (K2) | none | |
 | `hidden` | kinds never shown, `K1` to `K3` in lot 1 | none | |
@@ -369,21 +416,22 @@ cache when the record is off.
 | Route | What it reads | What it answers |
 |---|---|---|
 | `GET /insights` | | the page (R1) |
-| `POST /insights/answer` | `insight`, the kind and the subject; `answer`: `applied`, `later`, `useless` or `again`; `reason`; `open`, the form that the button opens; `back`, the page it was pressed on | 303 to that form or to that page, each one of those HERMES knows; 403 from another origin (`work-queues.md` R34) |
+| `POST /insights/answer` | `insight`, the kind and the subject, the kind alone for the "Show again" of a kind; `answer`: `applied`, `later`, `useless` or `again`; `reason`; `open`, the form that the button opens | 303 to that form when it is one of those that the insight opens, to `/insights` otherwise; 403 from another origin (`work-queues.md` R34) |
 
-The form of a work item (`backlog.md` R8) takes from an insight `from=insights` and what it fills in: `fill-state`,
-`fill-milestone`, `fill-add` and `fill-remove` (labels), `fill-unblock` (a blocker).
+The form of a work item (`backlog.md` R8) takes from an insight `from=insights`, which brings back to `/insights`, and
+what it fills in, `fill-` before the name of the field: `fill-state`, `fill-milestone`, `fill-closing`, `fill-addLabels`
+(a label of `insights.postponed`), `fill-removeLabels` (a label that the work item has), and `fill-unblock` (a blocker).
 
 ### Traceability
 
 | Req. | Code | Tests |
 |------|------|-------|
 | R1 to R4, R10, R14 | `app/InsightsPage.kt`, `app/BacklogEdit.kt`, `app/ReportPage.kt` | `InsightsPageTest.kt`, `ReportPageTest.kt` |
-| R5 | `core/insights/Facts.kt`; in lot 2 `core/insights/InsightWeight.kt` | `InsightWeightTest.kt` |
-| R6 | `app/Insights.kt`, `storage/LocalStore.kt` | `InsightsTest.kt`, `InsightsPageTest.kt` |
+| R5 | `core/insights/Facts.kt`; in lot 2 `core/insights/InsightWeight.kt` | `InsightWeightTest.kt`, `InsightsBudgetTest.kt` |
+| R6 | `app/Insights.kt`, `storage/LocalStore.kt` | `InsightsTest.kt`, `InsightsPageTest.kt`, `StorageTest.kt` |
 | R7 to R9 | `core/insights/InsightGate.kt` | `InsightGateTest.kt` |
-| R11 to R13 | `core/insights/InsightAnswers.kt` | `InsightAnswerTest.kt` |
-| R15 to R18 | `core/insights/Insight.kt`, `core/insights/Facts.kt`, `core/insights/Signs.kt` | `InsightsTest.kt`, `InsightKindsTest.kt` |
+| R11 to R13 | `core/insights/InsightAnswers.kt`, `storage/LocalStore.kt`, `app/InsightsPage.kt` | `InsightAnswerTest.kt`, `StorageTest.kt`, `InsightsPageTest.kt` |
+| R15 to R18 | `core/insights/Insight.kt`, `core/insights/Facts.kt`, `core/insights/Signs.kt` | `InsightsTest.kt`, `InsightKindsTest.kt`, `InsightsPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -414,6 +462,18 @@ The form of a work item (`backlog.md` R8) takes from an insight `from=insights` 
   person would need accounts.
 - **A line to open on the other pages** (2026-12-27, #273): the five parts of two insights would push the list that the
   person came for out of sight.
+- **A work item put off counts among those that are held** (2026-12-27, #273), as "holds 4 open work items" must stay
+  true to the letter. It does not count among those that "can start as soon as it is done".
+- **On GitHub, the section that HERMES writes** (2026-12-27, #273). With one tracker, a refresh reads no link of GitHub,
+  but the synchronisation writes them in the descriptions, which it keeps. Where HERMES only reads there is no such
+  section, and "nothing to point out" would be false.
+- **A look every 10 seconds rather than a word from each route** (2026-12-27, #273). Refreshes, edits, bulk edits,
+  synchronisations and what HERMES reads by itself all change the cache: one that forgot to say so would leave a stale
+  insight. The look reads a counter, and the page computes at once when it is opened first.
+- **The page opens for every role** (R14), so the heading "Work items" of a role that may not read the work items is a
+  link to it, no longer greyed (`application-theme.md` R4).
+- **The demo holds an insight** (2026-12-27, #273): its work item 8 holds three others. A page that says "Nothing to
+  point out" shows nobody what it is for.
 
 ### Open questions
 

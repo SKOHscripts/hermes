@@ -92,6 +92,23 @@ private fun Parameters.itemEdit() = ItemEdit(
     open = asksOpen(this["closing"]),
 )
 
+/** Where the form that has these parameters in its address comes back to: the insight that opened it (insights R10), or the list as it was filtered (backlog R8). */
+private fun Parameters.comesBackTo(): String = if (this["from"] == FROM_INSIGHTS) INSIGHTS_PAGE else address(backlogFilter())
+
+/** What the address of a form that an insight opened fills in, by field (insights R10): only what an insight changes, and what the form of [item] offers. */
+private fun Parameters.filled(profile: Profile, item: WorkItem, milestones: List<Milestone>, blockers: List<Blocker>?): Map<String, String> {
+    if (this["from"] != FROM_INSIGHTS) return emptyMap()
+    val offered = mapOf(
+        "state" to profile.dependencies?.workflowStates.orEmpty(),
+        "milestone" to milestones.map { it.title },
+        "closing" to if (item.state == WorkItemState.OPEN) listOf("close") else emptyList(),
+        "addLabels" to profile.insights.postponed,
+        "removeLabels" to item.labels,
+        "unblock" to blockers.orEmpty().map { "${it.number}" },
+    )
+    return offered.mapNotNull { (field, values) -> this["fill-$field"]?.takeIf { asked -> values.any { it.equals(asked, ignoreCase = true) } }?.let { field to it } }.toMap()
+}
+
 /** The edits of the work items of the product: that of one, at the address of its tracker, and that of several (backlog R8 to R14, product R4). */
 internal fun Application.backlogEdit(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit) {
     routing {
@@ -188,7 +205,7 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
 
     get("${of.workItems}/{number}/edit") {
         if (!tracker.writes) return@get call.respond(HttpStatusCode.NotFound)
-        val back = address(call.request.queryParameters.backlogFilter())
+        val back = call.request.queryParameters.comesBackTo()
         val found = withContext(Dispatchers.IO) {
             cachedItem(call.parameters["number"])?.let { item ->
                 Triple(item, store.milestones(delivery.apiUrl, delivery.project).filter { it.open }, store.workItems(delivery.apiUrl, delivery.project))
@@ -227,15 +244,17 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
                         }
                     },
                 ) {
-                    a(href = back, classes = LINK_BUTTON) { +message("edit.back") }
+                    a(href = back, classes = LINK_BUTTON) { +message(if (back == INSIGHTS_PAGE) "insights.back" else "edit.back") }
                 }
-                editForm(profile, "${of.workItems}/${item.number}", item, milestones, members, membersError, known, blockers, elsewhere, back)
+                val filled = call.request.queryParameters.filled(profile, item, milestones, blockers)
+                if (filled.isNotEmpty()) note { +message("insights.filled") }
+                editForm(profile, "${of.workItems}/${item.number}", item, milestones, members, membersError, known, blockers, elsewhere, back, filled)
             }
         }
     }
     post("${of.workItems}/{number}") {
         if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-        val back = address(call.request.queryParameters.backlogFilter())
+        val back = call.request.queryParameters.comesBackTo()
         val form = call.receiveParameters()
         val planned = withContext(Dispatchers.IO) {
             cachedItem(call.parameters["number"])?.let { item ->
@@ -374,8 +393,9 @@ private fun FlowContent.editForm(
     /** The blockers of other projects, which the form only shows (product R18). */
     elsewhere: List<FarItem>,
     back: String,
+    filled: Map<String, String>,
 ) =
-    form(action = "$address${back.removePrefix("/work-items")}", method = FormMethod.post) {
+    form(action = address + if (back == INSIGHTS_PAGE) "?from=$FROM_INSIGHTS" else back.removePrefix("/work-items"), method = FormMethod.post) {
         // Each list opens on what the item has, said without being sent: the value of that first choice is empty.
         fun choice(name: String, has: List<String>, values: List<Pair<String, String>>) = p {
             label {
@@ -390,6 +410,8 @@ private fun FlowContent.editForm(
                     for ((value, text) in values) {
                         option {
                             this.value = value
+                            // No attribute at all otherwise: a list opens on its first choice.
+                            if (filled[name] == value) selected = true
                             +text
                         }
                     }
@@ -400,7 +422,7 @@ private fun FlowContent.editForm(
             label {
                 +message("edit.$name")
                 +" "
-                input(type = InputType.text, name = name)
+                input(type = InputType.text, name = name) { filled[name]?.let { value = it } }
             }
         }
         fun has(values: List<String>) = values.filter { value -> item.labels.any { it.trim().equals(value, ignoreCase = true) } }
@@ -438,7 +460,7 @@ private fun FlowContent.editForm(
                         label {
                             input(type = InputType.checkBox, name = "blockedBy") {
                                 value = "${blocker.number}"
-                                checked = true
+                                checked = filled["unblock"] != "${blocker.number}"
                             }
                             +" ${blocker.text}"
                         }

@@ -197,12 +197,13 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - **R25.** When the page is shown, the line under its title ends with its refresh line: " · last refresh <yyyy-MM-dd
   HH:mm>", the time of the project's last refresh (`storage.md` R12) in the machine's time zone, written in the
   monospace, or " · never refreshed"; "Refresh" is a text button beside the title (`application-theme.md` R10). When
-  `POST /refresh` is requested, HERMES runs the refresh (`storage.md` R16), one at a time, without the trackers
-  that it was reading by itself at that moment (`storage.md` R28), and redirects (303) to the page whose form sent it, `/work-items` or `/milestones` when its `back` parameter says so (`backlog.md` R1,
-  R15) and `/to-do` otherwise; the next display of either page shows once "Refreshed: <n> work items read, <o> open,
-  <c> closed, <p> no longer listed." (the notice of PRV-20), or, when the refresh failed, "The refresh failed:
-  <message>. The cache is as it was.", which HERMES also writes on its standard error after "refresh: ", then, on the
-  page alone, what to do about it (`providers.md` R46).
+  `POST /refresh` is requested, HERMES runs the refresh (`storage.md` R16), one at a time, without the trackers that it
+  was reading by itself at that moment (`storage.md` R28), and redirects (303) to the page whose form sent it,
+  `/work-items`, `/milestones` or `/insights` when its `back` parameter says so (`backlog.md` R1, R15; `insights.md` R1)
+  and `/to-do` otherwise; the next display of either page shows once "Refreshed: <n> work items read, <o> open, <c>
+  closed, <p> no longer listed." (the notice of PRV-20), or, when the refresh failed, "The refresh failed: <message>.
+  The cache is as it was.", which HERMES also writes on its standard error after "refresh: ", then, on the page alone,
+  what to do about it (`providers.md` R46).
 - **R26.** When the plan has open items, the list starts with the title "Work to do, by step and by priority: as of
   <today>" and the summary line (the display of QUE-17): "<n> open work items" ("1 open work item" for one), then ", <k>
   of them optional" when some are, then ": " and, for each queue given, its count and its name in lower case, separated

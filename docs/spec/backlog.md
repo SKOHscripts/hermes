@@ -189,7 +189,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   #<number> · HERMES" whose title is "#<number> <title>", with under it the project line, the state of the item as
   its row says it (R4) and, when the item has a web address, the link "Open in the tracker"; beside the title
   stands "Back to the work items", a neutral button, which returns to the inventory with the filters of the page
-  (`application-theme.md` R10). The form then gives, each under its label and each saying what the item has: the
+  (`application-theme.md` R10); a form that an insight opened has "Back to what HERMES sees" instead, and what HERMES
+  filled in (`insights.md` R10). The form then gives, each under its label and each saying what the item has: the
   workflow state and the priority, each a list of the values of the profile after "unchanged: <value of the item>",
   or "unchanged: none" when the item has none, each when the profile names some; the milestone, a list
   of the open cached milestones after "unchanged: <its milestone>" or "unchanged: none"; the assignee, a list of
@@ -216,7 +217,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   states and the priority levels are compared without case.
 - **R10.** When the planned change is not empty, HERMES sends it in one write through the connector
   (`providers.md` R10), replaces the cached item with the tracker's answer (BKL-27, PRV-22, `storage.md` R18), and
-  redirects (303) to the inventory with the filters of the request, where the notice says "#<number> changed.".
+  redirects (303) to the inventory with the filters of the request, or to the insights when one of them opened the form
+  (`insights.md` R10), where the notice says "#<number> changed.".
   When the change is empty, nothing is sent and the notice says "#<number>: nothing to change.". When the write
   fails, the cache is left as it was and the notice says "The change of #<number> failed: <message>.", which HERMES
   also writes on its standard error after "edit: ". While the dry run is on, nothing is sent and the notice says what
@@ -591,8 +593,8 @@ None: the page reads the cache of `storage.md` R13.
 |---|---|
 | `GET /work-items[?state=&milestone=&label=&type=]` | 200, the inventory (R1 to R6, R18). |
 | `GET /work-items.csv[?state=&milestone=&label=&type=]` | 200, the export (R7). |
-| `GET /work-items/<number>/edit[?…filters]` | 200, the edit form; 404 (R8). |
-| `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters; 404; 403 (R10). The state: `closing`, empty, "close" or "reopen" (R22). The blockers: `shownBlockers` (one per box shown), `blockedBy` (one per box ticked), `addBlockers` and `manageBlockers` (R13, R14). |
+| `GET /work-items/<number>/edit[?…filters]` | 200, the edit form; 404 (R8). From an insight, `from=insights` and the fields filled in, `fill-…`, instead of the filters (`insights.md` § Interfaces). |
+| `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters, or to `/insights` with `from=insights`; 404; 403 (R10). The state: `closing`, empty, "close" or "reopen" (R22). The blockers: `shownBlockers` (one per box shown), `blockedBy` (one per box ticked), `addBlockers` and `manageBlockers` (R13, R14). |
 | `GET /milestones[?tracker=]` | 200, the page of the milestones (R15). |
 | `POST /milestones`, or `/milestones/<name>` with several trackers | 303 to the page; 403 (R16). Fields: `title`, `startDate`, `dueDate`, `description`. |
 | `POST /milestones/<id>`, or `/milestones/<name>/<id>` with several trackers | 303 to the page; 404; 403 (R17). Fields: those of the creation, and `state`, empty, "close" or "reopen". |

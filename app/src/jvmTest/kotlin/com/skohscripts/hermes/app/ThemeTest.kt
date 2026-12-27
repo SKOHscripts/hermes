@@ -375,11 +375,11 @@ class ThemeTest {
         assertFalse("/logout" in open || "/quit" in open || "aria-disabled" in open || "data-shared" in open)
         // Every page of the navigation stands under one heading, and the home page under none.
         assertEquals(PAGES.map { it.first }.toSet(), HEADINGS.flatMap { it.pages }.map { it.first }.toSet())
-        assertEquals(14, PAGES.size)
+        assertEquals(15, PAGES.size)
 
         val reader = flat(header("/links", Viewer("Reader", setOf(Permission.LINKS_READ, Permission.RELEASE_NOTES_READ, Permission.OWN_SETTINGS), open = false, window = true)))
         // A heading with no page to read is greyed, with the right of its first page; one page to read is enough for a link, to that page.
-        assertTrue("<li><span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Work items</span></li><li><a href=\"/release-notes\">Releases</a></li>" in reader, reader)
+        assertTrue("<li><a href=\"/insights\">Work items</a></li><li><a href=\"/release-notes\">Releases</a></li>" in reader, reader)
         assertTrue("<li><span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Report</span></li><li><a href=\"/settings\">Settings</a></li>" in reader, reader)
         assertEquals(
             "<li><a href=\"/links\" aria-current=\"page\">Links</a></li><li><span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Synchronise</span></li>" +
@@ -526,7 +526,7 @@ class ThemeTest {
         assertEquals(listOf("<a href=\"/links\" aria-current=\"true\">Links</a>", "<a href=\"/sync\" aria-current=\"true\">Synchronise</a>"), marks(preview))
         val edit = flat(header("/work-items/5/edit", everything))
         assertEquals(listOf("<a href=\"/to-do\" aria-current=\"true\">Work items</a>", "<a href=\"/work-items\" aria-current=\"true\">Work items</a>"), marks(edit))
-        assertEquals(listOf("To do", "Work items", "Categorise", "Themes"), entries(edit, "subtabs"))
+        assertEquals(listOf("To do", "What HERMES sees", "Work items", "Categorise", "Themes"), entries(edit, "subtabs"))
         val draft = flat(header("/release-notes/3", everything))
         assertEquals(listOf("<a href=\"/milestones\" aria-current=\"true\">Releases</a>", "<a href=\"/release-notes\" aria-current=\"true\">Release notes</a>"), marks(draft))
         // An address that only starts like a page is not under it.

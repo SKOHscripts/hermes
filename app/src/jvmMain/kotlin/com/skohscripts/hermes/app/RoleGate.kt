@@ -154,8 +154,8 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
     fun under(vararg roots: String) = roots.any { path == it || path.startsWith("$it/") }
     val read = method == HttpMethod.Get || method == HttpMethod.Head
     return when {
-        // The table of the features says what each role may do, to every role (feature-guide R1).
-        asksForNobody(read, path) || ((path == "/" || path == FEATURES_PAGE) && read) || ((path == TOUR || path == TIPS) && !read) -> null
+        // The table of the features says what each role may do, to every role (feature-guide R1); the page of the insights says how many it does not show (insights R14).
+        asksForNobody(read, path) || ((path == "/" || path == FEATURES_PAGE || path == INSIGHTS_PAGE) && read) || ((path == TOUR || path == TIPS) && !read) -> null
         under("/roles") -> Permission.ADMIN_SETTINGS
         // A sync writes on both trackers, a link only in HERMES.
         under("/links") && path.endsWith("/sync") && !read -> Permission.PROJECT_MANAGE
@@ -163,7 +163,7 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
         under("/release-notes") -> if (read) Permission.RELEASE_NOTES_READ else Permission.RELEASE_NOTES_WRITE
         (path == "/refresh" || path == "/refresh/history") && !read -> Permission.DELIVERY_READ
         under("/milestones", "/themes", "/sync") -> if (read) Permission.DELIVERY_READ else Permission.PROJECT_MANAGE
-        under("/work-items", "/categorisation", "/to-do", "/report") || path == "/work-items.csv" -> if (read) Permission.DELIVERY_READ else Permission.WORK_ITEMS_WRITE
+        under("/work-items", "/categorisation", "/to-do", "/report", INSIGHTS_PAGE) || path == "/work-items.csv" -> if (read) Permission.DELIVERY_READ else Permission.WORK_ITEMS_WRITE
         path == "/settings" || path == "/settings/secrets" || path == "/settings/menu-entry" -> Permission.OWN_SETTINGS
         path == "/history" && read -> Permission.HISTORY_READ
         // What the base holds is read with the delivery; what changes it is the administrator's (machine-learning R35).
