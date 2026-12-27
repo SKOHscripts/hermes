@@ -420,6 +420,7 @@ private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -
     out("Demo tracker at ${demoServer.apiUrl}, project ${DemoData.PROJECT}, token ${DemoData.TOKEN}.")
     out("Demo request tracker at ${demoRequests.apiUrl}, requests ${DemoData.requests.first().first.id} to ${DemoData.requests.last().first.id}, key ${DemoData.REQUEST_KEY}.")
     val (store, file) = openDemoStore()
+    LinkStore(store, profile.deliveryTracker).change { DemoData.links }
     // A demo has no door: its data is synthetic, and its store is deleted when it stops (encryption R14).
     return serve(
         productOf(profile), listOf(LiveSecret(DemoData.TOKEN)), LiveSecret(DemoData.REQUEST_KEY), chosen, Stores(store, null, emptyList()), fake, demoServer, demoRequests, file, out, err, network = network, desktop = desktop,
