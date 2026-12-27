@@ -277,7 +277,7 @@ internal fun HTML.page(current: String, viewer: Viewer?, classes: String? = null
         id = CONTENT
         // Before any child: the tag is sent with the first one.
         if (top) attributes["data-top"] = "true"
-        if (viewer?.mayRefresh == true && !reloads) lastNotice(viewer.unread())
+        if (viewer?.mayRefresh == true && !reloads) lastNotice(viewer.unread(), viewer)
         viewer?.tour?.let { tourStep(it, viewer) }
         content()
     }
@@ -286,11 +286,16 @@ internal fun HTML.page(current: String, viewer: Viewer?, classes: String? = null
 /** The body of a page without a header (application-theme R26): its [content] in `main`, and no link to skip to it. */
 internal fun HTML.bare(content: MAIN.() -> Unit) = body { main { content() } }
 
+/** Whom a page is for when it does not say it: somebody who may do nothing. */
+private val NOBODY = Viewer(null, emptySet(), open = false)
+
 /**
  * The notice of the last action (application-theme R27): a status when the action did what was asked; an alert that
- * starts with the chip "failed" when it failed, wholly or for some of what was asked. Nothing without a notice.
+ * starts with the chip "failed" when it failed, wholly or for some of what was asked. What to do about it follows, a
+ * line each, with a link to the place that does it when the [viewer] may go there (providers R41). Nothing without a
+ * notice.
  */
-internal fun FlowContent.lastNotice(said: Said?) {
+internal fun FlowContent.lastNotice(said: Said?, viewer: Viewer? = NOBODY) {
     if (said == null) return
     p {
         role = if (said.failed) "alert" else "status"
@@ -299,6 +304,15 @@ internal fun FlowContent.lastNotice(said: Said?) {
             +" "
         }
         +said.text
+        for (advice in said.advice) {
+            br
+            +advice.text
+            val place = advice.place ?: continue
+            if (advice.right == null || viewer == null || advice.right in viewer.permissions) {
+                +" "
+                a(href = place) { +message(if (advice.right == null) "home.documentation" else "nav.settings") }
+            }
+        }
     }
 }
 

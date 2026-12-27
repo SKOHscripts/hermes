@@ -113,9 +113,10 @@ internal class LinkStore(private val store: LocalStore, private val delivery: De
 
 /**
  * How a synchronisation ended: what it says, whether its writes were [held] back, to be read on their page (dry-run
- * R7, R9), and whether something of it [failed] (application-theme R27).
+ * R7, R9), whether something of it [failed] (application-theme R27), and what to do about what could not be read
+ * (providers R41).
  */
-internal class SyncEnd(val text: String, val held: Boolean, val failed: Boolean = false)
+internal class SyncEnd(val text: String, val held: Boolean, val failed: Boolean = false, val advice: List<Advice> = emptyList())
 
 /**
  * The sync of the requests of [profile]'s project (links R8 to R14), shared by the pages that start it: it reads the

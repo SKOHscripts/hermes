@@ -187,10 +187,11 @@ internal fun Application.syncPage(
     }
 
     /**
-     * Refreshes the cache of [these] trackers: the counts of those read, added up, and what is said of each of the others
-     * (product R8). Each has its entry in its run of [entries], a success only when [said] (history R3).
+     * Refreshes the cache of [these] trackers: the counts of those read, added up, what is said of each of the others
+     * (product R8), and what to do about them (providers R41). Each has its entry in its run of [entries], a success only
+     * when [said] (history R3).
      */
-    suspend fun refresh(these: List<Reached>, entries: Map<Reached, Journal.Run>, said: Boolean = true): Pair<String?, Map<Reached, String>> {
+    suspend fun refresh(these: List<Reached>, entries: Map<Reached, Journal.Run>, said: Boolean = true): Triple<String?, Map<Reached, String>, List<Advice>> {
         val all = refreshProduct(these, store)
         val unread = withContext(Dispatchers.IO) { all.mapNotNull { one -> one.unread(store)?.let { one.of to it } } }.toMap()
         for (one in all) {
@@ -202,7 +203,7 @@ internal fun Application.syncPage(
                 entries.getValue(one.of).ok(listOf(one).done().orEmpty())
             }
         }
-        return all.done() to unread
+        return Triple(all.done(), unread, all.mapNotNull { it.advice })
     }
 
     /**
@@ -278,16 +279,18 @@ internal fun Application.syncPage(
     suspend fun everything(confirmed: Int?, entries: Map<Reached, Journal.Run>, step: (SyncStep, List<Reached>) -> Unit): Triple<SyncEnd, String, Boolean> {
         val dry = trackers.held(sync.requests)
         val sentences = mutableListOf<String>()
+        val advice = mutableListOf<Advice>()
         var fresh = false
         // Whether a step failed: a request or a work item of the links, a refresh, a run or one of its writes (application-theme R27).
         var failed = false
         val wholes = plan(entries, step) { reading ->
             reading?.let { sync.keep(it, entries.getValue(first)) }
             step(SyncStep.REFRESH, trackers)
-            val (read, unread) = refresh(trackers, entries)
+            val (read, unread, toDo) = refresh(trackers, entries)
             fresh = unread.isEmpty()
             failed = !fresh
             sentences += listOfNotNull(read) + unread.values
+            advice += toDo
             unread
         }
         val operation = Operation(message("sync.heading"), "/sync", "/sync")
@@ -318,15 +321,16 @@ internal fun Application.syncPage(
         // The pages show the cache: read again what the runs wrote.
         if (wrote.isNotEmpty()) {
             step(SyncStep.REREAD, wrote)
-            val (_, unread) = refresh(wrote, entries, said = false)
+            val (_, unread, toDo) = refresh(wrote, entries, said = false)
             if (unread.isNotEmpty()) {
                 fresh = false
                 failed = true
                 sentences += unread.values
+                advice += toDo
             }
         }
         val kind = if (held.isNotEmpty() && sent.all { it.planned.size == 0 }) PLANNED_RUN else SENT_RUN
-        return Triple(SyncEnd(sentences.joinToString(" "), held = held.isNotEmpty(), failed = failed), kind, fresh)
+        return Triple(SyncEnd(sentences.joinToString(" "), held = held.isNotEmpty(), failed = failed, advice), kind, fresh)
     }
 
     /** How long the synchronisations lasted, the oldest first (R43); none when the setting cannot be read. */
@@ -358,12 +362,11 @@ internal fun Application.syncPage(
                 throw e
             } catch (e: Exception) {
                 // Nobody waits for the answer any more: what stopped it is said where its result would be.
-                val reason = e.message ?: e::class.simpleName.orEmpty()
-                err("sync: $reason")
-                SyncEnd(message("sync.stopped", reason), held = false, failed = true)
+                err("sync: ${e.message ?: e::class.simpleName.orEmpty()}")
+                SyncEnd(message("sync.stopped", e.message ?: message("error.unexpected")), held = false, failed = true)
             }
-            // With several trackers, the page of what was held back says what the others received (product R4).
-            if (!end.held || first.name != null) notice.set(end.text, failed = end.failed)
+            // The page of what was held back says what the other trackers received (product R4), and what to do about one that was not read (dry-run R7).
+            if (!end.held || first.name != null || end.advice.isNotEmpty()) notice.set(Said(end.text, end.failed, end.advice))
             running.ended = if (end.held) HELD_PAGE else "/sync"
         }
         // Its page knows it before its first step runs, which would find no synchronisation otherwise.
@@ -401,7 +404,7 @@ internal fun Application.syncPage(
                             }
                         },
                     )
-                    lastNotice(shown)
+                    lastNotice(shown, call.viewer)
                     // The option of the command line holds them all: one card says it (dry-run R3).
                     for (one in if (first.dryRun.forced) written.take(1) else written) dryRunState(one, one in dry, words.getValue(one), call.viewer)
                     for (one in trackers - written) p { +one.said(message("sync.readOnly")) }

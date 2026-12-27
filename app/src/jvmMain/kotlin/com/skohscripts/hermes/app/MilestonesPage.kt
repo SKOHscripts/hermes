@@ -110,7 +110,7 @@ internal fun Application.milestonesPage(
                         if (shown.any { it.history != null }) historyButton()
                     }
                     notInThisPage(notHere)
-                    lastNotice(said)
+                    lastNotice(said, call.viewer)
                     if (shown.isEmpty()) return@page
                     trackerForm("/milestones", names, kept)
                     if (shown.all { it.releases.rows.isEmpty() }) {

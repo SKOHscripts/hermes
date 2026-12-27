@@ -18,6 +18,7 @@ The rest of the domain (the section written in a request, the cache, the sync an
 `providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/redmine/RedmineTracker.kt`,
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/FakeRedmine.kt`,
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/InMemoryRequestTracker.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Advice.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Network.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ShadowCommand.kt`. Tests: `GitLabTrackerTest.kt`,
 `GitHubTrackerTest.kt`, `TrackerContractTest.kt`, `RedmineTrackerTest.kt`, `RequestTrackerContractTest.kt`,
@@ -436,6 +437,46 @@ configured address.
 
 #### What to do about a failure
 
+- **R41.** When a page says that a refresh (`work-queues.md` R25, `product.md` R8), that of HERMES itself (`storage.md`
+  R29) or of a synchronisation (`dependencies.md` R30) included, or a reading of the history (`storage.md` R26) failed,
+  it says next, on a line of its own, what happened and the one thing to do, in the language of the profile, by the
+  first of these lines that holds. A link follows, to the place that does it: the token, the address or the project on
+  the page "Settings", for who may open that place, or the variables in the user pages, § On a company network. The
+  standard error and the history of HERMES have the message alone.
+
+  | Failure (R5) | What the page adds | Link |
+  |---|---|---|
+  | No token was given | "HERMES has no token for the tracker. Give it one." | the token |
+  | A token that waits for the next start (`settings.md` R9) | "The token of the delivery tracker is stored, and HERMES uses it once it restarts." | the page "Settings" |
+  | HTTP 401, or a token that the header of a request cannot carry | "The tracker does not accept this token: it may have expired, or lost a character when it was copied. Give another one." | the token |
+  | The certificate is not trusted | "This computer does not know the authority that signed the certificate of <host>. On the network of a company, give the file of that authority in the variable SSL_CERT_FILE, then quit HERMES and start it again." | the variables |
+  | The certificate is out of date or made for another name | "<host> shows a certificate that is out of date, or made for another name. Check the address, then the date of this computer." | the address |
+  | Any other failure before an answer, through a proxy | "HERMES did not reach the tracker through the proxy <host>:<port>. Check the variable <variable>, then quit HERMES and start it again." | the variables |
+  | No machine has this name | "No machine named <host> was found. Check that this computer is on the network, then that the name is right." | the address |
+  | No answer in time | "<host> did not answer in time. Try again; if it lasts, check the network of this computer." | none |
+  | The connection failed | "<host> refused the connection, or cut it. Check the network of this computer, then the address." | the address |
+  | HTTP 429 | "The tracker asks HERMES to wait. Try again later." | none |
+  | An HTTP status from 500 | "The tracker has a problem of its own. Try again later." | none |
+  | Any other answer, from an address that is that of web pages (R42) | "The address of the tracker is that of its web pages, not of its API. Write <the address of R42> in its place." | the address |
+  | HTTP 403 on a tracker whose tokens have scopes, GitLab | "The token may not read this project. Create one with the scope <api> in the tracker, then give it to HERMES." | the token |
+  | HTTP 403 on another, GitHub | "The token may not read this project. Create one that may read it in the tracker, then give it to HERMES." | the token |
+  | HTTP 404 on the project | "The tracker has no project <project>, or hides it from this token. Write the project as in its web address, such as group/project, or give a token that sees it." | the project |
+  | HTTP 3xx | "The tracker sends HERMES elsewhere: its address or the project has changed. Check both." | the address |
+  | A web page | "A web page came in place of the answer of the tracker: this network probably asks to sign in. Open a browser, sign in, then try again." | none |
+  | Any other status, or an answer that HERMES cannot read | "HERMES does not understand what this address answers. Check that it is that of the API of the tracker." | the address |
+
+  In a product of several trackers, the sentence starts with the name of its tracker. A profile that lists its trackers
+  has no form (`settings.md` R2): the link of an address or of a project leads to the page "Settings", which says how to
+  change it. The other failures have nothing after their message: a work item, a milestone, a label or a request that
+  was not found, a bound of R2, what the connector does not support, and what HERMES itself refuses to write.
+- **R42.** When the address of the delivery tracker is that of web pages, HERMES knows it from its text alone, asks
+  nothing, and gives the address to write in its place (R41, `settings.md` R3). For GitHub, it is
+  `https://api.github.com` when the host is `github.com` or `www.github.com`. For GitLab, when the address does not hold
+  `/api/`, it is the address followed by `/api/v4`. A path is cut before the group of the project, before `-` or `api`
+  and before a page of GitLab's own, such as `dashboard`; what is left is that of a GitLab under a path when it has one
+  segment, and is dropped when it has more. Any other address may be that of an API: the one of a GitHub server of one's
+  own, or of `github.com` under the provider "gitlab", whose fault is the provider.
+
 ### Business rules and data
 
 - **Work item**, the neutral model ([decision 0004](../decisions/0004-domain-glossary.md)): a number, unique in its
@@ -640,6 +681,14 @@ configured address.
   bundle with comments, a file without certificate, the lines of the start
   (`NetworkTest.kt::choosesTheCertificates`); a request sent to a proxy as it is, another through a tunnel, one
   without proxy, and a start refused (`NetworkTest.kt::reachesATrackerThroughTheProxy`).
+- R41: every line of the table, in both languages, after the message of a refresh and with its link
+  (`AdviceTest.kt::saysWhatToDoForEachFailure`); a tracker among several, and the failures without a line
+  (`AdviceTest.kt::namesTheTrackerAmongSeveral`); the links by the rights of who reads the page
+  (`AdviceTest.kt::linksForWhoMayOpenThePlace`); after a reading of the history and after a refresh of HERMES itself, by
+  the tests of `storage.md` R26 and R29.
+- R42: a host alone, a project, a page of a project, one of GitLab's own, a GitLab under a path, a project typed without
+  its group, github.com, and the addresses that are left alone (`ConnectorsTest.kt::knowsTheAddressOfWebPages`); the
+  notice of a save, by the test of `settings.md` R3.
 - R24: a valid object, its trailing "/" removed, an unknown provider, an address that is not one, a `token` key
   (`ProfileTest.kt::validatesTheRequestTrackerSettings`); the example profile holds one, and the schema says the same
   rules, which the two tests of `skeleton.md` R7 prove.
@@ -724,6 +773,7 @@ Each feature of the inventory that this spec does not cover is in the spec named
 - **`providers`**, `Connectors.kt`: `deliveryTracker(settings, token, client, project, descriptionWrites)` builds the
   connector of the provider the profile names, and `DeliveryTrackerSettings.workItemLink`, of its project or of several,
   gives its pattern of a work-item link (`dependencies.md` § Business rules): no page names a provider.
+  `DeliveryTrackerSettings.addressToWrite` is R42, and `tokenScope` the scope that R41 names, `null` for GitHub.
   `Profile.requestLink` gives the pattern of a link to a request, from the path that the Redmine connector declares
   (`RedmineTracker.REQUEST_PATH`) and the addresses of the profile (`dependencies.md` R45).
 - **`providers`**, `GitHubTracker.kt`: `GitHubTracker(apiUrl, project, token, client, descriptionWrites, retries = 3)`.
@@ -770,6 +820,9 @@ Each feature of the inventory that this spec does not cover is in the spec named
   `read` cannot decode, into their errors. Whoever builds a client says with two of its attributes what a connector
   cannot know: `PROXY`, the proxy that the message names, and `ERROR_OUTPUT`, where the words of the engine and of the
   decoder go. They are set in the configuration of the client (`install`), which the derived client applies again.
+- **`app`**, `Advice.kt`: `Reached.whatToDo(error)` is R41, a branch for each line of its table; `Said.advice` carries
+  the sentences to `lastNotice` (`application-theme.md` R27), which writes a link for a viewer who has its right.
+  `Network.kt` sets the two attributes of the application's clients, and `Main.kt` of WALL-E the second.
 - **`providers`**, `redmine/RedmineTracker.kt`: `RedmineTracker(apiUrl, apiKey, client, retries = 3, descriptionWrites =
   null)`. Every request goes through `send`, which adds the key and maps the status to R20, and every read through
   `issue(id, children)`, which decodes the `issue` object as JSON elements, since a custom field's value is a text, a
@@ -925,6 +978,8 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
 | R23 | `FakeRedmine.kt` | `FakeRedmineTest.kt` |
 | R24 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | R30 | `Network.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `NetworkTest.kt` |
+| R41 | `Advice.kt`, `ProductReader.kt`, `AutoRefresh.kt`, `Theme.kt` | `AdviceTest.kt`, `MilestonesPageTest.kt`, `AutoRefreshTest.kt` |
+| R42 | `Connectors.kt`, `Advice.kt`, `SettingsPage.kt` | `ConnectorsTest.kt`, `SettingsPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -1098,11 +1153,22 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
   nothing reads would describe no code. The synthetic tracker has the two editions (`skeleton.md` R18), so that the
   tests prove the same labels on both.
 
+- **The message stays in English, and HERMES adds a sentence of its own** (2026-12-27, #350). The message of R5 is one
+  line that a page, the history, the standard error and WALL-E share, in English by decision (`work-queues.md` R35);
+  what to do about it (R41) is a text of the catalogue, which stands alone in the language of the profile. Rejected:
+  translating the messages of R5 (the page and the standard error would no longer say the same, and the decision
+  stands).
 - **The words of the engine and of the decoder leave the message at its source** (2026-12-27, #350): a page showed
   "UnresolvedAddressException", the path of a class of Java, or 170 characters of an address after a time-out. They go
   to the standard error from the one place where a request fails, so every connector, read and write is covered, WALL-E
   included, and no text that reaches a page holds them. Rejected: a detail in the error, which each of the fifteen
   places that write a failure would have to add (one forgotten loses it).
+- **R42 reads the text of the address, and never asks the tracker** (2026-12-27, #350): a save would wait for a network
+  that is not there, with a token that is not typed yet. An address that it does not recognise is left alone, and one
+  that it does is saved all the same: HERMES warns, the person decides. Rejected: refusing the save.
+- **The writes have no line of R41** (2026-12-27, #350): the reading before them says what the network, the address and
+  the token have, and a write that the tracker refuses is most often the role of the person there, which HERMES does not
+  know.
 
 - **The owner's answers to the questions of this slice** (owner, 2026-12-18: every recommendation taken). The
   questions were recorded while writing the slice, each keeping the smallest option until answered:

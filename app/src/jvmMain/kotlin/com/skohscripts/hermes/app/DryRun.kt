@@ -199,8 +199,8 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
             val kept = trackers.mapNotNull { one -> one.dryRun.last?.let { one to it } }
             val held = kept.maxByOrNull { (_, last) -> last.at }?.second
             val blocks = kept.filter { (_, last) -> last.operation === held?.operation }.map { (one, last) -> one.cached(store).let { Triple(one, last.checked(one.tracker, it), it) } }
-            // What the operation wrote to the trackers whose dry run is off.
-            val written = if (trackers.size > 1) notice.take() else null
+            // What the operation wrote to the trackers whose dry run is off, and what it could not read (dry-run R7).
+            val said = notice.take()
             call.respondHtml {
                 pageHead(message("held.pageTitle"))
                 page(HELD_PAGE, call.viewer) {
@@ -210,7 +210,7 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
                         // Back to the page that asked, with its filters; to "Synchronise everything" when nothing was held.
                         actions = { a(href = held?.operation?.back ?: "/sync", classes = LINK_BUTTON) { +message(if (held == null) "preview.back" else "held.back") } },
                     )
-                    lastNotice(written)
+                    lastNotice(said, call.viewer)
                     if (held == null) {
                         empty(message("held.none"))
                         return@page

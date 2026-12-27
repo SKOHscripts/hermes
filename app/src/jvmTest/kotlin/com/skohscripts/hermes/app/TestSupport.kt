@@ -170,10 +170,10 @@ private val SCOPE = Regex("<span class=\"scope\">([^<]*)</span>")
 /** The start of the notice of an action that failed (application-theme R27): an alert, with its chip. */
 const val FAILED_NOTICE = "<p role=\"alert\"><span class=\"chip chip-error\">failed</span> "
 
-/** The notice of a page: its sentence, after "failed: " when it is the alert of an action that failed (application-theme R27). */
+/** The notice of a page: its sentence, after "failed: " when it is the alert of an action that failed (application-theme R27); what to do about it, on the next lines, is left out. */
 fun noticeOf(html: String): String? =
     Regex("<p role=\"status\">([^<]*)</p>").find(html)?.groupValues?.get(1)
-        ?: Regex("$FAILED_NOTICE([^<]*)</p>").find(html)?.let { "failed: ${it.groupValues[1]}" }
+        ?: Regex("$FAILED_NOTICE([^<]*)<").find(html)?.let { "failed: ${it.groupValues[1]}" }
 
 /** What a reader sees of a page: without its script and its tags, its spaces collapsed. */
 fun visible(html: String): String =

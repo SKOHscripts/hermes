@@ -123,7 +123,7 @@ class SyncPageTest {
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/sync").bodyAsText())?.groupValues?.get(1)?.replace("&quot;", "\"")
 
     /** The notice of an action that failed (application-theme R27). */
-    private suspend fun HttpClient.failure() = Regex("$FAILED_NOTICE([^<]*)</p>").find(get("/sync").bodyAsText())?.groupValues?.get(1)?.replace("&quot;", "\"")
+    private suspend fun HttpClient.failure() = Regex("$FAILED_NOTICE(.*?)</p>").find(get("/sync").bodyAsText())?.groupValues?.get(1)?.replace("&quot;", "\"")
 
     private fun blockedBy(number: Long) = fake.workItem(PROJECT, number).description.substringAfter("## Blocked by", "")
 
@@ -346,6 +346,12 @@ class SyncPageTest {
             assertEquals("/sync", ended())
             assertEquals("The synchronisation stopped: the disk is full. The history says what was done.", client.failure())
             assertTrue("sync: the disk is full" in err, "$err")
+            // The class of one that says nothing is for the standard error alone (providers R5).
+            onTracker = { throw IllegalStateException() }
+            client.post("/sync")
+            assertEquals("/sync", ended())
+            assertEquals("The synchronisation stopped: an unexpected error. The history says what was done.", client.failure())
+            assertTrue("sync: IllegalStateException" in err, "$err")
         }
     }
 
@@ -440,11 +446,11 @@ class SyncPageTest {
             client.post("/sync")
             assertTrue(client.notice()!!.endsWith("Refreshed: 2 work items read, 2 open, 0 closed, 0 no longer listed. Dependency run: nothing to write."))
 
-            // A refresh that fails is said, and the run is left out.
+            // A refresh that fails is said, with what to do about it, and the run is left out.
             fake.fault = Fault.Status(500)
             client.post("/sync")
             val failed = client.failure()!!
-            assertTrue("The refresh failed: the tracker answered HTTP 500. The cache is as it was." in failed && "Dependency run" !in failed, failed)
+            assertTrue(failed.endsWith("The refresh failed: the tracker answered HTTP 500. The cache is as it was.<br>The tracker has a problem of its own. Try again later.") && "Dependency run" !in failed, failed)
             assertTrue(err.any { it.startsWith("sync: The refresh failed: ") }, "$err")
         }
         pages(example.copy(dependencies = null, workQueues = null)) { client, _ ->

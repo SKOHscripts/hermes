@@ -251,6 +251,12 @@ class StoreTest {
             })
             // A token that is refused, missing or that a request cannot carry is an error of the project: nothing is written.
             for (token in listOf("another-token", "", "left\rright")) assertFailsWith<TrackerException> { backfillHistory(tracker(token), store, settings, profile.dependencies, profile.requestLink, null) }
+            // What answers in place of the tracker does so for every work item.
+            for (fault in listOf(Fault.Body("<html>"), Fault.Redirect("https://proxy.example.org/sign-in"))) {
+                fake.fault = fault
+                assertFailsWith<TrackerException> { backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies, profile.requestLink, null) }
+            }
+            fake.fault = null
             assertEquals(mapOf(1L to recorded, 2L to recorded, 3L to recorded), days())
             assertEquals(3, store.stateDurations(settings.apiUrl, settings.project).size)
             assertNull(store.historyReadAt(settings.apiUrl, settings.project))

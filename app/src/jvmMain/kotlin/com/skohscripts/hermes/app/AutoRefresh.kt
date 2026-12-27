@@ -53,7 +53,7 @@ internal class AutoRefresh(
      * A tracker that could not be read: [why], [until] when it is left alone, the time of its [data] then, which a refresh that
      * succeeds moves, the [token] that did not read it, and the sentence that says so, [unsaid] until somebody has it.
      */
-    private class Unread(val why: KClass<*>, val until: Instant, val data: Instant?, val token: String, val unsaid: AtomicReference<String?>)
+    private class Unread(val why: KClass<*>, val until: Instant, val data: Instant?, val token: String, val unsaid: AtomicReference<Said?>)
 
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val unread = ConcurrentHashMap<Reached, Unread>()
@@ -92,12 +92,12 @@ internal class AutoRefresh(
 
     /** Takes note of what "Refresh" [read], which says itself what it could not read: HERMES neither says it again nor asks at once. */
     fun asked(read: List<Refreshed>) {
-        for (one in read) if (one.error != null) rests(one.of, one.error, text = null)
+        for (one in read) if (one.error != null) rests(one.of, one.error, said = null)
     }
 
     /** What HERMES could not read, to say now: once, and no more when it was read since (storage R29). */
     fun tell(): Said? = trackers.mapNotNull { one -> unread[one]?.let { left -> left.unsaid.getAndSet(null)?.takeIf { left.data == dataOf(one) && left.token == token(one) } } }
-        .distinct().takeIf { it.isNotEmpty() }?.let { Said(it.joinToString(" "), failed = true) }
+        .distinctBy { it.text }.takeIf { it.isNotEmpty() }?.let { all -> Said(all.joinToString(" ") { it.text }, failed = true, all.flatMap { it.advice }) }
 
     /** Ends the reading, if any, for a restart (desktop R13): a page starts it again. */
     suspend fun cut() = background.coroutineContext.job.children.forEach { it.cancelAndJoin() }
@@ -128,7 +128,7 @@ internal class AutoRefresh(
             val read = refreshProduct(due, store)
             last = read
             // A failure that was said already is no news.
-            val news = read.map { it to listOf(it).said(store) {} }.filter { (one, said) -> one.error == null || rests(one.of, one.error, said.text) }
+            val news = read.map { it to listOf(it).said(store) {} }.filter { (one, said) -> one.error == null || rests(one.of, one.error, said) }
             if (news.isEmpty()) return
             // A run for each tracker, as a synchronisation has (product R43).
             news.map { (one) -> journal(one.of) }.record(SOURCE) { runs -> for ((said, run) in news.map { it.second }.zip(runs)) if (said.failed) run.error(said.text) else run.ok(said.text) }
@@ -137,24 +137,25 @@ internal class AutoRefresh(
             throw e
         } catch (e: Exception) {
             // Nobody waits for this reading: what stopped it is said as the failure of a tracker is.
-            val said = message("refresh.failed", e.message ?: "$e")
+            val said = Said(message("refresh.failed", e.message ?: message("error.unexpected")), failed = true)
             if (due.count { rests(it, e, said) } == 0) return
-            err("refresh: $said")
-            due.map(::journal).record(SOURCE) { runs -> runs.forEach { it.error(said) } }
+            err("refresh: ${said.text}")
+            if (e.message == null) err("refresh: $e")
+            due.map(::journal).record(SOURCE) { runs -> runs.forEach { it.error(said.text) } }
         }
     }
 
     /**
      * Leaves [one] alone for a while, as it could not be read: [why] is the reason that its tracker gave, or what nobody foresaw,
-     * and [text] says so, `null` when somebody has it. Whether it is news: not the same kind of reason again since its data was read,
+     * and [said] says so, `null` when somebody has it. Whether it is news: not the same kind of reason again since its data was read,
      * with the same token.
      */
-    private fun rests(one: Reached, why: Any, text: String?): Boolean {
+    private fun rests(one: Reached, why: Any, said: Said?): Boolean {
         val data = dataOf(one)
         val token = token(one)
         val before = unread[one]?.takeIf { it.why == why::class && it.data == data && it.token == token }
         val seconds = maxOf(REST_SECONDS, (why as? TrackerError.LimitReached)?.seconds ?: 0)
-        unread[one] = Unread(why::class, now().plusSeconds(seconds), data, token, if (text == null) AtomicReference() else before?.unsaid ?: AtomicReference(text))
+        unread[one] = Unread(why::class, now().plusSeconds(seconds), data, token, if (said == null) AtomicReference() else before?.unsaid ?: AtomicReference(said))
         return before == null
     }
 }

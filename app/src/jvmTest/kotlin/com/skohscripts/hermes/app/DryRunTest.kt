@@ -114,7 +114,7 @@ class DryRunTest {
     private suspend fun HttpClient.notice(page: String = "/sync") = Regex("<p role=\"status\">([^<]*)</p>").find(get(page).bodyAsText())?.groupValues?.get(1)?.let(::visible)
 
     /** The notice of an action that failed (application-theme R27). */
-    private suspend fun HttpClient.failure(page: String = "/sync") = Regex("$FAILED_NOTICE([^<]*)</p>").find(get(page).bodyAsText())?.groupValues?.get(1)?.let(::visible)
+    private suspend fun HttpClient.failure(page: String = "/sync") = Regex("$FAILED_NOTICE(.*?)</p>").find(get(page).bodyAsText())?.groupValues?.get(1)?.let(::visible)
 
     /** The rows of every table of a page, without the header rows and the folded descriptions. */
     private fun written(html: String) = rows(html).filter { it.first() != "Work item" }.map { row -> row.map { it.substringBefore(" Description Before") } }
@@ -517,7 +517,7 @@ class DryRunTest {
         }
     }
 
-    /** dry-run R6: a refresh that fails leaves the run out, and the writes of the links are still sent; while the mode is on, the page says why there is no run. */
+    /** dry-run R6, R7: a refresh that fails leaves the run out, and the writes of the links are still sent; while the mode is on, the page says why there is no run, and the notice at its top what to do about it. */
     @Test
     fun sendsTheLinksWithoutTheRun() = runTest {
         dryRun.turn(false)
@@ -527,14 +527,16 @@ class DryRunTest {
             watched.refreshFails = true
             client.form("/sync")
             val notice = client.failure()!!
-            assertTrue("Work items: 1 changed, 0 failed" in notice && notice.endsWith("The refresh failed: the tracker answered HTTP 502. The cache is as it was.") && "Dependency run" !in notice, notice)
+            val refused = "The refresh failed: the tracker answered HTTP 502. The cache is as it was. The tracker has a problem of its own. Try again later."
+            assertTrue("Work items: 1 changed, 0 failed" in notice && notice.endsWith(refused) && "Dependency run" !in notice, notice)
             assertTrue("version:0.2" in fake.workItem(PROJECT, 12).labels && "state::blocked" !in fake.workItem(PROJECT, 12).labels)
 
             dryRun.turn(true)
             watched.refreshFails = true
             assertEquals(HELD_PAGE, client.form("/sync").goesTo().second)
-            val held = visible(client.get(HELD_PAGE).bodyAsText())
-            assertTrue("Dependency run The refresh failed: the tracker answered HTTP 502." in held, held)
+            val page = client.get(HELD_PAGE).bodyAsText()
+            val held = visible(page)
+            assertTrue(FAILED_NOTICE in page && refused in held && "Dependency run The refresh failed: the tracker answered HTTP 502." in held, held)
         }
     }
 

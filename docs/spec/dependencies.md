@@ -277,7 +277,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   (`dry-run.md` R6 to R9). On a tracker that HERMES only reads, it reads, plans no write, and its page names
   the reads only (`product.md` R7).
   A refresh or a plan that fails is said in the notice, as "Dependency run impossible:
-  <error>" for the plan, and written on the standard error after "sync: "; the notes of the run are written there as
+  <error>" for the plan, and written on the standard error after "sync: "; what to do about a refresh that failed ends
+  the notice (`providers.md` R41); the notes of the run are written there as
   "sync: note: <note>", and each write that failed as "sync: #<n>: <text>: <error>". HERMES then redirects (303) to
   `/sync`, whose notice holds the sentence of the request sync, the sentence of the refresh, then "Dependency run: <w>
   writes sent, <f> failed (<a> request blockers, <b> ancestor labels and must-have milestone, <c> native links, <d>
@@ -312,7 +313,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   synchronisation is running." and the link "Follow it". When it ends, its notice waits for the next display of `/sync`, or the writes it held back
   for their page (`dry-run.md` R7, R9). A synchronisation that stops on an error R30 does not name says "The
   synchronisation stopped: <error>. The history says what was done." in that notice, and "sync: <error>" on the
-  standard error.
+  standard error. An error without a message is "an unexpected error" in the notice; its class is on the standard error
+  alone.
 - **R42.** When `GET /sync/progress` is requested while a synchronisation runs, HERMES shows the page
   "Synchronisation in progress", which the browser loads again every two seconds, without script: the step in
   progress, "Starting", "Reading the requests", "Reading the project", "Planning the dependency run", "Sending the
@@ -551,10 +553,12 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - R29: a request known from its link, resolved by its date or its status, a link never read, a request read from
   the request tracker, one that cannot be read (`SyncPageTest.kt::gathersWhatIsKnownOfTheRequests`).
 - R30: the three phases in order and their notice, the cache after the writes, the notes on the standard error, a
-  failed refresh, the page with its buttons beside the title and its steps, a profile without dependency settings,
-  without the key of the request tracker and without request tracker, 403 (`SyncPageTest.kt::synchronisesEverything`).
+  failed refresh with what to do about it, the page with its buttons beside the title and its steps, a profile without
+  dependency settings, without the key of the request tracker and without request tracker, 403
+  (`SyncPageTest.kt::synchronisesEverything`).
 - R41: a synchronisation that outlasts the wait answers the progress page and goes on, a second one starts none,
-  the page "Synchronise" names the one that runs, the notice waits for its end, and one that stops says why
+  the page "Synchronise" names the one that runs, the notice waits for its end, and one that stops says why, without
+  the class of the error
   (`SyncPageTest.kt::followsALongSynchronisation`).
 - R42: each step in turn, the time since the start, the bar, the reload and the two sentences, then the return to
   where it ended, and to "Synchronise" when none ran (`SyncPageTest.kt::followsALongSynchronisation`).

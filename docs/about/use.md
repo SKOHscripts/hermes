@@ -63,14 +63,16 @@ applications menu to open it, and add `--no-window` where you started `hermes` a
    version, bring your own profile first: see [Move from the Python version](#move-from-the-python-version).
 2. Open "Settings". Under "Secrets", type the token of your tracker: a personal access token of GitLab with the scope
    `api`, or one of GitHub that may read the issues of the repository. Under "deliveryTracker", give the provider, the
-   address and the project of your tracker. Then press "Save the settings", once for all: HERMES stores the token in the
-   keyring of your session, and the rest in your profile. When a setting is refused, the top of the page names it, with
-   a link to its field and an example of what to write. The other sections of the example hold invented labels, names
-   and days off: write yours, or clear the box "present" of the sections you do not use. What you leave would go to your
-   tracker: a synchronisation gives your work items the labels of the example, such as `priority::1`, `state::blocked`
-   or `version:2.0`, which GitLab creates when your project does not have them, and writes in their descriptions that
-   Amy Lind, Bo Chen and Cy Moreau rate your requests. The projected ends skip the public holidays of France. HERMES
-   names the words that are left on the pages where they count, and replaces the two addresses of the example by itself.
+   address and the project of your tracker. The address is that of the API of the tracker, not the one that your browser
+   shows: `https://gitlab.example.org/api/v4` for GitLab. Then press "Save the settings", once for all: HERMES stores
+   the token in the keyring of your session, and the rest in your profile. When a setting is refused, the top of the
+   page names it, with a link to its field and an example of what to write. The other sections of the example hold
+   invented labels, names and days off: write yours, or clear the box "present" of the sections you do not use. What you
+   leave would go to your tracker: a synchronisation gives your work items the labels of the example, such as
+   `priority::1`, `state::blocked` or `version:2.0`, which GitLab creates when your project does not have them, and
+   writes in their descriptions that Amy Lind, Bo Chen and Cy Moreau rate your requests. The projected ends skip the
+   public holidays of France. HERMES names the words that are left on the pages where they count, and replaces the two
+   addresses of the example by itself.
    For a repository of GitHub, the provider is `github`, the address `https://api.github.com` and the project
    `owner/repository`. HERMES reads its issues, with their milestones, labels, sub-issues, comments and history, and
    writes nothing to it until your profile allows it ([Write to GitHub](#write-to-github)). An issue closed as "not
@@ -80,7 +82,8 @@ applications menu to open it, and add `--no-window` where you started `hermes` a
    by itself, in the background: "Work items" says so, and fills once it has finished. Reading writes nothing to the
    tracker. HERMES reads the project again at the first page you open each day, and "Refresh" reads it at once. To
    change that, give the key `refreshAfterHours` to your tracker in the profile: a number of hours, or 0 to read only
-   when you ask.
+   when you ask. When HERMES cannot read your tracker, the top of the page says what happened and what to do, with a
+   link to the place that does it.
 4. On the home page, press "Take the tour": seven short steps at most, each on its page, say what the page is for. You
    can start before HERMES has finished reading, and quit at any step. The home page offers the tour until you answer,
    and the page "Features" starts it again at any time.
@@ -472,6 +475,17 @@ HERMES follows the variables your machine already sets for other tools: `https_p
 The certificates of your company are read from the file named by `SSL_CERT_FILE`, else from those of the machine
 (`/etc/ssl/certs/ca-certificates.crt`). When a proxy is used, HERMES says so when it starts. A proxy that asks for
 a user name and a password is not supported; WALL-E follows the same variables.
+
+A HERMES opened from the applications menu does not see what you set in a terminal, nor in `~/.bashrc`. On a desktop
+that systemd starts, such as GNOME or KDE Plasma, write the variables in the file
+`~/.config/environment.d/company.conf`, one on each line, then restart the computer:
+
+```ini
+https_proxy=http://proxy.example.org:3128
+SSL_CERT_FILE=/home/alex/company-authority.pem
+```
+
+On another desktop, write them in `~/.profile`, each after the word `export`, then restart the computer.
 
 ## Encrypt your data
 

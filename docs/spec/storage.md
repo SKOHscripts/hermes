@@ -162,11 +162,13 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     somebody may be typing there.
   - When it ends, the history has one run, "refresh by HERMES itself", for each tracker it read, with one entry
     (`history.md` R1, R3).
-  - When a tracker could not be read, HERMES says so in the words of "Refresh" (`work-queues.md` R25, `product.md` R8):
-    once, in an alert at the top of the next page that somebody who may refresh opens (`application-theme.md` R27), and
-    on its standard error. Nobody else is told, a page that loads itself again leaves the alert to the next one, and a
-    refresh that succeeds in between leaves nothing to say. As long as no refresh of this tracker succeeds, the same kind
-    of failure is said again neither there nor in the history.
+  - When a tracker could not be read, HERMES says so in the words of "Refresh" (`work-queues.md` R25, `product.md` R8),
+    with what to do about it (`providers.md` R41): once, in an alert at the top of the next page that somebody who may
+    refresh opens (`application-theme.md` R27), and on its standard error. Nobody else is told, a page that loads itself
+    again leaves the alert to the next one, and a refresh that succeeds in between leaves nothing to say. As long as no
+    refresh of this tracker succeeds, the same kind of failure is said again neither there nor in the history. An error
+    that is not a tracker's is said in the same way, once for all the trackers that it stopped, with "an unexpected
+    error" in place of a message that it lacks; its class is then on the standard error alone.
 
 #### Entry days and state durations
 
@@ -221,9 +223,10 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   without being done (`product.md` R12); and records the time of the
   reading. An item whose events cannot be read is skipped and counted. When the tracker cannot be reached, has
   no token (`skeleton.md` R8), one that waits for the next start (`settings.md` R9) or one that a request cannot carry
-  (`providers.md` R5), refuses it, denies the access or does not know the project, the reading fails with that
-  error and nothing is written; nothing is written either when no item was read. A second reading gives the same store
-  (PRV-06, PRV-26). The events read also go to the record of the learning base, when there is one, which keeps
+  (`providers.md` R5), refuses it, denies the access, does not know the project, or when a redirection or a web page
+  comes in place of its answer, the reading fails with that error and nothing is written; nothing is written either when
+  no item was read. A second reading gives the same store (PRV-06, PRV-26). The events read also go to the record of the
+  learning base, when there is one, which keeps
   them with their real days (`machine-learning.md` R6) and never fails the reading.
   - When the tracker answers that its limit of requests is reached, HERMES waits as a refresh does (`product.md` R9).
     Beyond that patience, the limit cuts the reading there: the work items left are not skipped, the entry days, the
@@ -247,8 +250,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   for N work items: N release entry days settled, N stays in a state found, N skipped.", with "no" for 0 and the
   singular for 1; "No work item is cached: refresh first."; "History read for N of M work items, then the tracker asked
   to wait. Read it again from <local time>: it goes on from there."; or "The history could not be read: <error>.
-  Nothing was changed."; the last two are also logged. A form sent from another site is refused (403,
-  `work-queues.md` R34).
+  Nothing was changed.", then what to do about it (`providers.md` R41); the last two sentences are also logged. A form
+  sent from another site is refused (403, `work-queues.md` R34).
 
 #### What another application kept
 
@@ -332,13 +335,14 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`EntryDaysTest.kt::readsTheHistoryOfAnItem`).
 - R25: the days of the items named and the durations replaced, the bound of 550 days, the time of the reading,
   another project untouched (`StorageTest.kt::replacesTheRecordedHistory`); an empty cache, a token refused, missing or
-  that a request cannot carry, which
+  that a request cannot carry, a web page and a redirection in place of the tracker, which
   writes nothing, the days settled and those that stay, the blocked day cleared, an item skipped, a second
   reading (`StoreTest.kt::readsTheHistoryOfTheTracker`); the stays of an item closed without being done, left out
   (`StoreTest.kt::leavesTheStaysOfWhatWasNotDelivered`); a reading that the limit cuts, then the one that goes on
   and leaves the store of one reading in one go (`StoreTest.kt::goesOnFromACutReading`).
 - R26: the three sentences of the line, the button, the notice of a reading, of a failure and of an empty cache,
-  the error logged, the form of another site (`MilestonesPageTest.kt::readsTheHistoryOfTheTracker`); the sentence and
+  what to do about it, the error logged, the form of another site
+  (`MilestonesPageTest.kt::readsTheHistoryOfTheTracker`); the sentence and
   the notice of a reading that was cut (`MilestonesPageTest.kt::saysWhereTheReadingWasCut`); the right,
   by the test of `roles-permissions.md` that lists the right of every address.
 - R27: a write that fails keeps nothing of the others; the times given, the entry days, the durations beside
@@ -389,7 +393,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   not, and a stop meanwhile, which keeps nothing (`AutoRefreshTest.kt::makesNoPageWait`); a shared view, somebody who is
   not signed in and a role that may not refresh (`AutoRefreshTest.kt::readsForWhoMayRefresh`); a refresh, a reading of
   the history or a synchronisation that runs, and "Refresh" asked meanwhile (`AutoRefreshTest.kt::readsBesideNothing`);
-  the 15 minutes and the wait that the tracker asks for, which another token ends, and nothing asked without any
+  the 15 minutes and the wait that the tracker asks for, which another token ends, nothing asked without any, and an
+  error that is not a tracker's
   (`AutoRefreshTest.kt::leavesAFailedTrackerAlone`); the start,
   without a page asked, one without token, a demo, and the unlock of an encrypted installation
   (`AutoRefreshTest.kt::readsOnceThePagesOpen`).

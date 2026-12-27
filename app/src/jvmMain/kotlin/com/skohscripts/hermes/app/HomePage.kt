@@ -43,7 +43,7 @@ internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notic
             call.respondHtml {
                 pageHead(message("home.pageTitle"))
                 page("/", viewer) {
-                    lastNotice(unread)
+                    lastNotice(unread, viewer)
                     div("title-row") {
                         h1 { +message("home.heading") }
                         if (viewer?.shared != true) a(href = FEATURES_PAGE) { +message("features.all") }
