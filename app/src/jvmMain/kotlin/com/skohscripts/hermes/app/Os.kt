@@ -2,6 +2,8 @@ package com.skohscripts.hermes.app
 
 import java.io.IOException
 import java.nio.file.Path
+import java.security.KeyStore
+import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 
 /** The system HERMES runs on, and all that each does its own way (docs/spec/systems.md); a value, so that the tests read the three on any of them. */
@@ -57,6 +59,19 @@ internal fun Os.dark(said: (List<String>) -> String = ::said): Boolean = when (t
     )
     Os.WINDOWS -> said(listOf("reg", "query", """HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize""", "/v", "AppsUseLightTheme")).endsWith("0x0")
     Os.MACOS -> said(listOf("defaults", "read", "-g", "AppleInterfaceStyle")) == "Dark"
+}
+
+/** The certificates that the system trusts, when it keeps them in a store and not in a file (systems R10); none when it does not answer. */
+internal fun Os.certificates(): List<X509Certificate> {
+    val type = when (this) {
+        Os.LINUX -> return emptyList()
+        Os.WINDOWS -> "Windows-ROOT"
+        Os.MACOS -> "KeychainStore"
+    }
+    return runCatching {
+        val store = KeyStore.getInstance(type).apply { load(null, null) }
+        store.aliases().toList().filter(store::isCertificateEntry).map { store.getCertificate(it) as X509Certificate }
+    }.getOrDefault(emptyList())
 }
 
 /** What [command] prints; nothing when it is not there, fails, or takes more than three seconds. */

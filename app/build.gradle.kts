@@ -94,9 +94,10 @@ val collectJars = tasks.register<Sync>("collectJars") {
 // build/jpackage-input/*.jar` (the module path lets jdeps find the libraries that name their modules), plus
 // jdk.crypto.ec, which jdeps does not report and without which a TLS handshake with an elliptic-curve certificate
 // fails in the image only (docs/spec/build.md § Decisions). Run jdeps again when a library is added.
-val runtimeModules = listOf(
+val runtimeModules = listOfNotNull(
     "java.base", "java.desktop", "java.instrument", "java.logging", "java.management", "java.net.http", "java.sql",
     "jdk.jfr", "jdk.jsobject", "jdk.net", "jdk.security.auth", "jdk.unsupported", "jdk.xml.dom", "jdk.crypto.ec",
+    "jdk.crypto.mscapi".takeIf { windows }, // the certificates that Windows trusts (docs/spec/systems.md R10), which jdeps does not report either
 )
 
 val jlinkRuntime = tasks.register<Exec>("jlinkRuntime") {

@@ -7,7 +7,9 @@ import io.ktor.http.Url
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.KeyStore
+import java.security.cert.Certificate
 import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 import io.ktor.client.engine.cio.CIO as ClientCIO
@@ -15,8 +17,8 @@ import io.ktor.client.engine.cio.CIO as ClientCIO
 /** Why the proxy or the certificates of the environment cannot be followed (providers R30); never holds a value of a variable. */
 internal class NetworkException(message: String) : Exception(message)
 
-/** The certificates of the machine, where WALL-E looks too (ci-robot R7). */
-internal val SYSTEM_CERTIFICATES: Path = Path.of("/etc/ssl/certs/ca-certificates.crt")
+/** The certificates of the machine, where WALL-E looks too (ci-robot R7); on Linux only, as on Windows any account may write a file there. */
+internal val SYSTEM_CERTIFICATES: Path? = Path.of("/etc/ssl/certs/ca-certificates.crt").takeIf { Os.CURRENT == Os.LINUX }
 
 private val LOCAL_HOSTS = setOf("localhost", "127.0.0.1", "::1", "[::1]")
 
@@ -47,9 +49,9 @@ internal fun proxyFor(address: String, env: Map<String, String>): Proxy? {
 
 /**
  * How the application reaches its trackers on a company network (providers R30): the proxy of each by
- * [proxyFor], and the certificates of [bundle], the JVM's own without one.
+ * [proxyFor], and the certificates of [bundle], those of [trust] without one, the JVM's own when it is `null`.
  */
-internal class Outbound private constructor(private val env: Map<String, String>, val bundle: Path?, private val trust: X509TrustManager?) {
+internal class Outbound private constructor(private val env: Map<String, String>, val bundle: Path?, val trust: X509TrustManager?) {
     fun client(address: String): HttpClient {
         val proxy = proxyFor(address, env)
         return HttpClient(ClientCIO) {
@@ -71,16 +73,17 @@ internal class Outbound private constructor(private val env: Map<String, String>
 
         /**
          * `SSL_CERT_FILE` when it names a file, which must hold certificates; else those of the machine when it has
-         * the file [system] and the JVM reads it; else the JVM's own.
+         * the file [system] and the JVM reads it; else the JVM's own, and those of its [store] beside them, never in
+         * their place: Windows fetches a public authority when it first meets it.
          */
-        fun of(env: Map<String, String>, system: Path = SYSTEM_CERTIFICATES): Outbound {
+        fun of(env: Map<String, String>, system: Path? = SYSTEM_CERTIFICATES, store: () -> List<X509Certificate> = Os.CURRENT::certificates): Outbound {
             val named = env["SSL_CERT_FILE"]?.takeIf { it.isNotEmpty() }?.let(Path::of)?.takeIf(Files::isRegularFile)
             if (named != null) {
                 val trust = trustManager(named) ?: throw NetworkException("SSL_CERT_FILE: no certificate can be read from $named")
                 return Outbound(env, named, trust)
             }
-            val trust = system.takeIf(Files::isRegularFile)?.let(::trustManager)
-            return Outbound(env, system.takeIf { trust != null }, trust)
+            val trust = system?.takeIf(Files::isRegularFile)?.let(::trustManager)
+            return Outbound(env, system.takeIf { trust != null }, trust ?: store().takeIf { it.isNotEmpty() }?.let { trusting(it + trusting(null).acceptedIssuers) })
         }
     }
 }
@@ -88,10 +91,16 @@ internal class Outbound private constructor(private val env: Map<String, String>
 /** What trusts the PEM certificates of [bundle], or `null` when it holds none that can be read. */
 internal fun trustManager(bundle: Path): X509TrustManager? = runCatching {
     val certificates = Files.newInputStream(bundle).buffered().use { CertificateFactory.getInstance("X.509").generateCertificates(it) }
-    if (certificates.isEmpty()) return null
-    val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
-        load(null)
-        certificates.forEachIndexed { index, certificate -> setCertificateEntry("certificate-$index", certificate) }
-    }
-    TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }.trustManagers.filterIsInstance<X509TrustManager>().first()
+    certificates.takeIf { it.isNotEmpty() }?.let(::trusting)
 }.getOrNull()
+
+/** What trusts [certificates], or the JVM's own when it is `null`. */
+private fun trusting(certificates: Collection<Certificate>?): X509TrustManager {
+    val store = certificates?.let {
+        KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null)
+            it.forEachIndexed { index, certificate -> setCertificateEntry("certificate-$index", certificate) }
+        }
+    }
+    return TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }.trustManagers.filterIsInstance<X509TrustManager>().first()
+}

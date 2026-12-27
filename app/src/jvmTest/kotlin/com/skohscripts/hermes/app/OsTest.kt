@@ -52,6 +52,13 @@ class OsTest {
         }
     }
 
+    /** systems R10: Windows gives the certificates it trusts, and so does macOS those that somebody added; Linux, whose certificates are a file, and a store that does not answer give none. */
+    @Test
+    fun readsTheCertificatesOfTheSystem() {
+        for (os in Os.entries - Os.CURRENT + Os.LINUX) assertEquals(emptyList(), os.certificates(), "$os")
+        if (Os.CURRENT == Os.WINDOWS) assertTrue(Os.CURRENT.certificates().isNotEmpty())
+    }
+
     /** systems R8: the entry of the menu and the roles file of the image are for Linux; elsewhere the installation brings the entry, and the system owns the folder of the application. */
     @Test
     fun leavesTheMenuToTheInstallation() {
