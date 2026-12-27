@@ -87,7 +87,7 @@ data class BackfillCounts(val items: Int, val releases: Int, val stays: Int, val
 private const val CUT_READING = "history.cut"
 private const val CUT_EVENTS = "history.events"
 
-/** After how many work items a reading of the history keeps what it read, and how many refusals stop one that has read nothing (storage R25). */
+/** After how many work items a reading of the history keeps what it read, and how many refusals stop one that no work item read tells apart (storage R25). */
 private const val KEPT_EVERY = 100
 private const val FIRST_REFUSALS = 3
 
@@ -108,7 +108,8 @@ internal suspend fun backfillHistory(
     val blockedLabel = dependencies?.blockedLabel?.ifEmpty { null }
     // What was read of a work item stands as long as this is the same: a renamed milestone or label leaves the time of change alone.
     fun seen(item: WorkItem) = "${item.updatedAt} ${item.milestone} ${item.labels.sorted()} $states $blockedLabel"
-    val refused = mutableSetOf<Long>()
+    // Each with whether it is for good: refused once, which may be a failure in passing, a work item is asked for again after the others.
+    val refused = mutableMapOf<Long, Boolean>()
     val patience = Patience()
     var items = emptyList<WorkItem>()
     var left = emptyList<WorkItem>()
@@ -125,7 +126,7 @@ internal suspend fun backfillHistory(
         items = store.workItems(settings.apiUrl, settings.project)
         val current = items.associate { it.number to seen(it) }
         events.values.removeIf { current[it.number] != it.seen }
-        left = items.filter { it.number !in events && it.number !in refused }.sortedByDescending { it.closedAt }
+        left = items.filter { it.number !in events && refused[it.number] != true }.sortedByDescending { it.closedAt }
         if (left.isNotEmpty()) return@transaction null
         val read = items.mapNotNull { item -> events[item.number]?.let { item to itemHistory(held(item), it.milestones, it.labels, states, blockedLabel) } }
         val days = read.associate { (item, history) ->
@@ -152,6 +153,19 @@ internal suspend fun backfillHistory(
         }
     }
 
+    /** Whether the tracker still gives the events of a work item that it gave, one of the last read that it still has; what it says otherwise is thrown. */
+    suspend fun stillGives(): Boolean {
+        for (number in events.keys.toList().takeLast(FIRST_REFUSALS).asReversed()) {
+            try {
+                patience.read { tracker.labelEvents(number) }
+                return true
+            } catch (e: TrackerException) {
+                if (e.reason !is TrackerError.WorkItemNotFound) throw e
+            }
+        }
+        return false
+    }
+
     try {
         while (true) {
             withContext(Dispatchers.IO) { settle() }?.let { return it }
@@ -160,11 +174,9 @@ internal suspend fun backfillHistory(
                 try {
                     read(item)
                 } catch (e: TrackerException) {
-                    val last = events.keys.lastOrNull()
-                    if (e.reason is TrackerError.LimitReached || last == null && (refused.size + 1 == FIRST_REFUSALS || index == left.lastIndex)) throw e
                     // It is this work item that is refused, unless the tracker no longer gives what it gave before: what it says then stops the reading.
-                    if (last != null) patience.read { tracker.labelEvents(last) }
-                    refused += item.number
+                    if (e.reason is TrackerError.LimitReached || !stillGives() && (refused.size + 1 >= FIRST_REFUSALS || index == left.lastIndex)) throw e
+                    refused[item.number] = item.number in refused || e.reason is TrackerError.WorkItemNotFound
                 }
                 if ((index + 1) % KEPT_EVERY == 0) withContext(Dispatchers.IO) { keep(CutReading(events.size, items.size)) }
             }

@@ -3,6 +3,7 @@ package com.skohscripts.hermes.providers
 import com.skohscripts.hermes.conformance.FakeGitHub
 import com.skohscripts.hermes.conformance.GitHubIssue
 import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.Allowance
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.CurrentRole
@@ -20,6 +21,7 @@ import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
+import com.skohscripts.hermes.core.PlanningTracker
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
@@ -44,6 +46,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 private const val API = "https://tracker.example.org/api/v4"
 private const val PROJECT = "group/app"
@@ -214,6 +217,16 @@ class TrackerContractTest {
             assertEquals(refusal, failure { held.update(1, WorkItemChange(milestoneId = 0)) }, name)
             assertEquals("Release 1", held.workItem(1).milestone, name)
         }
+    }
+
+    /** providers R48: what a tracker says is left of its limit is known through the lock of the dry run and through a plan; the in-memory one has no limit. */
+    @Test
+    fun saysWhatIsLeftThroughItsFronts() {
+        val tracker = object : DeliveryTracker by InMemoryTracker(emptyList()) {
+            override val allowance = Allowance(5000, 12, Instant.parse("2026-03-01T09:00:00Z"))
+        }
+        assertEquals(List(2) { tracker.allowance }, listOf(HeldTracker(tracker) { true }, PlanningTracker(tracker)).map { it.allowance })
+        assertNull(InMemoryTracker(emptyList()).allowance)
     }
 
     /** providers R10, R16, R43: a milestone and assignees are set, read back, then removed with 0 and an empty list; a work item closed, then reopened, is back as it was. */

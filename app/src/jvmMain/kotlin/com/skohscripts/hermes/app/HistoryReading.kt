@@ -1,8 +1,10 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.storage.LocalStore
 import kotlinx.coroutines.CancellationException
@@ -18,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
@@ -28,15 +31,27 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 import kotlin.time.TimeSource
+import kotlin.time.toJavaInstant
 
 /** How long a limit of the tracker that names no wait stops a reading of the history (storage R30). */
 private const val UNSAID_WAIT_SECONDS = 60L
 
+/** When the requests that a reading leaves to the others are all that is left (storage R32): it goes on once the tracker counts again, at [until]. */
+private class Spared(val until: Instant) : Exception()
+
+/**
+ * When this tracker counts its requests again from nothing, once no more of them are left than the part [spared] of its limit, a fifth unless
+ * said (storage R32); `null` as long as more are left, or when the tracker does not say (providers R48).
+ */
+internal fun DeliveryTracker.sparedUntil(now: Instant, spared: (limit: Long) -> Long = { it / 5 }): Instant? =
+    allowance?.takeIf { it.left <= spared(it.limit) }?.until?.toJavaInstant()?.takeIf { it > now }
+
 /**
  * Where a reading of a history stands (storage R26): the work items [read] out of the [items] cached, and the [seconds] that the others
- * take while it runs, or [until] when it waits. [error] is what stopped it last.
+ * take while it runs, or [until] when it waits. [error] is what stopped it last, `null` when it leaves requests to the others. One that is
+ * [queued] waits for its turn at its address (R33).
  */
-internal class Standing(val read: Int, val items: Int, val seconds: Int? = null, val until: Instant? = null, val error: String? = null)
+internal class Standing(val read: Int, val items: Int, val seconds: Int? = null, val until: Instant? = null, val error: String? = null, val queued: Boolean = false)
 
 /**
  * The readings of the history behind the pages (storage R30), of each of the [trackers] that has one: by themselves when they are due, or
@@ -50,13 +65,22 @@ internal class HistoryReading(
     private val pause: suspend (seconds: Long) -> Unit = { delay(it.seconds) },
     private val now: () -> Instant = Instant::now,
 ) : AutoCloseable {
-    /** How a try ended: its [counts] when it went to the end of the history, or the sentence that says what [stopped] it and the [advice] about that. */
+    /**
+     * How a try ended: its [counts] when it went to the end of the history, or the sentence that says what [stopped] it and the [advice] about
+     * that; none of them when it leaves requests to the others.
+     */
     private class Ended(val counts: BackfillCounts? = null, val stopped: String? = null, val advice: Advice? = null)
 
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val opened = now()
     private val tries = ConcurrentHashMap<Reached, Deferred<Ended>>()
     private val standings = ConcurrentHashMap<Reached, Standing>()
+
+    /** Those whose reading somebody asked for, until it ends (storage R32). */
+    private val wanted: MutableSet<Reached> = ConcurrentHashMap.newKeySet()
+
+    /** The turn at each address, whose trackers share the limit of an account (storage R33). */
+    private val turns = trackers.associate { it.profile.deliveryTracker.apiUrl to Mutex() }
 
     /** Where the reading of [one] stands, `null` when none runs or waits. */
     fun of(one: Reached): Standing? = standings[one]
@@ -68,11 +92,11 @@ internal class HistoryReading(
 
     /**
      * Reads the history of every tracker that has one and was refreshed (storage R26): a reading that waits goes on, one that went to its end
-     * starts again. What the next page says once they have all ended or stopped, `null` when one still runs.
+     * starts again. What the next page says once they have all ended or stopped, `null` when one still runs or leaves requests to the others.
      */
     suspend fun ask(): Said? {
-        val asked = withContext(Dispatchers.IO) { trackers.filter { it.hasHistory && dataOf(it) != null }.map { read(it, anew = true) } }
-        val ended = withTimeoutOrNull(patience) { asked.awaitAll() } ?: return null
+        val asked = withContext(Dispatchers.IO) { trackers.filter { it.hasHistory && dataOf(it) != null }.onEach { wanted += it }.map { read(it, anew = true) } }
+        val ended = withTimeoutOrNull(patience) { asked.awaitAll() }?.takeUnless { all -> all.any { it.counts == null && it.stopped == null } } ?: return null
         val read = ended.mapNotNull { it.counts }
         val stopped = ended.mapNotNull { it.stopped }
         val done = when {
@@ -100,30 +124,67 @@ internal class HistoryReading(
         return last == null || store.cutReading(delivery) != null || now() >= last.plus(HISTORY_STALE_DAYS.toLong(), ChronoUnit.DAYS)
     }
 
-    /** The reading of [one] that runs, or a new one: with [anew], of every work item unless the last one stopped. */
+    /** The reading of [one] that runs, or a new one, which waits for its turn (storage R33): with [anew], of every work item unless the last one stopped. */
     private fun read(one: Reached, anew: Boolean = false): Deferred<Ended> = tries.compute(one) { _, running ->
         running?.takeIf { it.isActive } ?: background.async {
             val delivery = one.profile.deliveryTracker
-            if (anew && store.cutReading(delivery) == null) store.forgetHistory(delivery)
-            attempt(one)
+            val turn = turns.getValue(delivery.apiUrl)
+            if (!turn.tryLock()) {
+                val before = of(one)
+                standings[one] = Standing(before?.read ?: 0, before?.items ?: 0, error = before?.error, queued = true)
+                turn.lock()
+            }
+            // A try that stops ends here, before its rest: the next one has the turn meanwhile.
+            try {
+                if (anew && store.cutReading(delivery) == null) store.forgetHistory(delivery)
+                attempt(one)
+            } finally {
+                turn.unlock()
+            }
         }
     }!!
+
+    /** Makes the reading of [one], which this coroutine ends, go on after [seconds]; [error] is what stopped it, if anything did. */
+    private suspend fun rest(one: Reached, seconds: Long, error: String?) {
+        val reached = of(one)
+        val rests = Standing(reached?.read ?: 0, reached?.items ?: 0, until = now().plusSeconds(seconds), error = error)
+        standings[one] = rests
+        val stopped = currentCoroutineContext().job
+        background.launch {
+            stopped.join()
+            pause(seconds)
+            // Somebody may have made it go on meanwhile.
+            if (of(one) === rests) read(one)
+        }
+    }
 
     private suspend fun attempt(one: Reached): Ended {
         val before = of(one)
         val start = TimeSource.Monotonic.markNow()
         var first: Int? = null
+        // What a synchronisation of the product can ask of this address: the links of every open work item, and the lists.
+        val synchronisation by lazy {
+            trackers.map { it.profile.deliveryTracker }.filter { it.apiUrl == one.profile.deliveryTracker.apiUrl }.flatMap { store.workItems(it.apiUrl, it.project) }
+                .let { items -> items.count { it.state == WorkItemState.OPEN } + items.size / 10L }
+        }
         try {
             val counts = backfillHistory(one.tracker, store, one.profile.deliveryTracker, one.profile.dependencies, one.profile.requestLink, one.record) { read, items ->
                 val done = read - (first ?: read.also { first = it })
                 val left = if (done <= 0) null else ceil(start.elapsedNow().toDouble(DurationUnit.SECONDS) / done * (items - read)).toInt()
                 standings[one] = Standing(read, items, seconds = left, error = before?.error)
+                // One that the whole limit cannot hold is refused whatever is left.
+                one.tracker.sparedUntil(now()) { limit -> maxOf(limit / if (one in wanted) 10 else 5, synchronisation.takeIf { it < limit } ?: 0L) }?.let { throw Spared(it) }
             }
             standings.remove(one)
+            wanted -= one
             return Ended(counts)
         } catch (e: CancellationException) {
             standings.remove(one)
             throw e
+        } catch (e: Spared) {
+            // The tracker names its end to the second.
+            rest(one, ChronoUnit.SECONDS.between(now(), e.until) + 1, error = null)
+            return Ended()
         } catch (e: Throwable) {
             // Whatever it is, nobody waits for this reading: it is said, and the reading goes on later.
             val reason = (e as? TrackerException)?.reason
@@ -132,17 +193,9 @@ internal class HistoryReading(
             val limit = reason as? TrackerError.LimitReached
             // A try that read nothing would stop again at once.
             val seconds = if (limit != null && reached != null && reached.read > (first ?: reached.read)) limit.seconds ?: UNSAID_WAIT_SECONDS else maxOf(REST_SECONDS, limit?.seconds ?: 0)
-            val rests = Standing(reached?.read ?: 0, reached?.items ?: 0, until = now().plusSeconds(seconds), error = why)
-            standings[one] = rests
             val said = if (trackers.size == 1 || reason == null) message("backfill.failed", why) else one.unread(reason)
             if (why != before?.error) err("history: $said")
-            val stopped = currentCoroutineContext().job
-            background.launch {
-                stopped.join()
-                pause(seconds)
-                // Somebody may have made it go on meanwhile.
-                if (of(one) === rests) read(one)
-            }
+            rest(one, seconds, why)
             return Ended(stopped = said, advice = reason?.let { one.whatToDo(it) })
         }
     }

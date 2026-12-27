@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.providers.github
 
+import com.skohscripts.hermes.core.Allowance
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.DELIVERY_TRACKER_WRITE
@@ -26,10 +27,12 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.guardDescription
 import com.skohscripts.hermes.core.guards.DescriptionRules
+import com.skohscripts.hermes.providers.allowance
 import com.skohscripts.hermes.providers.decoded
 import com.skohscripts.hermes.providers.forTracker
 import com.skohscripts.hermes.providers.get
 import com.skohscripts.hermes.providers.list
+import com.skohscripts.hermes.providers.secondsUntil
 import com.skohscripts.hermes.providers.sendOrUnreachable
 import com.skohscripts.hermes.providers.text
 import io.ktor.client.HttpClient
@@ -51,7 +54,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import kotlin.time.Clock
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -87,6 +90,10 @@ class GitHubTracker(
     private val queryUrl = (if (apiUrl.endsWith("/api/v3")) apiUrl.removeSuffix("/v3") else apiUrl) + "/graphql"
 
     override val capabilities: Set<Capability> = Capability.entries.toSet() - setOf(Capability.RELATED_LINKS, Capability.START_DATES, Capability.ATTACHMENTS)
+
+    @Volatile
+    override var allowance: Allowance? = null
+        private set
 
     override suspend fun workItems(): List<WorkItem> =
         nodes(ITEMS, "issues", ITEM_PAGES, ITEM_BOUND).map(::workItem).associateBy { it.number }.values.sortedBy { it.number }
@@ -367,6 +374,7 @@ class GitHubTracker(
             header(HttpHeaders.UserAgent, "hermes") // GitHub refuses a request without one
             if (body != null) setBody(TextContent(body.toString(), ContentType.Application.Json))
         }
+        if (client === reader) response.allowance()?.let { allowance = it } // the writes have a limit of their own
         val status = response.status.value
         val text = response.bodyAsText()
         if (status in 200..299) return response to text
@@ -387,7 +395,7 @@ class GitHubTracker(
 
     /** How long GitHub asks to wait: said outright, or until the hour's count starts again when nothing is left of it. */
     private fun HttpResponse.waitSeconds(): Long? = headers[HttpHeaders.RetryAfter]?.toLongOrNull()
-        ?: headers["x-ratelimit-reset"]?.toLongOrNull()?.takeIf { headers["x-ratelimit-remaining"] == "0" }?.let { it - Clock.System.now().epochSeconds }
+        ?: headers["x-ratelimit-reset"]?.toLongOrNull()?.takeIf { headers["x-ratelimit-remaining"] == "0" }?.let(::secondsUntil)
 
     private fun unexpected(detail: String) = TrackerException(TrackerError.UnexpectedAnswer(detail))
 

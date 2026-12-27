@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.providers.gitlab
 
+import com.skohscripts.hermes.core.Allowance
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.DELIVERY_TRACKER_WRITE
@@ -27,6 +28,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.guardDescription
 import com.skohscripts.hermes.core.guards.DescriptionRules
+import com.skohscripts.hermes.providers.allowance
 import com.skohscripts.hermes.providers.decoded
 import com.skohscripts.hermes.providers.forTracker
 import com.skohscripts.hermes.providers.get
@@ -56,6 +58,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.concurrent.Volatile
 
 /**
  * The GitLab connector (providers R1 to R15, R25, R26): reads [project] at the API address [apiUrl] and sends the writes of R10,
@@ -84,6 +87,10 @@ class GitLabTracker(
     private val queryUrl = apiUrl.trimEnd('/').removeSuffix("/v4") + "/graphql"
 
     override val capabilities: Set<Capability> = Capability.entries.toSet()
+
+    @Volatile
+    override var allowance: Allowance? = null
+        private set
 
     override suspend fun workItems(): List<WorkItem> {
         val byNumber = mutableMapOf<Long, WorkItem>() // a duplicate number keeps the item read last
@@ -345,6 +352,7 @@ class GitLabTracker(
             token?.let { header("PRIVATE-TOKEN", it) }
             if (body != null) setBody(TextContent(body.toString(), ContentType.Application.Json))
         }
+        if (withToken) response.allowance()?.let { allowance = it }
         val status = response.status.value
         if (status in 200..299) return response
         val reason = when (status) {

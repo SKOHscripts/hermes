@@ -181,12 +181,13 @@ taken alone.
     what to do about each (`providers.md` R46). With one tracker in the product, the sentences are those of
     `work-queues.md` R25.
   - `POST /refresh/history` (`storage.md` R26) reads the history of every tracker of the product that has one, side by
-    side. Once each has ended or stopped, the next page says once the sentence of `storage.md` R26, with the counts of
-    the trackers read added up, then, for each of the others, "<name> could not be read: <what the tracker said>.", or
-    the sentence of R6 or of R9, then what to do about each (`providers.md` R46); it says these only when nothing was
-    read. HERMES also writes each on its standard error after "history: ", as it does for a reading that it started by
-    itself (`storage.md` R30). A tracker that fails keeps the days and the durations it had, and stops no other. With
-    one tracker in the product, the sentences are those of `storage.md` R26.
+    side, or one after the other at one address (`storage.md` R33). Once each has ended or stopped, the next page says
+    once the sentence of `storage.md` R26, with the counts of the trackers read added up, then, for each of the others,
+    "<name> could not be read: <what the tracker said>.", or the sentence of R6 or of R9, then what to do about each
+    (`providers.md` R46); it says these only when nothing was read. HERMES also writes each on its standard error after
+    "history: ", as it does for a reading that it started by itself (`storage.md` R30). A tracker that fails keeps the
+    days and the durations it had, and stops no other. With one tracker in the product, the sentences are those of
+    `storage.md` R26.
   - "Synchronise everything" (`dependencies.md` R30) is one operation over the product. HERMES reads the requests of the
     links, refreshes every tracker, plans the dependency run of each one that it writes to, and only then sends, so that
     nothing is written before the whole is planned (`dry-run.md` R6). The plans, then the writes, go tracker after
@@ -851,9 +852,11 @@ of the dry run, `/sync/dry-run/<name>`; the current ones stay for a product of o
 - **The report of a theme names its tracker in its path** (2026-12-27, #257, R4), as the other pages of one thing do.
   Rejected: `/themes/<theme>?tracker=<name>`: without its parameter, the address would lead to the theme of another
   tracker.
-- **The histories are read side by side** (2026-12-27, #257, R8; reopened the same day, #238). One tracker after the
-  other suited a page that waited for them all; in the background, one whose limit is reached would hold the others for
-  up to an hour. Each work item is still read alone (`storage.md`, "One work item at a time").
+- **The histories are read side by side, except at one address** (2026-12-27, #257, R8; reopened twice the same day,
+  #238). One tracker after the other suited a page that waited for them all; in the background, one whose limit is
+  reached would hold the others for up to an hour. The trackers at one address share that limit: they take turns again,
+  and one that rests holds nobody (`storage.md` R33). Each work item is still read alone (`storage.md`, "One work item
+  at a time").
 - **Every tracker is planned before one is written to** (2026-12-27, #257, R8): the 50 writes sent without asking can
   only be counted over the plans of all. Rejected: planning and writing one tracker after the other, where the first is
   already written to when the second goes over the count.

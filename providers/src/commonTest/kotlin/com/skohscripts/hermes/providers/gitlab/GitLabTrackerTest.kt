@@ -45,12 +45,16 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.DurationUnit
 
 private const val TOKEN = "glpat-RECOGNISABLE-test-token"
 private const val API = "https://gitlab.example.org/api/v4"
@@ -188,6 +192,19 @@ class GitLabTrackerTest {
         assertEquals(0, fake.writeAttempts)
         val limited = GitLabTracker(API, PROJECT, TOKEN, answering { Triple(429, "", mapOf("Retry-After" to "90")) })
         assertEquals("the tracker's limit of requests is reached: it answers again in 2 min", assertFailsWith<TrackerException> { limited.workItems() }.message)
+    }
+
+    /** providers R48: what the last answer says is left of the limit, which GitLab writes for one minute whatever its period: it is what was counted and what is left. A file at another address says nothing of it. */
+    @Test
+    fun knowsWhatIsLeftOfTheLimit() = runTest {
+        val headers = mapOf("RateLimit-Limit" to "120", "RateLimit-Observed" to "5800", "RateLimit-Remaining" to "1400", "RateLimit-Reset" to "1772355600", "Date" to "Sun, 01 Mar 2026 08:30:00 GMT")
+        val tracker = GitLabTracker(API, PROJECT, TOKEN, answering { Triple(200, "[]", headers) })
+        tracker.attachment("https://files.example.org/a.png")
+        assertNull(tracker.allowance)
+        tracker.workItems()
+        val allowance = tracker.allowance!!
+        assertEquals(7200L to 1400L, allowance.limit to allowance.left)
+        assertEquals(30, (allowance.until - Clock.System.now()).toDouble(DurationUnit.MINUTES).roundToInt())
     }
 
     /** providers R5: what the engine says, that of Java or that of WALL-E, gives the cause, and goes to the error output alone. */

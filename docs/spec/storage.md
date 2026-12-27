@@ -3,18 +3,21 @@
 _Role: the local store of HERMES, one SQLite file opened through SQLDelight, with its schema versions and migrations,
 and its first two uses: the backups of descriptions taken before a rewrite, and the cache of the work items and
 milestones of a project that a refresh replaces, with the days each work item entered its release, its workflow
-state and its blocked state; the release note drafts of a project; with where the application keeps the file, how it opens it when it starts, the
-refresh run that fills the cache, and the refreshes that HERMES starts by itself. Files covered:
+state and its blocked state; the release note drafts of a project; with where the application keeps the file, how it
+opens it when it starts, the refresh run that fills the cache, and the refreshes and the readings of the history that
+HERMES starts by itself. Files covered:
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LocalStore.kt`, `storage/build.gradle.kts`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/EntryDays.kt`, the
 migrations and queries of `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Store.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/AutoRefresh.kt`. Tests: `StorageTest.kt`, `StoreTest.kt`,
-`AutoRefreshTest.kt`, `EntryDaysTest.kt`, `ConformanceReplayTest.kt`._
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/AutoRefresh.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/HistoryReading.kt`. Tests: `StorageTest.kt`, `StoreTest.kt`,
+`AutoRefreshTest.kt`, `HistoryReadingTest.kt`, `EntryDaysTest.kt`, `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18 (#67); the application opens the store and refreshes the cache since 2026-12-19
 (#83), keeps the settings of a project since #86, and the entry days of the work items since 2026-12-19 (#133); it
-refreshes by itself since 2026-12-27 (#356). Tickets: #67, #83, #86, #133, #356.
+refreshes by itself since 2026-12-27 (#356), and since the same day reads the history of the tracker by itself, leaving
+a part of its limit to the other tools (#238). Tickets: #67, #83, #86, #133, #356, #238.
 
 ## 1. Business need
 
@@ -232,9 +235,11 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     same as then, and the profile has the same workflow states and blocked label. A work item that entered the cache or
     changed while the reading went on is read before anything is written. The events stay once the reading has ended,
     for the next one.
-  - A work item whose events the tracker refuses is skipped and counted, as long as the tracker still gives those of the
-    work item read last; when it does not, the reading stops with what it answers then. A reading that has read no work
-    item yet stops at the third refusal, or at the last work item.
+  - A work item whose events the tracker refuses is asked for once more after the others, unless the tracker no longer
+    has it; it is then skipped and counted. That holds as long as the tracker still gives the events of the work item
+    read last, or of one of the two read before when it no longer has that one; when it does not, the reading stops with
+    what it answers then. A reading that has read no work item yet, or none that the tracker still has, stops at the
+    third refusal, or at the last work item.
   - When the tracker answers that its limit of requests is reached, HERMES waits as a refresh does (`product.md` R9).
     Beyond that patience, the reading stops there.
   - A reading that stops leaves the entry days, the state durations and the time of the last reading as they were.
@@ -244,7 +249,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - **R30.** When the pages open, at the start of HERMES or at its unlock (`encryption.md` R3), when a refresh that HERMES
   made by itself ends (R28), and each time somebody who may refresh (`work-queues.md` R25) opens a page, HERMES reads by
   itself the history (R25) of each tracker that has one and where it is due. It reads in the background: no page, no
-  refresh and no synchronisation waits for it. Several trackers are read side by side, each by one reading at a time.
+  refresh and no synchronisation waits for it. Several trackers are read side by side, those at one address one after
+  the other (R33), each by one reading at a time.
   - The history of a tracker is due, once its project was refreshed, as long as it was never read to its end, when a
     reading stopped, and 30 days after the last one, which then asks for what changed only (R25). With
     `refreshAfterHours` at 0 (R28), it is due only behind a refresh asked since HERMES started.
@@ -254,6 +260,23 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     once as long as it is the same.
   - When HERMES stops, so does the reading, which keeps what it read; it goes on at the next start.
   - HERMES reads no history by itself in a demo (R15).
+- **R32.** When the tracker says what is left of its limit of requests (`providers.md` R48), a reading of the history
+  (R25) leaves the last of them to the other tools of the person and to HERMES itself. It looks before each work item:
+  when only those are left, it rests until the tracker counts again from nothing, then goes on by itself, whether a page
+  is open or not. The page "Milestones" says so (R26); the standard error has nothing, as nothing failed.
+  - A reading that HERMES starts by itself (R30) leaves a fifth of the limit. One that a person asks for (R26) goes
+    further, and leaves a tenth. A reading that already runs or rests becomes one that a person asked for with "Read the
+    history", and stays so until it ends or HERMES stops.
+  - Both leave what a synchronisation of the product can ask of the trackers at the same address, when that is more, so
+    that the next action of the person finds what it needs: one request for each open work item, whose links it reads,
+    and one for ten work items, for the lists. A synchronisation that the whole limit cannot hold does not count: it is
+    refused whatever a reading leaves.
+  - A tracker that says nothing of its limit is read at the same pace until it refuses (R25).
+- **R33.** When several trackers of the product have the same API address, HERMES reads their histories (R25) one after
+  the other, and those at another address beside them: at one address, they share the limit of an account and what the
+  tracker accepts at once. A tracker whose turn has not come is asked for nothing, and the page "Milestones" says that
+  it waits (R26). The turn passes on when a reading ends, stops or rests (R30, R32): one that rests keeps nobody
+  waiting, and waits for its turn again once its rest is over.
 - **R26.** When the page "Milestones" is shown and the tracker has a history, the page says, under its figures, or
   under its title while it lists no release (`backlog.md` R15), where the reading of that history stands:
   - while it runs, "HERMES is reading the history of the tracker: N of M work items read, about <time> left. The figures
@@ -261,6 +284,11 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     written as `dependencies.md` R43 says, and without it before a first one is read;
   - while it waits to go on (R30), "The history of the tracker was read for N of M work items: HERMES goes on by itself
     at <local time>.", and, for whoever may refresh, "What stopped it: <error>.";
+  - while it leaves the last requests to the others (R32), "The history of the tracker was read for N of M work items:
+    HERMES leaves the last requests that the tracker allows to your other tools, and goes on by itself at <local
+    time>.";
+  - while it waits for its turn (R33), "The history of the tracker waits for its turn: HERMES reads the trackers at one
+    address one after the other.";
   - when it stopped with an earlier start of HERMES and nothing goes on by itself (R30, `refreshAfterHours` at 0), "The
     history of the tracker was read for N of M work items only: the figures do not use it yet. HERMES goes on after the
     next refresh.";
@@ -275,8 +303,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   end for one second at most, then redirects (303) to `/milestones`. Once every reading has ended or stopped, the notice
   says "History read for N work items: N release entry days settled, N stays in a state found, N skipped.", with "no"
   for 0 and the singular for 1; "No work item is cached: refresh first."; or "The history could not be read: <error>.
-  Nothing was changed.", then what to do about it (`providers.md` R46). While one still runs there is no notice, as the
-  page says how far it is. A form sent from another site is refused (403, `work-queues.md` R34).
+  Nothing was changed.", then what to do about it (`providers.md` R46). While one still runs, waits for its turn (R33)
+  or leaves the last requests to the others (R32), there is no notice, as the page says how far it is. A form sent from
+  another site is refused (403, `work-queues.md` R34).
 
 #### What another application kept
 
@@ -358,23 +387,25 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - R24: the three days and the stays of an item, events out of order and in another case, what is left out, what
   the item does not hold, nothing conclusive, a state added twice, a stay of 0 day, no event
   (`EntryDaysTest.kt::readsTheHistoryOfAnItem`).
-- R25: the days of the items named and the durations replaced, the bound of 550 days, the time of the reading,
-  another project untouched (`StorageTest.kt::replacesTheRecordedHistory`); an empty cache, a token refused, missing or
-  that a request cannot carry, a web page and a redirection in place of the tracker, which
-  writes nothing, the days settled and those that stay, the blocked day cleared, an item skipped, a second
-  reading (`StoreTest.kt::readsTheHistoryOfTheTracker`); the stays of an item closed without being done, left out
-  (`StoreTest.kt::leavesTheStaysOfWhatWasNotDelivered`); a reading that the tracker stops, then
-  the one that goes on and leaves the store of one reading in one go, and one that follows
-  (`StoreTest.kt::goesOnFromACutReading`); the order of the work items, one refused, a tracker that is down, and what
-  is kept after every 100 (`StoreTest.kt::tellsARefusedItemFromATrackerThatIsDown`); what changed while the reading went
-  on (`HistoryReadingTest.kt::letsTheRefreshPass`).
-- R26: the three sentences of the line, the button, the notice of a reading, of a failure and of an empty cache,
-  what to do about it, the error logged, the form of another site
-  (`MilestonesPageTest.kt::readsTheHistoryOfTheTracker`); the sentence of a reading that an earlier start left
-  (`MilestonesPageTest.kt::saysWhereTheReadingStopped`); how far a reading is, when it goes on, what stopped it, a shared
-  view, and the button while it runs, while it waits and once it has ended (`HistoryReadingTest.kt::saysWhereItStands`);
-  the right, by the test of `roles-permissions.md` that lists the right of every address.
-- R31: a write beside a transaction that has read first, beside a refresh and beside a save
+- R25: the days of the items named and the durations replaced, the bound of 550 days, the time of the reading, another
+  project untouched (`StorageTest.kt::replacesTheRecordedHistory`); an empty cache, a token refused, missing or that a
+  request cannot carry, a web page and a redirection in place of the tracker, which writes nothing, the days settled and
+  those that stay, the blocked day cleared, an item skipped, a second reading
+  (`StoreTest.kt::readsTheHistoryOfTheTracker`); the stays of an item closed without being done, left out
+  (`StoreTest.kt::leavesTheStaysOfWhatWasNotDelivered`); a reading that the tracker stops, then the one that goes on and
+  leaves the store of one reading in one go, and one that follows (`StoreTest.kt::goesOnFromACutReading`); the order of
+  the work items, one refused once then twice, one gone with the one read last, a tracker that is down, and what is kept
+  after every 100 (`StoreTest.kt::tellsARefusedItemFromATrackerThatIsDown`); what changed while the reading went on
+  (`HistoryReadingTest.kt::letsTheRefreshPass`).
+- R26: the three sentences of the line, the button, the notice of a reading, of a failure and of an empty cache, what to
+  do about it, the error logged, the form of another site (`MilestonesPageTest.kt::readsTheHistoryOfTheTracker`); the
+  sentence of a reading that an earlier start left (`MilestonesPageTest.kt::saysWhereTheReadingStopped`); how far a
+  reading is, when it goes on, what stopped it, a shared view, and the button while it runs, while it waits and once it
+  has ended (`HistoryReadingTest.kt::saysWhereItStands`); the sentence of one that leaves requests to the others,
+  without a notice (`HistoryReadingTest.kt::goesFurtherWhenAsked`), and that of one that waits for its turn
+  (`HistoryReadingTest.kt::takesTurnsAtAnAddress`); the right, by the test of `roles-permissions.md` that lists the
+  right of every address.
+- R31: a write beside a transaction that has read first, beside a refresh and beside a save, in clear and encrypted
   (`StorageTest.kt::letsTwoWritesMeet`).
 - R27: a write that fails keeps nothing of the others; the times given, the entry days, the durations beside
   those recorded and within the days kept, the snapshot beside the one of the refresh
@@ -435,6 +466,14 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`HistoryReadingTest.kt::goesOnByItself`); a stop of HERMES, and a machine that slept through a rest
   (`HistoryReadingTest.kt::goesOnAfterAStop`); the start, the unlock and a demo
   (`AutoRefreshTest.kt::readsOnceThePagesOpen`).
+- R32: a reading of HERMES's own, which leaves a fifth of the limit, what a synchronisation can take at its address when
+  that is more, and a fifth again when the limit cannot hold one, and which goes on without a page nor an error
+  (`HistoryReadingTest.kt::leavesAFifthOfTheLimit`); one that a person asked for while it ran, then while it rested:
+  what it leaves, what the page says, no notice, and the next one, which is HERMES's own again
+  (`HistoryReadingTest.kt::goesFurtherWhenAsked`); a tracker that says nothing of its limit, by the tests of R30.
+- R33: two trackers at one address and one at another: their order, the sentence of the one that waits, the turn that
+  passes on when a reading rests, and HERMES that stops while one is read and another one waits
+  (`HistoryReadingTest.kt::takesTurnsAtAnAddress`).
 - R29: the chip, the page "Work items" that fills, a reading that ends while this page is made, and the runs of the history
   (`AutoRefreshTest.kt::saysThatItReads`); no reload over the card of the tour
   (`AutoRefreshTest.kt::doesNotLoadAgainOverTheTour`); a failure said once, beside the notice of an action, to nobody else, not on a
@@ -529,11 +568,13 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   `autoRefresh` calls it when the pages open and at each `GET` that the gate of the roles let through, and closes it when
   the application stops, before the store. `Viewer.reading` carries its state to the header, and `Viewer.unread` what it
   could not read to `page` (`Theme.kt`), which every page of the navigation is made with.
-- `HistoryReading.kt` (R25, R26, R30), same package: for each tracker, one coroutine of a scope of its own runs
-  `backfillHistory`, which tells how far it is before each work item. A try that stops leaves a `Standing`, which the
-  page reads with `HistoryReading.of`, and starts the next one after its rest. `start` starts what is due: `autoRefresh`
-  calls it beside `AutoRefresh.start` and once a refresh of HERMES has ended. `ask` is the button's. `refreshRoute`
-  closes it when the application stops, before the stores.
+- `HistoryReading.kt` (R25, R26, R30, R32, R33), same package: for each tracker, one coroutine of a scope of its own
+  runs `backfillHistory`, which tells how far it is before each work item. A try that stops leaves a `Standing`, which
+  the page reads with `HistoryReading.of`, and starts the next one after its rest. `start` starts what is due:
+  `autoRefresh` calls it beside `AutoRefresh.start` and once a refresh of HERMES has ended. `ask` is the button's. A
+  lock for each address gives the turns (R33): `read` takes it for one try, and gives it back before the rest.
+  `DeliveryTracker.sparedUntil` says when only what R32 leaves is left; the reading of the learning base asks it too,
+  for a fifth. `refreshRoute` closes the readings when the application stops, before the stores.
 - The application image gains the JDK module `java.sql`, which the SQLite driver needs (`build.md` § Design).
 
 ### Data model and migrations
@@ -612,6 +653,8 @@ The version is SQLite's `PRAGMA user_version`.
 | R25 | `Store.kt`, `LocalStore.kt`, `Cache.sq`, `EntryDays.kt` | `StoreTest.kt`, `StorageTest.kt`, `HistoryReadingTest.kt` |
 | R26 | `RefreshRoute.kt`, `HistoryReading.kt`, `MilestonesPage.kt`, `RoleGate.kt` | `MilestonesPageTest.kt`, `HistoryReadingTest.kt`, `LaunchTest.kt` |
 | R30 | `HistoryReading.kt`, `AutoRefresh.kt`, `Main.kt` | `HistoryReadingTest.kt`, `AutoRefreshTest.kt` |
+| R32 | `HistoryReading.kt`, `RefreshRoute.kt` | `HistoryReadingTest.kt` |
+| R33 | `HistoryReading.kt`, `RefreshRoute.kt` | `HistoryReadingTest.kt` |
 | R27, R31 | `LocalStore.kt` | `StorageTest.kt` |
 | R14 to R16 | `Store.kt`, `Main.kt` | `StoreTest.kt` |
 
@@ -664,8 +707,14 @@ The version is SQLite's `PRAGMA user_version`.
   and skipped the work item at any other: an outage that answers HTTP 500 skipped every work item left, and one work
   item whose access is denied stopped every reading. HERMES now asks again for the events of the work item read last:
   when the tracker gives them, it is the work item that it refuses; when it does not, it is the tracker that is down.
-  Set aside: a longer list, which the next tracker would make wrong; a count of refusals in a row, which skips work
-  items before it stops.
+  The work item read last may itself be gone, deleted or moved with the one refused: the two read before then tell, as
+  the reading would otherwise stop at the same place every 15 minutes until a refresh. Set aside: a longer list, which
+  the next tracker would make wrong; a count of refusals in a row, which skips work items before it stops; one work
+  item read before in place of three, which a move of a few work items defeats.
+- **A work item refused once is asked for again** (2026-12-27, #238, R25): one answer HTTP 502 in passing left it
+  without its days and its durations until the reading of 30 days later, and a reading that nobody asked for says no
+  count of what it skipped. It comes back after the others, which leaves the tracker the time to recover, for one
+  request more. A work item that the tracker no longer has is not asked for again. Set aside: asking again at once.
 - **The limit of the tracker cuts a reading; it neither fails it nor skips a work item** (2026-12-27, #342, R25).
   Counted as skipped, the work items left lost their days and their durations without a word: on an invented project of
   10 work items whose tracker refuses after 3, 3 durations of 10 were kept. What was read waits outside the figures,
@@ -692,18 +741,60 @@ The version is SQLite's `PRAGMA user_version`.
   found it. The page stays the place that says how far the reading is, as the figures it corrects are there. The reading
   costs two requests a work item, and a third for the older comments when the learning base keeps them
   (`machine-learning.md` R39): at 7,200 requests an hour, the limit of a GitLab that keeps its default, some 2,400 work
-  items an hour; "Refresh" may be refused meanwhile, and says until when (`product.md` R9). Set aside: filling the entry
-  days from the first reading of the learning base, which reads 500 work items a refresh and does not exist without a
-  record; a ceiling of requests an hour, which would slow down every tracker for the sake of some; a page that loads
-  itself again, which would lose what is typed in its forms.
-- **One work item at a time** (2026-12-27, #238, R25): nobody waits for the reading any more, and the limit of the
-  tracker bounds it before its pace does. Computed, not measured: at 100 ms a request, two requests a work item take 100
-  seconds for 500 work items and 17 minutes for 5,000; that is 36,000 requests an hour already, five times the default
-  limit of GitLab. Four at once would only reach it four times sooner, while the pages of the person ask the same
-  tracker. To reopen with a project for which this reading is too slow on a tracker without limit.
+  items an hour, of which R32 leaves a fifth to the rest. Set aside: filling the entry days from the first reading of
+  the learning base, which reads 500 work items a refresh and does not exist without a record; a ceiling of requests an
+  hour chosen by HERMES, which would slow down every tracker for the sake of some, where R32 takes the one that the
+  tracker gives; a page that loads itself again, which would lose what is typed in its forms.
+- **A reading leaves requests to the others, by what the tracker says of its limit** (2026-12-27, #238, R32). GitHub
+  counts 5,000 an hour for a person, whatever the tool: `gh`, an editor, HERMES. At three for a work item, a first
+  reading of 1,700 work items took them all, and any other command of the person failed until the hour ended, "Refresh"
+  included. A fifth is 1,000 of them, for one hour more on such a project. The share is no setting: it follows the limit
+  that each tracker gives, and nobody asked for another one.
+  - *What a synchronisation can ask for* was counted in the code: seven requests for 100 work items, two refreshes of
+    three lists and the list of the plan, then the links of each open work item. Set aside: a fifth at most. On GitHub,
+    1,500 open work items out of 3,000 take some 1,700 requests, which the limit holds and which a reading would then
+    have made fail. The reading is the slower for it: where a synchronisation takes 4,000 of the 5,000, it reads some
+    330 work items an hour. The writes of a synchronisation have their own limit on GitHub; on GitLab they count in the
+    same one, where the share leaves room for them, and, once a synchronisation takes more than the share, for three for
+    100 work items. The reading of the learning base stops at a fifth, whatever a synchronisation takes
+    (`machine-learning.md` R57).
+  - *Known bounds*: the share is looked at before each work item, so a reading may take three requests of it, and some
+    more on GitHub, which counts in several places: in the measure below, 34 answers of 157, the four of the refresh
+    included, gave the count of another one, 4,962 left where the others said 4,748, five in a row at most. The next one
+    of the others stops the reading; "about <time> left" does not count a rest to come; a limit counted by the minute,
+    which GitLab.com has, makes the reading rest until the end of each minute. The refresh that HERMES makes by itself
+    (R28) is not held back: four requests for 100 work items.
+  - *Set aside*: a pace that spreads the requests over the hour, which would make a reading last as long when nobody
+    else uses the tracker; a reading that a person asked for without any reserve, whose synchronisation would then fail.
+- **One work item at a time** (2026-12-27, #238, R25; first computed, then measured the same day). Read from GitHub, a
+  public repository of 51 work items, whose comments the learning base keeps, took 153 requests, three for a work item
+  and each one point of the limit:
+
+  | | One at a time | Four at once |
+  |---|---|---|
+  | The reading | 70 s | 18 s |
+  | The time that GitHub takes to answer, in one minute | 58 s | 227 s |
+  | The four fifths of the 5,000 of an hour (R32), at this pace | 1,333 work items, after 31 min | 1,333 work items, after 8 min |
+
+  GitHub gives the queries of a person 60 s of its processors in each minute, which it says to estimate by the time of
+  its answers, and asks to "make requests serially instead of concurrently": four at once take nearly four times that,
+  for the same work items in an hour. It refused none of the 153 all the same: the reason is what it writes, not what it
+  did in these 18 s. What four at once would spare is three minutes on a project of 189 work items, that nobody waits
+  for. Each request went through a `gh` started for it, some 50 ms: the times are upper bounds. GitLab was not measured:
+  at its default limit of 7,200 an hour, four fifths of it are 1,920 work items.
+
+  What would change the pace on GitHub is not requests side by side, but one query for several work items: the events
+  and the comments of 50 of them came in one, for one point and in 1.7 s, where they take 150 today. To reopen with it.
+- **Trackers at one address take turns** (2026-12-27, #238, R33), where `product.md` R8 read them all side by side. What
+  holds above for two work items holds for two trackers: one reading takes 58 of the 60 s that GitHub gives in a minute,
+  two would take twice that, for the same work items in the hour. Two projects now take the time of both, which nobody
+  waits for. The address alone decides: HERMES cannot tell whose account a token belongs to, so two accounts at one
+  address take turns too, which costs time only. *Known bounds*: the reading of the learning base after a refresh
+  (`machine-learning.md` R57), 500 work items at most, may still run beside; and when HERMES stops, a reading asked for
+  again whose turn has not come is not kept, as nothing was read of it.
 - **A reading of the history holds no lock** (2026-12-27, #238, R28, R30): it may last hours, and "Refresh" would wait
-  for it. It looks at the cache again before it writes, and reads what changed meanwhile; two writes that meet wait for
-  each other (R31).
+  for it; the turns of R33 are between readings only. It looks at the cache again before it writes, and reads what
+  changed meanwhile; two writes that meet wait for each other (R31).
 - **A snapshot is one row per release and day, with two counts** (2026-12-20, #127). The reference keeps one row a
   day with the counts of the whole project, and for each release its counts and its due date; nothing reads the
   project counts or the due date, so they are not kept. Nothing is deleted: a row a day for each release is small,

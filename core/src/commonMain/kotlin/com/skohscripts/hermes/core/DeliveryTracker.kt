@@ -11,6 +11,7 @@ import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.coroutineContext
+import kotlin.time.Instant
 
 /**
  * A delivery tracker: the work items of one project, what the tracker supports, and the only writes HERMES sends
@@ -20,6 +21,9 @@ import kotlin.coroutines.coroutineContext
 interface DeliveryTracker {
     /** What the tracker supports beyond reading work items (R9). */
     val capabilities: Set<Capability>
+
+    /** What its last answer that says so leaves of its limit of requests, `null` while none did (R48). */
+    val allowance: Allowance?
 
     /** Every work item of the project, open and closed, sorted by number. */
     suspend fun workItems(): List<WorkItem>
@@ -81,6 +85,9 @@ interface DeliveryTracker {
     /** The bytes of the file at the web address [url] (R29), read with the token only when the address is the tracker's. */
     suspend fun attachment(url: String): ByteArray
 }
+
+/** What is [left] of the [limit] of requests of a tracker (providers R48), which it counts again from nothing at [until], on the clock of this machine. */
+data class Allowance(val limit: Long, val left: Long, val until: Instant)
 
 /**
  * A milestone to create, or the change of one (providers R25): `null` leaves that part out, and in a change an empty

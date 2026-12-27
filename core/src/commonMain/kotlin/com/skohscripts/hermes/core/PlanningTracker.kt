@@ -57,6 +57,7 @@ class PlanningTracker(private val inner: DeliveryTracker) : DeliveryTracker {
     private var labels: List<Label>? = null
 
     override val capabilities: Set<Capability> get() = inner.capabilities
+    override val allowance: Allowance? get() = inner.allowance
 
     override suspend fun workItems(): List<WorkItem> = inner.workItems().map { item ->
         if (item.number in changed) items.getValue(item.number) else item.also { items[it.number] = it }

@@ -38,6 +38,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
+import io.ktor.http.Headers
 import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -49,11 +50,14 @@ import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.DurationUnit
 
 private const val API = "https://api.github.com"
 private const val PROJECT = "example/app"
@@ -190,6 +194,8 @@ class GitHubTrackerTest {
         assertEquals("${limit}it answers again in 2 min", failure { answering("", 403, "x-ratelimit-remaining" to "0", reset to inTwoMinutes).workItems() }.message)
         assertEquals("${limit}it answers again in 1 min", failure { answering("", 403, "x-ratelimit-remaining" to "0", reset to "1").workItems() }.message)
         assertEquals("${limit}try again later", failure { answering("""{"message":"You have exceeded a secondary rate limit"}""", 403, "x-ratelimit-remaining" to "9", reset to inTwoMinutes).workItems() }.message)
+        // On the clock of GitHub, half an hour before the end of its limit, whatever this machine's says.
+        assertEquals("${limit}it answers again in 30 min", failure { answering("", 403, "x-ratelimit-remaining" to "0", reset to "1772355600", "date" to "Sun, 01 Mar 2026 08:30:00 GMT").workItems() }.message)
         assertEquals(
             "${limit}it answers again in 2 min",
             failure { answering("""{"errors":[{"type":"RATE_LIMITED","message":"API rate limit exceeded"}]}""", 200, "x-ratelimit-remaining" to "0", reset to inTwoMinutes).workItems() }.message,
@@ -498,6 +504,26 @@ class GitHubTrackerTest {
         assertEquals("""POST /issues/2/comments {"body":"Hi"}""", sent { tracker.addComment(2, "Hi") })
         assertEquals(listOf(Comment("Hi")), tracker.comments(2))
         assertEquals("work item #9 was not found (HTTP 404)", failure { tracker.addComment(9, "Hi") }.message)
+    }
+
+    /** providers R48: what the last answer to a query says is left of the limit, on the clock of GitHub; one that does not say it whole changes nothing, and a write has a limit of its own. */
+    @Test
+    fun knowsWhatIsLeftOfTheLimit() = runTest {
+        val whole = mapOf("X-RateLimit-Limit" to "5000", "X-RateLimit-Remaining" to "4966", "X-RateLimit-Reset" to "1772355600", "Date" to "Sun, 01 Mar 2026 08:30:00 GMT")
+        var headers = whole
+        val tracker = GitHubTracker(API, PROJECT, TOKEN, HttpClient(MockEngine { respond("", HttpStatusCode.BadGateway, Headers.build { headers.forEach { (name, value) -> append(name, value) } }) }))
+        /** The limit, what is left of it and the minutes until it starts again, once [ask] was answered. */
+        suspend fun known(ask: suspend () -> Any = { tracker.workItems() }) =
+            failure(ask).let { tracker.allowance?.run { Triple(limit, left, (until - Clock.System.now()).toDouble(DurationUnit.MINUTES).roundToInt()) } }
+
+        assertNull(known { tracker.createLabel("a", "#000000") })
+        assertEquals(Triple(5000L, 4966L, 30), known())
+        for (missing in whole.keys - "Date") {
+            headers = whole + ("X-RateLimit-Remaining" to "12") - missing
+            assertEquals(Triple(5000L, 4966L, 30), known(), missing)
+        }
+        headers = whole + mapOf("X-RateLimit-Remaining" to "12", "X-RateLimit-Reset" to "${Clock.System.now().epochSeconds + 600}") - "Date"
+        assertEquals(Triple(5000L, 12L, 10), known())
     }
 
     /** providers R45: after a write that GitHub refused for its limit, no other is sent, nor the read it needs, until the end it gave, one minute without one; a reading still is. */

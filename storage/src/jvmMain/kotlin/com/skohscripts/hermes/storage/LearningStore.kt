@@ -166,10 +166,13 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
 
     /**
      * Records the comments of a work item that were [read] with its history, in one transaction (machine-learning
-     * R39, R57): what [afterHistory] gives, with their mentions. Whether the comments of the work item changed.
+     * R39, R57): what [afterHistory] gives, with their mentions. Whether the comments of the work item changed; false, and
+     * nothing recorded, for a work item the base does not hold: it was emptied or replaced while the tracker was read (R8).
      */
     fun recordOlderComments(tracker: String, project: String, number: Long, read: List<HumanComment>, day: String, mentions: MentionRules? = null): Boolean = database.transactionWithResult {
-        val before = database.learningQueries.commentsOfItem(tracker, project, number, ::RecordedComment).executeAsList()
+        val q = database.learningQueries
+        if (q.seenAt(tracker, project, number).executeAsOneOrNull() == null) return@transactionWithResult false
+        val before = q.commentsOfItem(tracker, project, number, ::RecordedComment).executeAsList()
         val now = afterHistory(before, read)
         if (now == before) return@transactionWithResult false
         replaceComments(tracker, project, number, now, day, mentions)
