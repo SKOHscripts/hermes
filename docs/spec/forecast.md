@@ -24,8 +24,9 @@ on 2026-12-19 (#126), the team flow on 2026-12-19 (#129), the roadmap on 2026-12
 by the due date on 2026-12-24 (#204). The cells of a release in the order of the table of the milestones (a part
 of R16, #245) implemented on 2026-12-25. The rank of a percentile and the mix of the generators taken from the shared
 module `forecast` on 2026-12-27 (#277). One definition of an overlap for the table and the roadmap (R14, R26) on
-2026-12-27 (#343). The days off of the example (a part of R16 and R17, #345) implemented on 2026-12-27. Tickets: #18,
-#38, #103, #123, #126, #129, #131, #204, #245, #277, #343, #345.
+2026-12-27 (#343). The days off of the example (a part of R16 and R17, #345) implemented on 2026-12-27, as are the
+dashboard and the team flow of a profile that does not describe its workflow (parts of R17 and R24, #349). Tickets:
+#18, #38, #103, #123, #126, #129, #131, #204, #245, #277, #343, #345, #349.
 
 ## 1. Business need
 
@@ -234,9 +235,9 @@ random computation owes its reader: the number of trials, the seed, the history 
   workflow state that has open items (R10), a near-final one marked "(near-final)", with its count and its share of the
   open items as a bar and a whole percentage, or "No open work item has a workflow state." (FCS-24); "Burn-up", the
   chart of R19 drawn from the series of R31, or "No work item of this version has a creation date: no burn-up." when the
-  series is empty; and, when the profile has its `dependencies`, "Go / no-go" (R20). The milestone comes from the cache,
-  which a refresh fills with the work items: nothing is read from the tracker to show the dashboard (FCS-37). A title
-  that names no release shows no dashboard.
+  series is empty; and, when the profile names the workflow states and the headings of the blocked-by section, "Go /
+  no-go" (R20). The milestone comes from the cache, which a refresh fills with the work items: nothing is read from the
+  tracker to show the dashboard (FCS-37). A title that names no release shows no dashboard.
 - **R18.** When HERMES rebuilds the burn-up of a release on a day, it gives one point a day from the earliest
   creation day of its work items to that day: the items created by that day, counted as delivered from the day
   they were closed and as open before, the scope being their sum. A work item without creation date is in no
@@ -289,7 +290,7 @@ random computation owes its reader: the number of trials, the seed, the history 
   among the panels above the filters (`backlog.md` R1), a folded panel of the theme (`application-theme.md` R11)
   whose line says "throughput, delivery time, where the work waits" (FCS-08). It holds the sentence on the team
   throughput of R16; "Delivery time: 85 % of the closed work items were delivered within <n> days (median <m> days,
-  over <k> work items).", absent without a sample; and, when the profile has its `dependencies`, the bottlenecks of
+  over <k> work items).", absent without a sample; and, when the profile names workflow states, the bottlenecks of
   the listed work items (R22) as a table of state, a near-final one marked and the bottleneck tagged, count, median
   age, oldest age and oldest work item, linked, or "Bottlenecks: no open work item listed below has the day it
   entered its state, tracking has not started yet."; and the stuck work items of the whole cache (R23): their counts
@@ -399,8 +400,8 @@ random computation owes its reader: the number of trials, the seed, the history 
 - A work item closed without a closing date: open in every point of the burn-up (R18). A creation date after the
   day, from a clock ahead: one point, on the earliest creation day.
 - A blocker that the project does not hold, or that is closed: it blocks nothing (R20).
-- A profile without `dependencies`: the dashboard has no go/no-go, as nothing says what a state or a blocked-by
-  section is (R17).
+- A profile without `dependencies.workflowStates` or without `dependencies.headings`: the dashboard has no go/no-go, as
+  nothing says what a state or a blocked-by section is (R17).
 
 ### Non-functional requirements
 
@@ -465,9 +466,10 @@ random computation owes its reader: the number of trials, the seed, the history 
 - R17: the dashboard of a release with the line under its title, its figures, their slips and its chance, the dates
   of the trials and the sentences under them, its states, its chart and its failed checks; the same figures under
   another filter; a release without work item, with its dashes; no dashboard without a release in the filter or for
-  an unknown title (`BacklogPageTest.kt::showsTheDashboardOfAVersion`); a profile without `dependencies`, and the
-  projected end that nothing gives (`BacklogPageTest.kt::showsTheDashboardWithoutWorkflow`); the days off of the
-  example (`MilestonesPageTest.kt::saysThatTheDaysOffComeFromTheExample`).
+  an unknown title (`BacklogPageTest.kt::showsTheDashboardOfAVersion`); a profile without `dependencies`, with empty
+  ones, without workflow states or without heading, and the projected end that nothing gives
+  (`BacklogPageTest.kt::showsTheDashboardWithoutWorkflow`); the days off of the example
+  (`MilestonesPageTest.kt::saysThatTheDaysOffComeFromTheExample`).
 - R18: a point a day, an item without creation date, a long history sampled, a release born on the day, no
   series (`VersionDashboardTest.kt::rebuildsTheBurnUp`).
 - R19: the window and its right edge, the two lines, the projection, the forecast lines, the months and the due
@@ -485,7 +487,7 @@ random computation owes its reader: the number of trials, the seed, the history 
 - R23: the ages from the entry day and from the creation, the items left out, the three levels, an age equal to
   a threshold, the number listed, one threshold, none (`TeamFlowTest.kt::ratesTheStuckItems`).
 - R24: the panel with its sentences and the table of stuck items, the same under a filter, no delivery time, no
-  upstream item (`BacklogPageTest.kt::showsTheTeamFlow`); a profile without `dependencies`
+  upstream item (`BacklogPageTest.kt::showsTheTeamFlow`); a profile without `dependencies`, and one that names no state
   (`BacklogPageTest.kt::showsTheTeamFlowWithoutWorkflow`).
 - R21 to R23: the fixtures `serviceLevelExpectation`, `stateBottlenecks` and `agingWork`, replayed.
 - R25: the releases left out, the three ways a start is set, the order, the next release, the axis, its months,

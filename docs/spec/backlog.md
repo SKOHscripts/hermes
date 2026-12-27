@@ -23,7 +23,8 @@ list that opens on the open items, the columns of a work item with what it misse
 numbers (R8 and R13 as rewritten), implemented on 2026-12-25 (#245), as are the eight columns and the menu of a
 row of the milestones (R15 as rewritten). Closing and reopening a work item (R22), and the edit of a closed one (R8
 to R10 as rewritten), implemented on 2026-12-27 (#224).
-Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #224, #245.
+A profile that names no state, priority or heading (R4, R5, R8 and R13 as rewritten) implemented on 2026-12-27 (#349).
+Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #224, #245, #349.
 
 ## 1. Business need
 
@@ -93,24 +94,25 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (BKL-15, BKL-16): "Item", "#<number>" linking to its web address, in the monospace; "Title", as text (markup in a
   title is shown, never interpreted), after the chip "request" when the item is a tracked request (R18); "State",
   for an open item its workflow states of the profile, each in a plain chip, in the order of the workflow, or
-  "open" in a plain chip when the profile has no `dependencies` object, and for a closed item "closed" in a green
+  "open" in a plain chip when the profile names no workflow state, and for a closed item "closed" in a green
   chip (`application-theme.md` R8); "Priority", the item's level of the profile's scale, in the monospace;
   "Theme", the short name of each theme the item bears after its dot (`application-theme.md` R22), one a line;
   "Milestone", in the monospace; "Assignee", the names separated by ", "; "Other labels", the labels that are no
   workflow state, no priority level and no theme, each as a tag that shows its scope apart
   (`application-theme.md` R21); "Updated", the day of the last update, in the monospace; then the link of R8. The
-  table has no column "Priority" without a `dependencies` object, and no column "Theme" without
+  table has no column "Priority" without `dependencies.priorityScale`, and no column "Theme" without
   `dependencies.themes`; "Other labels" then holds those labels too. A value that the item lacks is written as R5
   says.
 - **R5.** When the page shows an open item, each value that its completeness expects and that the item lacks is
   written "missing", in a chip with an outline (`application-theme.md` R8), in the column of that value. The
   completeness expects, among what the profile can tell (BKL-17, corrected): a workflow state of the profile,
   compared without case; a theme, a label that starts with the theme prefix of the profile; a milestone; an
-  assignee. The state is expected only when the profile has a `dependencies` object, the theme only when that
-  object has `themes`. The page shows no score: the points and the possible points are still counted, and replayed
-  with the reference. Any other value that an item lacks, a priority, another label, or any value of a closed
-  item, is written "–", which recedes (`application-theme.md` R21): a closed item misses nothing. The dash is no
-  value: a folded column writes no line for it (`application-theme.md` R16).
+  assignee. The state is expected only when the profile names workflow states, the theme only when it has
+  `dependencies.themes`: a list of states left empty names none, and no item lacks one. The page shows no score: the
+  points and the possible points are still counted, and replayed with the reference. Any other value that an item
+  lacks, a priority, another label, or any value of a closed item, is written "–", which recedes
+  (`application-theme.md` R21): a closed item misses nothing. The dash is no value: a folded column writes no line for
+  it (`application-theme.md` R16).
 - **R6.** When the filtered list has open items, a folded panel "Backlog hygiene" (`application-theme.md` R11)
   counts, among them (BKL-09): the items without milestone, without assignee, without label, and the stale ones, not
   updated for 30 days or more today, the day of the machine. The line of its title gives the four counts, "<m>
@@ -180,7 +182,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
   stands "Back to the work items", a neutral button, which returns to the inventory with the filters of the page
   (`application-theme.md` R10). The form then gives, each under its label and each saying what the item has: the
   workflow state and the priority, each a list of the values of the profile after "unchanged: <value of the item>",
-  or "unchanged: none" when the item has none, when the profile has a `dependencies` object; the milestone, a list
+  or "unchanged: none" when the item has none, each when the profile names some; the milestone, a list
   of the open cached milestones after "unchanged: <its milestone>" or "unchanged: none"; the assignee, a list of
   the members of the project, read from the tracker, as "<name> (<username>)" after "unchanged: <its assignees>" or
   "unchanged: none"; whether the item is open or closed (R22); "Labels", the labels of the item as tags
@@ -250,11 +252,12 @@ Once an administrator exists, reading the inventory and changing an item each ne
 
 #### The blockers of one work item
 
-- **R13.** When the edit page of R8 is shown, the profile has dependencies and the tracker writes descriptions, the form
-  gives "Blocked by": first the work-item blockers that the item's cached description declares (`dependencies.md` R2),
-  each a ticked box named "#<number> <title>", a closed one followed by "(closed)", and one that the cache does not hold
-  named "#<number>", so that saving the form does not drop it; "none" when it declares none; then the field "Add
-  blockers", "numbers, separated by spaces or commas", where a number may start with "#". The form sends each box it
+- **R13.** When the edit page of R8 is shown, the profile has `dependencies.headings` (`dependencies.md` R47) and the
+  tracker writes descriptions, the form gives "Blocked by": first the work-item blockers that the item's cached
+  description declares (`dependencies.md` R2), each a ticked box named "#<number> <title>", a closed one followed by
+  "(closed)", and one that the cache does not hold named "#<number>", so that saving the form does not drop it; "none"
+  when it declares none; then the field "Add blockers", "numbers, separated by spaces or commas", where a number may
+  start with "#". The form sends each box it
   showed in a hidden field, the boxes left ticked and the numbers typed: a box shown and no longer ticked takes its
   blocker away, a typed number adds one, and a box that the page did not show removes nothing. Each typed piece is the
   number of another work item of the project that the cache holds, open or closed; when one is not,
@@ -421,7 +424,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
 - R4: the columns of a row and their order, the chip of a tracked request, the states of an open item and of a
   closed one, the priority, the themes with their dots, the other labels as tags, the monospace of the number, the
   milestone and the day, an item without web address, markup in a title, a profile without `dependencies` and one
-  without themes (`BacklogPageTest.kt::listsEachWorkItemInARow`).
+  without themes (`BacklogPageTest.kt::listsEachWorkItemInARow`); one whose lists of states and of priorities are empty
+  (`BacklogPageTest.kt::asksForNothingThatTheProfileDoesNotName`).
 - R19: the parents kept and left out, the tasks, the comment as a day and one line, comments that could not be read
   (`HierarchyTest.kt::makesTheHierarchyOfTheCachedItems`); a refresh that reads the demo's hierarchy, one whose
   comments are refused, one whose hierarchy is refused, a kept text that cannot be read, a tracker without the
@@ -435,10 +439,11 @@ Once an administrator exists, reading the inventory and changing an item each ne
 - R18: an item that a link names and one that none names (`BacklogTest.kt::tellsTheTypeOfAnItem`); on the page, no
   link, links that name cached items and one that is not cached, the links of another project, links that cannot
   be read (`BacklogPageTest.kt::tellsTrackedRequestsFromTheLinks`).
-- R5: each point, several states, a profile without `dependencies` and one without themes
-  (`BacklogTest.kt::scoresCompleteness`); "missing" in each of the four columns for an open item, none for a
+- R5: each point, several states, a profile without `dependencies`, one whose list of states is empty and one without
+  themes (`BacklogTest.kt::scoresCompleteness`); "missing" in each of the four columns for an open item, none for a
   closed one, the dash of an absent priority, a profile without `dependencies` and one without themes, and no score
-  on the page (`BacklogPageTest.kt::saysWhatAnOpenItemMisses`; the cells of a complete item by
+  on the page (`BacklogPageTest.kt::saysWhatAnOpenItemMisses`); a profile whose lists are empty
+  (`BacklogPageTest.kt::asksForNothingThatTheProfileDoesNotName`; the cells of a complete item by
   `BacklogPageTest.kt::listsEachWorkItemInARow`).
 - R6: the four counts, the 30-day limit on both sides, closed items left out, the list cut at its size
   (`BacklogTest.kt::measuresHygiene`); the panel on the page, on the filtered list
@@ -450,7 +455,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   without `dependencies` or without themes, members that cannot be read, 404 for an unknown item
   (`BacklogEditTest.kt::showsTheEditForm`); the title block with the state, the link to the tracker and the way
   back with the filters, what each list says the item has, with and without a value, its labels as tags, the main
-  button, and a save of the untouched form that writes nothing (`BacklogEditTest.kt::showsWhatTheItemHas`).
+  button, and a save of the untouched form that writes nothing (`BacklogEditTest.kt::showsWhatTheItemHas`); neither
+  list when the profile has none to offer (`BacklogEditTest.kt::offersOnlyWhatTheProfileNames`).
 - R9: each part of the plan, the ignored values, the theme rule with ancestors, the labels kept apart
   (`BacklogTest.kt::plansAnEdit`, `BacklogTest.kt::plansThemeChanges`); the fixture `themeChanges` replays.
 - R10: one write with the planned change, the cached item replaced, the notice and the return with the filters;
@@ -471,7 +477,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   field of the numbers, a profile without dependencies (`BacklogEditTest.kt::showsTheBlockers`); a box unticked, a
   number typed with and without "#", one declared already, a box that the page did not show, the form without the
   field (`BacklogEditTest.kt::sendsTheBlockersOfTheForm`); a piece that is no number, an unknown number, the item
-  itself, refused with nothing written and the alert (`BacklogEditTest.kt::refusesATypedBlockerThatIsNoWorkItem`).
+  itself, refused with nothing written and the alert (`BacklogEditTest.kt::refusesATypedBlockerThatIsNoWorkItem`); no
+  field without heading, and none taken from an older form (`BacklogEditTest.kt::offersOnlyWhatTheProfileNames`).
 - R14: the links to create, to replace and to remove, the mutual block (`BacklogTest.kt::plansTheBlockerLinks`);
   the links then the section in one write, the backup, the same set that writes nothing, the form without the
   field, a link that fails (`BacklogEditTest.kt::changesTheBlockers`); a blocker declared in the tracker since the

@@ -4,6 +4,7 @@ import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.Fault
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
@@ -393,6 +394,27 @@ class ThemesPageTest {
             assertEquals("No open work item.", section(html, "Progress by state"))
             assertEquals("No open work item.", section(html, "Open work items (0), in the order to handle them"))
             assertFalse("copy-plan" in html)
+        }
+    }
+
+    /** themes R4, R8, R9: a profile that names no workflow state asks for none: the table has no column by state, the report no progress by state, and no line says that a work item has none. */
+    @Test
+    fun asksForNoStateThatTheProfileDoesNotName() {
+        val short = profile.copy(dependencies = DependencySettings(themes = profile.dependencies!!.themes))
+        page("/themes", short) { html ->
+            assertParts(html, "theme:billing")
+            assertFalse("By state" in html || "without state" in html, html)
+        }
+        page("/themes/billing", short) { html ->
+            assertFalse("Progress by state" in html, html)
+            assertEquals(listOf("progress: 25 % (25 % closed)", "work items: 4 (1 closed)", "open: 3 (1 must-have · 0 optional)"), figures(html))
+            assertEquals(
+                listOf(
+                    "Closed: 1 (25 %)", "Open: 3, of which 1 must-have and 0 optional",
+                    "#1 [must-have] Title <1> · 0.2 (due 2026-06-30) · ana, ben", "#3 Title <3> · 0.3 (no due date) · unassigned", "#2 Title <2> · no release · unassigned",
+                ),
+                lines(html.substringAfter("<div id=\"plan-copy\">").substringBefore("</div>")),
+            )
         }
     }
 

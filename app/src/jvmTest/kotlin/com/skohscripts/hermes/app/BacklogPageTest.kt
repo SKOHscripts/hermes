@@ -11,6 +11,7 @@ import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.core.forecast.monteCarloForecast
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.BacklogSettings
+import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.ForecastSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
@@ -273,24 +274,30 @@ class BacklogPageTest {
         assertTrue("<p>Stuck work items: no open work item is in an upstream state.</p>" in panel("/work-items"))
     }
 
-    /** forecast R24: without the `dependencies` of the profile the panel has the cadence and the delivery time only. */
+    /** forecast R24: without the `dependencies` of the profile, or when they name no workflow state, the panel has the cadence and the delivery time only. */
     @Test
-    fun showsTheTeamFlowWithoutWorkflow() = pages(example.copy(dependencies = null, workQueues = null)) { client ->
+    fun showsTheTeamFlowWithoutWorkflow() {
         cache(item(1, open = false).copy(createdAt = "2026-01-05T09:00:00Z", closedAt = "2026-01-07T21:00:00Z"), item(3, "state::doing").copy(createdAt = "2026-02-25T10:00:00Z"))
-        val flow = client.get("/work-items").bodyAsText().substringAfter("<details class=\"fold\" id=\"team-flow\">").substringBefore("</details>")
-        for (part in listOf("<summary>Team flow <span class=\"muted\">throughput, delivery time, where the work waits</span></summary>", "<p>Team throughput: 0.08 work items a week", "within 2.5 days (median 2.5 days, over 1 work item).</p>")) assertTrue(part in flow, "$part\n$flow")
-        assertFalse("Bottlenecks" in flow || "Stuck" in flow || "<table" in flow, flow)
+        for (dependencies in listOf(null, DependencySettings())) pages(example.copy(dependencies = dependencies, workQueues = null)) { client ->
+            val flow = client.get("/work-items").bodyAsText().substringAfter("<details class=\"fold\" id=\"team-flow\">").substringBefore("</details>")
+            for (part in listOf("<summary>Team flow <span class=\"muted\">throughput, delivery time, where the work waits</span></summary>", "<p>Team throughput: 0.08 work items a week", "within 2.5 days (median 2.5 days, over 1 work item).</p>")) assertTrue(part in flow, "$part\n$flow")
+            assertFalse("Bottlenecks" in flow || "Stuck" in flow || "<table" in flow, flow)
+        }
     }
 
-    /** forecast R17: without the `dependencies` of the profile no state is read and no go/no-go is shown. */
+    /** forecast R17: without the `dependencies` of the profile, or when they are empty, no state is read; there is no go/no-go without the workflow states or without a heading of the blocked-by section. */
     @Test
-    fun showsTheDashboardWithoutWorkflow() = pages(example.copy(dependencies = null, workQueues = null)) { client ->
+    fun showsTheDashboardWithoutWorkflow() {
         store.replaceProjectCache(API, PROJECT, listOf(item(1, "state::doing", milestone = "0.2").copy(createdAt = "2026-03-02T09:00:00Z")), emptyList())
-        val section = dashboard(client.get("/work-items?milestone=0.2").bodyAsText())
-        for (part in listOf("<h2>Version 0.2</h2>", "<p class=\"empty\">No open work item has a workflow state.</p>", "<svg", "<p>Team throughput: undetermined")) assertTrue(part in section, "$part\n$section")
-        // Items remain and nothing says when they end: the dash of the projected end says why.
-        assertEquals(listOf("progress: 0 % (0 of 1 done)", "work item remaining: 1", "projected end: – (undetermined)", "cautious date (P85): –"), dashboardFigures(section))
-        assertFalse("Go / no-go" in section || "Open in the tracker" in section, section)
+        val full = example.dependencies!!
+        for (dependencies in listOf(null, DependencySettings(), full.copy(workflowStates = emptyList()), full.copy(headings = emptyList()))) pages(example.copy(dependencies = dependencies, workQueues = null)) { client ->
+            val section = dashboard(client.get("/work-items?milestone=0.2").bodyAsText())
+            assertFalse("Go / no-go" in section || "Open in the tracker" in section, section)
+            if (dependencies == full.copy(headings = emptyList())) return@pages
+            for (part in listOf("<h2>Version 0.2</h2>", "<p class=\"empty\">No open work item has a workflow state.</p>", "<svg", "<p>Team throughput: undetermined")) assertTrue(part in section, "$part\n$section")
+            // Items remain and nothing says when they end: the dash of the projected end says why.
+            assertEquals(listOf("progress: 0 % (0 of 1 done)", "work item remaining: 1", "projected end: – (undetermined)", "cautious date (P85): –"), dashboardFigures(section))
+        }
     }
 
     /** backlog R1: the page shows the cached work items with its header and the refresh line; an empty cache asks for a refresh. */
@@ -583,6 +590,18 @@ class BacklogPageTest {
         // Without theme labels a theme is not expected either; the state still is.
         pages(example.copy(dependencies = example.dependencies!!.copy(themes = null))) { client ->
             assertEquals(listOf("missing", "–", "missing", "missing", "–"), rows(client.get("/work-items").bodyAsText())[1].subList(3, 8))
+        }
+    }
+
+    /** backlog R4, R5: a profile whose lists of states and of priorities are empty asks for neither: an open item is "open", there is no column "Priority", and their labels stay among the others. */
+    @Test
+    fun asksForNothingThatTheProfileDoesNotName() {
+        cache(item(1, "state::doing", "priority::1", "theme:core"), item(2))
+        pages(example.copy(dependencies = DependencySettings(themes = example.dependencies!!.themes))) { client ->
+            val rows = rows(client.get("/work-items").bodyAsText())
+            assertEquals(listOf("State", "Theme", "Milestone", "Assignee", "Other labels"), rows[0].subList(3, 8))
+            assertEquals(listOf("open", "core", "missing", "missing", "state::doing priority::1"), rows[1].subList(3, 8))
+            assertEquals(listOf("open", "missing", "missing", "missing", "–"), rows[2].subList(3, 8))
         }
     }
 

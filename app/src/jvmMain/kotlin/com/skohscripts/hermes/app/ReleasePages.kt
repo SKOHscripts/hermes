@@ -178,7 +178,7 @@ internal fun barState(risk: Risk) = when (risk) {
     Risk.EMPTY, Risk.OK -> null
 }
 
-/** The dashboard of one version (forecast R17): its readiness, its burn-up and its go/no-go, `null` without a profile's `dependencies`; its [tracker] is named when the product has several (product R43). */
+/** The dashboard of one version (forecast R17): its readiness, its burn-up and its go/no-go, `null` when the profile does not say what a state and a blocked-by section are; its [tracker] is named when the product has several (product R43). */
 internal class VersionDashboard(val releases: Releases, val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?, val tracker: String? = null)
 
 /** The dashboard of [release] on [today]; `null` when no milestone and no work item bears that title (forecast R17). */
@@ -190,7 +190,7 @@ internal fun versionDashboard(
     val row = releases.rows.firstOrNull { it.release == release } ?: return null
     val own = items.filter { it.milestone == release }
     val series = burnSeries(reconstructBurn(flowItems(own, emptyList()), today), snapshots)
-    val gate = profile.dependencies?.let { dependencies ->
+    val gate = profile.dependencies?.takeIf { it.workflowStates.isNotEmpty() && it.headings.isNotEmpty() }?.let { dependencies ->
         val all = gateItems(items, dependencies, profile.workQueues?.importance?.mustHave, profile.deliveryTracker.workItemLink, requestLink = profile.requestLink)
         val numbers = own.map { it.number }.toSet()
         goNoGo(all.filter { it.id in numbers }, all, dependencies.nearFinalStates, row.dueDate, row.slip(row.projectedEnd))

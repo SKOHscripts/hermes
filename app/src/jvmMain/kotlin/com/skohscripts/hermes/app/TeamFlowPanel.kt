@@ -26,7 +26,7 @@ import kotlinx.html.thead
 import kotlinx.html.tr
 import java.util.Locale
 
-/** The team flow on a day (forecast R24): [bottlenecks] and [stuck] are `null` without the `dependencies` of the profile. */
+/** The team flow on a day (forecast R24): [bottlenecks] and [stuck] are `null` when the profile names no workflow state. */
 internal class TeamFlow(
     val throughput: Throughput,
     val delivery: DeliveryTime,
@@ -45,9 +45,9 @@ internal fun teamFlow(profile: Profile, cached: List<WorkItem>, listed: List<Wor
     val delivery = deliveryTime(flow)
     return TeamFlow(
         teamThroughput(flow, nearFinal, today.toString(), profile.forecast.throughputWeeks), delivery,
-        profile.dependencies?.let { stateBottlenecks(flowItems(listed, states), states, nearFinal, today) },
+        if (states.isEmpty()) null else stateBottlenecks(flowItems(listed, states), states, nearFinal, today),
         // The correction of the reference: the 85th percentile is the delivery time itself (forecast R23).
-        profile.dependencies?.let { stuckItems(flow, nearFinal, today, delivery.medianDays, delivery.days, profile.backlog.listLength) },
+        if (states.isEmpty()) null else stuckItems(flow, nearFinal, today, delivery.medianDays, delivery.days, profile.backlog.listLength),
         cached.associateBy { it.number },
         tracker,
     )

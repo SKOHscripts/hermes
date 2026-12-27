@@ -14,6 +14,7 @@ import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.dependencies.syncedBlockers
 import com.skohscripts.hermes.core.dependencies.withBlockedBySection
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
@@ -159,6 +160,17 @@ class BacklogEditTest {
             assertFalse("<fieldset" in html)
             assertEquals(3, options(html, "assignee").size)
         }
+    }
+
+    /** backlog R8, R13: a profile whose lists are empty offers no state, no priority and no "Blocked by", and a form shown before that still asks for them writes nothing. */
+    @Test
+    fun offersOnlyWhatTheProfileNames() = pages(example.copy(dependencies = DependencySettings())) { client ->
+        val html = client.get("/work-items/1/edit").bodyAsText()
+        assertEquals(emptyList(), options(html, "state") + options(html, "priority"))
+        assertFalse("<fieldset" in html || "manageBlockers" in html || message("edit.state") in html || message("edit.priority") in html, html)
+        assertTrue("<span class=\"chip\">open</span>" in html, html)
+        client.form("/work-items/1", "state" to "state::doing", "priority" to "priority::1", "manageBlockers" to "1", "addBlockers" to "2")
+        assertEquals(0, fake.writeAttempts)
     }
 
     /** What a browser sends for the form of an edit page left as it was shown: the first choice of each list, the texts as they are, the hidden fields and the ticked boxes. */

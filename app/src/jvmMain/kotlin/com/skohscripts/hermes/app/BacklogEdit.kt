@@ -113,8 +113,8 @@ private fun Route.itemEdit(of: Reached, store: LocalStore, notice: Notice, err: 
     fun cachedItem(number: String?): WorkItem? =
         number?.toLongOrNull()?.let { wanted -> store.workItems(delivery.apiUrl, delivery.project).firstOrNull { it.number == wanted } }
 
-    // The blockers are edited when the profile says how the section is written and the tracker writes descriptions (backlog R13).
-    val dependencies = profile.dependencies?.takeIf { Capability.DESCRIPTION_WRITES in tracker.capabilities }
+    // The blockers are edited when the profile says which section holds them and the tracker writes descriptions (backlog R13).
+    val dependencies = profile.dependencies?.takeIf { it.headings.isNotEmpty() && Capability.DESCRIPTION_WRITES in tracker.capabilities }
     val format = dependencies?.sectionFormat(delivery.workItemLink, requestLink = profile.requestLink)
 
     /**
@@ -395,9 +395,9 @@ private fun FlowContent.editForm(
         }
         fun has(values: List<String>) = values.filter { value -> item.labels.any { it.trim().equals(value, ignoreCase = true) } }
         val dependencies = profile.dependencies
-        if (dependencies != null) {
-            choice("state", has(dependencies.workflowStates), dependencies.workflowStates.map { it to it })
-            choice("priority", has(dependencies.priorityScale), dependencies.priorityScale.map { it to it })
+        // A list that the profile leaves empty offers nothing, and is not shown (R8).
+        for ((name, values) in listOf("state" to dependencies?.workflowStates, "priority" to dependencies?.priorityScale)) {
+            if (!values.isNullOrEmpty()) choice(name, has(values), values.map { it to it })
         }
         choice("milestone", listOfNotNull(item.milestone?.takeIf(String::isNotEmpty)), milestones.map { it.title to it.title })
         if (membersError == null) {
