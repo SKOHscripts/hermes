@@ -31,8 +31,9 @@ feature has a stable ID.
   criterion (type, state, any label family you define) and fixes them row by row.
 - **CI robot WALL-E** ([CI robot](../inventory/ci-robot.md)): a small program run by the tracker's own pipeline
   applies the dependency rules every day and reminds authors of what their items miss.
-- **Work queues** ([work queues](../inventory/work-queues.md)): one queue per step of the workflow, ordered by
-  readable rules, each line saying why it is there, with the waiting list grouped by blocker.
+- **Work queues** ([work queues](../inventory/work-queues.md)): a list to follow from top to bottom: what is almost
+  finished, one queue per step of the workflow, then what becomes possible once the lines above are done. The rules of
+  the order are readable, each line says what it is tied to, and the waiting list is grouped by blocker.
 - **Themes** ([themes](../inventory/themes.md)): group items by theme, see progress per theme and a prioritised list
   for each.
 - **Forecasts** ([forecasting](../inventory/forecast.md)): throughput, projected end per milestone, a cautious

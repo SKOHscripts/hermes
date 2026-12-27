@@ -12,30 +12,30 @@ data class InitiativeRow(val name: String, val themes: List<String>, val weight:
 
 /**
  * A line of a queue shared between initiatives: its [initiative] is an index in the list, `null` for the other themes,
- * and [via] the unblocked item that gives it (work-queues R14); [optional] by R15; [deferred] by R17, with the work
- * items it waits for in [blockedBy].
+ * and [via] the unblocked item that gives it (work-queues R14); [optional] by R15; [blockedBy], after unblocking only,
+ * the work items it waits for, in the order of the list (R17).
  */
 data class InitiativeLine(
     val line: QueueLine,
     val initiative: Int?,
     val via: Long?,
     val optional: Boolean,
-    val deferred: Boolean,
-    val blockedBy: List<Long>,
+    val blockedBy: List<Long> = emptyList(),
 )
 
 data class InitiativeCount(val initiative: Int?, val count: Int)
 
-/** A queue shared between initiatives, with its counts (work-queues R19). */
+/** A queue shared between initiatives, with the [lines] that the limit leaves, those it [cut] and its counts (work-queues R19). */
 data class InitiativeQueue(
     val queue: Queue,
     val lines: List<InitiativeLine>,
-    val count: Int,
-    val hidden: Int,
+    val cut: List<InitiativeLine>,
     val byInitiative: List<InitiativeCount>,
     val optionalCount: Int,
     val solvableColumn: Boolean,
-)
+) {
+    val count: Int get() = lines.size + cut.size
+}
 
 /** A group of the waiting list with the best [initiative] of its items (work-queues R18). */
 data class InitiativeWaitingGroup(val group: WaitingGroup, val initiative: Int?)
@@ -53,7 +53,6 @@ data class InitiativePlan(
     val optionalCount: Int,
     val waiting: List<InitiativeWaitingGroup>,
     val waitingCount: Int,
-    val deferredCount: Int,
     val waitingHidden: Int,
     val anomalies: List<Anomaly>,
 )
@@ -107,7 +106,7 @@ fun initiativePlan(
     val own = ordering.open.mapValues { (_, item) -> ownInitiative(item, initiatives, themeSeparator) }
 
     // R14: the best rank among its own and those of what it unblocks; itself wins a tie, then the lowest number.
-    fun attach(id: Long, deferred: Boolean): InitiativeLine {
+    fun attach(id: Long): InitiativeLine {
         val mine = own.getValue(id)
         val best = ordering.dependents.getValue(id).minWithOrNull(compareBy<Long> { own.getValue(it) }.thenBy { it })
         val via = best?.takeIf { own.getValue(it) < mine }
@@ -117,45 +116,45 @@ fun initiativePlan(
             initiative = (via?.let(own::getValue) ?: mine).takeIf { it < other },
             via = via,
             optional = ordering.open.getValue(source).importance == Importance.OPTIONAL,
-            deferred = deferred,
-            blockedBy = if (deferred) ordering.openBlockers(id) else emptyList(),
         )
     }
 
-    val groups = ordering.waitingGroups()
-    val held = groups.flatMap { it.items }.distinct()
-    val deferred = held.filter { ordering.openBlockers(it).isNotEmpty() && ordering.requestBlockers(it).isEmpty() }.toSet()
-    // R16: a blocker moves up only before an item that is not deferred, which moves down itself (R17).
-    val pullUp = ordering.blockers.filterKeys { it !in deferred }
-
-    val queues = Queue.entries.mapNotNull { queue ->
-        val members = ordering.sorted.filter { ordering.steps[it] == queue || (queue == Queue.NEXT_TO_START && it in deferred) }
-        if (members.isEmpty()) return@mapNotNull null
-        val lines = members.map { attach(it, it in deferred) }
+    // A queue shared (R15), then put in its order, then cut by the limit (R11); none without an item.
+    fun planned(queue: Queue, members: List<Long>, inOrder: (List<InitiativeLine>) -> List<InitiativeLine>): InitiativeQueue? {
+        if (members.isEmpty()) return null
         val counts = IntArray(other + 1)
-        val shared = lines.partition { !it.optional }.toList().flatMap { part ->
+        val shared = members.map(::attach).partition { !it.optional }.toList().flatMap { part ->
             val lists = (0..other).map { index -> part.filter { (it.initiative ?: other) == index } }
             lists.forEachIndexed { index, list -> counts[index] += list.size }
             interleave(lists, weights)
         }
-        val ordered = afterBlockers(blockersFirst(shared, pullUp), ordering.blockers, deferred)
+        val ordered = inOrder(shared)
         val shown = shown(queue, ordered, queueLimit)
-        InitiativeQueue(
+        return InitiativeQueue(
             queue = queue,
             lines = shown,
-            count = ordered.size,
-            hidden = ordered.size - shown.size,
+            cut = ordered.drop(shown.size),
             byInitiative = counts.withIndex().filter { it.value > 0 }.map { InitiativeCount(it.index.takeIf { index -> index < other }, it.value) },
             optionalCount = ordered.count { it.optional },
             solvableColumn = rules.solvableState != null && rules.stateQueues[queue].orEmpty().any { it.equals(rules.solvableState, ignoreCase = true) },
         )
     }
 
-    val waiting = groups.mapNotNull { group ->
-        val remaining = group.items.filter { it !in deferred }
-        if (remaining.isEmpty()) return@mapNotNull null
-        val best = remaining.minOf { attach(it, false).initiative ?: other }
-        InitiativeWaitingGroup(group.copy(items = remaining), best.takeIf { it < other })
+    val above = Queue.entries.mapNotNull { queue -> planned(queue, ordering.sorted.filter { ordering.steps[it] == queue }) { blockersFirst(it, ordering.blockers) } }
+    // R17: placed against the lines shown, not against the whole queues, until no other item has all its blockers there.
+    // An item of a circle, or behind one, never has.
+    val shownAbove = above.flatMap { it.lines }.map { it.line.item }
+    val standing = shownAbove.toMutableSet()
+    val candidates = ordering.waiting.filter { ordering.openBlockers(it).isNotEmpty() && ordering.requestBlockers(it).isEmpty() }
+    do {
+        val before = standing.size
+        for (id in candidates) if (standing.containsAll(ordering.openBlockers(id))) standing += id
+    } while (standing.size > before)
+    val placed = ordering.waiting.filter { it in standing }
+    val queues = above + listOfNotNull(planned(Queue.AFTER_UNBLOCKING, placed) { afterBlockers(it, shownAbove, ordering::openBlockers) })
+
+    val waiting = ordering.waitingGroups(ordering.waiting - placed.toSet()).map { group ->
+        InitiativeWaitingGroup(group, group.items.minOf { attach(it).initiative ?: other }.takeIf { it < other })
     }.sortedBy { it.initiative ?: other }
     val positive = weights.withIndex().filter { it.value > 0 }
     val total = positive.sumOf { it.value.toLong() }
@@ -168,8 +167,7 @@ fun initiativePlan(
         queues = queues,
         optionalCount = queues.sumOf { it.optionalCount },
         waiting = if (queueLimit > 0) waiting.take(queueLimit) else waiting,
-        waitingCount = held.size - deferred.size,
-        deferredCount = deferred.size,
+        waitingCount = waiting.flatMap { it.group.items }.distinct().size,
         waitingHidden = if (queueLimit > 0) maxOf(0, waiting.size - queueLimit) else 0,
         anomalies = ordering.anomalies(),
     )
@@ -206,21 +204,16 @@ private fun blockersFirst(lines: List<InitiativeLine>, blockers: Map<Long, List<
 }
 
 /**
- * Moves each deferred line that stands before one of its blockers just after the last of them (work-queues R17): the
- * first such line, then again from the start.
+ * The [lines] after unblocking, each with what it [waitsFor] in the order of the list, which starts with the items
+ * [above] (work-queues R17): a line that stands before one of its blockers goes just after the last of them.
  */
-private fun afterBlockers(lines: List<InitiativeLine>, blockers: Map<Long, List<Long>>, deferred: Set<Long>): List<InitiativeLine> {
-    val out = lines.toMutableList()
-    repeat(out.size * out.size + 1) {
-        val position = out.withIndex().associate { (index, line) -> line.line.item to index }
-        val moved = out.indices.firstOrNull { index ->
-            val id = out[index].line.item
-            val last = if (id in deferred) blockers[id].orEmpty().mapNotNull(position::get).maxOrNull() ?: -1 else -1
-            // Once the line is taken out, `last` is the place after its last blocker.
-            if (last > index) out.add(last, out.removeAt(index))
-            last > index
-        }
-        if (moved == null) return out
+private fun afterBlockers(lines: List<InitiativeLine>, above: List<Long>, waitsFor: (Long) -> List<Long>): List<InitiativeLine> {
+    val place = above.withIndex().associateTo(mutableMapOf()) { (index, id) -> id to index }
+    val left = lines.toMutableList()
+    return List(lines.size) {
+        // One always has all its blockers in place: the lines hold no circle.
+        val line = left.removeAt(left.indexOfFirst { place.keys.containsAll(waitsFor(it.line.item)) })
+        place[line.line.item] = place.size
+        line.copy(blockedBy = waitsFor(line.line.item).sortedBy(place::getValue))
     }
-    return out
 }

@@ -116,7 +116,7 @@ Bounds in brackets are the lowest values accepted; the figures are those of deci
 | K9. A work comes back | predicts | 2 | 3 work items or more, opened in 3 different fortnights within a year, have close texts (0.55, `product.md` § Business rules) | "Automate <title>, or treat its cause." | 58 of 100, 0.3 |
 | K10. Unusual | predicts | 2 | A reason of `machine-learning.md` R28 holds, except the criterion that is missing, the blocker suggested and the item that looks finished, which are proposals and stay on their pages | that of the reason | its own gate |
 
-- "In progress" is a workflow state of the queues "development" to "acceptance validated" (`work-queues.md` R2).
+- "In progress" is a workflow state of the queues "development" to "almost finished" (`work-queues.md` R2).
 - "Postponed" is a label of the key `insights.postponed`, none by default.
 - K5 and K6 are not computed for a project whose oldest work items were not read.
 - K8 warns, in its origin, that the labels are those of today: a label put on because the work dragged on makes its

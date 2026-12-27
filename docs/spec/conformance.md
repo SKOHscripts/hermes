@@ -179,6 +179,9 @@ must say which features of the inventory they prove, so that the missing ones ar
   as case IDs are otherwise never renamed nor reused. Either way the defect is listed in the file's `excluded`, with
   the reason "reference defect: not reproduced". A fixture never states the corrected behaviour: the domain's spec
   does, with its slice.
+- **An answer that a later spec changed**: the fixture stays as it is, since it says what the reference did. The spec of
+  the domain names the cases whose answer it changes, and what changes in them; the replay compares the answer of the
+  reference with that change applied, so that any other difference still fails (`work-queues.md` § Decisions).
 - **Exported functions**, per domain. The first slice took two domains, chosen because they need no instance
   configuration and feed the first Kotlin slices (the dependency engine shared with native WALL-E, and the forecast):
   - `dependencies`: `propagationPlan`, `blockerStatus`, `isBlocked`, `blockedLabelChange`, `applyLabelChange`,

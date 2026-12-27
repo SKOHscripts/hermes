@@ -237,12 +237,16 @@ one of them or to the items created in the last days, and gives the missing labe
 time. A theme that has sub-themes counts as missing until the item carries one of them. The rules are in the
 [categorisation specification](../spec/categorisation.md).
 
-The "To do" page shows the open work of a project sorted into queues, one per step, from what is nearly
-done to what must still be specified, then what waits for a request and the inconsistencies to fix. A card of
-figures counts the open work of each queue, and two buttons beside the title copy the list for a message to the team.
+The "To do" page shows the open work of a project as a list to follow from its first line to its last. "Almost
+finished" comes first: what only needs a last push, by the near-final states of your profile. Then comes one queue per
+step, from what is nearly done to what must still be specified. "After unblocking" comes last: what becomes possible
+once the lines above are done, each work item under those it waits for. The waiting list keeps apart, by blocker, what
+waits for a request, for a work item that the page does not show, or for each other in a circle; the inconsistencies
+to fix close the list. A card of figures counts the open work of each queue, and two buttons beside the title copy the
+list for a message to the team: all of it, or only the next developments and analyses, with what they unblock.
 Under the figures, the page shows that list as a mail displays it: first how it is built, with the share of the places
-that each initiative gets, then the queues. The last column of a queue names what a work item unblocks or still waits
-for, and is empty when nothing ties it to another.
+that each initiative gets, then the queues. The last column of a queue names what a work item unblocks, comes after
+or still waits for, and is empty when nothing ties it to another.
 Three folded panels follow the list: the same work items grouped by release and by theme, with a copy button of
 their own; "Capacity", which compares, for each dated release, the rate its remaining work needs with what the team
 delivers a week, and says which releases are overdue or above that throughput; and "Settings of this page", where

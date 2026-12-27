@@ -2,7 +2,6 @@ package com.skohscripts.hermes.core.queues
 
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
-import com.skohscripts.hermes.core.dependencies.BlockerSource
 import com.skohscripts.hermes.core.profile.parseProfile
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,8 +12,8 @@ private const val TODAY = "2026-03-18"
 
 private val rules = QueueRules(
     stateQueues = mapOf(
-        Queue.INTEGRATED to listOf("delivered"),
-        Queue.TO_INTEGRATE to listOf("integration"),
+        Queue.INTEGRATED to listOf("delivered", "released"),
+        Queue.TO_INTEGRATE to listOf("integration", "to-integrate"),
         Queue.CONTROL_AND_MONITORING to listOf("review"),
         Queue.DEVELOPMENT to listOf("doing"),
         Queue.NEXT_TO_START to listOf("ready", "solvable"),
@@ -104,7 +103,7 @@ class WorkQueuesTest {
         assertNull(read.single().acceptance)
     }
 
-    /** work-queues R3: the thirteen queues come from the step closest to delivery to the furthest, and an empty queue is left out. */
+    /** work-queues R3: the queues come from the step closest to delivery to the furthest, then what comes after unblocking, and an empty queue is left out. */
     @Test
     fun givesTheQueuesFromDeliveryBackwards() {
         val items = listOf(
@@ -115,15 +114,18 @@ class WorkQueuesTest {
             item(5, state = "ready"),
             item(6, state = "doing"),
             item(7, state = "review"),
-            item(8, state = "integration"),
-            item(9, state = "delivered"),
+            item(8, state = "to-integrate"),
+            item(9, state = "released"),
             item(10, acceptance = "pending"),
             item(11, acceptance = "to assign"),
             item(12, acceptance = "in progress"),
             item(13, acceptance = "validated"),
+            item(14, state = "delivered"),
+            item(15, blocked = true, blockedBy = listOf(7)),
         )
-        assertEquals(Queue.entries.toList(), plan(items).queues.map { it.queue })
-        assertEquals(Queue.entries - Queue.DEVELOPMENT, plan(items.filter { it.id != 6L }).queues.map { it.queue })
+        assertEquals(Queue.entries.toList(), shared(items).queues.map { it.queue })
+        assertEquals(Queue.entries - Queue.DEVELOPMENT, shared(items.filter { it.id != 6L }).queues.map { it.queue })
+        assertEquals(Queue.entries - Queue.AFTER_UNBLOCKING, plan(items).queues.map { it.queue })
     }
 
     /** work-queues R4: only open work items that are not near-final count; depths follow chains, and a cycle keeps finite depths. */
@@ -252,11 +254,11 @@ class WorkQueuesTest {
         )
         assertEquals(
             listOf(
-                WaitingGroup(BlockerSource.REQUEST, 102, listOf(2)),
-                WaitingGroup(BlockerSource.REQUEST, 101, listOf(3, 1)),
-                WaitingGroup(BlockerSource.WORK_ITEM, 9, listOf(1)),
-                WaitingGroup(BlockerSource.WORK_ITEM, 77, listOf(5)),
-                WaitingGroup(BlockerSource.REQUEST, 103, listOf(4)),
+                WaitingGroup(WaitingKind.REQUEST, 102, listOf(2)),
+                WaitingGroup(WaitingKind.REQUEST, 101, listOf(3, 1)),
+                WaitingGroup(WaitingKind.WORK_ITEM, 9, listOf(1)),
+                WaitingGroup(WaitingKind.WORK_ITEM, 77, listOf(5)),
+                WaitingGroup(WaitingKind.REQUEST, 103, listOf(4)),
             ),
             plan.waiting,
         )
@@ -437,9 +439,9 @@ class WorkQueuesTest {
         assertEquals(listOf<Long>(5, 3, 4, 1, 2), shared(chain, initiatives).order(Queue.TO_SPECIFY))
     }
 
-    /** work-queues R17: an item blocked by work items only is planned in next to start after its last blocker; one waiting for a request stays waiting. */
+    /** work-queues R17: an item blocked by work items only is planned after unblocking, under its last blocker; one waiting for a request stays waiting. */
     @Test
-    fun defersItemsBlockedByWorkItemsOnly() {
+    fun plansWhatWaitsForWorkItemsAfterUnblocking() {
         val plan = shared(
             listOf(
                 item(1, priority = 3),
@@ -449,33 +451,20 @@ class WorkQueuesTest {
                 item(4),
             ),
         )
-        // Next to start exists for the deferred items alone; the chain 1, 5, 2 keeps its order.
-        assertEquals(listOf(Queue.NEXT_TO_START, Queue.TO_SPECIFY), plan.queues.map { it.queue })
-        assertEquals(listOf<Long>(5, 2), plan.order(Queue.NEXT_TO_START))
-        assertEquals(listOf(true, true), plan.queues.first().lines.map { it.deferred })
-        assertEquals(listOf(listOf<Long>(1), listOf<Long>(5)), plan.queues.first().lines.map { it.blockedBy })
+        // The chain 1, 5, 2 keeps its order, and none of them is in next to start.
+        assertEquals(listOf(Queue.TO_SPECIFY, Queue.AFTER_UNBLOCKING), plan.queues.map { it.queue })
+        assertEquals(listOf<Long>(5, 2), plan.order(Queue.AFTER_UNBLOCKING))
+        assertEquals(listOf(listOf<Long>(1), listOf<Long>(5)), plan.queues.last().lines.map { it.blockedBy })
         assertEquals(emptyList(), plan.line(1).blockedBy)
         assertEquals(listOf<Long>(1, 4), plan.order(Queue.TO_SPECIFY))
-        assertEquals(false, plan.line(1).deferred)
-        assertEquals(2, plan.deferredCount)
         assertEquals(1, plan.waitingCount)
         assertEquals(
-            listOf(WaitingGroup(BlockerSource.WORK_ITEM, 1, listOf(3)), WaitingGroup(BlockerSource.REQUEST, 101, listOf(3))),
+            listOf(WaitingGroup(WaitingKind.WORK_ITEM, 1, listOf(3)), WaitingGroup(WaitingKind.REQUEST, 101, listOf(3))),
             plan.waiting.map { it.group },
         )
-        // A deferred item ranked before its blocker of the same queue goes just after it.
-        val sameQueue = shared(
-            listOf(
-                item(1, state = "ready", priority = 3),
-                item(2, state = null, priority = 1, blocked = true, blockedBy = listOf(1), themes = listOf("core")),
-                item(3, state = "ready", priority = 3, themes = listOf("misc")),
-            ),
-            otherWeight = 0,
-        )
-        assertEquals(listOf<Long>(1, 2, 3), sameQueue.order(Queue.NEXT_TO_START))
     }
 
-    /** work-queues R18: the waiting groups lose their deferred items, are ordered by initiative, and the counts follow. */
+    /** work-queues R18: the waiting groups lose the items planned after unblocking, are ordered by initiative, and the counts follow. */
     @Test
     fun ordersTheWaitingListByInitiative() {
         val items = listOf(
@@ -484,17 +473,17 @@ class WorkQueuesTest {
             item(3, state = null, blocked = true, blockedBy = listOf(4)),
             item(4),
         )
-        assertEquals(listOf<Long>(101, 102), plan(items).waiting.filter { it.kind == BlockerSource.REQUEST }.map { it.blocker })
+        assertEquals(listOf<Long>(101, 102), plan(items).waiting.filter { it.kind == WaitingKind.REQUEST }.map { it.blocker })
         val plan = shared(items)
         assertEquals(
             listOf(
-                InitiativeWaitingGroup(WaitingGroup(BlockerSource.REQUEST, 102, listOf(2)), 0),
-                InitiativeWaitingGroup(WaitingGroup(BlockerSource.REQUEST, 101, listOf(1)), null),
+                InitiativeWaitingGroup(WaitingGroup(WaitingKind.REQUEST, 102, listOf(2)), 0),
+                InitiativeWaitingGroup(WaitingGroup(WaitingKind.REQUEST, 101, listOf(1)), null),
             ),
             plan.waiting,
         )
         assertEquals(2, plan.waitingCount)
-        assertEquals(1, plan.deferredCount)
+        assertEquals(listOf<Long>(3), plan.order(Queue.AFTER_UNBLOCKING))
         assertEquals(0, plan.waitingHidden)
         val cut = shared(items, limit = 1)
         assertEquals(listOf<Long>(102), cut.waiting.map { it.group.blocker })

@@ -66,6 +66,12 @@ class ToDoPageTest {
         },
     )
 
+    /** A profile whose queue "to specify" has a state. */
+    private val withAnalysis = example.copy(
+        dependencies = example.dependencies!!.copy(workflowStates = listOf("state::analysis") + example.dependencies!!.workflowStates),
+        workQueues = example.workQueues!!.let { it.copy(stateQueues = it.stateQueues.copy(toSpecify = listOf("state::analysis"))) },
+    )
+
     private fun item(number: Long, vararg labels: String, title: String = "Title $number", blockedBy: String = "", due: String? = null, assignee: String? = null, open: Boolean = true) =
         WorkItem(
             number = number,
@@ -230,13 +236,14 @@ class ToDoPageTest {
         assertEquals(listOf("Item", "Title", "Solvable", "Due date", "Dependencies"), rows(plain).first { "Solvable" in it })
         assertEquals(listOf("#10", "Title 10", "", "", "unblocks #11 · priority for #12"), rowOf(plain, "#10"))
         assertEquals(listOf("#13", "<b>Bold</b> & co", "Solvable", "2026-03-01 (overdue)", "unblocks #14"), rowOf(plain, "#13"))
-        assertEquals(listOf("#14", "Title 14", "", "", "blocked by #13"), rowOf(plain, "#14"))
+        assertEquals(listOf("#14", "Title 14", "", "after #13"), rowOf(plain, "#14"))
         // Nothing ties #15 to another item: its last cell is empty, its days in the state are not said.
         assertEquals(listOf("#15", "Title 15", "2026-12-31", ""), rowOf(plain, "#15"))
         assertTrue("&lt;b&gt;Bold&lt;/b&gt; &amp; co" in plain)
         assertTrue(Regex("<strong style=\"[^\"]+\">2026-03-01</strong>").containsMatchIn(plain))
         assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/10\" style=\"color: $ACCENT;\">#10</a>" in plain, plain)
-        assertTrue("Next to start (5)" in visible(plain))
+        assertTrue("Next to start (4)" in visible(plain))
+        assertTrue("After unblocking (1)" in visible(plain))
         assertFalse("more, in the same order" in plain)
 
         settings().initiatives = listOf(Initiative("Platform", listOf("core"), 1), Initiative("Reporting", listOf("reports"), 1))
@@ -247,11 +254,11 @@ class ToDoPageTest {
         assertEquals("Reporting", rowOf(named, "#13")[0])
         // #11 comes from #12, which its dependencies cell names already.
         assertEquals(listOf("Platform", "#11", "Title 11", "", "", "unblocks #12 · blocked by #10"), rowOf(named, "#11"))
-        assertTrue("Next to start (5) Platform 3, Reporting 2" in visible(named), visible(named))
+        assertTrue("Next to start (4) Platform 3, Reporting 1" in visible(named), visible(named))
         assertTrue("Development (1)" in visible(named))
 
         val cut = visible(client.get("/to-do?limit=2").bodyAsText())
-        assertTrue("+ 3 more, in the same order." in cut, cut)
+        assertTrue("+ 2 more, in the same order." in cut, cut)
     }
 
     /** work-queues R27: a line names all that its item still waits for, work items then requests, whatever its state. */
@@ -267,11 +274,11 @@ class ToDoPageTest {
         val html = client.get("/to-do").bodyAsText()
         assertEquals(listOf("#2", "Title 2", "", "blocked by #1 , Request #101"), rowOf(html, "Title 2"))
         assertEquals(listOf("#3", "Title 3", "", "blocked by Request #102"), rowOf(html, "Title 3"))
-        assertEquals(listOf("#5", "Title 5", "", "blocked by #1"), rowOf(html, "Title 5"))
+        assertEquals(listOf("#5", "Title 5", "", "after #1"), rowOf(html, "Title 5"))
         assertTrue("<a href=\"https://requests.example.org/issues/102\" style=\"color: $RED;\">Request #102</a>" in html, html)
     }
 
-    /** work-queues R28: the waiting list is a table of blockers, linked when their address is known, with the items they hold. */
+    /** work-queues R28: the waiting list is a table of blockers, linked when their address is known, with the items they hold; it names a blocker that the limit hides, and a circle (plan-order R4, R7). */
     @Test
     fun showsTheWaitingList() {
         val items = arrayOf(
@@ -305,6 +312,53 @@ class ToDoPageTest {
             assertFalse("issues/77" in html)
             assertEquals(listOf("Platform", "Request #101", "#20 Title 20 #22 Title 22"), rowOf(html, "Request #101"))
             assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/23\"" in html)
+        }
+        // A blocker whose line the limit leaves out says so, until the limit shows it; a circle says who waits for whom.
+        settings().initiatives = emptyList()
+        cache(
+            item(1, "state::ready", "priority::1"), item(2, "state::ready", "priority::2"), item(3, "state::blocked", "priority::2", blockedBy = "#2"),
+            item(50, "state::blocked", "priority::3", blockedBy = "#51"), item(51, "state::blocked", "priority::3", blockedBy = "#50"),
+        )
+        pages { client ->
+            val cut = client.get("/to-do?limit=1").bodyAsText()
+            assertEquals(listOf("#2 (not in the list shown)", "#3 Title 3"), rowOf(cut, "#3 Title 3"))
+            assertFalse("After unblocking (" in visible(cut), visible(cut))
+            val whole = client.get("/to-do").bodyAsText()
+            assertFalse("(not in the list shown)" in whole)
+            assertEquals(listOf("#3", "Title 3", "", "after #2"), rowOf(whole, "#3"))
+            assertEquals(listOf("Circle: #50 waits for #51 , #51 waits for #50", "#50 Title 50 #51 Title 51"), rows(whole).last { "Title 51" in it.last() })
+            assertTrue("Waiting (2): by blocker" in visible(whole), visible(whole))
+        }
+    }
+
+    /** plan-order R8, R11: a line after unblocking says what it comes after, in the order of the list and not as a fault, and the explanation names the two queues and the reason of the waiting list. */
+    @Test
+    fun saysWhatALineComesAfter() {
+        cache(
+            item(1, "state::ready"),
+            item(2, "state::doing", assignee = "ana"),
+            item(3, "state::blocked", blockedBy = "#1 #2"),
+            item(4, "state::blocked", blockedBy = "#3"),
+        )
+        pages { client ->
+            val html = client.get("/to-do").bodyAsText()
+            // #2 is in development, above #1 that its description names first.
+            assertEquals(listOf("#3", "Title 3", "", "unblocks #4 · after #2 , #1"), rowOf(html, "#3"))
+            assertEquals(listOf("#4", "Title 4", "", "after #3"), rowOf(html, "#4"))
+            assertTrue("after <a href=\"https://gitlab.example.org/$PROJECT/-/issues/2\" style=\"color: $ACCENT;\">#2</a>, <a" in html, html)
+            val list = visible(html).substringAfter("How this list is built")
+            assertFalse("blocked by" in list.substringBefore("By release and theme"), list)
+            for (rule in listOf(
+                "One queue per step, from the most advanced to the least: what is started is finished before anything else is opened. \"Almost finished\" comes first: what only needs a last push.",
+                "\"After unblocking\" comes last: what becomes possible once the lines above are done, each item under those it waits for.",
+                "The waiting list groups by blocker the items that wait for a request, for a work item that is not in the list shown, or for each other in a circle.",
+            )) assertTrue(rule in list, "$rule\n$list")
+        }
+        // A profile without near-final state never shows "Almost finished", and the explanation does not name it.
+        pages(example.copy(dependencies = example.dependencies!!.copy(nearFinalStates = emptyList()))) { client ->
+            val list = visible(client.get("/to-do").bodyAsText())
+            assertFalse("Almost finished" in list)
+            assertTrue("\"After unblocking\" comes last" in list)
         }
     }
 
@@ -425,17 +479,17 @@ class ToDoPageTest {
             val places = listOf("3 open work items", "How this list is built", "<caption", "Waiting (1)", "Inconsistencies to fix").map { list.indexOf(it) }
             assertTrue(places.all { it >= 0 } && places == places.sorted(), "$places")
             val how = list.substringAfter("How this list is built").substringBefore("<div")
-            // Both copies take it: only the two rules that speak of the whole list are left out of the short one.
-            assertEquals(2, Regex("data-full-only").findAll(how).count(), how)
+            // Both copies take it: only the three rules that speak of the whole list are left out of the short one.
+            assertEquals(3, Regex("data-full-only").findAll(how).count(), how)
             assertFalse(Regex("<p data-full-only=\"\"[^>]*>\\s*How this list is built").containsMatchIn(list))
             val plain = visible(html)
             assertTrue("How this list is built One queue per step, from the most advanced to the least" in plain, plain)
             assertFalse("Priorities of the moment" in plain)
             assertFalse("share the places in proportion" in plain)
             assertTrue("then a due date within 30 days, then the priority" in plain)
-            assertTrue("An item that unblocks another one comes before it and takes its urgency. An item blocked by other work items only" in plain, plain)
+            assertTrue("An item that unblocks another one comes before it and takes its urgency. \"After unblocking\" comes last" in plain, plain)
             assertFalse("the Solvable column marks the latter" in plain)
-            assertTrue("Optional items stay in their queue, always after all the others. Only the items that wait for a request stay waiting, grouped by request." in plain)
+            assertTrue("Optional items stay in their queue, always after all the others. The waiting list groups by blocker the items that wait for a request" in plain)
 
             settings().initiatives = listOf(Initiative("Platform", listOf("core", "api"), 3), Initiative("Later", listOf("later"), 0))
             val named = visible(client.get("/to-do").bodyAsText())
@@ -465,7 +519,7 @@ class ToDoPageTest {
         assertTrue("navigator.clipboard.write" in html && "data-brief-only" in html.substringAfter("<script>"))
         val list = html.substringAfter("<div id=\"plan-copy\" style=\"").substringBefore("<details")
         fun marked(text: String) = Regex("<(p|li|div) data-full-only=\"\"[^>]*>(?:\\s*<table[^>]*>\\s*<caption[^>]*>)?\\s*${Regex.escape(text)}").containsMatchIn(list)
-        for (full in listOf("Work to do, by step", "4 open work items", "One queue per step", "Only the items that wait", "Development (1)", "To qualify (1)", "Waiting (1)", "<p style=\"font-weight: bold; margin: 14px 0 4px;\">Inconsistencies")) {
+        for (full in listOf("Work to do, by step", "4 open work items", "One queue per step", "The waiting list groups by blocker", "Development (1)", "To qualify (1)", "Waiting (1)", "<p style=\"font-weight: bold; margin: 14px 0 4px;\">Inconsistencies")) {
             if (full.startsWith("<p")) assertTrue(Regex("<div data-full-only=\"\">\\s*${Regex.escape(full)}").containsMatchIn(list), full) else assertTrue(marked(full), full)
         }
         for (both in listOf("How this list is built", "Optional items stay", "Next to start (1)")) assertFalse(marked(both), both)
@@ -483,6 +537,65 @@ class ToDoPageTest {
         assertTrue("style=\"color: $ACCENT;\">#" in list && "color: ${light["text-2"]};" in list)
         val typed = Regex("#[0-9A-Fa-f]{6}\\b").findAll(list).map { it.value }.toSet()
         assertEquals(emptySet(), typed - light.values.toSet())
+    }
+
+    /** plan-order R9, R10: the full copy has every queue in the order of the page, the short one the lines after unblocking that wait for nothing out of it, and the count of the others. */
+    @Test
+    fun copiesInTheOrderOfThePage() = pages(withAnalysis) { client ->
+        fun list(html: String) = html.substringAfter("<div id=\"plan-copy\"").substringAfter(">").substringBefore("<details")
+
+        /** What a copy keeps of the list (to-do.js): all but the parts that carry the [mark] of the other one. */
+        fun copied(html: String, mark: String) = Regex("<(p|li|div|tr)\\b[^>]*\\b$mark=\"\"[^>]*>.*?</\\1>", RegexOption.DOT_MATCHES_ALL).replace(list(html), "")
+        fun full(html: String) = copied(html, "data-brief-only")
+        fun brief(html: String) = copied(html, "data-full-only")
+        fun queues(copy: String) = Regex("<caption[^>]*>([^<]+)</caption>").findAll(copy).map { it.groupValues[1].trim() }.toList()
+        fun items(copy: String) = rows(copy.replace("<tr data-full-only=\"\">", "<tr>")).mapNotNull { row -> row.firstOrNull { it.startsWith("#") } }
+
+        cache(
+            item(1, "state::doing", assignee = "ana"),
+            item(2, "state::ready"),
+            item(3, "state::analysis"),
+            item(4, "state::blocked", blockedBy = "#2"),
+            item(5, "state::blocked", blockedBy = "#4 #3"),
+            item(6, "state::blocked", blockedBy = "#1"),
+            item(7, "state::blocked", blockedBy = "#2 #6"),
+            item(8, "state::review", assignee = "ana"),
+        )
+        val html = client.get("/to-do").bodyAsText()
+        val page = listOf("Almost finished (1)", "Development (1)", "Next to start (1)", "To specify (1)", "After unblocking (4)")
+        assertEquals(page, queues(list(html)))
+        assertEquals(page, queues(full(html)))
+        assertEquals(listOf("#8", "#1", "#2", "#3", "#4", "#6", "#5", "#7"), items(full(html)))
+        assertFalse("work that is not in this list" in full(html))
+        // #6 waits for #1, in development, and #7 waits for #6: both stay out of the short copy, under the last queue.
+        assertEquals(page.takeLast(3), queues(brief(html)))
+        assertEquals(listOf("#2", "#3", "#4", "#5"), items(brief(html)))
+        assertTrue(visible(brief(html)).endsWith("2 more wait for work that is not in this list."), visible(brief(html)))
+        assertFalse("in the same order" in list(html))
+
+        // The limit cuts #5 and #7: #5 only waits for the copy, and is not counted with those that wait for something else.
+        val cut = client.get("/to-do?limit=2").bodyAsText()
+        assertEquals(listOf("#2", "#3", "#4"), items(brief(cut)))
+        assertTrue(visible(full(cut)).contains("+ 2 more, in the same order."), visible(full(cut)))
+        assertTrue(visible(brief(cut)).endsWith("+ 1 more, in the same order. 2 more wait for work that is not in this list."), visible(brief(cut)))
+
+        // Nothing after unblocking for the short copy: the sentence stands alone, under the last queue it has.
+        cache(item(1, "state::doing", assignee = "ana"), item(2, "state::ready"), item(6, "state::blocked", blockedBy = "#1"))
+        val alone = client.get("/to-do").bodyAsText()
+        assertEquals(listOf("Next to start (1)"), queues(brief(alone)))
+        assertTrue(visible(brief(alone)).endsWith("1 more waits for work that is not in this list."), visible(brief(alone)))
+        // The person sees neither sentence on the page: the script shows it to the copy.
+        assertTrue(Regex("<p data-brief-only=\"\" hidden=\"hidden\"[^>]*>\\s*1 more waits").containsMatchIn(alone), alone)
+
+        // The one line shown waits for #1, out of the short copy, and the one cut for #2, in it: they are not counted together.
+        cache(
+            item(1, "state::doing", assignee = "ana"), item(2, "state::ready"),
+            item(3, "state::blocked", "priority::1", blockedBy = "#1"), item(4, "state::blocked", "priority::2", blockedBy = "#2"),
+        )
+        val apart = client.get("/to-do?limit=1").bodyAsText()
+        assertEquals(listOf("#2"), items(brief(apart)))
+        assertTrue(visible(brief(apart)).endsWith("After unblocking (2) + 1 more, in the same order. 1 more waits for work that is not in this list."), visible(brief(apart)))
+        assertTrue(visible(full(apart)).contains("+ 1 more, in the same order."), visible(full(apart)))
     }
 
     /** work-queues R40: the card of figures counts the open items, each queue and the waiting items, outside what a copy takes. */
