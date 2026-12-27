@@ -232,10 +232,11 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     same as then, and the profile has the same workflow states and blocked label. A work item that entered the cache or
     changed while the reading went on is read before anything is written. The events stay once the reading has ended,
     for the next one.
-  - A work item whose events the tracker refuses is skipped and counted, as long as the tracker still gives those of the
-    work item read last, or of one of the two read before when it no longer has that one; when it does not, the reading
-    stops with what it answers then. A reading that has read no work item yet, or none that the tracker still has, stops
-    at the third refusal, or at the last work item.
+  - A work item whose events the tracker refuses is asked for once more after the others, unless the tracker no longer
+    has it; it is then skipped and counted. That holds as long as the tracker still gives the events of the work item
+    read last, or of one of the two read before when it no longer has that one; when it does not, the reading stops with
+    what it answers then. A reading that has read no work item yet, or none that the tracker still has, stops at the
+    third refusal, or at the last work item.
   - When the tracker answers that its limit of requests is reached, HERMES waits as a refresh does (`product.md` R9).
     Beyond that patience, the reading stops there.
   - A reading that stops leaves the entry days, the state durations and the time of the last reading as they were.
@@ -359,16 +360,16 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - R24: the three days and the stays of an item, events out of order and in another case, what is left out, what
   the item does not hold, nothing conclusive, a state added twice, a stay of 0 day, no event
   (`EntryDaysTest.kt::readsTheHistoryOfAnItem`).
-- R25: the days of the items named and the durations replaced, the bound of 550 days, the time of the reading,
-  another project untouched (`StorageTest.kt::replacesTheRecordedHistory`); an empty cache, a token refused, missing or
-  that a request cannot carry, a web page and a redirection in place of the tracker, which
-  writes nothing, the days settled and those that stay, the blocked day cleared, an item skipped, a second
-  reading (`StoreTest.kt::readsTheHistoryOfTheTracker`); the stays of an item closed without being done, left out
-  (`StoreTest.kt::leavesTheStaysOfWhatWasNotDelivered`); a reading that the tracker stops, then
-  the one that goes on and leaves the store of one reading in one go, and one that follows
-  (`StoreTest.kt::goesOnFromACutReading`); the order of the work items, one refused, one gone with the one read last, a
-  tracker that is down, and what is kept after every 100 (`StoreTest.kt::tellsARefusedItemFromATrackerThatIsDown`); what changed while the reading went
-  on (`HistoryReadingTest.kt::letsTheRefreshPass`).
+- R25: the days of the items named and the durations replaced, the bound of 550 days, the time of the reading, another
+  project untouched (`StorageTest.kt::replacesTheRecordedHistory`); an empty cache, a token refused, missing or that a
+  request cannot carry, a web page and a redirection in place of the tracker, which writes nothing, the days settled and
+  those that stay, the blocked day cleared, an item skipped, a second reading
+  (`StoreTest.kt::readsTheHistoryOfTheTracker`); the stays of an item closed without being done, left out
+  (`StoreTest.kt::leavesTheStaysOfWhatWasNotDelivered`); a reading that the tracker stops, then the one that goes on and
+  leaves the store of one reading in one go, and one that follows (`StoreTest.kt::goesOnFromACutReading`); the order of
+  the work items, one refused once then twice, one gone with the one read last, a tracker that is down, and what is kept
+  after every 100 (`StoreTest.kt::tellsARefusedItemFromATrackerThatIsDown`); what changed while the reading went on
+  (`HistoryReadingTest.kt::letsTheRefreshPass`).
 - R26: the three sentences of the line, the button, the notice of a reading, of a failure and of an empty cache,
   what to do about it, the error logged, the form of another site
   (`MilestonesPageTest.kt::readsTheHistoryOfTheTracker`); the sentence of a reading that an earlier start left
@@ -669,6 +670,10 @@ The version is SQLite's `PRAGMA user_version`.
   the reading would otherwise stop at the same place every 15 minutes until a refresh. Set aside: a longer list, which
   the next tracker would make wrong; a count of refusals in a row, which skips work items before it stops; one work
   item read before in place of three, which a move of a few work items defeats.
+- **A work item refused once is asked for again** (2026-12-27, #238, R25): one answer HTTP 502 in passing left it
+  without its days and its durations until the reading of 30 days later, and a reading that nobody asked for says no
+  count of what it skipped. It comes back after the others, which leaves the tracker the time to recover, for one
+  request more. A work item that the tracker no longer has is not asked for again. Set aside: asking again at once.
 - **The limit of the tracker cuts a reading; it neither fails it nor skips a work item** (2026-12-27, #342, R25).
   Counted as skipped, the work items left lost their days and their durations without a word: on an invented project of
   10 work items whose tracker refuses after 3, 3 durations of 10 were kept. What was read waits outside the figures,

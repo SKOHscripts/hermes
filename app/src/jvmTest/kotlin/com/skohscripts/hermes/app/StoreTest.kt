@@ -360,9 +360,10 @@ class StoreTest {
 
     /**
      * storage R25: the closed work items are read first, the last closed first, then the open ones. One that the tracker refuses is
-     * skipped while the tracker still gives the events of the one read last, or of one of the two before when it no longer has that one;
-     * when it does not, the reading stops with what it said then. A reading that has read nothing yet stops at the third refusal, or at the
-     * last work item. The progress is told at each work item, and what was read is kept after every 100.
+     * asked for once more after the others, unless the tracker no longer has it, then skipped, while the tracker still gives the events of
+     * the one read last, or of one of the two before when it no longer has that one; when it does not, the reading stops with what it said
+     * then. A reading that has read nothing yet stops at the third refusal, or at the last work item. The progress is told at each work
+     * item, and what was read is kept after every 100.
      */
     @Test
     fun tellsARefusedItemFromATrackerThatIsDown() = runTest {
@@ -398,7 +399,9 @@ class StoreTest {
         }
         assertEquals(listOf(3L, 2L, 1L, 4L) to BackfillCounts(4, 0, 0, 0), reading(few) { null })
         assertEquals((0..3).map { it to 4 }, told)
-        assertEquals(listOf(3L, 2L, 1L, 4L) to BackfillCounts(2, 0, 0, 2), reading(few) { if (it in 2L..3L) refused else null })
+        assertEquals(listOf(3L, 2L, 1L, 4L, 3L, 2L) to BackfillCounts(2, 0, 0, 2), reading(few) { if (it in 2L..3L) refused else null })
+        // A failure in passing: the work item is read all the same.
+        assertEquals(listOf(3L, 2L, 1L, 4L, 1L) to BackfillCounts(4, 0, 0, 0), reading(few) { if (it == 1L && asked.size == 3) refused else null })
         // The tracker no longer has the work item, nor the one read last.
         fun gone(vararg from: Pair<Long, Int>): (Long) -> TrackerError? = { number -> TrackerError.WorkItemNotFound(number).takeIf { from.any { (it, asks) -> it == number && asked.size >= asks } } }
         assertEquals(listOf(3L, 2L, 1L, 4L) to BackfillCounts(3, 0, 0, 1), reading(few, gone(2L to 3, 1L to 3)))
