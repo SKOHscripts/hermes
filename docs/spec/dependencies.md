@@ -635,10 +635,11 @@ Phase 5, named here.
   the table of the themes. The texts are the `dependencyPanel.*` and `inversions.*` keys of the two catalogues.
 - `SyncPage.kt`, the progress of a synchronisation (R41 to R43): `syncPage` keeps a scope of its own, cancelled when
   the application stops, and the last synchronisation started, a `Running`: its estimate, its `SyncStep`, the mark
-  of its start and where it ended. `start` launches it there: it takes the turn of the operations (`LinkSync.syncing`),
-  runs `everything`, which says each step it starts and answers whether every refresh succeeded, keeps the duration
-  with `keepRun` in the setting `sync.durations`, then leaves the notice. `POST /sync` starts one under a lock, or
-  finds the one that runs, and joins it for `patience`, one second, which the tests make endless or null;
+  of its start and where it ended. `start` makes it the last one, so that its page knows it from its first step, then
+  launches it there: it takes the turn of the operations (`LinkSync.syncing`), runs `everything`, which says each step
+  it starts and answers whether every refresh succeeded, keeps the duration with `keepRun` in the setting
+  `sync.durations`, then leaves the notice. `POST /sync` starts one under a lock, or finds the one that runs, and joins
+  it for `patience`, one second, which the tests make endless or null;
   `GET /sync/progress` writes the page with `pageHead(title, reload = 2)` and reads the time on `ticks`, a
   `TimeSource` the tests move by hand. `spell` writes a time.
 - `RunEstimate.kt`: `RunDuration` (a kind, seconds, the instant kept, a text in UTC to the second), `runEstimate`

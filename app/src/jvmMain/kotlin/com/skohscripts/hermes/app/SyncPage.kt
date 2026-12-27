@@ -35,6 +35,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -302,7 +303,7 @@ internal fun Application.syncPage(
         val kind = if (sync.holds()) PLANNED_RUN else SENT_RUN
         val running = Running(withContext(Dispatchers.IO) { runEstimate(durations(), kind) })
         // The rights of who asked go with it: the write lock reads them (roles-permissions R10).
-        running.job = background.launch(currentCoroutineContext()[CurrentRole] ?: EmptyCoroutineContext) {
+        running.job = background.launch(currentCoroutineContext()[CurrentRole] ?: EmptyCoroutineContext, CoroutineStart.LAZY) {
             val end = try {
                 sync.syncing.withLock {
                     val mark = ticks.markNow().also { running.started = it }
@@ -325,6 +326,9 @@ internal fun Application.syncPage(
             if (!end.held) notice.set(end.text, failed = end.failed)
             running.ended = if (end.held) HELD_PAGE else "/sync"
         }
+        // Its page knows it before its first step runs, which would find no synchronisation otherwise.
+        last.set(running)
+        running.job.start()
         return running
     }
 
@@ -378,7 +382,7 @@ internal fun Application.syncPage(
             val confirmed = call.form().confirmed()
             val (running, mine) = starting.withLock {
                 val current = last.get()?.takeIf { it.job.isActive }
-                if (current != null) current to false else start(confirmed).also(last::set) to true
+                if (current != null) current to false else start(confirmed) to true
             }
             // A short one answers as it always did; a long one is followed on its page (R41).
             if (mine) withTimeoutOrNull(patience) { running.job.join() }
