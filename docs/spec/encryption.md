@@ -99,8 +99,8 @@ which HERMES never needs to work.
   passphrase twice, 12 characters or more, and HERMES becomes an encrypted installation (R8), or chooses "Continue
   without encryption", which HERMES notes in the data directory and does not ask again. The settings page offers
   "Encrypt this installation" to an installation in clear: its page says that the passphrase is chosen at a start,
-  and its button stops HERMES, whose next start asks as above. Nothing turns an encrypted installation back to
-  clear.
+  and its button restarts HERMES, with or without window (`desktop.md` R13), which then asks as above. Nothing turns an
+  encrypted installation back to clear.
 - **R10.** When a passphrase is chosen (R9), changed (R11), or typed right at an unlock, HERMES makes sure that the
   system keyring holds it (service "HERMES", account "passphrase/<data directory>"), and writes it there when it
   is missing or differs. A forgotten passphrase is read there with the application of the system that shows the
@@ -524,7 +524,7 @@ the installation was encrypted.
   ("Continue without encryption"), on an undecided installation: a redirection to the home page, 400 with the page
   and "A passphrase has 12 characters or more." or "The two passphrases differ.", 500 with the page and "Nothing
   was replaced and no passphrase is kept. <file>: <why>". On an installation in clear it takes `choice=ask`,
-  answers "Start HERMES again: it asks how to protect this installation before anything else." and stops HERMES.
+  and restarts HERMES: 303 to `/restart`, or to `/settings`, which says why it does not restart (`desktop.md` R13).
 - `POST /settings/passphrase` (fields `current`, `passphrase`, `again`; R11), with the right "settings and roles":
   a redirection to the settings page, which says "The passphrase was changed: the next start asks for the new
   one.", the sentence of a wrong current passphrase or of a new one refused, or "The passphrase was not changed:
@@ -656,9 +656,10 @@ the installation was encrypted.
     "wrong passphrase", since no passphrase was asked.
   - *The file given is sealed while it waits*, though it is already encrypted: one rule, "nothing a tracker gave
     is written in clear", holds for every file of the directory without reading what the file is.
-- **Encrypting from the settings stops HERMES**: the passphrase is chosen at a start, before a store is open,
+- **Encrypting from the settings restarts HERMES**: the passphrase is chosen at a start, before a store is open,
   because R8 replaces the files of the stores, which a running HERMES holds open. The button forgets the "in
-  clear" mark and stops; the next start asks (R9). Rejected: closing and opening the stores again under the pages.
+  clear" mark, once the restart is accepted, and the start that follows asks (R9). Before 2026-12-27 (#348) it stopped
+  HERMES, which the person had to start again. Rejected: closing and opening the stores again under the pages.
 - **A cache that the right key does not open keeps HERMES locked** and says why on the unlock page, where the spec
   first said that HERMES stops: with a window, nobody reads the output of a program that stopped, and the page is
   where the person is. The passphrase was right, so the keyring keeps it before the stores are tried.

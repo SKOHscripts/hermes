@@ -8,8 +8,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
+import java.util.concurrent.ConcurrentLinkedQueue
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
+import kotlinx.coroutines.cancel
 import io.ktor.client.engine.cio.CIO as ClientCIO
 
 /** Why the proxy or the certificates of the environment cannot be followed (providers R30); never holds a value of a variable. */
@@ -49,7 +51,9 @@ internal fun proxyFor(address: String, env: Map<String, String>): Proxy? {
  * How the application reaches its trackers on a company network (providers R30): the proxy of each by
  * [proxyFor], and the certificates of [bundle], the JVM's own without one.
  */
-internal class Outbound private constructor(private val env: Map<String, String>, val bundle: Path?, private val trust: X509TrustManager?) {
+internal class Outbound private constructor(private val env: Map<String, String>, val bundle: Path?, private val trust: X509TrustManager?) : AutoCloseable {
+    private val clients = ConcurrentLinkedQueue<HttpClient>()
+
     fun client(address: String): HttpClient {
         val proxy = proxyFor(address, env)
         return HttpClient(ClientCIO) {
@@ -57,7 +61,14 @@ internal class Outbound private constructor(private val env: Map<String, String>
                 proxy?.let { this.proxy = ProxyBuilder.http(it.address) }
                 trust?.let { https { trustManager = it } }
             }
-        }
+        }.also(clients::add)
+    }
+
+    /** Closes the clients given, whose connections would outlive a restart (desktop R13). */
+    override fun close() = generateSequence(clients::poll).forEach {
+        it.close()
+        // Shared with the clients that the connectors derive from it, which would keep it open.
+        it.engine.cancel()
     }
 
     /** What the start says of the way to the trackers at [addresses]: a line for each proxy, and one for the certificates a variable names. */

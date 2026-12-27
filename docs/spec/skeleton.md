@@ -96,7 +96,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **R10.** When the owner runs `hermes [--profile PATH] [--port N]`, HERMES loads the profile (default
   `$XDG_CONFIG_HOME/hermes/profile.json`, `~/.config/hermes/profile.json` when the variable is unset), resolves the
   token (R8), listens on 127.0.0.1 only (unless the network mode of `exports-and-sharing.md` R13 is asked), on
-  port N, or else on the first free port from 8000 to 8019, and prints
+  port N, or else on the first free port from 8000 to 8019 (a restart keeps its port, `desktop.md` R13), and prints
   "HERMES <version> is running at http://127.0.0.1:<port>/work-items (profile <name>). Press Ctrl+C to stop." It
   reads nothing from the tracker before its pages answer (`storage.md` R28; DSK-02, loopback and port range only).
   Before it listens, it opens its local store (`storage.md` R14). While the dry run is on, by the choice kept or by `--dry-run`, a second line

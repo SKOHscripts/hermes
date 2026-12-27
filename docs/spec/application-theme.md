@@ -374,9 +374,9 @@ no value of its own and nothing fetched from elsewhere.
   tries to turn. So did, on the other pages, what could not be done: a draft of a release note or one of its
   parents that could not be read, a role that was refused, a profile that was refused or that could not be
   written, a secret that the keyring refused, a passphrase that was not changed, a file or a copy of the learning
-  base that could not be saved or restored, an address of the share link that was refused, a workbook that could
-  not be read. What HERMES could not read by itself, which is nobody's action, is an alert of its own at the top of the
-  page (`storage.md` R29).
+  base that could not be saved or restored, an address of the share link that was refused, a restart that would cut
+  what HERMES is doing (`desktop.md` R13), a workbook that could not be read. What HERMES could not read by itself,
+  which is nobody's action, is an alert of its own at the top of the page (`storage.md` R29).
 - **R28.** What a page is there for is on its first screen, when it is opened on the demo in a window of 1280 by 800
   and of 960 by 1000, outside the guided tour, whose card stands above the title (`feature-guide.md` R12). On "Work
   items", the first row of the list is wholly inside the window (`backlog.md` R1); on "To do", the explanation of how

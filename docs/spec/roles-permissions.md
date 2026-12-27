@@ -144,6 +144,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/learning` | `delivery.read` | |
   | `/settings` | `settings.own` | |
   | `/settings/secrets`, `/settings/menu-entry` (`desktop.md` R5) | | `settings.own` |
+  | `/restart`, and `/quit` which is only written to (`desktop.md` R4, R13) | `settings.own` | `settings.own` |
   | `/links/sync`, `/links/<request>/sync` | | `project.manage` |
   | `/links` and under | `links.read` | `links.write` |
   | `/release-notes` and under | `releaseNotes.read` | `releaseNotes.write` |

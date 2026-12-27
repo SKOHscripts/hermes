@@ -72,7 +72,11 @@ changes without opening a specification.
 - **R4.** A profile saved applies once HERMES restarts, a secret at once (R9). The page says so under its heading: "What
   you save here applies once HERMES restarts. A token or a key serves at once." The notice of a save says "Settings
   saved: restart HERMES to apply them." while the file differs from the profile that runs or a secret waits (R9), and
-  "Settings saved, and in use." otherwise (CFG-26).
+  "Settings saved, and in use." otherwise (CFG-26). As long as something waits, the page of a HERMES started with a
+  window has, on the machine itself, the button "Restart HERMES" under its notice, with "What you saved waits for it.
+  HERMES then comes back to this page." (`desktop.md` R13). Without window, HERMES is restarted where it was started,
+  and the page has no button. Neither has the one that a refused form comes back on (R3): a restart would lose what it
+  holds.
 - **R7.** Under the name of each key, before its field, the form says in one or two sentences what the key changes
   and what applies when it is left blank, on "default", or, for an object, left out. The sentences follow the
   language of the profile (`work-queues.md` R35), and a screen reader reads the sentence of a key as the
@@ -105,11 +109,12 @@ changes without opening a specification.
   `POST /settings/secrets`, for "own settings". The accounts are those of the name that the profile file gives, which
   the next start reads. A secret is never written to a file by HERMES (CFG-03, CFG-10, CFG-27).
 - **R9.** A secret that the page stores serves at once: the next refresh, the next synchronisation and every page take
-  it, HERMES reads the project by itself with a new token (`storage.md` R28), and one that the page clears serves no more. HERMES uses at once what its next start would use for the tracker that
-  it runs with, and nothing else:
-  - *a secret typed for another tracker waits*: while the file names another one than HERMES runs with (another provider,
-    address or project for the token, another address for the key), and when the profile that came with the secret was
-    refused. It serves once HERMES restarts, or from the save after which the file names the tracker that runs;
+  it, HERMES reads the project by itself with a new token (`storage.md` R28), and one that the page clears serves no
+  more. HERMES uses at once what its next start would use for the tracker that it runs with, and nothing else:
+  - *a secret typed for another tracker waits*: while the file names another one than HERMES runs with (another
+    provider, address or project for the token, another address for the key), and when the profile that came with the
+    secret was refused. It serves once HERMES restarts, or from the save after which the file names the tracker that
+    runs;
   - *a secret that a variable gives* stays the one that serves (`skeleton.md` R8), whatever the page stores.
 
   While a secret waits and no other serves, HERMES does not ask for it again. The home page says "The token of the
@@ -152,6 +157,8 @@ changes without opening a specification.
   stops and says so (`providers.md` R5, R20).
 - **A secret stored from a terminal while HERMES runs** (`skeleton.md` R9): it serves at the next start, the only moment
   when HERMES reads the keyring to use it.
+- **The profile file changed by hand into one that cannot be read**: the page says why (R1) and has no button to restart
+  (R4), since HERMES would not start again.
 - **A form sent from another site** is refused (`work-queues.md` R34).
 
 ### Non-functional requirements
@@ -194,6 +201,8 @@ changes without opening a specification.
 - R4, R9: a secret that serves at once, one for another tracker and one of a refused profile that wait, the save after
   which they serve, one cleared, one that the keyring refuses, one that a variable gives, and the sentence of each save
   (`SettingsPageTest.kt::usesASecretAtOnce`).
+- R4: the button to restart, with a window only, while what was saved waits, and gone once the file is again the profile
+  that runs or cannot be read, and on the page of a profile that was refused (`SettingsPageTest.kt::offersToRestart`).
 - R9: the started application, which reads by itself with a token just stored; a refresh with it, without, and with one
   that waits (`LaunchTest.kt::readsWithATokenJustTyped`); what the home page and the page of the links say
   (`HomePageTest.kt::saysThatTheTokenWaits`, `LinksPageTest.kt::takesAKeyStoredWhileItRuns`). That the connectors ask at
@@ -204,7 +213,7 @@ changes without opening a specification.
 
 ### Out of scope
 
-- **Applying the profile without restart** (CFG-26): see the decisions.
+- **Applying the profile without restart** (CFG-26): see the decisions; the page restarts HERMES (R4).
 - **A file that keeps a secret when no keyring exists** (CFG-03): see the decisions.
 - **Older setting names, the `.env` file and a database in the launch folder** (CFG-05, CFG-30, CFG-31,
   CFG-32): dropped (`docs/inventory/settings.md` § Decisions); what a reference settings file needs is done once
@@ -228,11 +237,11 @@ changes without opening a specification.
 a form describes, as JSON; `settingsPage`, the page, its form and, in `Keyring.save`, what a form asks of the secrets
 with the words of the notice, for the two routes; `checkKeyring`, the lines of R6. The form and its reading both walk
 `PROFILE_RULES`, so they cannot differ on a key. `Keyring` (`Token.kt`) gains `delete`. `LiveSecret` (`Token.kt`) is a
-secret while HERMES runs: the connectors, built once, are given its `give` and ask for it at each request. `Keyring.save`
-keeps in it what it stored in the keyring, and lets it serve when the file names the tracker that runs (R9).
-`settingHelp` gives the sentence of a key, `settings.help.<key>` in the two catalogues (R7); the names that a value
-holds between braces, such as `{id}`, are arguments of the sentence, as braces mean something in a pattern. A key no
-longer used has its own, `settings.retired.<key>` (R2).
+secret while HERMES runs: the connectors, built once, are given its `give` and ask for it at each request.
+`Keyring.save` keeps in it what it stored in the keyring, and lets it serve when the file names the tracker that runs
+(R9). `settingHelp` gives the sentence of a key, `settings.help.<key>` in the two catalogues (R7); the names that a
+value holds between braces, such as `{id}`, are arguments of the sentence, as braces mean something in a pattern. A key
+no longer used has its own, `settings.retired.<key>` (R2).
 
 ### Data model and migrations
 
@@ -293,14 +302,20 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
   one language only, to keep equal to the catalogues. Who edits the file by hand reads them on the page, and the full
   rules in the spec of each domain. To revisit if the file is again edited by hand more often than the form.
 - **The profile applies at the next start**, where the reference applied it at once: the pages are built from the
-  profile read at start, and rebuilding them while requests run is not worth a setting changed once a month.
-- **A secret serves at once** (2026-12-27, #348; reopens the decision above, which held for secrets too): whoever had just
-  given a token was asked for it again by the home page and by the refresh, until they found that HERMES had to stop. The
-  connectors ask for their secret at each request, so nothing is built again. Rejected: connectors built again at each
-  save, which every page holds; the keyring asked at each request, hundreds of times for one refresh.
+  profile read at start, and rebuilding them while requests run is not worth a setting changed once a month. Since
+  2026-12-27 (#348) the page restarts HERMES itself: whoever had saved had to press "Quit", find HERMES again in the
+  menu of their desktop, and come back to the page.
+- **The button to restart stays while something waits** (2026-12-27, #348), where the notice of a save is shown once:
+  whoever looks at another page first would have to save again to find it. It is a plain button, since the main one of
+  the page saves (`application-theme.md` R9).
+- **A secret serves at once** (2026-12-27, #348; reopens the decision above, which held for secrets too): whoever had
+  just given a token was asked for it again by the home page and by the refresh, until they found that HERMES had to
+  stop. The connectors ask for their secret at each request, so nothing is built again. Rejected: connectors built again
+  at each save, which every page holds; the keyring asked at each request, hundreds of times for one refresh.
 - **A secret typed for another tracker waits** (2026-12-27, #348): at a first start, the token is typed on the form that
   changes the address too, while HERMES still runs with the address of the example. Used at once, it would leave for the
-  wrong tracker, at the page that follows the save, since HERMES reads by itself (`storage.md` R28). A profile that is refused says nothing sure of the tracker, so what came with it waits as well.
+  wrong tracker, at the page that follows the save, since HERMES reads by itself (`storage.md` R28). A profile that is
+  refused says nothing sure of the tracker, so what came with it waits as well.
 - **No file ever holds a secret.** The reference fell back on its settings file when the keyring refused; here
   the environment variables are the way without a keyring (`skeleton.md` R8), and a secret in clear on the disk
   is not written for convenience.

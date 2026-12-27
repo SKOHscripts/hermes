@@ -99,6 +99,9 @@ internal class AutoRefresh(
     fun tell(): Said? = trackers.mapNotNull { one -> unread[one]?.let { left -> left.unsaid.getAndSet(null)?.takeIf { left.data == dataOf(one) && left.token == token(one) } } }
         .distinct().takeIf { it.isNotEmpty() }?.let { Said(it.joinToString(" "), failed = true) }
 
+    /** Ends the reading, if any, for a restart (desktop R13): a page starts it again. */
+    suspend fun cut() = background.coroutineContext.job.children.forEach { it.cancelAndJoin() }
+
     /** Ends the reading, before the stores close: what it had not kept yet is not kept (storage R28). */
     override fun close() = runBlocking { background.coroutineContext.job.cancelAndJoin() }
 

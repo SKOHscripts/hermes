@@ -70,10 +70,11 @@ so start it once from its folder and press "Update" on the home page, for your a
    `owner/repository`. HERMES reads its issues, with their milestones, labels, sub-issues, comments and history, and
    writes nothing to GitHub. An issue closed as "not planned" or as a duplicate counts as closed, never as delivered;
    on GitLab, name in `notDelivered` the labels that say so, such as `["duplicate"]`.
-3. Press "Quit" and start `hermes` again: what you saved applies. HERMES then reads your project by itself, in the
-   background: "Work items" says so, and fills once it has finished. Reading writes nothing to the tracker. HERMES
-   reads the project again at the first page you open each day, and "Refresh" reads it at once. To change that, give
-   the key `refreshAfterHours` to your tracker in the profile: a number of hours, or 0 to read only when you ask.
+3. Press "Restart HERMES", at the top of the page: HERMES comes back to it with what you saved, and reads your project
+   by itself, in the background: "Work items" says so, and fills once it has finished. Reading writes nothing to the
+   tracker. HERMES reads the project again at the first page you open each day, and "Refresh" reads it at once. To
+   change that, give the key `refreshAfterHours` to your tracker in the profile: a number of hours, or 0 to read only
+   when you ask.
 4. On the home page, press "Take the tour": seven short steps at most, each on its page, say what the page is for. You
    can start before HERMES has finished reading, and quit at any step. The home page offers the tour until you answer,
    and the page "Features" starts it again at any time.
@@ -305,7 +306,8 @@ leave it blank. The same page stores the token of each tracker in the keyring of
 shows it. One button saves all that you typed. It checks the whole profile as a start does: with a problem the file
 stays as it is, and the top of the page says which settings are refused and what each one expects, with a link to its
 field; a token is stored all the same. The file as it was is kept next to it, with ".bak" after its name. What
-you save applies once HERMES restarts; a token serves at once. When the home page says that a token is missing, `hermes --check-keyring`
+you save applies once HERMES restarts, a token at once. In its window, HERMES then has the button "Restart HERMES" at
+the top of the page. When the home page says that a token is missing, `hermes --check-keyring`
 tells where each token comes from, and what the keyring answered, without printing any. The rules are in the
 [settings specification](../spec/settings.md).
 
@@ -437,8 +439,8 @@ a lost disk gives nothing readable without it.
 
 - **Choose.** The first start shows "Protect this installation": type a passphrase twice, 12 characters or more
   (length matters more than symbols), or press "Continue without encryption". HERMES asks once. To encrypt later,
-  the settings page has "Encrypt this installation": HERMES stops, and its next start asks for the passphrase to
-  choose. The files already there are encrypted, then those in clear are deleted; HERMES cannot erase what an older
+  the settings page has "Encrypt this installation": HERMES restarts, and asks for the passphrase to choose.
+  The files already there are encrypted, then those in clear are deleted; HERMES cannot erase what an older
   backup, or the disk itself, may still hold of them. Nothing turns an encrypted installation back to clear.
 - **Each start.** An encrypted HERMES starts locked and shows one page, "Unlock": type the passphrase there. It then
   stays unlocked until it stops. While nobody has set an administrator password (the page "Roles"), each browser

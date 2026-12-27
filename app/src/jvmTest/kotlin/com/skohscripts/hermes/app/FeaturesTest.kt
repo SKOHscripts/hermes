@@ -82,7 +82,7 @@ class FeaturesTest {
         "signing in and out" to setOf("GET /login", "POST /login", "POST /login/setup", "POST /logout"),
         "opening an encrypted installation" to setOf("GET /unlock", "POST /unlock"),
         "the files of the theme, and those that follow the colours of the window" to setOf("GET /assets/{...}", "GET /assets/tokens.css", "GET /assets/app.css"),
-        "stopping HERMES" to setOf("POST /quit"),
+        "stopping HERMES, and starting it again" to setOf("POST /quit", "GET /restart", "POST /restart"),
     )
 
     /** feature-guide R6: every address that HERMES serves, with a window and without, belongs to a feature of the catalogue or to the list above; and the catalogue names no other. */

@@ -30,11 +30,13 @@ import io.ktor.server.application.install
 import io.ktor.server.request.httpMethod
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -286,6 +288,30 @@ class AutoRefreshTest {
             assertEquals(listOf(1, 1), listOf(app.times, lib.times))
             assertEquals("Refreshed: 4 work items read, 4 open, 0 closed, 0 no longer listed.", noticeOf(client.get("/work-items").bodyAsText()))
         }
+    }
+
+    /** desktop R13: a restart cuts what HERMES reads by itself, which keeps nothing and starts no more, but not the synchronisation that waited for this reading; a restart refused leaves the reading to the next page. */
+    @Test
+    fun makesWayForARestart() = runBlocking {
+        val tracker = Asked { awaitCancellation() }
+        val auto = auto(reached(tracker))
+        val restart = Restart(CompletableDeferred())
+        restart.syncing = syncing
+        restart.auto = auto
+        auto.start()
+        until("the reading") { tracker.times == 1 }
+        val gate = CompletableDeferred<Unit>()
+        val synchronisation = launch(start = CoroutineStart.UNDISPATCHED) { syncing.withLock { gate.await() } }
+        assertEquals("HERMES did not restart: a synchronisation is not over. Try again once it ends.", restart.ask())
+        gate.complete(Unit)
+        synchronisation.join()
+
+        auto.start()
+        until("the reading of the next page") { tracker.times == 2 }
+        assertNull(restart.ask())
+        assertFalse(auto.reading)
+        assertNull(auto.start())
+        assertNull(store.refreshedAt(address, "group/app"))
     }
 
     /** storage R28: HERMES asks a tracker that it could not read nothing by itself for 15 minutes, or for as long as the tracker asks it to wait; after a "Refresh" that failed too. Another token ends this wait, and without any it asks nothing. */

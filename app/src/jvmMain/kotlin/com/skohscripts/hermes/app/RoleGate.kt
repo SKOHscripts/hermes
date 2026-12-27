@@ -166,7 +166,7 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
         path == "/history" && read -> Permission.HISTORY_READ
         // What the base holds is read with the delivery; what changes it is the administrator's (machine-learning R35).
         path == "/learning" && read -> Permission.DELIVERY_READ
-        path == "/quit" && !read -> Permission.OWN_SETTINGS
+        path == "/quit" && !read || path == "/restart" -> Permission.OWN_SETTINGS
         // A page added without a line here is closed to all but the administrator.
         else -> Permission.ADMIN_SETTINGS
     }

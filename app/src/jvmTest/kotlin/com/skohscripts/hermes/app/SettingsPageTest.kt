@@ -39,9 +39,10 @@ class SettingsPageTest {
     private val keyring = MemoryKeyring()
 
     private fun pages(
-        file: Path? = this.file, env: Map<String, String> = emptyMap(), keyring: Keyring = this.keyring, live: Map<String, LiveSecret> = emptyMap(), check: suspend (HttpClient) -> Unit,
+        file: Path? = this.file, env: Map<String, String> = emptyMap(), keyring: Keyring = this.keyring, live: Map<String, LiveSecret> = emptyMap(), restarts: Boolean = false,
+        check: suspend (HttpClient) -> Unit,
     ) = testApplication {
-        application { settingsPage(example, file, folder, env, keyring.takeIf { file != null }, Notice(), live = live) }
+        application { settingsPage(example, file, folder, env, keyring.takeIf { file != null }, Notice(), live = live, restarts = restarts) }
         check(createClient { followRedirects = false })
     }
 
@@ -68,6 +69,27 @@ class SettingsPageTest {
     /** The form of [json] with some fields changed; `null` leaves a field out, as a box that is not ticked. */
     private fun edited(json: JsonObject, vararg changes: Pair<String, String?>): List<Pair<String, String>> =
         shown(json).filterNot { field -> changes.any { it.first == field.first } } + changes.mapNotNull { (name, value) -> value?.let { name to it } }
+
+    /** settings R4: in a window, the page offers to restart HERMES as long as what was saved waits, whatever was said since, and no more once the file is the profile that runs again, nor when it cannot be read, nor beside a form that was refused, which a restart would lose; without a window it never does. */
+    @Test
+    fun offersToRestart() {
+        for (window in listOf(true, false)) pages(live = mapOf("token" to LiveSecret()), restarts = window) { client ->
+            val button = "<form action=\"/restart\" method=\"post\""
+            suspend fun offered() = button in client.get("/settings").bodyAsText()
+            assertFalse(offered())
+            client.form("/settings/profile", edited(stored(), "v:language" to "fr"))
+            assertEquals("Settings saved: restart HERMES to apply them.", client.notice())
+            assertEquals(window, offered())
+            Files.writeString(file, "{")
+            assertFalse(offered())
+            Files.writeString(file, text)
+            assertFalse(offered())
+            // The profile was refused, and the token that came with it waits.
+            val refused = client.form("/settings/profile", edited(stored(), "v:deliveryTracker.apiUrl" to "other.example.org", "token" to "token-2"))
+            assertEquals(HttpStatusCode.BadRequest to false, refused.status to (button in refused.bodyAsText()))
+            assertEquals(window, offered())
+        }
+    }
 
     /** settings R2: the profile of a product has no form, and a form sent all the same changes nothing: it would drop the list of the trackers (product R1). */
     @Test

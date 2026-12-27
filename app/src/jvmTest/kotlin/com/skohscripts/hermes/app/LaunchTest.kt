@@ -19,6 +19,8 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
@@ -29,6 +31,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -86,7 +90,7 @@ class LaunchTest {
             assertEquals(
                 mapOf(
                     null to "GET /, GET /assets/{...}, GET /features, GET /login, GET /shared/{token}, GET /unlock, POST /features/tour, POST /login, POST /login/setup, POST /logout, POST /unlock",
-                    Permission.OWN_SETTINGS to "GET /settings, POST /settings/secrets",
+                    Permission.OWN_SETTINGS to "GET /restart, GET /settings, POST /settings/secrets",
                     // Choosing how the installation is protected and changing its passphrase are the administrator's (encryption R9, R11),
                     // as are forgetting, saving and restoring the learning base (machine-learning R8, R44).
                     Permission.ADMIN_SETTINGS to "GET /learning/restore, GET /protect, GET /roles, GET /roles/export.json, POST /learning/forget, POST /learning/restore, " +
@@ -326,19 +330,20 @@ class LaunchTest {
                 val page = client.get("$address/work-items").bodyAsText()
                 assertTrue("<form action=\"/quit\" method=\"post\">" in page && ">Quit</button>" in page, page)
                 assertEquals(HttpStatusCode.Forbidden, client.post("$address/quit") { header(HttpHeaders.Origin, "https://elsewhere.example.org") }.status)
-                assertFalse(window.quit.isCompleted)
+                assertFalse(window.ending.isCompleted)
                 val stopping = client.post("$address/quit") { header(HttpHeaders.Origin, address) }
                 assertEquals(HttpStatusCode.OK, stopping.status)
-                assertTrue("<h1>HERMES is stopping</h1>" in stopping.bodyAsText() && window.quit.isCompleted)
+                assertTrue("<h1>HERMES is stopping</h1>" in stopping.bodyAsText())
+                assertEquals(Ending.QUIT, window.ending.await())
             }
         } finally {
             window.stop()
         }
         val closed = start()
         try {
-            assertFalse(closed.quit.isCompleted)
+            assertFalse(closed.ending.isCompleted)
             shown.close()
-            assertTrue(closed.quit.isCompleted)
+            assertEquals(Ending.QUIT, closed.ending.await())
         } finally {
             closed.stop()
         }
@@ -348,6 +353,70 @@ class LaunchTest {
                 assertFalse("/quit" in client.get("http://127.0.0.1:${plain.port}/work-items").bodyAsText())
                 assertEquals(HttpStatusCode.NotFound, client.post("http://127.0.0.1:${plain.port}/quit").status)
             }
+        } finally {
+            plain.stop()
+        }
+    }
+
+    /** desktop R13: the button of "Settings" restarts HERMES in this process, on the same port, in the same window and with the same options, and what was saved applies; no browser opens, and neither a file nor a connection stays open; another site is refused; closing the window afterwards stops HERMES; without window there is neither button nor address. */
+    @Test
+    fun restartsFromThePage() = runBlocking {
+        assertEquals(Permission.OWN_SETTINGS, permissionFor(HttpMethod.Post, "/restart"))
+        val button = "<form action=\"/restart\" method=\"post\""
+        val data = createTempDirectory("hermes-restart").toRealPath()
+        val env = inClear(env + ("XDG_DATA_HOME" to "$data")) + DISPLAY
+        val profile = File(exampleProfile())
+        fun rename(name: String) = profile.writeText(profile.readText().replaceFirst(Regex("\"name\": \"[a-z]+\""), "\"name\": \"$name\""))
+        val window = FakeWindow()
+        val browsers = mutableListOf<List<String>>()
+        // Linux says what a program holds open: files, and a selector for each server or client that is not closed.
+        fun held() = Path.of("/proc/self/fd").takeIf(Files::isDirectory)?.let { all -> Files.list(all).use { it.toList() } }.orEmpty().mapNotNull { runCatching { "${Files.readSymbolicLink(it)}" }.getOrNull() }
+        fun selectors() = held().count { "eventpoll" in it }
+        val selectors = selectors()
+        suspend fun opened(times: Int) = withTimeout(30.seconds) { while (window.opened.size < times) delay(20) }
+        // The port that a start would take, which is free again when HERMES restarts.
+        val lower = (8000..8019).firstNotNullOf { runCatching { ServerSocket(it, 1, InetAddress.getLoopbackAddress()) }.getOrNull() }
+        val code = async(Dispatchers.IO) {
+            hermes(listOf("--profile", profile.path, "--dry-run"), env, MemoryKeyring(), out::add, err::add, Machine(appPath = null, window = { window }) { browsers += it }, unread = false) { null }
+        }
+        opened(1)
+        lower.close()
+        val address = window.opened.single().removeSuffix("/")
+        assertTrue(address.substringAfterLast(':').toInt() > lower.localPort, address)
+        // Its connection stays open while HERMES restarts, as that of a browser does.
+        val before = HttpClient { followRedirects = false }
+        assertFalse(button in before.get("$address/settings").bodyAsText())
+        rename("renamed")
+        assertTrue(button in before.get("$address/settings").bodyAsText())
+        assertEquals(HttpStatusCode.Forbidden, before.post("$address/restart") { header(HttpHeaders.Origin, "https://elsewhere.example.org") }.status)
+        assertEquals("/settings", before.get("$address/restart").headers[HttpHeaders.Location])
+        assertEquals("/restart", before.post("$address/restart").headers[HttpHeaders.Location])
+        val page = before.get("$address/restart").bodyAsText()
+        assertTrue("<meta content=\"3\" http-equiv=\"refresh\">" in page && "<h1>HERMES is restarting</h1>" in page, page)
+        opened(2)
+        assertEquals(listOf("$address/", "$address/restart"), window.opened)
+        assertEquals(listOf("(profile example)", "(profile renamed)"), out.filter { " is running at $address/work-items " in it }.map { it.substringAfter("work-items ").substringBefore('.') })
+        assertEquals(2, out.count { it == "Dry run: nothing is written to the tracker." }, "$out")
+        HttpClient { followRedirects = false }.use { after ->
+            assertEquals("/settings", after.get("$address/restart").headers[HttpHeaders.Location])
+            val back = after.get("$address/settings").bodyAsText()
+            assertTrue("<p role=\"status\">HERMES restarted: what you saved applies.</p>" in back && button !in back, back)
+        }
+        window.close()
+        assertEquals(0, withTimeout(30.seconds) { code.await() })
+        before.close()
+        assertEquals(emptyList(), browsers + err)
+        assertEquals(emptyList(), held().filter { it.startsWith("$data") })
+        withTimeout(30.seconds) { while (selectors() > selectors) delay(20) }
+
+        val plain = assertIs<Launch.Running>(launch(listOf("--profile", profile.path, "--no-window"), env, MemoryKeyring(), out::add, err::add) { null })
+        try {
+            rename("again")
+            HttpClient { followRedirects = false }.use { client ->
+                assertFalse(button in client.get("http://127.0.0.1:${plain.port}/settings").bodyAsText())
+                assertEquals(HttpStatusCode.NotFound, client.post("http://127.0.0.1:${plain.port}/restart").status)
+            }
+            assertFalse(plain.ending.isCompleted)
         } finally {
             plain.stop()
         }
