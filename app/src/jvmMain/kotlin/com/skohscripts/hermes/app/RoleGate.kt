@@ -67,7 +67,14 @@ internal class RoleStore(private val store: LocalStore, private val rounds: Int 
 
     fun roles(): Map<String, Role> = store.setting(APPLICATION, APPLICATION, "roles")?.let { ROLES_JSON.decodeFromString<Map<String, Role>>(it) }.orEmpty()
 
-    fun save(roles: Map<String, Role>) = store.saveSetting(APPLICATION, APPLICATION, "roles", ROLES_JSON.encodeToString(roles))
+    fun save(roles: Map<String, Role>) {
+        // The first administrator takes over what the open application answered to the guide (roles-permissions R5), unless it comes back to its own answers.
+        val first = roles.entries.firstOrNull { adminConfigured(mapOf(it.toPair())) }?.key
+        if (first != null && !adminConfigured(roles()) && store.setting(APPLICATION, APPLICATION, guideOf(first)) == null) {
+            store.setting(APPLICATION, APPLICATION, guideOf(null))?.let { store.saveSetting(APPLICATION, APPLICATION, guideOf(first), it) }
+        }
+        store.saveSetting(APPLICATION, APPLICATION, "roles", ROLES_JSON.encodeToString(roles))
+    }
 
     /** Where and when the roles were taken from a file, or `null` (roles-permissions R17). */
     var imported: Pair<String, String>?
@@ -111,13 +118,13 @@ internal class RoleStore(private val store: LocalStore, private val rounds: Int 
 /**
  * Who a page is shown to (roles-permissions R4, R8, R11): the [role] signed in, what it may do, whether the
  * application is [open], whether this is a view [shared] by a link (exports-and-sharing R11), what the header says of the
- * [dryRun], its chip then its sentence, `null` while it holds nothing back (dry-run R5), and whether the page says that
+ * [dryRun], its chip then its sentence, `null` while it holds nothing back (dry-run R5), whether the page says that
  * HERMES is [reading] the project by itself (storage R29), which the page itself may have started, or what it could not
- * read, [unread], which one page takes.
+ * read, [unread], which one page takes; and the guided [tour], when it has reached this page (feature-guide R12).
  */
-internal class Viewer(
+internal data class Viewer(
     val role: String?, val permissions: Set<Permission>, val open: Boolean, val shared: Boolean = false, val window: Boolean = false, val dryRun: Pair<String, String>? = null,
-    val reading: () -> Boolean = { false }, val unread: () -> Said? = { null },
+    val reading: () -> Boolean = { false }, val unread: () -> Said? = { null }, val tour: Walk? = null,
 ) {
     /** Whether "Refresh" is for them (work-queues R25), and with it what HERMES reads by itself (storage R28, R29). */
     val mayRefresh: Boolean get() = !shared && Permission.DELIVERY_READ in permissions
@@ -146,7 +153,7 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
     val read = method == HttpMethod.Get || method == HttpMethod.Head
     return when {
         // The table of the features says what each role may do, to every role (feature-guide R1).
-        asksForNobody(read, path) || ((path == "/" || path == FEATURES_PAGE) && read) -> null
+        asksForNobody(read, path) || ((path == "/" || path == FEATURES_PAGE) && read) || (path == TOUR && !read) -> null
         under("/roles") -> Permission.ADMIN_SETTINGS
         // A sync writes on both trackers, a link only in HERMES.
         under("/links") && path.endsWith("/sync") && !read -> Permission.PROJECT_MANAGE
@@ -183,6 +190,9 @@ internal class RoleGateSettings {
     /** What HERMES could not read by itself, which one page says to somebody who may refresh (storage R29). */
     var unread: () -> Said? = { null }
 
+    /** The guided tour, whose card the page of a step shows (feature-guide R12). */
+    var tour: Tour? = null
+
     /** Whether a call comes from another machine, which the network mode asks (exports-and-sharing R14). */
     var fromAnotherMachine: (ApplicationCall) -> Boolean = { false }
 }
@@ -209,6 +219,7 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
     val dryRun = pluginConfig.dryRun
     val reading = pluginConfig.reading
     val unread = pluginConfig.unread
+    val tour = pluginConfig.tour
 
     suspend fun refuse(call: ApplicationCall, viewer: Viewer, why: String) = call.respondHtml(HttpStatusCode.Forbidden) {
         pageHead(message("roles.refused.title"))
@@ -236,7 +247,7 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
                     Viewer(name, permissionsOf(name, roles), open = false, window = window, dryRun = dryRun(), reading = reading, unread = unread)
                 }
             }
-        }
+        }.let { it.copy(tour = tour?.onPage(call, it)) }
         call.attributes.put(VIEWER, viewer)
         // Everybody can do everything on the machine itself only (exports-and-sharing R14).
         if (viewer.open && fromAnotherMachine(call)) return@onCall call.respondText(message("share.setAdminFirst"), status = HttpStatusCode.Forbidden)

@@ -275,6 +275,7 @@ internal fun HTML.page(current: String, viewer: Viewer?, classes: String? = null
     main {
         id = CONTENT
         if (viewer?.mayRefresh == true && !reloads) lastNotice(viewer.unread())
+        viewer?.tour?.let { tourStep(it, viewer) }
         content()
     }
 }

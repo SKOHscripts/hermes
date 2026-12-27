@@ -77,6 +77,7 @@ class FeaturesTest {
     private val noFeature = mapOf(
         "the home page" to setOf("GET /"),
         "the table itself" to setOf("GET /features"),
+        "the guided tour" to setOf("POST /features/tour"),
         "signing in and out" to setOf("GET /login", "POST /login", "POST /login/setup", "POST /logout"),
         "opening an encrypted installation" to setOf("GET /unlock", "POST /unlock"),
         "the files of the theme, and those that follow the colours of the window" to setOf("GET /assets/{...}", "GET /assets/tokens.css", "GET /assets/app.css"),
@@ -121,12 +122,13 @@ class FeaturesTest {
         useLanguage("en")
     }
 
-    /** feature-guide R7: in each language, a name has 40 characters at most and a sentence 140; two features do not have the same name, and no sentence says "always" or "never". */
+    /** feature-guide R7: in each language, a name has 40 characters at most, a sentence 140 and the text of a step 240; two features do not have the same name, and no sentence says "always" or "never". */
     @Test
     fun theTextsKeepTheirBounds() {
         inEachLanguage { language ->
             assertEquals(emptyList(), FEATURES.filter { it.name.length > 40 || it.what.length > 140 }.map { it.id }, language)
             assertEquals(FEATURES.size, FEATURES.map { it.name }.toSet().size, language)
+            assertEquals(emptyList(), STEPS.filter { it.text.length > 240 }.map { it.id }, language)
             assertEquals(emptyList(), FEATURES.filter { Regex("\\b(always|never|toujours|jamais)\\b", RegexOption.IGNORE_CASE).containsMatchIn("${it.name} ${it.what}") }.map { it.id }, language)
         }
         assertEquals(FEATURES.size, FEATURES.map { it.id }.toSet().size)
@@ -259,7 +261,8 @@ class FeaturesTest {
     fun theQuotedWordsAreOnThePage() = runTest {
         started(profile = null) { page ->
             inEachLanguage { language ->
-                val texts = FEATURES.filter { it.page.isNotEmpty() }.map { it.page to "${it.name} ${it.what}" } + ("/work-items" to message("features.neverRead"))
+                val texts = FEATURES.filter { it.page.isNotEmpty() }.map { it.page to "${it.name} ${it.what}" } + ("/work-items" to message("features.neverRead")) +
+                    STEPS.map { it.page to it.text } + (FEATURES_PAGE to message("tour.over"))
                 for ((address, text) in texts) for (quoted in Regex("\"([^\"]+)\"|«\\p{Z}*([^»]+?)\\p{Z}*»").findAll(text).map { it.groupValues[1] + it.groupValues[2] }) {
                     assertTrue(quoted in visible(page(address)), "$language $address: $quoted")
                 }

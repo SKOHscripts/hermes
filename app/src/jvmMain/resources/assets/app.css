@@ -61,8 +61,8 @@ body {
   gap: var(--space-3) var(--space-6); margin-top: var(--space-6);
 }
 .title-row h1 { margin-top: 0; }
-/* The title that opens a page stands at the padding of the page: its own margin would double it (R10). */
-main > :is(.title-row, h1):first-child { margin-top: 0; }
+/* What opens a page, its title or the card of the guided tour, stands at the padding of the page: its own margin would double it (R10). */
+main > :is(.title-row, h1, .state):first-child { margin-top: 0; }
 /* What follows the title of a page stands one step under it, whatever it is: a form, a card, a sentence (R10). */
 main > .title-row + :is(form, section, p, details, div, ul, dl) { margin-top: var(--space-5); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

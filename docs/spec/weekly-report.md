@@ -42,6 +42,7 @@ look back at an old period. The reference is the report of the Python HERMES, in
   shown pressed and none for a free range, then a form "From" (required) and "To", two dates not after today, filled
   with the free range shown; each requests the page (RPT-04). The page reports what happened in the period and the
   releases ahead; it does not repeat the current state of the backlog, which the page of work items gives (RPT-03).
+  When the guided tour is quit there, the page says so once, under its title (`feature-guide.md` R14).
 - **R2.** When HERMES gathers what happened in a period, it keeps: the work items created in it, newest first; the
   work items closed in it, latest closing first; the new blockages, the open work items whose blocked day
   (`storage.md` R19) falls in it; and the release entries, the open work items of a release whose release day

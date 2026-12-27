@@ -2,15 +2,17 @@
 
 _Role: what lets a person find what HERMES can do without reading a manual: the table of its features, in the
 application and on the site, from one catalogue that the tests compare with the code; the guided tour of the pages; the
-tips, which name a feature when the data shows that it would serve. Files covered: `Features.kt` and `FeaturesPage.kt`,
-and for the lists of its tiles `HomePage.kt`, under `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/`, with the
-texts `feature.*` and `features.*` of the two catalogues of the messages, and `docs/about/features.md` for the site;
-§ Design names those of the other lots. Tests: `FeaturesTest.kt`, `FeaturesPageTest.kt` and `HomePageTest.kt`; § Success
-criteria names those of the other lots._
+tips, which name a feature when the data shows that it would serve. Files covered: `Features.kt`, `FeaturesPage.kt` and
+`Tour.kt`, and for the lists of its tiles and the card of the tour `HomePage.kt`, under
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/`, with the texts `feature.*`, `features.*` and `tour.*` of the two
+catalogues of the messages, and `docs/about/features.md` for the site; § Design names those of the other lot. Tests:
+`FeaturesTest.kt`, `FeaturesPageTest.kt`, `TourTest.kt` and `HomePageTest.kt`; § Success criteria names those of the
+other lot._
 
-Status: proposed on 2026-12-27, not implemented, except lots 1 and 2, the table in the application (#336) and on the
-site (#337), on that day. The owner asked for the guide that day, and left what can be built to be started; lots 3 and
-4 wait for their choices (§ Open questions). Tickets: #336 (lot 1), #337 (lot 2), #338 (lot 3), #339 (lot 4).
+Status: approved on 2026-12-27, not implemented, except lots 1 to 3, the table in the application (#336) and on the site
+(#337), and the guided tour (#338), on that day. The owner approved both the tour and the tips that day, with every
+choice that this spec proposed (§ Decisions and pitfalls). Tickets: #336 (lot 1), #337 (lot 2), #338 (lot 3), #339
+(lot 4).
 
 Decisions: [0002](../decisions/0002-ui-architecture.md) (pages that work without script),
 [0005](../decisions/0005-provider-capabilities.md) (nothing disappears without a reason the user can read),
@@ -116,28 +118,31 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
 
 - **R10.** When a role that has not answered yet opens the home page, HERMES offers the tour in a card (R15): "<n> short
   steps, each on its page, say what HERMES does and where.", with "Take the tour" and "No thanks". The page "Features"
-  has "Take the tour" at all times.
+  has "Take the tour" at all times. Neither has it for a role whose tour would have one step.
 - **R11.** When the tour is offered, counted or walked, it has the steps of § The steps of the tour whose feature is
   available (R3), and no other: without a request tracker, the step of the links is left out and the tour counts 6.
 - **R12.** When a role opens the page of the step that its tour has reached, HERMES shows above the title the card of
   the step: "Guided tour, step 2 of 7", the text, "Previous" except on the first step, "Next: <page>", or "Finish" on
   the last, and "Quit the tour". "Previous" and "Next" open the page of their step. The other pages show nothing of the
   tour.
-- **R13.** When the project was never read, each step starts with the sentence of R8. The tour starts on "Work items":
-  once the refresh has ended, the same step shows without it.
-- **R14.** When a role presses "No thanks", "Quit the tour" or "Finish", the tour is over: HERMES says that the page
-  "Features" starts it again, and offers it no more. When it leaves the tour at a step, the home page says "The tour
-  waits at step 3 of 7.", with "Continue the tour" and "Quit the tour". The page of the step shows its card on the day
-  of the last move only: a tour left on "To do" does not stay on a page that is opened every morning.
+- **R13.** When the project was never read, each step starts with what fills the pages, which "Features" does not say
+  again under its card: the sentence of R8 or, while HERMES reads the project by itself (`storage.md` R28), "HERMES is
+  reading the project by itself: the pages show what it read once it has finished.", but on "Work items", which says it
+  in its own words (`backlog.md` R1). The tour starts there: once the project was read, the same step shows without it.
+- **R14.** When a role presses "No thanks", "Quit the tour" or "Finish", the tour is over: the page where it pressed
+  says "The page "Features" can start the tour at any time.", and HERMES offers it no more. When it leaves the tour at a
+  step, the home page says "The tour waits at step 3 of 7.", with "Continue the tour" and "Quit the tour". The page of
+  the step shows its card on the day of the last move only: a tour left on "To do" does not stay on a page that is
+  opened every morning.
 
 #### One card on the home page (lot 3)
 
 - **R15.** When the home page opens, it shows one card of the guide at most: that of the tour (R10, R14) or, without
-  one, a tip (R16). It shows none while it says that the token is missing (`skeleton.md` R8) or tells a failure
-  (`application-theme.md` R27). The proposal of the entry of the applications menu (`desktop.md` R5) stands above the
-  card of the tour, and no tip shows beside it. No other page shows a tip, and the home page has no field to fill: no
-  tip comes while somebody is writing. A card is part of the page that opens: afterwards HERMES adds nothing, moves
-  nothing and takes the focus from nobody.
+  one, a tip (R16). It shows none while the delivery tracker has no token (`skeleton.md` R8) or while it tells a failure
+  (`application-theme.md` R27), that of a reading that HERMES started by itself included (`storage.md` R29). The
+  proposal of the entry of the applications menu (`desktop.md` R5) stands above the card of the tour, and no tip shows
+  beside it. No other page shows a tip, and the home page has no field to fill: no tip comes while somebody is writing.
+  A card is part of the page that opens: afterwards HERMES adds nothing, moves nothing and takes the focus from nobody.
 
 #### The tips (lot 4)
 
@@ -211,11 +216,11 @@ key, and its line gives the key under the sentence. The sentence of `author-remi
 
 | Step | Its feature | Its text |
 |---|---|---|
-| Work items | `refresh` | "HERMES shows a copy of the project. "Refresh" reads the project again and changes nothing in it. Each line is a work item with what it lacks; the panels above the list say where the work waits." |
-| To do | `queues` | "The open work in the order to take it, queue by queue, and the reason of each line. "Copy for the team" puts the list in a message." |
-| Milestones | `release-dates` | "Each release with the day it should end at the pace of the team, and a later day that is safer to promise. "Roadmap", under the table, shows the releases that overlap." |
+| Work items | `refresh` | "HERMES shows a copy of the project, dated under the title. "Refresh" reads the project again and changes nothing in it. Each line is a work item with what it lacks; the panels above the list say where the work waits." |
+| To do | `queues` | "The open work in the order to take it, queue by queue; the rules of this order stand above the list. "Copy for the team" copies it, ready to paste in a message." |
+| Milestones | `release-dates` | "The day each release should end at the pace of the team and, when enough work was done lately, a later one that is safer to promise. "Roadmap", under the table, shows where the releases that have dates overlap." |
 | Links | `links` | "What the stakeholders ask, and the work items that answer it. Each stakeholder rates the requests, and the final priority orders the list." |
-| Synchronise | `dry-run` | ""Synchronise everything" reads the requests and the project, then writes what the links and the blockers change. While the dry run is on, it writes nothing and lists what it would write." |
+| Synchronise | `dry-run` | ""Synchronise everything" reads the trackers, then writes in them what the links and the blockers change. While the dry run is on, it writes nothing and lists what it would write." |
 | Report | `report` | "What was created, closed and blocked in the last days, beside the period before: the page to open before a meeting of the team." |
 | Features | none: the step is there for every role | "The tour ends here. This page lists everything HERMES can do, each feature with a link to its place, or the reason why it is not available here." |
 
@@ -294,11 +299,13 @@ The bounds of these texts, the four names of a tile, the 7 days and the 4 weeks,
 - R8: both pages without a token, with one, then after the refresh (`HomePageTest.kt::saysWhatFillsThePages`, also while
   HERMES reads by itself, `FeaturesPageTest.kt::saysWhatFillsThePages`).
 - R9: `FeaturesTest.kt::theTableOfTheSiteIsTheCatalogue`.
-- R10, R14: offered once, over for good, taken up again the next day, started again
-  (`TourTest.kt::offersTheTourUntilItIsAnswered`, `::isOverForGood`, `::waitsAtItsStepTheNextDay`).
-- R11, R12: `TourTest.kt::leavesOutTheStepsThatAreNotAvailable`, `::followsTheStepsFromPageToPage`; the tour is walked
-  to its end in a browser at 360 and 1280 px, where no page scrolls sideways (`tools/layout_check.mjs`).
-- R13: `TourTest.kt::saysThatNothingWasReadUntilTheRefresh`.
+- R10, R14: offered once, over for good, taken up again the next day, started again, finished at its last step
+  (`TourTest.kt::offersTheTourUntilItIsAnswered`, `TourTest.kt::isOverForGood`,
+  `TourTest.kt::waitsAtItsStepTheNextDay`, `TourTest.kt::followsTheStepsFromPageToPage`).
+- R11, R12: `TourTest.kt::leavesOutTheStepsThatAreNotAvailable`, `TourTest.kt::followsTheStepsFromPageToPage`,
+  `TourTest.kt::leavesTheTourAloneForAFormOutOfDate`; the tour is walked to its end in a browser at 360 and 1280 px,
+  where no page scrolls sideways (`tools/layout_check.mjs`).
+- R13: `TourTest.kt::saysThatNothingWasReadUntilTheRefresh`, `TourTest.kt::saysThatThePagesFillByThemselves`.
 - R15: one row for each state of the home page, and what it shows, the proposal of the menu entry beside the tour among
   them (`HomePageTest.kt::showsOneCardAtMost`); no page but the home page shows a tip
   (`TipsTest.kt::onlyTheHomePageShowsATip`).
@@ -308,8 +315,8 @@ The bounds of these texts, the four names of a tile, the 7 days and the 4 weeks,
 - R19: `TipsTest.kt::namesWhatCameSinceTheVersionSeen`, for an administrator and a reader; `::announcesTheNextVersion`,
   after each of the three answers.
 - R20: `TipsTest.kt::turnsTheTipsOff`.
-- R21: `TourTest.kt::keepsTheAnswersOfEachRole`, `::keepsTheVersionOfTheFirstAnswer`,
-  `::theFirstAdministratorTakesTheAnswersOver`, `::aSharedViewHasNoGuide`.
+- R21: `TourTest.kt::keepsTheAnswersOfEachRole`, `TourTest.kt::keepsTheVersionOfTheFirstAnswer`,
+  `TourTest.kt::theFirstAdministratorTakesTheAnswersOver`, `TourTest.kt::aSharedViewHasNoGuide`.
 - The budgets of § Non-functional requirements are measured once, in the pull requests of lots 1 and 4.
 
 Acceptance, by the owner:
@@ -321,8 +328,8 @@ Acceptance, by the owner:
 
 ### Out of scope / deferred
 
-- **A demo started from the pages**, for whoever does not use a terminal: a choice of the owner (§ Open questions),
-  with its own issue.
+- **A demo started from the pages**, for whoever does not use a terminal: the owner agreed (§ Decisions and pitfalls),
+  as part of #344.
 - **Forms hidden from the role that may not send them** (R3): a choice for `roles-permissions.md`, which refuses them
   today.
 - **Arrows that point at the elements of a page, pictures, videos**: they break or go stale at each change of a page,
@@ -349,15 +356,20 @@ Acceptance, by the owner:
   `app.css` outlines `:target` as it does the focus; `app.js` opens the panels that hold what the address names.
 - `FeaturesPage.kt` answers `GET /features`, and says what fills the pages (R8) for the home page too, whose lists come
   from the catalogue (`HomePage.kt`).
-- `app/.../Tour.kt` holds the steps, the answers of a role and `POST /features/tour`. `RoleGate` puts the step in the
-  `Viewer` of a `GET` whose path is that of its page, as it does the state of the dry run, and `page()` of `Theme.kt`
-  shows the card above the content: no page knows the tour.
+- `Tour.kt` holds the steps, the answers of a role and `POST /features/tour`. `RoleGate` puts the step in the `Viewer`
+  of a `GET` whose path is that of its page, as it does the state of the dry run, and `page()` of `Theme.kt` shows the
+  card above the content: the pages of the steps do not know the tour. Two pages do: the home page, for its card, and
+  "Features", for "Take the tour".
+- The sentence that ends the tour (R14) is the notice of an action (`application-theme.md` R27), which "Features" and
+  "Report" (`weekly-report.md` R1) show for it, as the other pages of the tour did already.
+- `RoleStore.save`, by which every way to create the first administrator goes, hands the answers of the open application
+  over to that role (R21).
 - `app/.../Tips.kt` holds the tips, each with its sign, its proof and its sentence, and `POST /features/tips`.
   `HomePage.kt` receives one card, already chosen.
 
 #### Order of the work
 
-Each lot is useful alone. Lots 3 and 4 also wait for the owner's choices (§ Open questions).
+Each lot is useful alone.
 
 | Lot | What it brings alone | Requirements | It waits for |
 |---|---|---|---|
@@ -379,7 +391,7 @@ keys may all be absent:
 | Key | Meaning |
 |---|---|
 | `step` | the step that the tour has reached; `"over"` once it is over; absent, the role has not answered |
-| `day` | the day of the last answer, to the tour or to a tip |
+| `day` | the day of the last answer, to a tip or to the tour, whose every move is one |
 | `seen` | the version of HERMES that the role has seen: that of its first answer to the tour, which another tour does not change, kept from lot 3 on; then that of each "Show me" or "Do not show again" on the tip of what is new, which writes nothing in `answers`, unlike "Later" |
 | `tips` | `false` when the tips are off |
 | `answers` | for each tip answered, `"over"`, or the day from which it may come back |
@@ -389,7 +401,7 @@ keys may all be absent:
 | Address | Right | What it does |
 |---|---|---|
 | `GET /features?q=<words>&since=<version>` | none, as the home page | the table (R1 to R4) |
-| `POST /features/tour`, `step=<id>` or `step=over` | none | keeps the step, then opens its page; over, opens the page of the step that was reached, or the home page (R12, R14) |
+| `POST /features/tour`, `step=<id>` or `step=over`, and `from=/` from the home page | none | keeps the step, then opens its page; over, opens the page of the step that was reached, or the home page when the form came from it (R12, R14) |
 | `POST /features/tips`, `tip=<id>&answer=show`, `later` or `over`; or `tips=on`, `off` | none | keeps the answer, then opens the place of the feature, the home page or `/features` (R17, R20) |
 
 What R6 cannot see is a rule for whoever changes HERMES: "A change that a person sees has its line in the catalogue
@@ -402,9 +414,9 @@ decides.
 |------|------|-------|
 | R1, R4 | `app/FeaturesPage.kt` | `FeaturesPageTest.kt` |
 | R2, R3, R6, R7 | `app/Features.kt`, `app/Theme.kt` and the pages, for the identifiers, `assets/app.css`, `assets/app.js` | `FeaturesTest.kt`, `tools/layout_check.mjs` |
-| R5, R8, R15 | `app/HomePage.kt`, `app/FeaturesPage.kt` | `HomePageTest.kt`, `FeaturesPageTest.kt`, `TipsTest.kt` |
+| R5, R8, R15 | `app/HomePage.kt`, `app/FeaturesPage.kt`, `app/Tour.kt` | `HomePageTest.kt`, `FeaturesPageTest.kt`, `TipsTest.kt` |
 | R9 | `docs/about/features.md` | `FeaturesTest.kt` |
-| R10 to R14, R21 | `app/Tour.kt`, `app/RoleGate.kt`, `app/Theme.kt` | `TourTest.kt`, `tools/layout_check.mjs` |
+| R10 to R14, R21 | `app/Tour.kt`, `app/RoleGate.kt`, `app/Theme.kt`, `app/HomePage.kt`, `app/FeaturesPage.kt` | `TourTest.kt`, `tools/layout_check.mjs` |
 | R16 to R20 | `app/Tips.kt` | `TipsTest.kt` |
 
 ### Decisions and pitfalls
@@ -423,12 +435,23 @@ What the corrections of Kairos taught, all in SKOHscripts/Kairos:
 | Tips came up in the tests and in the pictures of the stores; a setting left on its default was no sign of ignorance | SKOHscripts/Kairos#221 | no tip before the tour is answered (R18); a sign and a proof (R16) |
 | What the guide remembered was part of the fingerprint of the forecasts, which were said out of date as soon as they were made | SKOHscripts/Kairos#264 | nothing computed reads the answers (R21) |
 
-Chosen on 2026-12-27, for the owner to approve:
+The six questions that this spec left to the owner, all answered on 2026-12-27 as it proposed:
+
+1. **Cards in the page rather than windows over it**, for the tour and the tips (R12, R15): cards.
+2. **The tips are on from the start** (R20): yes, one a week at most, and one press turns them off.
+3. **A fifth page "About" on the site** for the table, in English like the site (R9): yes.
+4. **A demo that starts from the pages**, without a terminal, by a button that starts `hermes --demo` beside the
+   application: yes, after lot 3, as part of #344.
+5. **The place in the plan**: Phase 7, the lots before #246, which changes the same home page.
+6. **A first refresh made by HERMES itself**, in the background, as soon as a token is there: it reads, and writes
+   nothing. Yes: done with #356 (`storage.md` R28 and R29).
+
+Chosen on 2026-12-27, and approved by the owner that day:
 
 - **Cards in the page, not a window over it.** A window covers what the person came for, the whole page at 360 px, and
   takes the focus of whoever types; a card on the home page, which HERMES opens on, is read as well, and nothing moves
-  (R15). For Kairos the owner chose a dialog, which opens 5 seconds after its home screen (SKOHscripts/Kairos#221): this
-  is the first of the open questions.
+  (R15). For Kairos the owner chose a dialog, which opens 5 seconds after its home screen (SKOHscripts/Kairos#221); for
+  HERMES, the cards.
 - **"Tip", not "reminder".** The reminders of HERMES are the comments that WALL-E writes to the authors (`ci-robot.md`,
   `categorisation.reminders`).
 - **What the tests of R6 do not see**: a button added to a form that exists, a key of the profile, a sentence that went
@@ -474,32 +497,36 @@ Chosen on 2026-12-27, for the owner to approve:
 - **No record of the features used**, which would give the proof for all: empty on the day it comes, it would point out
   to whoever has used HERMES for months what they do every day.
 
+Chosen while building the tour (#338), on 2026-12-27:
+
+- **Four texts of the steps were corrected on a project that had just been read** (§ The steps of the tour). "Work
+  items" gave "Refresh" as what fills the page, which HERMES now does by itself (`storage.md` R28): the step says where
+  the page dates its copy, which is true for whoever turned that reading off, and in a demo. "To do" promised the
+  reason of each line: the page gives the rules of the order, above the list. "Milestones" promised a later
+  day for each release: HERMES gives none to a team that finished too little lately (`forecast.md` R12), and "Roadmap"
+  holds the releases that have dates. "Synchronise" read "the requests", which the profile may not have.
+- **The buttons of the card are neutral**: a page has one main button (`application-theme.md` R9), and on "Synchronise"
+  it is the one that the step speaks of.
+- **"Quit the tour" and "Finish" leave the person on the page where they are**, and "No thanks" on the home page: the
+  sentence that follows (R14) is then where they look.
+- **The tour waits for the token for every role**, whoever may give it: a tour of empty pages would teach nothing to a
+  role that cannot. "Features" can start it all the same.
+
 ### Open questions
 
-For the owner, each with what this spec proposes:
-
-1. **Cards in the page rather than windows over it**, for the tour and the tips (R12, R15). Proposed: cards.
-2. **The tips are on from the start** (R20). Proposed: yes, one a week at most, and one press turns them off.
-3. **A fifth page "About" on the site** for the table, in English like the site (R9). Built so with lot 2.
-4. **A demo that starts from the pages**, without a terminal: a button that starts `hermes --demo` beside the
-   application. Proposed: yes, after lot 3, as an issue of its own.
-5. **The place in the plan.** Proposed: Phase 7, the lots before #246, which changes the same home page.
+None.
 
 ### Impacts on existing specs
 
 Lot 1 changed [`skeleton.md`](skeleton.md) R8 and R11, [`application-theme.md`](application-theme.md) R6, R11 and R17,
 [`roles-permissions.md`](roles-permissions.md) R10 and [`exports-and-sharing.md`](exports-and-sharing.md) R11. Lot 2
-changed [`user-pages.md`](user-pages.md) R1 to R3 and the configuration in [`docs-site.md`](docs-site.md). Still to
-come:
+changed [`user-pages.md`](user-pages.md) R1 to R3 and the configuration in [`docs-site.md`](docs-site.md). Lot 3 changed
+[`skeleton.md`](skeleton.md) R8 and R11, [`desktop.md`](desktop.md) R5, [`application-theme.md`](application-theme.md)
+R10, R17 and R28, [`roles-permissions.md`](roles-permissions.md) R5 and R10, [`storage.md`](storage.md) R17 and
+[`weekly-report.md`](weekly-report.md) R1. Still to come, with lot 4:
 
-- Lots 3 and 4: [`skeleton.md`](skeleton.md), R8 (the tour waits for the token).
-- [`application-theme.md`](application-theme.md): R17 (the layout check walks the tour), R28 (the first screens are
-  measured without the tour).
-- [`roles-permissions.md`](roles-permissions.md): R5 (the first administrator takes the answers over), R10 and its
-  table (two addresses that ask for no right).
-- [`desktop.md`](desktop.md): R5 (its proposal stands above the card of the tour, and a tip waits for its answer).
-- [`storage.md`](storage.md): R17 (the setting `guide:<role>`).
-- [`dry-run.md`](dry-run.md): the test of R1 lists the forms of HERMES, two more; R7 (a tip reads its note in the
-  history).
+- [`roles-permissions.md`](roles-permissions.md): R10 and its table (one more address that asks for no right).
+- [`desktop.md`](desktop.md): R5 (a tip waits for the answer to its proposal).
+- [`dry-run.md`](dry-run.md): R7 (a tip reads its note in the history).
 - [`insights.md`](insights.md): R3, once the home page shows insights.
 - [`product.md`](product.md): R47 and R48 (the table and the page "Product" say the same reasons).

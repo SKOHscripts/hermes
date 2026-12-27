@@ -80,7 +80,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   its address and its project and give its token, then start HERMES again.", with a link to that page. `hermes shadow`
   stops instead (`providers.md` R33). With a token, HERMES reads the project by itself once its pages answer
   (`storage.md` R28), and the home page says when the first refresh is still to be made (`feature-guide.md` R8). The
-  same service keeps, under the
+  guided tour waits for the token (`feature-guide.md` R15). The same service keeps, under the
   account "passphrase/<data directory>", the copy of the passphrase of an encrypted installation (`encryption.md`
   R10), which no start reads to open anything.
 - **R9.** When the owner runs `hermes token set [--tracker NAME] [--profile PATH]`, HERMES reads one line from the
@@ -109,7 +109,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   "Documentation" to the documentation site. The tile of a page that the role
   may not read is not a link and names the right it needs (`roles-permissions.md` R11); a shared view has the tiles
   of its pages only (`exports-and-sharing.md` R11). Beside the title stands a link to the table of all the features
-  (`feature-guide.md` R1), and above the tiles the banner of `desktop.md` R5, when it applies.
+  (`feature-guide.md` R1), and above the tiles the banner of `desktop.md` R5, when it applies, then the card of the
+  guided tour, when it is offered or waits (`feature-guide.md` R15).
   The navigation of every page starts with "Home". Any path or
   method that no page answers gets 404 (CFG-12, CFG-33).
 - **R12.** (moved to `backlog.md` R1 on 2026-12-19, where the page reads the cache)

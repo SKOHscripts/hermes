@@ -56,7 +56,8 @@ set of rights, and a page that a role may not use says so instead of acting.
   `POST /login/setup` refuses a password of less than 8 characters ("The password needs 8 characters or more.")
   and two entries that differ ("The two passwords differ."), each with the form again; otherwise it creates the
   role "Admin" with every right, signs in under it and goes to the first page. Once an administrator exists, it
-  only goes to the sign-in page (CFG-17).
+  only goes to the sign-in page (CFG-17). The first administrator, whichever way it is created, takes over what the
+  open application answered to the guided tour (`feature-guide.md` R21).
 
 #### Signing in and out
 
@@ -134,6 +135,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | Address | Reading (`GET`) | Writing (`POST`) |
   |---|---|---|
   | `/`, `/features` (`feature-guide.md` R1) | none | |
+  | `/features/tour` (`feature-guide.md` R12) | | none |
   | `/login`, `/login/setup`, `/logout` | none | none |
   | `/unlock` (`encryption.md` R3) | none | none |
   | `/roles` and under | `settings.admin` | `settings.admin` |
@@ -189,7 +191,8 @@ set of rights, and a page that a role may not use says so instead of acting.
   rule); the chip of the open mode on a page, its sentence and its link, and none once an administrator exists
   (`RolesPagesTest.kt::createsTheFirstAdministrator`).
 - R5: the two refusals, the role created, the session, and the form gone afterwards
-  (`RolesPagesTest.kt::createsTheFirstAdministrator`).
+  (`RolesPagesTest.kt::createsTheFirstAdministrator`); the answers to the tour that the first administrator takes over,
+  by the test of `feature-guide.md` R21.
 - R6, R7, R8: the roles offered, the three wrong sign-ins, the cookie and its flags, a cookie changed, a
   password changed, the line of the role and the sign-out (`RolesPagesTest.kt::signsInAndOut`).
 - R9, R10, R11: the pages closed without cookie, a reader refused a form and a page with the sentence of the

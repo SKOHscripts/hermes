@@ -27,24 +27,30 @@ private const val TILE_FEATURES = 4
  * The home page (skeleton R11): one tile per page that the navigation shows to the viewer, under its heading, with what
  * can be done there as the installation stands [here] (feature-guide R5). It is the page shown after an unlock, so it says
  * what the unlock left to say (encryption R10), and what fills the pages while nothing does (skeleton R8, feature-guide R8).
- * It proposes the entry of the applications [menu] (desktop R5).
+ * It proposes the entry of the applications [menu] (desktop R5) and the guided [tour] (feature-guide R10), which waits while a failure
+ * is told (feature-guide R15).
  */
-internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notice: Notice? = null, menu: MenuOffer? = null) {
+internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notice: Notice? = null, menu: MenuOffer? = null, tour: Tour? = null) {
     routing {
         get("/") {
             val viewer = call.viewer
             val installation = here(call)
             val shown = notice?.take()
             val proposed = menu?.proposed(call)
+            // Taken before the page does (storage R29): the tour waits while a failure is told.
+            val unread = viewer?.takeIf { it.mayRefresh }?.unread?.invoke()
+            val walk = tour?.onHome(call, installation).takeIf { unread == null && shown?.failed != true }
             call.respondHtml {
                 pageHead(message("home.pageTitle"))
                 page("/", viewer) {
+                    lastNotice(unread)
                     div("title-row") {
                         h1 { +message("home.heading") }
                         if (viewer?.shared != true) a(href = FEATURES_PAGE) { +message("features.all") }
                     }
                     lastNotice(shown)
                     proposed?.let { menuProposal(it) }
+                    walk?.let { tourOffer(it) }
                     whatFillsThePages(installation, viewer)
                     p { +message("home.intro") }
                     // The tiles stand under the headings of the navigation, the home page itself aside.
