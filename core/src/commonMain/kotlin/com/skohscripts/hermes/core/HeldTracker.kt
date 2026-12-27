@@ -20,6 +20,8 @@ class HeldTracker(
     override val capabilities: Set<Capability>
         get() = if (refusal is TrackerError.ReadOnly) inner.capabilities - setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES) else inner.capabilities
 
+    override val allowance: Allowance? get() = inner.allowance
+
     override suspend fun workItems(): List<WorkItem> = inner.workItems()
     override suspend fun workItem(number: Long): WorkItem = inner.workItem(number)
     override suspend fun labels(): List<Label> = inner.labels()

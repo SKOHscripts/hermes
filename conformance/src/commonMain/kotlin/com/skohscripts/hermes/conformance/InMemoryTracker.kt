@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.conformance
 
+import com.skohscripts.hermes.core.Allowance
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.DELIVERY_TRACKER_WRITE
@@ -48,6 +49,9 @@ class InMemoryTracker(
     private val milestones = milestones.toMutableList()
 
     override val capabilities: Set<Capability> = setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES, Capability.MILESTONES, Capability.START_DATES, Capability.ASSIGNEES)
+
+    /** It counts no request. */
+    override val allowance: Allowance? = null
 
     override suspend fun workItems(): List<WorkItem> = items.values.sortedBy { it.number }
 

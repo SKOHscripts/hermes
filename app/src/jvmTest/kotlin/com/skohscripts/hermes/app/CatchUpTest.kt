@@ -2,6 +2,7 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.Allowance
 import com.skohscripts.hermes.core.FamilyItem
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HistoryEvent
@@ -115,6 +116,26 @@ class CatchUpTest {
             )
         }
         assertEquals(0, fake.writeAttempts)
+        assertEquals(emptyList(), err)
+    }
+
+    /** machine-learning R57: the reading leaves a fifth of the limit of the tracker to the other tools of the person, without a word; what still waits is read once more of it is left. */
+    @Test
+    fun leavesAFifthOfTheLimit() = runTest {
+        val fake = history()
+        // 100 requests an hour, two of them for each work item.
+        val counted = object : DeliveryTracker by tracker(fake) {
+            override var allowance = Allowance(100, 23, kotlin.time.Instant.parse("2026-03-18T10:30:00Z"))
+            override suspend fun labelEvents(number: Long) = tracker(fake).labelEvents(number).also { allowance = allowance.copy(left = allowance.left - 2) }
+        }
+        openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
+            record.refreshed(tracker(fake).workItems(), null)
+            assertEquals(listOf(FirstReading(2), FirstReading(0)), List(2) { record.readWaiting(counted) })
+            // The hour is over: what was left of it says nothing any more.
+            counted.allowance = counted.allowance.copy(until = kotlin.time.Instant.parse("2026-03-18T10:00:00Z"))
+            assertEquals(FirstReading(1), record.readWaiting(counted))
+        }
+        base().use { assertEquals(0, it.counts().waiting) }
         assertEquals(emptyList(), err)
     }
 

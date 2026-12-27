@@ -28,9 +28,9 @@ The rest of the domain (the section written in a request, the cache, the sync an
 Status: implemented on 2026-12-18, for the delivery-tracker connector (#66), and on 2026-12-19 for the reads of the
 request-tracker connector (#91) and the comments of a work item (#120), on 2026-12-23 for the hierarchy and the last
 comments of a project (#176), on 2026-12-24 for the command of the shadow run (#214), on 2026-12-26 for the reads of the
-GitHub connector (#46), on 2026-12-27 for its writes (#264); the rest of the domain is in the specs that § Out of scope
-names, and acceptance step A1, the shadow run, was replaced on 2026-12-26 by a comparison of both versions on a copy of
-the data (#28). Tickets: #66, #46, #264.
+GitHub connector (#46), on 2026-12-27 for its writes (#264) and for what is left of the limit of a tracker (#238); the
+rest of the domain is in the specs that § Out of scope names, and acceptance step A1, the shadow run, was replaced on
+2026-12-26 by a comparison of both versions on a copy of the data (#28). Tickets: #66, #46, #264, #238.
 
 ## 1. Business need
 
@@ -133,6 +133,16 @@ configured address.
     ("relates to" when the tracker gives none, "blocks", "is blocked by"); an entry without a number is left out;
   - the label history and the milestone history of a work item: each event's ID, whether it added or removed, its
     date, and the label's or milestone's name (empty when the tracker no longer has it), sorted by date, ascending.
+- **R48.** When the answer to a request says what is left of the tracker's limit of requests, whether the request
+  succeeded or not, the connector keeps it until another answer says it: the limit, how many requests are left of it,
+  and when the tracker counts again from nothing, which it finds from the `Date` of the answer as R35 says. An answer
+  that lacks one of the three changes nothing, and a tracker that never says them has no known limit. HERMES uses it to
+  leave requests to the other tools of the person (`storage.md` R32, `machine-learning.md` R57).
+
+  | Tracker | The limit | What is left | The end |
+  |---|---|---|---|
+  | GitHub, in the answers to its queries: its writes have another limit (R42) | `x-ratelimit-limit` | `x-ratelimit-remaining` | `x-ratelimit-reset` |
+  | GitLab, in the answers of its own address (R29) | `RateLimit-Observed` and `RateLimit-Remaining` added up | `RateLimit-Remaining` | `RateLimit-Reset` |
 
 #### Capabilities
 
@@ -591,6 +601,10 @@ configured address.
   (`GitLabTrackerTest.kt::retriesOnlyReadsThatCannotConnect`).
 - R8: `GitLabTrackerTest.kt::readsLabelsMilestonesMembersLinksAndHistories`,
   `TrackerContractTest.kt::readsWhatItsCapabilitiesAllow`.
+- R48: what the answer to a query says, one that lacks a part of it, one without a date, and a write
+  (`GitHubTrackerTest.kt::knowsWhatIsLeftOfTheLimit`); the limit of GitLab added up, and a file of another address
+  (`GitLabTrackerTest.kt::knowsWhatIsLeftOfTheLimit`); through the lock of the dry run and a plan, and a tracker without
+  a limit (`TrackerContractTest.kt::saysWhatIsLeftThroughItsFronts`).
 - R9: `TrackerContractTest.kt::refusesWhatItsCapabilitiesLack`.
 - R10: `GitLabTrackerTest.kt::sendsAChangeInOneRequest`, `TrackerContractTest.kt::appliesAChange`; a closing alone
   and with a description, a reopening (`GitLabTrackerTest.kt::closesAndReopensAWorkItem`), and both connectors giving
@@ -786,15 +800,16 @@ Each feature of the inventory that this spec does not cover is in the spec named
 - **`conformance`**, `FakeGitHub.kt`: the synthetic GitHub, a pure handler that answers those queries by their name, as
   `FakeGitLab` does, over issues, pull requests, links, parents, comments and events that a test gives it, and applies
   the writes of R43 and R44 as GitHub was seen to (§ Decisions): it keeps them in `writes`.
-- **`core`**, `DeliveryTracker.kt`: the interface `DeliveryTracker` (`capabilities`, `workItems`, `workItem`, `labels`,
-  `milestones`, `members`, `links`, `labelEvents`, `milestoneEvents`, `update`, `addLink`, `removeLink`,
-  `createMilestone`, `updateMilestone`, `createLabel`, `renameLabel`, `deleteLabel`, `family`, `attachment`); the enum
-  `Capability`; `WorkItemChange`; `DescriptionWrites` (the managed regions and the backup); `CurrentRole`, a coroutine
-  context element; `PlannedWrite`; `ErrorDescription` (R6) with its two cases and their normalisation;
-  `TrackerError` and `TrackerException`, which carries an optional `ErrorDescription`; what R46 needs of an error is in
-  its class (`Unreachable` has its host, its `NoAnswer` and its `TrackerProxy`); `DELIVERY_TRACKER_WRITE`, the
-  capabilities of R14. Two functions shared by both connectors: `checkWriteLock(method, path, required, readOnlyPaths)`
-  (R14) and `guardDescription(number, live, new, rules, backup)` (R12, R13).
+- **`core`**, `DeliveryTracker.kt`: the interface `DeliveryTracker` (`capabilities`, `allowance`, `workItems`,
+  `workItem`, `labels`, `milestones`, `members`, `links`, `labelEvents`, `milestoneEvents`, `update`, `addLink`,
+  `removeLink`, `createMilestone`, `updateMilestone`, `createLabel`, `renameLabel`, `deleteLabel`, `family`,
+  `attachment`); the enum `Capability`; `WorkItemChange`; `DescriptionWrites` (the managed regions and the backup);
+  `CurrentRole`, a coroutine context element; `PlannedWrite`; `ErrorDescription` (R6) with its two cases and their
+  normalisation; `TrackerError` and `TrackerException`, which carries an optional `ErrorDescription`; what R46 needs of
+  an error is in its class (`Unreachable` has its host, its `NoAnswer` and its `TrackerProxy`);
+  `DELIVERY_TRACKER_WRITE`, the capabilities of R14. Two functions shared by both connectors:
+  `checkWriteLock(method, path, required, readOnlyPaths)` (R14) and `guardDescription(number, live, new, rules, backup)`
+  (R12, R13).
 - **`core`**, `WorkItem.kt`: `WorkItem` with R1's fields, the new ones with defaults so that the skeleton's callers
   build it as before; `Label`, `Milestone`, `Member`, `Link`, `LinkType`, `HistoryEvent`.
 - **`providers`**, `GitLabTracker.kt`: `GitLabTracker(apiUrl, project, token, client, descriptionWrites = null,
@@ -818,10 +833,11 @@ Each feature of the inventory that this spec does not cover is in the spec named
   answer into the "cannot reach" error with its description: the class of the exception or the words of the engine give
   the cause, and the message of the engine is the detail of R6. A request that cannot be built is the error of R5 on the
   token, the only header that is not HERMES's own. `HttpResponse.secondsUntil(epoch)` counts on the clock of the tracker
-  (R35). `HttpClient.decoded(body, read)` turns a web page, and a body that `read` cannot decode, into their errors.
-  Whoever builds a client says with two of its attributes what a connector cannot know: `PROXY`, the proxy that the
-  message names, and `ERROR_OUTPUT`, where the words of the engine and of the decoder go. They are set in the
-  configuration of the client (`install`), which the derived client applies again.
+  (R35), and `HttpResponse.allowance()` reads the headers of R48, which both connectors keep.
+  `HttpClient.decoded(body, read)` turns a web page, and a body that `read` cannot decode, into their errors. Whoever
+  builds a client says with two of its attributes what a connector cannot know: `PROXY`, the proxy that the message
+  names, and `ERROR_OUTPUT`, where the words of the engine and of the decoder go. They are set in the configuration of
+  the client (`install`), which the derived client applies again.
 - **`app`**, `Advice.kt`: `Reached.whatToDo(error)` is R46, a branch for each line of its table; `Said.advice` carries
   the sentences to `lastNotice` (`application-theme.md` R27), which writes a link for a viewer who has its right.
   `Network.kt` sets the two attributes of the application's clients, and `Main.kt` of WALL-E the second.
@@ -855,6 +871,7 @@ None: nothing is stored.
 
 | Function of `DeliveryTracker` | Result | Capability |
 |---|---|---|
+| `allowance`, with `Allowance(limit, left, until)` | what the last answer that says it leaves of the limit, `null` before one (R48); asks nothing | none |
 | `workItems()` | every work item, sorted by number (R1) | none |
 | `workItem(number)` | one work item (R8) | none |
 | `labels()`, `labelEvents(number)` | labels; label events (R8) | labels; labels and history |
@@ -982,6 +999,7 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
 | R30 | `Network.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `NetworkTest.kt` |
 | R46 | `Advice.kt`, `ProductReader.kt`, `AutoRefresh.kt`, `Theme.kt` | `AdviceTest.kt`, `MilestonesPageTest.kt`, `AutoRefreshTest.kt` |
 | R47 | `Connectors.kt`, `Advice.kt`, `SettingsPage.kt` | `ConnectorsTest.kt`, `SettingsPageTest.kt` |
+| R48 | `Http.kt`, `DeliveryTracker.kt`, `GitHubTracker.kt`, `GitLabTracker.kt`, `HeldTracker.kt`, `PlanningTracker.kt` | `GitHubTrackerTest.kt`, `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -1057,6 +1075,15 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
   a wait that was already over: HERMES asked again every second for a minute, which GitHub answers with refusals and may
   punish ("may result in the banning of your integration"), and the page named a time in the past. The answer has its
   `Date`, so the difference holds on any machine. `Retry-After` is a duration and needs no clock.
+- **What is left is read from the answers, and the limit of GitLab is a sum** (2026-12-27, #238). GitLab documents its
+  `RateLimit-Limit` as brought back to one minute: 7,200 requests an hour show 120, and 1,400 left of them would look
+  like more than the whole. `RateLimit-Observed` and `RateLimit-Remaining` count over the real period
+  (`lib/gitlab/rack_attack/request_throttle_data.rb` of GitLab). Rejected: `GET /rate_limit` of GitHub, one request
+  more, which GitHub itself advises against ("you should use the rate limit response headers instead"), and which GitLab
+  does not have; a limit written in the profile, which the person would have to know and keep right. An older GitLab
+  gives these headers with its refusals only: it is read as a tracker that says nothing.
+- **`allowance` has no default** (2026-12-27, #238): a tracker put in front of another one, such as the lock of the dry
+  run, would otherwise hide what it says, and the readings would take all of the limit without a word.
 - **A label and an event of GitHub have the ID 0** (2026-12-26, #46): its query endpoint gives them no number, and
   nothing in HERMES reads these two. Rejected: a second read by REST for a number nobody uses.
 - **Two reads, not one** (2026-12-23, #176): the hierarchy and the comments are separate operations so that a

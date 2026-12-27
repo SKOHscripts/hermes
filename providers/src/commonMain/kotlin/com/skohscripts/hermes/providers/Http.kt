@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.providers
 
+import com.skohscripts.hermes.core.Allowance
 import com.skohscripts.hermes.core.ErrorDescription
 import com.skohscripts.hermes.core.NoAnswer
 import com.skohscripts.hermes.core.TrackerError
@@ -24,6 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 private const val TIMEOUT_MILLIS = 20_000L
 
@@ -89,12 +91,24 @@ internal suspend fun HttpClient.sendOrUnreachable(host: String, url: String, bui
 }
 
 /**
- * The seconds left until [epoch], which the tracker counts on its own clock (providers R35): that of the `Date` of this answer, or this
+ * The seconds left until [epoch], which the tracker counts on its own clock (providers R35, R48): that of the `Date` of this answer, or this
  * machine's when it has none.
  */
 internal fun HttpResponse.secondsUntil(epoch: Long): Long {
     val answered = headers[HttpHeaders.Date]?.let { runCatching { it.fromHttpToGmtDate().timestamp / 1000 }.getOrNull() }
     return epoch - (answered ?: Clock.System.now().epochSeconds)
+}
+
+/**
+ * What this answer says is left of the limit of requests of its tracker (providers R48), by the headers of GitHub, then by those of GitLab, whose
+ * `RateLimit-Limit` is that of one minute whatever the period: `null` when it does not say it whole.
+ */
+internal fun HttpResponse.allowance(): Allowance? {
+    fun number(name: String) = headers[name]?.toLongOrNull()
+    val left = number("x-ratelimit-remaining") ?: number("RateLimit-Remaining") ?: return null
+    val limit = number("x-ratelimit-limit") ?: number("RateLimit-Observed")?.let { it + left } ?: return null
+    val until = number("x-ratelimit-reset") ?: number("RateLimit-Reset") ?: return null
+    return Allowance(limit, left, Clock.System.now() + secondsUntil(until).seconds)
 }
 
 /** What [read] makes of the [body] of an answer (providers R5); a web page, or a body that does not decode, is an unexpected answer. */

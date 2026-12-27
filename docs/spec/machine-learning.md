@@ -150,10 +150,10 @@ a person applies.
   and records the events with their real days (R6): the closed work items first, the last closed first, then the open
   ones. Those of the project come with the reading of its whole history (`storage.md` R25, R30); what still waits once
   that one has ended, and what the learning sources hold, is read after each refresh, 500 work items at most. A reading
-  that the tracker refuses stops until the next refresh, and the learning page says how many work items still wait
-  (R35). A training reads every closed work item of the base, whatever its age: its stays in each workflow state for the
-  durations, its weight for the effort, its labels, its release, its priority, its blockers and its links for the
-  proposals, its texts for the resemblance.
+  that the tracker refuses, or that comes to the fifth of the limit that `storage.md` R32 leaves, stops until the next
+  refresh, and the learning page says how many work items still wait (R35). A training reads every closed work item of
+  the base, whatever its age: its stays in each workflow state for the durations, its weight for the effort, its labels,
+  its release, its priority, its blockers and its links for the proposals, its texts for the resemblance.
 - **R9.** When work items of several projects are compared, a workflow state counts by its rank among the workflow
   states of the profile, and a criterion (theme, type, priority) by its name in the profile (`categorisation.md`
   R1). A work item whose labels match no workflow state gives its creation and its closing only.
@@ -1130,8 +1130,9 @@ the others are planned.
 - R57: the closed work items of a project enter the base, their history is read once, the closed ones first, and a
   training reads them whatever their age (`LearningBaseTest.kt::holdsTheClosedItemsOfAProject`,
   `LearningBaseTest.kt::theLastClosedWaitFirst`, `CatchUpTest.kt::readsClosedItemsFirstAndOnce`,
-  `CatchUpTest.kt::stopsWhenTheTrackerRefuses`, `CatchUpTest.kt::readsTheOlderCommentsWithTheHistory`,
-  `ExamplesTest.kt::trainsOnClosedItemsWhateverTheirAge`, the last one planned).
+  `CatchUpTest.kt::stopsWhenTheTrackerRefuses`, `CatchUpTest.kt::leavesAFifthOfTheLimit`,
+  `CatchUpTest.kt::readsTheOlderCommentsWithTheHistory`, `ExamplesTest.kt::trainsOnClosedItemsWhateverTheirAge`, the
+  last one planned).
 - R9, R10: states compared by rank, other projects weighing half (`ExamplesTest.kt::poolsProjectsBelowTheMinimum`).
 - R41: the base is a file of its own, which the cache takes nothing from; a file it cannot read is refused
   unchanged, a base of an older version is upgraded with what it held, and a base that fails stops neither a start
@@ -1719,6 +1720,10 @@ The first nine rows exist; the others are planned.
     figures says that it runs, then when it ended.
   - *One work item at a time, two requests each*, as the reading of `storage.md` R25 does, for the reason given there
     ("One work item at a time").
+  - *It leaves a fifth of the limit without a word* (2026-12-27, #238): it is no failure, nobody waits for it, and the
+    learning page counts what waits. It does not rest until the tracker counts again, as the reading of `storage.md` R32
+    does: the next refresh starts it again, and a base that waits a day longer changes nothing on the pages. A learning
+    source is known by its own answers only, so each one costs one work item before it stops.
   - *A work item that the tracker no longer has is passed over*, not retried: it would stop every reading at the
     same place. Any other refusal stops the reading: a token refused or a tracker out of reach will refuse the
     next work item too.

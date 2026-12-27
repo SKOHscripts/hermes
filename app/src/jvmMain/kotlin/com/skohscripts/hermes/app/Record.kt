@@ -346,8 +346,9 @@ internal class Record private constructor(
     /**
      * The first reading (machine-learning R57): reads from [tracker], by reads only, the history of the work items
      * that wait for it, [limit] at most, the closed ones first, and records each as it is read. What the tracker
-     * refuses stops the reading until the next refresh, and is said on the error output; a work item that the
-     * tracker no longer has stops waiting, with the events it had. A tracker without history is not asked.
+     * refuses stops the reading until the next refresh, and is said on the error output; so does, without a word, what the reading leaves of
+     * the limit of the tracker to the other tools (storage R32). A work item that the tracker no longer has stops waiting, with the events it had.
+     * A tracker without history is not asked.
      */
     suspend fun readWaiting(tracker: DeliveryTracker, limit: Int = FIRST_READING_LIMIT): FirstReading = readWaiting(tracker, delivery.project, limit)
 
@@ -364,6 +365,7 @@ internal class Record private constructor(
         }
         var read = 0
         for (number in waiting) {
+            if (tracker.sparedUntil(now()) != null) break
             try {
                 val asked = now()
                 recordHistory(tracker, ItemEvents(number, tracker.milestoneEvents(number), tracker.labelEvents(number), asked), project)

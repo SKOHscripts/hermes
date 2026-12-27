@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.Allowance
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HistoryEvent
@@ -46,6 +47,8 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaInstant
+import kotlin.time.toKotlinInstant
 
 class HistoryReadingTest {
     private val example = parseProfile(File("../profiles/example.json").readText())
@@ -71,6 +74,9 @@ class HistoryReadingTest {
     private class Past(@Volatile var items: List<WorkItem>, @Volatile var before: suspend (Long) -> Unit = {}) : DeliveryTracker by InMemoryTracker(emptyList()) {
         val given: MutableList<Long> = Collections.synchronizedList(mutableListOf())
         override val capabilities = setOf(Capability.HISTORY)
+
+        @Volatile
+        override var allowance: Allowance? = null
         override suspend fun workItems(): List<WorkItem> = items
 
         override suspend fun milestoneEvents(number: Long): List<HistoryEvent> {
@@ -93,7 +99,17 @@ class HistoryReadingTest {
     /** The same, once a refresh read the work items of [past]. */
     private fun refreshed(past: Past, hours: Int = 24) = reached(past, hours).also { store.replaceProjectCache(address, "group/app", past.items, emptyList(), it.profile.tracking()) }
 
-    private fun reading(one: Reached, pause: suspend (Long) -> Unit = { awaitCancellation() }) = HistoryReading(listOf(one), store, err::add, pause = pause) { time.now }
+    /** The tracker of [past] counts [limit] requests an hour, [left] of them left in the one that runs; two of them read a work item, each after [before]. */
+    private fun counting(past: Past, left: Long, limit: Long = 100, before: suspend (Long) -> Unit = {}) {
+        fun hour(left: Long) = Allowance(limit, left, time.now.plusSeconds(3600).toKotlinInstant())
+        past.allowance = hour(left)
+        past.before = { number ->
+            before(number)
+            past.allowance = past.allowance!!.let { if (it.until.toJavaInstant() <= time.now) hour(limit - 1) else it.copy(left = it.left - 1) }
+        }
+    }
+
+    private fun reading(vararg ones: Reached, pause: suspend (Long) -> Unit = { awaitCancellation() }) = HistoryReading(ones.toList(), store, err::add, pause = pause) { time.now }
 
     /** Serves the pages of [one], which HERMES reads by itself. */
     private fun pages(one: Reached, check: suspend (HttpClient, HistoryReading) -> Unit) = testApplication {
@@ -249,6 +265,80 @@ class HistoryReadingTest {
         assertEquals((1L..5L).toList(), past.given)
         assertEquals(settled(1, 2, 3, 4, 5), figures())
         assertNull(store.cutReading(one.profile.deliveryTracker))
+    }
+
+    /**
+     * storage R32: a reading that HERMES started by itself leaves a fifth of the limit of the tracker to the other tools of the person, or what a
+     * synchronisation can take there, here 30 open work items and a tenth of 30, when that is more and the limit can hold it: it rests until the
+     * tracker counts again, then goes on, without a page and without an error.
+     */
+    @Test
+    fun leavesAFifthOfTheLimit() = runBlocking {
+        val past = Past((1L..30L).map(::item))
+        counting(past, left = 47, limit = 200)
+        val limits = listOf(50L, 30L, 200L).iterator()
+        val waited = Collections.synchronizedList(mutableListOf<Pair<Long, Int>>())
+        val one = refreshed(past)
+        // Another address has a limit of its own.
+        val other = example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = "https://other.example.org/api/v4", project = "group/app"))
+        store.replaceProjectCache(other.deliveryTracker.apiUrl, "group/app", past.items, emptyList(), other.tracking())
+        reading(one, Reached(other, InMemoryTracker(emptyList()), DryRun(store, other.deliveryTracker))) { seconds ->
+            waited += seconds to past.given.size
+            time += seconds.seconds
+            limits.next().let { counting(past, left = it, limit = it) }
+        }.use { history ->
+            history.start()
+            until("the end") { readAt() != null && history.of(one) == null }
+        }
+        // 40 are left of 200, 33 of 50, and 6 of 30, too few for a synchronisation.
+        assertEquals(listOf(3601L to 4, 3601L to 13, 3601L to 25), waited)
+        assertEquals((1L..30L).toList(), past.given)
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * storage R26, R32: a reading that a person asked for, one that ran or rested by itself included, leaves a tenth of the limit, or what a
+     * synchronisation can take, here 12 open work items and a tenth of 12, and that through its rests, until it ends. The page says why it rests,
+     * and no notice does.
+     */
+    @Test
+    fun goesFurtherWhenAsked() {
+        val gate = CompletableDeferred<Unit>()
+        val past = Past((1L..12L).map(::item))
+        counting(past, left = 23) { if (it == 2L) gate.await() }
+        val one = reached(past)
+        pages(one) { client, history ->
+            suspend fun rests(read: Int, given: Int) {
+                until("the rest after $given") { past.given.size == given && history.of(one)?.until != null }
+                val page = client.get("/milestones").bodyAsText()
+                val sentence = "The history of the tracker was read for $read of 12 work items: HERMES leaves the last requests that the tracker allows to your " +
+                    "other tools, and goes on by itself at ${localTime(time.now.plusSeconds(3601))}."
+                assertTrue(sentence in page && noticeOf(page) == null, page)
+            }
+
+            until("the second work item") { history.of(one)?.read == 1 }
+            client.post("/refresh/history")
+            gate.complete(Unit)
+            rests(read = 5, given = 5)
+            time += 3601.seconds
+            counting(past, left = 19, limit = 50)
+            client.get("/milestones")
+            rests(read = 8, given = 8)
+            time += 3601.seconds
+            counting(past, left = 100)
+            client.get("/milestones")
+            until("the end") { readAt() != null && history.of(one) == null }
+
+            // The next one is HERMES's own again, until somebody asks.
+            past.items = (1L..12L).map { item(it, "2026-04-01T08:00:00Z") }
+            time += 30.days
+            counting(past, left = 25, limit = 200)
+            client.get("/milestones")
+            rests(read = 0, given = 12)
+            client.post("/refresh/history")
+            rests(read = 3, given = 15)
+        }
+        assertEquals(emptyList(), err)
     }
 
     /** storage R25, R28: "Refresh" does not wait for a reading of the history, which reads what changed or came meanwhile before it writes anything. */
