@@ -23,7 +23,8 @@ Status: implemented on 2026-12-18, the pure engine (#70) and the run (#73), and 
 run (#110) and the run in the application, with its preview (#112), and on 2026-12-23 the panels of the work items
 and themes pages (#114), and on 2026-12-25 the progress of a synchronisation and its time left (#113). The buttons
 of "Synchronise" beside its title (a part of R30, #245) implemented on 2026-12-25. The link to a request declared by its
-connector (R45, #288) implemented on 2026-12-27. Tickets: #70, #73, #110, #112, #113, #114, #245, #288, #345.
+connector (R45, #288), and the keys that a profile may leave out (R46, R47, #349), implemented on 2026-12-27. Tickets:
+#70, #73, #110, #112, #113, #114, #245, #288, #345, #349.
 
 ## 1. Business need
 
@@ -123,7 +124,7 @@ reference's order and applies them, so that native WALL-E replaces the generated
   while those items propagate with the others; a dependency whose blocker is on no cycle still propagates, even when the item
   blocked is on a cycle (DEP-12).
 - **R10.** When HERMES plans the priorities (DEP-09), level 1 being the highest and the lowest level being the size of
-  the profile's priority scale (at least one level, else the plan is refused), every item on a dependency that R9 keeps
+  the profile's priority scale (without a scale, no priority is planned: R47), every item on a dependency that R9 keeps
   and that has no priority starts at the lowest level; then, repeatedly until nothing changes, a blocker whose level is
   lower than one level above the item it blocks (level 1 at best) is raised to that level. A priority is never lowered,
   and only work-item blockers raise one. When an item at level 1 is blocked by one at level 1, both stay there and the
@@ -395,13 +396,29 @@ reference's order and applies them, so that native WALL-E replaces the generated
 
 #### The settings
 
-- **R25.** When a profile holds the `dependencies` object, HERMES validates its keys as it validates the others
-  (`skeleton.md` R6), every problem listed: every text and marker of § Interfaces is non-empty, the sync marker holds
-  `{ids}`, the start marker of a context table and each address hold `{id}`, there are exactly five column titles, and
-  at least one heading, lifted word and priority level; the texts of a context table, when given, are a title holding
-  `{link}`, two column titles and four field names. The run reads its texts, markers, states, scale, suffix, theme
-  family, must-have pair and mirror switch from there (decision 0006). The key `requestLink`, the pattern of a link to
-  a request until 1.0.0, is no longer used (R45): a profile may still hold it, whatever its value (`skeleton.md` R6).
+- **R25.** When a profile holds the `dependencies` object, HERMES validates the keys that it gives, none of which is
+  required (R46), as it validates the others (`skeleton.md` R6), every problem listed: every text and marker of
+  § Interfaces is non-empty, the sync marker holds `{ids}`, the start marker of a context table and each address hold
+  `{id}`, there are exactly five column titles and at least one lifted word; the texts of a context table, when given,
+  are a title holding `{link}`, two column titles and four field names. The run reads its texts, markers, states, scale,
+  suffix, theme family, must-have pair and mirror switch from there (decision 0006). The key `requestLink`, the pattern
+  of a link to a request until 1.0.0, is no longer used (R45): a profile may still hold it, whatever its value
+  (`skeleton.md` R6).
+- **R46.** When the `dependencies` object leaves a key out, HERMES takes its default (§ Interfaces, "Profile keys"), so
+  that a profile holds only the words that its team changes. The words, the column titles and the markers have those of
+  the example profile. The headings, the near-final states, the workflow states and the priority scale are empty, as
+  each of these lists may also be given, and the release convention has no suffix: HERMES does not guess the words of a
+  team, and R47 says what stops without them. A profile without the object has the same defaults on the pages, which
+  only read, and no run (§ Errors).
+- **R47.** When a step rests on a key that the profile leaves out, or gives empty, it writes nothing and notes nothing:
+  - without `headings`, nothing says what blocks a work item, nor that nothing does. The run adds and rewrites no
+    section (R17, R19, R28), reads and creates no native link (R17), and neither sets nor lifts the blocked label (R20);
+    the edit page has no "Blocked by" (`backlog.md` R13);
+  - without `priorityScale`, it plans no priority and names no tie (R10);
+  - without `releaseSuffix`, it plans no release: the propagation sets, corrects and creates no milestone (R11, R44);
+  - without `workflowStates`, nothing says whether a work item has another state: the one that loses the blocked label
+    gets no fallback state (R8), and a synchronisation gives no solvable state (`links.md` R11);
+  - without `themes`, `mustHave` or `blockedLabel`, R16 and R8 say it.
 
 ### Business rules and data
 
@@ -444,7 +461,7 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - An item listed as its own blocker: ignored by R7; R9 reports it among the cycles, as the reference does.
 - A blocker that is not read: blocking (R6, R7), propagates nothing (R9), and keeps the status its row says (R13).
 - A request blocker without a known version: no release required (R11).
-- An empty priority scale: the plan is refused, as there is no lowest level (R10); a scale of one level ties every
+- An empty priority scale: no priority is planned, as there is no lowest level (R47); a scale of one level ties every
   blocked item at level 1 with its blocker.
 - Hundreds of items: the cycles of R9 are found by one search per item, and the fixed points of R10 and R11 run at
   most as many passes as items plus two, each search and each pass linear in the dependencies; a description is read in time linear in its length times its number of lines.
@@ -503,7 +520,7 @@ reference's order and applies them, so that native WALL-E replaces the generated
   `dependencies/applyLabelChange.json` replays.
 - R9: closed and unread blockers, cycles, items downstream of a cycle and between two cycles, a blocker outside a cycle
   (`DependenciesTest.kt::leavesCyclesAndClosedItemsOut`); the fixture `dependencies/propagationPlan.json` replays.
-- R10: one level above, never lowered, chains, ties, default priority, causes, an empty scale refused
+- R10: one level above, never lowered, chains, ties, default priority, causes
   (`DependenciesTest.kt::raisesBlockersOneLevelAbove`); the fixture `dependencies/propagationPlan.json` replays.
 - R11: blocker releases by version, request versions, prefix harmonised on open items only, never lowered, causes
   (`DependenciesTest.kt::propagatesReleases`); the fixture `dependencies/propagationPlan.json` replays.
@@ -597,6 +614,15 @@ reference's order and applies them, so that native WALL-E replaces the generated
 - R25: a full `dependencies` object decodes, with its defaults; every problem is listed
   (`ProfileTest.kt::readsTheDependencySettings`, `ProfileTest.kt::listsEveryProblemOfTheDependencySettings`). The key no
   longer used is proved with `skeleton.md` R6.
+- R46: an empty object, whose lists are empty; one word alone; a list given empty
+  (`ProfileTest.kt::givesEachDependencyKeyItsDefault`); the words of the example profile
+  (`ProfileFilesTest.kt::theDefaultsAreTheWordsOfTheExample`); the schema requires no key either (`skeleton.md` R7),
+  and a field left blank on "Settings" leaves its key out (`settings.md` R2).
+- R47: a plan without scale and one without suffix (`DependenciesTest.kt::plansNothingWithoutAScaleOrASuffix`); a run on
+  a project with sections, native links, priorities, releases and blocked labels, first with an empty object, which
+  reads no link and writes nothing, then with every key but one, which loses the writes of that key and no other
+  (`DependencyRunTest.kt::writesNothingForAKeyLeftOut`); the edit page and the synchronisation in `backlog.md` R13 and
+  `links.md` R11.
 
 ### Out of scope / deferred
 
@@ -692,7 +718,7 @@ None: nothing is stored.
 | `derivedStateChanges` | the items read, near-final states, blocked label, fallback state, workflow states | the non-empty changes by number |
 | `applyLabelChange` | labels, labels to add, labels to remove | the labels after the change, with exclusive scoped labels (R40) |
 | `withScopeRule` | a change, the labels of its item | the change, with the removals that R40 implies (R20) |
-| `propagationPlan` | the items read, request versions by number, lowest level (≥ 1), release suffix | `PropagationPlan(changes, cycles, ties)` |
+| `propagationPlan` | the items read, request versions by number, lowest level (0 without a scale), release suffix (empty without a convention) | `PropagationPlan(changes, cycles, ties)` |
 | `priorityLevel` | labels, priority scale | the level from 1, or `null` |
 | `toWorkItemChange` | the item's current level or `null`, priority scale, milestone IDs by title | `WorkItemChange` or `null` |
 
@@ -708,31 +734,33 @@ text (R16 to R20), and what it sends: a blocker to link (`link`, with the `repla
 link, negative for a mark planned with the run, which is looked up when it is sent, `dry-run.md` R6), or a `WorkItemChange`, with the description read by R15 (`read`) and whether the sync marker is set when it
 is sent (`syncLinks`).
 
-**Profile keys** (R25), in the optional `dependencies` object of a profile; every key is required unless said, every
-string has at least one character, and every list holds strings of at least one character:
+**Profile keys** (R25, R46), in the optional `dependencies` object of a profile; every key is optional, every string has
+at least one character, and every list holds strings of at least one character. In an object that is given, the keys
+after the dot are required:
 
-| Key | Type | Rule |
+| Key | Type | Rule and default |
 |---|---|---|
-| `headings` | list, ≥ 1 | the accepted spellings of the heading, the first one written (R1) |
-| `columns` | list, exactly 5 | the column titles (R13) |
-| `workItemSource`, `requestSource` | string | the names of the two sources (R2) |
-| `liftedWords` | list, ≥ 1 | the accepted spellings of the lifted word, the first one written (R2) |
-| `blockingWord`, `openWord`, `developmentFinishedWord`, `closedWord`, `help` | string | the words and the help sentence (R13) |
-| `tableMarkers.start`, `tableMarkers.end` | string | the markers of the table (R13) |
-| `syncMarker` | string holding `{ids}` | the sync marker (R5) |
-| `contextMarkers.start`, `contextMarkers.end` | string, the start holding `{id}` | the markers of a context table (R2) |
-| `steeringMarkers.start`, `steeringMarkers.end` | string | the markers of the steering block (R14, `guards.md` R7) |
-| `workItemAddress`, `requestAddress` | string holding `{id}`, optional | the addresses written in links; absent, `#<n>` (R13), and those of the example are replaced (`skeleton.md` R25); the second is also read as a link to a request (R45); with several delivery trackers, the first is in the `context` of each (`product.md` R5) |
-| `nearFinalStates`, `workflowStates` | list | the near-final and all the workflow states (R6, R8) |
-| `blockedLabel`, `fallbackState` | string, optional | the derived states; no blocked label switches them off (R8) |
-| `priorityScale` | list, ≥ 1 | the priority labels, highest level first (R10, R12) |
-| `releaseSuffix` | string | the suffix of the release convention (R11) |
-| `createMissingReleases` | boolean, optional, `false` by default | the creation of a missing release milestone (R44) |
-| `newReleaseDays` | whole number, 1 to 520, optional, 50 by default | its due date, in working days (R44) |
-| `themes.prefix`, `themes.separator` | string; the object optional | the theme family; absent, no ancestor labels (R16) |
-| `mustHave.label`, `mustHave.milestone` | string; the object optional | the must-have pair; absent, no must-have milestone (R16) |
-| `nativeLinks` | boolean, optional, `true` by default | the native link mirror (R17) |
-| `requestContext.title` | string holding `{link}`; the object optional | the title of a context table; absent, none is written (R27) |
+| `headings` | list, empty by default | the accepted spellings of the heading, the first one written (R1); empty, R47 |
+| `columns` | list, exactly 5 | the column titles (R13); by default `Blocker`, `Source`, `Version`, `Status`, `Blocking` |
+| `workItemSource`, `requestSource` | string | the names of the two sources (R2); by default `Tracker`, `Request` |
+| `liftedWords` | list, ≥ 1 | the accepted spellings of the lifted word, the first one written (R2); by default `lifted` |
+| `blockingWord`, `openWord`, `developmentFinishedWord`, `closedWord` | string | the words of a row (R13); by default `**blocking**`, `open`, `development finished`, `closed` |
+| `help` | string | the help sentence (R13); by default `_Add a work item number or a request link here._` |
+| `tableMarkers.start`, `tableMarkers.end` | string | the markers of the table (R13); by default `<!-- BLOCKERS:START -->`, `<!-- BLOCKERS:END -->` |
+| `syncMarker` | string holding `{ids}` | the sync marker (R5); by default `<!-- BLOCKERS:SYNC {ids} -->` |
+| `contextMarkers.start`, `contextMarkers.end` | string, the start holding `{id}` | the markers of a context table (R2); by default `<!-- BLOCKERS:CONTEXT {id} -->`, `<!-- BLOCKERS:CONTEXT:END -->` |
+| `steeringMarkers.start`, `steeringMarkers.end` | string | the markers of the steering block (R14, `guards.md` R7); by default `<!-- STEERING:START -->`, `<!-- STEERING:END -->` |
+| `workItemAddress`, `requestAddress` | string holding `{id}` | the addresses written in links; absent, `#<n>` (R13), and those of the example are replaced (`skeleton.md` R25); the second is also read as a link to a request (R45); with several delivery trackers, the first is in the `context` of each (`product.md` R5) |
+| `nearFinalStates`, `workflowStates` | list, empty by default | the near-final and all the workflow states (R6, R8, R47) |
+| `blockedLabel`, `fallbackState` | string, none by default | the derived states; no blocked label switches them off (R8) |
+| `priorityScale` | list, empty by default | the priority labels, highest level first (R10, R12); empty, R47 |
+| `releaseSuffix` | string, none by default | the suffix of the release convention (R11); without it, R47 |
+| `createMissingReleases` | boolean, `false` by default | the creation of a missing release milestone (R44) |
+| `newReleaseDays` | whole number, 1 to 520, 50 by default | its due date, in working days (R44) |
+| `themes.prefix`, `themes.separator` | string | the theme family; absent, no ancestor labels (R16) |
+| `mustHave.label`, `mustHave.milestone` | string | the must-have pair; absent, no must-have milestone (R16) |
+| `nativeLinks` | boolean, `true` by default | the native link mirror (R17), which needs `headings` too (R47) |
+| `requestContext.title` | string holding `{link}` | the title of a context table; absent, none is written (R27) |
 | `requestContext.columns` | list, exactly 2 | the column titles of a context table (R27) |
 | `requestContext.fields` | list, exactly 4 | the names of the subject, the status, the target version and the batch (R27) |
 
@@ -755,7 +783,8 @@ string has at least one character, and every list holds strings of at least one 
 | R32 | `Run.kt` (`RunText`, `RunTextKind`), `DryRun.kt::worded`, `messages.properties`, `messages_fr.properties` | `TextsTest.kt::wordsTheTextsOfTheRun`, `SyncPageTest.kt::wordsTheWritesInTheLanguageOfTheProfile`, `DependencyRunTest.kt::fillsTheSentenceOfANoteOnce` |
 | R33 to R36 | `Panels.kt`, `Propagation.kt` (`cycleMembers`, `higher`, `RELEASE_ORDER`) | `DependencyPanelsTest.kt`, `ConformanceReplayTest.kt` |
 | R37 to R39 | `DependencyPanels.kt`, `BacklogPage.kt`, `ThemesPage.kt`, `messages.properties`, `messages_fr.properties` | `DependencyPanelsPageTest.kt` |
-| R25 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
+| R25, R46 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
+| R47 | `Run.kt`, `Propagation.kt` | `DependencyRunTest.kt`, `DependenciesTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -942,6 +971,23 @@ string has at least one character, and every list holds strings of at least one 
   honouring the key while a profile holds it (it would never go).
 - **The usual pattern keeps its text**, `/issues/(\d+)` (2026-12-27, #288): the learning base reads every text again
   when the text of a pattern changes (`machine-learning.md` § What a refresh records).
+- **Every key has a default, and the words of a team have an empty one** (2026-12-27, #349, R46): the object had
+  eighteen required keys, so whoever wanted "To do" copied fourteen words of the blocked-by section that they did not
+  mean to change, and a project without priority labels could not have the page at all. What HERMES writes for itself,
+  the words and the markers of its table, has the words of the example. What names something of the project does not: a
+  default heading would rewrite the "Blocked by" sections of a team at its first synchronisation, and a default scale
+  would add `priority::3` to its work items. Rejected: a shorter first profile, which #295 had refused; defaults in the
+  language of the profile, since the descriptions of a project would then hold two languages the day it changes. Those
+  of the steering block are in English too.
+- **Without heading, the blocked label stays as it is** (2026-12-27, #349, R47): HERMES then reads no blocker, so every
+  work item would look free, and the first run would lift the label from all those that a person marked.
+- **An empty suffix is no release convention** (2026-12-27, #349, R47): with "" for a suffix, every milestone whose
+  title starts with a digit would follow the convention, and a "2027 budget" would move its work items to a "v2027
+  budget". A team whose versions have no suffix has no propagation of releases, as before; a key of its own can come the
+  day one asks for it.
+- **What a key left out stops is decided by the run** (2026-12-27, #349, R47), and by `propagationPlan` for the scale
+  and the suffix, whose fixtures always give both. `derivedStateChange` keeps the behaviour that
+  `blockedLabelChange.json` replays: with no state named it gives the fallback state, and the run does not pass it one.
 
 ### Open questions
 

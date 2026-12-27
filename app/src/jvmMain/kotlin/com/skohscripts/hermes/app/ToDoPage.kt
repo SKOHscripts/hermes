@@ -4,7 +4,9 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.forecast.Throughput
 import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.teamThroughput
+import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.WorkQueueSettings
 import com.skohscripts.hermes.core.queues.Initiative
 import com.skohscripts.hermes.core.queues.InitiativePlan
 import com.skohscripts.hermes.core.queues.InitiativeRow
@@ -52,9 +54,10 @@ internal class ToDoSettings(private val store: LocalStore, private val tracker: 
 /** What the "To do" page shows (work-queues R22 to R32, R38, R39). */
 internal class ToDoModel(
     val profile: Profile,
+    /** What the [profile] says of the workflow, with the default of each key that it leaves out (R23). */
+    val dependencies: DependencySettings,
+    val queues: WorkQueueSettings,
     val projectLine: String,
-    /** The objects of the profile that the plan needs and does not find (R23). */
-    val lacks: List<String>,
     val refreshedAt: String?,
     val notice: Said?,
     val today: String,
@@ -63,13 +66,13 @@ internal class ToDoModel(
     val initiatives: List<Initiative>,
     val otherWeight: Int,
     val knownThemes: List<String>,
-    val plan: InitiativePlan?,
+    val plan: InitiativePlan,
     val items: Map<Long, WorkItem>,
-    /** The open items by release and the throughput their load is compared with (R38, R39); `null` with the plan. */
-    val releases: ReleasePlan? = null,
-    val throughput: Throughput? = null,
+    /** The open items by release and the throughput their load is compared with (R38, R39). */
+    val releases: ReleasePlan,
+    val throughput: Throughput,
     /** The cached items as the planner sees them, by number, for the lines of the view by release (R39). */
-    val planned: Map<Long, PlanItem> = emptyMap(),
+    val planned: Map<Long, PlanItem>,
 )
 
 /** The rows of the initiatives form in the order of their ranks; a rank that is no whole number counts as its position (work-queues R31). */
@@ -89,21 +92,22 @@ internal fun Application.toDoPage(profile: Profile, store: LocalStore, notice: N
 
     fun model(oneOffLimit: Int?): ToDoModel {
         val cached = store.workItems(delivery.apiUrl, delivery.project)
-        val dependencies = profile.dependencies
-        val queues = profile.workQueues
+        val dependencies = profile.dependencies ?: DependencySettings()
+        val queues = profile.workQueues ?: WorkQueueSettings()
         val keptLimit = settings.queueLimit
         val limit = oneOffLimit ?: keptLimit
         val initiatives = settings.initiatives
         val otherWeight = settings.otherWeight
         val day = today().toString()
-        val planned = if (dependencies == null || queues == null) null else planItems(cached, dependencies, queues, delivery.workItemLink, requestLink = profile.requestLink)
-        val separator = dependencies?.themes?.separator ?: ":"
+        val planned = planItems(cached, dependencies, queues, delivery.workItemLink, requestLink = profile.requestLink)
+        val separator = dependencies.themes?.separator ?: ":"
         // The throughput of the forecast, over the whole cache (forecast R2).
-        val throughput = if (planned == null) null else teamThroughput(flowItems(cached, dependencies!!.workflowStates), dependencies.nearFinalStates, day, profile.forecast.throughputWeeks)
+        val throughput = teamThroughput(flowItems(cached, dependencies.workflowStates), dependencies.nearFinalStates, day, profile.forecast.throughputWeeks)
         return ToDoModel(
             profile = profile,
+            dependencies = dependencies,
+            queues = queues,
             projectLine = message("page.projectLine", delivery.project, Url(delivery.apiUrl).host),
-            lacks = listOfNotNull("dependencies".takeIf { dependencies == null }, "workQueues".takeIf { queues == null }),
             refreshedAt = store.refreshTime(delivery),
             notice = notice.take(),
             today = day,
@@ -111,16 +115,12 @@ internal fun Application.toDoPage(profile: Profile, store: LocalStore, notice: N
             limit = limit,
             initiatives = initiatives,
             otherWeight = otherWeight,
-            knownThemes = planned.orEmpty().flatMap { it.themes }.distinct().sorted(),
-            plan = planned?.let {
-                initiativePlan(it, queueRules(dependencies!!, queues!!), initiatives, day, separator, otherWeight, limit, queues.dueSoonDays)
-            },
+            knownThemes = planned.flatMap { it.themes }.distinct().sorted(),
+            plan = initiativePlan(planned, queueRules(dependencies, queues), initiatives, day, separator, otherWeight, limit, queues.dueSoonDays),
             items = cached.associateBy { it.number },
-            releases = planned?.let {
-                releasePlan(it, ThemeRules(separator, dependencies!!.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel), throughput!!.perWeek, day)
-            },
+            releases = releasePlan(planned, ThemeRules(separator, dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel), throughput.perWeek, day),
             throughput = throughput,
-            planned = planned.orEmpty().associateBy { it.id },
+            planned = planned.associateBy { it.id },
         )
     }
 

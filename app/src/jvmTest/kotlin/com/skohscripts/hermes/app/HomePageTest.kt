@@ -175,7 +175,8 @@ class HomePageTest {
         assertEquals(listOf("Filter and search the work items", "See where the work waits", "See what each blocked item waits for", "Find the stale and incomplete items", "Export the list as CSV"), whole[2]["Work items"])
 
         assertEquals(listOf("The profile names no request tracker · Settings"), small[0]["Links"])
-        assertEquals(listOf("The profile has no dependencies · Settings"), small[0]["To do"])
+        assertEquals(listOf("The profile has no dependencies.themes · Settings"), small[0]["Themes"])
+        assertEquals(listOf("Follow the work, queue by queue", "Read the plan from top to bottom", "Copy the list for the team", "Read the plan by release and theme", "and 3 more"), small[0]["To do"])
         assertEquals(listOf("The profile names no request tracker"), small[2]["Links"])
         assertEquals(listOf("Synchronise everything"), small[0]["Synchronise"])
 

@@ -8,7 +8,6 @@ import com.skohscripts.hermes.core.dependencies.RunWrite
 import com.skohscripts.hermes.core.profile.ExampleWord
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.exampleWords
-import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
 import kotlinx.html.FlowContent
@@ -46,9 +45,6 @@ internal suspend fun List<Reached>.wordsWritten(store: LocalStore, first: Reache
     return if (first.dryRun.forced) words.mapValues { words.values.flatten().distinct() } else words
 }
 
-/** Whether [viewer] has the field of a key of this profile on the page "Settings", which has no form for a profile that lists its trackers (settings R2). */
-private fun Profile.changedBy(viewer: Viewer?) = deliveryTracker.name.isEmpty() && (viewer == null || Permission.ADMIN_SETTINGS in viewer.permissions)
-
 /** The [words] that a synchronisation would write, on the card of the dry run (dry-run R4): a line for each key, which leads to its field. */
 internal fun FlowContent.writtenWords(words: List<ExampleWord>, profile: Profile, viewer: Viewer?) {
     if (words.isEmpty()) return
@@ -83,10 +79,7 @@ internal fun FlowContent.exampleStakeholders(profile: Profile, viewer: Viewer?) 
     if (names.isEmpty() || viewer?.shared == true) return
     p {
         +message("links.exampleStakeholders", names.size, names.joinToString(", "))
-        if (profile.changedBy(viewer)) {
-            +" "
-            a(href = "/settings#${fieldOf(STAKEHOLDERS)}") { +message("nav.settings") }
-        }
+        settingLink(profile, STAKEHOLDERS, viewer)
     }
 }
 

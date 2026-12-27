@@ -147,7 +147,8 @@ internal class LinkSync(
     val syncing = Mutex()
     private val section = profile.requestTracker?.steeringSection
     private val rules = LinkWrites(
-        solvableState = profile.workQueues?.solvableState,
+        // Without the states of the workflow, nothing says that a work item has none (dependencies R47).
+        solvableState = profile.workQueues?.solvableState.takeUnless { profile.dependencies?.workflowStates.isNullOrEmpty() },
         solvableStatuses = profile.requestTracker?.solvableStatuses.orEmpty(),
         workflowStates = profile.dependencies?.let { it.workflowStates + listOfNotNull(it.blockedLabel) }.orEmpty(),
         versionLabelPrefix = profile.requestTracker?.versionLabelPrefix,
@@ -411,7 +412,10 @@ internal fun Application.linksPage(
                     )
                     lastNotice(shown)
                     if (!configured) {
-                        p { +message("links.noTracker") }
+                        p {
+                            +message("links.noTracker")
+                            settingLink(profile, "requestTracker", call.viewer)
+                        }
                         return@page
                     }
                     if (requests == null) p { +sync.keyless }

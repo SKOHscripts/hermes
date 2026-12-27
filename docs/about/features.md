@@ -21,20 +21,13 @@ passwords, a role also needs the right that goes with a feature.
 
 ## To do
 
-- **Follow the work, queue by queue**: The open work items in the order to take them, grouped by step, with what each one waits for.\
-  Needs: `dependencies`, `workQueues`.
-- **Read the plan from top to bottom** (since 1.1.0): First what is almost finished, then what can start, then what the lines above make possible.\
-  Needs: `dependencies`, `workQueues`.
-- **Copy the list for the team**: The list of the page, ready to paste in a message: all of it, or only what comes next.\
-  Needs: `dependencies`, `workQueues`.
-- **Read the plan by release and theme**: What is left to do in each release, theme by theme, with a copy to paste in a message.\
-  Needs: `dependencies`, `workQueues`.
-- **Compare the plan with the capacity**: For each release that has a date, the pace that the work left asks for, beside the pace of the team.\
-  Needs: `dependencies`, `workQueues`.
-- **Share the queues between initiatives**: An initiative groups themes and has a weight: the heavier it is, the more lines it gets.\
-  Needs: `dependencies`, `workQueues`.
-- **Choose how many lines a queue shows**: A short list keeps the next work in sight; what it leaves out is counted under each queue.\
-  Needs: `dependencies`, `workQueues`.
+- **Follow the work, queue by queue**: The open work items in the order to take them, grouped by step, with what each one waits for.
+- **Read the plan from top to bottom** (since 1.1.0): First what is almost finished, then what can start, then what the lines above make possible.
+- **Copy the list for the team**: The list of the page, ready to paste in a message: all of it, or only what comes next.
+- **Read the plan by release and theme**: What is left to do in each release, theme by theme, with a copy to paste in a message.
+- **Compare the plan with the capacity**: For each release that has a date, the pace that the work left asks for, beside the pace of the team.
+- **Share the queues between initiatives**: An initiative groups themes and has a weight: the heavier it is, the more lines it gets.
+- **Choose how many lines a queue shows**: A short list keeps the next work in sight; what it leaves out is counted under each queue.
 
 ## Work items
 
@@ -48,7 +41,7 @@ passwords, a role also needs the right that goes with a feature.
   Needs: a tracker that HERMES may write to.
 - **See where the work waits**: The pace of the team, the days that a work item takes, and those that have been stuck the longest.
 - **See what each blocked item waits for**: What still holds each blocked work item, and those that nothing holds any more.\
-  Needs: `dependencies`.
+  Needs: `dependencies.headings`.
 - **Find the stale and incomplete items**: The open work items without milestone, assignee or label, and those that nobody has touched for a while.
 - **Export the list as CSV**: The list as you filtered it, in a file that a spreadsheet opens.
 
@@ -66,7 +59,7 @@ passwords, a role also needs the right that goes with a feature.
 - **Read and copy the report of a theme**: One theme on one page: its progress and its open work items, with a summary to paste in a message.\
   Needs: `dependencies.themes`.
 - **See in which order to take the themes**: The themes whose work holds the others back come first.\
-  Needs: `dependencies.themes`.
+  Needs: `dependencies.headings`, `dependencies.themes`.
 - **Create, rename and delete a theme**: A theme is a label of your tracker: HERMES changes it there, together with its sub-themes.\
   Needs: a tracker that HERMES may write to, `dependencies.themes`.
 

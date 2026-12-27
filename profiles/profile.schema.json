@@ -171,26 +171,6 @@
     "dependencies": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "headings",
-        "columns",
-        "workItemSource",
-        "requestSource",
-        "liftedWords",
-        "blockingWord",
-        "openWord",
-        "developmentFinishedWord",
-        "closedWord",
-        "help",
-        "tableMarkers",
-        "syncMarker",
-        "contextMarkers",
-        "steeringMarkers",
-        "nearFinalStates",
-        "workflowStates",
-        "priorityScale",
-        "releaseSuffix"
-      ],
       "properties": {
         "headings": {
           "type": "array",
@@ -198,7 +178,7 @@
             "type": "string",
             "minLength": 1
           },
-          "minItems": 1
+          "minItems": 0
         },
         "columns": {
           "type": "array",
@@ -345,7 +325,7 @@
             "type": "string",
             "minLength": 1
           },
-          "minItems": 1
+          "minItems": 0
         },
         "releaseSuffix": {
           "type": "string",

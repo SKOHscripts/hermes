@@ -25,7 +25,7 @@ class TextsTest {
         assertEquals("1 open work item", message("list.total", 1))
         assertEquals("12 open work items", message("list.total", 12))
         assertEquals("Queues not started and the waiting list are limited to 10 lines.", message("limit.limited", 10))
-        assertEquals("The profile example has no `workQueues` object: the plan needs it.", message("toDo.profileLacks", "example", "workQueues"))
+        assertEquals("app could not be read: HTTP 500.", message("product.unread", "app", "HTTP 500"))
         assertFailsWith<MissingResourceException> { message("no.such.key") }
     }
 
@@ -48,14 +48,14 @@ class TextsTest {
         }
         try {
             useLanguage("fr")
-            assertEquals("Le profil example n’a pas d’objet `workQueues`$narrow: le plan en a besoin.", message("toDo.profileLacks", "example", "workQueues"))
+            assertEquals("app n’a pas pu être lu$narrow: HTTP 500.", message("product.unread", "app", "HTTP 500"))
             // The colon that a page composes between a name and its value, and a count of one in the singular.
             assertEquals("$narrow: ", colon())
             assertEquals(listOf(", dont 1 optionnelle", ", dont 3 optionnelles"), listOf(1, 3).map { message("list.optional", it) })
             // What the profile and the tracker bring is written as it is.
-            assertEquals("Le profil l'équipe : « nous » n’a pas d’objet `a ?`$narrow: le plan en a besoin.", message("toDo.profileLacks", "l'équipe : « nous »", "a ?"))
+            assertEquals("l'équipe : « nous » n’a pas pu être lu$narrow: a ?.", message("product.unread", "l'équipe : « nous »", "a ?"))
             // A file and a terminal get the text of the catalogue, and so do the words of the workbook, which an import reads back.
-            assertEquals("Le profil example n'a pas d'objet `workQueues` : le plan en a besoin.", catalogueText("toDo.profileLacks", "example", "workQueues"))
+            assertEquals("app n'a pas pu être lu : HTTP 500.", catalogueText("product.unread", "app", "HTTP 500"))
             val words = workbookTexts()
             assertEquals(catalogueText("workbook.label.priority", "Équipe"), words.priority("Équipe"))
             assertEquals(catalogueText("workbook.open"), words.open)
@@ -75,7 +75,7 @@ class TextsTest {
         // A page in English changes nothing.
         assertEquals(": ", colon())
         for (key in messageKeys()) assertEquals(catalogueText(key, 2, 3, 4, 5), message(key, 2, 3, 4, 5), key)
-        assertEquals("The profile example has no `workQueues` object: the plan needs it.", message("toDo.profileLacks", "example", "workQueues"))
+        assertEquals("app could not be read: HTTP 500.", message("product.unread", "app", "HTTP 500"))
     }
 
     private fun entries(file: String): List<Pair<String, String>> = TextsTest::class.java.getResource("/$file")!!.readText().lines()
@@ -109,7 +109,7 @@ class TextsTest {
             assertEquals("1 fiche ouverte", message("list.total", 1))
             assertEquals("12 fiches ouvertes", message("list.total", 12))
             assertEquals("Les files non démarrées et la liste d’attente sont limitées à 10 lignes.", message("limit.limited", 10))
-            assertEquals("Le profil example n’a pas d’objet `workQueues`\u202F: le plan en a besoin.", message("toDo.profileLacks", "example", "workQueues"))
+            assertEquals("app n’a pas pu être lu\u202F: HTTP 500.", message("product.unread", "app", "HTTP 500"))
             assertEquals("Rien n’est écrit dans l’outil de suivi.", message("releaseNotes.intro").substringAfter("ici. "))
 
             Locale.setDefault(Locale.FRANCE)

@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.queues.Queue
 import com.skohscripts.hermes.core.queues.ReleaseLoad
 import com.skohscripts.hermes.core.queues.ReleasePlan
 import com.skohscripts.hermes.core.queues.WaitingKind
+import com.skohscripts.hermes.core.queues.queueRules
 import com.skohscripts.hermes.core.roles.Permission
 import io.ktor.http.HttpMethod
 import kotlinx.html.ButtonType
@@ -245,11 +246,9 @@ internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
     pageHead(message("toDo.title"))
     page("/to-do", viewer) {
         val plan = model.plan
-        if (plan == null) {
-            pageTitle(message("toDo.heading"), line = { +model.projectLine })
-            for (missing in model.lacks) p { +message("toDo.profileLacks", model.profile.name, missing) }
-            return@page
-        }
+        val stateQueues = queueRules(model.dependencies, model.queues).stateQueues
+        // The short copy holds two queues: without a state that feeds one of them, it would hold nothing (R23).
+        val copies = listOfNotNull(("copy-brief" to "copy.brief").takeIf { BRIEF.any { !stateQueues[it].isNullOrEmpty() } }, "copy-plan" to "copy.full")
         pageTitle(
             message("toDo.heading"),
             line = {
@@ -259,7 +258,7 @@ internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
         ) {
             refreshButton("/to-do")
             // The list for the team is what the page is for: its button is the main one, the last (application-theme R9).
-            if (plan.total > 0) for ((id, key) in listOf("copy-brief" to "copy.brief", "copy-plan" to "copy.full")) {
+            if (plan.total > 0) for ((id, key) in copies) {
                 button(type = ButtonType.button, classes = MAIN_BUTTON.takeIf { id == "copy-plan" }) {
                     this.id = id
                     attributes["data-done"] = message("copy.done")
@@ -274,12 +273,21 @@ internal fun HTML.toDoView(model: ToDoModel, viewer: Viewer? = null) {
             settingsPanel(model)
             return@page
         }
+        // What the queues lack to sort the work items, outside what a copy takes (R23).
+        val lacked = when {
+            model.dependencies.workflowStates.isEmpty() -> "toDo.noStates" to "dependencies.workflowStates"
+            stateQueues.values.all { it.isEmpty() } -> "toDo.noQueueStates" to "workQueues.stateQueues"
+            else -> null
+        }
+        if (lacked != null) p {
+            +message(lacked.first)
+            settingLink(model.profile, lacked.second, viewer)
+        }
         figures(plan)
         p("$SECONDARY sheet-label") { +message("list.sheet", message("copy.full")) }
         list(model, plan)
-        val releases = model.releases
-        if (releases != null) releaseView(model, releases)
-        if (releases != null && model.throughput != null) capacityPanel(releases, model.throughput)
+        releaseView(model, model.releases)
+        capacityPanel(model.releases, model.throughput)
         settingsPanel(model)
         script { unsafe { +COPY_SCRIPT } }
     }
@@ -434,7 +442,9 @@ private fun FlowContent.releaseLine(model: ToDoModel, number: Long) {
     +" "
     if (marks.isNotEmpty()) +"[${marks.joinToString(" · ")}] "
     +model.items[number]?.title.orEmpty()
-    +" · ${if (planned.blocked) message("theme.line.blocked") else planned.workflowState ?: message("theme.line.noState")}"
+    // A profile that names no state asks for none (R41).
+    val state = if (planned.blocked) message("theme.line.blocked") else planned.workflowState ?: message("theme.line.noState").takeIf { model.dependencies.workflowStates.isNotEmpty() }
+    if (state != null) +" · $state"
     +" · ${planned.assignees.joinToString().ifEmpty { message("report.unassigned") }}"
     blockedBy(model, number)?.let {
         +" · "
@@ -585,13 +595,13 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
             +message(key, *arguments)
         }
         rule("how.queues", full = true)
-        if (!model.profile.dependencies?.nearFinalStates.isNullOrEmpty()) rule("how.almostFinished", full = true)
+        if (model.dependencies.nearFinalStates.isNotEmpty()) rule("how.almostFinished", full = true)
         if (named) rule("how.sharing")
-        val dueSoon = model.profile.workQueues?.dueSoonDays ?: 0
+        val dueSoon = model.queues.dueSoonDays
         if (dueSoon > 0) rule("how.order", false, dueSoon) else rule("how.orderNoDueDate")
         rule(if (named) "how.blockersInitiative" else "how.blockers")
         rule("how.afterUnblocking")
-        if (model.profile.workQueues?.solvableState != null) rule("how.solvable")
+        if (model.queues.solvableState != null) rule("how.solvable")
         rule("how.optional")
         rule("how.waiting", full = true)
     }
@@ -739,7 +749,7 @@ private fun FlowContent.list(model: ToDoModel, plan: InitiativePlan) = div {
 /** The links of a circle, "#a waits for #b, #b waits for #a" (plan-order R7). */
 private fun FlowContent.circle(model: ToDoModel, items: List<Long>) {
     +"${message("waiting.circle")}${colon()}"
-    val links = items.flatMap { held -> model.releases?.openBlockers?.get(held).orEmpty().filter { it in items }.map { held to it } }
+    val links = items.flatMap { held -> model.releases.openBlockers[held].orEmpty().filter { it in items }.map { held to it } }
     links.forEachIndexed { index, (held, blocker) ->
         if (index > 0) +", "
         item(model, held, WARNING)
@@ -854,7 +864,7 @@ private fun FlowContent.dependencies(model: ToDoModel, line: InitiativeLine) {
 
 /** "blocked by" and all that [number] still waits for, work items then requests (work-queues R27, R39); `null` when it waits for nothing. */
 private fun blockedBy(model: ToDoModel, number: Long): (FlowContent.() -> Unit)? {
-    val items = model.releases?.openBlockers?.get(number).orEmpty()
+    val items = model.releases.openBlockers[number].orEmpty()
     val requests = model.planned[number]?.requestBlockers.orEmpty()
     if (items.isEmpty() && requests.isEmpty()) return null
     return {
@@ -875,13 +885,11 @@ private fun FlowContent.references(numbers: List<Long>, reference: FlowContent.(
 
 /** "#<number>", linked to the cached item's address, else to the address the profile gives for a work item. */
 private fun FlowContent.item(model: ToDoModel, number: Long, linkStyle: String = LINK) =
-    linked("#$number", model.items[number]?.webUrl ?: model.profile.dependencies?.workItemAddress?.replace("{id}", "$number"), linkStyle)
+    linked("#$number", model.items[number]?.webUrl ?: model.dependencies.workItemAddress?.replace("{id}", "$number"), linkStyle)
 
 /** "<request word> #<number>", linked when the profile gives the address of a request. */
-private fun FlowContent.request(model: ToDoModel, number: Long) {
-    val dependencies = model.profile.dependencies!!
-    linked("${dependencies.requestSource} #$number", dependencies.requestAddress?.replace("{id}", "$number"), WARNING)
-}
+private fun FlowContent.request(model: ToDoModel, number: Long) =
+    linked("${model.dependencies.requestSource} #$number", model.dependencies.requestAddress?.replace("{id}", "$number"), WARNING)
 
 // Only a web address becomes a link: a tracker cannot slip a javascript: link into the page.
 internal fun FlowOrPhrasingContent.linked(label: String, address: String?, linkStyle: String? = null) {

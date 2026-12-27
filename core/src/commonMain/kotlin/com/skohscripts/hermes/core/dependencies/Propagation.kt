@@ -19,11 +19,11 @@ data class PropagationPlan(val changes: List<PlannedChange>, val cycles: List<Lo
 
 /**
  * The releases and priorities to propagate along the dependencies of the [items] read (dependencies R9 to R12):
- * [requestVersions] by request number, [lowestPriority] the size of the priority scale (≥ 1), [releaseSuffix] the
- * suffix of the release convention. Nothing is lowered; a cycle member is never raised by what it blocks.
+ * [requestVersions] by request number, [lowestPriority] the size of the priority scale, [releaseSuffix] the suffix of
+ * the release convention. Nothing is lowered; a cycle member is never raised by what it blocks. With a scale of 0 level
+ * no priority is planned, and with an empty suffix no release is (dependencies R47).
  */
 fun propagationPlan(items: List<DependencyItem>, requestVersions: Map<Long, String>, lowestPriority: Int, releaseSuffix: String): PropagationPlan {
-    require(lowestPriority >= 1) { "the priority scale needs at least one level" }
     val open = items.filter { it.open }
     val openIds = open.map { it.id }.toSet()
     // A dependency is (blocked, blocker), between two open items read (R9).
@@ -45,10 +45,10 @@ fun propagationPlan(items: List<DependencyItem>, requestVersions: Map<Long, Stri
     val releases = items.associate { it.id to it.release.orEmpty() }
     val priorities = items.associate { it.id to it.priority }
     val inDependency = edges.flatMap { it.toList() }.toSet()
-    val startPriorities = priorities.mapValues { (id, level) -> level ?: if (id in inDependency) lowestPriority else null }
+    val startPriorities = priorities.mapValues { (id, level) -> level ?: lowestPriority.takeIf { it > 0 && id in inDependency } }
     // Only an open item's release is harmonised; a closed item keeps its own (R11).
     val start = releases.mapValues { (id, title) -> if (id in openIds) harmonised(title, releaseSuffix) else title }
-    val newReleases = resolveReleases(start, edges, required)
+    val newReleases = if (releaseSuffix.isEmpty()) releases else resolveReleases(start, edges, required)
     val newPriorities = resolvePriorities(startPriorities, edges)
 
     val raisedFor = LinkedHashMap<Long, MutableList<Long>>()

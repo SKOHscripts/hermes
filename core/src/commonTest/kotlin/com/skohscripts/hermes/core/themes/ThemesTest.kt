@@ -40,7 +40,7 @@ class ThemesTest {
         assertEquals(listOf(Triple("a", null, 1), Triple("a/b", "a", 1)), slashed.map { Triple(it.name, it.parent, it.figures.total) })
     }
 
-    /** themes R2: the counts of a theme, its closed share and its progress, where a closed item counts 1, an open one the rank of its state, and none without state or blocked. */
+    /** themes R2: the counts of a theme, its closed share and its progress, where a closed item counts 1, an open one the rank of its state, and none without state or blocked; no item is without state when the profile names none. */
     @Test
     fun weighsTheProgressOfATheme() {
         val billing = themesOverview(items, rules).first()
@@ -50,6 +50,8 @@ class ThemesTest {
         val ops = themesOverview(items, rules).last()
         assertEquals(ThemeFigures(1, 0, 1, 0, 0, 100, 100, emptyList()), ops.figures)
         assertEquals(0, ops.withoutState)
+        val unnamed = themesOverview(items, rules.copy(workflowStates = emptyList())).first()
+        assertEquals(0 to ThemeFigures(6, 5, 1, 2, 1, 17, 17, emptyList()), unnamed.withoutState to unnamed.figures)
     }
 
     /** themes R3: the open items of a theme by workflow state, in the order of the workflow, only the states that have some, the near-final ones marked. */

@@ -113,7 +113,7 @@ class BacklogTest {
         assertEquals(ItemType.DEVELOPMENT, itemType(4, emptySet()))
     }
 
-    /** backlog R5: one point each for a workflow state, a theme, a milestone and an assignee, among what the profile can tell. */
+    /** backlog R5: one point each for a workflow state, a theme, a milestone and an assignee, among what the profile can tell; a list of states left empty names none. */
     @Test
     fun scoresCompleteness() {
         assertEquals(Completeness(4, 4, emptyList()), completeness(item(1, "State::Doing", "theme:core", milestone = "1.0", assignee = "ana"), dependencies.workflowStates, dependencies.themes))
@@ -124,6 +124,7 @@ class BacklogTest {
         // A profile that has no themes, or no dependencies object, cannot tell them: they are not counted.
         assertEquals(Completeness(1, 3, listOf("milestone", "assignee")), completeness(item(5, "state::doing", "theme:core"), dependencies.workflowStates, null))
         assertEquals(Completeness(1, 2, listOf("milestone")), completeness(item(6, "state::doing", assignee = "ana"), null, null))
+        assertEquals(Completeness(1, 2, listOf("milestone")), completeness(item(6, "state::doing", assignee = "ana"), emptyList(), null))
         assertEquals(Completeness(1, 4, listOf("state", "milestone", "assignee")), completeness(item(7, "topic/core"), dependencies.workflowStates, ThemeSettings("topic/", "/")))
     }
 

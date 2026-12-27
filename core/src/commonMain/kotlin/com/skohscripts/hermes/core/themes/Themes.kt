@@ -83,7 +83,8 @@ private fun figures(items: List<PlanItem>, rules: ThemeRules): ThemeFigures {
     )
 }
 
-private fun stateless(item: PlanItem, rules: ThemeRules) = rules.rank(item.workflowState) < 0 && !item.blocked
+/** Whether an open item lacks a workflow state (themes R2): never when the profile names none. */
+private fun stateless(item: PlanItem, rules: ThemeRules) = rules.workflowStates.isNotEmpty() && rules.rank(item.workflowState) < 0 && !item.blocked
 
 private fun importanceRank(item: PlanItem) = when (item.importance) {
     Importance.MUST_HAVE -> 0

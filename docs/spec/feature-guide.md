@@ -9,8 +9,9 @@ catalogues of the messages, and `docs/about/features.md` for the site. Tests:
 `FeaturesTest.kt`, `FeaturesPageTest.kt`, `TourTest.kt`, `TipsTest.kt` and `HomePageTest.kt`._
 
 Status: approved on 2026-12-27; implemented on that day: the table in the application (#336) and on the site (#337),
-the guided tour (#338) and the tips (#339). The owner approved both the tour and the tips that day, with every choice
-that this spec proposed (§ Decisions and pitfalls). Tickets: #336 (lot 1), #337 (lot 2), #338 (lot 3), #339 (lot 4).
+the guided tour (#338) and the tips (#339), with the reasons of a short profile (a part of R3, #349). The owner approved
+both the tour and the tips that day, with every choice that this spec proposed (§ Decisions and pitfalls). Tickets: #336
+(lot 1), #337 (lot 2), #338 (lot 3), #339 (lot 4), #349.
 
 Decisions: [0002](../decisions/0002-ui-architecture.md) (pages that work without script),
 [0005](../decisions/0005-provider-capabilities.md) (nothing disappears without a reason the user can read),
@@ -70,7 +71,8 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   - the tracker: "HERMES only reads this tracker, as the profile gives it no access "write"" (`product.md` R7), or "The
     <provider> connector does not give the history";
   - the profile: "The profile names no request tracker", "The profile has no <key>" or "The record is off", with a link
-    to the field of the key on "Settings" for whoever may change the profile; what "Settings" says of a profile that
+    to the field of the key on "Settings" for whoever may change the profile, or to the box of the object around it when
+    the profile leaves this object out (`settings.md` R10); what "Settings" says of a profile that
     has no form there (`settings.md` R2); then, for a request tracker without a key, "No key for the request tracker",
     or that the key is stored and waits for a restart (`settings.md` R9), with a link to the secrets for whoever may
     give one;
@@ -189,9 +191,9 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   reasons of R3: that HERMES is not a demo; that "Settings" offers the entry of the applications menu to who asks
   (`desktop.md` R5); that HERMES may write to the delivery tracker, which the access "read" (`product.md` R7) does not
   allow, or, for the dry run, to one of the two trackers; that the connector gives the history; that the profile names a
-  request tracker, has `dependencies`, `workQueues`, `dependencies.themes` or `categorisation`, or does not turn
-  `learning.record` off; that "Settings" has the form of the profile, which a demo and a profile that lists its trackers
-  in `product` do not have (`settings.md` R2); that the request tracker has a key.
+  request tracker, has `dependencies`, `dependencies.headings`, `dependencies.themes` or `categorisation`, or does not
+  turn `learning.record` off; that "Settings" has the form of the profile, which a demo and a profile that lists its
+  trackers in `product` do not have (`settings.md` R2); that the request tracker has a key.
 - What it takes from the role is the right to read its page, then the right of the address that does what the feature
   says (`roles-permissions.md` R10). A reader sees "Edit a work item" with "Needs the right: Work items: write", and
   the tile of the home page does not promise it.
@@ -317,8 +319,8 @@ The bounds of these texts, the four names of a tile, the 7 days and the 4 weeks,
 - R15: one row for each state of the home page, and what it shows, the proposal of the menu entry beside the tour among
   them (`HomePageTest.kt::showsOneCardAtMost`); no page but the home page shows a tip
   (`TipsTest.kt::onlyTheHomePageShowsATip`).
-- R16: for each tip, one test where it shows, one just under its sign, one where the feature was used
-  (`TipsTest.kt::everyTipHasASignAndAProof`).
+- R16: for each tip, one test where it shows, one just under its sign, one where the feature was used; that of the
+  initiatives also with a profile that names themes and no queue (`TipsTest.kt::everyTipHasASignAndAProof`).
 - R17: `TipsTest.kt::answersATip`.
 - R18: `TipsTest.kt::waitsBetweenTwoTips`, `TipsTest.kt::staysUntilItIsAnswered`.
 - R19: `TipsTest.kt::namesWhatCameSinceTheVersionSeen`, for an administrator and a reader; `TipsTest.kt::announcesTheNextVersion`,
@@ -536,6 +538,15 @@ Chosen while building the tour (#338), on 2026-12-27:
   sentence that follows (R14) is then where they look.
 - **The tour waits for the token for every role**, whoever may give it: a tour of empty pages would teach nothing to a
   role that cannot. "Features" can start it all the same.
+
+Chosen with the short profile (#349), on 2026-12-27:
+
+- **The features of "To do" need nothing of the profile**, since the page shows a plan without any of its keys
+  (`work-queues.md` R23). What each blocked item waits for, and the order of the themes, need `dependencies.headings`,
+  without which HERMES reads no blocker (`dependencies.md` R47).
+- **A reason leads to the object that is missing, not to a key inside it** (R3): the form drops what is typed under a
+  box that is not ticked (`settings.md` R2), and the link to `dependencies.themes` of a profile without `dependencies`
+  led there.
 
 ### Open questions
 

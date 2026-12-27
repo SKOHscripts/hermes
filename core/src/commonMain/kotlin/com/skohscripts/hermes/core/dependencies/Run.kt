@@ -145,9 +145,12 @@ class DependencyRun(
     private val scale = settings.priorityScale
     private val labels = Capability.LABELS in tracker.capabilities
     private val milestones = Capability.MILESTONES in tracker.capabilities
-    private val links = Capability.LINKS in tracker.capabilities
+
+    /** Without a heading, nothing says what blocks an item, nor that nothing does: no section, no native link and no blocked label (R47). */
+    private val readsBlockers = settings.headings.isNotEmpty()
+    private val links = readsBlockers && Capability.LINKS in tracker.capabilities
     private val relatedLinks = Capability.RELATED_LINKS in tracker.capabilities
-    private val descriptions = Capability.DESCRIPTION_WRITES in tracker.capabilities
+    private val descriptions = readsBlockers && Capability.DESCRIPTION_WRITES in tracker.capabilities
 
     /** An item as planned: what the earlier steps changed of the [item] read (dependencies § Business rules). */
     private class Copy(val item: WorkItem) {
@@ -333,12 +336,14 @@ class DependencyRun(
 
     /** The blocked label set or lifted on the open items (R20). */
     private fun Planning.derivedStates() {
-        if (!labels) return
+        if (!labels || !readsBlockers) return
         val read = items.associate { it.number to it.dependencyItem() }
+        // Without the states of the workflow, nothing says whether an item has another one (R47).
+        val fallback = settings.fallbackState.takeIf { settings.workflowStates.isNotEmpty() }
         for (copy in items.filter { it.open }) {
             val blocked = isBlocked(read.getValue(copy.number), read, settings.nearFinalStates)
             // The state that the blocked label replaces goes with it, whether the tracker has exclusive scoped labels or not.
-            val change = derivedStateChange(copy.labels, blocked, settings.blockedLabel, settings.fallbackState, settings.workflowStates).withScopeRule(copy.labels)
+            val change = derivedStateChange(copy.labels, blocked, settings.blockedLabel, fallback, settings.workflowStates).withScopeRule(copy.labels)
             if (change == WorkItemChange()) continue
             val label = settings.blockedLabel.orEmpty()
             val says = when {

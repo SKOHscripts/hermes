@@ -272,17 +272,17 @@ class TourTest {
         try {
             started("--profile", "$profile") { client ->
                 val pages = client.walk()
-                assertEquals(listOf("/work-items", "/milestones", "/sync", "/report", "/features"), pages)
+                assertEquals(listOf("/work-items", "/to-do", "/milestones", "/sync", "/report", "/features"), pages)
                 for ((index, page) in pages.withIndex()) {
                     client.send(null, "step" to headingAnchor(page))
                     val html = client.open(page)
                     val step = STEPS.single { it.page == page }
-                    assertTrue(card(html)!!.startsWith("Guided tour, step ${index + 1} of 5 $nothing${step.text} "), card(html))
+                    assertTrue(card(html)!!.startsWith("Guided tour, step ${index + 1} of 6 $nothing${step.text} "), card(html))
                     assertEquals(1, Regex(Regex.escape(nothing)).findAll(visible(html)).count(), page)
                 }
                 client.send(null, "step" to "work-items")
                 client.submitForm("/refresh?back=/work-items")
-                assertTrue(card(client.open("/work-items"))!!.startsWith("Guided tour, step 1 of 5 ${STEPS.first().text} "))
+                assertTrue(card(client.open("/work-items"))!!.startsWith("Guided tour, step 1 of 6 ${STEPS.first().text} "))
             }
         } finally {
             gitLab.stop()

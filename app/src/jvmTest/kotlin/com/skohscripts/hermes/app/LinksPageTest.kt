@@ -153,7 +153,7 @@ class LinksPageTest {
         }
         pages(example.copy(requestTracker = null)) { client ->
             val html = client.get("/links").bodyAsText()
-            assertTrue("<p>The profile names no request tracker: links need one.</p>" in html, html)
+            assertTrue("<p>The profile names no request tracker: links need one." in html, html)
             assertFalse("<form" in html || "<table" in html)
             assertTrue("<a href=\"/links\" aria-current=\"page\">Links</a>" in html)
         }
@@ -447,6 +447,40 @@ class LinksPageTest {
             assertEquals("Synchronised: 3 requests read, 0 failed, 0 sub-requests discovered. Work items: 0 changed, 1 failed; related marks added: 0.", client.failure())
             assertEquals(listOf("state::solvable", "version:2.1"), fake.workItem(PROJECT, 12).labels)
             assertEquals(1, fake.links(PROJECT, 12).size)
+        }
+    }
+
+    /** settings R10: a profile without request tracker leads to the box that gives it, unless it lists its trackers, which has no form on "Settings". */
+    @Test
+    fun leadsToTheSettingItLacks() {
+        val none = example.copy(requestTracker = null)
+        for ((profile, link) in listOf(none to " <a href=\"/settings#has:requestTracker\">Settings</a>", none.copy(deliveryTracker = none.deliveryTracker.copy(name = "app")) to "")) {
+            pages(profile) { client ->
+                val html = client.get("/links").bodyAsText()
+                assertTrue("<p>The profile names no request tracker: links need one.$link</p>" in html, html)
+            }
+        }
+    }
+
+    /** links R11: a profile that names no workflow state cannot say that a work item has none: the sync gives no solvable state, and still gives the version label. */
+    @Test
+    fun givesNoSolvableStateWithoutWorkflowStates() {
+        val items = store.workItems(API, PROJECT)
+        val dependencies = example.dependencies!!
+        for ((given, labels) in listOf(
+            dependencies to listOf("state::solvable", "version:2.1"),
+            dependencies.copy(workflowStates = emptyList()) to listOf("version:2.1"),
+            null to listOf("version:2.1"),
+        )) {
+            store.replaceProjectCache(API, PROJECT, items, emptyList())
+            val fake = FakeGitLab(TEST_TOKEN).apply { addProject(PROJECT, items) }
+            val profile = example.copy(dependencies = given, workQueues = example.workQueues!!.copy(solvableState = "state::solvable"), priorities = null)
+            val tracker = StubRequests(mutableMapOf(101L to Request(101, "Export", "Resolved", "Batch A", "2.1")), emptyMap())
+            pages(profile, tracker, tracker = GitLabTracker(API, PROJECT, TEST_TOKEN, mockClient(fake), retries = 0)) { client ->
+                links.change { listOf(RequestLink(101, listOf(12))) }
+                client.form("/links/sync")
+                assertEquals(labels, fake.workItem(PROJECT, 12).labels)
+            }
         }
     }
 

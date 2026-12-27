@@ -11,7 +11,9 @@ in the tracker. Files covered:
 Status: the overview and the report of a theme implemented on 2026-12-19 (#137), the writes of the theme labels and
 the themes without work item on 2026-12-19 (#138); the figures of the two pages, the states in chips and the folded
 form of a new theme (#204) on 2026-12-24. The dot of a theme (#244), fewer columns and the menu of a row (R4, R11
-as rewritten, #245) implemented on 2026-12-25. Tickets: #17, #137, #138, #204, #244, #245.
+as rewritten, #245) implemented on 2026-12-25. The link to the setting that lacks and the pages of a profile without
+workflow states (parts of R2, R4, R8 and R9, #349) implemented on 2026-12-27. Tickets: #17, #137, #138, #204, #244,
+#245, #349.
 
 ## 1. Business need
 
@@ -45,8 +47,9 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   percent; and the weighted progress, the mean of the way each item went, a whole percent: 1 for a closed item, for
   an open one the rank of its workflow state, from 1, over the number of workflow states plus 1, and 0 for an open
   item without workflow state or in the blocked state of the profile (SUB-09). It counts apart the open items
-  without state, those that have no workflow state and do not bear the blocked label (SUB-08, SUB-15). A work item
-  closed without being done (`product.md` R12) is in no figure of a theme, nor in its closed work items (R6); a theme borne by
+  without state, those that have no workflow state and do not bear the blocked label (SUB-08, SUB-15): none when the
+  profile names no workflow state, since such an item lacks nothing that the profile asks for. A work item closed
+  without being done (`product.md` R12) is in no figure of a theme, nor in its closed work items (R6); a theme borne by
   such work items only stays listed, its figures at 0.
 - **R3.** When HERMES tells the open work items of a theme by state, it gives, in the order of the workflow, each
   state that some of them are in, with their count and whether the state is near-final (SUB-08, SUB-16).
@@ -66,11 +69,13 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   a near-final state followed by the chip "development done", in green, then "<n> without state" in a chip with an
   outline when some have none (`application-theme.md` R8); and the menu of R11 (SUB-01, SUB-08). The table has no
   column for the count of all the work items, of the closed, of the must-have, of the optional ones or of those
-  without state: each stands with the value it goes with. When no cached work item bears a theme, the page says "No
+  without state: each stands with the value it goes with; nor has it the column "By state" when the profile names no
+  workflow state. When no cached work item bears a theme, the page says "No
   work item of the cache bears a theme." and has no table. Above the table, the page shows the panel of the
   dependencies, with the order to treat the themes in (`dependencies.md` R37, R38). When the profile has no
   `dependencies.themes`, the page says "The profile <name> names no theme labels: `dependencies.themes` gives their
-  prefix and their separator." and nothing else under its header. In a product of several trackers, the page covers
+  prefix and their separator.", followed by the link to the setting (`settings.md` R10), and nothing else under its
+  header, as does the page of a theme. In a product of several trackers, the page covers
   them as `product.md` R43 says.
 - **R5.** When the page of R4 is shown, HERMES lists under the table, under "Open work items without theme (<n>)",
   every open work item that bears no theme, in the order of the cache: its number, in the monospace and linked to
@@ -99,14 +104,14 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   themes", to the overview, and "Its work items", to the page of work items filtered on the label, where an item is
   edited and several are changed at once (SUB-04, SUB-26). It gives a card of figures (`application-theme.md` R11):
   "progress", "<p> %" with "<c> % closed" (SUB-15); "work items", with "<n> closed"; "open", with "<n> must-have ·
-  <n> optional"; and, when there are some, "without state" and "blocked". Under "Progress by state", it gives the
-  states of R3, each in a chip with its count, a near-final one followed by the chip "development done", as in R4,
-  then "no state: <n>" in an outlined chip, with the stateless items, each with its number, its title and its
-  assignees or "unassigned", or "No open work item." (SUB-16); the list of R9; and under "Closed work items (<n>)"
-  each closed item with its number, in the monospace as that of a stateless item, its title and its assignees or
-  "unassigned", or "None." (SUB-23). For a theme no work item bears it says "No work item bears <label>." and
-  nothing else (SUB-24). In a product of several trackers, the address names the tracker, whose work items alone are
-  reported (`product.md` R4, R43).
+  <n> optional"; and, when there are some, "without state" and "blocked". When the profile names workflow states, it
+  gives, under "Progress by state", the states of R3, each in a chip with its count, a near-final one followed by the
+  chip "development done", as in R4, then "no state: <n>" in an outlined chip, with the stateless items, each with its
+  number, its title and its assignees or "unassigned", or "No open work item." (SUB-16); the list of R9; and under
+  "Closed work items (<n>)" each closed item with its number, in the monospace as that of a stateless item, its title
+  and its assignees or "unassigned", or "None." (SUB-23). For a theme no work item bears it says "No work item bears
+  <label>." and nothing else (SUB-24). In a product of several trackers, the address names the tracker, whose work items
+  alone are reported (`product.md` R4, R43).
 - **R9.** When a theme has open work items, HERMES shows under "Open work items (<n>), in the order to handle
   them" the button "Copy" and the block it copies, as rich text and as plain text, with the script and the
   fallbacks of the page "To do" (`work-queues.md` R33, SUB-19): the title "<label>: <n> work items, <p> % done";
@@ -115,10 +120,11 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   work items have no state" when there are some, and each state of R3, a near-final one followed by "(development
   done, integration pending)" (SUB-17); then one numbered list of the open items in the order of R7. Each line
   gives the number, linked to the tracker; "[P<priority> · must-have]" or "optional", with what the item has; the
-  title; then, separated by " · ", its workflow state, "blocked" when it bears the blocked label, or "no state";
-  its release with "(due <day>)" or "(no due date)", or "no release"; its assignees or "unassigned"; and, when it
-  waits for something, "blocked by" with the work items it still waits for, linked, and the requests not lifted,
-  linked when the profile gives their address (SUB-18, SUB-20, SUB-21). The closed items are not in the block.
+  title; then, separated by " · ", its workflow state, "blocked" when it bears the blocked label, or "no state",
+  unless the profile names no workflow state; its release with "(due <day>)" or "(no due date)", or "no release"; its
+  assignees or "unassigned"; and, when it waits for something, "blocked by" with the work items it still waits for,
+  linked, and the requests not lifted, linked when the profile gives their address (SUB-18, SUB-20, SUB-21). The closed
+  items are not in the block.
 
 #### The theme labels
 
@@ -201,13 +207,14 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   priority, no theme without label, another separator, a theme borne twice
   (`ThemesTest.kt::placesTheThemesInTheirTree`).
 - R2: the counts, the closed share and the progress of a theme with a closed item, three states, a stateless and a
-  blocked item, and of a theme wholly closed (`ThemesTest.kt::weighsTheProgressOfATheme`).
+  blocked item, of a theme wholly closed, and without workflow states (`ThemesTest.kt::weighsTheProgressOfATheme`).
 - R3: the states in workflow order, only those that have items, the near-final one marked
   (`ThemesTest.kt::countsTheOpenItemsByState`).
 - R4: the title, the navigation, the header, the three figures, the five columns of each row with what stands under
   the bar and under the count of the open items, a zero left out, the states in their chips, the step of a sub-theme,
   the link of a report, a cache without theme, one theme, a profile without theme labels on both pages
-  (`ThemesPageTest.kt::showsTheOverviewOfTheThemes`).
+  (`ThemesPageTest.kt::showsTheOverviewOfTheThemes`); a profile without workflow states
+  (`ThemesPageTest.kt::asksForNoStateThatTheProfileDoesNotName`).
 - R5: the open items without theme and none (`ThemesTest.kt::findsTheItemsWithoutTheme`); the list with its two
   links, its place under the table, a label of another family, and the sentence without any
   (`ThemesPageTest.kt::listsTheItemsWithoutTheme`).
@@ -217,9 +224,11 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   (`ThemesTest.kt::ordersTheOpenItemsOfATheme`).
 - R8: the title, the links beside it, the figures with and without stateless and blocked items, the progress by
   state in its chips, the closed items, a sub-theme, an unknown theme, a theme without open item
-  (`ThemesPageTest.kt::showsTheReportOfATheme`).
+  (`ThemesPageTest.kt::showsTheReportOfATheme`); no progress by state without workflow states
+  (`ThemesPageTest.kt::asksForNoStateThatTheProfileDoesNotName`).
 - R9: the button, the block, its title, its bullets, each part of a line, a request and a work item waited for
-  (`ThemesPageTest.kt::showsTheListToCopy`).
+  (`ThemesPageTest.kt::showsTheListToCopy`); a line of a profile without workflow states
+  (`ThemesPageTest.kt::asksForNoStateThatTheProfileDoesNotName`).
 - R10: no theme without work item, two of them sorted with their forms, a label of another family left out, a parent
   that gains a child, their figure, their place on the page, and a tracker that fails
   (`ThemesPageTest.kt::listsTheThemesWithoutWorkItem`).

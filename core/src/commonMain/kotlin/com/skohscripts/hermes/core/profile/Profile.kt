@@ -221,31 +221,34 @@ data class SteeringSectionSettings(
     val syncLine: String = "Last synchronised:",
 )
 
-/** The texts, markers, states, scale, suffix and switches of the dependency run (dependencies § Interfaces). */
+/**
+ * The texts, markers, states, scale, suffix and switches of the dependency run (dependencies § Interfaces). A key left out has the
+ * word of the example, or nothing when it names something of the project, and what rests on it writes nothing (dependencies R46, R47).
+ */
 @Serializable
 data class DependencySettings(
-    val headings: List<String>,
-    val columns: List<String>,
-    val workItemSource: String,
-    val requestSource: String,
-    val liftedWords: List<String>,
-    val blockingWord: String,
-    val openWord: String,
-    val developmentFinishedWord: String,
-    val closedWord: String,
-    val help: String,
-    val tableMarkers: MarkerSettings,
-    val syncMarker: String,
-    val contextMarkers: MarkerSettings,
-    val steeringMarkers: MarkerSettings,
+    val headings: List<String> = emptyList(),
+    val columns: List<String> = listOf("Blocker", "Source", "Version", "Status", "Blocking"),
+    val workItemSource: String = "Tracker",
+    val requestSource: String = "Request",
+    val liftedWords: List<String> = listOf("lifted"),
+    val blockingWord: String = "**blocking**",
+    val openWord: String = "open",
+    val developmentFinishedWord: String = "development finished",
+    val closedWord: String = "closed",
+    val help: String = "_Add a work item number or a request link here._",
+    val tableMarkers: MarkerSettings = MarkerSettings("<!-- BLOCKERS:START -->", "<!-- BLOCKERS:END -->"),
+    val syncMarker: String = "<!-- BLOCKERS:SYNC {ids} -->",
+    val contextMarkers: MarkerSettings = MarkerSettings("<!-- BLOCKERS:CONTEXT {id} -->", "<!-- BLOCKERS:CONTEXT:END -->"),
+    val steeringMarkers: MarkerSettings = MarkerSettings("<!-- STEERING:START -->", "<!-- STEERING:END -->"),
     val workItemAddress: String? = null,
     val requestAddress: String? = null,
-    val nearFinalStates: List<String>,
-    val workflowStates: List<String>,
+    val nearFinalStates: List<String> = emptyList(),
+    val workflowStates: List<String> = emptyList(),
     val blockedLabel: String? = null,
     val fallbackState: String? = null,
-    val priorityScale: List<String>,
-    val releaseSuffix: String,
+    val priorityScale: List<String> = emptyList(),
+    val releaseSuffix: String = "",
     val themes: ThemeSettings? = null,
     val mustHave: MustHaveSettings? = null,
     val nativeLinks: Boolean = true,
@@ -331,8 +334,8 @@ private fun text(key: String, required: Boolean = true, pattern: TextPattern? = 
 private fun texts(key: String, minItems: Int = 0, maxItems: Int? = null, required: Boolean = true) =
     ProfileRule(key, ValueType.STRINGS, required, minLength = 1, minItems = minItems, maxItems = maxItems)
 
-private fun markers(key: String, startPattern: TextPattern? = null) = listOf(
-    ProfileRule(key, ValueType.OBJECT, required = true),
+private fun markers(key: String, startPattern: TextPattern? = null, required: Boolean = true) = listOf(
+    ProfileRule(key, ValueType.OBJECT, required),
     text("$key.start", pattern = startPattern),
     text("$key.end"),
 )
@@ -377,27 +380,28 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("deliveryTracker.project", ValueType.STRING, required = true, minLength = 1, maxLength = 255),
     ProfileRule("deliveryTracker.refreshAfterHours", ValueType.INTEGER, required = false, minimum = 0),
     ProfileRule("dependencies", ValueType.OBJECT, required = false),
-    texts("dependencies.headings", minItems = 1),
-    texts("dependencies.columns", minItems = 5, maxItems = 5),
-    text("dependencies.workItemSource"),
-    text("dependencies.requestSource"),
-    texts("dependencies.liftedWords", minItems = 1),
-    text("dependencies.blockingWord"),
-    text("dependencies.openWord"),
-    text("dependencies.developmentFinishedWord"),
-    text("dependencies.closedWord"),
-    text("dependencies.help"),
-) + markers("dependencies.tableMarkers") + listOf(
-    text("dependencies.syncMarker", pattern = holding("ids", "<!-- BLOCKERS:SYNC {ids} -->", what = "the numbers go")),
-) + markers("dependencies.contextMarkers", startPattern = holding("id", "<!-- BLOCKERS:CONTEXT {id} -->")) + markers("dependencies.steeringMarkers") + listOf(
+    texts("dependencies.headings", required = false),
+    texts("dependencies.columns", minItems = 5, maxItems = 5, required = false),
+    text("dependencies.workItemSource", required = false),
+    text("dependencies.requestSource", required = false),
+    texts("dependencies.liftedWords", minItems = 1, required = false),
+    text("dependencies.blockingWord", required = false),
+    text("dependencies.openWord", required = false),
+    text("dependencies.developmentFinishedWord", required = false),
+    text("dependencies.closedWord", required = false),
+    text("dependencies.help", required = false),
+) + markers("dependencies.tableMarkers", required = false) + listOf(
+    text("dependencies.syncMarker", required = false, pattern = holding("ids", "<!-- BLOCKERS:SYNC {ids} -->", what = "the numbers go")),
+) + markers("dependencies.contextMarkers", startPattern = holding("id", "<!-- BLOCKERS:CONTEXT {id} -->"), required = false) +
+    markers("dependencies.steeringMarkers", required = false) + listOf(
     text("dependencies.workItemAddress", required = false, pattern = holding("id", EXAMPLE_WORK_ITEM)),
     text("dependencies.requestAddress", required = false, pattern = holding("id", EXAMPLE_REQUEST)),
-    texts("dependencies.nearFinalStates"),
-    texts("dependencies.workflowStates"),
+    texts("dependencies.nearFinalStates", required = false),
+    texts("dependencies.workflowStates", required = false),
     text("dependencies.blockedLabel", required = false),
     text("dependencies.fallbackState", required = false),
-    texts("dependencies.priorityScale", minItems = 1),
-    text("dependencies.releaseSuffix"),
+    texts("dependencies.priorityScale", required = false),
+    text("dependencies.releaseSuffix", required = false),
     ProfileRule("dependencies.createMissingReleases", ValueType.BOOLEAN, required = false),
     ProfileRule("dependencies.newReleaseDays", ValueType.INTEGER, required = false, minimum = 1, maximum = 520),
     ProfileRule("dependencies.themes", ValueType.OBJECT, required = false),

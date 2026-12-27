@@ -54,13 +54,16 @@ data class PlanItem(
 
 /**
  * What a profile says of the queues (work-queues R2): the workflow states of each queue fed by a state, the acceptance
- * value of each of the three acceptance queues that have one, the near-final states and the solvable state.
+ * value of each of the three acceptance queues that have one, the near-final states, the solvable state and what it
+ * cannot tell.
  */
 data class QueueRules(
     val stateQueues: Map<Queue, List<String>> = emptyMap(),
     val acceptanceValues: Map<Queue, String> = emptyMap(),
     val nearFinalStates: List<String> = emptyList(),
     val solvableState: String? = null,
+    /** The inconsistencies that the profile cannot tell, and that no list gives (work-queues R41). */
+    val untold: Set<AnomalyKind> = emptySet(),
 )
 
 /** A line of a queue with what explains its place (work-queues R8). */
@@ -329,7 +332,7 @@ internal class Ordering(items: List<PlanItem>, private val rules: QueueRules, to
             AnomalyKind.BLOCKED_STATE_WITHOUT_BLOCKER to waiting.filterNot(::waits),
             AnomalyKind.NO_STATE to active.filter { steps.getValue(it) == Queue.TO_QUALIFY },
             AnomalyKind.NO_PRIORITY to sorted.filter { open.getValue(it).priority == null },
-        ).filter { it.second.isNotEmpty() }.map { (kind, found) -> Anomaly(kind, found.sorted()) }
+        ).filter { (kind, found) -> kind !in rules.untold && found.isNotEmpty() }.map { (kind, found) -> Anomaly(kind, found.sorted()) }
     }
 }
 

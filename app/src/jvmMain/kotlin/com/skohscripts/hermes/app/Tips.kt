@@ -184,8 +184,9 @@ internal class Tips(
     }
 
     private fun initiatives(items: Lazy<List<WorkItem>>): Tip? {
+        // An initiative gathers themes, which a profile without the object does not name.
         val dependencies = profile.dependencies ?: return null
-        val queues = profile.workQueues ?: return null
+        val queues = profile.workQueues ?: WorkQueueSettings()
         val settings = ToDoSettings(store, delivery.apiUrl, delivery.project)
         if (settings.initiatives.isNotEmpty()) return null
         val key = listOf(refreshedAt(), settings.queueLimit, settings.otherWeight, today())

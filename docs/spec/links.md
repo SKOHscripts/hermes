@@ -20,8 +20,9 @@ labels and related marks on 2026-12-19 (#108), the request blockers through the 
 the dashboard on 2026-12-19 (#116), its view by work item on 2026-12-23 (#117), the look of the page approved for
 the application on 2026-12-24 (#204). The form of a new link above the tables (a part of R3, #245) implemented on
 2026-12-25. The steering section of the requests (R27 to R29) implemented on 2026-12-26 (#280). The stakeholders of the
-example (a part of R3, #345) implemented on 2026-12-27. Tickets: #11, #102, #105, #108, #112, #116, #117, #204, #245,
-#280, #345.
+example (a part of R3, #345) implemented on 2026-12-27, as are the link to the setting that lacks and the solvable state
+of a profile without workflow states (parts of R3 and R11, #349). Tickets: #11, #102, #105, #108, #112, #116, #117,
+#204, #245, #280, #345, #349.
 
 ## 1. Business need
 
@@ -73,11 +74,11 @@ Once an administrator exists, reading the links and changing them each need thei
   two more, the workbook
   (`collaborative-priorities.md` R14) and the exports (`exports-and-sharing.md` R1). Without a link, the page says
   "No link recorded.", shows the panel "New link" open, and keeps the two others. When
-  the profile names no request tracker, the page says "The profile names no request tracker: links need one." and
-  shows no form (LNK-27, the part of the profile). While stakeholders of the profile come from the example
-  (`skeleton.md` R25), the page names them under its notice, "Amy Lind, Bo Chen come from the example profile: replace
-  them with those who rate your requests.", then "Settings", which leads to their field, for who may change it; a shared
-  view does not say it.
+  the profile names no request tracker, the page says "The profile names no request tracker: links need one.",
+  followed by the link to the setting (`settings.md` R10), and shows no form (LNK-27, the part of the profile). While
+  stakeholders of the profile come from the example (`skeleton.md` R25), the page names them under its notice, "Amy
+  Lind, Bo Chen come from the example profile: replace them with those who rate your requests.", then "Settings", which
+  leads to their field, for who may change it; a shared view does not say it.
 - **R4.** When `POST /links` is requested, HERMES records the link of the request whose number the form gives, with
   the work items read from its text (R2), redirects (303) to the page, and says "Link of request #<number>
   recorded.". A number that is not a positive whole number records nothing and says "A link needs the number of a
@@ -141,7 +142,8 @@ Once an administrator exists, reading the links and changing them each need thei
   all read at least once and all have a status that starts with one of the profile's trigger statuses
   (`requestTracker.solvableStatuses`, "Resolved" and "Closed" by default), compared without case or accents, and
   that has no workflow state yet: none of its labels is a workflow state of the profile, its blocked label or the
-  solvable state. The sync never removes the state (LNK-07, LNK-18).
+  solvable state. The sync never removes the state (LNK-07, LNK-18). A profile that names no workflow state cannot say
+  that a work item has none: the sync then gives no solvable state (`dependencies.md` R47).
 - **R12.** When the profile gives a prefix for the version labels (`requestTracker.versionLabelPrefix`), the sync
   makes the version labels of each work item whose links were all read at least once follow its requests: it adds
   the label "<prefix><version>" of each target version of its links that the item lacks, and removes the item's
@@ -386,7 +388,8 @@ Once an administrator exists, reading the links and changing them each need thei
 
 - R11: a status that triggers, by prefix, without case or accents (`LinksTest.kt::tellsASolvableStatus`, and the
   replay of `conformance.md`); the state given, an item with a workflow state,
-  a request not resolved, a link never read, no solvable state (`LinksTest.kt::plansTheLabels`).
+  a request not resolved, a link never read, no solvable state (`LinksTest.kt::plansTheLabels`); a profile without
+  workflow states (`LinksPageTest.kt::givesNoSolvableStateWithoutWorkflowStates`).
 - R12: the labels added and removed, no version, no prefix (`LinksTest.kt::plansTheLabels`); the warning of a
   scoped prefix (`LinkSyncTest.kt::writesTheWorkItems`).
 - R13: the pairs marked once, a pair already linked, a refusal with 422, another failure, the marks switched off

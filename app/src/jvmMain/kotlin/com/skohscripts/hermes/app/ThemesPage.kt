@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.backlog.BacklogFilter
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Part
+import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ThemeSettings
 import com.skohscripts.hermes.core.profile.WorkQueueSettings
 import com.skohscripts.hermes.core.queues.Importance
@@ -196,7 +197,7 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
                     if (shown.isNotEmpty() && without.isNotEmpty()) p(SECONDARY) { +message("themes.noneFor", without.joinToString(", ")) }
                     lastNotice(said)
                     if (covered.isEmpty()) return@page
-                    if (shown.isEmpty()) p { +message("themes.noProfile", covered.first().profile.name) } else overview(shown, names, kept)
+                    if (shown.isEmpty()) noThemes(covered.first().profile, call.viewer) else overview(shown, names, kept)
                 }
             }
         }
@@ -222,13 +223,19 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
                             actions = links.takeIf { themes != null },
                             mark = themes?.dots?.of(name),
                         )
-                        if (themes == null) p { +message("themes.noProfile", one.profile.name) } else report(themes, themeReport(themes.plan, name, themes.rules))
+                        if (themes == null) noThemes(one.profile, call.viewer) else report(themes, themeReport(themes.plan, name, themes.rules))
                     }
                 }
             }
             writeRoutes(one, names, store, notice, err)
         }
     }
+}
+
+/** What the two pages say of a profile that names no theme labels (themes R4). */
+private fun FlowContent.noThemes(profile: Profile, viewer: Viewer?) = p {
+    +message("themes.noProfile", profile.name)
+    settingLink(profile, "dependencies.themes", viewer)
 }
 
 /**
@@ -427,7 +434,8 @@ private fun MAIN.overview(shown: List<Themes>, names: List<String>, kept: List<S
                 )
                 for (part in parts) under { +part }
             },
-            column("states", Kind.LABELS, 3) { (_, row) -> if (row.figures.byState.isNotEmpty() || row.withoutState > 0) states(row.figures, row.withoutState, "themes.withoutState") },
+            column("states", Kind.LABELS, 3) { (_, row) -> if (row.figures.byState.isNotEmpty() || row.withoutState > 0) states(row.figures, row.withoutState, "themes.withoutState") }
+                .takeIf { shown.any { it.rules.workflowStates.isNotEmpty() } },
             column("edit", Kind.ACTIONS) { (one, row) -> if (one.of.tracker.writes) editForms(one, row.name, kept, atEnd = true) }.takeIf { shown.any { it.of.tracker.writes } },
         )
         dataTable(columns, rows, name = message("themes.heading"), id = "themes")
@@ -501,8 +509,8 @@ private fun FlowContent.line(themes: Themes, report: ThemeReport, planned: PlanI
     if (marks.isNotEmpty()) +"[${marks.joinToString(" · ")}] "
     +cached?.title.orEmpty()
     val due = cached?.milestoneDueDate?.take(10)
-    val parts = listOf(
-        if (planned.blocked) message("theme.line.blocked") else planned.workflowState ?: message("theme.line.noState"),
+    val parts = listOfNotNull(
+        if (planned.blocked) message("theme.line.blocked") else planned.workflowState ?: message("theme.line.noState").takeIf { themes.rules.workflowStates.isNotEmpty() },
         when {
             planned.release == null -> message("theme.line.noRelease")
             due == null -> message("theme.line.release.noDue", planned.release!!)
@@ -524,6 +532,22 @@ private fun FlowContent.line(themes: Themes, report: ThemeReport, planned: PlanI
     }
 }
 
+/** The open items of a theme by state, then those that have none (themes R8). */
+private fun FlowContent.byState(themes: Themes, report: ThemeReport) {
+    h2 { +message("theme.byState") }
+    if (report.figures.open == 0) return empty(message("theme.byState.none"))
+    p { states(report.figures, report.withoutState.size) }
+    if (report.withoutState.isEmpty()) return
+    ul {
+        for (number in report.withoutState) {
+            li {
+                number(themes, number)
+                +" ${themes.items[number]?.title.orEmpty()} · ${themes.items[number]?.assignees?.joinToString().orEmpty().ifEmpty { message("report.unassigned") }}"
+            }
+        }
+    }
+}
+
 private fun MAIN.report(themes: Themes, report: ThemeReport) {
     val figures = report.figures
     val planned = themes.plan.associateBy { it.id }
@@ -540,22 +564,7 @@ private fun MAIN.report(themes: Themes, report: ThemeReport) {
         }
     }
 
-    h2 { +message("theme.byState") }
-    if (figures.open == 0) {
-        empty(message("theme.byState.none"))
-    } else {
-        p { states(figures, report.withoutState.size) }
-        if (report.withoutState.isNotEmpty()) {
-            ul {
-                for (number in report.withoutState) {
-                    li {
-                        number(themes, number)
-                        +" ${themes.items[number]?.title.orEmpty()} · ${themes.items[number]?.assignees?.joinToString().orEmpty().ifEmpty { message("report.unassigned") }}"
-                    }
-                }
-            }
-        }
-    }
+    if (themes.rules.workflowStates.isNotEmpty()) byState(themes, report)
 
     h2 { +message("theme.open.heading", "${figures.open}") }
     if (figures.open == 0) {

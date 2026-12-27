@@ -504,7 +504,9 @@ label > input:is([type="checkbox"], [type="radio"]) { flex: none; }
 p:has(> label) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); max-width: none; }
 /* A setting of the profile: its name, what it changes, then its field, one under the other (settings R7). */
 .setting { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--space-1); margin-top: var(--space-5); max-width: none; overflow-wrap: anywhere; }
-.setting code { min-width: 0; }
+.setting code { min-width: 0; overflow-wrap: anywhere; }
+/* The word beside the name of an object stays whole: the name gives way. */
+.setting label { overflow-wrap: normal; }
 .setting > small { max-width: var(--measure); }
 /* A link to a field that was refused leaves in sight what stands above the field: its name and what it changes. */
 .setting :is(input, select, textarea) { scroll-margin-top: 30vh; }
@@ -595,8 +597,9 @@ td form label > :is(input:not([type="checkbox"], [type="radio"]), select, textar
 .app-bar[data-shared] ~ * :is(.fold, .menu):has(form[method="post"]):not(:has(a, table)) { display: none; }
 
 /* ---- What a copy takes is shown as a mail shows it: on a light sheet in both themes, with its inline styles. The
-   one place that names a system colour: the tokens have no colour that stays light. ------------------------------ */
+   one place that names system colours: the tokens have no colour that stays light. ------------------------------- */
 #plan-copy, #release-copy { color-scheme: light; background: Canvas; color: CanvasText; padding: var(--space-4) var(--space-5); border-radius: var(--radius-card); }
+:is(#plan-copy, #release-copy) a { color: LinkText; }
 
 /* The bar of a release on the roadmap takes the colour of its chip (application-theme R8). */
 .bar-error { color: var(--red); }

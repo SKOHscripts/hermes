@@ -61,10 +61,10 @@ private fun counters(total: Int, open: Int, tracked: Int): BacklogCounters {
 /** What an item has among what the profile can tell (backlog R5); [missing] names the rest: "state", "theme", "milestone", "assignee". */
 data class Completeness(val points: Int, val possible: Int, val missing: List<String>)
 
-/** The profile's [workflowStates] and [themes] are `null` when the profile cannot tell them. */
+/** The profile's [workflowStates] and [themes] are `null` when the profile cannot tell them; a list without any state tells none. */
 fun completeness(item: WorkItem, workflowStates: List<String>?, themes: ThemeSettings?): Completeness {
     val has = listOfNotNull(
-        workflowStates?.let { states -> "state" to item.labels.any { label -> states.any { it.equals(label.trim(), ignoreCase = true) } } },
+        workflowStates?.takeIf { it.isNotEmpty() }?.let { states -> "state" to item.labels.any { label -> states.any { it.equals(label.trim(), ignoreCase = true) } } },
         themes?.let { "theme" to item.labels.any { label -> label.startsWith(it.prefix) && !label.substring(it.prefix.length).startsWith(it.separator) } },
         "milestone" to !item.milestone.isNullOrEmpty(),
         "assignee" to item.assignees.isNotEmpty(),

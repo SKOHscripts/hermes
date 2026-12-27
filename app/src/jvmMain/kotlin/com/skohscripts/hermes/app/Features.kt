@@ -25,7 +25,9 @@ internal enum class Need(val key: String? = null) {
     HISTORY,
     REQUESTS("requestTracker"),
     DEPENDENCIES("dependencies"),
-    WORK_QUEUES("workQueues"),
+
+    /** Without it, HERMES reads no blocker (dependencies R47). */
+    HEADINGS("dependencies.headings"),
     THEMES("dependencies.themes"),
     CRITERIA("categorisation"),
     RECORD("learning.record"),
@@ -61,7 +63,7 @@ internal class Here(
         Need.HISTORY -> Capability.HISTORY in tracker.capabilities
         Need.REQUESTS -> profile.requestTracker != null
         Need.DEPENDENCIES -> profile.dependencies != null
-        Need.WORK_QUEUES -> profile.workQueues != null
+        Need.HEADINGS -> !profile.dependencies?.headings.isNullOrEmpty()
         Need.THEMES -> profile.dependencies?.themes != null
         Need.CRITERIA -> profile.categorisation != null
         Need.RECORD -> profile.learning?.record != false
@@ -76,7 +78,7 @@ internal class Here(
         val need = Need.entries.firstOrNull { it in feature.needs && it !in this }
         if (need != null) {
             val settings = when {
-                need.key != null && Need.FORM in this && may(Permission.ADMIN_SETTINGS) -> "/settings#${fieldOf(need.key)}"
+                need.key != null && Need.FORM in this && may(Permission.ADMIN_SETTINGS) -> profile.settingAddress(need.key)
                 need == Need.REQUEST_KEY && may(Permission.OWN_SETTINGS) -> "/settings#secrets"
                 else -> null
             }
@@ -96,7 +98,7 @@ internal class Here(
         Need.RECORD -> message("feature.lacks.record")
         Need.FORM -> message("settings.product")
         Need.REQUEST_KEY -> message(if (keyWaits) "links.keyWaits" else "feature.lacks.requestKey")
-        Need.DEPENDENCIES, Need.WORK_QUEUES, Need.THEMES, Need.CRITERIA -> message("feature.lacks.key", need.key!!)
+        Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA -> message("feature.lacks.key", need.key!!)
     }
 }
 
@@ -147,7 +149,6 @@ internal class Feature(
 
 private fun <T> asked(address: String, answer: (HttpMethod, String) -> T): T = answer(HttpMethod.parse(address.substringBefore(' ')), address.substringAfter(' '))
 
-private val PLAN = setOf(Need.DEPENDENCIES, Need.WORK_QUEUES)
 private val THEMES = setOf(Need.THEMES)
 private val REQUESTS = setOf(Need.REQUESTS)
 private val BASE = setOf(Need.NOT_A_DEMO, Need.RECORD)
@@ -163,13 +164,13 @@ private fun setting(id: String, key: String, needs: Set<Need> = emptySet(), sinc
  * the addresses, the pages, the profile and the commands (feature-guide R6).
  */
 internal val FEATURES: List<Feature> = listOf(
-    Feature("queues", "/to-do", needs = PLAN),
-    Feature("plan-order", "/to-do", "plan-copy", PLAN, since = "1.1.0"),
-    Feature("team-copy", "/to-do", "copy-plan", PLAN),
-    Feature("by-release", "/to-do", "by-release", PLAN),
-    Feature("capacity", "/to-do", "capacity", PLAN),
-    Feature("initiatives", "/to-do", "to-do-settings", PLAN, "POST /to-do/initiatives"),
-    Feature("queue-lines", "/to-do", "to-do-settings", PLAN, "POST /to-do/limit"),
+    Feature("queues", "/to-do"),
+    Feature("plan-order", "/to-do", "plan-copy", since = "1.1.0"),
+    Feature("team-copy", "/to-do", "copy-plan"),
+    Feature("by-release", "/to-do", "by-release"),
+    Feature("capacity", "/to-do", "capacity"),
+    Feature("initiatives", "/to-do", "to-do-settings", action = "POST /to-do/initiatives"),
+    Feature("queue-lines", "/to-do", "to-do-settings", action = "POST /to-do/limit"),
 
     Feature("backlog", "/work-items"),
     Feature("refresh", "/work-items", "refresh", action = "POST /refresh"),
@@ -177,7 +178,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("bulk-edit", "/work-items", "bulk-edit", WRITES, "POST /work-items/bulk"),
     Feature("close-item", "/work-items", "work-items", WRITES, "POST /work-items/{number}", since = "1.1.0"),
     Feature("team-flow", "/work-items", "team-flow"),
-    Feature("blockers", "/work-items", "dependencies", setOf(Need.DEPENDENCIES)),
+    Feature("blockers", "/work-items", "dependencies", setOf(Need.HEADINGS)),
     Feature("hygiene", "/work-items", "hygiene"),
     Feature("backlog-csv", "/work-items", "export", action = "GET /work-items.csv"),
 
@@ -186,7 +187,7 @@ internal val FEATURES: List<Feature> = listOf(
 
     Feature("themes", "/themes", needs = THEMES),
     Feature("theme-report", "/themes", "themes", THEMES, "GET /themes/{name}"),
-    Feature("theme-order", "/themes", "dependencies", THEMES),
+    Feature("theme-order", "/themes", "dependencies", THEMES + Need.HEADINGS),
     Feature("theme-edit", "/themes", "new-theme", WRITES + THEMES, "POST /themes", setOf("POST /themes/rename", "POST /themes/delete")),
 
     Feature("release-dates", "/milestones"),

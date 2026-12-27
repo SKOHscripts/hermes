@@ -60,8 +60,13 @@ class FeaturesTest {
         assertEquals("Only in the window of the installed HERMES, on Linux" to null, reason("menu-entry", installation(menu = false)))
         val withoutHistory = installation(tracker = giving(setOf(Capability.WRITES)))
         assertEquals("The gitlab connector does not give the history" to null, reason("read-history", withoutHistory))
-        assertEquals("The profile has no dependencies.themes" to "/settings#has:dependencies.themes", reason("themes", installation(bare)))
-        assertEquals("The profile has no workQueues" to "/settings#has:workQueues", reason("queues", installation(example.copy(workQueues = null))))
+        val noHeadings = example.copy(dependencies = example.dependencies!!.copy(headings = emptyList()))
+        assertEquals("The profile has no dependencies.headings" to "/settings#v:dependencies.headings", reason("blockers", installation(noHeadings)))
+        val noThemes = example.copy(dependencies = example.dependencies!!.copy(themes = null))
+        assertEquals("The profile has no dependencies.themes" to "/settings#has:dependencies.themes", reason("themes", installation(noThemes)))
+        // The box of the object around the key, when the profile leaves this object out (settings R10).
+        assertEquals("The profile has no dependencies.themes" to "/settings#has:dependencies", reason("themes", installation(bare)))
+        assertEquals(null, reason("queues", installation(bare)))
         assertEquals("The record is off" to "/settings#v:learning.record", reason("record", installation(example.copy(learning = example.learning!!.copy(record = false)))))
         assertEquals("No key for the request tracker" to "/settings#secrets", reason("sync-requests", installation(requests = null)))
         assertEquals("The key of the request tracker is stored, and HERMES uses it once it restarts." to "/settings#secrets", reason("sync-requests", installation(requests = null, keyWaits = true)))
@@ -157,7 +162,7 @@ class FeaturesTest {
         Need.ANY_WRITES -> "a tracker or a request tracker that HERMES may write to"
         Need.HISTORY -> "a tracker that gives its history (GitLab and GitHub do)"
         Need.REQUESTS -> "a request tracker"
-        Need.DEPENDENCIES, Need.WORK_QUEUES, Need.THEMES, Need.CRITERIA -> "`${need.key}`"
+        Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA -> "`${need.key}`"
         Need.RECORD -> "the record of the history (on by default)"
         Need.FORM -> null // Said once, above the table: without its form, a key is changed in the file.
         Need.REQUEST_KEY -> "an API key for the request tracker"
@@ -203,7 +208,7 @@ class FeaturesTest {
 
     /** What a page says when the installation does not have what it shows: its first feature has no other place than the page. */
     private val nothingToShow = mapOf(
-        "/to-do" to listOf("object: the plan needs it."), "/categorisation" to listOf(message("categorise.none")), "/themes" to listOf("names no theme labels"),
+        "/categorisation" to listOf(message("categorise.none")), "/themes" to listOf("names no theme labels"),
         "/links" to listOf(message("links.noTracker")), "/learning" to listOf(message("learning.record.demo"), message("learning.record.off")),
     )
 
@@ -215,8 +220,8 @@ class FeaturesTest {
 
     /**
      * feature-guide R2, R3, R6: for the administrator, a page has the place of a feature when the table leads there, and does not when the
-     * table gives a reason, on a tracker that HERMES writes to, on one that it only reads, on a profile that has the required keys only and
-     * in a demo, whose lists of links and of drafts are empty; every key of the profile is in the form of "Settings", whatever it needs; and each folded panel of a page is one of its
+     * table gives a reason, on a tracker that HERMES writes to, on one that it only reads, on a profile that has the required keys only, on
+     * one whose `dependencies` are empty and in a demo, whose lists of links and of drafts are empty; every key of the profile is in the form of "Settings", whatever it needs; and each folded panel of a page is one of its
      * features.
      */
     @Test
@@ -231,6 +236,7 @@ class FeaturesTest {
             Triple("a tracker that HERMES writes to", with("deliveryTracker" to "{$project}", "requestTracker" to """{"provider": "redmine", "apiUrl": "${redmine.apiUrl}"}"""), image),
             Triple("a tracker that HERMES only reads", with("product" to """{"trackers": [{"name": "app", $project}]}"""), Machine(appPath = null) { }),
             Triple("the required keys only", """{"name": "bare", "deliveryTracker": {$project}}""", Machine(appPath = null) { }),
+            Triple("empty dependencies", """{"name": "short", "deliveryTracker": {$project}, "dependencies": {}}""", Machine(appPath = null) { }),
             Triple("the demo", null, image),
         )
         try {

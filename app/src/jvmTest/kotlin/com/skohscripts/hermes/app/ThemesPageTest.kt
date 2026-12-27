@@ -4,6 +4,7 @@ import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.Fault
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
@@ -195,8 +196,21 @@ class ThemesPageTest {
         page("/themes") { html -> assertEquals(listOf("themes: 1", "open work items without theme: 0"), figures(html).filterNot { it.startsWith("themes without") }) }
         val unnamed = profile.copy(dependencies = profile.dependencies!!.copy(themes = null))
         for (other in listOf(unnamed, profile.copy(dependencies = null))) for (address in listOf("/themes", "/themes/one")) page(address, other) { html ->
-            assertParts(html, "<p>The profile example names no theme labels: `dependencies.themes` gives their prefix and their separator.</p>")
+            assertParts(html, "<p>The profile example names no theme labels: `dependencies.themes` gives their prefix and their separator.")
             assertFalse("<table" in html || "<h2" in html)
+        }
+    }
+
+    /** settings R10: both pages of a profile without theme labels lead to their box, or to that of the object around it when the profile leaves it out; one that lists its trackers has no form to lead to. */
+    @Test
+    fun leadsToTheSettingItLacks() {
+        val unnamed = profile.copy(dependencies = profile.dependencies!!.copy(themes = null))
+        for ((other, link) in listOf(
+            unnamed to " <a href=\"/settings#has:dependencies.themes\">Settings</a>",
+            profile.copy(dependencies = null) to " <a href=\"/settings#has:dependencies\">Settings</a>",
+            unnamed.copy(deliveryTracker = unnamed.deliveryTracker.copy(name = "app")) to "",
+        )) for (address in listOf("/themes", "/themes/one")) page(address, other) { html ->
+            assertParts(html, "gives their prefix and their separator.$link</p>")
         }
     }
 
@@ -380,6 +394,27 @@ class ThemesPageTest {
             assertEquals("No open work item.", section(html, "Progress by state"))
             assertEquals("No open work item.", section(html, "Open work items (0), in the order to handle them"))
             assertFalse("copy-plan" in html)
+        }
+    }
+
+    /** themes R4, R8, R9: a profile that names no workflow state asks for none: the table has no column by state, the report no progress by state, and no line says that a work item has none. */
+    @Test
+    fun asksForNoStateThatTheProfileDoesNotName() {
+        val short = profile.copy(dependencies = DependencySettings(themes = profile.dependencies!!.themes))
+        page("/themes", short) { html ->
+            assertParts(html, "theme:billing")
+            assertFalse("By state" in html || "without state" in html, html)
+        }
+        page("/themes/billing", short) { html ->
+            assertFalse("Progress by state" in html, html)
+            assertEquals(listOf("progress: 25 % (25 % closed)", "work items: 4 (1 closed)", "open: 3 (1 must-have · 0 optional)"), figures(html))
+            assertEquals(
+                listOf(
+                    "Closed: 1 (25 %)", "Open: 3, of which 1 must-have and 0 optional",
+                    "#1 [must-have] Title <1> · 0.2 (due 2026-06-30) · ana, ben", "#3 Title <3> · 0.3 (no due date) · unassigned", "#2 Title <2> · no release · unassigned",
+                ),
+                lines(html.substringAfter("<div id=\"plan-copy\">").substringBefore("</div>")),
+            )
         }
     }
 
