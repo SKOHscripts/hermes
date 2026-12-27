@@ -2,15 +2,16 @@
 // (docs/spec/application-theme.md R6). Without session storage the page is shown from its top.
 (() => {
   const KEY = "hermes-scroll";
-  const keep = () => {
-    try { sessionStorage.setItem(KEY, JSON.stringify([location.pathname, scrollY])); } catch (e) { /* no storage */ }
+  const keep = (y) => {
+    try { sessionStorage.setItem(KEY, JSON.stringify([location.pathname, y])); } catch (e) { /* no storage */ }
   };
   try {
     const [path, y] = JSON.parse(sessionStorage.getItem(KEY) || "[]");
     sessionStorage.removeItem(KEY);
     if (path === location.pathname) scrollTo(0, y);
   } catch (e) { /* no storage, or a value that is not ours */ }
-  addEventListener("submit", keep);
+  // A page marked "data-top" says at its top what its forms did.
+  addEventListener("submit", () => keep(document.querySelector("main[data-top]") ? 0 : scrollY));
   // Shows what is typed in a passphrase field, and hides it again (docs/spec/encryption.md, § Non-functional requirements).
   for (const button of document.querySelectorAll("button[data-shows]")) {
     const field = document.getElementById(button.dataset.shows);
@@ -43,6 +44,6 @@
   }
   addEventListener("click", (event) => {
     const link = event.target.closest && event.target.closest("a[href]");
-    if (link && link.origin === location.origin && link.pathname === location.pathname) keep();
+    if (link && link.origin === location.origin && link.pathname === location.pathname) keep(scrollY);
   });
 })();

@@ -38,15 +38,18 @@ class ProfileFilesTest {
         assertEquals(listOf("""{"required":["deliveryTracker"]}""", """{"required":["product"]}"""), forms.map { "$it" })
         assertEquals("""{"required":["product","requestTracker"]}""", "${schema["not"]}")
         val single = JsonObject(schema + ("properties" to JsonObject(properties - "product")) + ("required" to Json.parseToJsonElement("""["name", "deliveryTracker"]""")))
-        assertEquals(PROFILE_RULES.toSet(), rulesOf(single, "").toSet())
+        assertEquals(asInTheSchema(PROFILE_RULES), rulesOf(single, "").toSet())
 
         val trackers = properties["product"]!!.jsonObject["properties"]!!.jsonObject.values.single().jsonObject
         assertEquals(1 to MAX_TRACKERS, trackers["minItems"]!!.jsonPrimitive.int to trackers["maxItems"]!!.jsonPrimitive.int)
         val tracker = trackers["items"]!!.jsonObject
         // What a context may hold depends on the role: the validation alone says it.
         val own = JsonObject(tracker + ("properties" to JsonObject(tracker["properties"]!!.jsonObject - "context")))
-        assertEquals(TRACKER_RULES.toSet(), rulesOf(own, "").toSet())
+        assertEquals(asInTheSchema(TRACKER_RULES), rulesOf(own, "").toSet())
     }
+
+    /** [rules] without what a problem says of a pattern, which the schema does not have. */
+    private fun asInTheSchema(rules: List<ProfileRule>) = rules.map { it.copy(pattern = it.pattern?.copy(words = "", example = "")) }.toSet()
 
     private fun rulesOf(objectSchema: JsonObject, path: String): List<ProfileRule> {
         assertEquals("object", objectSchema["type"]!!.jsonPrimitive.content, path)
@@ -69,7 +72,7 @@ class ProfileFilesTest {
                 key = key,
                 type = type,
                 required = name in required,
-                pattern = strings["pattern"]?.jsonPrimitive?.content,
+                pattern = strings["pattern"]?.jsonPrimitive?.content?.let { TextPattern(it, "", "") },
                 minLength = strings["minLength"]?.jsonPrimitive?.int,
                 maxLength = strings["maxLength"]?.jsonPrimitive?.int,
                 allowed = strings["enum"]?.jsonArray?.map { it.jsonPrimitive.content },

@@ -294,6 +294,9 @@ data class ImportanceSettings(val mustHave: String? = null, val optional: String
 
 enum class ValueType(val json: String) { STRING("string"), OBJECT("object"), STRINGS("array"), BOOLEAN("boolean"), INTEGER("integer") }
 
+/** How a text is written: its [regex], which the schema repeats, and what a problem says in its place, [words] and an [example] (skeleton R6). */
+data class TextPattern(val regex: String, val words: String, val example: String)
+
 /**
  * One key of the profile table of skeleton.md and of the domain specs it names; [key] is a dotted path.
  * For a list of strings, [minLength], [maxLength] and [pattern] bound each item and [minItems] and [maxItems] the list;
@@ -303,7 +306,7 @@ data class ProfileRule(
     val key: String,
     val type: ValueType,
     val required: Boolean,
-    val pattern: String? = null,
+    val pattern: TextPattern? = null,
     val minLength: Int? = null,
     val maxLength: Int? = null,
     val allowed: List<String>? = null,
@@ -313,23 +316,28 @@ data class ProfileRule(
     val maximum: Int? = null,
 )
 
-private fun text(key: String, required: Boolean = true, pattern: String? = null) =
+private fun text(key: String, required: Boolean = true, pattern: TextPattern? = null) =
     ProfileRule(key, ValueType.STRING, required, pattern = pattern, minLength = 1)
 
 private fun texts(key: String, minItems: Int = 0, maxItems: Int? = null, required: Boolean = true) =
     ProfileRule(key, ValueType.STRINGS, required, minLength = 1, minItems = minItems, maxItems = maxItems)
 
-private fun markers(key: String, startPattern: String? = null) = listOf(
+private fun markers(key: String, startPattern: TextPattern? = null) = listOf(
     ProfileRule(key, ValueType.OBJECT, required = true),
     text("$key.start", pattern = startPattern),
     text("$key.end"),
 )
 
-/** A text holding `{<name>}` anywhere, as the schema's pattern says it. */
-private fun holding(name: String) = "^[\\s\\S]*\\{$name\\}[\\s\\S]*$"
+/** A text holding `{<name>}` anywhere, as the schema's pattern says it; [what] goes there. */
+private fun holding(name: String, example: String, what: String = "the number goes") =
+    TextPattern("^[\\s\\S]*\\{$name\\}[\\s\\S]*$", "a text with {$name} where $what", example)
 
 /** An absolute http(s) address with a host, without query or fragment. */
-internal const val ADDRESS = "^https?://[^/?#\\s]+(/[^?#\\s]*)?$"
+internal val ADDRESS = TextPattern(
+    "^https?://[^/?#\\s]+(/[^?#\\s]*)?$", "an address that starts with http:// or https:// and holds no space, ? or #", "https://gitlab.example.org/api/v4",
+)
+
+private val DAY = TextPattern("^\\d{4}-\\d{2}-\\d{2}$", "a day", "2027-05-15")
 
 /** The provider of the delivery trackers that HERMES reads on GitHub (providers R34). */
 const val GITHUB = "github"
@@ -342,7 +350,10 @@ val RETIRED_KEYS: Set<String> = setOf("dependencies.requestLink")
 /** The profile table as data; profiles/profile.schema.json says the same (ProfileFilesTest). */
 val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("\$schema", ValueType.STRING, required = false),
-    ProfileRule("name", ValueType.STRING, required = true, pattern = "^[a-z0-9][a-z0-9-]*$", minLength = 1, maxLength = 64),
+    ProfileRule(
+        "name", ValueType.STRING, required = true,
+        pattern = TextPattern("^[a-z0-9][a-z0-9-]*$", "lower-case letters, digits and hyphens only", "my-product"), minLength = 1, maxLength = 64,
+    ),
     ProfileRule("language", ValueType.STRING, required = false, allowed = listOf("en", "fr")),
     texts("notDelivered", required = false),
     ProfileRule("deliveryTracker", ValueType.OBJECT, required = true),
@@ -361,10 +372,10 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     text("dependencies.closedWord"),
     text("dependencies.help"),
 ) + markers("dependencies.tableMarkers") + listOf(
-    text("dependencies.syncMarker", pattern = holding("ids")),
-) + markers("dependencies.contextMarkers", startPattern = holding("id")) + markers("dependencies.steeringMarkers") + listOf(
-    text("dependencies.workItemAddress", required = false, pattern = holding("id")),
-    text("dependencies.requestAddress", required = false, pattern = holding("id")),
+    text("dependencies.syncMarker", pattern = holding("ids", "<!-- BLOCKERS:SYNC {ids} -->", what = "the numbers go")),
+) + markers("dependencies.contextMarkers", startPattern = holding("id", "<!-- BLOCKERS:CONTEXT {id} -->")) + markers("dependencies.steeringMarkers") + listOf(
+    text("dependencies.workItemAddress", required = false, pattern = holding("id", "https://gitlab.example.org/example-group/example-project/-/issues/{id}")),
+    text("dependencies.requestAddress", required = false, pattern = holding("id", "https://requests.example.org/issues/{id}")),
     texts("dependencies.nearFinalStates"),
     texts("dependencies.workflowStates"),
     text("dependencies.blockedLabel", required = false),
@@ -381,7 +392,7 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     text("dependencies.mustHave.milestone"),
     ProfileRule("dependencies.nativeLinks", ValueType.BOOLEAN, required = false),
     ProfileRule("dependencies.requestContext", ValueType.OBJECT, required = false),
-    text("dependencies.requestContext.title", pattern = holding("link")),
+    text("dependencies.requestContext.title", pattern = holding("link", "**Request {link}**", what = "the link goes")),
     texts("dependencies.requestContext.columns", minItems = 2, maxItems = 2),
     texts("dependencies.requestContext.fields", minItems = 4, maxItems = 4),
     ProfileRule("workQueues", ValueType.OBJECT, required = false),
@@ -401,7 +412,7 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     text("workQueues.importance.optional", required = false),
     ProfileRule("requestTracker", ValueType.OBJECT, required = false),
     ProfileRule("requestTracker.provider", ValueType.STRING, required = true, allowed = listOf("redmine")),
-    ProfileRule("requestTracker.apiUrl", ValueType.STRING, required = true, pattern = ADDRESS),
+    ProfileRule("requestTracker.apiUrl", ValueType.STRING, required = true, pattern = ADDRESS.copy(example = "https://requests.example.org")),
     texts("requestTracker.followedFields", required = false),
     texts("requestTracker.solvableStatuses", minItems = 1, required = false),
     text("requestTracker.versionLabelPrefix", required = false),
@@ -419,20 +430,22 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     text("requestTracker.steeringSection.comment", required = false),
     text("requestTracker.steeringSection.syncLine", required = false),
     ProfileRule("categorisation", ValueType.OBJECT, required = false),
-    // "<name>=<prefix>": a name without "=", then a prefix without blank that ends with a colon.
-    ProfileRule("categorisation.criteria", ValueType.STRINGS, required = true, pattern = "^[^=]*\\S[^=]*=\\s*\\S+:\\s*$", minLength = 1, minItems = 0),
+    ProfileRule(
+        "categorisation.criteria", ValueType.STRINGS, required = true,
+        pattern = TextPattern("^[^=]*\\S[^=]*=\\s*\\S+:\\s*$", "a name, =, then a prefix that ends with a colon", "Theme=theme:"), minLength = 1, minItems = 0,
+    ),
     ProfileRule("categorisation.preciseThemes", ValueType.BOOLEAN, required = false),
     ProfileRule("categorisation.reminders", ValueType.OBJECT, required = false),
     text("categorisation.reminders.marker"),
-    text("categorisation.reminders.startDate", pattern = "^\\d{4}-\\d{2}-\\d{2}$"),
+    text("categorisation.reminders.startDate", pattern = DAY),
 ) + listOf("delayDays", "followUpDays", "maxFollowUps").map {
     ProfileRule("categorisation.reminders.$it", ValueType.INTEGER, required = false, minimum = 0)
 } + listOf(
     text("categorisation.reminders.noAnswerLabel", required = false),
-    text("categorisation.reminders.commentMarker", required = false, pattern = "^<!--[\\s\\S]*-->$"),
+    text("categorisation.reminders.commentMarker", required = false, pattern = TextPattern("^<!--[\\s\\S]*-->$", "a hidden comment", "<!-- categorisation-reminder -->")),
     ProfileRule("forecast", ValueType.OBJECT, required = false),
-    ProfileRule("forecast.holidayCountry", ValueType.STRING, required = false, pattern = "^[A-Z]{2}$"),
-    ProfileRule("forecast.extraHolidays", ValueType.STRINGS, required = false, pattern = "^\\d{4}-\\d{2}-\\d{2}$", minLength = 1, minItems = 0),
+    ProfileRule("forecast.holidayCountry", ValueType.STRING, required = false, pattern = TextPattern("^[A-Z]{2}$", "the two capital letters of a country", "FR")),
+    ProfileRule("forecast.extraHolidays", ValueType.STRINGS, required = false, pattern = DAY, minLength = 1, minItems = 0),
     ProfileRule("forecast.throughputWeeks", ValueType.INTEGER, required = false, minimum = 2, maximum = HORIZON_WEEKS),
     ProfileRule("forecast.sampleWeeks", ValueType.INTEGER, required = false, minimum = 2, maximum = HORIZON_WEEKS),
     ProfileRule("backlog", ValueType.OBJECT, required = false),
@@ -450,16 +463,20 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("priorities", ValueType.OBJECT, required = false),
     ProfileRule(
         "priorities.stakeholders", ValueType.STRINGS, required = false,
-        pattern = "^\\s*[A-Za-z0-9_]+\\s*=[^=*]*[^=*\\s][^=*]*(\\*\\s*\\d+(\\.\\d+)?\\s*)?$", minLength = 1, minItems = 0,
+        pattern = TextPattern(
+            "^\\s*[A-Za-z0-9_]+\\s*=[^=*]*[^=*\\s][^=*]*(\\*\\s*\\d+(\\.\\d+)?\\s*)?$",
+            "an ID of letters, digits or _, =, a name and, for a weight, * and a number", "amy=Amy Lind*2",
+        ),
+        minLength = 1, minItems = 0,
     ),
-    ProfileRule("priorities.owner", ValueType.STRING, required = false, pattern = "^[A-Za-z0-9_]+$", minLength = 1),
+    ProfileRule("priorities.owner", ValueType.STRING, required = false, pattern = TextPattern("^[A-Za-z0-9_]+$", "an ID of letters, digits or _", "amy"), minLength = 1),
     ProfileRule("priorities.reimportAfterDays", ValueType.INTEGER, required = false, minimum = 1),
     text("priorities.arbitrateLabel", required = false),
     ProfileRule("priorities.divergenceThreshold", ValueType.INTEGER, required = false, minimum = 1),
     ProfileRule("priorities.steeringBlock", ValueType.OBJECT, required = false),
     text("priorities.steeringBlock.title", required = false),
     text("priorities.steeringBlock.severalRequests", required = false),
-    text("priorities.steeringBlock.requestHeading", required = false, pattern = holding("id")),
+    text("priorities.steeringBlock.requestHeading", required = false, pattern = holding("id", "Request #{id}")),
     text("priorities.steeringBlock.field", required = false),
     text("priorities.steeringBlock.value", required = false),
     text("priorities.steeringBlock.request", required = false),
@@ -576,6 +593,6 @@ private fun checkString(rule: ProfileRule, key: String, value: String, problems:
     val min = rule.minLength ?: 0
     if (rule.maxLength == null && value.length < min) problems += "$key: must have at least $min character(s)"
     if (rule.maxLength != null && value.length !in min..rule.maxLength) problems += "$key: must be from $min to ${rule.maxLength} characters"
-    if (rule.pattern != null && !Regex(rule.pattern).matches(value)) problems += "$key: must match ${rule.pattern}"
+    if (rule.pattern != null && !Regex(rule.pattern.regex).matches(value)) problems += "$key: expected ${rule.pattern.words}, as ${rule.pattern.example}"
     if (rule.allowed != null && value !in rule.allowed) problems += "$key: must be one of: ${rule.allowed.joinToString()}"
 }

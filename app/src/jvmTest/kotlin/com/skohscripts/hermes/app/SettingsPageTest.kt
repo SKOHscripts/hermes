@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.profile.RETIRED_KEYS
 import com.skohscripts.hermes.core.profile.SteeringBlockSettings
 import com.skohscripts.hermes.core.profile.ValueType
 import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.get
@@ -47,7 +48,7 @@ class SettingsPageTest {
         setBody(FormDataContent(Parameters.build { fields.forEach { (name, value) -> append(name, value) } }))
     }
 
-    private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/settings").bodyAsText())?.groupValues?.get(1)
+    private suspend fun HttpClient.notice() = noticeOf(get("/settings").bodyAsText())
 
     private fun assertParts(html: String, vararg parts: String) = parts.forEach { assertTrue(it in html, "missing: $it\n$html") }
 
@@ -73,8 +74,8 @@ class SettingsPageTest {
         Files.writeString(file, product)
         pages { client ->
             val html = client.get("/settings").bodyAsText()
-            assertParts(html, "This profile lists its trackers in its product key: change it in the file.", "Save the secrets")
-            assertFalse("Save the profile" in html, html)
+            assertParts(html, "This profile lists its trackers in its product key: change it in the file.", "<form action=\"/settings/secrets\" method=\"post\">", "Save the secrets")
+            assertFalse("Save the settings" in html, html)
             assertEquals(HttpStatusCode.Conflict, client.form("/settings/profile", shown(Json.parseToJsonElement(text).jsonObject)).status)
             assertEquals(product, Files.readString(file))
         }
@@ -90,7 +91,7 @@ class SettingsPageTest {
         Files.writeString(file, old)
         pages { client ->
             suspend fun page() = client.get("/settings").bodyAsText().replace(Regex(">\\s+<"), "><")
-            assertParts(page(), said, "fill in dependencies.requestAddress. WALL-E 1.0.0 still needs the key: ", "update WALL-E before you save.</p><form ")
+            assertParts(page(), said, "fill in dependencies.requestAddress. WALL-E 1.0.0 still needs the key: ", "update WALL-E before you save.</p><details ")
             assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", shown(stored())).status)
             assertEquals(Json.parseToJsonElement(text), stored())
             assertEquals(old, Files.readString(folder.resolve("profile.json.bak")))
@@ -104,16 +105,16 @@ class SettingsPageTest {
         }
     }
 
-    /** application-theme R28: "Save the profile" stands in a bar after the form of the profile, which it names, so that it stays in sight from the top of the page; the secrets keep their own button. */
+    /** application-theme R28: "Save the settings" stands in a bar after the form of the settings, which it names, so that it stays in sight from the top of the page; it is the one button of that form, which holds the secrets too (settings R5). */
     @Test
     fun keepsSaveInSight() = pages { client ->
         val html = client.get("/settings").bodyAsText().replace(Regex(">\\s+<"), "><")
-        assertTrue("</form><p class=\"stay\"><button type=\"submit\" class=\"button-primary\" form=\"profile\">Save the profile</button></p>" in html, html)
+        assertTrue("</form><p class=\"stay\"><button type=\"submit\" class=\"button-primary\" form=\"profile\">Save the settings</button></p>" in html, html)
         // One form bears that name, the one of the profile, and the bar is not inside it: a bar in a form shows only once the form is reached.
         assertEquals(1, Regex(" id=\"profile\"").findAll(html).count())
         val form = html.substringAfter("<form action=\"/settings/profile\" method=\"post\" id=\"profile\">").substringBefore("</form>")
         assertFalse("class=\"stay\"" in form || "<button" in form, form)
-        assertTrue("<button type=\"submit\">Save the secrets</button>" in html.substringBefore(" id=\"profile\""), html)
+        assertTrue("name=\"token\"" in form && "name=\"v:name\"" in form && "/settings/secrets" !in html, html)
     }
 
     /** settings R1, R2: the page says where the settings live, and shows the profile as one field per key, by sections, a list as one text per line, a box for an object the profile may leave out; a demo has no form. */
@@ -128,7 +129,7 @@ class SettingsPageTest {
                 "<input type=\"text\" name=\"v:name\" value=\"example\" size=\"70\" id=\"v:name\" aria-describedby=\"help:name\">",
                 "<select id=\"v:deliveryTracker.provider\" name=\"v:deliveryTracker.provider\" aria-describedby=\"help:deliveryTracker.provider\"><option value=\"gitlab\" selected=\"selected\">gitlab</option><option value=\"github\">github</option></select>",
                 "<textarea rows=\"4\" cols=\"70\" id=\"v:priorities.stakeholders\" name=\"v:priorities.stakeholders\" aria-describedby=\"help:priorities.stakeholders\">amy=Amy Lind*2\nbo=Bo Chen\ncy=Cy Moreau</textarea>",
-                "<input type=\"checkbox\" name=\"has:priorities.steeringBlock\" checked=\"checked\" aria-describedby=\"help:priorities.steeringBlock\"> <code>priorities.steeringBlock</code> present",
+                "<input type=\"checkbox\" name=\"has:priorities.steeringBlock\" id=\"has:priorities.steeringBlock\" checked=\"checked\" aria-describedby=\"help:priorities.steeringBlock\"> <code>priorities.steeringBlock</code> present",
                 "<input type=\"checkbox\" name=\"has:forecast\"", "<a href=\"/roles\">Roles</a>",
             )
             assertEquals(1, Regex("<details class=\"fold\" open").findAll(html).count())
@@ -173,7 +174,7 @@ class SettingsPageTest {
         }
     }
 
-    /** settings R2, R3, R4: the form sent back as shown gives the same profile; a change is checked as a profile at start, written in one move with the file before kept as ".bak", and said to apply at the next start; with a problem nothing is saved and each problem is under its field, its section opened. */
+    /** settings R2, R3, R4: the form sent back as shown gives the same profile; a change is checked as a profile at start, written in one move with the file before kept as ".bak", and said to apply at the next start; with a problem nothing is saved, the top of the page counts the settings refused and links to their fields, and each problem is under its field, its section opened. */
     @Test
     fun savesTheProfile() = pages { client ->
         val before = stored()
@@ -200,31 +201,126 @@ class SettingsPageTest {
         val refused = client.form("/settings/profile", wrong)
         assertEquals(HttpStatusCode.BadRequest, refused.status)
         val html = refused.bodyAsText()
+        val written = "expected lower-case letters, digits and hyphens only, as my-product"
         assertParts(
             html, "value=\"Not A Name\"", "value=\"ftp://nowhere\"", "name=\"v:priorities.divergenceThreshold\" value=\"many\"",
-            "<p role=\"alert\">name: must match ^[a-z0-9][a-z0-9-]*\$</p>", "<p role=\"alert\">deliveryTracker.apiUrl: must match ", "<p role=\"alert\">priorities.divergenceThreshold: expected a whole number",
+            "<p role=\"alert\">name: $written</p>", "<p role=\"alert\">deliveryTracker.apiUrl: expected an address ", "<p role=\"alert\">priorities.divergenceThreshold: expected a whole number",
         )
         assertEquals(3, Regex("<details class=\"fold\" open").findAll(html).count())
         assertEquals(kept, Files.readString(file))
-        // A problem that the rule table cannot say comes alone, once the others are gone.
-        val alone = client.form("/settings/profile", edited(stored(), "v:priorities.owner" to "zed"))
-        assertParts(alone.bodyAsText(), "<p role=\"alert\">priorities.owner: no stakeholder has the ID zed</p>")
+        // It starts with how many settings are refused, then a link to the field of each and how to write it.
+        val top = html.substringAfter("<h1>Settings</h1>").substringBefore("A setting saved here").replace(Regex(">\\s+<"), "><")
+        assertTrue("${FAILED_NOTICE}Nothing was saved: 3 settings are refused.</p><ul><li><a href=\"#v:name\"><code>name</code></a>: $written</li>" in top, top)
+        val fields = Regex("href=\"#([^\"]+)\"").findAll(top).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("v:name", "v:deliveryTracker.apiUrl", "v:priorities.divergenceThreshold"), fields)
+        for (field in fields) assertEquals(1, Regex(" id=\"${Regex.escape(field)}\"").findAll(html).count(), field)
+        // The script shows the page from there after a form, instead of where it was left (application-theme R6).
+        for (page in listOf(html, client.get("/settings").bodyAsText())) assertParts(page, "<main id=\"content\" data-top=\"true\">")
+
+        // A problem that the rule table cannot say comes alone, once the others are gone; that of an object leads to its box.
+        val alone = client.form("/settings/profile", edited(stored(), "v:priorities.owner" to "zed")).bodyAsText()
+        assertParts(alone, "${FAILED_NOTICE}Nothing was saved: 1 setting is refused.</p>", "<p role=\"alert\">priorities.owner: no stakeholder has the ID zed</p>")
+        val block = client.form("/settings/profile", edited(stored(), "has:priorities.steeringBlock" to "on", "has:dependencies" to null)).bodyAsText()
+        assertParts(block, "<a href=\"#has:priorities.steeringBlock\"><code>priorities.steeringBlock</code></a>: needs dependencies.steeringMarkers</li>", " id=\"has:priorities.steeringBlock\"")
+        // The items of a list that are refused are one setting, said once.
+        val days = client.form("/settings/profile", edited(stored(), "v:forecast.extraHolidays" to "15/05/2027\n2027-05-15\n16/05/2027")).bodyAsText()
+        assertParts(
+            days, "Nothing was saved: 1 setting is refused.", "<code>forecast.extraHolidays</code></a>: expected a day, as 2027-05-15</li>",
+            "<p role=\"alert\">forecast.extraHolidays[2]: expected a day, as 2027-05-15</p>",
+        )
         assertEquals(kept, Files.readString(file))
         assertEquals(HttpStatusCode.Forbidden, client.form("/settings/profile", shown(stored()), origin = "https://evil.example").status)
 
         // A folder that cannot be written.
         folder.toFile().setWritable(false)
         try {
-            val blocked = client.form("/settings/profile", shown(stored()))
+            val blocked = client.form("/settings/profile", edited(stored(), "v:language" to "fr") + ("token" to "typed"))
             assertEquals(HttpStatusCode.BadRequest, blocked.status)
-            assertParts(blocked.bodyAsText(), "The profile file $file cannot be written: ")
+            assertParts(blocked.bodyAsText(), "${FAILED_NOTICE}The profile file $file cannot be written: ", ". Secrets: 1 stored, 0 cleared.</p>")
+            assertEquals("typed", keyring.secrets["example/delivery-tracker"])
         } finally {
             folder.toFile().setWritable(true)
         }
         assertEquals(kept, Files.readString(file))
     }
 
-    /** settings R3, R5: a profile saved under another name takes its secrets with it, and a secret typed afterwards is filed under that name; an account that holds a secret keeps it. */
+    /** settings R3, R5: one press saves the profile and stores the secrets typed, and the notice says both; what is refused, by the check or by the keyring, does not hold back the rest, and comes first, in French too; a form that says what the file says leaves the file and its copy. */
+    @Test
+    fun savesAllInOnePress() = pages { client ->
+        suspend fun press(vararg changes: Pair<String, String?>) = client.form("/settings/profile", edited(stored(), *changes))
+        assertEquals(HttpStatusCode.SeeOther, press("v:deliveryTracker.project" to "example-group/other", "token" to "glpat-secret-1").status)
+        assertEquals("Settings saved: restart HERMES to apply them. Secrets: 1 stored, 0 cleared.", client.notice())
+        assertEquals("example-group/other", parseProfile(Files.readString(file)).deliveryTracker.project)
+        assertEquals(mapOf("example/delivery-tracker" to "glpat-secret-1"), keyring.secrets)
+
+        // A secret alone: the copy still holds the profile before the last change.
+        val saved = Files.readString(file)
+        press("token" to "", "requestKey" to "key-2")
+        assertEquals("Settings saved: restart HERMES to apply them. Secrets: 1 stored, 0 cleared.", client.notice())
+        assertEquals(listOf(saved, text), listOf(file, folder.resolve("profile.json.bak")).map(Files::readString))
+        press()
+        assertEquals("Nothing was changed.", client.notice())
+
+        // The profile is refused: the page never sends a secret back, so it is stored.
+        val refused = press("v:name" to "Not A Name", "token" to "glpat-secret-3", "clear:requestKey" to "on")
+        assertEquals(HttpStatusCode.BadRequest, refused.status)
+        val html = refused.bodyAsText()
+        assertParts(html, "${FAILED_NOTICE}The profile was not saved: 1 setting is refused. Secrets: 1 stored, 1 cleared.</p>", "defined in the keyring")
+        assertFalse("glpat" in html, html)
+        assertEquals(saved, Files.readString(file))
+        assertEquals(mapOf("example/delivery-tracker" to "glpat-secret-3"), keyring.secrets)
+
+        // The keyring refuses: the profile is saved.
+        keyring.failure = "no Secret Service"
+        val kept = "1 secret was not changed, the keyring refused: no Secret Service."
+        assertEquals(HttpStatusCode.SeeOther, press("v:deliveryTracker.project" to "example-group/third", "token" to "glpat-secret-4").status)
+        assertEquals("failed: $kept Settings saved: restart HERMES to apply them.", client.notice())
+        assertEquals("example-group/third", parseProfile(Files.readString(file)).deliveryTracker.project)
+        assertParts(press("v:name" to "Not A Name", "token" to "glpat-secret-4").bodyAsText(), "${FAILED_NOTICE}Nothing was saved: 1 setting is refused. $kept</p>")
+        useLanguage("fr")
+        try {
+            val french = press("v:name" to "Not A Name", "v:forecast.extraHolidays" to "15/05/2027", "token" to "a", "requestKey" to "b").bodyAsText()
+            assertParts(french, "Rien n’a été enregistré${colon()}2 réglages sont refusés. 2 secrets n’ont pas été modifiés, le trousseau a refusé${colon()}no Secret Service.</p>")
+        } finally {
+            useLanguage("en")
+        }
+    }
+
+    /** settings R2: a list that the profile must hold and that may be empty is saved empty when its field is blank, and no "(required)" stands beside it; a list that needs an item keeps both. */
+    @Test
+    fun savesAnEmptyList() = pages { client ->
+        val lists = listOf("dependencies.nearFinalStates", "dependencies.workflowStates", "categorisation.criteria")
+        assertEquals(lists, PROFILE_RULES.filter { it.type == ValueType.STRINGS && it.required && it.minItems == 0 }.map { it.key })
+        val html = client.get("/settings").bodyAsText()
+        for (key in lists) assertParts(html, "<label for=\"v:$key\"><code>$key</code></label>")
+        assertParts(html, "<code>dependencies.headings</code> <span class=\"qualifier\">(required)</span>")
+        assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", edited(stored(), *lists.map { "v:$it" to " \n" }.toTypedArray())).status)
+        val saved = parseProfile(Files.readString(file))
+        assertEquals(List(3) { emptyList<String>() }, listOf(saved.dependencies!!.nearFinalStates, saved.dependencies!!.workflowStates, saved.categorisation!!.criteria))
+        assertParts(client.form("/settings/profile", edited(stored(), "v:dependencies.headings" to "")).bodyAsText(), "<p role=\"alert\">dependencies.headings: required key missing</p>")
+    }
+
+    /** settings R1: the page shows the secrets, the profile, the entry of the menu, the encryption, then the link to the roles; so it does for a product and for a file that cannot be read, whose profile has no form. */
+    @Test
+    fun ordersThePage() = LocalStore.open(folder.resolve("hermes.db")).use { store ->
+        val product = """{"name": "team-1", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "7"}]}}"""
+        for (content in listOf(text, product, "{")) {
+            Files.writeString(file, content)
+            testApplication {
+                application {
+                    val door = Door(folder, DoorState.Undecided, keyring, { }, elsewhere = { false }) { null }
+                    settingsPage(example, file, folder, emptyMap(), keyring, Notice(), door, MenuOffer(LinuxEntry(Path.of("/opt/hermes/bin/hermes"), folder), store))
+                }
+                val html = client.get("/settings").bodyAsText()
+                assertEquals(listOf("Secrets", "Profile", "Applications menu", "Encryption"), Regex("<h2>([^<]*)</h2>").findAll(html).map { it.groupValues[1] }.toList(), content)
+                assertTrue("<a href=\"/roles\">" in html.substringAfter("<h2>Encryption</h2>"), html)
+                // One form holds what its button saves: nothing else is sent, nor loses what was typed.
+                assertEquals(if (content == text) 0 else 1, Regex("Save the secrets").findAll(html).count(), html)
+            }
+        }
+    }
+
+    /** settings R3, R5: a profile saved under another name takes its secrets with it, and a secret typed afterwards, or in the same form, is filed under that name; an account that holds a secret keeps it. */
     @Test
     fun keepsTheSecretsOfARenamedProfile() {
         // As the keyring of the system, which throws for a secret it does not have.
@@ -244,6 +340,16 @@ class SettingsPageTest {
             keyring.secrets["other/delivery-tracker"] = "of another installation"
             rename("other")
             assertEquals("of another installation", keyring.secrets["other/delivery-tracker"])
+
+            // Typed or cleared in the same press as the name.
+            keyring.secrets["last/delivery-tracker"] = "of another installation"
+            client.form("/settings/profile", edited(stored(), "v:name" to "last", "token" to "third"))
+            assertEquals(listOf("of another installation", "third"), listOf("other", "last").map { keyring.secrets["$it/delivery-tracker"] })
+            client.form("/settings/profile", edited(stored(), "v:name" to "end", "clear:token" to "on"))
+            assertEquals(listOf(null, null), listOf("last", "end").map { keyring.secrets["$it/delivery-tracker"] })
+            // A key typed while its tracker leaves the profile is kept for its return.
+            client.form("/settings/profile", edited(stored(), "has:requestTracker" to null, "requestKey" to "key-2"))
+            assertEquals("key-2", keyring.secrets["end/request-tracker"])
         }
     }
 
@@ -253,8 +359,8 @@ class SettingsPageTest {
         pages(env = mapOf(REQUEST_KEY_VARIABLE to "from-the-environment")) { client ->
             val html = client.get("/settings").bodyAsText()
             assertParts(
-                html, "<form action=\"/settings/secrets\" method=\"post\">", "Token of the delivery tracker<br><span class=\"qualifier\">not defined</span></span> <input type=\"password\" name=\"token\" autocomplete=\"off\">",
-                "Key of the request tracker<br><span class=\"qualifier\">given by the variable HERMES_REQUEST_TRACKER_KEY</span></span> <input type=\"password\" name=\"requestKey\" autocomplete=\"off\">",
+                html, "Token of the delivery tracker<br><span class=\"qualifier\">not defined</span></span> <input type=\"password\" name=\"token\" autocomplete=\"new-password\">",
+                "Key of the request tracker<br><span class=\"qualifier\">given by the variable HERMES_REQUEST_TRACKER_KEY</span></span> <input type=\"password\" name=\"requestKey\" autocomplete=\"new-password\">",
                 "<input type=\"checkbox\" name=\"clear:token\"> Clear",
             )
             assertFalse("from-the-environment" in html)
@@ -263,22 +369,22 @@ class SettingsPageTest {
             assertEquals(HttpStatusCode.SeeOther, client.form("/settings/secrets", listOf("token" to " glpat-secret-1\r\n", "requestKey" to "")).status)
             assertEquals(mapOf("example/delivery-tracker" to "glpat-secret-1"), keyring.secrets)
             val html = client.get("/settings").bodyAsText()
-            assertParts(html, "<p role=\"status\">Secrets: 1 stored, 0 cleared: restart HERMES to apply.</p>", "Token of the delivery tracker<br><span class=\"qualifier\">defined in the keyring</span>", "Key of the request tracker<br><span class=\"qualifier\">not defined</span>")
+            assertParts(html, "<p role=\"status\">Settings saved: restart HERMES to apply them. Secrets: 1 stored, 0 cleared.</p>", "Token of the delivery tracker<br><span class=\"qualifier\">defined in the keyring</span>", "Key of the request tracker<br><span class=\"qualifier\">not defined</span>")
             assertFalse("glpat" in html)
 
             client.form("/settings/secrets", listOf("token" to "", "requestKey" to "key-2"))
             assertEquals(mapOf("example/delivery-tracker" to "glpat-secret-1", "example/request-tracker" to "key-2"), keyring.secrets)
             client.form("/settings/secrets", listOf("token" to "ignored", "clear:token" to "on"))
             assertEquals(mapOf("example/request-tracker" to "key-2"), keyring.secrets)
-            assertEquals("Secrets: 0 stored, 1 cleared: restart HERMES to apply.", client.notice())
+            assertEquals("Settings saved: restart HERMES to apply them. Secrets: 0 stored, 1 cleared.", client.notice())
             client.form("/settings/secrets", listOf("token" to "", "requestKey" to " \n"))
-            assertEquals("No secret was typed or cleared: nothing was changed.", client.notice())
+            assertEquals("Nothing was changed.", client.notice())
             assertEquals(HttpStatusCode.Forbidden, client.form("/settings/secrets", listOf("token" to "x"), origin = "https://evil.example").status)
 
             keyring.failure = "no Secret Service"
             client.form("/settings/secrets", listOf("token" to "glpat-secret-3"))
             val refused = client.get("/settings").bodyAsText()
-            assertParts(refused, "${FAILED_NOTICE}The keyring refused: no Secret Service</p>", "Token of the delivery tracker<br><span class=\"qualifier\">not defined - the keyring answered: no Secret Service</span>")
+            assertParts(refused, "${FAILED_NOTICE}1 secret was not changed, the keyring refused: no Secret Service.</p>", "Token of the delivery tracker<br><span class=\"qualifier\">not defined - the keyring answered: no Secret Service</span>")
             assertFalse("glpat" in refused)
         }
     }

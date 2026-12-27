@@ -75,6 +75,9 @@ internal fun fieldValue(json: JsonObject, rule: ProfileRule): String = when (val
     else -> ""
 }
 
+/** Whether [this] rule is a list that a profile must hold and that may be empty: a blank field writes it empty (settings R2). */
+private val ProfileRule.mayBeEmpty get() = type == ValueType.STRINGS && required && minItems == 0
+
 /**
  * The profile that the form [fields] describes (settings R2): `v:<key>` is the value of a key and `has:<key>` the
  * box of an object that a profile may leave out, whose keys count only when it is ticked.
@@ -89,7 +92,7 @@ internal fun profileOf(fields: Parameters): JsonObject {
         val value: Any = when (rule.type) {
             ValueType.OBJECT -> if (kept(rule)) LinkedHashMap<String, Any>() else null
             ValueType.STRING -> text.takeIf(String::isNotBlank)?.let(::JsonPrimitive)
-            ValueType.STRINGS -> text.lines().map(String::trim).filter(String::isNotEmpty).takeIf { it.isNotEmpty() }?.let { JsonArray(it.map(::JsonPrimitive)) }
+            ValueType.STRINGS -> text.lines().map(String::trim).filter(String::isNotEmpty).takeIf { it.isNotEmpty() || rule.mayBeEmpty }?.let { JsonArray(it.map(::JsonPrimitive)) }
             // A number typed wrong goes to the check as it is, which says so with the words of any problem.
             ValueType.INTEGER -> text.trim().takeIf(String::isNotEmpty)?.let { it.toIntOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(it) }
             ValueType.BOOLEAN -> text.toBooleanStrictOrNull()?.let(::JsonPrimitive)
@@ -226,7 +229,7 @@ private fun FlowContent.field(rule: ProfileRule, value: String, problems: List<S
         label {
             htmlFor = name
             code { +rule.key }
-            if (rule.required) {
+            if (rule.required && !rule.mayBeEmpty) {
                 +" "
                 span(QUALIFIER) { +message("settings.required") }
             }
@@ -278,8 +281,38 @@ private fun FlowContent.field(rule: ProfileRule, value: String, problems: List<S
 /** The name of the form of the profile, which its button names from the bar under it (application-theme R28). */
 private const val PROFILE_FORM = "profile"
 
+/** The fields of the secrets (settings R5): where each comes from, a field that never shows it, and its box "Clear". */
+private fun FlowContent.secretFields(states: List<Pair<Secret, SecretState>>) {
+    h2 { +message("settings.secrets") }
+    for ((secret, found) in states) {
+        p {
+            val state = when (found) {
+                SecretState.Variable -> message("settings.secret.variable", secret.variable)
+                is SecretState.Stored -> message("settings.secret.stored")
+                is SecretState.Missing -> message("settings.secret.missing") + found.answer?.let { " " + message("settings.secret.answer", it) }.orEmpty()
+            }
+            label {
+                // The name, and under it where the secret comes from, which a long variable name would break.
+                span {
+                    +message("settings.secret.${secret.field}")
+                    br
+                    span("qualifier") { +state }
+                }
+                +" "
+                // Without "new-password" a browser may fill in the password of the sign-in page, which a save would store.
+                passwordInput(name = secret.field) { attributes["autocomplete"] = "new-password" }
+            }
+            +" "
+            label {
+                input(type = InputType.checkBox, name = "clear:${secret.field}")
+                +" ${message("settings.secret.clear")}"
+            }
+        }
+    }
+}
+
 /**
- * The settings page (settings R1 to R5): the profile of [file] as a form, and the secrets of [profile] in [keyring].
+ * The settings page (settings R1 to R5): the profile of [file] and the secrets of [profile] in [keyring] as one form.
  * A demo has no [file]: it shows no form.
  */
 internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder: Path?, env: Map<String, String>, keyring: Keyring?, notice: Notice, door: Door? = null, menu: MenuOffer? = null) {
@@ -288,119 +321,147 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
     val sections = listOf("" to PROFILE_RULES.filter { '.' !in it.key && it.type != ValueType.OBJECT }) +
         PROFILE_RULES.filter { '.' !in it.key && it.type == ValueType.OBJECT }.map { top -> top.key to PROFILE_RULES.filter { it.key == top.key || it.key.startsWith("${top.key}.") } }
 
-    /** The page; [sent] is a form that was refused, with its [problems] (R3). */
-    fun HTML.settings(viewer: Viewer?, shown: Said?, json: JsonObject?, ticked: (String) -> Boolean, problems: List<String>, states: List<Pair<Secret, SecretState>>, entry: EntryState?) {
+    /** The title of the profile [json], and what the file holds that is of no use any more (R2). */
+    fun FlowContent.profileHeading(json: JsonObject?) {
+        h2 { +message("settings.profile") }
+        for (key in json?.let { runCatching { parseProduct("$it").retired }.getOrNull() }.orEmpty()) p { +message("settings.retired.$key") }
+    }
+
+    /** The sections of the profile [json] (R2), whose boxes are [ticked] or not, with the [problems] of each key (R3). */
+    fun FlowContent.profileFields(json: JsonObject, ticked: (String) -> Boolean, problems: Map<String, List<String>>) {
+        for ((name, rules) in sections) {
+            // Each section is a folded panel, as the panels of the other pages (application-theme R11).
+            details("fold") {
+                if (name.isEmpty() || rules.any { it.key in problems }) attributes["open"] = "open"
+                summary { +(name.ifEmpty { message("settings.general") }) }
+                for (rule in rules) {
+                    if (rule.type != ValueType.OBJECT) {
+                        field(rule, fieldValue(json, rule), problems[rule.key].orEmpty())
+                    } else {
+                        p("setting") {
+                            if (rule.required) {
+                                span {
+                                    code { +rule.key }
+                                    +" "
+                                    span(QUALIFIER) { +message("settings.required") }
+                                }
+                            } else {
+                                label {
+                                    input(type = InputType.checkBox, name = "has:${rule.key}") {
+                                        id = "has:${rule.key}"
+                                        checked = ticked(rule.key)
+                                        describedByHelp(rule)
+                                    }
+                                    +" "
+                                    code { +rule.key }
+                                    +" ${message("settings.present")}"
+                                }
+                            }
+                            help(rule)
+                        }
+                        for (problem in problems[rule.key].orEmpty()) {
+                            p {
+                                role = "alert"
+                                +problem
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** The page; [json] is the profile of the file, or a form that was refused, with the [problems] of each key (R3). */
+    fun HTML.settings(viewer: Viewer?, shown: Said?, json: JsonObject?, ticked: (String) -> Boolean, problems: Map<String, List<String>>, states: List<Pair<Secret, SecretState>>, entry: EntryState?) {
         pageHead(message("settings.pageTitle"))
         page("/settings", viewer) {
+            // What the forms of this page did is said at its top (application-theme R6).
+            attributes["data-top"] = "true"
             h1 { +message("settings.heading") }
             lastNotice(shown)
+            if (problems.isNotEmpty()) {
+                ul {
+                    for ((key, found) in problems) {
+                        li {
+                            a(href = "#${if (RULES[key]?.type == ValueType.OBJECT) "has" else "v"}:$key") { code { +key } }
+                            +": ${found.map { it.substringAfter(": ") }.distinct().joinToString("; ")}"
+                        }
+                    }
+                }
+            }
             if (file == null || keyring == null) {
                 p { +message("settings.demo") }
                 return@page
             }
             p { +message("settings.restart") }
             p { +message("settings.where", "$file", "$dataFolder") }
-            h2 { +message("settings.secrets") }
-            form(action = "/settings/secrets", method = FormMethod.post) {
-                for ((secret, found) in states) {
-                    p {
-                        val state = when (found) {
-                            SecretState.Variable -> message("settings.secret.variable", secret.variable)
-                            is SecretState.Stored -> message("settings.secret.stored")
-                            is SecretState.Missing -> message("settings.secret.missing") + found.answer?.let { " " + message("settings.secret.answer", it) }.orEmpty()
-                        }
-                        label {
-                            // The name, and under it where the secret comes from, which a long variable name would break.
-                            span {
-                                +message("settings.secret.${secret.field}")
-                                br
-                                span("qualifier") { +state }
-                            }
-                            +" "
-                            passwordInput(name = secret.field) { attributes["autocomplete"] = "off" }
-                        }
-                        +" "
-                        label {
-                            input(type = InputType.checkBox, name = "clear:${secret.field}")
-                            +" ${message("settings.secret.clear")}"
-                        }
+            val administers = viewer == null || Permission.ADMIN_SETTINGS in viewer.permissions
+            if (administers && json != null && "product" !in json) {
+                // One form holds all that its button saves (R1).
+                form(action = "/settings/profile", method = FormMethod.post) {
+                    id = PROFILE_FORM
+                    secretFields(states)
+                    profileHeading(json)
+                    profileFields(json, ticked, problems)
+                }
+                // The form is longer than the window: its button stays at the bottom of the window from the top of the page on
+                // (application-theme R28). A bar inside the form would only show once the form is reached, which the list of
+                // what was refused can push out of the window, so the button stands after the form and names it.
+                p("stay") {
+                    button(type = ButtonType.submit, classes = MAIN_BUTTON) {
+                        attributes["form"] = PROFILE_FORM
+                        +message("settings.save")
                     }
                 }
-                p { button(type = ButtonType.submit) { +message("settings.secrets.save") } }
+            } else {
+                form(action = "/settings/secrets", method = FormMethod.post) {
+                    secretFields(states)
+                    p { button(type = ButtonType.submit) { +message("settings.secrets.save") } }
+                }
+                if (administers) {
+                    profileHeading(json)
+                    p { +message(if (json == null) "settings.unreadable" else "settings.product") }
+                }
             }
             entry?.let { menuSettings(it) }
-            if (viewer != null && Permission.ADMIN_SETTINGS !in viewer.permissions) return@page
+            if (!administers) return@page
             door?.let { encryption(it) }
-            h2 { +message("settings.profile") }
-            for (key in json?.let { runCatching { parseProduct("$it").retired }.getOrNull() }.orEmpty()) p { +message("settings.retired.$key") }
-            if (json == null) {
-                p { +message("settings.unreadable") }
-                return@page
-            }
-            if ("product" in json) {
-                p { +message("settings.product") }
-                return@page
-            }
-            val byKey = problems.groupBy { problem -> problem.substringBefore(": ").replace(Regex("\\[\\d+]$"), "").takeIf { it in RULES }.orEmpty() }
-            byKey[""]?.let { others ->
-                ul {
-                    role = "alert"
-                    for (problem in others) li { +problem }
-                }
-            }
-            form(action = "/settings/profile", method = FormMethod.post) {
-                id = PROFILE_FORM
-                for ((name, rules) in sections) {
-                    // Each section is a folded panel, as the panels of the other pages (application-theme R11).
-                    details("fold") {
-                        if (name.isEmpty() || rules.any { it.key in byKey }) attributes["open"] = "open"
-                        summary { +(name.ifEmpty { message("settings.general") }) }
-                        for (rule in rules) {
-                            if (rule.type != ValueType.OBJECT) {
-                                field(rule, fieldValue(json, rule), byKey[rule.key].orEmpty())
-                            } else {
-                                p("setting") {
-                                    if (rule.required) {
-                                        span {
-                                            code { +rule.key }
-                                            +" "
-                                            span(QUALIFIER) { +message("settings.required") }
-                                        }
-                                    } else {
-                                        label {
-                                            input(type = InputType.checkBox, name = "has:${rule.key}") {
-                                                checked = ticked(rule.key)
-                                                describedByHelp(rule)
-                                            }
-                                            +" "
-                                            code { +rule.key }
-                                            +" ${message("settings.present")}"
-                                        }
-                                    }
-                                    help(rule)
-                                }
-                                for (problem in byKey[rule.key].orEmpty()) {
-                                    p {
-                                        role = "alert"
-                                        +problem
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            // The form is longer than the window, and starts under the secrets: its button stays at the bottom of the
-            // window from the top of the page on (application-theme R28). A bar inside the form would only show once
-            // the form is reached, so the button stands after the form and names it.
-            p("stay") {
-                button(type = ButtonType.submit, classes = MAIN_BUTTON) {
-                    attributes["form"] = PROFILE_FORM
-                    +message("settings.save")
-                }
-            }
             p { a(href = "/roles") { +message("nav.roles") } }
         }
+    }
+
+    /**
+     * Does what the form [fields] asks of the secrets, those of the page [before] the save, and says all that was saved (R3, R5):
+     * [written] when the profile was, [refusal] when it could not be, told whether a secret was. The secrets ticked are cleared
+     * first, the others follow a change of name, and those typed come last, over what the new name already held.
+     */
+    fun Keyring.save(fields: Parameters, before: List<Secret>, written: Boolean = false, refusal: ((Boolean) -> String)? = null): Said {
+        var refused = 0
+        var answer = ""
+        fun done(action: () -> Unit): Int = try {
+            action()
+            1
+        } catch (e: KeyringException) {
+            refused++
+            answer = e.message.orEmpty()
+            0
+        }
+        val (ticked, others) = before.partition { fields["clear:${it.field}"] != null }
+        val cleared = ticked.sumOf { done { delete(it.account) } }
+        val after = secrets()
+        carry(before, after)
+        val stored = others.sumOf { secret ->
+            val typed = fields[secret.field].asSecret()
+            // The key of a tracker that the same form takes out of the profile keeps its place.
+            if (typed == null) 0 else done { set((after.find { it.field == secret.field } ?: secret).account, typed) }
+        }
+        val changed = stored + cleared > 0
+        val failures = listOfNotNull(refusal?.invoke(changed), message("settings.secrets.refused", refused, answer).takeIf { refused > 0 })
+        val successes = listOfNotNull(
+            message("settings.saved").takeIf { refusal == null && (written || changed) },
+            message("settings.secrets.done", stored, cleared).takeIf { changed },
+        )
+        return Said((failures + successes).joinToString(" ").ifEmpty { message("settings.unchanged") }, failures.isNotEmpty())
     }
 
     fun stored(): JsonObject? = file?.let { runCatching { Json.parseToJsonElement(Files.readString(it)) as? JsonObject }.getOrNull() }
@@ -412,64 +473,53 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
             val (json, found) = withContext(Dispatchers.IO) { stored() to states() }
             val entry = entry(call)
             val shown = notice.take()
-            call.respondHtml { settings(call.viewer, shown, json, { json?.at(it) != null }, emptyList(), found, entry) }
+            call.respondHtml { settings(call.viewer, shown, json, { json?.at(it) != null }, emptyMap(), found, entry) }
         }
         post("/settings/profile") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            if (file == null) return@post call.respond(HttpStatusCode.NotFound)
+            if (file == null || keyring == null) return@post call.respond(HttpStatusCode.NotFound)
             // The form writes the keys it knows: it would drop the list of the trackers (product R1).
             if (withContext(Dispatchers.IO) { stored() }?.containsKey("product") == true) return@post call.respond(HttpStatusCode.Conflict)
             val fields = call.receiveParameters()
             val sent = profileOf(fields)
             val text = PRETTY.encodeToString(JsonObject.serializer(), sent) + "\n"
-            val problems = try {
-                parseProfile(text)
-                withContext(Dispatchers.IO) {
-                    val before = secrets()
-                    val next = Files.createTempFile(file.parent, file.fileName.toString(), ".new")
-                    Files.writeString(next, text)
-                    if (Files.exists(file)) Files.copy(file, file.resolveSibling("${file.fileName}.bak"), StandardCopyOption.REPLACE_EXISTING)
-                    Files.move(next, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-                    keyring?.carry(before, secrets())
+            var problems = emptyMap<String, List<String>>()
+            var refusal: ((Boolean) -> String)? = null
+            val said = withContext(Dispatchers.IO) {
+                val before = secrets()
+                var written = false
+                try {
+                    parseProfile(text)
+                    // Writing again what the file says would lose the copy before the last change, the only way back.
+                    if (sent != stored()) {
+                        val next = Files.createTempFile(file.parent, file.fileName.toString(), ".new")
+                        Files.writeString(next, text)
+                        if (Files.exists(file)) Files.copy(file, file.resolveSibling("${file.fileName}.bak"), StandardCopyOption.REPLACE_EXISTING)
+                        Files.move(next, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                        written = true
+                    }
+                } catch (e: ProfileException) {
+                    // An item of a list that is refused is a problem of the list.
+                    problems = e.problems.groupBy { it.substringBefore(": ").replace(Regex("\\[\\d+]$"), "") }
+                    refusal = { others -> message(if (others) "settings.profileRefused" else "settings.refused", problems.size) }
+                } catch (e: java.io.IOException) {
+                    refusal = { message("settings.notWritten", "$file", e.message ?: e::class.java.simpleName) }
                 }
-                null
-            } catch (e: ProfileException) {
-                e.problems
-            } catch (e: java.io.IOException) {
-                listOf(message("settings.notWritten", "$file", e.message ?: e::class.java.simpleName))
+                keyring.save(fields, before, written, refusal)
             }
-            if (problems != null) {
-                val found = withContext(Dispatchers.IO) { states() }
-                val entry = entry(call)
-                return@post call.respondHtml(HttpStatusCode.BadRequest) { settings(call.viewer, null, sent, { fields["has:$it"] != null || RULES[it]?.required == true }, problems, found, entry) }
+            if (refusal == null) {
+                notice.set(said)
+                return@post call.seeOther("/settings")
             }
-            notice.set(message("settings.saved"))
-            call.seeOther("/settings")
+            val found = withContext(Dispatchers.IO) { states() }
+            val entry = entry(call)
+            call.respondHtml(HttpStatusCode.BadRequest) { settings(call.viewer, said, sent, { fields["has:$it"] != null || RULES[it]?.required == true }, problems, found, entry) }
         }
         post("/settings/secrets") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             if (keyring == null) return@post call.respond(HttpStatusCode.NotFound)
             val fields = call.receiveParameters()
-            var stored = 0
-            var cleared = 0
-            val said = try {
-                withContext(Dispatchers.IO) {
-                    for (secret in secrets()) {
-                        val typed = fields[secret.field].asSecret()
-                        if (fields["clear:${secret.field}"] != null) {
-                            keyring.delete(secret.account)
-                            cleared++
-                        } else if (typed != null) {
-                            keyring.set(secret.account, typed)
-                            stored++
-                        }
-                    }
-                }
-                (if (stored + cleared == 0) message("settings.secrets.none") else message("settings.secrets.done", "$stored", "$cleared")) to false
-            } catch (e: KeyringException) {
-                message("settings.secrets.refused", e.message.orEmpty()) to true
-            }
-            notice.set(said.first, failed = said.second)
+            notice.set(withContext(Dispatchers.IO) { keyring.save(fields, secrets()) })
             call.seeOther("/settings")
         }
     }

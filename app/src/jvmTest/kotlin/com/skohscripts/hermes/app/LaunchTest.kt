@@ -543,7 +543,7 @@ class LaunchTest {
         assertEquals(
             listOf(
                 "profile $path: token: unknown key",
-                "profile $path: name: must match ^[a-z0-9][a-z0-9-]*$",
+                "profile $path: name: expected lower-case letters, digits and hyphens only, as my-product",
                 "profile $path: deliveryTracker.apiUrl: required key missing",
             ),
             err,

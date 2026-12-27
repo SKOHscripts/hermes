@@ -8,6 +8,7 @@ import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.profile.ProfileRule
 import com.skohscripts.hermes.core.profile.RequestTrackerSettings
+import com.skohscripts.hermes.core.profile.TextPattern
 import com.skohscripts.hermes.core.profile.ValueType
 import com.skohscripts.hermes.core.profile.checkObject
 import com.skohscripts.hermes.core.profile.decodeProfile
@@ -61,7 +62,10 @@ fun productOf(profile: Profile): Product = Product(profile.name, listOf(profile)
 
 /** The keys of one tracker of a product, as data (product § Interfaces); profiles/profile.schema.json says the same (ProfileFilesTest). */
 val TRACKER_RULES: List<ProfileRule> = listOf(
-    ProfileRule("name", ValueType.STRING, required = true, pattern = "^[a-z0-9-]*$", minLength = 1, maxLength = 16),
+    ProfileRule(
+        "name", ValueType.STRING, required = true,
+        pattern = TextPattern("^[a-z0-9-]*$", "lower-case letters, digits and hyphens only", "app"), minLength = 1, maxLength = 16,
+    ),
     ProfileRule("provider", ValueType.STRING, required = true, allowed = listOf("gitlab", GITHUB, "redmine")),
     ProfileRule("apiUrl", ValueType.STRING, required = true, pattern = ADDRESS),
     ProfileRule("project", ValueType.STRING, required = true, minLength = 1, maxLength = 255),

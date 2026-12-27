@@ -57,9 +57,10 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **R6.** When the application loads a profile, it validates it and stops at the first load with every problem
   listed, one per line, as `profile <path>: <key>: <problem>`: a missing required key, a key the schema does not know
   (a `token` key among them, so no token can be written in a profile), a value of the wrong type or outside its
-  bounds, or a file that is not valid JSON. A key that HERMES no longer uses is no problem, whatever its value: the
-  profile loads, and the error output says `profile <path>: <key>: no longer used, it can stay`. There is one,
-  `dependencies.requestLink` (`dependencies.md` R45).
+  bounds, or a file that is not valid JSON. The problem of a text that is not written as its key asks says how to
+  write it, with an example: `forecast.extraHolidays[0]: expected a day, as 2027-05-15`; no problem shows a regular
+  expression. A key that HERMES no longer uses is no problem, whatever its value: the profile loads, and the error
+  output says `profile <path>: <key>: no longer used, it can stay`. There is one, `dependencies.requestLink` (`dependencies.md` R45).
 - **R7.** HERMES commits the schema of a profile, `profiles/profile.schema.json`, and an example profile with invented
   values, `profiles/example.json`; the example is valid, and the schema and the application's validation accept and
   refuse the same keys ([decision 0006](../decisions/0006-instance-configuration.md)), but for a key no longer used
@@ -216,6 +217,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   | `learning` | object | no | the record of the history of the work items, on without it, whose keys and rules are in `machine-learning.md` § Settings (R36) |
   | `priorities` | object | no | the stakeholders who rate the requests, their owner, the steering block and the label to arbitrate, whose keys and rules are in `collaborative-priorities.md` § Business rules and data (R1) |
 
+- **How a text is written**: a rule that has a pattern has what it expects in words and an example, and the problem of a
+  text that it refuses says these two, never the regular expression (R6). A required list whose rule sets no minimum may
+  be `[]`.
 - **Example profile**: `name` "example", `apiUrl` "https://gitlab.example.org/api/v4", `project`
   "example-group/example-project".
 - **WALL-E's variables** keep the reference's names, so the pipeline needs no change at cutover: `CI_API_V4_URL` and
@@ -257,9 +261,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 ### Success criteria
 
 - R6: `ProfileTest.kt::decodesAValidProfile`, `ProfileTest.kt::listsEveryProblem`,
-  `ProfileTest.kt::refusesUnknownKeysAndToken`, `ProfileTest.kt::acceptsAKeyNoLongerUsed`,
-  `ProductProfileTest.kt::acceptsAKeyNoLongerUsed`, and at start-up `LaunchTest.kt::stopsOnInvalidProfile` and
-  `LaunchTest.kt::saysThatAKeyIsNoLongerUsed`.
+  `ProfileTest.kt::refusesUnknownKeysAndToken`, `ProfileTest.kt::saysHowToWriteEachText`,
+  `ProfileTest.kt::acceptsAKeyNoLongerUsed`, `ProductProfileTest.kt::acceptsAKeyNoLongerUsed`, and at start-up
+  `LaunchTest.kt::stopsOnInvalidProfile` and `LaunchTest.kt::saysThatAKeyIsNoLongerUsed`.
 - R7: `ProfileFilesTest.kt::exampleProfileIsValid`, `ProfileFilesTest.kt::schemaMatchesValidation`.
 - R8: `TokenTest.kt::environmentWinsOverKeyring`, `TokenTest.kt::saysThatTheTokenIsMissing`,
   `HomePageTest.kt::saysThatTheTokenIsMissing`, `LaunchTest.kt::startsWithoutProfileNorToken`; the white space around a
@@ -358,10 +362,10 @@ withdrawn in the index.
 ### Design
 
 - **`core`** (commonMain): `WorkItem`, `DeliveryTracker` and `TrackerException` are in `providers.md`; `Profile`,
-  `DeliveryTrackerSettings`, `PROFILE_RULES` (the profile table as data: key path, type, required, pattern, minimum
-  and maximum length, allowed values, and for a whole number its minimum and its maximum) and `parseProfile(text: String): Profile`, which checks the parsed JSON against
-  `PROFILE_RULES` (unknown keys refused, `$schema` allowed), collects every problem into a `ProfileException`, then
-  decodes with kotlinx.serialization; `Profile.retired` names the keys of `RETIRED_KEYS` that the file holds, which the
+  `DeliveryTrackerSettings`, `PROFILE_RULES` (the profile table as data: key path, type, required, pattern with its
+  words and an example, minimum and maximum length, allowed values, and for a whole number its minimum and its maximum)
+  and `parseProfile(text: String): Profile`, which checks the parsed JSON against `PROFILE_RULES` (unknown keys refused,
+  `$schema` allowed), collects every problem into a `ProfileException`, then decodes with kotlinx.serialization; `Profile.retired` names the keys of `RETIRED_KEYS` that the file holds, which the
   application and WALL-E say as they load it. `ProfileFilesTest.kt::schemaMatchesValidation` compares `PROFILE_RULES`
   with the schema's `properties`, `required`, `type`, `pattern`, `minLength`, `maxLength`, `enum`,
   `additionalProperties`, and for the `dependencies` and `workQueues` objects `items`, `minItems` and `maxItems`, and
@@ -492,16 +496,21 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   and the reference's settings are JSON).
 - **The wording of a profile's problems** (2026-12-18, at implementation): `<key>` is the dotted path of the key
   (`deliveryTracker.apiUrl`), and `$` the whole file. The problems are "required key missing", "unknown key",
-  "expected a string", "expected an object", "must be from <min> to <max> characters", "must match <pattern>", "must
-  be one of: <values>" and "not valid JSON: <first line of the parser's message>"; the `dependencies` object
-  (`dependencies.md` R25) adds "must have at least <min> character(s)", "expected a list of strings", "must hold at
-  least <min> item(s)", "must hold from <min> to <max> items" and "expected true or false", an item of a list named
+  "expected a string", "expected an object", "must be from <min> to <max> characters", "must be one of: <values>",
+  "expected <what the pattern of the key asks>, as <an example>" and "not valid JSON: <first line of the parser's
+  message>"; the `dependencies` object (`dependencies.md` R25) adds "must have at least <min> character(s)", "expected
+  a list of strings", "must hold at least <min> item(s)", "must hold from <min> to <max> items" and "expected true or false", an item of a list named
   `<key>[<index>]`; the reminders (`ci-robot.md` R8) add
   "expected a whole number of <min> or more", and the copies of the learning base (`machine-learning.md` R36)
   "expected a whole number from <min> to <max>". Unknown keys of an object are listed
   before its rules, in the order of the file, then the rules in the order of `PROFILE_RULES`. The pattern of `apiUrl`
   is `^https?://[^/?#\s]+(/[^?#\s]*)?$`. `ProfileFilesTest.kt` reads files of the repository, so it runs on the JVM
   only (`core/src/jvmTest`); `ProfileTest.kt` runs on both targets.
+- **A pattern has its words and an example beside it** (2026-12-27, #347): sixteen keys answered with a regular
+  expression, "must match ^[a-z0-9][a-z0-9-]*$" for the first field that a new user changes. `TextPattern` holds the
+  three, so a key cannot get a pattern without them, and a test checks that each example matches its own. The words are
+  in English like every problem (`work-queues.md` § Out of scope / deferred), and in the code only: the schema, whose
+  editors show its pattern, would be a second copy to keep equal.
 - **No `schemaVersion` key yet** (2026-12-17): unknown and missing keys are refused, so a future format change is
   detected; the settings spec decides how profiles migrate (CFG-05 is replaced by an import at cutover, #28).
 - **A key that goes is accepted and said to be of no use** (2026-12-27, #288, R6): an update never refuses a profile
