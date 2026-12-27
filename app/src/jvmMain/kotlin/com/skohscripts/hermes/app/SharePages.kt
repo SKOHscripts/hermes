@@ -44,9 +44,9 @@ internal val SHARED_RIGHTS = setOf(Permission.LINKS_READ, Permission.DELIVERY_RE
 /** The pages of a shared view, in the order of the navigation (exports-and-sharing R11). */
 internal val SHARED_PAGES = listOf("/work-items", "/milestones", "/links", "/report", "/themes")
 
-/** Whether a shared view opens [path] under [method] (exports-and-sharing R11): its five pages, their exports and the pages of a theme, read only. */
+/** Whether a shared view opens [path] under [method] (exports-and-sharing R11): its five pages, "Product" of a product of several trackers, their exports and the pages of a theme, read only. */
 internal fun sharedOpens(method: HttpMethod, path: String): Boolean = (method == HttpMethod.Get || method == HttpMethod.Head) &&
-    (path == "/" || path in SHARED_PAGES || path == "/work-items.csv" || path.startsWith("/links/export.") || path.startsWith("/themes/"))
+    (path == "/" || path in SHARED_PAGES || path == "/work-items.csv" || path == "/product" || path.startsWith("/links/export.") || path.startsWith("/themes/"))
 
 private val ADDRESS = Regex("^https?://[^/\\s?#]+$")
 

@@ -127,6 +127,8 @@ internal data class Viewer(
     /** Whether this HERMES is a demo, which every page says (skeleton R34). */
     val demo: Boolean = false,
     val reading: () -> Boolean = { false }, val unread: () -> Said? = { null }, val tour: Walk? = null,
+    /** Whether the product has several delivery trackers, which gives it the page "Product" (product R44). */
+    val severalTrackers: Boolean = false,
 ) {
     /** Whether "Refresh" is for them (work-queues R25), and with it what HERMES reads by itself (storage R28, R29). */
     val mayRefresh: Boolean get() = !shared && Permission.DELIVERY_READ in permissions
@@ -163,7 +165,7 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
         under("/release-notes") -> if (read) Permission.RELEASE_NOTES_READ else Permission.RELEASE_NOTES_WRITE
         (path == "/refresh" || path == "/refresh/history") && !read -> Permission.DELIVERY_READ
         under("/milestones", "/themes", "/sync") -> if (read) Permission.DELIVERY_READ else Permission.PROJECT_MANAGE
-        under("/work-items", "/categorisation", "/to-do", "/report", INSIGHTS_PAGE) || path == "/work-items.csv" -> if (read) Permission.DELIVERY_READ else Permission.WORK_ITEMS_WRITE
+        under("/work-items", "/categorisation", "/to-do", "/report", INSIGHTS_PAGE, "/product") || path == "/work-items.csv" -> if (read) Permission.DELIVERY_READ else Permission.WORK_ITEMS_WRITE
         path == "/settings" || path == "/settings/secrets" || path == "/settings/menu-entry" -> Permission.OWN_SETTINGS
         path == "/history" && read -> Permission.HISTORY_READ
         // What the base holds is read with the delivery; what changes it is the administrator's (machine-learning R35).
@@ -185,6 +187,9 @@ internal class RoleGateSettings {
 
     /** Whether this HERMES is a demo (skeleton R34). */
     var demo = false
+
+    /** Whether the product has several delivery trackers (product R44). */
+    var severalTrackers = false
 
     /** What every page says of the dry run, `null` while it holds nothing back (dry-run R5). */
     var dryRun: suspend () -> Pair<String, String>? = { null }
@@ -223,6 +228,7 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
     val window = pluginConfig.window
     val dryRun = pluginConfig.dryRun
     val demo = pluginConfig.demo
+    val severalTrackers = pluginConfig.severalTrackers
     val reading = pluginConfig.reading
     val unread = pluginConfig.unread
     val tour = pluginConfig.tour
@@ -253,7 +259,7 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
                     Viewer(name, permissionsOf(name, roles), open = false, window = window, dryRun = dryRun(), reading = reading, unread = unread)
                 }
             }
-        }.let { it.copy(demo = demo, tour = tour?.onPage(call, it)) }
+        }.let { it.copy(demo = demo, severalTrackers = severalTrackers, tour = tour?.onPage(call, it)) }
         call.attributes.put(VIEWER, viewer)
         // Everybody can do everything on the machine itself only (exports-and-sharing R14).
         if (viewer.open && fromAnotherMachine(call)) return@onCall call.respondText(message("share.setAdminFirst"), status = HttpStatusCode.Forbidden)

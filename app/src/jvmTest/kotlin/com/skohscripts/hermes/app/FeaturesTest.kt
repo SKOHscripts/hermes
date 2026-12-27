@@ -43,7 +43,10 @@ class FeaturesTest {
     @Test
     fun saysTheFirstReason() {
         fun reason(id: String, here: Here, viewer: Viewer? = null) = here.refuses(FEATURES.single { it.id == id }, viewer)?.let { it.text to it.settings }
-        assertEquals(emptyList(), FEATURES.filter { installation().refuses(it, null) != null }.map { it.id })
+        assertEquals(emptyList(), FEATURES.filter { installation(severalTrackers = true).refuses(it, null) != null }.map { it.id })
+        // With one tracker, the page "Product" is refused, and its feature is not listed at all (product R2).
+        assertEquals("The profile has one delivery tracker" to null, reason("product", installation()))
+        assertEquals(listOf("product"), FEATURES.map { it.id } - installation().listed(FEATURES).map { it.id }.toSet())
 
         // Each installation has what the one above lacks, and lacks the rest.
         val steering = "steering-block"
@@ -168,6 +171,7 @@ class FeaturesTest {
         Need.RECORD -> "the record of the history (on by default)"
         Need.FORM -> null // Said once, above the table: without its form, a key is changed in the file.
         Need.REQUEST_KEY -> "an API key for the request tracker"
+        Need.SEVERAL_TRACKERS -> "several delivery trackers in the profile"
     }
 
     /** feature-guide R9: the page "Features" of the site has the features of the catalogue and no other, with the same texts, versions, keys and commands, and what each one needs, under the same headings and in the same order. */
@@ -182,7 +186,7 @@ class FeaturesTest {
             ).joinToString(" ")
             return "- **${feature.name}**$since: ${feature.what}" + if (under.isEmpty()) "" else "\\\n  $under"
         }
-        val table = FEATURES.groupBy { it.heading }.flatMap { (heading, features) -> listOf("## ${message(PAGES.toMap()[heading] ?: "features.$heading")}") + features.map(::line) }
+        val table = FEATURES.groupBy { it.heading }.flatMap { (heading, features) -> listOf("## ${message(PAGE_NAMES[heading] ?: "features.$heading")}") + features.map(::line) }
         val site = File("../docs/about/features.md").readLines().dropWhile { !it.startsWith("## ") }.filter { it.isNotBlank() }
         assertEquals(table.joinToString("\n"), site.joinToString("\n"), "docs/about/features.md")
     }

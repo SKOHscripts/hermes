@@ -54,7 +54,6 @@ internal fun headingAnchor(heading: String): String = heading.removePrefix("/")
  * off and on there (R20).
  */
 internal fun Application.featuresPage(notice: Notice? = null, tips: Tips? = null, here: suspend (ApplicationCall) -> Here) {
-    val versions = FEATURES.mapNotNull { it.since }.distinct().sortedByDescending(::version)
     routing {
         get(FEATURES_PAGE) {
             val viewer = call.viewer
@@ -65,7 +64,9 @@ internal fun Application.featuresPage(notice: Notice? = null, tips: Tips? = null
             val asked = call.request.queryParameters["q"].orEmpty().trim()
             val words = plain(asked).split(' ').filter { it.isNotEmpty() }
             val since = version(call.request.queryParameters["since"])
-            val shown = FEATURES.filter { feature ->
+            val listed = installation.listed(FEATURES)
+            val versions = listed.mapNotNull { it.since }.distinct().sortedByDescending(::version)
+            val shown = listed.filter { feature ->
                 val texts = plain("${feature.name} ${feature.what}")
                 words.all { it in texts } && (since == null || version(feature.since ?: FIRST_VERSION)!! >= since)
             }
@@ -91,13 +92,13 @@ internal fun Application.featuresPage(notice: Notice? = null, tips: Tips? = null
                             button(type = ButtonType.submit) { +message("filter.submit") }
                         }
                         for (version in versions) a(href = "$FEATURES_PAGE?since=$version") { +message("features.newSince", version) }
-                        if (shown.size < FEATURES.size) a(href = FEATURES_PAGE) { +message("features.all") }
+                        if (shown.size < listed.size) a(href = FEATURES_PAGE) { +message("features.all") }
                     }
                     if (shown.isEmpty()) empty(message("features.none"))
                     for ((heading, features) in shown.groupBy { it.heading }) {
                         h2 {
                             id = headingAnchor(heading)
-                            +message(PAGES.toMap()[heading] ?: "features.$heading")
+                            +message(PAGE_NAMES[heading] ?: "features.$heading")
                         }
                         dl("card features") { for (feature in features) line(feature, installation.refuses(feature, viewer)) }
                     }
@@ -150,6 +151,6 @@ internal fun FlowContent.whatFillsThePages(here: Here, viewer: Viewer?) {
     p {
         +message(text)
         +" "
-        a(href = place) { +message(PAGES.toMap().getValue(place.substringBefore('#'))) }
+        a(href = place) { +message(PAGE_NAMES.getValue(place.substringBefore('#'))) }
     }
 }

@@ -4,8 +4,10 @@ _Role: the product a profile describes, made of one or more trackers on any mix 
 across them, how each tracker keeps its own words while HERMES compares them, how the linked subjects, the releases and
 the people of the product are found and confirmed, and how the estimates use the whole product without losing precision.
 Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/Product.kt`,
-`core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CrossLinks.kt`; § Design names the planned
-ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`; § Success criteria names the planned
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CrossLinks.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/Waiting.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ProductPage.kt`; § Design names the planned
+ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`; § Success criteria names the planned
 ones._
 
 Status: approved by the owner on 2026-12-26; not implemented, except, on 2026-12-26 (#257): the two forms of the
@@ -18,7 +20,8 @@ connectors and the records that the start gives each tracker (R6, R8), the edits
 pages "Categorise", "Milestones" and "Themes" with their writes, and the report of a theme (R2, R4, R43, R48), the
 reading of the history of every tracker (R8), "Synchronise everything" with its preview, the dry run of each tracker
 and the page "History" (R4, R7, R8, R43), the links of the work items with those of other projects (R18 to R20), "To
-do" with its settings (R2, R4, R43, R48), and "Release notes" (R62, R63). Until every page reads several trackers
+do" with its settings (R2, R4, R43, R48), "Release notes" (R62, R63), and the page "Product" with its trackers, what waits for another tracker and what a provider
+lacks (R26, R47, R44 as far as these). Until every page reads several trackers
 (R43), a product of more than one delivery tracker, or of more than one request tracker, is refused at start: "product:
 this version reads one delivery tracker and at most one request tracker". So is a tracker whose `parts` are not those
 of its role, until every page reads them: "product: this version gives a tracker the parts of its role: take parts out
@@ -337,6 +340,21 @@ taken alone.
 - **R26.** (lot 1) When an open work item waits for a blocker in another tracker, the page "Product" lists it under
   "Waiting for another tracker", the longest wait first: the item, the blocker, its state, its assignee, its release
   with its due date, and the days waited.
+  - One row for each open work item and each blocker of another tracker of the product that is not lifted
+    (`dependencies.md` R6, R7). A blocker outside the product (R19) is no row: no tracker of the product says who has
+    it, nor for when. It stays in the panel "Dependencies".
+  - The rows come from the trackers whose parts hold both `backlog` and `links` (R48), so the page names no work item
+    that the page of the work items does not list. The blocker is named whatever the parts of its tracker.
+  - The state, the assignees and the release are those of the blocker. The state is its workflow state, as its own
+    tracker writes it, else "Open"; "not read" when HERMES has not read it. A missing value is "–".
+  - The days waited are counted from the day from which HERMES knows the work item blocked (`work-queues.md`
+    "Blocked since"), by whatever blocks it, not this blocker alone. It is "–" when HERMES does not know it, which is so
+    when only the link with another tracker blocks it and the profile has no blocked label. The longest wait comes
+    first, the unknown ones last; then the order of the trackers in the profile and the numbers. Under the table: "Days
+    since HERMES knows the work item blocked; “–” when it does not know."
+  - Without a row, the section says "No work item waits for another tracker."
+  - The section names the trackers whose work items it leaves out, by the parts they have not: "Not in this list, by
+    the profile: <names>."
 
 #### Subjects, releases and people of the product (lot 2)
 
@@ -487,6 +505,16 @@ taken alone.
   for another tracker" (R26); the product releases with their dates (R29, R33); "To confirm" (R21, R27, R29 and, for
   the administrator, R32), each with its reason. A product of one tracker has no such page, and its address answers
   404.
+  - In lot 1, the page has the trackers, then "Waiting for another tracker", then what the providers lack (R47).
+  - The trackers are the delivery trackers, in the order of the profile. "Open" counts the open work items of the
+    cache. "Closed, 4 weeks" counts those closed in the last 28 days, today included, whether they were delivered or not
+    (R12). "Next release" is the open milestone that comes first by due date, an overdue one included, those without a
+    due date last, with its due date. A tracker never read says "never refreshed" and "–" for the counts and the release. A tracker whose
+    parts have no `backlog` has "–" for the two counts, and one without `releases` for the next release (R48).
+  - The page is under the heading "Report" of the navigation, for a product of several trackers only. It opens to who
+    may read the work items, has the button "Refresh" (`work-queues.md` R25), reads nothing from a tracker, and a
+    shared view shows it (`exports-and-sharing.md` R11). The table of the features lists it for a product of several
+    trackers only (`feature-guide.md`), so with one tracker the pages stay as they are (R2).
 - **R45.** (lot 2) When "To do" covers several trackers, the queues are one list, ordered as `work-queues.md` R5 to R7
   on the common scale (R14, R15), and read from top to bottom over all of them (`plan-order.md` R2 to R5). The
   initiatives may take subjects of the product.
@@ -494,6 +522,16 @@ taken alone.
   of each tracker, and it has the list of R26.
 - **R47.** (lot 1) When a provider lacks what a column, an action or a page needs, this is hidden for its items only,
   and the page "Product" says what is absent and why (0005).
+  - In lot 1, under "What a provider does not give", one line by tracker and by lack that hides something on a page,
+    "&lt;name&gt;: " then:
+    - no start date of a milestone, for a tracker with the part `releases`: "The &lt;provider&gt; connector gives milestones no
+      start date: their form has none, and the roadmap has no declared start for them.";
+    - no attached files, for a tracker with the part `releases`: "The &lt;provider&gt; connector cannot read the files attached
+      to an issue: release notes embed none of their images.";
+    - no "relates to" links, for a tracker that HERMES writes to and has the part `links`: "The &lt;provider&gt; connector
+      reads “relates to” links and writes none: HERMES adds and removes none."
+  - What a tracker that HERMES only reads cannot do comes from its access, shown in the list of the trackers, and is no
+    lack of its provider. Without a line, the section is absent.
 - **R62.** (lot 1) When the product has several trackers, "Release notes" (`release-notes.md` R5) covers those whose
   parts hold `releases` (R48). Under its heading, each tracker shown has a line: its name and its project line. The
   filter "Tracker" (R43) is a form above the list. The drafts are one list over the trackers shown, the last saved
@@ -613,7 +651,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   `ProductProfileTest.kt::takesTheContextOfTheTracker`, `ProductProfileTest.kt::sharesNoAddressOfAWorkItem`); a GitHub
   repository named without a list is only read (`ProfileTest.kt::readsAGitHubTracker`).
 - R2: with one tracker, every page is the same, byte for byte, as before
-  (`ProductPagesTest.kt::changesNothingForOneTracker`).
+  (`ProductPagesTest.kt::changesNothingForOneTracker`, `ProductPagesTest.kt::hasNoProductPageWithOneTracker`).
 - R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`,
   `ProductStoreTest.kt::keepsEqualNumbersApart`); the edits, with a tracker whose words, milestones and dry run differ
   (`ProductPagesTest.kt::writesToTheTrackerOfTheItem`, `ProductPagesTest.kt::changesTheItemsOfSeveralTrackers`,
@@ -715,8 +753,12 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   reads, the trackers shown, and the addresses that lead nowhere
   (`ProductPagesTest.kt::keepsTheDraftsOfItsTracker`); the right of each address
   (`ProductPagesTest.kt::refusesWhatTheRoleMayNotWrite`).
-- R44 to R47: `ProductPagesTest.kt::showsTheProduct`, `::ordersTheQueuesOverTheTrackers`,
-  `::reportsTheProduct`, `::saysWhatAProviderLacks`.
+- R26: the waits (`WaitingTest.kt::ordersTheLongestWaitFirst`, `WaitingTest.kt::leavesOutWhatIsLifted`,
+  `ProductPagesTest.kt::listsWhatWaitsForAnotherTracker`).
+- R44: the page, its trackers and who it opens to (`ProductPagesTest.kt::showsTheProduct`,
+  `ProductPagesTest.kt::hasNoProductPageWithOneTracker`, `ProductPagesTest.kt::opensTheProductToWhoReadsTheWorkItems`).
+- R47: the lacks of the providers (`ProductPagesTest.kt::saysWhatAProviderLacks`).
+- R45, R46: `ProductPagesTest.kt::ordersTheQueuesOverTheTrackers`, `ProductPagesTest.kt::reportsTheProduct`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
 
 Acceptance, by the owner:
@@ -901,7 +943,7 @@ repeated for several.
 | R33 to R36 | `core/product/ProductForecast.kt` | `ProductForecastTest.kt` |
 | R37 to R42 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt`, `OriginTest.kt` |
 | R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ToDoPage.kt`, `app/ToDoView.kt`, `app/ReportPage.kt`, `app/SyncPage.kt`, `app/HistoryPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `app/Insights.kt`, `app/InsightsPage.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt`, `InsightsPageTest.kt` |
-| R25, R26, R44 to R47 | `app/ProductPage.kt` and the current pages | `ProductPagesTest.kt` |
+| R25, R26, R44 to R47 | `core/product/Waiting.kt`, `app/ProductPage.kt` and the current pages | `WaitingTest.kt`, `ProductPagesTest.kt` |
 | R62, R63 | `app/ReleaseNotesPage.kt` | `ProductPagesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
 
@@ -1090,6 +1132,14 @@ repeated for several.
   "Blocked since" when the profile has no blocked label, and WALL-E. They take the address of another project for a
   number of their own, as with one tracker, and a rewrite by WALL-E would drop such a row. To give them the links
   before a product of several trackers is accepted at start.
+
+- **Only a tracker of the product is "another tracker"** (2026-12-27, R26): a blocker outside has no assignee nor
+  release to show, and stays in "Dependencies".
+- **The days waited are those of "Blocked since"** (2026-12-27, R26): HERMES keeps no day for each link. Rejected: the
+  day the link was first read, a column to store for every link.
+- **What a provider lacks is a list of the lacks that hide something** (2026-12-27, R47), one sentence each, and a test
+  fails when a connector lacks a capability that has none. Rejected: the capabilities as they are named in the code,
+  which say nothing to a person, and those that the access takes away.
 
 ### Open questions
 

@@ -106,8 +106,9 @@ reader expects, and the reader must know which selection the document shows.
   link leads to the unlock page as every page does (`encryption.md` R2, R16).
 - **R11.** A shared view reads the links with their exports, the work items with their CSV file, the milestones,
   the themes and the report, from what the application has in its database: no page of the view reads a tracker,
-  nor makes HERMES read one by itself (`storage.md` R28; EXP-15, EXP-16, RPT-16, SUB-25). Its navigation has these five
-  pages, each at its ordinary address, under the headings that still hold one ("Work items" for the work items and the
+  nor makes HERMES read one by itself (`storage.md` R28; EXP-15, EXP-16, RPT-16, SUB-25). For a product of
+  several trackers, it reads the page "Product" too (`product.md` R44). Its navigation has these five
+  pages, and "Product" then, each at its ordinary address, under the headings that still hold one ("Work items" for the work items and the
   themes, "Releases" for the milestones, "Links", "Report"; `application-theme.md` R4), and says "Read-only view, shared by a link." (EXP-20). Its pages
   show no form that writes, and say neither the state of the dry run (`dry-run.md` R5) nor that HERMES is reading the
   project (`storage.md` R29). The tiles of its home page name what these addresses serve, and no more

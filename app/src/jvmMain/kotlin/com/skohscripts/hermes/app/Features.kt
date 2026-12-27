@@ -35,6 +35,9 @@ internal enum class Need(val key: String? = null) {
     /** The form of the profile, which a profile that lists its trackers does not have (settings R2). */
     FORM,
     REQUEST_KEY,
+
+    /** A product of several delivery trackers: with one, the feature is not listed at all (product R2). */
+    SEVERAL_TRACKERS,
 }
 
 /**
@@ -56,7 +59,11 @@ internal class Here(
     private val keyWaits: Boolean = false,
     /** Whether who asks may be offered the button of the demo, their role aside (desktop R18). */
     val opensDemo: Boolean = false,
+    private val severalTrackers: Boolean = false,
 ) {
+    /** The features that the table lists for this installation: those of a product of several trackers only there (product R2). */
+    fun listed(features: List<Feature>): List<Feature> = features.filter { Need.SEVERAL_TRACKERS !in it.needs || severalTrackers }
+
     operator fun contains(need: Need): Boolean = when (need) {
         Need.NOT_A_DEMO -> !demo
         Need.MENU -> menu
@@ -72,6 +79,7 @@ internal class Here(
         // A tracker has a name when the profile lists it in "product" (product R3).
         Need.FORM -> !demo && profile.deliveryTracker.name.isEmpty()
         Need.REQUEST_KEY -> requests != null
+        Need.SEVERAL_TRACKERS -> severalTrackers
     }
 
     /** Why [feature] is not available to [viewer], the first reason that holds (feature-guide R3); `null` when it is. */
@@ -101,6 +109,7 @@ internal class Here(
         Need.FORM -> message("settings.product")
         Need.REQUEST_KEY -> message(if (keyWaits) "links.keyWaits" else "feature.lacks.requestKey")
         Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA -> message("feature.lacks.key", need.key!!)
+        Need.SEVERAL_TRACKERS -> message("feature.lacks.product")
     }
 }
 
@@ -220,6 +229,8 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("history", "/history"),
 
     Feature("report", "/report"),
+
+    Feature("product", "/product", "trackers", setOf(Need.SEVERAL_TRACKERS), since = "1.2.0"),
 
     Feature("profile", "/settings", "profile", setOf(Need.NOT_A_DEMO, Need.FORM), "POST /settings/profile"),
     Feature("tokens", "/settings", "secrets", setOf(Need.NOT_A_DEMO), "POST /settings/secrets"),
