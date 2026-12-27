@@ -27,7 +27,6 @@
     "syncMarker": "<!-- BLOCKERS:SYNC {ids} -->",
     "contextMarkers": {"start": "<!-- BLOCKERS:CONTEXT {id} -->", "end": "<!-- BLOCKERS:CONTEXT:END -->"},
     "steeringMarkers": {"start": "<!-- STEERING:START -->", "end": "<!-- STEERING:END -->"},
-    "requestLink": "/issues/(\\d+)",
     "workItemAddress": "https://gitlab.example.org/example-group/example-project/-/issues/{id}",
     "requestAddress": "https://requests.example.org/issues/{id}",
     "nearFinalStates": ["state::review"],

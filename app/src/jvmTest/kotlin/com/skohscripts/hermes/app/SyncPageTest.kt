@@ -13,6 +13,7 @@ import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -126,10 +127,10 @@ class SyncPageTest {
             102L to RequestInfo("", "New", done = true),
             103L to RequestInfo("", "New"),
         )
-        val known = knownRequests(links, descriptions, example.dependencies!!, listOf("Resolved", "Closed"), requests, GitLabTracker.WORK_ITEM_LINK)
+        val known = knownRequests(links, descriptions, example.dependencies!!, listOf("Resolved", "Closed"), requests, GitLabTracker.WORK_ITEM_LINK, example.requestLink)
         assertEquals(fromLinks + (105L to RequestInfo("9.0", "Closed", done = true, subject = "By hand", batch = "Batch Z")), known)
         // Without the key of the request tracker, the links alone.
-        assertEquals(fromLinks, knownRequests(links, descriptions, example.dependencies!!, listOf("Resolved", "Closed"), null, GitLabTracker.WORK_ITEM_LINK))
+        assertEquals(fromLinks, knownRequests(links, descriptions, example.dependencies!!, listOf("Resolved", "Closed"), null, GitLabTracker.WORK_ITEM_LINK, example.requestLink))
     }
 
     /** dependencies R44: with the option of the profile, the preview shows the milestone that the synchronisation would create, then the synchronisation creates it, due from its day, sets it, and the history has both. */

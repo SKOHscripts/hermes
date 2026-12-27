@@ -31,8 +31,8 @@ fun queueRules(dependencies: DependencySettings, queues: WorkQueueSettings): Que
 )
 
 /** The work items of a tracker as the planner sees them, read through the profile (work-queues R20). */
-fun planItems(items: List<WorkItem>, dependencies: DependencySettings, queues: WorkQueueSettings, workItemLink: Regex): List<PlanItem> {
-    val format = dependencies.sectionFormat(workItemLink)
+fun planItems(items: List<WorkItem>, dependencies: DependencySettings, queues: WorkQueueSettings, workItemLink: Regex, requestLink: Regex): List<PlanItem> {
+    val format = dependencies.sectionFormat(workItemLink, requestLink)
     val themes = dependencies.themes
     val acceptance = queues.acceptance?.prefix?.trim().orEmpty()
     return items.map { item ->

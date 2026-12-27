@@ -14,6 +14,7 @@ import kotlin.test.assertEquals
 class RecordRulesTest {
     private val today = "2026-03-18"
     private val link = Regex("""https://gitlab\.example\.org/[^\s|]*/-/issues/(\d+)""")
+    private val requestLink = Regex("/issues/(\\d+)")
 
     private fun dependencies(blockedLabel: String = "") = parseProfile(
         """
@@ -24,7 +25,7 @@ class RecordRulesTest {
            "openWord": "open", "developmentFinishedWord": "development finished", "closedWord": "closed", "help": "_Help._",
            "tableMarkers": {"start": "<!-- B:START -->", "end": "<!-- B:END -->"}, "syncMarker": "<!-- B:SYNC {ids} -->",
            "contextMarkers": {"start": "<!-- B:CONTEXT {id} -->", "end": "<!-- B:CONTEXT:END -->"},
-           "steeringMarkers": {"start": "<!-- S:START -->", "end": "<!-- S:END -->"}, "requestLink": "/issues/(\\d+)",
+           "steeringMarkers": {"start": "<!-- S:START -->", "end": "<!-- S:END -->"},
            "nearFinalStates": ["state::review"], "workflowStates": ["state::ready", "state::doing", "state::review"],
            $blockedLabel "priorityScale": ["priority::1", "priority::2"], "releaseSuffix": " - m"}}
         """.trimIndent(),
@@ -47,13 +48,13 @@ class RecordRulesTest {
             5, "Export the report", section, WorkItemState.CLOSED, listOf("State::Doing", "type::feature"), listOf("ada"), 3, "grace", "1.0", 2,
             "2026-01-05T09:00:00Z", "2026-03-09T11:00:00Z", "2026-03-31", "state::doing", true, listOf("#7", "request 104"),
         )
-        assertEquals(kept, recording(dependencies(), link, mapOf(5L to 2L))(item))
+        assertEquals(kept, recording(dependencies(), link, requestLink, mapOf(5L to 2L))(item))
         // With a blocked label in the profile, the label alone says whether the item is blocked; the declared blockers are kept all the same.
-        assertEquals(kept.copy(blocked = false, parent = null), recording(dependencies(""""blockedLabel": "Blocked","""), link)(item))
-        assertEquals(true, recording(dependencies(""""blockedLabel": "Blocked","""), link)(item.copy(labels = listOf("blocked"))).blocked)
+        assertEquals(kept.copy(blocked = false, parent = null), recording(dependencies(""""blockedLabel": "Blocked","""), link, requestLink)(item))
+        assertEquals(true, recording(dependencies(""""blockedLabel": "Blocked","""), link, requestLink)(item.copy(labels = listOf("blocked"))).blocked)
         // Without dependencies: no workflow state, no blocked state, no blocker; a work item without milestone has no release.
-        assertEquals(kept.copy(workflowState = null, blocked = false, blockers = emptyList(), parent = null), recording(null, link)(item))
-        assertEquals(null, recording(null, link)(item.copy(milestone = "")).release)
+        assertEquals(kept.copy(workflowState = null, blocked = false, blockers = emptyList(), parent = null), recording(null, link, requestLink)(item))
+        assertEquals(null, recording(null, link, requestLink)(item.copy(milestone = "")).release)
     }
 
     /**

@@ -594,7 +594,7 @@ its migration `3.sqm` (`storage.md` R17).
 | `initiativePlan` | the items, `QueueRules`, the initiatives, today, the theme separator, the weight of the other themes (1), queue limit (10), due-soon window (30) | `InitiativePlan(total, initiatives, otherWeight, shares, queues, optionalCount, waiting, waitingCount, waitingHidden, anomalies)` |
 | `releasePlan` | the items, `ThemeRules`, the team throughput in work items a week, today | `ReleasePlan(total, releases, openBlockers)`, each `ReleaseLoad(release, dueDate, count, remaining, weeksLeft, overdue, neededRate, aboveThroughput, groups)` with its `ThemeGroup(themes, items)` |
 | `queueRules` | `DependencySettings`, `WorkQueueSettings` | `QueueRules` |
-| `planItems` | the work items, `DependencySettings`, `WorkQueueSettings`, the connector's work-item link | the `PlanItem` list |
+| `planItems` | the work items, `DependencySettings`, `WorkQueueSettings`, the work-item link, the request link (`dependencies.md` R45) | the `PlanItem` list |
 
 | Route | Parameters | Answer |
 |---|---|---|

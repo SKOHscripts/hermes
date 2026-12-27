@@ -194,12 +194,12 @@ fun coverageLines(coverage: Coverage, cap: Int, startDate: String): List<String>
  * The reminders on [tracker] (ci-robot R8, R14, R16, R17): [plan] reads the comments and the links it needs and writes
  * nothing; [apply] sends one action. [categorisation] holds the reminder settings, [dependencies] the themes and the section.
  */
-class ReminderRun(private val tracker: DeliveryTracker, categorisation: CategorisationSettings, dependencies: DependencySettings, workItemLink: Regex) {
+class ReminderRun(private val tracker: DeliveryTracker, categorisation: CategorisationSettings, dependencies: DependencySettings, workItemLink: Regex, requestLink: Regex) {
     private val settings = requireNotNull(categorisation.reminders) { "the profile has no reminder settings" }
     private val criteria = categorisation.criteria()
     private val themes = dependencies.themes
     private val preciseThemes = themes.takeIf { categorisation.preciseThemes }
-    private val section = dependencies.sectionFormat(workItemLink)
+    private val section = dependencies.sectionFormat(workItemLink, requestLink)
 
     /**
      * Plans the reminders of [items] at [now]: [cap] first reminders and follow-ups at most, all of them with [force];

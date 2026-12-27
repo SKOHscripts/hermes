@@ -8,6 +8,7 @@ import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.profile.ProfileRule
 import com.skohscripts.hermes.core.profile.ValueType
+import com.skohscripts.hermes.core.profile.at
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.Protection
@@ -66,8 +67,6 @@ import java.nio.file.StandardCopyOption
 
 private val RULES = PROFILE_RULES.associateBy { it.key }
 private val PRETTY = Json { prettyPrint = true }
-
-private fun JsonObject.at(key: String): JsonElement? = key.split('.').fold<String, JsonElement?>(this) { node, part -> (node as? JsonObject)?.get(part) }
 
 /** What the field of [rule] shows for the profile [json] (settings R2): a list as one text per line, nothing for a key the profile leaves out. */
 internal fun fieldValue(json: JsonObject, rule: ProfileRule): String = when (val value = json.at(rule.key)) {
@@ -333,6 +332,7 @@ internal fun Application.settingsPage(profile: Profile, file: Path?, dataFolder:
             if (viewer != null && Permission.ADMIN_SETTINGS !in viewer.permissions) return@page
             door?.let { encryption(it) }
             h2 { +message("settings.profile") }
+            for (key in json?.let { runCatching { parseProduct("$it").retired }.getOrNull() }.orEmpty()) p { +message("settings.retired.$key") }
             if (json == null) {
                 p { +message("settings.unreadable") }
                 return@page

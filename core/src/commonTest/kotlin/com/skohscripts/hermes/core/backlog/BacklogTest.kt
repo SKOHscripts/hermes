@@ -26,7 +26,7 @@ class BacklogTest {
            "openWord": "open", "developmentFinishedWord": "development finished", "closedWord": "closed", "help": "_Help._",
            "tableMarkers": {"start": "<!-- B:START -->", "end": "<!-- B:END -->"}, "syncMarker": "<!-- B:SYNC {ids} -->",
            "contextMarkers": {"start": "<!-- B:CONTEXT {id} -->", "end": "<!-- B:CONTEXT:END -->"},
-           "steeringMarkers": {"start": "<!-- S:START -->", "end": "<!-- S:END -->"}, "requestLink": "/issues/(\\d+)",
+           "steeringMarkers": {"start": "<!-- S:START -->", "end": "<!-- S:END -->"},
            "nearFinalStates": ["state::review"], "workflowStates": ["state::ready", "state::doing", "state::review"],
            "blockedLabel": "blocked", "priorityScale": ["priority::1", "priority::2", "priority::3"], "releaseSuffix": " - m",
            "themes": {"prefix": "theme:", "separator": ":"}}}
@@ -150,7 +150,7 @@ class BacklogTest {
     }
 
     private fun export(items: List<WorkItem>): String {
-        val format = dependencies.sectionFormat(WORK_ITEM_LINK)
+        val format = dependencies.sectionFormat(WORK_ITEM_LINK, Regex("/issues/(\\d+)"))
         return csv(backlogCsvRows(items, setOf(7L)) { declaredBlockers(it.description, format) })
     }
 

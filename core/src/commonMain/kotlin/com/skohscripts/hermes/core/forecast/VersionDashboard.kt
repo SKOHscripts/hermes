@@ -138,8 +138,8 @@ class GoNoGo(val checks: List<GateResult>) {
 }
 
 /** The cached [items] as the go/no-go reads them (forecast R20), [mustHaveLabel] being the label of a must-have item. */
-fun gateItems(items: List<WorkItem>, dependencies: DependencySettings, mustHaveLabel: String?, workItemLink: Regex): List<GateItem> {
-    val format = dependencies.sectionFormat(workItemLink)
+fun gateItems(items: List<WorkItem>, dependencies: DependencySettings, mustHaveLabel: String?, workItemLink: Regex, requestLink: Regex): List<GateItem> {
+    val format = dependencies.sectionFormat(workItemLink, requestLink)
     return items.map { item ->
         val declared = declaredBlockers(item.description, format)
         GateItem(

@@ -6,9 +6,10 @@ secrets kept in the keyring, and the command that says what the keyring holds. F
 `LaunchTest.kt`._
 
 Status: the settings page, the secrets and the diagnostic implemented on 2026-12-19 (#155), the sentence of each
-setting on 2026-12-22 (#203). The home page is `skeleton.md` R11. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it names; the
-roles are in `roles-permissions.md`.
-Tickets: #23, #155, #203.
+setting on 2026-12-22 (#203), the key no longer used on 2026-12-27 (#288). The home page is `skeleton.md` R11. The
+profile, its keys and its checks are in `skeleton.md` and in the domain specs it names; the roles are in
+`roles-permissions.md`.
+Tickets: #23, #155, #203, #288.
 
 ## 1. Business need
 
@@ -44,15 +45,17 @@ changes without opening a specification.
   keys are written only when the box is ticked, and an object with the box ticked and no key filled is written
   empty. A field left blank, or on "default", writes no key (CFG-01). A profile that lists its trackers in `product`
   (`product.md` R1) has no form: the page says "This profile lists its trackers in its product key: change it in the
-  file.", and `POST /settings/profile` answers 409 and leaves the file as it is.
+  file.", and `POST /settings/profile` answers 409 and leaves the file as it is. When the file, of either form, holds a
+  key that HERMES no longer uses (`skeleton.md` R6), a text under "Profile" says so: what replaces the key, that a
+  save takes it out (R3), and which version of WALL-E still needs it.
 - **R3.** `POST /settings/profile`, for "settings and roles", builds a profile from the form and checks it as a
   profile is checked at start. With a problem, it saves nothing and answers 400 with the form as it was sent,
   each problem under the field of its key, the others at the top, and the sections that have one opened.
   Without problem, it keeps the file as it was under its name followed by ".bak", writes the new file in one
-  move, and says "Settings saved: restart HERMES to apply them." When the name of the profile changes, the secrets that
-  the keyring holds under the former name are copied under the new one, where the next start looks for them; an account
-  that already holds a secret keeps it. A number that is not one is a problem of its
-  field, as any other (CFG-25, CFG-28).
+  move, without the keys that HERMES no longer uses, and says "Settings saved: restart HERMES to apply them." When the
+  name of the profile changes, the secrets that the keyring holds under the former name are copied under the new one,
+  where the next start looks for them; an account that already holds a secret keeps it. A number that is not one is a
+  problem of its field, as any other (CFG-25, CFG-28).
 - **R4.** A setting saved applies at the next start of the application: the page says so under its heading
   (CFG-26).
 - **R7.** Under the name of each key, before its field, the form says in one or two sentences what the key changes
@@ -128,6 +131,8 @@ changes without opening a specification.
   profile sent back as the form shows it gives the same profile
   (`SettingsPageTest.kt::showsTheSettings`, `SettingsPageTest.kt::savesTheProfile`); for a product, no form, and a form
   sent all the same refused, the file untouched (`SettingsPageTest.kt::leavesAProductToItsFile`).
+- R2, R3: a key no longer used, named with what replaces it for both forms of the profile, left out by a save and
+  kept in the copy (`SettingsPageTest.kt::leavesOutAKeyNoLongerUsed`).
 - R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals with their fields,
   the file untouched; a file that cannot be written (`SettingsPageTest.kt::savesTheProfile`).
 - R7: a sentence for every key of the rule table and for no other, in both languages, tied to its field or its box;
@@ -168,7 +173,8 @@ changes without opening a specification.
 a form describes, as JSON; `settingsPage`, the page and its two forms; `checkKeyring`, the lines of R6. The form
 and its reading both walk `PROFILE_RULES`, so they cannot differ on a key. `Keyring` (`Token.kt`) gains `delete`.
 `settingHelp` gives the sentence of a key, `settings.help.<key>` in the two catalogues (R7); the names that a value
-holds between braces, such as `{id}`, are arguments of the sentence, as braces mean something in a pattern.
+holds between braces, such as `{id}`, are arguments of the sentence, as braces mean something in a pattern. A key no
+longer used has its own, `settings.retired.<key>` (R2).
 
 ### Data model and migrations
 
@@ -220,6 +226,11 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
   "not written", and some keys are true when absent.
 - **A number typed wrong is sent as a text to the check**, which reports it with the words of any other
   problem.
+- **The key no longer used is named with the one that replaces it** (2026-12-27, #288): whoever had changed
+  `dependencies.requestLink` had a reason to, and `dependencies.requestAddress` serves it now (`dependencies.md` R45).
+  The text says it on the page where that key is changed; the line of the start only names the old one. It names
+  WALL-E 1.0.0 too, since one profile serves the application and the job of the pipeline (`ci-robot.md`). Rejected:
+  keeping the key at a save, which would leave it in every file for the sake of one version of WALL-E.
 - **The copy ".bak" is the one before the last save**: one level, enough to undo a mistake seen at the next
   start.
 

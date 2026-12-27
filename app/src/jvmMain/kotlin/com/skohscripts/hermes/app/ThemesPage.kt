@@ -19,6 +19,7 @@ import com.skohscripts.hermes.core.themes.itemsWithoutTheme
 import com.skohscripts.hermes.core.themes.themeReport
 import com.skohscripts.hermes.core.themes.themesOverview
 import com.skohscripts.hermes.core.writes
+import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -168,7 +169,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
             val cached = store.workItems(delivery.apiUrl, delivery.project)
             Themes(
                 profile, cached.associateBy { it.number },
-                dependencies?.let { planItems(cached, it, profile.workQueues ?: WorkQueueSettings(), delivery.workItemLink) }, store.refreshTime(delivery),
+                dependencies?.let { planItems(cached, it, profile.workQueues ?: WorkQueueSettings(), delivery.workItemLink, requestLink = profile.requestLink) }, store.refreshTime(delivery),
                 tracker.writes, labels, if (live) notice.take() else null,
             )
         }
@@ -378,7 +379,7 @@ private fun MAIN.overview(themes: Themes, plan: List<PlanItem>, rules: ThemeRule
         }
     }
     // The order to treat the themes in, by their dependencies (dependencies R37, R38).
-    dependencyPanels(themes.items.values.toList(), themes.dependencies, themes.profile.deliveryTracker.workItemLink)?.let { dependencyPanel(listOf(it), withOrder = true) }
+    dependencyPanels(themes.items.values.toList(), themes.dependencies, themes.profile.deliveryTracker.workItemLink, requestLink = themes.profile.requestLink)?.let { dependencyPanel(listOf(it), withOrder = true) }
     if (rows.isEmpty()) {
         empty(message("themes.none"))
     } else {

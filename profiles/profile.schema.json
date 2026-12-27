@@ -178,7 +178,6 @@
         "syncMarker",
         "contextMarkers",
         "steeringMarkers",
-        "requestLink",
         "nearFinalStates",
         "workflowStates",
         "priorityScale",
@@ -297,11 +296,6 @@
               "minLength": 1
             }
           }
-        },
-        "requestLink": {
-          "type": "string",
-          "minLength": 1,
-          "format": "regex"
         },
         "workItemAddress": {
           "type": "string",

@@ -136,7 +136,7 @@ class VersionDashboardTest {
                "openWord": "open", "developmentFinishedWord": "development finished", "closedWord": "closed", "help": "_Help._",
                "tableMarkers": {"start": "<!-- B:START -->", "end": "<!-- B:END -->"}, "syncMarker": "<!-- B:SYNC {ids} -->",
                "contextMarkers": {"start": "<!-- B:CONTEXT {id} -->", "end": "<!-- B:CONTEXT:END -->"},
-               "steeringMarkers": {"start": "<!-- S:START -->", "end": "<!-- S:END -->"}, "requestLink": "/issues/(\\d+)",
+               "steeringMarkers": {"start": "<!-- S:START -->", "end": "<!-- S:END -->"},
                "nearFinalStates": ["state::review"], "workflowStates": ["state::ready", "state::doing", "state::review"],
                "priorityScale": ["priority::1", "priority::2"], "releaseSuffix": " - m"}}
             """.trimIndent(),
@@ -147,10 +147,11 @@ class VersionDashboardTest {
             WorkItem(2, "Two", WorkItemState.CLOSED, "", labels = listOf("scope::optional")),
         )
         val link = Regex("""https://gitlab\.example\.org/[^\s|]*/-/issues/(\d+)""")
+        val requestLink = Regex("/issues/(\\d+)")
         assertEquals(
             listOf(GateItem(1, true, "state::doing", true, listOf(7), listOf(103, 106)), GateItem(2, false)),
-            gateItems(items, dependencies, "scope::must-have", link),
+            gateItems(items, dependencies, "scope::must-have", link, requestLink),
         )
-        assertEquals(listOf(false, false), gateItems(items, dependencies, null, link).map { it.mustHave })
+        assertEquals(listOf(false, false), gateItems(items, dependencies, null, link, requestLink).map { it.mustHave })
     }
 }

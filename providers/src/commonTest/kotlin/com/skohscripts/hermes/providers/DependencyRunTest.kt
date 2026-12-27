@@ -27,9 +27,12 @@ import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.dependencies.syncedBlockers
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.MarkerSettings
 import com.skohscripts.hermes.core.profile.MustHaveSettings
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.RequestTrackerSettings
 import com.skohscripts.hermes.core.profile.ThemeSettings
 import com.skohscripts.hermes.providers.gitlab.GitLabStub
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
@@ -50,6 +53,9 @@ private const val API = "https://tracker.example.org/api/v4"
 private const val PROJECT = "group/app"
 private val LINK = GitLabTracker.WORK_ITEM_LINK
 
+/** The link to a request beside GitLab, whose text the learning base keeps (dependencies § Decisions). */
+internal val REQUEST_LINK = Regex("/issues/(\\d+)")
+
 /** The dependency settings of the run tests: invented texts, labels and markers. */
 internal val runSettings = DependencySettings(
     headings = listOf("Blocked by"),
@@ -66,7 +72,6 @@ internal val runSettings = DependencySettings(
     syncMarker = "<!-- BLOCKERS:SYNC {ids} -->",
     contextMarkers = MarkerSettings("<!-- BLOCKERS:CONTEXT {id} -->", "<!-- BLOCKERS:CONTEXT:END -->"),
     steeringMarkers = MarkerSettings("<!-- STEERING:START -->", "<!-- STEERING:END -->"),
-    requestLink = "/issues/(\\d+)",
     nearFinalStates = listOf("state::review"),
     workflowStates = listOf("state::ready", "state::doing", "state::review", "state::blocked"),
     blockedLabel = "state::blocked",
@@ -84,7 +89,7 @@ internal val runSettings = DependencySettings(
 class DependencyRunTest {
     private val settings = runSettings
     private val quiet = settings.copy(blockedLabel = null, themes = null, mustHave = null)
-    private val format = settings.sectionFormat(LINK)
+    private val format = settings.sectionFormat(LINK, REQUEST_LINK)
     private val writes = DescriptionWrites(Markers("<!-- STEERING:START -->", "<!-- STEERING:END -->"), settings.headings) { _, _ -> }
     private val milestones = listOf(
         Milestone(40, "Backlog", true),
@@ -123,7 +128,7 @@ class DependencyRunTest {
     )
 
     private fun run(tracker: DeliveryTracker, with: DependencySettings = settings, versions: Map<Long, String> = emptyMap()) =
-        DependencyRun(tracker, with, LINK, versions)
+        DependencyRun(tracker, with, LINK, REQUEST_LINK, versions)
 
     private fun List<RunWrite>.journal(step: RunStep? = null) =
         filter { step == null || it.step == step }.map { "#${it.item} ${it.step}: ${it.text}" }
@@ -436,7 +441,7 @@ class DependencyRunTest {
             }
         }
         // Monday 2 March 2026: five working days later is the next Monday.
-        fun run(on: DeliveryTracker, with: DependencySettings = creating, today: LocalDate? = LocalDate(2026, 3, 2)) = DependencyRun(on, with, LINK, today = today)
+        fun run(on: DeliveryTracker, with: DependencySettings = creating, today: LocalDate? = LocalDate(2026, 3, 2)) = DependencyRun(on, with, LINK, REQUEST_LINK, today = today)
 
         val tracker = tracker()
         val plan = run(tracker).plan()
@@ -521,7 +526,7 @@ class DependencyRunTest {
         val rows = "| #900 | Request | 0.9 | New | **blocking** |\n| #901 | Request | - | New | **blocking** |\n| #902 | Request | 2.0 | Old | lifted |"
         val stub = stub(item(50, section(rows), listOf("state::doing")), item(51, section("| #900 | Request | 0.9 | New | **blocking** |"), listOf("state::blocked")))
         val with = settings.copy(themes = null, mustHave = null, requestContext = contextTexts)
-        fun run() = DependencyRun(gitlab(stub), with, LINK, requests = known, linked = mapOf(50L to listOf(901L)))
+        fun run() = DependencyRun(gitlab(stub), with, LINK, REQUEST_LINK, requests = known, linked = mapOf(50L to listOf(901L)))
         val plan = run().plan()
         // Request 900 is resolved: its row is lifted, which lifts #51, and its version is still the release required.
         assertEquals(emptyList(), plan.notes)
@@ -551,9 +556,37 @@ class DependencyRunTest {
         assertEquals(emptyList(), run().apply(plan.writes).mapNotNull { it.error })
         assertEquals(emptyList(), run().plan().writes.journal())
         // The request is reopened: its row blocks again, and so does the item.
-        val reopened = DependencyRun(gitlab(stub), with, LINK, requests = known + (900L to RequestInfo("2.0", "Reopened")), linked = mapOf(50L to listOf(901L))).plan()
+        val reopened = DependencyRun(gitlab(stub), with, LINK, REQUEST_LINK, requests = known + (900L to RequestInfo("2.0", "Reopened")), linked = mapOf(50L to listOf(901L))).plan()
         assertEquals("#51 DERIVED_STATES: \"state::blocked\" set", reopened.writes.journal(RunStep.DERIVED_STATES).single())
         assertTrue("| #900 | Request | 2.0 | Reopened | **blocking** |" in reopened.writes.first { it.item == 51L }.change!!.description!!)
+    }
+
+    /** dependencies R45: a request that a person links in a section keeps its row through two runs, whatever the profile says of the request tracker, and a number alone stays a work item. */
+    @Test
+    fun keepsTheRequestsOfTheProfile() = runTest {
+        val row = Regex("^\\| (\\S+) \\| (Tracker|Request) \\|", RegexOption.MULTILINE)
+        fun profile(requests: String?, address: String?) = Profile(
+            "app", deliveryTracker = DeliveryTrackerSettings("gitlab", API, PROJECT), dependencies = quiet.copy(requestAddress = address),
+            requestTracker = requests?.let { RequestTrackerSettings("redmine", it) },
+        )
+        /** The blockers of the section that held [links], once written, then read again and left as they are. */
+        suspend fun kept(profile: Profile, vararg links: String): List<String> {
+            val stub = stub(item(70, section("#71", *links)), item(71))
+            fun run() = DependencyRun(gitlab(stub), profile.dependencies!!, LINK, profile.requestLink)
+            assertEquals(emptyList(), run().let { it.apply(it.plan().writes) }.mapNotNull { it.error })
+            assertEquals(emptyList(), run().plan().writes.journal())
+            return row.findAll(stub.items.getValue(70).description).map { "${it.groupValues[2]} ${it.groupValues[1]}" }.toList()
+        }
+        val here = "https://requests.example.org"
+        val links = arrayOf("$here/issues/901", "http://Old.example.org/desk/Issues/902")
+        // What a pipeline may have: no request tracker, and no address.
+        assertEquals(listOf("Request #901", "Request #902", "Tracker #71"), kept(profile(null, null), *links))
+        assertEquals(listOf("Request [#901]($here/issues/901)", "Request [#902]($here/issues/902)", "Tracker #71"), kept(profile(here, "$here/issues/{id}"), *links))
+        // The profile writes another shape than the connector's: its rows are read back.
+        val desk = "https://desk.example.org/show?id="
+        assertEquals(listOf("Request [#901](${desk}901)", "Request [#902](${desk}902)", "Request [#903](${desk}903)", "Tracker #71"), kept(profile(here, "$desk{id}"), *links, "http://DESK.example.org/show?id=903"))
+        // The usual pattern keeps its text, and an address that is a number alone adds nothing: it would name every work item.
+        assertEquals(List(3) { REQUEST_LINK.pattern }, listOf(profile(null, null), profile(here, "$here/issues/{id}"), profile(null, "#{id}")).map { it.requestLink.pattern })
     }
 
     /** dependencies R28: a linked request that is known, not resolved and not declared is added to the section first, in the item's own write; the later rewrite is planned on its result. */
@@ -562,7 +595,7 @@ class DependencyRunTest {
         val stub = stub(item(60, "Goal"), item(61, section("| #901 | Request | - | New | **blocking** |")), item(63, "Closed goal", open = false))
         // 900 is resolved, 903 is not known, 901 is declared by #61; #99 is not in the project.
         val linked = mapOf(60L to listOf(901L, 900L, 903L, 901L), 61L to listOf(901L), 63L to listOf(901L), 99L to listOf(901L))
-        fun run() = DependencyRun(gitlab(stub), quiet, LINK, requests = known, linked = linked)
+        fun run() = DependencyRun(gitlab(stub), quiet, LINK, REQUEST_LINK, requests = known, linked = linked)
         val plan = run().plan()
         assertEquals(
             listOf("#60 REQUESTS: request blockers from the links: +#901", "#63 REQUESTS: request blockers from the links: +#901"),
@@ -580,7 +613,7 @@ class DependencyRunTest {
         assertEquals(emptyList(), run().plan().writes.journal())
         // A first write that fails defers the later one (R22): nothing of the addition is lost.
         val other = stub(item(60, "Goal"))
-        val again = DependencyRun(gitlab(other), quiet, LINK, requests = known, linked = linked)
+        val again = DependencyRun(gitlab(other), quiet, LINK, REQUEST_LINK, requests = known, linked = linked)
         val results = again.apply(again.plan().writes.filter { it.step != RunStep.REQUESTS })
         assertEquals(listOf("the description changed since it was read: rewrite deferred to the next run"), results.filter { it.write.change?.description != null }.map { it.error })
     }

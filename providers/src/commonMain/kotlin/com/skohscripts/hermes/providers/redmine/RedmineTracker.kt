@@ -140,6 +140,9 @@ class RedmineTracker(
     private fun unexpected(detail: String) = TrackerException(TrackerError.UnexpectedAnswer(detail))
 
     companion object {
+        /** What stands before the number of a request in its web address, whatever the server (dependencies R45). */
+        const val REQUEST_PATH: String = "/issues/"
+
         /** What a role needs to write a request (guards R11). */
         val REQUEST_TRACKER_WRITE: Set<String> = setOf("project.manage")
 

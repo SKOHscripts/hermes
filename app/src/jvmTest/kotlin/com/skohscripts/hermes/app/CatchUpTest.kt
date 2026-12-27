@@ -15,6 +15,7 @@ import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
 import kotlinx.coroutines.test.runTest
@@ -155,7 +156,7 @@ class CatchUpTest {
         LocalStore.open(dir.resolve("hermes.db"), clock("2026-03-18")).use { store ->
             store.replaceProjectCache(settings.apiUrl, settings.project, listOf(one), emptyList())
             openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
-                repeat(2) { backfillHistory(tracker(fake), store, settings, example.dependencies, record) }
+                repeat(2) { backfillHistory(tracker(fake), store, settings, example.dependencies, example.requestLink, record) }
             }
         }
         base().use { base ->

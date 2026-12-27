@@ -101,8 +101,8 @@ data class RunPlan(val items: Int, val notes: List<RunText>, val writes: List<Ru
 /** A write once applied, with the [error] it failed with, `null` when it was sent (dependencies R22, R23). */
 data class RunResult(val write: RunWrite, val error: String?)
 
-/** The section's format from the profile's texts and the connector's [workItemLink] (dependencies § Business rules). */
-fun DependencySettings.sectionFormat(workItemLink: Regex): SectionFormat = SectionFormat(
+/** The section's format from the profile's texts and the connectors' [workItemLink] and [requestLink] (dependencies § Business rules, R45). */
+fun DependencySettings.sectionFormat(workItemLink: Regex, requestLink: Regex): SectionFormat = SectionFormat(
     headings = headings,
     columns = columns,
     workItemSource = workItemSource,
@@ -117,7 +117,7 @@ fun DependencySettings.sectionFormat(workItemLink: Regex): SectionFormat = Secti
     syncMarker = syncMarker,
     contextMarkers = Markers(contextMarkers.start, contextMarkers.end),
     workItemLink = workItemLink,
-    requestLink = Regex(requestLink),
+    requestLink = requestLink,
     workItemUrl = workItemAddress,
     requestUrl = requestAddress,
     contextTable = requestContext?.let { ContextTable(it.title, it.columns, it.fields) },
@@ -134,12 +134,13 @@ class DependencyRun(
     private val tracker: DeliveryTracker,
     private val settings: DependencySettings,
     workItemLink: Regex,
+    requestLink: Regex,
     private val requestVersions: Map<Long, String> = emptyMap(),
     private val requests: Map<Long, RequestInfo> = emptyMap(),
     private val linked: Map<Long, List<Long>> = emptyMap(),
     private val today: LocalDate? = null,
 ) {
-    private val format = settings.sectionFormat(workItemLink)
+    private val format = settings.sectionFormat(workItemLink, requestLink)
     private val steering = Markers(settings.steeringMarkers.start, settings.steeringMarkers.end)
     private val scale = settings.priorityScale
     private val labels = Capability.LABELS in tracker.capabilities

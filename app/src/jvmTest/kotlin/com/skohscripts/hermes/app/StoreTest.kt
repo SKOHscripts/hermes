@@ -25,6 +25,7 @@ import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.providers.deliveryTracker
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import kotlinx.coroutines.test.runTest
@@ -181,7 +182,7 @@ class StoreTest {
         val clock = java.time.Clock.fixed(java.time.Instant.parse("2026-03-18T10:00:00Z"), java.time.ZoneOffset.UTC)
         LocalStore.open(dir.resolve("not-delivered.db"), clock).use { store ->
             store.replaceProjectCache(settings.apiUrl, settings.project, items, emptyList(), profile.tracking())
-            backfillHistory(tracker, store, settings, profile.dependencies, null)
+            backfillHistory(tracker, store, settings, profile.dependencies, profile.requestLink, null)
             assertEquals(listOf(StateDuration("state::doing", 5)), store.stateDurations(settings.apiUrl, settings.project))
         }
     }
@@ -212,7 +213,7 @@ class StoreTest {
         LocalStore.open(dir.resolve("history.db"), clock).use { store ->
             fun days() = store.workItems(settings.apiUrl, settings.project).associate { it.number to EntryDays(it.releaseSince, it.stateSince, it.blockedSince) }
             // Nothing cached: nothing read, nothing dated.
-            assertEquals(BackfillCounts(0, 0, 0, 0), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies, null))
+            assertEquals(BackfillCounts(0, 0, 0, 0), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies, profile.requestLink, null))
             assertNull(store.historyReadAt(settings.apiUrl, settings.project))
 
             // What the refreshes recorded: the same days for the three items, the third one gone from the tracker since.
@@ -221,12 +222,12 @@ class StoreTest {
                 TrackedItem(item.copy(releaseSince = recorded.release, stateSince = recorded.state, blockedSince = recorded.blocked), StateDuration("state::doing", 99))
             }
             // A token that is refused or missing is an error of the project: nothing is written.
-            for (token in listOf("another-token", "")) assertFailsWith<TrackerException> { backfillHistory(tracker(token), store, settings, profile.dependencies, null) }
+            for (token in listOf("another-token", "")) assertFailsWith<TrackerException> { backfillHistory(tracker(token), store, settings, profile.dependencies, profile.requestLink, null) }
             assertEquals(mapOf(1L to recorded, 2L to recorded, 3L to recorded), days())
             assertEquals(3, store.stateDurations(settings.apiUrl, settings.project).size)
             assertNull(store.historyReadAt(settings.apiUrl, settings.project))
 
-            assertEquals(BackfillCounts(2, 1, 1, 1), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies, null))
+            assertEquals(BackfillCounts(2, 1, 1, 1), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies, profile.requestLink, null))
             assertEquals(
                 mapOf(
                     // The events settle the release and the state; no item bears the blocked label of the profile.
@@ -240,7 +241,7 @@ class StoreTest {
             assertEquals(listOf(StateDuration("state::ready", 7)), store.stateDurations(settings.apiUrl, settings.project))
             assertEquals(clock.instant(), store.historyReadAt(settings.apiUrl, settings.project))
             // Read again: the same.
-            assertEquals(BackfillCounts(2, 1, 1, 1), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies, null))
+            assertEquals(BackfillCounts(2, 1, 1, 1), backfillHistory(tracker(TEST_TOKEN), store, settings, profile.dependencies, profile.requestLink, null))
             assertEquals(listOf(StateDuration("state::ready", 7)), store.stateDurations(settings.apiUrl, settings.project))
         }
     }

@@ -1809,8 +1809,8 @@ class ConformanceReplayTest {
 
     /**
      * The section of a dependencies fixture: its heading, sources, lifted word and context markers; the texts it does not
-     * give are invented here; the work-item link is the GitLab connector's, the request link the reference tracker's,
-     * held until its connector declares it.
+     * give are invented here; the work-item link is the GitLab connector's, the request link that of the Redmine connector
+     * (dependencies R45).
      */
     private fun sectionFormat(input: JsonObject): SectionFormat {
         val section = input["section"]!!.jsonObject
@@ -1829,7 +1829,7 @@ class ConformanceReplayTest {
             syncMarker = "<!-- BLOCKERS:SYNC {ids} -->",
             contextMarkers = input["contextMarkers"]!!.jsonObject.let { Markers(it.text("start")!!, it.text("end")!!) },
             workItemLink = GitLabTracker.WORK_ITEM_LINK,
-            requestLink = REQUEST_LINK,
+            requestLink = Regex(RedmineTracker.REQUEST_PATH + "(\\d+)"),
             workItemUrl = null,
             requestUrl = null,
         )
@@ -1892,8 +1892,6 @@ class ConformanceReplayTest {
     }
 
     private companion object {
-        // The request tracker's link, which its connector will declare (docs/spec/dependencies.md § Business rules).
-        val REQUEST_LINK = Regex("/issues/(\\d+)")
         // The reference's query endpoint, for the lock's own fixture; the GitLab connector declares none (providers R14).
         val READ_ONLY_PATHS = listOf("/api/graphql")
     }

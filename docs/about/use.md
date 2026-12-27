@@ -370,7 +370,8 @@ you are in. The tiles of the home page stand under the same headings.
 WALL-E is the second program of each release, `wall-e-X.Y.Z-linux-x64`. Run by a scheduled job of the tracker's pipeline
 with a profile file, it keeps the blocked-by sections, native links, priorities, releases and blocked label of a project
 in order, and can try it first in dry run. Its options, variables and the job to copy are in the
-[CI robot specification](../spec/ci-robot.md).
+[CI robot specification](../spec/ci-robot.md). Take the version of your HERMES, and update both together: an older
+WALL-E can refuse a profile that a newer HERMES wrote or saved, and then writes nothing.
 
 The job to copy names an image that works as it is. Another image must be a Linux for x86-64 with glibc 2.17 or later
 and zlib: Alpine does not run WALL-E. It also needs the certificates of the public authorities: in Debian or Ubuntu slim

@@ -15,6 +15,7 @@ import com.skohscripts.hermes.core.robot.ModeOrigin
 import com.skohscripts.hermes.core.robot.ReminderRun
 import com.skohscripts.hermes.core.robot.dryRunMode
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.requestLink
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.curl.Curl
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -105,6 +106,7 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
         e.problems.forEach { err("wall-e: profile $path: $it") }
         return 2
     }
+    profile.retired.forEach { err("wall-e: profile $path: $it: no longer used, it can stay") }
     // The requests of a GitLab, with its token, must not leave for another tracker (providers R39).
     val provider = profile.deliveryTracker.provider
     if (provider != "gitlab") return fail(err, "the tracker of the profile is $provider: this command knows GitLab only")
@@ -117,7 +119,7 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
     val requests = if (mode.simulate) mutableListOf<PlannedWrite>() else null
     return HttpClient(Curl) { engine { caInfo = caBundle(env) } }.use { client ->
         val tracker = GitLabTracker(apiUrl, project, token, client, writes, plan = requests)
-        val run = DependencyRun(tracker, settings, GitLabTracker.WORK_ITEM_LINK)
+        val run = DependencyRun(tracker, settings, GitLabTracker.WORK_ITEM_LINK, profile.requestLink)
         val plan = try {
             run.plan()
         } catch (e: TrackerException) {
@@ -158,7 +160,7 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
         for (write in kept) send(write.item, write.text) { run.apply(listOf(write)).singleOrNull()?.error }
         val categorisation = profile.categorisation
         if (categorisation?.reminders != null) {
-            val reminders = ReminderRun(tracker, categorisation, settings, GitLabTracker.WORK_ITEM_LINK)
+            val reminders = ReminderRun(tracker, categorisation, settings, GitLabTracker.WORK_ITEM_LINK, profile.requestLink)
             val journal = reminders.plan(plan.planned, now, maxReminders, force, ordered.size - kept.size)
             journal.problems.forEach { err("wall-e: $it") }
             journal.lines.forEach(out)

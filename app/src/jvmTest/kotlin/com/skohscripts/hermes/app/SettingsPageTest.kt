@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.profile.PROFILE_RULES
+import com.skohscripts.hermes.core.profile.RETIRED_KEYS
 import com.skohscripts.hermes.core.profile.SteeringBlockSettings
 import com.skohscripts.hermes.core.profile.ValueType
 import com.skohscripts.hermes.core.profile.parseProfile
@@ -76,6 +77,30 @@ class SettingsPageTest {
             assertFalse("Save the profile" in html, html)
             assertEquals(HttpStatusCode.Conflict, client.form("/settings/profile", shown(Json.parseToJsonElement(text).jsonObject)).status)
             assertEquals(product, Files.readString(file))
+        }
+    }
+
+    /** settings R2, R3: a key that HERMES no longer uses is named under "Profile" with what replaces it and the WALL-E that needs it, for both forms of the profile; a save leaves it out, and the copy keeps it. */
+    @Test
+    fun leavesOutAKeyNoLongerUsed() {
+        assertEquals(RETIRED_KEYS.map { "settings.retired.$it" }.toSet(), messageKeys().filter { it.startsWith("settings.retired.") }.toSet())
+        val said = "<h2>Profile</h2><p>The file still holds dependencies.requestLink, which is no longer used: "
+        val key = "\"requestLink\": \"/desk/(\\\\d+)\""
+        val old = text.replaceFirst("\"dependencies\": {", "\"dependencies\": {$key,")
+        Files.writeString(file, old)
+        pages { client ->
+            suspend fun page() = client.get("/settings").bodyAsText().replace(Regex(">\\s+<"), "><")
+            assertParts(page(), said, "fill in dependencies.requestAddress. WALL-E 1.0.0 still needs the key: ", "update WALL-E before you save.</p><form ")
+            assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", shown(stored())).status)
+            assertEquals(Json.parseToJsonElement(text), stored())
+            assertEquals(old, Files.readString(folder.resolve("profile.json.bak")))
+            assertFalse("no longer used" in page())
+
+            // A product, whose tracker holds the key in its context.
+            val tracker = """{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "7", "context": {"dependencies": {$key}}}"""
+            val shared = JsonObject(stored() - "deliveryTracker" - "requestTracker" + ("product" to Json.parseToJsonElement("""{"trackers": [$tracker]}""")))
+            Files.writeString(file, "$shared")
+            assertParts(page(), said, "</p><p>This profile lists its trackers in its product key: change it in the file.</p>")
         }
     }
 

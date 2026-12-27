@@ -17,6 +17,7 @@ import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.FormDataContent
@@ -51,7 +52,7 @@ class BacklogEditTest {
     private val members = listOf(Member(1, "ana", "Ana Example"), Member(2, "ben", "Ben Example"))
     private val state = dependencies.workflowStates[0]
     private val otherState = dependencies.workflowStates[1]
-    private val format = dependencies.sectionFormat(GitLabTracker.WORK_ITEM_LINK)
+    private val format = dependencies.sectionFormat(GitLabTracker.WORK_ITEM_LINK, example.requestLink)
     private val steering = Markers(dependencies.steeringMarkers.start, dependencies.steeringMarkers.end)
 
     /** Item 5 declares the blockers 3 and 9, and has the links of 3 (blocker), 1 (related) and 2 (blocked by it). */

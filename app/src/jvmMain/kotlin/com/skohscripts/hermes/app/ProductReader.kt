@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.deliveryTracker
+import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
@@ -175,7 +176,7 @@ internal suspend fun readHistories(trackers: List<Reached>, store: LocalStore, e
     // Beside others, a tracker without a history is not asked for one: each of its work items would count as skipped.
     for (one in trackers) if (alone || Capability.HISTORY in one.tracker.capabilities) {
         try {
-            read += backfillHistory(one.tracker, store, one.profile.deliveryTracker, one.profile.dependencies, one.record)
+            read += backfillHistory(one.tracker, store, one.profile.deliveryTracker, one.profile.dependencies, one.profile.requestLink, one.record)
         } catch (e: TrackerException) {
             unread += if (alone) message("backfill.failed", e.reason.message) else one.unread(e.reason)
         }
