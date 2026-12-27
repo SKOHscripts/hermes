@@ -122,7 +122,7 @@ internal fun Application.milestonesPage(
                         for (one in shown) if (one.releases.rows.isNotEmpty()) roadmap(one.releases, one.of)
                     }
                     for (one in shown) if (one.of.tracker.writes) {
-                        fold("new-milestone", message("milestones.new"), message("milestones.new.holds"), tracker = one.of.name) { milestoneForm(keeping(kept, one.of.at("/milestones")), null) }
+                        fold("new-milestone", message("milestones.new"), message("milestones.new.holds"), tracker = one.of.name) { milestoneForm(keeping(kept, one.of.at("/milestones")), null, one.of.tracker) }
                     }
                 }
             }
@@ -272,7 +272,7 @@ private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<St
                 val name = one.of.named(milestone.title)
                 // The form of a row is a menu (application-theme R13): open, it changes neither the height of the row nor the width of the page.
                 menu({ +message("milestones.edit") }, label = message("milestones.editOne", name), atEnd = true) {
-                    milestoneForm(keeping(kept, "${one.of.at("/milestones")}/${milestone.id}"), milestone)
+                    milestoneForm(keeping(kept, "${one.of.at("/milestones")}/${milestone.id}"), milestone, one.of.tracker)
                 }
             }
         }.takeIf { shown.any { it.of.tracker.writes } },
@@ -282,7 +282,7 @@ private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<St
 }
 
 /** The form of a creation, or of the change of [milestone]. */
-private fun FlowContent.milestoneForm(action: String, milestone: Milestone?) = form(action = action, method = FormMethod.post) {
+private fun FlowContent.milestoneForm(action: String, milestone: Milestone?, tracker: DeliveryTracker) = form(action = action, method = FormMethod.post) {
     fun field(name: String, type: InputType, value: String?) = p {
         label {
             +message("milestones.$name")
@@ -296,7 +296,7 @@ private fun FlowContent.milestoneForm(action: String, milestone: Milestone?) = f
         }
     }
     field("title", InputType.text, milestone?.title)
-    field("startDate", InputType.date, milestone?.startDate)
+    if (Capability.START_DATES in tracker.capabilities) field("startDate", InputType.date, milestone?.startDate)
     field("dueDate", InputType.date, milestone?.dueDate)
     p {
         label {

@@ -148,7 +148,8 @@ private fun Route.itemEdit(of: Reached, store: LocalStore, notice: Notice, err: 
         var synced: List<Long>? = null
         if (dependencies.nativeLinks && Capability.LINKS in tracker.capabilities) {
             // The links first: a blocker removed from the section alone would come back at the next run (dependencies R5).
-            val links = blockerLinks(live, to.links(item.number), wanted)
+            // A "relates to" link that the tracker cannot remove stays beside the new one.
+            val links = blockerLinks(live, to.links(item.number).filter { it.type != LinkType.RELATES_TO || Capability.RELATED_LINKS in tracker.capabilities }, wanted)
             val present = links.present.toMutableList()
             for (blocker in links.mutual) err("edit: " + message("edit.mutual", "${of.ref(item.number)}", "$blocker"))
             for ((blocker, relatesTo) in links.add) {

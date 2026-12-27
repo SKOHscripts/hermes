@@ -58,4 +58,4 @@ class HeldRequestTracker(private val inner: RequestTracker, private val held: su
 
 /** [tracker] behind the access that [settings] give it (product R7): a read-only one refuses every write, whoever asks. */
 fun behindAccess(settings: DeliveryTrackerSettings, tracker: DeliveryTracker): DeliveryTracker =
-    if (settings.access == Access.WRITE) tracker else HeldTracker(tracker, TrackerError.ReadOnly(settings.name)) { true }
+    if (settings.access == Access.WRITE) tracker else HeldTracker(tracker, TrackerError.ReadOnly(settings.name.ifEmpty { settings.project })) { true }

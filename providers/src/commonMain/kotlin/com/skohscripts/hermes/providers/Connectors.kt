@@ -12,8 +12,8 @@ import io.ktor.client.HttpClient
 
 /**
  * The connector of the provider that [settings] names (providers § Design), for its project or for another [project] of
- * the same tracker, such as a learning source; it asks for its [token] at each request. A connector that only reads
- * leaves [descriptionWrites] aside.
+ * the same tracker, such as a learning source; it asks for its [token] at each request, and a description is written with
+ * [descriptionWrites] only.
  */
 fun deliveryTracker(
     settings: DeliveryTrackerSettings,
@@ -22,7 +22,7 @@ fun deliveryTracker(
     project: String = settings.project,
     descriptionWrites: DescriptionWrites? = null,
 ): DeliveryTracker = when (settings.provider) {
-    GITHUB -> GitHubTracker(settings.apiUrl, project, token, client)
+    GITHUB -> GitHubTracker(settings.apiUrl, project, token, client, descriptionWrites)
     else -> GitLabTracker(settings.apiUrl, project, token, client, descriptionWrites)
 }
 

@@ -268,11 +268,12 @@ Once an administrator exists, reading the inventory and changing an item each ne
   a second copy. A blocker declared in the tracker since the last refresh therefore stays, with its link. When their set
   is not the set the live description declares, then, when the profile keeps native links and the tracker has links,
   HERMES makes the links follow first: it reads the item's links to items of its project, creates an "is blocked by"
-  link to each wanted blocker that has none, after removing a "relates to" link to it, creates none to an item that the
-  item itself blocks, and removes the "is blocked by" links to the items that are not wanted. A link write that fails,
-  like a link not created, is written on the standard error after "edit: " and the edit goes on. It then writes the
-  blocked-by section of the live description with the wanted blockers (`dependencies.md` R13, R14), the requests and the
-  statuses of the rows kept, the "is blocked by" links then present recorded as synchronised, and sends the description,
+  link to each wanted blocker that has none, after removing a "relates to" link to it on a tracker that has "related
+  links" (`providers.md` R9), creates none to an item that the item itself blocks, and removes the "is blocked by" links
+  to the items that are not wanted. A link write that fails, like a link not created, is written on the standard error
+  after "edit: " and the edit goes on. It then writes the blocked-by section of the live description with the wanted
+  blockers (`dependencies.md` R13, R14), the requests and the statuses of the rows kept, the "is blocked by" links then
+  present recorded as synchronised, and sends the description,
   when it is not equivalent to the live one (`dependencies.md` R4), in the one write of R10. The connector guards that
   write and saves the previous description in the local store before it (`providers.md` R12, R13, `storage.md` R5). When
   the form takes no blocker away and adds none, or without the field, nothing is read from the tracker for the blockers;
@@ -302,7 +303,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (P85)" (`forecast.md` R16, which says each cell and also lists the releases that only work items name); and
   "Edit", a menu (`application-theme.md` R13) named "Edit <title>" for who does not see the row, which opens the
   form of that milestone: its title, its start date and its due date as dates, its description, and its state, a
-  list of "unchanged" and "close" for an open milestone, "reopen" for a closed one (BKL-06). The table has no
+  list of "unchanged" and "close" for an open milestone, "reopen" for a closed one (BKL-06). A tracker without "start
+  dates" (`providers.md` R9), such as GitHub, has no field for them, here nor in the creation. The table has no
   column for the state, for the start date or for what is done: each stands with the value it goes with. The
   panel "New milestone", whose line says "its title, its dates and its description", holds the form of a creation:
   title, required, start date, due date and description (BKL-31). An empty cache says "No milestone in the cache."
@@ -500,7 +502,8 @@ Each feature of the inventory that this part does not cover goes to the part or 
 - **Closing several work items at once**: a slip on a selection would notify as many people as it has rows, and each
   would be reopened one by one.
 - **The reason of a closing** (not planned, a duplicate): GitLab keeps none, and the labels of the profile that say it
-  (`notDelivered`, `product.md` R12) are added in the same form. GitHub keeps one, and HERMES only reads GitHub.
+  (`notDelivered`, `product.md` R12) are added in the same form. GitHub keeps one: an issue that HERMES closes is
+  "completed" there, and whoever means "not planned" says so on GitHub, which HERMES reads (`providers.md` R34).
 - **A hue for a priority or a workflow state**: `application-theme.md` R22.
 - **The last comment as a tooltip and the icon of the reference** (a part of BKL-15): the text is written under
   the title, where a touch screen and a screen reader find it.

@@ -27,12 +27,14 @@ class ProfileTest {
         assertEquals(DeliveryTrackerSettings("gitlab", "https://gitlab.example.org/api/v4", "example-group/example-project"), profile.deliveryTracker)
     }
 
-    /** providers R34: a repository of GitHub is named by its owner and its name. */
+    /** providers R34: a repository of GitHub is named by its owner and its name, which are parts of an address, and is only read (product R1). */
     @Test
     fun readsAGitHubTracker() {
         fun of(project: String) = """{"name": "team-1", "deliveryTracker": {"provider": "github", "apiUrl": "https://api.github.com", "project": "$project"}}"""
-        assertEquals(DeliveryTrackerSettings("github", "https://api.github.com", "example/app"), parseProfile(of("example/app")).deliveryTracker)
-        for (project in listOf("7", "example/", "/app", "example/group/app", "example/my app")) {
+        for (project in listOf("example/app", "ex-ample_corp/.github", "example/app..js")) {
+            assertEquals(DeliveryTrackerSettings("github", "https://api.github.com", project, Access.READ), parseProfile(of(project)).deliveryTracker)
+        }
+        for (project in listOf("7", "example/", "/app", "example/group/app", "example/my app", "example/..", "../app", "example/.", "example/app?x", "example/app#1", "example/a%2Fb")) {
             val problems = assertFailsWith<ProfileException>(project) { parseProfile(of(project)) }.problems
             assertEquals(listOf("deliveryTracker.project: a GitHub project is written owner/repository"), problems, project)
         }

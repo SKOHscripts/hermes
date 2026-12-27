@@ -22,8 +22,8 @@ private const val TIMEOUT_MILLIS = 20_000L
 
 /**
  * The client a connector derives from its caller's (providers R3, R7, R19): it never follows a redirection, gives up on
- * an attempt after 20 s, connection included, and retries a read up to [retries] more times. For a connector that only
- * sends queries, [readsOnly], a POST is a read too (R35).
+ * an attempt after 20 s, connection included, and retries a read up to [retries] more times. For a client that sends
+ * queries only, [readsOnly], a POST is a read too (R35).
  */
 internal fun HttpClient.forTracker(retries: Int, readsOnly: Boolean = false): HttpClient {
     require(retries >= 0) { "retries must be 0 or more" }

@@ -5,6 +5,8 @@ import com.skohscripts.hermes.conformance.Fault
 import com.skohscripts.hermes.conformance.GitHubIssue
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.Comment
+import com.skohscripts.hermes.core.CurrentRole
+import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.ErrorDescription
 import com.skohscripts.hermes.core.FamilyItem
 import com.skohscripts.hermes.core.HierarchyItem
@@ -22,6 +24,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemFamily
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.learning.MentionKind
 import com.skohscripts.hermes.core.learning.mentioning
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
@@ -40,6 +43,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -164,7 +168,7 @@ class GitHubTrackerTest {
         assertEquals(1, requests.size)
     }
 
-    /** providers R35: each failure has its message, whether GitHub says it by its status or in its answer; what the token may not see is left out of the rest. */
+    /** providers R35, R42: each failure has its message, whether GitHub says it by its status or in its answer, for a write too; what the token may not see is left out of the rest. */
     @Test
     fun mapsEveryError() = runTest {
         fake.addRepository(PROJECT, 7, listOf(item(1)))
@@ -191,6 +195,13 @@ class GitHubTrackerTest {
         assertEquals(denied, failure { answering("""{"message":"Resource not accessible"}""", 403).workItems() }.message)
         assertEquals(denied, failure { answering("""{"data":{"repository":null},"errors":[{"type":"FORBIDDEN","message":"sign in"}]}""").workItems() }.message)
         assertTrue("HTTP 502" in failure { answering("", 502).workItems() }.message!!)
+        suspend fun refused(body: String, status: Int, vararg headers: Pair<String, String>) = failure { answering(body, status, *headers).createLabel("a", "#000000") }.message
+        assertEquals("the token was refused (HTTP 401)", refused("", 401))
+        assertEquals(denied, refused("""{"message":"Resource not accessible by personal access token"}""", 403))
+        assertEquals("${limit}it answers again in 2 min", refused("", 403, "retry-after" to "61"))
+        assertEquals("the tracker answered HTTP 404", refused("""{"message":"Not Found"}""", 404))
+        assertEquals("unexpected answer from the tracker: not an object", refused("[]", 201))
+        assertEquals("the tracker has no token, give it on the page \"Settings\"", failure { tracker(token = "").createLabel("a", "#000000") }.message)
         assertEquals(
             "unexpected answer from the tracker: the query endpoint answered: Something went wrong",
             failure { answering("""{"data":null,"errors":[{"message":"Something went wrong"}]}""").workItems() }.message,
@@ -303,19 +314,204 @@ class GitHubTrackerTest {
         )
     }
 
-    /** providers R38: the capabilities say that it only reads, and each write, or the read of a file, fails before any request. */
+    /** providers R38, R41: GitHub offers every write and every capability but three; what needs one of these is refused before any request, and an empty start date asks for nothing. */
     @Test
-    fun refusesEveryWrite() = runTest {
+    fun offersWhatGitHubHolds() = runTest {
+        fake.addRepository(PROJECT, 7, listOf(item(1), item(2)), listOf(Milestone(1, "v1", true)))
         val tracker = tracker()
-        assertEquals(setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES, Capability.ATTACHMENTS), Capability.entries.toSet() - tracker.capabilities)
-        val writes = listOf<suspend () -> Any>(
-            { tracker.update(1, WorkItemChange(description = "x")) }, { tracker.update(1, WorkItemChange(open = false)) }, { tracker.addComment(1, "x") },
-            { tracker.addLink(1, 2, LinkType.BLOCKS) }, { tracker.removeLink(1, 2) },
-            { tracker.createMilestone(MilestoneChange(title = "v2")) }, { tracker.updateMilestone(1, MilestoneChange(title = "v2")) },
-            { tracker.createLabel("a", "#000000") }, { tracker.renameLabel("a", "b") }, { tracker.deleteLabel("a") },
-        )
-        for (write in writes) assertEquals("the tracker does not support writes", failure(write).message)
-        assertEquals("the tracker does not support attachments", failure { tracker.attachment("https://github.com/user-attachments/assets/1") }.message)
+        assertEquals(setOf(Capability.RELATED_LINKS, Capability.START_DATES, Capability.ATTACHMENTS), Capability.entries.toSet() - tracker.capabilities)
+        val lacking = "the tracker does not support "
+        assertEquals("${lacking}attachments", failure { tracker.attachment("https://github.com/user-attachments/assets/1") }.message)
+        assertEquals("${lacking}related links", failure { tracker.addLink(1, 2, LinkType.RELATES_TO) }.message)
+        assertEquals("${lacking}start dates", failure { tracker.createMilestone(MilestoneChange("v2", "2026-03-01")) }.message)
+        assertEquals("${lacking}start dates", failure { tracker.updateMilestone(1, MilestoneChange(startDate = "2026-03-01")) }.message)
         assertEquals(emptyList(), requests)
+        tracker.updateMilestone(1, MilestoneChange("v1.1", startDate = ""))
+        assertEquals("""{"title":"v1.1"}""", fake.writes.single().body.toString())
+    }
+
+    /** What each write of the connector asks, over the work items 1 and 2, the milestone 1 and the label "a/b: c" (providers R42). */
+    private fun writes(tracker: GitHubTracker) = listOf<Pair<String, suspend () -> Any>>(
+        "PATCH /issues/1" to { tracker.update(1, WorkItemChange(open = false)) },
+        "POST /issues/1/dependencies/blocked_by" to { tracker.addLink(1, 2, LinkType.IS_BLOCKED_BY) },
+        "DELETE /issues/1/dependencies/blocked_by/70000002" to { tracker.removeLink(1, 70_000_002) },
+        "POST /issues/1/comments" to { tracker.addComment(1, "x") },
+        "POST /milestones" to { tracker.createMilestone(MilestoneChange("v2")) },
+        "PATCH /milestones/1" to { tracker.updateMilestone(1, MilestoneChange("v1.1")) },
+        "POST /labels" to { tracker.createLabel("graphql", "#000000") },
+        "PATCH /labels/a%2Fb%3A%20c" to { tracker.renameLabel("a/b: c", "a/b: d") },
+        "DELETE /labels/graphql" to { tracker.deleteLabel("graphql") },
+    )
+
+    private fun FakeGitHub.addWritable() =
+        addRepository(PROJECT, 7, listOf(item(1, description = "Line").copy(labels = listOf("a/b: c")), item(2)), listOf(Milestone(1, "v1", true)), listOf(Member(3, "ana", "Ana")), listOf(Label(0, "a/b: c", "#000000", true)))
+
+    /** providers R42: each write is one request under the address of the repository, with the token, on github.com and on a server of one's own; it is sent once when the connection fails, and a redirection is not followed. */
+    @Test
+    fun writesUnderTheAddressOfItsRepository() = runTest {
+        for (api in listOf(API, "https://github.example.org/api/v3")) {
+            fake.addWritable()
+            for ((expected, write) in writes(tracker(apiUrl = api))) {
+                requests.clear()
+                write()
+                val sent = requests.single { it.url.encodedPath.substringAfterLast('/') != "graphql" || it.method != HttpMethod.Post }
+                assertEquals(expected.replace(" /", " $api/repos/$PROJECT/"), "${sent.method.value} ${sent.url}")
+                assertEquals("Bearer $TOKEN", sent.headers["Authorization"])
+            }
+        }
+        assertEquals(18, fake.writes.size)
+
+        val tried = mutableListOf<String>()
+        val shaky = HttpClient(MockEngine { tried += it.method.value; throw IOException("connection refused") })
+        assertEquals("cannot reach api.github.com: connection refused", failure { GitHubTracker(API, PROJECT, TOKEN, shaky).createLabel("a", "#000000") }.message)
+        assertEquals(listOf("POST"), tried)
+        fake.fault = Fault.Redirect("https://api.github.com/repositories/7/labels")
+        requests.clear()
+        assertEquals("unexpected redirection to https://api.github.com/repositories/7/labels", failure { tracker().createLabel("a", "#000000") }.message)
+        assertEquals(1, requests.size)
+    }
+
+    /** providers R42: every request that is not a query is a write for the role lock, whatever a label is called. */
+    @Test
+    fun locksEveryWriteItSends() = runTest {
+        fake.addWritable()
+        withContext(CurrentRole(emptySet())) {
+            assertEquals(2, tracker().workItems().size)
+            for ((name, write) in writes(tracker())) assertTrue(failure(write).message!!.startsWith("the current role may not write"), name)
+        }
+        assertEquals(emptyList(), fake.writes)
+    }
+
+    /** providers R43: a change is one request with its parts only, the labels as a whole list; the answer gives the work item; a pull request and a member that is not one send nothing. */
+    @Test
+    fun sendsAChangeInOneRequest() = runTest {
+        val closed = item(3, state = WorkItemState.CLOSED).copy(closedAt = "2026-02-03T08:00:00Z", notDelivered = true)
+        fake.addRepository(
+            PROJECT, 7, listOf(item(1).copy(labels = listOf("Bug", "p: 1")), item(2), closed), listOf(Milestone(4, "v1", true, null, "2026-06-30")),
+            listOf(Member(3, "ana", "Ana"), Member(5, "lee", "Lee")), listOf(Label(0, "Bug", "#000000", true), Label(0, "p: 1", "#000000", true)),
+        )
+        fake.setReason(GitHubIssue(PROJECT, 3), "NOT_PLANNED")
+        fake.addPullRequest(GitHubIssue(PROJECT, 2))
+        val tracker = tracker()
+        suspend fun sent(number: Long, change: WorkItemChange): Pair<WorkItem, String> {
+            fake.writes.clear()
+            val answered = tracker.update(number, change)
+            assertEquals(tracker.workItem(number), answered, "the answer is the issue as it is read afterwards")
+            return answered to fake.writes.single().body.toString()
+        }
+        // GitHub answers the label it has, whatever the case asked, and creates the one it lacks.
+        val (labelled, labels) = sent(1, WorkItemChange(addLabels = listOf("bug", "p: 2"), removeLabels = listOf("p: 1")))
+        assertEquals(listOf("Bug", "p: 2") to """{"labels":["Bug","p: 2"]}""", labelled.labels to labels)
+        val (set, body) = sent(1, WorkItemChange(milestoneId = 4, assigneeIds = listOf(5, 3), open = false))
+        assertEquals("""{"milestone":4,"assignees":["ana","lee"],"state":"closed"}""", body)
+        assertEquals(listOf("v1", "2026-06-30", listOf("ana", "lee"), WorkItemState.CLOSED, false), listOf(set.milestone, set.milestoneDueDate, set.assignees, set.state, set.notDelivered))
+        assertEquals("""{"milestone":null,"assignees":[],"state":"open"}""", sent(1, WorkItemChange(milestoneId = 0, assigneeIds = emptyList(), open = true)).second)
+        // One closed as not planned stays so when it is closed again, and is delivered no more than before.
+        assertEquals(true, sent(3, WorkItemChange(open = false)).first.notDelivered)
+        assertEquals(false, sent(3, WorkItemChange(open = true)).first.notDelivered)
+
+        fake.writes.clear()
+        assertEquals("work item #2 was not found (HTTP 404)", failure { tracker.update(2, WorkItemChange(open = false)) }.message)
+        assertEquals("unexpected answer from the tracker: no member of $PROJECT has the ID 9", failure { tracker.update(1, WorkItemChange(assigneeIds = listOf(3, 9), open = false)) }.message)
+        assertEquals(emptyList(), fake.writes)
+    }
+
+    /** providers R43: GitHub leaves out without a word what the token may not set: the change says it, and says nothing when the rest was all it asked. */
+    @Test
+    fun saysWhatGitHubLeavesOut() = runTest {
+        fake.addRepository(PROJECT, 7, listOf(item(1).copy(labels = listOf("a"))), listOf(Milestone(4, "v1", true)), listOf(Member(3, "ana", "Ana")), listOf(Label(0, "a", "#000000", true)))
+        fake.triages = false
+        fun left(parts: String) = "unexpected answer from the tracker: GitHub did not set the $parts of work item #1, which the token may not do"
+        assertEquals(left("labels, milestone, assignees"), failure { tracker().update(1, WorkItemChange(addLabels = listOf("b"), milestoneId = 4, assigneeIds = listOf(3))) }.message)
+        assertEquals(left("labels"), failure { tracker().update(1, WorkItemChange(removeLabels = listOf("a"), milestoneId = 0, assigneeIds = emptyList())) }.message)
+        assertEquals(WorkItemState.CLOSED, tracker().update(1, WorkItemChange(open = false)).state)
+    }
+
+    /** providers R43: a description is guarded against the live text, the files of GitHub included, and the live one is backed up; one refused sends nothing, and none is sent without the managed regions. */
+    @Test
+    fun guardsADescriptionAgainstTheLiveText() = runTest {
+        val files = listOf(
+            "https://github.com/user-attachments/assets/00000000-0000-4000-8000-000000000001", "https://github.com/user-attachments/files/12/plan.pdf",
+            "https://github.com/example/app/assets/34/00000000-0000-4000-8000-000000000002", "https://github.com/example/app/files/56/old.zip", "https://user-images.githubusercontent.com/78/9-quay.png",
+        )
+        val read = files.joinToString("\r\n") { "See ![]($it)" } + "\r\nTeam line"
+        fake.addRepository(PROJECT, 7, listOf(item(1, description = read)))
+        val backups = mutableListOf<Pair<String, String>>()
+        val tracker = GitHubTracker(API, PROJECT, TOKEN, client, DescriptionWrites(Markers("<!-- S -->", "<!-- E -->"), listOf("Blocked by")) { id, previous -> backups += id to previous })
+        val refused = failure { tracker.update(1, WorkItemChange("Team line", open = false)) }.message!!
+        assertTrue(
+            refused.startsWith(
+                "The description is not written, as it would lose content: attachments would disappear: " +
+                    "00000000-0000-4000-8000-000000000001, 00000000-0000-4000-8000-000000000002, 9-quay.png, old.zip, plan.pdf; team lines would disappear: ",
+            ),
+            refused,
+        )
+        assertEquals(emptyList<Any>() to emptyList<Any>(), fake.writes to backups)
+        val written = tracker.update(1, WorkItemChange("$read\nmore"))
+        assertEquals("$read\nmore" to listOf("1" to read), written.description to backups)
+        requests.clear()
+        assertEquals("description writes need the managed regions of the profile", failure { tracker().update(1, WorkItemChange(read)) }.message)
+        assertEquals(emptyList(), requests)
+    }
+
+    /** providers R44: a link is asked from the issue that is blocked, by the identifier of the other; a due date is noon of its day, or none; the labels and the milestones are followed by the issues; what is missing or taken is said. */
+    @Test
+    fun writesLinksMilestonesLabelsAndComments() = runTest {
+        fake.addRepository(PROJECT, 7, listOf(item(1).copy(labels = listOf("a/b: c"), milestone = "v1"), item(2), item(3)), listOf(Milestone(1, "v1", true)), labels = listOf(Label(0, "a/b: c", "#112233", true)))
+        val tracker = tracker()
+        suspend fun sent(write: suspend () -> Any): String {
+            fake.writes.clear()
+            write()
+            return fake.writes.single().let { "${it.method} ${it.path.substringAfter(PROJECT)} ${it.body}" }
+        }
+        fake.addLink(GitHubIssue(PROJECT, 1), LinkType.RELATES_TO, GitHubIssue(PROJECT, 2))
+        assertEquals("""POST /issues/1/dependencies/blocked_by {"issue_id":70000002}""", sent { tracker.addLink(1, 2, LinkType.IS_BLOCKED_BY) })
+        assertEquals("""POST /issues/3/dependencies/blocked_by {"issue_id":70000001}""", sent { tracker.addLink(1, 3, LinkType.BLOCKS) })
+        assertEquals(listOf(LinkType.RELATES_TO to 2L, LinkType.BLOCKS to 3L, LinkType.IS_BLOCKED_BY to 2L), tracker.links(1).map { it.type to it.number })
+        assertEquals("DELETE /issues/1/dependencies/blocked_by/70000002 null", sent { tracker.removeLink(1, tracker.links(1).first { it.type == LinkType.IS_BLOCKED_BY }.linkId) })
+        assertEquals(listOf(LinkType.RELATES_TO to 2L, LinkType.BLOCKS to 3L), tracker.links(1).map { it.type to it.number })
+        // Refused by GitHub: a link that is there, and an issue that does not exist.
+        assertEquals("the tracker answered HTTP 422", failure { tracker.addLink(1, 3, LinkType.BLOCKS) }.message)
+        assertEquals("work item #9 was not found (HTTP 404)", failure { tracker.addLink(1, 9, LinkType.IS_BLOCKED_BY) }.message)
+
+        assertEquals("""POST /milestones {"title":"v2","due_on":"2026-09-30T12:00:00Z","description":"Second"}""", sent { tracker.createMilestone(MilestoneChange("v2", "", "2026-09-30", "Second")) })
+        assertEquals("""POST /milestones {"title":"v3"}""", sent { tracker.createMilestone(MilestoneChange("v3", "", "", "")) })
+        assertEquals("""PATCH /milestones/2 {"due_on":null,"description":"","state":"closed"}""", sent { tracker.updateMilestone(2, MilestoneChange(dueDate = "", description = "", open = false)) })
+        assertEquals(listOf(Milestone(1, "v1", true), Milestone(2, "v2", false), Milestone(3, "v3", true)), tracker.milestones())
+        assertEquals("the tracker answered HTTP 422", failure { tracker.createMilestone(MilestoneChange("v1")) }.message)
+        assertEquals("milestone 9 was not found (HTTP 404)", failure { tracker.updateMilestone(9, MilestoneChange("x")) }.message)
+
+        assertEquals(Label(0, "new", "#abcdef", true), tracker.createLabel("new", "#abcdef"))
+        assertEquals("""POST /labels {"name":"other","color":"000000"}""", sent { tracker.createLabel("other", "#000000") })
+        assertEquals("""PATCH /labels/a%2Fb%3A%20c {"new_name":"a/b: d"}""", sent { tracker.renameLabel("a/b: c", "a/b: d") })
+        assertEquals(listOf("a/b: d"), tracker.workItem(1).labels)
+        assertEquals("DELETE /labels/a%2Fb%3A%20d null", sent { tracker.deleteLabel("a/b: d") })
+        assertEquals(emptyList(), tracker.workItem(1).labels)
+        assertEquals("the tracker answered HTTP 422", failure { tracker.createLabel("New", "#000000") }.message)
+        for (gone in listOf<suspend () -> Any>({ tracker.renameLabel("a", "b") }, { tracker.deleteLabel("a") })) assertEquals("label a was not found (HTTP 404)", failure(gone).message)
+
+        assertEquals("""POST /issues/2/comments {"body":"Hi"}""", sent { tracker.addComment(2, "Hi") })
+        assertEquals(listOf(Comment("Hi")), tracker.comments(2))
+        assertEquals("work item #9 was not found (HTTP 404)", failure { tracker.addComment(9, "Hi") }.message)
+    }
+
+    /** providers R45: after a write that GitHub refused for its limit, no other is sent, nor the read it needs, until the end it gave, one minute without one; a reading still is. */
+    @Test
+    fun sendsNothingUntilTheEndOfTheLimit() = runTest {
+        for ((headers, minutes) in listOf(arrayOf("retry-after" to "90") to 2, emptyArray<Pair<String, String>>() to 1)) {
+            var asked = 0
+            val limited = GitHubTracker(API, PROJECT, TOKEN, HttpClient(MockEngine { asked++; respond("""{"message":"You have exceeded a secondary rate limit"}""", HttpStatusCode.Forbidden, headersOf(*headers.map { (name, value) -> name to listOf(value) }.toTypedArray())) }))
+            failure { limited.createLabel("a", "#000000") }
+            for (next in listOf<suspend () -> Any>({ limited.createLabel("b", "#000000") }, { limited.update(1, WorkItemChange(open = false)) }, { limited.addLink(1, 2, LinkType.IS_BLOCKED_BY) })) {
+                assertEquals("the tracker's limit of requests is reached: it answers again in $minutes min" to 1, failure(next).message to asked)
+            }
+            failure { limited.labels() }
+            assertEquals(2, asked)
+        }
+        // A limit whose end has come holds nothing back.
+        var asked = 0
+        val over = GitHubTracker(API, PROJECT, TOKEN, HttpClient(MockEngine { asked++; respond("", HttpStatusCode.TooManyRequests, headersOf("retry-after", "0")) }))
+        repeat(2) { failure { over.createLabel("a", "#000000") } }
+        assertEquals(2, asked)
     }
 }

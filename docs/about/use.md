@@ -73,8 +73,9 @@ applications menu to open it, and add `--no-window` where you started `hermes` a
    names the words that are left on the pages where they count, and replaces the two addresses of the example by itself.
    For a repository of GitHub, the provider is `github`, the address `https://api.github.com` and the project
    `owner/repository`. HERMES reads its issues, with their milestones, labels, sub-issues, comments and history, and
-   writes nothing to GitHub. An issue closed as "not planned" or as a duplicate counts as closed, never as delivered;
-   on GitLab, name in `notDelivered` the labels that say so, such as `["duplicate"]`.
+   writes nothing to it until your profile allows it ([Write to GitHub](#write-to-github)). An issue closed as "not
+   planned" or as a duplicate counts as closed, never as delivered; on GitLab, name in `notDelivered` the labels that
+   say so, such as `["duplicate"]`.
 3. Press "Restart HERMES", at the top of the page: HERMES comes back to it with what you saved, and reads your project
    by itself, in the background: "Work items" says so, and fills once it has finished. Reading writes nothing to the
    tracker. HERMES reads the project again at the first page you open each day, and "Refresh" reads it at once. To
@@ -105,6 +106,40 @@ You can also do it all without the pages. Write `~/.config/hermes/profile.json` 
 
 `hermes token set` asks for the token and stores it in the keyring. On a machine without keyring, set the variable
 `HERMES_DELIVERY_TRACKER_TOKEN` instead.
+
+## Write to GitHub
+
+HERMES only reads a repository of GitHub named in `deliveryTracker`. To let it write there:
+
+1. On GitHub, create a fine-grained personal access token limited to this repository, whose permission "Issues" is
+   "Read and write". Give it to HERMES on the page "Settings".
+2. In the file of your profile, replace `deliveryTracker` with `product`, which lists the trackers, and give the
+   repository a name and the access `write`. A `requestTracker` moves into this list too: the
+   [product specification](../spec/product.md) has an example.
+
+   ```json
+   "product": {
+     "trackers": [
+       {
+         "name": "app",
+         "provider": "github",
+         "apiUrl": "https://api.github.com",
+         "project": "owner/repository",
+         "access": "write"
+       }
+     ]
+   }
+   ```
+
+3. Quit HERMES and start it again. Its dry run is on until you turn it off, as after a
+   [first start](#first-start).
+
+You then change this profile in its file: the page "Settings" has no form for a profile with `product`.
+
+HERMES does on GitHub what it does on GitLab, with these differences. A milestone has no start date there. HERMES reads
+the "relates to" links of an issue but cannot add nor remove one, as GitHub offers no way to: a "blocked by" link goes
+beside it. An issue that you close from HERMES is closed as "completed"; to say "not planned", close it on GitHub. The
+CI robot works with GitLab only.
 
 ## What each page does
 

@@ -94,7 +94,10 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
 - **Attachment references**: each is declared by the connector as a pattern; the reference is the pattern's first group
   when it has one, else the whole match; its name is the text after its last `:`, then after its last `/`. The reference
   trackers' patterns: on the delivery tracker, declared by the GitLab connector (`providers.md` R12) and used by the
-  replay, an upload path `/uploads/<32 hexadecimal digits>/<file name>`; on the request tracker, declared by the Redmine
+  replay, an upload path `/uploads/<32 hexadecimal digits>/<file name>`; on GitHub, declared by its connector
+  (`providers.md` R43), `/user-attachments/assets/<identifier>`, `/user-attachments/files/<number>/<file name>` and the
+  older `/assets/<number>/<identifier>`, `/files/<number>/<file name>` of a repository and
+  `user-images.githubusercontent.com/<path>`; on the request tracker, declared by the Redmine
   connector (`providers.md` R40) and used by the replay, a link `attachment:<file name>` and an inline image `!<file
   name>.<png, jpg, jpeg, gif, bmp, svg, webp, tif or tiff>!`, in any case, with an optional style in braces or an
   alignment `<`, `>` or `=` before the name.
@@ -183,8 +186,9 @@ that the GitLab connector, the request-tracker connector and native WALL-E share
   for the sync; the dependency engine's part is `dependencies.md` R22.
 - **The scheduled automation**: GRD-24 (WALL-E re-reads, defers and guards each rewrite): `dependencies.md` R22, which
   native WALL-E runs (`ci-robot.md` R5).
-- **The list of repositories that may be written**, which the write guard enforces for autonomous agents
-  ([decision 0010](../decisions/0010-second-provider-github-issues.md), point 4): Phase 7, in the spec of #46.
+- **The list of repositories that may be written**, which holds the autonomous agents to their sandbox
+  ([decision 0010](../decisions/0010-second-provider-github-issues.md), point 4): the access of each tracker,
+  `product.md` R7, whose lock stands before every connector.
 - **The profile keys** for the markers, the accepted spellings of the blocked-by heading, the timestamp texts and the
   finished statuses are in `profiles/profile.schema.json`, with the specs that read them: `dependencies.md`, `links.md`
   and `providers.md` R24. The guards take the values from their callers.

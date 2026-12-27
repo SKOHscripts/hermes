@@ -245,6 +245,11 @@ class LinkSyncTest {
         assertEquals(WriteResult(emptyList(), emptyMap(), 0), writeWorkItems(listOf(RequestLink(101, listOf(5, 6), syncedAt = "T1")), quiet, LinkWrites(relatedLinks = false), failures::add))
         assertEquals(emptyList<Long>() to emptyList<Pair<Long, Long>>(), quiet.read to quiet.added)
         assertEquals(0, writeWorkItems(links, InMemoryTracker(emptyList()), LinkWrites(), failures::add).related)
+        // Nor on a tracker that gives these links to read only, as GitHub.
+        val reading = object : DeliveryTracker by quiet {
+            override val capabilities = quiet.capabilities - Capability.RELATED_LINKS
+        }
+        assertEquals(0 to emptyList<Pair<Long, Long>>(), writeWorkItems(listOf(RequestLink(101, listOf(5, 6))), reading, LinkWrites(), failures::add).related to quiet.added)
     }
 
     /** dry-run R6: what a planning tracker kept is sent in the order planned, with the result of a sync that writes at once: a failure is kept per work item and does not stop the others, a refusal with 422 counts as there. */
@@ -289,7 +294,7 @@ private class LabelTracker(items: List<WorkItem>, private val inner: InMemoryTra
     val updated = mutableListOf<Long>()
     val added = mutableListOf<Pair<Long, Long>>()
 
-    override val capabilities = setOf(Capability.LABELS, Capability.LINKS)
+    override val capabilities = setOf(Capability.LABELS, Capability.LINKS, Capability.RELATED_LINKS)
 
     fun linked(a: Long, b: Long) {
         links.getOrPut(a) { mutableSetOf() } += b

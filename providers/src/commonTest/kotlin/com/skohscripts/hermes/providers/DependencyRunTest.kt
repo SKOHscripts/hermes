@@ -2,6 +2,7 @@ package com.skohscripts.hermes.providers
 
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.Link
@@ -198,7 +199,7 @@ class DependencyRunTest {
         assertEquals(3, missing.writes.size)
     }
 
-    /** dependencies R17: the native links are mirrored, a mutual block noted, other projects and unreadable links left alone. */
+    /** dependencies R17: the native links are mirrored, a mutual block noted, other projects and unreadable links left alone; a link that "relates to" stays on a tracker that cannot remove it. */
     @Test
     fun mirrorsTheNativeLinks() = runTest {
         val description = section("#11 #12") + "\n<!-- BLOCKERS:SYNC 13 -->"
@@ -232,6 +233,10 @@ class DependencyRunTest {
             plan.writes.journal(RunStep.LINKS),
         )
         assertEquals(102, plan.writes.first().replaces)
+        val reading = object : DeliveryTracker by flaky {
+            override val capabilities = tracker.capabilities - Capability.RELATED_LINKS
+        }
+        assertEquals("\"blocked by\" link to #11" to null, run(reading, quiet).plan().writes.first().let { it.text to it.replaces })
         val rewrite = plan.writes.single { it.item == 10L && it.change?.description != null }
         assertEquals(listOf(11L, 12L, 13L, 14L), declaredBlockers(rewrite.change!!.description, format).workItems)
         assertEquals(listOf(11L, 13L, 14L), syncedBlockers(rewrite.change!!.description, format))
