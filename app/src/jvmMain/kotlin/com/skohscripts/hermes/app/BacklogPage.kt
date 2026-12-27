@@ -296,7 +296,8 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
     lastNotice(model.notice, viewer)
     if (model.shown.isEmpty()) return
     if (model.cached.isEmpty()) {
-        p { +message(if (model.reading) "refresh.first" else "backlog.empty") }
+        // Another refresh brings nothing to a project that was read (R1).
+        p { +message(if (model.reading) "refresh.first" else if (model.shown.any { it.refreshedAt == null }) "backlog.empty" else "backlog.none") }
         return
     }
     val filter = model.filter

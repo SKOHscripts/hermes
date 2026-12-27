@@ -272,6 +272,7 @@ private fun FlowContent.choices(counts: TriageCounts, criteria: List<PageCriteri
  */
 private fun FlowContent.rowsTable(rows: List<TriageRow>, title: String, query: TriageQuery) {
     fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(TriageRow) -> Unit) = Column(message("categorise.column.$name"), kind, rank, cell = cell)
+    val writes = rows.any { it.of.of.tracker.writes }
     val columns = listOfNotNull(
         column("item", Kind.MAIN) { (one, row) ->
             span(MONO) { linked("${one.of.ref(row.item.number)}", row.item.webUrl) }
@@ -281,7 +282,7 @@ private fun FlowContent.rowsTable(rows: List<TriageRow>, title: String, query: T
         column("author", Kind.TEXT, 4) { (_, row) -> +(row.item.author ?: message("categorise.unknownAuthor")) },
         column("created", Kind.DATE, 4) { (_, row) -> row.item.createdAt?.take(10)?.let { span(MONO) { +it } } },
         column("score", Kind.STATE, 2) { (one, row) -> chip("${row.score}/${one.criteria.size}", "short".takeIf { row.score < one.criteria.size }) },
-        column("fix", Kind.CONTROLS) { (one, row) ->
+        column(if (writes) "fix" else "missing", Kind.CONTROLS) { (one, row) ->
             val offered = one.criteria.indices.map { rank -> if (one.of.tracker.writes) one.view.choices[rank] - row.values[rank].toSet() else emptyList() }
             // Two trackers have the same numbers, and a browser sends a list with the first form of the identifier it names (product R4).
             val formId = "fix-${one.of.value(row.item.number)}"
@@ -306,7 +307,7 @@ private fun FlowContent.rowsTable(rows: List<TriageRow>, title: String, query: T
             }
         },
     )
-    dataTable(columns, rows, caption = message("categorise.caption", title), id = "to-categorise".takeIf { rows.any { it.of.of.tracker.writes } })
+    dataTable(columns, rows, caption = message("categorise.caption", title), id = "to-categorise".takeIf { writes })
 }
 
 /** What a row has for one criterion, and the list of the values it could get, sent with the form [formId]; [ref] names the work item. */

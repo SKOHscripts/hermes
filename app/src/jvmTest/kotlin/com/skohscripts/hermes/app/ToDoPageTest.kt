@@ -191,15 +191,16 @@ class ToDoPageTest {
         assertEquals("<p>${link("has:workQueues")}</p>", linked(Permission.ADMIN_SETTINGS))
     }
 
-    /** work-queues R24: without an open item in the cache the page asks for a refresh, and keeps the refresh line, its button and the settings. */
+    /** work-queues R24: without an open item, the page asks for a refresh until the project was read, says after that that the project has none, and keeps the refresh line, its button and the settings. */
     @Test
     fun asksForARefreshWhenNothingIsOpen() = pages { client ->
-        for (items in listOf(emptyList(), listOf(item(1, "state::doing", open = false)))) {
-            if (items.isNotEmpty()) cache(*items.toTypedArray())
+        for (items in listOf(null, emptyList(), listOf(item(1, "state::doing", open = false)))) {
+            if (items != null) cache(*items.toTypedArray())
             val html = client.get("/to-do").bodyAsText()
-            assertTrue("The cache holds no open work item: refresh the backlog." in html, html)
+            val said = if (items == null) "The cache holds no open work item: refresh the backlog." else "The project has no open work item: those you create in the tracker show here after a refresh."
+            assertTrue("<p>$said</p>" in html, html)
             assertTrue("action=\"/refresh?back=%2Fto-do\"" in html && "action=\"/to-do/limit\"" in html && "action=\"/to-do/initiatives\"" in html)
-            assertTrue((if (items.isEmpty()) " · never refreshed</p>" else " · last refresh <span") in html && "<summary>Settings of this page" in html, html)
+            assertTrue((if (items == null) " · never refreshed</p>" else " · last refresh <span") in html && "<summary>Settings of this page" in html, html)
             assertFalse("plan-copy" in html)
             assertFalse("copy-brief" in html)
             assertFalse("class=\"figures\"" in html || "<summary>Capacity" in html || "<summary>By release" in html, html)

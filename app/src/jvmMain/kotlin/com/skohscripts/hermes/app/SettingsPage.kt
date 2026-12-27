@@ -325,6 +325,11 @@ private fun FlowContent.secretFields(states: List<Pair<Secret, SecretState>>) {
         id = "secrets"
         +message("settings.secrets")
     }
+    // Of both trackers: the first profile names GitLab, whatever its owner is about to write.
+    note {
+        id = "token-scope"
+        +message("settings.secret.scope")
+    }
     for ((secret, found) in states) {
         p {
             val state = when (found) {
@@ -341,7 +346,10 @@ private fun FlowContent.secretFields(states: List<Pair<Secret, SecretState>>) {
                 }
                 +" "
                 // Without "new-password" a browser may fill in the password of the sign-in page, which a save would store.
-                passwordInput(name = secret.field) { attributes["autocomplete"] = "new-password" }
+                passwordInput(name = secret.field) {
+                    attributes["autocomplete"] = "new-password"
+                    if (secret.field != REQUEST_KEY) attributes["aria-describedby"] = "token-scope"
+                }
             }
             +" "
             label {

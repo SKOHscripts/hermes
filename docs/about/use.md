@@ -62,7 +62,8 @@ applications menu to open it, and add `--no-window` where you started `hermes` a
 
 1. Start `hermes`: it opens in a window of its own. The first start asks how to protect what HERMES keeps on your machine: with a passphrase, or
    without ([Encrypt your data](#encrypt-your-data)). It also writes your profile, the file that tells HERMES your
-   tracker and your words: a copy of the example, in `~/.config/hermes/profile.json`. If you come from the Python
+   tracker and your words: a copy of the example, in `~/.config/hermes/profile.json`, with the pages in French when your
+   system is. If you come from the Python
    version, bring your own profile first: see [Move from the Python version](#move-from-the-python-version).
 2. Open "Settings". Under "Secrets", type the token of your tracker: a personal access token of GitLab with the scope
    `api`, or one of GitHub that may read the issues of the repository. Under "deliveryTracker", give the provider, the
@@ -121,6 +122,7 @@ with a link to it.
 
 `hermes token set` asks for the token and stores it in the keyring. On a machine without keyring, set the variable
 `HERMES_DELIVERY_TRACKER_TOKEN` instead. The page "Settings" names it too when the keyring refuses a token.
+`hermes --help` lists the commands.
 
 ## Write to GitHub
 
@@ -242,7 +244,7 @@ page shows its subject, its status, its batch, its version and the fields your p
 sub-requests of a request to the same work items. It then writes on the work items what your profile asks for:
 the solvable state when every request of a work item is resolved, the labels of the versions its requests target,
 and a "related" mark between the work items of one request. It needs the key of the request tracker, given once
-with `hermes token set --request-tracker`.
+on the page "Settings", or with `hermes token set --request-tracker`.
 
 The same page is the dashboard of the links. It opens on a card of figures: the links, those "to synchronise", which
 no sync has read yet, the requests resolved, the links whose work remains, those "to close", whose request is resolved

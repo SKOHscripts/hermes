@@ -120,7 +120,7 @@ tasks.register<Exec>("packageAppImage") {
     val icon = rootProject.layout.projectDirectory.file("assets/logo.png")
     inputs.file(icon)
     // The example profile and its schema, to copy from (docs/spec/build.md R6). Not `--app-content`, which puts them in
-    // lib/: the message of a missing profile says profiles/example.json.
+    // lib/: the user page says profiles/example.json.
     val exampleProfiles = rootProject.layout.projectDirectory.dir("profiles").asFile
     inputs.dir(exampleProfiles)
     inputs.property("version", version)

@@ -205,6 +205,16 @@ data class ReleaseSpan(val release: String, val startDate: LocalDate?, val proje
 /** The releases a release overlaps, each with the days of the overlap (forecast R14). */
 data class Overlap(val next: String? = null, val nextDays: Int? = null, val previous: String? = null, val previousDays: Int? = null)
 
+/** The [releases] in the order of their versions, two of the same version by due date, the one without last (forecast R14). */
+fun inVersionOrder(releases: List<ReleaseSpan>): List<ReleaseSpan> =
+    releases.sortedWith(compareBy<ReleaseSpan, String>(VERSION_ORDER) { it.release }.thenBy { it.dueDate == null }.thenBy { it.dueDate })
+
+/**
+ * Whether several releases follow one another and none after the first declares its start, as those of GitHub: [starts],
+ * in the order that compares them, then tell neither an overlap nor a gap (forecast R26).
+ */
+fun nothingToCompare(starts: List<LocalDate?>): Boolean = starts.size > 1 && starts.drop(1).all { it == null }
+
 /**
  * The releases whose projected end passes the declared start of the next one, in the order of the versions, by
  * title (forecast R14): no date is moved, and a release that overlaps nothing is absent. The table of the releases and
@@ -212,8 +222,7 @@ data class Overlap(val next: String? = null, val nextDays: Int? = null, val prev
  */
 fun versionOverlaps(releases: List<ReleaseSpan>): Map<String, Overlap> {
     val overlaps = mutableMapOf<String, Overlap>()
-    val ordered = releases.sortedWith(compareBy<ReleaseSpan, String>(VERSION_ORDER) { it.release }.thenBy { it.dueDate == null }.thenBy { it.dueDate })
-    for ((current, next) in ordered.zipWithNext()) {
+    for ((current, next) in inVersionOrder(releases).zipWithNext()) {
         val days = current.projectedEnd?.let { end -> next.startDate?.daysUntil(end) }?.takeIf { it > 0 } ?: continue
         // A maintenance release may start once the later version is over.
         if (current.startDate != null && next.lastDay?.let { it < current.startDate } == true) continue

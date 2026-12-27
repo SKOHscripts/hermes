@@ -289,10 +289,10 @@ reference's order and applies them, so that native WALL-E replaces the generated
   synchronisation", a neutral button, when the dry run is off and the profile has dependency settings or a request
   tracker; then the state of the dry run in its card (`dry-run.md` R4); under "What it does", the three steps in
   order, the requests, the refresh and the run, a step that the profile leaves out saying why on a line under it, in
-  the secondary colour: "No key for the request tracker: …" (`links.md` R7) or "The profile names no request tracker:
-  the requests are left out." for the first, "The profile has no dependency settings: the dependency run is left out."
-  for the third. The navigation of every page gains "Synchronise". In a product of several trackers, one
-  synchronisation covers them all, and the page names each (`product.md` R4, R7, R8).
+  the secondary colour: "No key for the request tracker: …" and its link (`links.md` R7) or "The profile names no
+  request tracker: the requests are left out." for the first, "The profile has no dependency settings: the dependency
+  run is left out." for the third. The navigation of every page gains "Synchronise". In a product of several trackers,
+  one synchronisation covers them all, and the page names each (`product.md` R4, R7, R8).
 - **R31.** When `GET /sync/preview` is requested, HERMES plans the run (R15, R29) and writes nothing; with a request
   tracker, it first plans the sync of the links, and the run on what that sync would leave, under the heading
   "Dependency run" (`links.md` R24). The page, "Preview of the synchronisation", has "Back to "Synchronise

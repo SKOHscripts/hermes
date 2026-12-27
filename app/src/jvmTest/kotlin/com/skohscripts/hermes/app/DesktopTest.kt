@@ -66,7 +66,7 @@ class DesktopTest {
     @Test
     fun asksForTheWindow() {
         for (args in listOf(emptyList(), listOf("--demo"), listOf("--window"), listOf("--profile", "p.json", "--port", "8001"))) assertTrue(withWindow(args, DISPLAY), "$args")
-        for (args in listOf(listOf("--no-window"), listOf("--window", "--no-window"), listOf("--version"), listOf("--check-keyring"), listOf("token", "set"), listOf("import", "x"), listOf("shadow", "x"))) {
+        for (args in listOf(listOf("--no-window"), listOf("--window", "--no-window"), listOf("--help"), listOf("--version"), listOf("--check-keyring"), listOf("token", "set"), listOf("import", "x"), listOf("shadow", "x"))) {
             assertFalse(withWindow(args, DISPLAY), "$args")
         }
         assertTrue(withWindow(emptyList(), mapOf("WAYLAND_DISPLAY" to "wayland-0", "HERMES_NO_BROWSER" to "")))

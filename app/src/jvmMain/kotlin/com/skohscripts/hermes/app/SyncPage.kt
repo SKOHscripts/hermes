@@ -413,7 +413,7 @@ internal fun Application.syncPage(
                     ol {
                         li {
                             +message(if (first.tracker.writes) "sync.step.requests" else "sync.step.requestsOnly")
-                            if (sync.requests == null) under { +(if (first.profile.requestTracker == null) message("sync.noRequests") else sync.keyless) }
+                            if (sync.requests == null) under { if (first.profile.requestTracker == null) +message("sync.noRequests") else keyless(sync, call.viewer) }
                             if (sections) under { +message("sync.step.sections") }
                         }
                         li { +message("sync.step.refresh") }

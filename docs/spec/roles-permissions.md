@@ -10,8 +10,9 @@ that every page passes, the roles page and the roles file. Files covered:
 Status: implemented on 2026-12-19 (#153). The application listens on the local machine only
 (`skeleton.md` R21) unless the network mode is asked (`exports-and-sharing.md` R13): the roles are what a share link
 and a colleague's access rest on. The open application
-said by a chip of the header (the sentence of R4 as rewritten) implemented on 2026-12-25 (#245).
-Tickets: #23, #153, #245.
+said by a chip of the header (the sentence of R4 as rewritten) implemented on 2026-12-25 (#245), the link back from the
+page of the first password (a part of R5) on 2026-12-27 (#353).
+Tickets: #23, #153, #245, #353.
 
 ## 1. Business need
 
@@ -52,7 +53,8 @@ set of rights, and a page that a role may not use says so instead of acting.
   everything in it. Set an administrator password." to who points at it and to a screen reader, and is a link to
   the sign-in page (CFG-16). On an encrypted installation, "anyone" is anyone who typed its passphrase in their browser
   (`encryption.md` R16).
-- **R5.** While the application is open, the sign-in page asks for a password and its confirmation.
+- **R5.** While the application is open, the sign-in page asks for a password and its confirmation, and leads back to
+  the home page by the link "Go on without a password".
   `POST /login/setup` refuses a password of less than 8 characters ("The password needs 8 characters or more.")
   and two entries that differ ("The two passwords differ."), each with the form again; otherwise it creates the
   role "Admin" with every right, signs in under it and goes to the first page. Once an administrator exists, it
@@ -192,7 +194,7 @@ set of rights, and a page that a role may not use says so instead of acting.
 - R4: the fixture `settings/adminConfigured.json`, replayed (`RolesTest.kt::givesTheRightsOfARole` for the same
   rule); the chip of the open mode on a page, its sentence and its link, and none once an administrator exists
   (`RolesPagesTest.kt::createsTheFirstAdministrator`).
-- R5: the two refusals, the role created, the session, and the form gone afterwards
+- R5: the link back to HERMES, the two refusals, the role created, the session, and the form gone afterwards
   (`RolesPagesTest.kt::createsTheFirstAdministrator`); the answers to the tour that the first administrator takes over,
   by the test of `feature-guide.md` R21.
 - R6, R7, R8: the roles offered, the three wrong sign-ins, the cookie and its flags, a cookie changed, a

@@ -74,7 +74,7 @@ internal fun Machine.open(what: String): Boolean = started(listOf("xdg-open", wh
 
 /** Whether the start of the command line [args] opens a window (desktop R1, R2). */
 internal fun withWindow(args: List<String>, env: Map<String, String>): Boolean {
-    if (args.firstOrNull() in setOf("token", "import", "shadow") || args.any { it in setOf("--no-window", "--version", "--check-keyring") }) return false
+    if (args.firstOrNull() in setOf("token", "import", "shadow") || args.any { it in setOf("--no-window", "--help", "--version", "--check-keyring") }) return false
     if (!env["HERMES_NO_BROWSER"].isNullOrEmpty()) return false
     // Linux says by these whether there is a display; macOS and Windows have one.
     return !System.getProperty("os.name").startsWith("Linux") || listOf("DISPLAY", "WAYLAND_DISPLAY").any { !env[it].isNullOrEmpty() }

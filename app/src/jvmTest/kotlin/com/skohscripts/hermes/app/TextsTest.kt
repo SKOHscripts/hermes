@@ -95,7 +95,7 @@ class TextsTest {
             assertEquals(text.trim(), text, key)
         }
         // The sentences are translated: only names and short words are the same in both.
-        assertEquals(emptyList(), english.zip(french).filter { (one, other) -> one.second == other.second && one.second.count { it == ' ' } > 2 }.map { it.first.first } - "links.noKey")
+        assertEquals(emptyList(), english.zip(french).filter { (one, other) -> one.second == other.second && one.second.count { it == ' ' } > 2 }.map { it.first.first })
 
         val machine = Locale.getDefault()
         try {

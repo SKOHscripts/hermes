@@ -153,7 +153,7 @@ class BacklogPageTest {
             dated(item(5, milestone = "0.2"), "2026-03-16"),
             dated(item(9), "2026-01-05"),
         )
-        val milestone = Milestone(2, "0.2", true, "2026-03-02", "2026-04-15", "Second <b>release</b>", "https://gitlab.example.org/$PROJECT/-/milestones/2")
+        val milestone = Milestone(2, "0.2", true, "2026-03-02", "2026-04-15", "**Second** `<b>` release", "https://gitlab.example.org/$PROJECT/-/milestones/2")
         store.replaceProjectCache(API, PROJECT, items, listOf(milestone, Milestone(3, "0.3", true)))
         val today = kotlinx.datetime.LocalDate(2026, 3, 18)
         // 2 items done in the last 12 weeks; 2 remain, one without state and one in the second of four states, 1.75 together:
@@ -171,7 +171,7 @@ class BacklogPageTest {
         val section = dashboard(html)
         val flat = section.replace(Regex(">\\s+<"), "><")
         for (part in listOf(
-            "<h2>Version 0.2</h2>", "<p>Second &lt;b&gt;release&lt;/b&gt;</p>",
+            "<h2>Version 0.2</h2>", "<p>Second &lt;b&gt; release</p>",
             // Under the title: the risk, the dates of the milestone and the way to the tracker.
             "<p class=\"muted\"><span class=\"chip chip-watch\">at risk</span> · starts on <span class=\"mono\">2026-03-02</span> · due on <span class=\"mono\">2026-04-15</span> (in 28 days) · " +
                 "<a href=\"https://gitlab.example.org/$PROJECT/-/milestones/2\">Open in the tracker</a></p>",
@@ -300,7 +300,7 @@ class BacklogPageTest {
         }
     }
 
-    /** backlog R1: the page shows the cached work items with its header and the refresh line; an empty cache asks for a refresh. */
+    /** backlog R1: the page shows the cached work items with its header and the refresh line; an empty cache asks for a refresh, until the project was read. */
     @Test
     fun showsTheCachedWorkItems() = pages { client ->
         val empty = client.get("/work-items")
@@ -314,6 +314,9 @@ class BacklogPageTest {
         )) assertTrue(part in nothing, part)
         for (absent in listOf("<table", "action=\"/work-items\"", "work-items.csv", "<details", "class=\"figures\"")) assertFalse(absent in nothing, absent)
 
+        // Read, and still empty: another refresh would bring nothing.
+        cache()
+        assertTrue("<p>The project has no work item yet: those you create in the tracker show here after a refresh.</p>" in client.get("/work-items").bodyAsText())
         cache(item(1))
         assertTrue("<p class=\"muted\">1 work item</p>" in client.get("/work-items").bodyAsText())
         cache(item(2, open = false), item(1), item(3))

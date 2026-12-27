@@ -425,10 +425,10 @@ class ProductPagesTest {
             assertTrue("Not in this page, by the profile: lib." in visible(html), html)
             assertEquals(setOf("app"), links(html).map { it.substringAfter("tracker=") }.toSet())
         }
-        for (name in names) hold(name, emptyList())
+        for (name in names) hold(name, listOfNotNull(WorkItem(9, "Done", WorkItemState.CLOSED, "", closedAt = "2026-03-02T10:00:00Z").takeIf { name == "app" }))
         pages { client ->
             val text = visible(client.get("/milestones").bodyAsText())
-            assertTrue("lib: The history of the tracker was never read" in text && "No milestone in the cache. New milestone · app" in text && "Figures" !in text, text)
+            assertTrue("lib: The history of the tracker was never read" in text && "and whether the date holds. app: Team throughput: 0.08 work items a week, over the last 12 weeks. New milestone · app" in text && "Figures" !in text, text)
         }
     }
 

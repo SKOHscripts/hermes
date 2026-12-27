@@ -48,7 +48,7 @@ class MilestonesPageTest {
     private val errors = mutableListOf<String>()
     private val milestones = listOf(
         Milestone(1, "0.3", true, null, null, ""),
-        Milestone(2, "0.2", true, "2026-04-01", "2026-06-30", "Second <b>release</b>", "https://gitlab.example.org/$PROJECT/-/milestones/2"),
+        Milestone(2, "0.2", true, "2026-04-01", "2026-06-30", "- [x] **Second** ~~`<b>`~~ [release](https://example.org)", "https://gitlab.example.org/$PROJECT/-/milestones/2"),
         Milestone(3, "0.1", false, "2026-01-01", "2026-03-31", "First"),
         Milestone(4, "0.1.1", true, null, "2026-04-15", ""),
     )
@@ -125,8 +125,8 @@ class MilestonesPageTest {
             "<li><a href=\"/release-notes\">Release notes</a></li>",
             "<p class=\"muted\">$PROJECT on gitlab.example.org · ", "<form action=\"/refresh?back=%2Fmilestones\" method=\"post\" id=\"refresh\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>",
             "<caption>Milestones of $PROJECT</caption>", "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.3\">0.3</a></span>",
-            // The description of a milestone is a quieter line under its title.
-            "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.2\">0.2</a></span><br><span class=\"sub\">Second &lt;b&gt;release&lt;/b&gt;</span>",
+            // The description of a milestone is a quieter line under its title: its words, without the marks of its Markdown, which its form keeps.
+            "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.2\">0.2</a></span><br><span class=\"sub\">Second &lt;b&gt; release</span>",
             // A closed milestone lists its work items in every state: it has no open one, and the inventory opens on those.
             "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.1\">0.1</a></span>",
             // A closed milestone says so in a green chip, before its risk; the days are in the monospace, the start date under the due date.
@@ -141,7 +141,7 @@ class MilestonesPageTest {
             // The form of an open milestone, with what it holds.
             "<form action=\"/milestones/2\" method=\"post\">", "<input type=\"text\" name=\"title\" value=\"0.2\">",
             "<input type=\"date\" name=\"startDate\" value=\"2026-04-01\" placeholder=\"YYYY-MM-DD\">", "<input type=\"date\" name=\"dueDate\" value=\"2026-06-30\" placeholder=\"YYYY-MM-DD\">",
-            "<textarea rows=\"3\" name=\"description\">Second &lt;b&gt;release&lt;/b&gt;</textarea>",
+            "<textarea rows=\"3\" name=\"description\">- [x] **Second** ~~`&lt;b&gt;`~~ [release](https://example.org)</textarea>",
             // The creation form.
             "<form action=\"/milestones\" method=\"post\">", "<input type=\"text\" name=\"title\" required=\"required\">",
             "<input type=\"date\" name=\"startDate\" placeholder=\"YYYY-MM-DD\">", "<button type=\"submit\">Create the milestone</button>",
@@ -150,7 +150,7 @@ class MilestonesPageTest {
         assertEquals(listOf("Title", "Risk", "Progress", "Remaining", "Due date", "Projected end", "Cautious date (P85)", "Edit"), releaseRows(html).first())
         assertEquals(
             listOf(
-                listOf("0.1.1", "2026-04-15 (in 28 days)"), listOf("0.2 Second <b>release</b>", "2026-06-30 (in 104 days) from 2026-04-01"),
+                listOf("0.1.1", "2026-04-15 (in 28 days)"), listOf("0.2 Second <b> release", "2026-06-30 (in 104 days) from 2026-04-01"),
                 listOf("0.3", ""), listOf("0.1 First", "2026-03-31 (in 13 days) from 2026-01-01"),
             ),
             releaseRows(html).drop(1).map { listOf(it[0], it[4]) },
@@ -171,13 +171,30 @@ class MilestonesPageTest {
 
         store.replaceProjectCache(API, PROJECT, emptyList(), emptyList())
         val empty = client.get("/milestones").bodyAsText()
-        assertTrue("<p class=\"empty\" id=\"releases\">No milestone in the cache.</p>" in empty && "<table" !in empty && "<summary>New milestone" in empty && "class=\"figures\"" !in empty, empty)
+        assertTrue("<p class=\"empty\" id=\"releases\">The project has no milestone yet: " in empty && "<table" !in empty && "<summary>New milestone" in empty && "class=\"figures\"" !in empty, empty)
         // The refresh of this page returns to it and fills the cache.
         assertEquals("/milestones", client.form("/refresh?back=%2Fmilestones").headers[HttpHeaders.Location])
         assertEquals(4, cached().size)
         // A start date without a due date stands alone in the cell.
         store.replaceProjectCache(API, PROJECT, emptyList(), listOf(Milestone(9, "0.9", true, "2026-05-01", null, "")))
         assertEquals("from 2026-05-01", releaseRows(client.get("/milestones").bodyAsText())[1][4])
+    }
+
+    /** backlog R15: without a milestone, the page asks for a refresh until the project was read; it says after that what a milestone brings, and the pace of the team once a work item is done. */
+    @Test
+    fun saysWhatAMilestoneBrings() {
+        fun sentence(html: String) = Regex("<p class=\"empty\" id=\"releases\">(.*?)</p>").find(html)?.groupValues?.get(1)
+        pages(profile.copy(deliveryTracker = profile.deliveryTracker.copy(project = "example-group/never-read"))) { client ->
+            assertEquals("No milestone in the cache.", sentence(client.get("/milestones").bodyAsText()))
+        }
+        pages { client ->
+            for ((read, pace) in listOf(items.map { it.copy(milestone = null) } to null, listOf(WorkItem(2, "Title 2", WorkItemState.CLOSED, "", closedAt = "2026-03-02T10:00:00Z")) to "Team throughput: 0.08 work items a week, over the last 12 weeks.")) {
+                store.replaceProjectCache(API, PROJECT, read, emptyList())
+                val html = client.get("/milestones").bodyAsText()
+                assertEquals("The project has no milestone yet: create one with a due date, and this page says when its work items end at the pace of the team, and whether the date holds.", sentence(html))
+                assertEquals(pace, Regex("<p class=\"muted\">(Team throughput: [^<]*)</p>").find(html)?.groupValues?.get(1), html)
+            }
+        }
     }
 
     /** settings R8: the figure of the throughput and the cautious dates say the weeks that the profile looks back on. */
@@ -407,7 +424,7 @@ class MilestonesPageTest {
         assertFalse("Roadmap" in client.get("/milestones").bodyAsText())
     }
 
-    /** forecast R26: the table and the roadmap name the same overlaps with the same days, whether the plan or the pace of the team keeps two releases apart; two that overlap have no gap. */
+    /** forecast R26: the table and the roadmap name the same overlaps with the same days, whether the plan or the pace of the team keeps two releases apart; two that overlap have no gap; without a start date to compare with, the roadmap says that HERMES cannot tell. */
     @Test
     fun agreesOnWhatOverlaps() = pages { client ->
         fun item(number: Long, milestone: String, closed: String? = null) = WorkItem(
@@ -422,7 +439,11 @@ class MilestonesPageTest {
             val table = releaseRows(html).drop(1).flatMap { row -> Regex("overlaps (\\S+) by (\\d+) days?").findAll(row[1]).map { "${row[0]}, ${it.groupValues[1]}: ${it.groupValues[2]}" } }
             val roadmap = Regex("<li>The projected end of (\\S+) is (\\d+) days? after the start of (\\S+)\\.</li>").findAll(html).map { "${it.groupValues[1]}, ${it.groupValues[3]}: ${it.groupValues[2]}" }.toList()
             assertEquals(listOf(overlaps, overlaps), listOf(table, roadmap), html)
-            assertEquals(overlaps.isEmpty(), "<p class=\"empty\">By the projected ends, no release is still running at the start of the next version.</p>" in html, html)
+            // Neither an overlap nor a gap is denied when no release after the first says when it starts.
+            val compares = dates.drop(1).any { it.first != null }
+            assertEquals(compares && overlaps.isEmpty(), "<p class=\"empty\">By the projected ends, no release is still running at the start of the next version.</p>" in html, html)
+            assertEquals(compares && gap == null, "<p class=\"empty\">No gap.</p>" in html, html)
+            assertEquals(if (compares) 0 else 2, Regex("<p class=\"empty\">HERMES cannot tell: no release has a start date to compare with the end of the one before it.</p>").findAll(html).count(), html)
             assertEquals(listOfNotNull(gap), Regex("<li>(Between [^<]+)</li>").findAll(html).map { it.groupValues[1] }.toList(), html)
         }
         val past = "2026-01-01" to "2026-03-31"
@@ -432,6 +453,7 @@ class MilestonesPageTest {
         check(emptyList(), "Between 0.1 and 0.2: 13 days, from 2026-03-31 to 2026-04-13.", 1, past, "2026-04-13" to "2026-05-29", "2026-05-04" to "2026-06-30")
         // No start date, as the milestones of GitHub: nobody said that 0.2 waited for today, nor that 0.3 starts with it.
         check(emptyList(), null, 1, null to "2026-03-06", null to "2026-04-30", null to "2026-06-30")
+        check(emptyList(), null, 1, past, null to "2026-04-30", null to "2026-06-30")
         // A maintenance release: 0.2 is declared to start once 0.3 is over, and ends 83 days after 0.3 started.
         check(emptyList(), "Between 0.3 and 0.2: 10 days, from 2026-05-29 to 2026-06-08.", 1, past, "2026-06-08" to "2026-06-30", "2026-03-31" to "2026-05-29")
     }

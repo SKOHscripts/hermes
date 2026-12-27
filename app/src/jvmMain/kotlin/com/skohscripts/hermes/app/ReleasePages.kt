@@ -26,6 +26,8 @@ import com.skohscripts.hermes.core.forecast.burnupChart
 import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.gateItems
 import com.skohscripts.hermes.core.forecast.goNoGo
+import com.skohscripts.hermes.core.forecast.inVersionOrder
+import com.skohscripts.hermes.core.forecast.nothingToCompare
 import com.skohscripts.hermes.core.forecast.reconstructBurn
 import com.skohscripts.hermes.core.forecast.releaseReadiness
 import com.skohscripts.hermes.core.forecast.releaseRoadmap
@@ -41,6 +43,7 @@ import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.exampleWords
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
+import com.skohscripts.hermes.reports.plainText
 import com.skohscripts.wip.holidays.Workdays
 import java.util.Locale
 import kotlinx.datetime.LocalDate
@@ -101,12 +104,13 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
 }
 
 /** The team throughput with its measurement period (forecast R16). */
-internal fun FlowContent.throughputLine(throughput: Throughput) {
+internal fun throughputText(throughput: Throughput): String {
     // Two decimals under one item a week, where one would hide a slow team behind "0.0".
     val perWeek = (if (throughput.perWeek < 1) "%.2f" else "%.1f").format(Locale.ROOT, throughput.perWeek)
-    p { +message("readiness.throughput.${throughput.basis.name.lowercase()}", perWeek, "${throughput.weeks}") }
+    return message("readiness.throughput.${throughput.basis.name.lowercase()}", perWeek, "${throughput.weeks}")
 }
 
+internal fun FlowContent.throughputLine(throughput: Throughput) = p { +throughputText(throughput) }
 
 /**
  * What the remaining effort and the scope margin rest on (forecast R32), and what the cautious dates rest on when
@@ -268,7 +272,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
             linked(message("dashboard.tracker"), it)
         }
     }
-    milestone?.description?.takeIf { it.isNotBlank() }?.let { p { +it } }
+    milestone?.description?.let(::plainText)?.takeIf { it.isNotEmpty() }?.let { p { +it } }
     dashboardFigures(dashboard)
 
     h3 { +message("dashboard.states") }
@@ -441,9 +445,10 @@ private fun FlowContent.roadmapBody(releases: Releases, of: Reached) {
     h3 { +message("roadmap.overlaps") }
     // Those of the table: the page says one thing of two releases (forecast R26).
     val overlaps = releases.overlaps.filterValues { it.next != null }
-    if (overlaps.isEmpty()) empty(message("roadmap.overlaps.none")) else ul { for ((release, it) in overlaps) li { +message("roadmap.overlap", release, it.next!!, it.nextDays!!) } }
+    val unknown = nothingToCompare(inVersionOrder(releases.rows.map { it.span }).map { it.startDate })
+    if (overlaps.isEmpty()) empty(message(if (unknown) "roadmap.unknown" else "roadmap.overlaps.none")) else ul { for ((release, it) in overlaps) li { +message("roadmap.overlap", release, it.next!!, it.nextDays!!) } }
     h3 { +message("roadmap.gaps") }
-    if (roadmap.gaps.isEmpty()) empty(message("roadmap.gaps.none")) else ul { for (it in roadmap.gaps) li { +message("roadmap.gap", it.release, it.nextRelease, it.days, "${it.from}", "${it.to}") } }
+    if (roadmap.gaps.isEmpty()) empty(message(if (nothingToCompare(roadmap.rows.map { it.declaredStart })) "roadmap.unknown" else "roadmap.gaps.none")) else ul { for (it in roadmap.gaps) li { +message("roadmap.gap", it.release, it.nextRelease, it.days, "${it.from}", "${it.to}") } }
     h3 { +message("roadmap.rebalancing") }
     p { +message("roadmap.rebalancing.rule", "$WORKING_DAYS_PER_WEEK") }
     val overloaded = roadmap.rows.filter { it.excess > 0 }

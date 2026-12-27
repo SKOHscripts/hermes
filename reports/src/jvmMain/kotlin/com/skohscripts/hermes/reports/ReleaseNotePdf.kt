@@ -49,6 +49,12 @@ private val RENDERER = HtmlRenderer.builder().extensions(EXTENSIONS).softbreak("
 /** [text], Markdown, as HTML (release-notes R13); the HTML it holds is kept as it is. */
 fun markdown(text: String): String = RENDERER.render(PARSER.parse(text))
 
+// The marks that GitLab and GitHub add to CommonMark and that a milestone often has: the box of a task, a text struck through.
+private val TRACKER_MARKS = Regex("""(?m)^([ \t>]*(?:[-*+]|\d+[.)])[ \t]+)\[[ xX~]](?=\s|$)|~~(?=\S)(.+?)(?<=\S)~~""")
+
+/** The words of [text], Markdown, on one line and without a mark: for a page that has room for no more (backlog R15, forecast R17). */
+fun plainText(text: String): String = Jsoup.parse(markdown(TRACKER_MARKS.replace(text) { it.groupValues[1] + it.groupValues[2] })).text()
+
 /** [text] as the HTML of one line, for a cell of the header table (release-notes R13). */
 private fun inlineMarkdown(text: String): String = markdown(text).trim().removePrefix("<p>").removeSuffix("</p>")
 

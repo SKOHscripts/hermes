@@ -24,7 +24,8 @@ numbers (R8 and R13 as rewritten), implemented on 2026-12-25 (#245), as are the 
 row of the milestones (R15 as rewritten). Closing and reopening a work item (R22), and the edit of a closed one (R8
 to R10 as rewritten), implemented on 2026-12-27 (#224).
 A profile that names no state, priority or heading (R4, R5, R8 and R13 as rewritten) implemented on 2026-12-27 (#349).
-Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #224, #245, #349.
+The project that holds nothing and the words of a description (parts of R1 and R15, #353) implemented on 2026-12-27.
+Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #224, #245, #349, #353.
 
 ## 1. Business need
 
@@ -61,8 +62,10 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (R3); and the inventory of the cached work items of the profile's project (`storage.md` R13) (BKL-01, the header
   of BKL-18). The page has no card of figures. It reads nothing from the tracker. In a product of several trackers, it
   covers them as `product.md` R43 says. When the cache holds no work item
-  of the project, it shows the heading with "Refresh", then "The cache holds no work item: refresh the backlog." and
-  nothing else. While HERMES reads the project by itself, another sentence takes its place (`storage.md` R29).
+  of the project, it shows the heading with "Refresh", then one sentence and nothing else: "The cache holds no work
+  item: refresh the backlog." until every tracker of the page was read once, and after that "The project has no work
+  item yet: those you create in the tracker show here after a refresh.". While HERMES reads the project by itself,
+  another sentence takes its place (`storage.md` R29).
 - **R2.** When the address carries filters, the inventory keeps the items that pass every one of them (BKL-12): `state`,
   "open", "closed" or "all"; `milestone`, the exact title of the item's milestone; `label`, one of the item's labels,
   exactly; `type`, "tracked" or "development" (R18); `search`, a text, which an item passes when its title holds the
@@ -299,7 +302,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (`storage.md` R26) and what the dates of the table rest on (`forecast.md` R16, R32). The table lists the open
   milestones first, then by due date, those without one last, then by title, each in eight columns: the title in
   the monospace, linked to the inventory filtered on that milestone, with every state (R2), and
-  with the description on a line under it; "Risk" (`forecast.md` R16), where a closed milestone says "closed", in a
+  with the words of its description, without the marks of their Markdown, the box of a task and "~~" included, on a
+  line under it; "Risk" (`forecast.md` R16), where a closed milestone says "closed", in a
   green chip, before its risk; the progress, with what is done under its bar; "Remaining"; the due date, a day in
   the monospace, with "from <start date>" under it when the milestone has one, alone in the cell when it has no
   due date; "Projected end"; "Cautious date
@@ -310,9 +314,11 @@ Once an administrator exists, reading the inventory and changing an item each ne
   dates" (`providers.md` R9), such as GitHub, has no field for them, here nor in the creation. The table has no
   column for the state, for the start date or for what is done: each stands with the value it goes with. The
   panel "New milestone", whose line says "its title, its dates and its description", holds the form of a creation:
-  title, required, start date, due date and description (BKL-31). An empty cache says "No milestone in the cache."
-  above that panel, without figures: "Refresh" fills it, and nothing is read from the tracker to show the page
-  (BKL-33).
+  title, required, start date, due date and description (BKL-31). Without a release to list, the page has no
+  figures, and says above that panel "No milestone in the cache.", which "Refresh" fills, until every tracker of the
+  page was read once; after that "The project has no milestone yet: create one with a due date, and this page says when
+  its work items end at the pace of the team, and whether the date holds.", then the sentence of the team throughput
+  (`forecast.md` R16) when a work item is done. Nothing is read from the tracker to show the page (BKL-33).
 - **R16.** When `POST /milestones` is requested, HERMES creates the milestone through the connector (`providers.md`
   R25) with the title, the dates and the description of the form, the title and the dates trimmed, then refreshes
   the cache (`storage.md` R16) and redirects (303) to the page, whose notice says "Milestone <title> created.". A
@@ -407,7 +413,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
 
 ### Success criteria
 
-- R1: the demo items from the cache with the header, nothing read from the tracker; the empty cache
+- R1: the demo items from the cache with the header, nothing read from the tracker; the empty cache, the empty project
   (`BacklogPageTest.kt::showsTheCachedWorkItems`); the blocks in the order of R1, without a card of figures, with
   and without a release in the filters (`BacklogPageTest.kt::ordersThePage`); the first row of the list on the
   first screen (`application-theme.md` R28).
@@ -487,9 +493,10 @@ Once an administrator exists, reading the inventory and changing an item each ne
   `application-theme.md` R27.
 - R15: the navigation, the order of the rows, their eight cells, a closed milestone in the column of the risk, the
   link of each title with every state, the start date under the due date and alone without one, the menu of an open
-  milestone and of a closed one with its label, the creation form, the empty cache
-  (`MilestonesPageTest.kt::listsTheMilestones`); a menu opened
-  in each row changes neither the height of its row nor the width of the page (`tools/layout_check.mjs`).
+  milestone and of a closed one with its label, the creation form
+  (`MilestonesPageTest.kt::listsTheMilestones`); a project never read, one without milestone, with and without a pace
+  (`MilestonesPageTest.kt::saysWhatAMilestoneBrings`); a menu opened in each row changes neither the height of its row
+  nor the width of the page (`tools/layout_check.mjs`).
 - R16: a creation and its notice, the cache refreshed, a blank title, a bad date, a failure, 403
   (`MilestonesPageTest.kt::createsAMilestone`).
 - R17: a change of every part, a blank title, dates cleared, closing and reopening, the items of the cache that
@@ -629,7 +636,7 @@ catalogue.
 | R11 | `BacklogPage.kt`, `bulk.js`, `assets/app.css` (`.stay`) | `BacklogEditTest.kt`, `tools/test_application_theme.py` |
 | R12 | `BacklogEdit.kt`, `Edit.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R13 | `BacklogEdit.kt` (`editForm`, `blockerDelta`, `withBlockers`) | `BacklogEditTest.kt` |
-| R15 to R17 | `MilestonesPage.kt`, `RefreshRoute.kt` | `MilestonesPageTest.kt` |
+| R15 to R17 | `MilestonesPage.kt`, `RefreshRoute.kt`, `ReleaseNotePdf.kt` (`plainText`) | `MilestonesPageTest.kt` |
 | R14 | `BacklogEdit.kt`, `Edit.kt`, `Main.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R18 | `Backlog.kt` (`itemType`), `BacklogPage.kt`, `LinksPage.kt` (`LinkStore`) | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R19 | `Hierarchy.kt` (`projectHierarchy`), `Store.kt` (`refreshCache`) | `HierarchyTest.kt`, `StoreTest.kt` |
@@ -799,7 +806,9 @@ catalogue.
   of order stay open: they are what the page was asked for.
 - **The description of a milestone is a line under its title, not a column** (2026-12-24, #204): few milestones have
   one, and a column of blanks widened a table that already has eleven. It is said where the last comment of a work
-  item is, in the same quieter colour.
+  item is, in the same quieter colour. Its words only since 2026-12-27 (#353): a description is Markdown, whose marks
+  were shown as typed; the form of the milestone keeps them. Rejected: the Markdown rendered, whose headings, lists and
+  images have no room under a title.
 - **"Roadmap" and "New milestone" are folded, the roadmap even when releases are placed** (2026-12-24, #204): the
   table of the releases is what the page is opened for, and the roadmap is long. Its line says what would make one
   open it: how many releases are placed, between which days, and how many are overloaded or late. Rejected: a
