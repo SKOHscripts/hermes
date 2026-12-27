@@ -79,6 +79,9 @@ jobs:
       - uses: ./.github/actions/resolve-plugins
       - name: Checks but the linuxX64 tests
         run: ./gradlew --no-daemon check -x linuxX64Test
+      # The folders that Java makes for a test end with a long number (docs/spec/build.md R1).
+      - name: Nothing of the tests in the temporary folder
+        run: "! ls /tmp | grep -E '[0-9]{12,}'"
       - name: Application image
         run: ./gradlew --no-daemon :app:packageAppImage
       - name: Example profile of the image

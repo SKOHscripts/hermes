@@ -49,6 +49,17 @@ subprojects {
             exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         }
     }
+    // R1: the tests write in a temporary folder of their own. Its path is given when they start: as an input of the task,
+    // it would keep one clone from reading the results of another in the build cache.
+    tasks.withType<Test>().configureEach {
+        val folder = File(System.getProperty("java.io.tmpdir"), "hermes-tests-${rootDir.path.hashCode().toUInt()}-${project.name}")
+        doFirst {
+            folder.deleteRecursively()
+            folder.mkdirs()
+            (this as Test).systemProperty("java.io.tmpdir", folder.path)
+        }
+        doLast { folder.deleteRecursively() }
+    }
 }
 
 // Read at execution time, once every module is configured.
