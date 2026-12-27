@@ -32,7 +32,7 @@ section to the site, in English, content first: its look follows the current sit
     the [wip] suite, each step linking to its decision.
   - **Roadmap** (`/about/roadmap/`): the phases of the plan in plain words, what each one delivers to a user, and where
     the work stands, with a link to the plan and to the [wip] progress page.
-  - **Using HERMES** (`/about/use/`): how to install a version, update it and start it for the first time
+  - **Using HERMES** (`/about/use/`): how to install a version, update it, start it for the first time and leave it
     (R5), what each page does, WALL-E, the use on a company network, the encryption of the data (`encryption.md`), the
     move from the Python version, and how to follow the work.
 - **R2.** The home page links to the four pages under its description.
@@ -40,7 +40,7 @@ section to the site, in English, content first: its look follows the current sit
   become a heading, one sentence and a link each ("What HERMES does", "Story", "Roadmap", "Using HERMES"); "Follow the
   work", which is for contributors, stays as it is.
 - **R4.** The build fails (wip `docs-site.md` R16) when an "About" page links to a file that does not exist, like any page.
-- **R5.** "Using HERMES" says how to install a released version on Linux, how to update it and how to start it:
+- **R5.** "Using HERMES" says how to install a released version on Linux, how to update it, start it and leave it:
   - lines to paste in a terminal, from bash, zsh or fish, that name no version: they take the two files of the latest
     release, under the names the release workflow gives them (`build.md` R10), check the archive, extract it and print
     its version. A line that fails stops them; while HERMES runs, the first one does, and prints the number of its
@@ -48,7 +48,13 @@ section to the site, in English, content first: its look follows the current sit
   - the update: quit HERMES, then paste the same lines. They replace the program and nothing else: the profile, the
     data and the entry of the applications menu stay. WALL-E is to update with it (`ci-robot.md` § Interfaces);
   - the first start: the shortest valid profile, the token, the first refresh, and the dry run (`dry-run.md`) to leave
-    on until the list of a synchronisation is right.
+    on until the list of a synchronisation is right;
+  - "Leave HERMES", in this order: the secrets to clear and the menu entry to remove, on the settings page, under the
+    names of their buttons; the quit, or the service to stop; what is nowhere else than in the folders of HERMES, to
+    copy first, then a line that deletes these folders and the link of the command; every entry of HERMES to delete from
+    the keyring, since the settings page shows neither the token of a second tracker nor the secrets of a former name of
+    the profile (`settings.md` R3, R5), and HERMES never deletes the passphrase (`encryption.md` R10); the tokens to
+    revoke in the trackers, that of WALL-E too.
 
 ### Business rules and data
 
@@ -77,8 +83,9 @@ section to the site, in English, content first: its look follows the current sit
   `profiles/profile.schema.json` requires and no other
   (`tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_install`); the lines of the page, run as they are
   written on a release made by the test: an installation, a HERMES that runs and an archive that does not match its
-  checksum, which change nothing, an update that keeps the profile, the data and the menu entry, and the same without
-  `curl` (`tools/test_user_pages.py::UserPagesTest.test_use_lines_run_as_written`).
+  checksum, which change nothing, an update that keeps the profile, the data and the menu entry, the same without
+  `curl`, and the removal (`tools/test_user_pages.py::UserPagesTest.test_use_lines_run_as_written`); the steps to leave,
+  in order, with the names of the buttons (`tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_leave`).
 
 ### Out of scope / deferred
 
@@ -104,7 +111,7 @@ the phases (wip `docs-site.md` R3, R4).
 | R2 | `docs-site.json` | the generator's tests, in wip |
 | R3 | `README.md` | `tools/test_user_pages.py::UserPagesTest.test_readme_points_to_about` |
 | R4 | `docs-site.json` | the generator's tests, in wip |
-| R5 | `docs/about/use.md` | `tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_install`, `tools/test_user_pages.py::UserPagesTest.test_use_lines_run_as_written` |
+| R5 | `docs/about/use.md` | `tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_install`, `tools/test_user_pages.py::UserPagesTest.test_use_lines_run_as_written`, `tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_leave` |
 
 ### Decisions and pitfalls
 

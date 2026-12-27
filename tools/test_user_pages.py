@@ -62,8 +62,9 @@ class UserPagesTest(unittest.TestCase):
         self.assertEqual(set(tracker["required"]), set(profile["deliveryTracker"]))
 
     def test_use_lines_run_as_written(self):
-        """user-pages R5: the lines of the page, run as they are written, install HERMES and update it."""
+        """user-pages R5: the lines of the page, run as they are written, install HERMES, update it and remove it."""
         install, link = lines_to_paste("Install")
+        [remove] = lines_to_paste("Leave HERMES")
         with tempfile.TemporaryDirectory() as folder:
             home, release, tools = (pathlib.Path(folder, name) for name in ("home", "release", "tools"))
             for made in (home, release, tools):
@@ -120,6 +121,23 @@ class UserPagesTest(unittest.TestCase):
 
             (tools / "curl").rename(tools / "wget")
             self.assertEqual(paste(install), (0, ["HERMES 1.1.0"]))
+
+            self.assertEqual(paste(remove), (0, []))
+            # The entry of the menu goes with "Remove", on the settings page.
+            self.assertEqual(set(files()), {menu})
+            self.assertEqual(list((home / ".local/bin").iterdir()), [])
+
+    def test_use_says_how_to_leave(self):
+        """user-pages R5: the steps to leave HERMES, in order, under the names that its buttons have."""
+        messages = (ROOT / "app/src/jvmMain/resources/messages.properties").read_text(encoding="utf-8")
+        words = dict(line.split("=", 1) for line in messages.split("\n") if "=" in line)
+        buttons = "settings.secret.clear menuEntry.remove menuEntry.heading quit.button"
+        steps = [f'"{words[button]}"' for button in buttons.split()]
+        steps += ["nowhere else", "rm -rf", "delete every entry", '"passphrase/"', "Revoke the tokens"]
+        text = section("Leave HERMES")
+        for step in steps:
+            self.assertIn(step, text)
+        self.assertEqual(sorted(steps, key=text.index), steps)
 
 
 if __name__ == "__main__":

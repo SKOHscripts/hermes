@@ -484,6 +484,31 @@ The script that the Python version generated for your pipeline keeps working. Ke
 generates no script. It and HERMES then write the same sections of your work items, so a rule you change in the
 script is one that HERMES does not know.
 
+## Leave HERMES
+
+What HERMES wrote in your trackers stays there. What it put on your machine goes in five steps:
+
+1. On the page "Settings", tick "Clear" beside each secret defined in the keyring and save, then press "Remove" under
+   "Applications menu".
+2. Press "Quit". If you made HERMES a service, `systemctl --user disable --now hermes` stops it; delete its unit,
+   `~/.config/systemd/user/hermes.service`.
+3. The links between requests and work items, and the history that HERMES recorded, are nowhere else than in
+   `~/.local/share/hermes`. To keep them, copy this folder elsewhere, whole, with your profile, `~/.config/hermes`:
+   HERMES opens both again once they are back in their place. Then delete the program, its command, your profile and
+   your data:
+
+   ```bash
+   rm -rf ~/.local/opt/hermes ~/.local/bin/hermes ~/.config/hermes ~/.local/share/hermes
+   ```
+
+4. Open the application of your system that shows the keyring (on GNOME, "Passwords and Keys") and delete every entry
+   "HERMES" that is left: the token of a second tracker, or of a name that your profile had before. If you encrypted
+   your data, one of them is the passphrase, account "passphrase/" followed by the data folder, which HERMES never
+   deletes. A copy that you kept opens with this passphrase only: write it down first.
+5. Revoke the tokens, and the key of the request tracker, in the settings of your account on each tracker. Deleted from
+   your machine, they still work: a token of GitLab with the scope `api` can write wherever you can. If WALL-E runs in a
+   pipeline, remove its job and revoke its token too.
+
 ## Follow the work
 
 HERMES replaced the Python version on 2026-12-27, the day of version 1.0.0. The [roadmap](roadmap.md) says what comes
