@@ -8,10 +8,11 @@ secrets kept in the keyring, and the command that says what the keyring holds. F
 Status: the settings page, the secrets and the diagnostic implemented on 2026-12-19 (#155), the sentence of each
 setting on 2026-12-22 (#203), the key no longer used on 2026-12-27 (#288), one press that saves all on 2026-12-27
 (#346), what was refused at the top of the page on 2026-12-27 (#347), a secret that serves at once on 2026-12-27 (#348),
-the link of a page to the setting that it lacks (R10) on 2026-12-27 (#349).
+the link of a page to the setting that it lacks (R10) on 2026-12-27 (#349), what a token must be (a part of R5) on
+2026-12-27 (#353).
 The home page is `skeleton.md` R11. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it
 names; the roles are in `roles-permissions.md`.
-Tickets: #23, #155, #203, #288, #346, #347, #348, #349.
+Tickets: #23, #155, #203, #288, #346, #347, #348, #349, #353.
 
 ## 1. Business need
 
@@ -111,7 +112,10 @@ changes without opening a specification.
 - **R5.** The page lists the secrets of the profile: the token of the delivery tracker, and the key of the request
   tracker when the profile names one. For each it says, under its name, "defined in the keyring", "given by the
   variable <name>" when the environment gives it, or "not defined", with what the keyring answered when it gave no
-  secret; then a field that never shows the secret, and a box "Clear". A save stores in the keyring each secret typed,
+  secret; then a field that never shows the secret, and a box "Clear". Above them, a sentence that a token field reads
+  as its description says what to create: "The token is a personal access token: one of GitLab with the scope "api", or
+  a fine-grained one of GitHub with the permission "Issues" on the repository, to read, or to read and write if HERMES
+  is to write there.". A save stores in the keyring each secret typed,
   without the white space around it (`skeleton.md` R8), deletes from it each secret whose box is ticked, and leaves the
   others. It says the sentence of R4, then "Secrets: 1 stored, 0 cleared.", or "Nothing was changed."; when the keyring
   refuses, the notice is one of failure that says "1 secret was not changed, the keyring
@@ -222,8 +226,9 @@ changes without opening a specification.
 - R8: the value of each key, its default and its refusal (`ProfileTest.kt::readsTheWindowsOfThePages`); the pages that
   use and name them (`BacklogPageTest.kt::followsTheWindowsOfTheProfile`,
   `MilestonesPageTest.kt::saysTheWeeksOfTheProfile`, `ToDoPageTest.kt::switchesTheDueDatesOff`).
-- R5: the three states, a secret stored, cleared and left, the white space around it, the keyring that refuses, and no
-  secret in any page (`SettingsPageTest.kt::keepsTheSecrets`); one button for an administrator, and one for "own settings" alone
+- R5: the three states, what the token must be, a secret stored, cleared and left, the white space around it, the
+  keyring that refuses, and no secret in any page
+  (`SettingsPageTest.kt::keepsTheSecrets`); one button for an administrator, and one for "own settings" alone
   (`RolesPagesTest.kt::givesOneButtonToSaveTheSettings`).
 - R4, R9: a secret that serves at once, one for another tracker and one of a refused profile that wait, the save after
   which they serve, one cleared, one that the keyring refuses, one that a variable gives, and the sentence of each save
@@ -361,6 +366,9 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 - **The secrets follow the name of the profile, and stay under the former one too** (2026-12-26, #295): a first start
   gives the name "example", which most people change on the same page as they type their token; the next start would have
   found none. Copied and not moved: the copy ".bak" and another installation of the same name still find theirs.
+- **One sentence says the scope for both trackers** (2026-12-27, #353): the token is typed on the form that also says
+  which tracker it opens, and the first profile says GitLab. Rejected: the sentence of the provider in the profile,
+  which would tell whoever is about to write "github" to create a token of GitLab.
 - **The keyring library answers the same for no secret and for no keyring**: the page and the diagnostic print
   its answer instead of guessing.
 - **True, false or default**, three choices for a key that is true or false: a box could not tell "false" from

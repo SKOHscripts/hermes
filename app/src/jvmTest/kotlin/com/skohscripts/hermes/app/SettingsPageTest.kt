@@ -443,13 +443,14 @@ class SettingsPageTest {
         assertEquals(refused, press("clear:token" to "on"))
     }
 
-    /** settings R5: each secret says where it comes from and is never shown; the form stores what is typed, without the white space around it, deletes what is ticked and leaves the rest; what the keyring refuses is said. */
+    /** settings R5: each secret says where it comes from and is never shown, and the token what to create in the tracker; the form stores what is typed, without the white space around it, deletes what is ticked and leaves the rest; what the keyring refuses is said. */
     @Test
     fun keepsTheSecrets() {
         pages(env = mapOf(REQUEST_KEY_VARIABLE to "from-the-environment")) { client ->
             val html = client.get("/settings").bodyAsText()
             assertParts(
-                html, "Token of the delivery tracker<br><span class=\"qualifier\">not defined</span></span> <input type=\"password\" name=\"token\" autocomplete=\"new-password\">",
+                html, "Token of the delivery tracker<br><span class=\"qualifier\">not defined</span></span> <input type=\"password\" name=\"token\" autocomplete=\"new-password\" aria-describedby=\"token-scope\">",
+                "<p class=\"note\" id=\"token-scope\">The token is a personal access token: one of GitLab with the scope &quot;api&quot;, or a fine-grained one of GitHub with the permission &quot;Issues&quot; on the repository, to read, or to read and write if HERMES is to write there.</p>",
                 "Key of the request tracker<br><span class=\"qualifier\">given by the variable HERMES_REQUEST_TRACKER_KEY</span></span> <input type=\"password\" name=\"requestKey\" autocomplete=\"new-password\">",
                 "<input type=\"checkbox\" name=\"clear:token\"> Clear",
             )
