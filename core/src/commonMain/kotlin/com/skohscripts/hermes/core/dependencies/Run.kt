@@ -135,7 +135,8 @@ fun DependencySettings.sectionFormat(workItemLink: Regex, requestLink: Regex, el
  * the caller, by request number (R24); [requests] is what it knows of requests (R26), and [linked] the requests that
  * the links tie to each work item, by work item number (R28); [today] is the day that the due date of a milestone it
  * creates is counted from, without which it creates none (R44); [across] is what the items have with those of other
- * projects, in a product of several trackers: they count, and nothing is written to them (product R18).
+ * projects, in a product of several trackers: they count, and nothing is written to them (product R18); a caller that
+ * does not read the other trackers [believesRows], those of the section, for what no link tells (ci-robot R18).
  */
 class DependencyRun(
     private val tracker: DeliveryTracker,
@@ -147,8 +148,9 @@ class DependencyRun(
     private val linked: Map<Long, List<Long>> = emptyMap(),
     private val today: LocalDate? = null,
     private val across: TrackerLinks? = null,
+    believesRows: Boolean = false,
 ) {
-    private val format = settings.sectionFormat(workItemLink, requestLink, across?.reader)
+    private val format = settings.sectionFormat(workItemLink, requestLink, across?.reader).copy(believesRows = believesRows)
     private val steering = Markers(settings.steeringMarkers.start, settings.steeringMarkers.end)
     private val scale = settings.priorityScale
     private val labels = Capability.LABELS in tracker.capabilities
@@ -180,9 +182,9 @@ class DependencyRun(
         val rewrites = mutableMapOf<Long, Int>()
     }
 
-    /** Reads the project (R15), then plans the steps in order; nothing is written. Throws [TrackerException] when a read fails. */
-    suspend fun plan(): RunPlan {
-        val items = tracker.workItems().map(::Copy)
+    /** Reads the project (R15), but its work items when the caller has [read] them, then plans the steps in order; nothing is written. Throws [TrackerException] when a read fails. */
+    suspend fun plan(read: List<WorkItem>? = null): RunPlan {
+        val items = (read ?: tracker.workItems()).map(::Copy)
         // The first milestone of each title, as a lookup by title finds it.
         val ids = if (milestones) tracker.milestones().distinctBy { it.title }.associate { it.title to it.id } else emptyMap()
         val planning = Planning(items, ids.toMutableMap())

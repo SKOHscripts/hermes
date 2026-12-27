@@ -11,10 +11,14 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.profile.CategorisationSettings
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ReminderSettings
 import com.skohscripts.hermes.core.robot.ReminderJournal
 import com.skohscripts.hermes.core.robot.ReminderRun
+import com.skohscripts.hermes.core.robot.linksAround
 import com.skohscripts.hermes.providers.gitlab.GitLabStub
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import kotlinx.coroutines.test.runTest
@@ -60,6 +64,20 @@ class ReminderRunTest {
     private fun GitLabStub.sent() = writes.map { "${it.method.value} ${it.url.encodedPath.substringAfter("/issues")}" }
 
     private fun GitLabStub.notesRead() = requests.count { it.method.value == "GET" && it.url.encodedPath.endsWith("/notes") }
+
+    /** ci-robot R18: a section that names a work item of another project of the profile suggests no theme of the work item of that number here. */
+    @Test
+    fun suggestsNoThemeOfAnotherProject() = runTest {
+        val items = listOf(
+            item(1, "2026-03-10T09:00:00Z", description = "Goal\n\n## Blocked by\n\nhttps://tracker.example.org/group/lib/-/issues/6 and #7"),
+            item(6, "2026-03-05T09:00:00Z", "priority::low", "theme:billing:invoices"),
+            item(7, "2026-03-06T09:00:00Z", "priority::low", "theme:search:ranking"),
+        )
+        val product = Product("team", listOf("app", "lib").map { Profile(it, deliveryTracker = DeliveryTrackerSettings("gitlab", API, "group/$it", name = it), dependencies = runSettings) }, emptyList())
+        val reader = product.linksAround(product.trackers.first(), items, emptyList(), GitLabTracker.WORK_ITEM_LINK, REQUEST_LINK).reader
+        val run = ReminderRun(gitlab(GitLabStub(items)), categorisation, runSettings, GitLabTracker.WORK_ITEM_LINK, REQUEST_LINK, reader)
+        assertEquals("reminder to @ana: missing Priority, Theme; suggested themes: theme:search:ranking", run.plan(items, now, 30, false, 0).actions.single().text)
+    }
 
     /** ci-robot R12, R16, R17: a run reminds, follows up, marks the exhausted item and lifts, in that order, the label before the comment, with the themes of the section and of the links. */
     @Test

@@ -694,7 +694,9 @@ Phase 5, named here.
   gives the blocked items the themes that the fixture lists with each item.
 - `Run.kt`: `DependencyRun` (R15 to R24), built with a `DeliveryTracker`, the profile's `DependencySettings`, the
   work-item link and the request link (R45), the request versions, what is known of the requests and the requests
-  linked to each work item (none by default). `plan()` reads the items and milestones (R15), then runs the private
+  linked to each work item (none by default); in a product of several trackers, what the items have with those of other
+  projects and, for WALL-E, that it believes the rows of these (`ci-robot.md` R18). `plan()` reads the items, unless its
+  caller gives those it has read, and the milestones (R15), then runs the private
   steps over a mutable copy of each item (`Copy`: labels, milestone, description, and the description a rewrite
   expects): `requestBlockers` (R28), `themes` (R16), `links` (R17), `propagation` (R18), `sections` (R19, R26, R27),
   `derivedStates` (R20), each gated by the
@@ -731,7 +733,7 @@ None: nothing is stored.
 | `priorityLevel` | labels, priority scale | the level from 1, or `null` |
 | `toWorkItemChange` | the item's current level or `null`, priority scale, milestone IDs by title | `WorkItemChange` or `null` |
 
-| `DependencyRun.plan` | none (the tracker, settings, links and request versions are the run's) | `RunPlan(items, notes, writes, planned)` |
+| `DependencyRun.plan` | the items when the caller has read them (the tracker, settings, links and request versions are the run's) | `RunPlan(items, notes, writes, planned)` |
 | `DependencyRun.apply` | the writes to send, in order; the tracker they go to, the run's by default | one `RunResult(write, error)` per write |
 | `DependencySettings.sectionFormat` | the work-item link, the request link (R45) | `SectionFormat` |
 

@@ -8,12 +8,14 @@ import com.skohscripts.hermes.core.dependencies.DependencyRun
 import com.skohscripts.hermes.core.dependencies.RunStep
 import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.Access
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.robot.DryRunMode
 import com.skohscripts.hermes.core.robot.ModeOrigin
 import com.skohscripts.hermes.core.robot.ReminderRun
 import com.skohscripts.hermes.core.robot.dryRunMode
+import com.skohscripts.hermes.core.robot.linksAround
 import com.skohscripts.hermes.core.robot.trackerOfPipeline
 import com.skohscripts.hermes.providers.ERROR_OUTPUT
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
@@ -105,13 +107,14 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
     if (path == null || token == null) {
         return fail(err, "missing " + listOfNotNull("--profile".takeIf { path == null }, "GITLAB_TRIAGE_TOKEN".takeIf { token == null }).joinToString(", "))
     }
-    val (several, profile) = try {
+    val (product, profile) = try {
         val product = parseProduct(readText(path) ?: return fail(err, "profile $path: cannot be read"))
-        if (product.trackers.size == 1) false to product.single() else true to product.trackerOfPipeline(values["--api-url"], values["--project"], env)
+        product to if (product.trackers.size == 1) product.single() else product.trackerOfPipeline(values["--api-url"], values["--project"], env)
     } catch (e: ProfileException) {
         e.problems.forEach { err("wall-e: profile $path: $it") }
         return 2
     }
+    val several = product.trackers.size > 1
     profile.retired.forEach { err("wall-e: profile $path: $it: no longer used, it can stay") }
     val delivery = profile.deliveryTracker
     // The requests of a GitLab, with its token, must not leave for another tracker (providers R39).
@@ -130,9 +133,17 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
         install("failures") { attributes.put(ERROR_OUTPUT) { err("wall-e: $it") } }
     }.use { client ->
         val tracker = GitLabTracker(apiUrl, project, token, client, writes, plan = requests)
-        val run = DependencyRun(tracker, settings, GitLabTracker.WORK_ITEM_LINK, profile.requestLink)
-        val plan = try {
-            run.plan()
+        val (run, plan, links) = try {
+            // Read once, for the run and for what this tracker says of the others (ci-robot R18).
+            val items = tracker.workItems()
+            val native = if (!several || Part.LINKS !in delivery.parts) emptyList() else try {
+                tracker.nativeLinks()
+            } catch (e: TrackerException) {
+                return@use fail(err, "the links of ${delivery.name} with other projects cannot be read: ${e.message}")
+            }
+            val links = if (several) product.linksAround(profile, items, native, GitLabTracker.WORK_ITEM_LINK, profile.requestLink) else null
+            val run = DependencyRun(tracker, settings, GitLabTracker.WORK_ITEM_LINK, profile.requestLink, across = links, believesRows = true)
+            Triple(run, run.plan(items), links)
         } catch (e: TrackerException) {
             return@use fail(err, "${e.message}")
         }
@@ -171,7 +182,7 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
         for (write in kept) send(write.item, write.text) { run.apply(listOf(write)).singleOrNull()?.error }
         val categorisation = profile.categorisation
         if (categorisation?.reminders != null) {
-            val reminders = ReminderRun(tracker, categorisation, settings, GitLabTracker.WORK_ITEM_LINK, profile.requestLink)
+            val reminders = ReminderRun(tracker, categorisation, settings, GitLabTracker.WORK_ITEM_LINK, profile.requestLink, links?.reader)
             val journal = reminders.plan(plan.planned, now, maxReminders, force, ordered.size - kept.size)
             journal.problems.forEach { err("wall-e: $it") }
             journal.lines.forEach(out)

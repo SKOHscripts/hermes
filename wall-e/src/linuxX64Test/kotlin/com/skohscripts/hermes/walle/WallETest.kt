@@ -7,6 +7,8 @@ import com.skohscripts.hermes.conformance.Fault
 import com.skohscripts.hermes.core.Comment
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.LinkedItem
+import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import kotlinx.cinterop.ByteVar
@@ -63,6 +65,12 @@ class WallETest {
     /** Item 1 lacks an ancestor label, item 2 is blocked by item 3 without the native link; no milestone. */
     private fun project(vararg items: WorkItem = arrayOf(item(1, labels = listOf("theme:a:b")), item(2, section("#3")), item(3))) =
         FakeGitLab(TOKEN).apply { addProject(PROJECT, items.toList()) }
+
+    /** The profile of the tests with these [trackers] in place of its own, each the keys of one, written to [path]. */
+    private fun several(path: String, vararg trackers: String) = path.also {
+        val listed = "\"product\": {\"trackers\": [${trackers.joinToString { "{$it}" }}]}"
+        writeFile(it, readFile(PROFILE).replace(Regex("\"deliveryTracker\": \\{[^}]*\\}"), listed).replace(Regex(",\\s*\"requestTracker\": \\{[^}]*\\}"), ""))
+    }
 
     private fun real(apiUrl: String) = arrayOf("--profile", PROFILE, "--api-url", apiUrl, "--project", PROJECT)
 
@@ -349,17 +357,13 @@ class WallETest {
         withTracker(fake) { apiUrl ->
             val farServer = FakeGitLabServer.start(far)
             try {
-                val trackers = listOf(
+                val product = several(
+                    "build/wall-e-several-trackers.json",
                     """"name": "app", "provider": "gitlab", "apiUrl": "$apiUrl", "project": "$PROJECT", "access": "write"""",
                     """"name": "far", "provider": "gitlab", "apiUrl": "${farServer.apiUrl}", "project": "group/lib", "access": "write"""",
                     """"name": "lib", "provider": "gitlab", "apiUrl": "$apiUrl", "project": "group/lib", "access": "write"""",
                     """"name": "doc", "provider": "gitlab", "apiUrl": "$apiUrl", "project": "group/doc"""",
                     """"name": "site", "provider": "github", "apiUrl": "https://api.github.com", "project": "group/site", "access": "write"""",
-                )
-                val product = "build/wall-e-several-trackers.json"
-                writeFile(
-                    product,
-                    readFile(PROFILE).replace(Regex("\"deliveryTracker\": \\{[^}]*\\}"), "\"product\": {\"trackers\": [${trackers.joinToString { "{$it}" }}]}").replace(Regex(",\\s*\"requestTracker\": \\{[^}]*\\}"), ""),
                 )
                 suspend fun inPipeline(vararg variables: Pair<String, String>) = wallE("--profile", product, env = mapOf("GITLAB_TRIAGE_TOKEN" to TOKEN, *variables))
 
@@ -385,6 +389,36 @@ class WallETest {
             } finally {
                 farServer.stop()
             }
+        }
+    }
+
+    /** ci-robot R18: a blocker of another project of the profile, named by a section or by a native link, keeps its row and the blocked label, and nothing reaches the work item of its number here; native links that cannot be read stop the run (exit 2), unless the tracker takes no part in them. */
+    @Test
+    fun keepsTheBlockersOfOtherProjects() {
+        val lib = "https://gitlab.example.org/group/lib/-/issues"
+        val fake = project(item(2, section("$lib/3"), listOf("priority::1", "state::ready")), item(3, labels = listOf("priority::3")), item(4, labels = listOf("priority::1", "state::blocked")))
+        fake.setNativeLinks(PROJECT, NativeLinks(4, blockedBy = listOf(LinkedItem("$lib/5", "Five", WorkItemState.OPEN))))
+        withTracker(fake) { apiUrl ->
+            // The other tracker is never asked: nothing answers at its address.
+            fun profile(more: String = "") = several(
+                "build/wall-e-other-projects.json", """"name": "app", "provider": "gitlab", "apiUrl": "$apiUrl", "project": "$PROJECT", "access": "write"$more""",
+                """"name": "lib", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "group/lib"""",
+            )
+            suspend fun inPipeline(profile: String) = wallE("--profile", profile, env = mapOf("GITLAB_TRIAGE_TOKEN" to TOKEN, "CI_API_V4_URL" to apiUrl, "CI_PROJECT_PATH" to PROJECT))
+
+            assertEquals(0, inPipeline(profile()), "$err")
+            assertEquals("| [group/lib#3]($lib/3) | Tracker | - | - | **blocking** |", fake.workItem(PROJECT, 2).description.lines().last { it.startsWith("| ") })
+            assertEquals(listOf("priority::1", "state::blocked"), fake.workItem(PROJECT, 2).labels)
+            assertEquals(setOf("/projects/group%2Fapp/issues/2"), fake.writes.map { it.path.substringAfter("/api/v4") }.toSet())
+
+            val sent = fake.writeAttempts
+            clear()
+            fake.failingQueries = setOf("NativeLinks")
+            assertEquals(2, inPipeline(profile()))
+            assertTrue(err.last().startsWith("wall-e: the links of app with other projects cannot be read: "), "$err")
+            assertEquals(sent, fake.writeAttempts)
+            clear()
+            assertEquals(0, inPipeline(profile(""", "parts": ["backlog"]""")), "$err")
         }
     }
 

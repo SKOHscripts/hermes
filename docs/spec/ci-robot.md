@@ -94,7 +94,9 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   - it would write, not simulate (R2), and the access of its tracker is "read" (`product.md` R7): "wall-e: <name> is
     read-only in the profile";
   - the project or its milestones cannot be read, or the token cannot be sent: "wall-e: <message>", the message of
-    `providers.md` R5, after what the HTTP library or the decoder says, on a line of its own, when it is what failed.
+    `providers.md` R5, after what the HTTP library or the decoder says, on a line of its own, when it is what failed;
+  - the native links that R18 needs cannot be read, as the blocked label would then be wrong: "wall-e: the links of
+    <name> with other projects cannot be read: <message>".
 - **R7.** WALL-E verifies the tracker's certificate against the bundle at the path in `SSL_CERT_FILE` when that
   variable names a file, and against `/etc/ssl/certs/ca-certificates.crt` otherwise; it goes through the proxy given by
   `https_proxy` or `HTTPS_PROXY` (and `http_proxy` for an `http` address), except for the hosts of `no_proxy` or
@@ -107,26 +109,40 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   - The address is that of `--api-url`, else of `CI_API_V4_URL`. The project is that of `--project` alone when it is
     given, else of `CI_PROJECT_ID` or of `CI_PROJECT_PATH`, as a profile holds the number or the path. A job of GitHub
     Actions has none of these three variables: there, they are those of `GITHUB_API_URL` and `GITHUB_REPOSITORY`. An
-    empty variable counts as absent. Both are compared whatever the case, without the "/" that may end an address.
+    empty variable counts as absent. Both are compared whatever the case, without the "/" that may end an address. When
+    the profile holds the number, WALL-E goes on with the path that the run says: the texts and the native links know a
+    project by its path only.
   - The profile never gives what the run does not say, and the project alone never chooses: two GitLab may each have a
     project of that path or of that number.
   - WALL-E then takes from the profile what it gives for this tracker (`product.md` R5): its address, its project, its
     access (R6) and its words. So the token, which is that of the pipeline, goes to an address that the profile lists
-    and that the run names, and to no other. The `parts` of the tracker (`product.md` R48) change nothing: they say which
-    pages show it.
+    and that the run names, and to no other. Of the `parts` of the tracker (`product.md` R48), only `links` changes
+    something here, as said below: the others say which pages show it.
+  - WALL-E asks the other trackers nothing. It knows their projects from the profile, so it tells in a blocked-by
+    section the work items of other projects from its own (`product.md` R18), for the dependency run as for the
+    reminders (R12): such a blocker keeps its row and counts for the blocked label, and its number is none of this
+    tracker's.
+  - The state of such a blocker, open or closed, is what a native link of this tracker says (`providers.md` R50), which
+    WALL-E reads when the `parts` of the tracker hold `links`; without a link, what its row says, where the application,
+    which reads every tracker, wrote it: "closed" and "development finished" lift it. As a link does not say that the
+    development is finished, a row that says so lifts a blocker whose link is open. When neither says anything, the
+    blocker is unread, and blocks (`product.md` R19).
   - A repository of GitHub is found the same way, then stops the run as `providers.md` R39 says.
   - With one delivery tracker, R1 holds as it is, and nothing of R18 to R20 applies.
 - **R19.** When WALL-E works on one tracker of several, its second line, after the mode (R2), names it: "Tracker: <name>,
   <project> at <address>." The numbers in the lines that follow are those of this tracker (`product.md` R3).
-- **R20.** When none of the trackers is the one of R18, or several are, WALL-E sends nothing, prints nothing on the
-  standard output and exits 2, with one line on the standard error, which starts as the others about the profile do
-  (R6), "wall-e: profile <path>: product: ". <run> is what the run says, "<number> or <path> at <address>" or, with one
-  name for the project, "<project> at <address>"; <trackers> is the list "<name> (<project> at <address>), …":
+- **R20.** When none of the trackers is the one of R18, when several are, or when the path of a project is not known,
+  WALL-E sends nothing, prints nothing on the standard output and exits 2, with one line on the standard error, which
+  starts as the others about the profile do (R6), "wall-e: profile <path>: product: ". <run> is what the run says,
+  "<number> or <path> at <address>" or, with one name for the project, "<project> at <address>"; <trackers> is the list
+  "<name> (<project> at <address>), …":
   - none is: "none of its delivery trackers is <run>, the project of this run: it lists <trackers>";
   - several are, such as a project listed by its number and by its path: "<name> and <name> are both <run>, the project
     of this run: keep one of them";
   - the run does not say its address or its project: "nothing says which of its delivery trackers is the project of this
-    run: run WALL-E in its pipeline, or give --api-url and --project; it lists <trackers>".
+    run: run WALL-E in its pipeline, or give --api-url and --project; it lists <trackers>";
+  - the profile gives a tracker by the number of its project, and it is another one than that of R18, or the run does
+    not say its path: "<name> gives its project by a number, <number>: give its path, by which the texts name it".
 
 #### The author reminders
 
@@ -257,11 +273,16 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   (`dependencies.md` R16 to R18).
 - A description changed by a person while WALL-E runs: that rewrite fails, exit 1, and is planned again at the next
   run (`dependencies.md` R22).
-- A blocker of another project, named by its address in a blocked-by section: WALL-E takes its number for one of its own
-  project, with several trackers as with one. When `app#2` waits for the issue 3 of `lib`, it raises the priority of
-  `app#3`, links `app#2` to it, writes `#3` in the section in place of the address and sets the blocked state. This
-  ends when it gives the engine the links between trackers (`product.md` R18), which must come before a product of several
-  trackers is opened to users.
+- A blocker of another project, named by its address in a blocked-by section, in a profile of one tracker: WALL-E takes
+  its number for one of its own project, as the application does then.
+- A blocker of another project that only a native link names, and that the token of WALL-E may not read: a GitLab does
+  not list this link (`providers.md` R50), so WALL-E lifts the blocked label that the application, with the token of a
+  person who reads both projects, sets. Named in the section, the blocker counts for both.
+- A blocker of another project that only a native link names, and whose development is finished: no row says so to
+  WALL-E, which sets the blocked label that the application lifts. Named in the section, the blocker is lifted for both.
+- A blocker typed as GitLab writes a project of the same group, `tool#3`, when that project is not in the product: it
+  names nothing, and is lost when the section is written again, by WALL-E as by the application. Its web address, or
+  `group/tool#3`, keeps its row.
 - Two pipelines at once: each reads and guards on its own; the last write wins, as in the reference.
 - `--max-writes 0`: nothing is sent; every write is postponed and listed in the slice line.
 - `--max-reminders 0`: no reminder and no follow-up is sent, and no comment is read, so no exhausted item is
@@ -301,12 +322,16 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
 - R7: `WallETest.kt::readsOverHttpWithCurl`, `WallETest.kt::caBundleFollowsSslCertFile`,
   `WallETest.kt::helpPrintsUsage` (the Curl engine's CA bundle is the file of `SSL_CERT_FILE` when it names one, the
   default path otherwise; a real handshake is `skeleton.md` A1's).
-- R18: the options, the variables of GitLab CI and of GitHub Actions, the number and the path, the same project at another
-  address (`PipelineTrackerTest.kt::takesTheTrackerOfItsPipeline`); a run writes to this tracker only, with its access,
-  and a repository of GitHub stops it (`WallETest.kt::worksOnTheTrackerOfItsPipeline`).
+- R18: the options, the variables of GitLab CI and of GitHub Actions, the number and the path, the same project at
+  another address (`PipelineTrackerTest.kt::takesTheTrackerOfItsPipeline`); a run writes to this tracker only, with its
+  access, and a repository of GitHub stops it (`WallETest.kt::worksOnTheTrackerOfItsPipeline`); a blocker of another
+  project keeps its row and its state, from a native link or from the row, and its number is none of this tracker's, in
+  the run (`DependencyRunTest.kt::believesTheRowsOfTrackersNotRead`), in the reminders
+  (`ReminderRunTest.kt::suggestsNoThemeOfAnotherProject`) and in what WALL-E sends, the links refused included
+  (`WallETest.kt::keepsTheBlockersOfOtherProjects`).
 - R19: the line of the tracker, absent with one (`WallETest.kt::worksOnTheTrackerOfItsPipeline`,
   `WallETest.kt::runsTheDependencyRunForReal`).
-- R20: the three sentences (`PipelineTrackerTest.kt::stopsWithoutOneTracker`); the exit code, and nothing on the standard
+- R20: the four sentences (`PipelineTrackerTest.kt::stopsWithoutOneTracker`); the exit code, and nothing on the standard
   output (`WallETest.kt::worksOnTheTrackerOfItsPipeline`).
 - R8: the keys, their defaults and their refusals (`ProfileTest.kt::validatesTheReminderSettings`; the schema
   and the example profile are held to them by the tests of `skeleton.md` R7); WALL-E reminds
@@ -375,23 +400,26 @@ Phase 5, named here, or leaves parity.
 - `wall-e` (linuxX64Main), `Main.kt`: `main` reads the variables of § Interfaces and calls `run(args, env, out, err)`,
   which returns the exit code, so the tests call it in process. `run` parses the options, decides the mode with
   `dryRunMode` (R2), loads the profile with `parseProduct` (a POSIX read of the file), of which it takes the one tracker
-  (`Product.single`) or that of its pipeline (`Product.trackerOfPipeline`), builds `GitLabTracker` with the Curl
-  client, the profile's `DescriptionWrites` (a backup that keeps nothing) and, in a dry run, a plan list; then
-  `DependencyRun(tracker, settings, GitLabTracker.WORK_ITEM_LINK, profile.requestLink).plan()` (`dependencies.md`
-  R45), the summary (R3), the alert and the slice (R4), and `apply` write by write, printing the requests the plan list
-  gained (R5). With reminders in the profile, it then gives the work items the run planned, the instant, the cap and the
-  number of writes postponed to `ReminderRun.plan`, prints the journal's lines, applies its actions through the same
-  loop, and prints the coverage (R8, R16, R17). `run` takes the instant as a parameter, the system clock by default, so
-  the tests fix it.
+  (`Product.single`) or that of its pipeline (`Product.trackerOfPipeline`), builds `GitLabTracker` with the Curl client,
+  the profile's `DescriptionWrites` (a backup that keeps nothing) and, in a dry run, a plan list; reads the work items
+  once, for the run and, with several trackers, for `Product.linksAround` (R18); then `DependencyRun(tracker, settings,
+  GitLabTracker.WORK_ITEM_LINK, profile.requestLink, across, believesRows).plan(items)` (`dependencies.md` R45), the
+  summary (R3), the alert and the slice (R4), and `apply` write by write, printing the requests the plan list gained
+  (R5). With reminders in the profile, it then gives the work items the run planned, the instant, the cap and the number
+  of writes postponed to `ReminderRun.plan`, prints the journal's lines, applies its actions through the same loop, and
+  prints the coverage (R8, R16, R17). `run` takes the instant as a parameter, the system clock by default, so the tests
+  fix it.
 - `core`, `robot/Reminders.kt`, pure but for `ReminderRun`: `missingCriteria` (R9), `reminderPlan` (R10),
-  `reminderRecipients` (R11), `suggestedThemes` (R12), `reminderText` (R13), `reminderShare` (R15),
-  `reminderCoverage` and `coverageLines` (R17). `ReminderRun(tracker, categorisation, dependencies, workItemLink,
-  requestLink)` is the part that reads and writes: `plan` reads the comments (R14) and the links (R12) and answers a
-  `ReminderJournal`, its lines, its problems, its actions and its coverage; `apply` sends one action, the label
-  before the comment (R16). It is in `core` with the engine, so that the JVM tests run it against the connector.
-- `core`, `robot/PipelineTracker.kt`: `Product.trackerOfPipeline(apiUrl, project, env)` (R18), pure, takes the two options
-  and the variables and answers the profile of the tracker, or fails with the sentence of R20 as a profile that is not
-  valid does, so that WALL-E prints both the same way.
+  `reminderRecipients` (R11), `suggestedThemes` (R12), `reminderText` (R13), `reminderShare` (R15), `reminderCoverage`
+  and `coverageLines` (R17). `ReminderRun(tracker, categorisation, dependencies, workItemLink, requestLink, elsewhere)`
+  is the part that reads and writes: `plan` reads the comments (R14) and the links (R12) and answers a
+  `ReminderJournal`, its lines, its problems, its actions and its coverage; `apply` sends one action, the label before
+  the comment (R16). It is in `core` with the engine, so that the JVM tests run it against the connector.
+- `core`, `robot/PipelineTracker.kt`: `Product.trackerOfPipeline(apiUrl, project, env)` (R18), pure, takes the two
+  options and the variables and answers the profile of the tracker, or fails with the sentence of R20 as a profile that
+  is not valid does, so that WALL-E prints both the same way. `Product.linksAround(own, items, native, workItemLink,
+  requestLink)` (R18), pure too, answers the `TrackerLinks` of that tracker (`product.md` § Design), the others having
+  no work item.
 - `core`, `robot/DryRunMode.kt`: `dryRunMode(flag, variable)` (R2), pure, in `core` so that the conformance replay,
   which cannot depend on `wall-e`, reaches it.
 
@@ -490,7 +518,7 @@ wall-e:
 | R9 to R13 | `Reminders.kt` | `RemindersTest.kt`, `ConformanceReplayTest.kt`, `ReminderRunTest.kt` |
 | R14, R16 | `Reminders.kt::ReminderRun`, `Main.kt` | `ReminderRunTest.kt`, `WallETest.kt` |
 | R15, R17 | `Reminders.kt`, `Main.kt` | `RemindersTest.kt`, `ConformanceReplayTest.kt`, `ReminderRunTest.kt`, `WallETest.kt` |
-| R18 to R20 | `PipelineTracker.kt`, `Main.kt` | `PipelineTrackerTest.kt`, `WallETest.kt` |
+| R18 to R20 | `PipelineTracker.kt`, `Main.kt`, `Run.kt`, `Section.kt`, `Reminders.kt` | `PipelineTrackerTest.kt`, `DependencyRunTest.kt`, `ReminderRunTest.kt`, `WallETest.kt` |
 
 ### Decisions and pitfalls
 
@@ -545,6 +573,18 @@ wall-e:
 - **The address and the project both choose, or nothing does** (2026-12-27, #257, R18). Rejected: the project alone, which
   two GitLab may share; and, when the run does not say one, that of the profile, as with one tracker: the token of a
   pipeline would then go to an address that the pipeline never named.
+- **WALL-E believes the row of a blocker of another project** (2026-12-27, #257, R18): it has no token to read the other
+  tracker, and a project token rarely reads another project. In the application, which reads every tracker, a blocker
+  that is unread blocks whatever its row says (`product.md` R19): read so by WALL-E, every row lifted by the application
+  would set the blocked label again at each run of the pipeline, and the application would lift it at each of its own.
+  A native link comes first, but for "development finished": the near-final states are labels, which no link gives.
+- **The native links are read, or the run stops** (2026-12-27, #257, R6, R18): without them, WALL-E would lift the
+  blocked label of each work item that only such a link blocks, which the application sets. A GitLab that refuses them
+  is one to take `links` out of the `parts` of: both then leave them aside.
+- **Another project given by its number stops the run** (2026-12-27, #257, R20): HERMES learns the path of such a
+  project from the work items that it reads, and WALL-E reads none there. `lib#7`, typed in a section, would name
+  nothing, and be lost when the section is written again. The profile of the pipeline may be a file of its own: in that
+  of the application, a project that changes from its number to its path is another project for what HERMES keeps.
 - **The number and the path are both compared** (2026-12-27, #257, R18). Pitfall: `CI_PROJECT_ID` is a number, while most
   profiles hold the path, which is in `CI_PROJECT_PATH`. `--project` stands alone: with it, the path of the pipeline would
   name a second project.

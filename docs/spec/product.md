@@ -296,8 +296,9 @@ taken alone.
   - A dependency run writes to its tracker alone: it keeps a row for each blocker of another project that the section
     declares, with its state (`dependencies.md` R13), and counts them, with those that a native link alone gives, for
     the blocked label (R8 there). It writes no row for a native link with another project, and creates no link between
-    two trackers, before R24. The priorities, the releases, the order of the themes and the releases out of order stay
-    inside a tracker.
+    two trackers, before R24. WALL-E, which reads its own tracker alone, takes the state of these blockers from its
+    native links and from their rows (`ci-robot.md` R18). The priorities, the releases, the order of the themes and
+    the releases out of order stay inside a tracker.
 - **R19.** (lot 1) When the other end is outside the product, HERMES shows it with its address, and its title and state
   when the tracker gives them. An open blocker outside the product blocks; one whose state is unknown is "unread", and
   blocks too.
@@ -1087,10 +1088,9 @@ repeated for several.
 - **What the patterns of the references repeat is bounded** (2026-12-27, R18, R20): 25 names in a path, above the 22 of
   the deepest project of GitLab, and 300 characters in the text of a link. Anybody writes in a public project, and a
   text of 6 kB, "a/a/a…", overflowed the stack: one work item stopped the reading of the whole product.
-- **What still reads a section without the other trackers** (2026-12-27, a limit): the learning base, the first day of
-  "Blocked since" when the profile has no blocked label, and WALL-E. They take the address of another project for a
-  number of their own, as with one tracker, and a rewrite by WALL-E would drop such a row. To give them the links
-  before a product of several trackers is accepted at start.
+- **What still reads a section without the other trackers** (2026-12-27, a limit): the learning base, and the first day
+  of "Blocked since" when the profile has no blocked label. They take the address of another project for a number of
+  their own, as with one tracker. To give them the links before a product of several trackers is accepted at start.
 
 ### Open questions
 
