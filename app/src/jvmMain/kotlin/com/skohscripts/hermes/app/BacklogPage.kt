@@ -302,7 +302,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
         message("backlog.heading"),
         line = { projectLines(model.shown, { it.of }) { refreshed(it.refreshedAt) } },
     ) {
-        refreshButton("/work-items")
+        refreshButton("/work-items", model.filter.trackers)
         if (model.cached.isNotEmpty()) a(href = address(model.filter, "/work-items.csv"), classes = LINK_BUTTON) {
             id = "export"
             +message("backlog.export")

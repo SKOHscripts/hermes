@@ -5,7 +5,7 @@ import com.skohscripts.hermes.core.forecast.Throughput
 import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.profile.DependencySettings
-import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.WorkQueueSettings
 import com.skohscripts.hermes.core.queues.Initiative
 import com.skohscripts.hermes.core.queues.InitiativePlan
@@ -22,11 +22,11 @@ import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.Url
 import io.ktor.server.application.Application
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
@@ -51,16 +51,13 @@ internal class ToDoSettings(private val store: LocalStore, private val tracker: 
         set(value) = store.saveSetting(tracker, project, "toDo.initiatives", Json.encodeToString(value))
 }
 
-/** What the "To do" page shows (work-queues R22 to R32, R38, R39). */
+/** What the "To do" page shows of the tracker [of] (work-queues R22 to R32, R38, R39, product R43). */
 internal class ToDoModel(
-    val profile: Profile,
-    /** What the [profile] says of the workflow, with the default of each key that it leaves out (R23). */
+    val of: Reached,
+    /** What its profile says of the workflow, with the default of each key that it leaves out (R23). */
     val dependencies: DependencySettings,
     val queues: WorkQueueSettings,
-    val projectLine: String,
     val refreshedAt: String?,
-    val notice: Said?,
-    val today: String,
     val keptLimit: Int,
     val limit: Int,
     val initiatives: List<Initiative>,
@@ -75,6 +72,12 @@ internal class ToDoModel(
     val planned: Map<Long, PlanItem>,
 )
 
+/**
+ * The "To do" page of [today]: the trackers [shown], those of its [names] that the filter has [kept] (product R43), the names of those
+ * that are [notHere] (product R48), and the [notice] of the last action.
+ */
+internal class ToDo(val shown: List<ToDoModel>, val names: List<String>, val kept: List<String>, val notHere: List<String>, val notice: Said?, val today: String)
+
 /** The rows of the initiatives form in the order of their ranks; a rank that is no whole number counts as its position (work-queues R31). */
 internal fun orderedRows(ranks: List<String>, names: List<String>, themes: List<String>, weights: List<String>): List<InitiativeRow> =
     names.indices
@@ -82,70 +85,78 @@ internal fun orderedRows(ranks: List<String>, names: List<String>, themes: List<
         .sortedBy { it.first }
         .map { it.second }
 
-/**
- * The routes of the "To do" page (work-queues R22 to R34): the plan of the cached work items of [profile]'s project
- * and its settings kept in [store]; [notice] is what the last refresh said.
- */
-internal fun Application.toDoPage(profile: Profile, store: LocalStore, notice: Notice, today: () -> LocalDate = LocalDate::now) {
+/** The plan of the cached work items of the tracker [of] on that [day], with its settings kept in [store]; [oneOffLimit] takes the place of its limit (work-queues R30). */
+private fun toDoModel(of: Reached, store: LocalStore, oneOffLimit: Int?, day: String): ToDoModel {
+    val profile = of.profile
     val delivery = profile.deliveryTracker
     val settings = ToDoSettings(store, delivery.apiUrl, delivery.project)
+    val cached = store.workItemsOf(of)
+    val dependencies = profile.dependencies ?: DependencySettings()
+    val queues = profile.workQueues ?: WorkQueueSettings()
+    val keptLimit = settings.queueLimit
+    val limit = oneOffLimit ?: keptLimit
+    val initiatives = settings.initiatives
+    val otherWeight = settings.otherWeight
+    val planned = planItems(cached, dependencies, queues, delivery.workItemLink, requestLink = profile.requestLink)
+    val separator = dependencies.themes?.separator ?: ":"
+    // The throughput of the forecast, over the whole cache (forecast R2).
+    val throughput = teamThroughput(flowItems(cached, dependencies.workflowStates), dependencies.nearFinalStates, day, profile.forecast.throughputWeeks)
+    return ToDoModel(
+        of = of,
+        dependencies = dependencies,
+        queues = queues,
+        refreshedAt = store.refreshTime(delivery),
+        keptLimit = keptLimit,
+        limit = limit,
+        initiatives = initiatives,
+        otherWeight = otherWeight,
+        knownThemes = planned.flatMap { it.themes }.distinct().sorted(),
+        plan = initiativePlan(planned, queueRules(dependencies, queues), initiatives, day, separator, otherWeight, limit, queues.dueSoonDays),
+        items = cached.associateBy { it.number },
+        releases = releasePlan(planned, ThemeRules(separator, dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel), throughput.perWeek, day),
+        throughput = throughput,
+        planned = planned.associateBy { it.id },
+    )
+}
 
-    fun model(oneOffLimit: Int?): ToDoModel {
-        val cached = store.workItems(delivery.apiUrl, delivery.project)
-        val dependencies = profile.dependencies ?: DependencySettings()
-        val queues = profile.workQueues ?: WorkQueueSettings()
-        val keptLimit = settings.queueLimit
-        val limit = oneOffLimit ?: keptLimit
-        val initiatives = settings.initiatives
-        val otherWeight = settings.otherWeight
-        val day = today().toString()
-        val planned = planItems(cached, dependencies, queues, delivery.workItemLink, requestLink = profile.requestLink)
-        val separator = dependencies.themes?.separator ?: ":"
-        // The throughput of the forecast, over the whole cache (forecast R2).
-        val throughput = teamThroughput(flowItems(cached, dependencies.workflowStates), dependencies.nearFinalStates, day, profile.forecast.throughputWeeks)
-        return ToDoModel(
-            profile = profile,
-            dependencies = dependencies,
-            queues = queues,
-            projectLine = message("page.projectLine", delivery.project, Url(delivery.apiUrl).host),
-            refreshedAt = store.refreshTime(delivery),
-            notice = notice.take(),
-            today = day,
-            keptLimit = keptLimit,
-            limit = limit,
-            initiatives = initiatives,
-            otherWeight = otherWeight,
-            knownThemes = planned.flatMap { it.themes }.distinct().sorted(),
-            plan = initiativePlan(planned, queueRules(dependencies, queues), initiatives, day, separator, otherWeight, limit, queues.dueSoonDays),
-            items = cached.associateBy { it.number },
-            releases = releasePlan(planned, ThemeRules(separator, dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel), throughput.perWeek, day),
-            throughput = throughput,
-            planned = planned.associateBy { it.id },
-        )
-    }
-
+/**
+ * The routes of the "To do" page (work-queues R22 to R34): the plan of each of the [trackers] whose parts hold it (product R43, R48),
+ * the names of the others being [notHere], and their settings, kept in [store]; [notice] is what the last action said.
+ */
+internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, notice: Notice, notHere: List<String> = emptyList(), today: () -> LocalDate = LocalDate::now) {
+    val covered = trackers.filter { Part.QUEUES in it.profile.deliveryTracker.parts }
+    val names = covered.mapNotNull { it.name }
     routing {
         get("/to-do") {
             val oneOff = call.request.queryParameters["limit"]?.toIntOrNull()?.takeIf { it >= 0 }
-            val model = withContext(Dispatchers.IO) { model(oneOff) }
-            call.respondHtml { toDoView(model, call.viewer) }
+            val kept = call.keptTrackers(names)
+            val day = today().toString()
+            val shown = withContext(Dispatchers.IO) { covered.filter { it.keptBy(kept) }.map { toDoModel(it, store, oneOff, day) } }
+            val page = ToDo(shown, names, kept, notHere, notice.take(), day)
+            call.respondHtml { toDoView(page, call.viewer) }
         }
-        post("/to-do/limit") {
-            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val limit = call.receiveParameters()["limit"]?.trim()?.toIntOrNull()?.takeIf { it >= 0 }
-            if (limit != null) withContext(Dispatchers.IO) { settings.queueLimit = limit }
-            call.seeOther("/to-do")
+        for (one in covered) settingRoutes(one, names, store)
+    }
+}
+
+/** The two forms of the page for the tracker [of] (work-queues R30, R31), which change its settings in [store] only; [names] are those of the filter of the page, which the answer returns to (product R4, R43). */
+private fun Route.settingRoutes(of: Reached, names: List<String>, store: LocalStore) {
+    val settings = of.profile.deliveryTracker.let { ToDoSettings(store, it.apiUrl, it.project) }
+    post(of.at("/to-do/limit")) {
+        if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+        val limit = call.receiveParameters()["limit"]?.trim()?.toIntOrNull()?.takeIf { it >= 0 }
+        if (limit != null) withContext(Dispatchers.IO) { settings.queueLimit = limit }
+        call.seeOther(keeping(call.keptTrackers(names), "/to-do"))
+    }
+    post(of.at("/to-do/initiatives")) {
+        if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+        val form = call.receiveParameters()
+        val rows = orderedRows(form.getAll("rank").orEmpty(), form.getAll("name").orEmpty(), form.getAll("themes").orEmpty(), form.getAll("weight").orEmpty())
+        val other = form["otherWeight"]?.trim().orEmpty()
+        withContext(Dispatchers.IO) {
+            settings.initiatives = normalizeInitiatives(rows, of.profile.dependencies?.themes?.prefix.orEmpty())
+            settings.otherWeight = if (other.isEmpty()) 0 else other.toIntOrNull()?.coerceAtLeast(0) ?: 1
         }
-        post("/to-do/initiatives") {
-            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val form = call.receiveParameters()
-            val rows = orderedRows(form.getAll("rank").orEmpty(), form.getAll("name").orEmpty(), form.getAll("themes").orEmpty(), form.getAll("weight").orEmpty())
-            val other = form["otherWeight"]?.trim().orEmpty()
-            withContext(Dispatchers.IO) {
-                settings.initiatives = normalizeInitiatives(rows, profile.dependencies?.themes?.prefix.orEmpty())
-                settings.otherWeight = if (other.isEmpty()) 0 else other.toIntOrNull()?.coerceAtLeast(0) ?: 1
-            }
-            call.seeOther("/to-do")
-        }
+        call.seeOther(keeping(call.keptTrackers(names), "/to-do"))
     }
 }

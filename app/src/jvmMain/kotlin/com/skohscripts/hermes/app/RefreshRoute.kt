@@ -7,7 +7,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
-import io.ktor.http.encodeURLParameter
+import io.ktor.http.formUrlEncode
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.ApplicationStopped
@@ -60,9 +60,11 @@ internal class Notice {
 
 /**
  * `POST /refresh` (work-queues R25) of every one of [trackers] (product R8), one at a time, and never beside what HERMES reads by itself with
- * [auto], under the same lock (storage R28); and `POST /refresh/history` (storage R26), whose readings wait for none of them.
+ * [auto], under the same lock (storage R28); and `POST /refresh/history` (storage R26), whose readings wait for none of them. Both return
+ * to the trackers that the page showed (product R43).
  */
 internal fun Application.refreshRoute(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit, refreshing: Mutex = Mutex(), auto: AutoRefresh? = null, history: HistoryReading = HistoryReading(trackers, store, err)) {
+    val names = trackers.mapNotNull { it.name }
     routing {
         post("/refresh") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
@@ -74,12 +76,12 @@ internal fun Application.refreshRoute(trackers: List<Reached>, store: LocalStore
                 withContext(Dispatchers.IO) { auto?.asked(read) }
                 notice.set(read.sortedBy { trackers.indexOf(it.of) }.said(store, err))
             }
-            call.seeOther(call.request.queryParameters["back"].takeIf { it in REFRESH_PAGES } ?: "/to-do")
+            call.seeOther(keeping(call.keptTrackers(names), call.request.queryParameters["back"]?.takeIf { it in REFRESH_PAGES } ?: "/to-do"))
         }
         post("/refresh/history") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             history.ask()?.let(notice::set)
-            call.seeOther("/milestones")
+            call.seeOther(keeping(call.keptTrackers(names)))
         }
     }
     monitor.subscribe(ApplicationStopped) { history.close() }
@@ -107,8 +109,8 @@ internal fun P.refreshed(refreshedAt: String?) {
     }
 }
 
-/** The "Refresh" button beside a title (work-queues R25), a text button whose form returns to [back]. */
-internal fun FlowContent.refreshButton(back: String) = form(action = "/refresh?back=${back.encodeURLParameter()}", method = FormMethod.post) {
+/** The "Refresh" button beside a title (work-queues R25), a text button whose form returns to [back], with the trackers that its filter has [kept] (product R43). */
+internal fun FlowContent.refreshButton(back: String, kept: List<String>) = form(action = "/refresh?${(listOf("back" to back) + kept.map { "tracker" to it }).formUrlEncode()}", method = FormMethod.post) {
     id = "refresh"
     button(type = ButtonType.submit, classes = TEXT_BUTTON) { +message("refresh.button") }
 }
@@ -134,8 +136,8 @@ internal fun historySentence(readAt: Instant?, cut: CutReading?, stands: Standin
     }
 }
 
-/** "Read the history", among the buttons of the page of the milestones (storage R26). */
-internal fun FlowContent.historyButton() = form(action = "/refresh/history", method = FormMethod.post) {
+/** "Read the history", among the buttons of the page of the milestones (storage R26), whose filter has [kept] some trackers (product R43). */
+internal fun FlowContent.historyButton(kept: List<String>) = form(action = keeping(kept, "/refresh/history"), method = FormMethod.post) {
     id = "read-history"
     button(type = ButtonType.submit) { +message("backfill.button") }
 }

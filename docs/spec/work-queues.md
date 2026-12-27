@@ -24,8 +24,9 @@ rewritten) implemented on 2026-12-25 (#245); the explanation before the queues a
 (R27, R32 as rewritten) on 2026-12-27 (#317). The plan read from top to bottom, whose rules are in
 [`plan-order.md`](plan-order.md) (R2, R3, R9 to R11, R16 to R19, R27, R28, R32, R33), on 2026-12-27 (#198). The plan of
 a short profile (R23 as rewritten, R41) on 2026-12-27 (#349). The project that holds nothing (R24 as rewritten) and
-the profile without blocked label (a part of R41) on 2026-12-27 (#353).
-Tickets: #80, #86, #178, #198, #245, #317, #349, #353.
+the profile without blocked label (a part of R41) on 2026-12-27 (#353). The page of a product of several trackers
+(`product.md` R43) on 2026-12-27 (#257).
+Tickets: #80, #86, #178, #198, #245, #257, #317, #349, #353.
 
 ## 1. Business need
 
@@ -181,7 +182,7 @@ the plan, where the product owner sets the initiatives and copies the list for t
   reads nothing from the tracker. Under the plan come the folded panels of the page, in this order: the view by
   release (R39), the capacity (R38) and "Settings of this page", whose line reads "lines per queue, priorities by
   initiative" and which holds the two forms of R30 and R31. It and the page of work items each link to the other
-  (`skeleton.md` R11).
+  (`skeleton.md` R11). In a product of several trackers, it covers them as `product.md` R43 says.
 - **R23.** When the profile lacks the `dependencies` or the `workQueues` object, or some of their keys, the page shows
   the plan all the same, with the default of each (`dependencies.md` R46, § Interfaces). With a name and a delivery
   tracker alone, every open work item is in "to qualify", in the order of R7: those with a due date first, the earliest
@@ -585,16 +586,18 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   `historySentence` says when a history was read, `historyButton` writes its button,
   `Notice` keeps the notice in memory until a page takes it, `refreshed` writes the refresh line and
   `refreshButton` its button, and `fromAnotherSite` is the check of R34.
-- `ToDoPage.kt` (application): `toDoPage` adds the routes `GET /to-do`, `POST /to-do/limit` and
-  `POST /to-do/initiatives` (R22, R30, R31), each `POST` after the check of R34;
-  `ToDoSettings` reads and keeps the three settings of the page through the store; `orderedRows` reads the rows of
-  the initiatives form. A refresh runs under a mutex.
+- `ToDoPage.kt` (application): `toDoPage` adds the routes `GET /to-do`, `POST /to-do/limit` and `POST
+  /to-do/initiatives` (R22, R30, R31), each `POST` after the check of R34, those of the settings once for each tracker
+  of the page (`product.md` R4); a `ToDoModel` is what it shows of one; `ToDoSettings` reads and keeps the three
+  settings of the page through the store; `orderedRows` reads the rows of the initiatives form. A refresh runs under a
+  mutex.
 - `ToDoView.kt`: `toDoView` writes the page with kotlinx.html, which escapes every text; the list is one element,
-  `#plan-copy`, whose parts carry `data-full-only` or `data-brief-only` when one copy only takes them, and inline
-  styles. `to-do.js`, read from the resources and written in the page, does the copies (R33, R39): each button
-  copies one element, `#plan-copy` or `#release-copy`. `capacityPanel` writes the panel of R38 and `releaseView`
-  the view of R39. `ToDoPage.kt` computes the throughput (`teamThroughput` over `flowItems`, `forecast.md` R2) and
-  the plan by release with the theme rules of the profile, the separator ":" without theme family.
+  `#plan-copy`, whatever the number of trackers (`product.md` R43), whose parts carry `data-full-only` or
+  `data-brief-only` when one copy only takes them, and inline styles. `to-do.js`, read from the resources and written in
+  the page, does the copies (R33, R39): each button copies one element, `#plan-copy` or `#release-copy`. `capacityPanel`
+  writes the panel of R38 and `releaseView` the view of R39. `ToDoPage.kt` computes the throughput (`teamThroughput`
+  over `flowItems`, `forecast.md` R2) and the plan by release with the theme rules of the profile, the separator ":"
+  without theme family.
 - `Texts.kt`: `message(key, arguments…)` reads `messages.properties` with the JDK's `ResourceBundle` and formats with
   `MessageFormat` in the root locale (R35); a missing key throws, which the test of R35 catches for every key. A
   French text takes the typography of French on the way, and `catalogueText` gives the words of a file as the
@@ -624,10 +627,10 @@ its migration `3.sqm` (`storage.md` R17).
 
 | Route | Parameters | Answer |
 |---|---|---|
-| `GET /to-do` | `limit` (optional, a whole number from 0) | 200, the page |
-| `POST /refresh` | none | 303 to `/to-do` |
-| `POST /to-do/limit` | form field `limit` | 303 to `/to-do` |
-| `POST /to-do/initiatives` | form fields `rank`, `name`, `themes`, `weight`, one of each per row, and `otherWeight` | 303 to `/to-do` |
+| `GET /to-do` | `limit` (optional, a whole number from 0); `tracker` (`product.md` R43) | 200, the page |
+| `POST /refresh` | `back`; `tracker` | 303 to the page of `back`, or to `/to-do` |
+| `POST /to-do/limit`, or `/to-do/limit/<name>` with several trackers | form field `limit` | 303 to `/to-do` |
+| `POST /to-do/initiatives`, or `/to-do/initiatives/<name>` with several trackers | form fields `rank`, `name`, `themes`, `weight`, one of each per row, and `otherWeight` | 303 to `/to-do` |
 
 A `QueueLine` holds the item's number, `inheritsFrom`, `unblocks`, `overdue`, `daysInState` and `solvable` (R8); an
 `InitiativeLine` adds its `initiative`, `via` (R14), `optional` (R15) and `blockedBy` (R17). An `InitiativeQueue` gives the

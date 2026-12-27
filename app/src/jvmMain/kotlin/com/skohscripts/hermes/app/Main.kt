@@ -600,7 +600,7 @@ private suspend fun serve(
         dryRunPages(ready.trackers, store, notice)
         historyPage(ready.trackers, store)
         learningPage(profile, record, dataFolder, saidOfTheBase, notice, door?.elsewhere ?: { false })
-        toDoPage(profile, store, notice)
+        toDoPage(ready.trackers, store, notice, product.without(Part.QUEUES))
         reportPage(ready.trackers.first(), store, notice)
         themesPages(ready.trackers, store, notice, err, product.without(Part.BACKLOG))
         releaseNotesPages(profile, tracker, store, notice, err)
