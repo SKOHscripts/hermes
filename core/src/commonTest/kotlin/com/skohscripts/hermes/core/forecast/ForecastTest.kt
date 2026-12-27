@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.core.forecast
 
+import com.skohscripts.wip.forecast.Percentiles
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -108,12 +109,12 @@ class ForecastTest {
     /** forecast R4: the percentile p of n results is the one of rank p × n / 100 rounded up, from 1 to n. */
     @Test
     fun ranksPercentilesByNearestRank() {
-        assertEquals(listOf(5_000, 8_500, 9_500), listOf(50, 85, 95).map { percentileRank(10_000, it) })
-        assertEquals(listOf(4, 6, 7), listOf(50, 85, 95).map { percentileRank(7, it) }) // 3.5, 5.95 and 6.65, rounded up
-        assertEquals(listOf(1, 1, 1), listOf(50, 85, 95).map { percentileRank(1, it) })
-        assertEquals(1, percentileRank(10, 0))
-        assertEquals(10, percentileRank(10, 100))
-        assertEquals(0, percentileRank(0, 50))
+        assertEquals(listOf(5_000, 8_500, 9_500), listOf(50, 85, 95).map { Percentiles.rank(10_000, it) })
+        assertEquals(listOf(4, 6, 7), listOf(50, 85, 95).map { Percentiles.rank(7, it) }) // 3.5, 5.95 and 6.65, rounded up
+        assertEquals(listOf(1, 1, 1), listOf(50, 85, 95).map { Percentiles.rank(1, it) })
+        assertEquals(1, Percentiles.rank(10, 0))
+        assertEquals(10, Percentiles.rank(10, 100))
+        assertEquals(0, Percentiles.rank(0, 50))
     }
 
     /**

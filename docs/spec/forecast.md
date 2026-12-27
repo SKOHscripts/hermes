@@ -22,7 +22,8 @@ Status: the core of the forecast implemented on 2026-12-19 (#103), the working d
 on 2026-12-19 (#38), the readiness of the releases implemented on 2026-12-19 (#123), the dashboard of a version
 on 2026-12-19 (#126), the team flow on 2026-12-19 (#129), the roadmap on 2026-12-19 (#131), the chance to be done
 by the due date on 2026-12-24 (#204). The cells of a release in the order of the table of the milestones (a part
-of R16, #245) implemented on 2026-12-25. Tickets: #18, #38, #103, #123, #126, #129, #131, #204, #245.
+of R16, #245) implemented on 2026-12-25. The rank of a percentile and the mix of the generators taken from the shared
+module `forecast` on 2026-12-27 (#277). Tickets: #18, #38, #103, #123, #126, #129, #131, #204, #245, #277.
 
 ## 1. Business need
 
@@ -338,6 +339,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   trials: the 5,000th, the 8,500th and the 9,500th results.
 - **Generator of a trial**: `kotlin.random.Random`, seeded with the SplitMix64 mix of the seed plus the trial
   number (from 1) times the 64-bit golden-ratio constant. The same algorithm on every Kotlin target.
+- **Shared calculations**: the rank, the mix and its constant are those of the module `forecast` of the suite, compiled
+  into `core` (`build.md`, #277).
 - **Parity.** The fixtures `weeklyThroughputSamples`, `teamThroughput`, `monteCarloForecast`, `versionOrder`,
   `remainingEffort`, `releaseReadiness`, `versionOverlaps`, `burnReconstruction`, `burnupChart`, `goNoGo`,
   `serviceLevelExpectation`, `stateBottlenecks`, `agingWork` and `releaseRoadmap` of
@@ -502,7 +505,6 @@ Each feature of the inventory that this part does not cover goes to the part or 
   refreshes saw, the creation day at first sight (`storage.md` R19), so the scope growth of R30 counts an item
   created after the start of its release as added; the line of `storage.md` R26 says so on the page.
 - **The shared view** (FCS-36), the roadmap included (a part of FCS-32): `exports-and-sharing.md` R11.
-- **Sharing forecasting code with Kairos**: SKOHscripts/wip#26, decided at Phase 8 ("Decisions and pitfalls").
 
 ## 2. Technical solution
 
@@ -511,7 +513,8 @@ Each feature of the inventory that this part does not cover goes to the part or 
 - **`core`** (commonMain, `forecast/Forecast.kt`), pure functions over `FlowItem`:
   - `isDone` and `doneDay` (R1), on the day arithmetic of the planner (`epochDay` of `queues/WorkQueues.kt`);
   - `teamThroughput` (R2) and `weeklyThroughputSamples` (R3);
-  - `monteCarloForecast` (R4 to R6): the trials fill an `IntArray`, sorted once; `percentileRank` gives the rank;
+  - `monteCarloForecast` (R4 to R6): the trials fill an `IntArray`, sorted once; `ForecastRandom` of the shared module
+    gives the mix and its constant, `Percentiles.rank` the rank;
   - `versionOrder` (R7), a stable sort on the numbers of each title;
   - `remainingEffort` (R8).
 - **`core`** (commonMain, `forecast/Readiness.kt`), on the dates of kotlinx-datetime and the `Workdays` of the
@@ -559,7 +562,6 @@ None.
 | `teamThroughput(items, nearFinalStates, today, weeks = 12)` | `today` as `YYYY-MM-DD` | `Throughput(perWeek, basis)`, `basis` one of `RECENT`, `EXTENDED`, `NONE` (R2) |
 | `weeklyThroughputSamples(items, nearFinalStates, today, weeks = 26)` | the same | the counts, most recent week first (R3) |
 | `monteCarloForecast(samples, remaining, trials = 10_000, seed = 1234, within = null)` | the samples of R3, an effort, the weeks of which the chance is asked | `Forecast(p50, p85, p95, trials, seed, sampleWeeks, activeWeeks, beyondHorizon, endedWithin)`, the percentiles in weeks or `null`, `reliable` (R4 to R6), and `chance`, the whole percentage of the trials that ended within the weeks asked, or `null` (R33) |
-| `percentileRank(n, percent)` | a count of results, a whole percentage | the rank, from 1 to n; 0 for no result (R4) |
 | `versionOrder(titles)` | release titles | the titles in the order of their versions (R7) |
 | `remainingEffort(workflowState, costs, workflowStates)` | the item's state, a cost by state, the profile's states | the share that remains, from 0 to 1 (R8) |
 | `flowItems(items, workflowStates)` | cached work items, the profile's states | the `FlowItem` of each (R10) |
@@ -633,7 +635,7 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   of the trials, and it never says 100 % while one trial is late. The count is asked of the simulation with the
   number of weeks (`within`), not read from a list of results kept in the forecast: a forecast stays a few numbers,
   equal when its inputs are. Kairos counts the late draws of a task against its deadline the same way
-  (`DeadlineOutlook`), on its effort model; nothing is shared yet (SKOHscripts/wip#26). Rejected: a normal
+  (`DeadlineOutlook`), on its effort model; the count, one line in each tool, is not shared. Rejected: a normal
   approximation from the P50 and the P85, which the weeks at 0 make wrong; and a chance that feeds the risk of R13,
   whose rules are the reference's and are pinned by the parity fixtures.
 - **The dashboard of a version is a line and a card of figures, not a table of eight rows** (2026-12-24, #204): the
@@ -655,8 +657,8 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   SplitMix64 mix (`ForecastRandom.mix`). Not taken: Kairos's throughput model prorates the current week and dates
   each week by its last working day, where the reference counts whole weeks from a start point (FCS-14), which the
   oracle pins; its engine in batches, its ends per task, its scenarios and its effort model answer needs HERMES
-  does not have. No code is shared: which forecasting code moves to wip is SKOHscripts/wip#26, decided at Phase 8;
-  the rank and the mix, a few lines each, are written here a second time and are the first candidates.
+  does not have. The rank and the mix, first written in both tools, are since 2026-12-27 those of the module `forecast`
+  of wip (decision 0007 of SKOHscripts/wip, #277): no forecast moved, and no fixture nor expected value changed.
 - **One generator per trial** (2026-12-19, #103): the reference draws every trial from one stream, so the draws of
   a trial depend on how many the trials before it took, and so on the remaining effort. With a generator per trial,
   a trial draws the same weeks whatever the remainder: two releases forecast from the same samples keep their
