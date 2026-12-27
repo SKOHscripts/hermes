@@ -23,6 +23,7 @@ do" with its settings (R2, R4, R43, R48), and "Release notes" (R62, R63). Until 
 this version reads one delivery tracker and at most one request tracker". So is a tracker whose `parts` are not those
 of its role, until every page reads them: "product: this version gives a tracker the parts of its role: take parts out
 of <name>". Tickets: #255, #257, #284, #345.
+WALL-E does not refuse such a product: it works on the tracker of its pipeline (`ci-robot.md` R18 to R20).
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -1121,5 +1122,4 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
 - [`settings.md`](settings.md): one secret by tracker, the list of trackers in the form.
 - [`guards.md`](guards.md), [`dry-run.md`](dry-run.md): the access of the tracker before the other locks; the dry run by
   tracker.
-- [`ci-robot.md`](ci-robot.md): WALL-E runs for the tracker of its pipeline only, and names it.
 - [`user-pages.md`](user-pages.md): the pages "What HERMES does" and "Use".

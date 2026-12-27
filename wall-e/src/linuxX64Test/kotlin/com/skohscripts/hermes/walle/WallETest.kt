@@ -111,7 +111,7 @@ class WallETest {
         assertEquals(0, fake.writeAttempts)
     }
 
-    /** ci-robot R1, R3, R5, R8: the real run prints its notes, its summary and each write, sends them in order, and exits 0; without reminders in the profile it prints nothing more. */
+    /** ci-robot R1, R3, R5, R8, R19: the real run prints its notes, its summary and each write, sends them in order, and exits 0; without reminders in the profile it prints nothing more, nor the name of the one tracker. */
     @Test
     fun runsTheDependencyRunForReal() {
         val fake = project()
@@ -336,6 +336,55 @@ class WallETest {
             assertEquals(0, fake.writeAttempts)
             writeFile(product, listing(", \"access\": \"write\""))
             assertEquals(0, wallE("--profile", product, "--force"), "$err")
+        }
+    }
+
+    /** ci-robot R18, R19, R20: of several trackers, WALL-E reads and writes that of its pipeline only, under its access, and names it; without one it sends nothing (exit 2), and a repository of GitHub stops it (providers R39). */
+    @Test
+    fun worksOnTheTrackerOfItsPipeline() {
+        val items = listOf(item(1, labels = listOf("theme:a:b")), item(2, section("#3")), item(3))
+        val fake = FakeGitLab(TOKEN).apply { listOf(PROJECT, "group/lib", "group/doc").forEach { addProject(it, items) } }
+        // Another GitLab, with a project of the same path: any request that reached it, with the token, would fail the run.
+        val far = FakeGitLab(TOKEN).apply { fault = Fault.Status(500) }
+        withTracker(fake) { apiUrl ->
+            val farServer = FakeGitLabServer.start(far)
+            try {
+                val trackers = listOf(
+                    """"name": "app", "provider": "gitlab", "apiUrl": "$apiUrl", "project": "$PROJECT", "access": "write"""",
+                    """"name": "far", "provider": "gitlab", "apiUrl": "${farServer.apiUrl}", "project": "group/lib", "access": "write"""",
+                    """"name": "lib", "provider": "gitlab", "apiUrl": "$apiUrl", "project": "group/lib", "access": "write"""",
+                    """"name": "doc", "provider": "gitlab", "apiUrl": "$apiUrl", "project": "group/doc"""",
+                    """"name": "site", "provider": "github", "apiUrl": "https://api.github.com", "project": "group/site", "access": "write"""",
+                )
+                val product = "build/wall-e-several-trackers.json"
+                writeFile(
+                    product,
+                    readFile(PROFILE).replace(Regex("\"deliveryTracker\": \\{[^}]*\\}"), "\"product\": {\"trackers\": [${trackers.joinToString { "{$it}" }}]}").replace(Regex(",\\s*\"requestTracker\": \\{[^}]*\\}"), ""),
+                )
+                suspend fun inPipeline(vararg variables: Pair<String, String>) = wallE("--profile", product, env = mapOf("GITLAB_TRIAGE_TOKEN" to TOKEN, *variables))
+
+                assertEquals(0, inPipeline("CI_API_V4_URL" to apiUrl, "CI_PROJECT_ID" to "42", "CI_PROJECT_PATH" to "group/lib"), "$err")
+                assertEquals(emptyList(), err)
+                assertEquals(listOf("Mode: write (TRIAGE_DRY_RUN absent).", "Tracker: lib, group/lib at $apiUrl."), out.take(2))
+                assertTrue(out.any { it.startsWith("3 work item(s) read from group/lib: 6 write(s) planned") }, "$out")
+                assertTrue(fake.writes.isNotEmpty() && fake.writes.all { "/projects/group%2Flib/" in it.path }, "${fake.writes}")
+
+                val sent = fake.writeAttempts
+                clear()
+                assertEquals(2, inPipeline("CI_API_V4_URL" to apiUrl, "CI_PROJECT_PATH" to "group/doc"))
+                assertEquals(listOf("wall-e: doc is read-only in the profile"), err)
+                clear()
+                assertEquals(2, inPipeline("GITHUB_API_URL" to "https://api.github.com", "GITHUB_REPOSITORY" to "group/site"))
+                assertEquals(listOf("wall-e: the tracker site of the profile is github: this command knows GitLab only"), err)
+                clear()
+                assertEquals(2, inPipeline("CI_API_V4_URL" to apiUrl, "CI_PROJECT_ID" to "9", "CI_PROJECT_PATH" to "group/other"))
+                assertTrue(err.single().startsWith("wall-e: profile $product: product: none of its delivery trackers is 9 or group/other at $apiUrl, the project of this run: it lists app ("), "$err")
+                // The mode is the first line, printed before any request: without it, nothing was sent.
+                assertEquals(emptyList(), out)
+                assertEquals(sent, fake.writeAttempts)
+            } finally {
+                farServer.stop()
+            }
         }
     }
 

@@ -14,6 +14,7 @@ import com.skohscripts.hermes.core.robot.DryRunMode
 import com.skohscripts.hermes.core.robot.ModeOrigin
 import com.skohscripts.hermes.core.robot.ReminderRun
 import com.skohscripts.hermes.core.robot.dryRunMode
+import com.skohscripts.hermes.core.robot.trackerOfPipeline
 import com.skohscripts.hermes.providers.ERROR_OUTPUT
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.providers.requestLink
@@ -45,7 +46,8 @@ import kotlin.time.Instant
 const val USAGE = """usage: wall-e --profile PATH [--dry-run] [--force] [--max-writes N] [--max-reminders N] [--api-url URL] [--project ID_OR_PATH]
        wall-e --help | --version
 The token is read from GITLAB_TRIAGE_TOKEN only, the mode from TRIAGE_DRY_RUN; the API address and the project
-default to CI_API_V4_URL and CI_PROJECT_ID, then to the profile's."""
+default to CI_API_V4_URL and CI_PROJECT_ID, then to the profile's. When the profile lists several trackers, they
+say which one this run is for."""
 
 /** The CA bundle when SSL_CERT_FILE names no file (ci-robot R7). */
 const val DEFAULT_CA_BUNDLE = "/etc/ssl/certs/ca-certificates.crt"
@@ -59,7 +61,9 @@ const val DEFAULT_MAX_WRITES = 50
 /** First reminders and follow-ups sent per run without --max-reminders (ci-robot R15). */
 const val DEFAULT_MAX_REMINDERS = 30
 
-private val VARIABLES = listOf("CI_API_V4_URL", "CI_PROJECT_ID", "GITLAB_TRIAGE_TOKEN", "SSL_CERT_FILE", "TRIAGE_DRY_RUN")
+private val VARIABLES = listOf(
+    "CI_API_V4_URL", "CI_PROJECT_ID", "CI_PROJECT_PATH", "GITHUB_API_URL", "GITHUB_REPOSITORY", "GITLAB_TRIAGE_TOKEN", "SSL_CERT_FILE", "TRIAGE_DRY_RUN",
+)
 
 @OptIn(ExperimentalForeignApi::class)
 fun main(args: Array<String>) {
@@ -69,7 +73,7 @@ fun main(args: Array<String>) {
 }
 
 /**
- * WALL-E's command line (ci-robot R1 to R8, R15 to R17, build R5); returns the exit code. [now] is the instant the reminders
+ * WALL-E's command line (ci-robot R1 to R8, R15 to R20, build R5); returns the exit code. [now] is the instant the reminders
  * are planned at. libcurl reads the proxy variables itself.
  */
 suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> Unit, err: (String) -> Unit, now: Instant = Clock.System.now()): Int {
@@ -101,21 +105,24 @@ suspend fun run(args: List<String>, env: Map<String, String>, out: (String) -> U
     if (path == null || token == null) {
         return fail(err, "missing " + listOfNotNull("--profile".takeIf { path == null }, "GITLAB_TRIAGE_TOKEN".takeIf { token == null }).joinToString(", "))
     }
-    val profile = try {
-        parseProduct(readText(path) ?: return fail(err, "profile $path: cannot be read")).single()
+    val (several, profile) = try {
+        val product = parseProduct(readText(path) ?: return fail(err, "profile $path: cannot be read"))
+        if (product.trackers.size == 1) false to product.single() else true to product.trackerOfPipeline(values["--api-url"], values["--project"], env)
     } catch (e: ProfileException) {
         e.problems.forEach { err("wall-e: profile $path: $it") }
         return 2
     }
     profile.retired.forEach { err("wall-e: profile $path: $it: no longer used, it can stay") }
+    val delivery = profile.deliveryTracker
     // The requests of a GitLab, with its token, must not leave for another tracker (providers R39).
-    val provider = profile.deliveryTracker.provider
-    if (provider != "gitlab") return fail(err, "the tracker of the profile is $provider: this command knows GitLab only")
-    if (!mode.simulate && profile.deliveryTracker.access == Access.READ) return fail(err, "${profile.deliveryTracker.name} is read-only in the profile")
+    if (delivery.provider != "gitlab") return fail(err, "the tracker ${if (several) "${delivery.name} " else ""}of the profile is ${delivery.provider}: this command knows GitLab only")
+    if (!mode.simulate && delivery.access == Access.READ) return fail(err, "${delivery.name} is read-only in the profile")
     val settings = profile.dependencies ?: return fail(err, "profile $path: no dependencies settings")
-    val apiUrl = (values["--api-url"] ?: env["CI_API_V4_URL"]?.takeIf { it.isNotEmpty() } ?: profile.deliveryTracker.apiUrl).removeSuffix("/")
-    val project = values["--project"] ?: env["CI_PROJECT_ID"]?.takeIf { it.isNotEmpty() } ?: profile.deliveryTracker.project
+    // One of several is reached where the profile says, which is where the run says (ci-robot R18).
+    val apiUrl = if (several) delivery.apiUrl else (values["--api-url"] ?: env["CI_API_V4_URL"]?.takeIf { it.isNotEmpty() } ?: delivery.apiUrl).removeSuffix("/")
+    val project = if (several) delivery.project else values["--project"] ?: env["CI_PROJECT_ID"]?.takeIf { it.isNotEmpty() } ?: delivery.project
     out(modeLine(mode, variable))
+    if (several) out("Tracker: ${delivery.name}, $project at $apiUrl.")
     val writes = DescriptionWrites(Markers(settings.steeringMarkers.start, settings.steeringMarkers.end), settings.headings) { _, _ -> }
     val requests = if (mode.simulate) mutableListOf<PlannedWrite>() else null
     return HttpClient(Curl) {
