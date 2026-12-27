@@ -1,7 +1,6 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.CurrentRole
-import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.PlannedChange
 import com.skohscripts.hermes.core.PlanningTracker
 import com.skohscripts.hermes.core.WorkItem
@@ -19,13 +18,11 @@ import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.links.statusIsSolvable
 import com.skohscripts.hermes.core.profile.DependencySettings
-import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.Url
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.html.respondHtml
@@ -88,12 +85,15 @@ internal enum class SyncStep(val key: String) {
     REFRESH("sync.progress.refresh"),
     PLAN("sync.progress.plan"),
     SEND("sync.progress.send"),
-    REREAD("sync.progress.reread"),
+    REREAD("sync.progress.reread");
+
+    /** The name of the step when it is about the trackers [of], which it says when it is about one of several (product R8). */
+    fun named(of: List<Reached> = emptyList()): String = message(key, of.size).let { of.singleOrNull()?.named(it) ?: it }
 }
 
-/** A synchronisation started from the page: its [estimate] in seconds, 0 without one, its [step], and where it [ended] (dependencies R41 to R43). */
+/** A synchronisation started from the page: its [estimate] in seconds, 0 without one, the name of its [step], and where it [ended] (dependencies R41 to R43). */
 private class Running(val estimate: Int) {
-    @Volatile var step = SyncStep.STARTING
+    @Volatile var step = SyncStep.STARTING.named()
 
     /** When it had its turn; `null` while another operation holds it. */
     @Volatile var started: TimeMark? = null
@@ -140,25 +140,26 @@ internal suspend fun knownRequests(
 }
 
 /**
- * "Synchronise everything" and the preview of the dependency run (dependencies R29 to R31, links R15): the request sync
- * of [sync], the refresh of the cache from [tracker], then the run. A synchronisation runs apart from its request, which
- * waits for it during [patience], and its progress page reads the time on [ticks] (R41 to R43).
+ * "Synchronise everything" and the preview of the dependency run (dependencies R29 to R31, links R15), over the [trackers]
+ * of the product (product R8): the request sync of [sync], the refresh of every cache, then the run of each tracker. A
+ * synchronisation runs apart from its request, which waits for it during [patience], and its progress page reads the
+ * time on [ticks] (R41 to R43).
  */
 internal fun Application.syncPage(
-    profile: Profile,
+    trackers: List<Reached>,
     store: LocalStore,
     notice: Notice,
     sync: LinkSync,
-    tracker: DeliveryTracker,
     err: (String) -> Unit,
-    dryRun: DryRun,
-    journal: Journal = Journal(store, profile),
-    record: Record? = null,
     patience: Duration = 1.seconds,
     ticks: TimeSource = TimeSource.Monotonic,
     now: () -> Instant = Instant::now,
 ) {
-    val delivery = profile.deliveryTracker
+    // shortcut: the links are those of the first tracker, until the page "Links" covers several (product § Impacts).
+    val first = trackers.first()
+    val journals = trackers.map { Journal(store, it.profile) }
+    // How long a synchronisation lasts belongs to the product, which is kept under the name of its profile (product § Data model).
+    val (host, project) = first.profile.deliveryTracker.let { if (first.name == null) it.apiUrl to it.project else "" to first.profile.name }
     // A synchronisation outlives the request that started it (R41), and stops with the application.
     val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     monitor.subscribe(ApplicationStopped) { background.cancel() }
@@ -166,70 +167,96 @@ internal fun Application.syncPage(
     val last = AtomicReference<Running?>()
 
     /**
-     * The run with what is known of the requests and the requests of the links; `null` without dependency settings. It
-     * reads [on] the planning tracker, with the links as just [read] and the work items their writes [changed] (links R24).
+     * The run of the tracker [of] with what is known of the requests and the requests of the links; `null` without
+     * dependency settings. It reads [on] the planning tracker, with the links as just [read] and the work items their
+     * writes [changed] (links R24).
      */
-    suspend fun run(on: PlanningTracker, read: List<RequestLink>?, changed: Map<Long, WorkItem>): DependencyRun? {
+    suspend fun run(of: Reached, on: PlanningTracker, read: List<RequestLink>?, changed: Map<Long, WorkItem>): DependencyRun? {
+        val profile = of.profile
+        val delivery = profile.deliveryTracker
         val settings = profile.dependencies ?: return null
         val (links, descriptions) = withContext(Dispatchers.IO) {
             (read ?: if (profile.requestTracker != null) sync.links.all() else emptyList()) to
                 store.workItems(delivery.apiUrl, delivery.project).map { (changed[it.number] ?: it).description }
         }
         val known = knownRequests(links, descriptions, settings, profile.requestTracker?.solvableStatuses.orEmpty(), sync.requests, delivery.workItemLink, requestLink = profile.requestLink)
-        val linked = links.flatMap { link -> link.workItems.map { it to link.request } }.groupBy({ it.first }, { it.second })
+        // A link names a work item of the first tracker by its number alone, which another tracker may have too (product R8).
+        val linked = if (of !== first) emptyMap() else links.flatMap { link -> link.workItems.map { it to link.request } }.groupBy({ it.first }, { it.second })
         val today = LocalDate.parse("${now().atZone(ZoneId.systemDefault()).toLocalDate()}")
         return DependencyRun(on, settings, delivery.workItemLink, requestLink = profile.requestLink, requests = known, linked = linked, today = today)
     }
 
-    /** Refreshes the cache; the sentence of its notice, and whether it succeeded. Its entry goes to [entries], a success only when [said] (history R3). */
-    suspend fun refresh(entries: Journal.Run, said: Boolean = true): Pair<String, Boolean> = try {
-        val counts = refreshCache(tracker, store, delivery, profile.tracking(), record)
-        val done = message("refresh.done", counts.items, counts.open, counts.closed, counts.pruned)
-        if (said) entries.ok(done)
-        done to true
-    } catch (e: TrackerException) {
-        val failed = message("refresh.failed", e.message.orEmpty())
-        err("sync: $failed")
-        entries.error(failed)
-        failed to false
+    /**
+     * Refreshes the cache of [these] trackers: the counts of those read, added up, and what is said of each of the others
+     * (product R8). Each has its entry in its run of [entries], a success only when [said] (history R3).
+     */
+    suspend fun refresh(these: List<Reached>, entries: Map<Reached, Journal.Run>, said: Boolean = true): Pair<String?, Map<Reached, String>> {
+        val all = refreshProduct(these, store)
+        val unread = withContext(Dispatchers.IO) { all.mapNotNull { one -> one.unread(store)?.let { one.of to it } } }.toMap()
+        for (one in all) {
+            val why = unread[one.of]
+            if (why != null) {
+                err("sync: $why")
+                entries.getValue(one.of).error(why)
+            } else if (said) {
+                entries.getValue(one.of).ok(listOf(one).done().orEmpty())
+            }
+        }
+        return all.done() to unread
     }
 
     /**
      * Plans a whole synchronisation and sends nothing (dry-run R6, links R24): what the links would write, then, after
-     * [between], the run on what these writes would leave. A sentence of [between] leaves the run out, and says why; a
-     * tracker that HERMES only reads gets neither (product R7).
+     * [between], the run of each tracker on what these writes would leave. A sentence of [between] leaves out the run of
+     * its tracker, and says why; a tracker that HERMES only reads gets neither (product R7). What fails goes to [entries],
+     * and is said nowhere without them.
      */
-    suspend fun plan(failed: (String) -> Unit, step: (SyncStep) -> Unit = {}, between: suspend (LinkSync.Reading?) -> String? = { null }): Whole {
-        val planning = PlanningTracker(tracker)
-        val reading = sync.requests?.let {
-            step(SyncStep.REQUESTS)
-            sync.plan(it, planning.takeIf { tracker.writes }, failed = failed)
+    suspend fun plan(
+        entries: Map<Reached, Journal.Run>? = null,
+        step: (SyncStep, List<Reached>) -> Unit = { _, _ -> },
+        between: suspend (LinkSync.Reading?) -> Map<Reached, String> = { emptyMap() },
+    ): List<Whole> {
+        val planning = trackers.associateWith { PlanningTracker(it.tracker) }
+        val links = planning.getValue(first)
+        val reading = sync.requests?.let { requests ->
+            step(SyncStep.REQUESTS, emptyList())
+            sync.plan(requests, links.takeIf { first.tracker.writes }, failed = entries?.let { sync.failures(it.getValue(first)) } ?: {})
         }
-        val changes = planning.writes.toList()
+        val changes = links.writes.toList()
         val stopped = between(reading)
-        val runs = stopped == null && tracker.writes
-        if (runs && profile.dependencies != null) step(SyncStep.PLAN)
-        val run = if (!runs) null else run(planning, reading?.result?.links, changes.filterIsInstance<PlannedChange.Update>().associate { it.after.number to it.after })
-        val (planned, noRun) = try {
-            run?.plan() to (stopped ?: message(if (tracker.writes) "sync.noRun" else "sync.readOnly").takeIf { run == null })
-        } catch (e: TrackerException) {
-            null to message("sync.runFailed", e.message.orEmpty()).also(failed)
+        return planning.map { (of, on) ->
+            val writes = of.tracker.writes
+            val runs = writes && of !in stopped
+            if (runs && of.profile.dependencies != null) step(SyncStep.PLAN, listOf(of))
+            val changed = if (of === first) changes else emptyList()
+            val run = if (!runs) null else run(of, on, reading?.result?.links, changed.filterIsInstance<PlannedChange.Update>().associate { it.after.number to it.after })
+            val (planned, noRun) = try {
+                run?.plan() to (stopped[of] ?: message(if (writes) "sync.noRun" else "sync.readOnly").takeIf { run == null })
+            } catch (e: TrackerException) {
+                val why = message("sync.runFailed", e.message.orEmpty())
+                if (entries != null) {
+                    err("sync: ${of.said(why)}")
+                    entries.getValue(of).error(why)
+                }
+                null to why
+            }
+            val read = reading.takeIf { of === first }
+            Whole(of, read, run, Planned(read?.sentence, read?.failures.orEmpty(), changed, read?.sections.orEmpty(), planned, noRun))
         }
-        return Whole(reading, run, Planned(reading?.sentence, reading?.failures.orEmpty(), changes, reading?.sections.orEmpty(), planned, noRun))
     }
 
     /**
-     * Sends the writes of the [plan] of [run]; the sentence of its notice, whether one was sent, and whether one
-     * failed. Its notes and its writes go to [entries] (history R4).
+     * Sends the writes of the [plan] of [run] to the tracker [of]; the sentence of its notice, whether one was sent, and
+     * whether one failed. Its notes and its writes go to [entries] (history R4).
      */
-    suspend fun apply(run: DependencyRun, plan: RunPlan, entries: Journal.Run): Triple<String, Boolean, Boolean> {
+    suspend fun apply(of: Reached, run: DependencyRun, plan: RunPlan, entries: Journal.Run): Triple<String, Boolean, Boolean> {
         plan.notes.forEach {
-            err("sync: note: ${it.english}")
+            err("sync: ${of.said("note: ${it.english}")}")
             entries.info(it.worded())
         }
-        val results = run.apply(plan.writes, to = tracker)
+        val results = run.apply(plan.writes, to = of.tracker)
         val failed = results.filter { it.error != null }
-        failed.forEach { err("sync: #${it.write.item}: ${it.write.text}: ${it.error}") }
+        failed.forEach { err("sync: ${of.ref(it.write.item)}: ${it.write.text}: ${it.error}") }
         for (result in results) {
             val said = result.write.says.worded()
             if (result.error == null) entries.ok(said, item = result.write.item) else entries.error("$said: ${result.error}", item = result.write.item)
@@ -244,74 +271,86 @@ internal fun Application.syncPage(
     }
 
     /**
-     * "Synchronise everything", with the number of writes a person [confirmed] (dependencies R30, dry-run R6 to R9); it
-     * says each [step] it starts, and answers how it ends and whether every refresh succeeded (R42, R43).
+     * "Synchronise everything", with the number of writes a person [confirmed] (dependencies R30, dry-run R6 to R9): every
+     * tracker is planned before the first one is written to (product R8). It says each [step] it starts, with the trackers
+     * it is about, and answers how it ends, of which kind it was, and whether every refresh succeeded (R42, R43).
      */
-    suspend fun everything(confirmed: Int?, entries: Journal.Run, step: (SyncStep) -> Unit): Pair<SyncEnd, Boolean> {
-        val dry = sync.holds()
+    suspend fun everything(confirmed: Int?, entries: Map<Reached, Journal.Run>, step: (SyncStep, List<Reached>) -> Unit): Triple<SyncEnd, String, Boolean> {
+        val dry = trackers.held(sync.requests)
         val sentences = mutableListOf<String>()
         var fresh = false
-        // Whether a step failed: a request or a work item of the links, a refresh, the run or one of its writes (application-theme R27).
+        // Whether a step failed: a request or a work item of the links, a refresh, a run or one of its writes (application-theme R27).
         var failed = false
-        val whole = plan(sync.failures(entries), step) { reading ->
-            reading?.let { sync.keep(it, entries) }
-            step(SyncStep.REFRESH)
-            val (sentence, refreshed) = refresh(entries)
-            fresh = refreshed
-            failed = !refreshed
-            sentences += sentence
-            sentence.takeUnless { refreshed }
+        val wholes = plan(entries, step) { reading ->
+            reading?.let { sync.keep(it, entries.getValue(first)) }
+            step(SyncStep.REFRESH, trackers)
+            val (read, unread) = refresh(trackers, entries)
+            fresh = unread.isEmpty()
+            failed = !fresh
+            sentences += listOfNotNull(read) + unread.values
+            unread
         }
-        val planned = whole.planned
-        dryRun.hold(Operation(message("sync.heading"), "/sync", "/sync"), planned, dry, confirmed)?.let { note ->
-            if (planned.size > 0) entries.info(note)
-            return SyncEnd(note, held = true) to fresh
+        val operation = Operation(message("sync.heading"), "/sync", "/sync")
+        // The writes of all the trackers that would receive some are counted together (dry-run R9, product R4).
+        val total = wholes.sumOf { if (it.of in dry) 0 else it.planned.size }
+        val (held, sent) = wholes.partition { one ->
+            val note = one.of.dryRun.hold(operation, one.planned, dry = one.of in dry, confirmed, total)
+            if (note != null && one.planned.size > 0) entries.getValue(one.of).info(note)
+            note != null
         }
-        if (planned.sections.isNotEmpty() || (tracker.writes && (whole.reading != null || planned.run != null))) step(SyncStep.SEND)
-        whole.reading?.let {
-            val (sentence, refused) = sync.send(it, entries)
-            sentences.add(0, sentence)
-            failed = failed || refused
-        }
-        if (whole.run != null) {
-            // A run that could not be planned says why in place of its counts.
-            val (sentence, wrote, refused) = planned.run?.let { apply(whole.run, it, entries) } ?: Triple(planned.noRun.orEmpty(), false, true)
-            failed = failed || refused
-            sentences += sentence
-            // The pages show the cache: read again what the run wrote.
-            if (wrote) {
-                step(SyncStep.REREAD)
-                refresh(entries, said = false).takeIf { !it.second }?.let {
-                    fresh = false
-                    failed = true
-                    sentences += it.first
-                }
+        val wrote = mutableListOf<Reached>()
+        for (one in sent) {
+            val planned = one.planned
+            if (planned.sections.isNotEmpty() || (one.of.tracker.writes && (one.reading != null || planned.run != null))) step(SyncStep.SEND, listOf(one.of))
+            one.reading?.let {
+                val (sentence, refused) = sync.send(it, entries.getValue(one.of))
+                sentences.add(0, one.of.said(sentence))
+                failed = failed || refused
+            }
+            if (one.run != null) {
+                // A run that could not be planned says why in place of its counts.
+                val (sentence, some, refused) = planned.run?.let { apply(one.of, one.run, it, entries.getValue(one.of)) } ?: Triple(planned.noRun.orEmpty(), false, true)
+                failed = failed || refused
+                sentences += one.of.said(sentence)
+                if (some) wrote += one.of
             }
         }
-        return SyncEnd(sentences.joinToString(" "), held = false, failed = failed) to fresh
+        // The pages show the cache: read again what the runs wrote.
+        if (wrote.isNotEmpty()) {
+            step(SyncStep.REREAD, wrote)
+            val (_, unread) = refresh(wrote, entries, said = false)
+            if (unread.isNotEmpty()) {
+                fresh = false
+                failed = true
+                sentences += unread.values
+            }
+        }
+        val kind = if (held.isNotEmpty() && sent.all { it.planned.size == 0 }) PLANNED_RUN else SENT_RUN
+        return Triple(SyncEnd(sentences.joinToString(" "), held = held.isNotEmpty(), failed = failed), kind, fresh)
     }
 
-    /** How long the synchronisations of the project lasted, the oldest first (R43); none when the setting cannot be read. */
+    /** How long the synchronisations lasted, the oldest first (R43); none when the setting cannot be read. */
     fun durations(): List<RunDuration> =
-        store.setting(delivery.apiUrl, delivery.project, RUN_DURATIONS)?.let { runCatching { Json.decodeFromString<List<RunDuration>>(it) }.getOrNull() }.orEmpty()
+        store.setting(host, project, RUN_DURATIONS)?.let { runCatching { Json.decodeFromString<List<RunDuration>>(it) }.getOrNull() }.orEmpty()
 
     /**
      * Starts a synchronisation apart from the request that asks for it (R41): it waits for its turn, runs, keeps how
      * long it lasted when it went to its end (R43), then leaves its notice and says where it ended.
      */
     suspend fun start(confirmed: Int?): Running {
-        val kind = if (sync.holds()) PLANNED_RUN else SENT_RUN
+        val held = trackers.held(sync.requests)
+        val kind = if (held.isNotEmpty() && held.size == trackers.writtenTo(sync.requests).size) PLANNED_RUN else SENT_RUN
         val running = Running(withContext(Dispatchers.IO) { runEstimate(durations(), kind) })
         // The rights of who asked go with it: the write lock reads them (roles-permissions R10).
         running.job = background.launch(currentCoroutineContext()[CurrentRole] ?: EmptyCoroutineContext, CoroutineStart.LAZY) {
             val end = try {
                 sync.syncing.withLock {
                     val mark = ticks.markNow().also { running.started = it }
-                    val (end, complete) = journal.record("sync") { entries -> everything(confirmed, entries) { running.step = it } }
+                    val (end, was, complete) = journals.record("sync") { runs -> everything(confirmed, trackers.zip(runs).toMap()) { step, of -> running.step = step.named(of) } }
                     if (complete) {
                         // To the second: the instants are compared as texts.
-                        val lasted = RunDuration(if (end.held) PLANNED_RUN else SENT_RUN, mark.elapsedNow().inWholeMilliseconds / 1000.0, "${now().truncatedTo(ChronoUnit.SECONDS)}")
-                        withContext(Dispatchers.IO) { store.saveSetting(delivery.apiUrl, delivery.project, RUN_DURATIONS, Json.encodeToString(keepRun(durations(), lasted))) }
+                        val lasted = RunDuration(was, mark.elapsedNow().inWholeMilliseconds / 1000.0, "${now().truncatedTo(ChronoUnit.SECONDS)}")
+                        withContext(Dispatchers.IO) { store.saveSetting(host, project, RUN_DURATIONS, Json.encodeToString(keepRun(durations(), lasted))) }
                     }
                     end
                 }
@@ -323,7 +362,8 @@ internal fun Application.syncPage(
                 err("sync: $reason")
                 SyncEnd(message("sync.stopped", reason), held = false, failed = true)
             }
-            if (!end.held) notice.set(end.text, failed = end.failed)
+            // With several trackers, the page of what was held back says what the others received (product R4).
+            if (!end.held || first.name != null) notice.set(end.text, failed = end.failed)
             running.ended = if (end.held) HELD_PAGE else "/sync"
         }
         // Its page knows it before its first step runs, which would find no synchronisation otherwise.
@@ -335,7 +375,8 @@ internal fun Application.syncPage(
     routing {
         get("/sync") {
             val shown = notice.take()
-            val dry = sync.holds()
+            val written = trackers.writtenTo(sync.requests)
+            val dry = trackers.held(sync.requests)
             val sections = sync.requests?.writes == true
             val running = last.get()?.job?.isActive == true
             call.respondHtml {
@@ -343,7 +384,7 @@ internal fun Application.syncPage(
                 page("/sync", call.viewer) {
                     pageTitle(
                         message("sync.heading"),
-                        line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) },
+                        line = { projectLines(trackers, { it }) },
                         // What the page is there for stands beside its title (dependencies R30, application-theme R28).
                         actions = {
                             if (running) {
@@ -354,24 +395,28 @@ internal fun Application.syncPage(
                             } else {
                                 form(action = "/sync", method = FormMethod.post) { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("sync.button") } }
                                 // In a dry run the button does as the preview, and keeps what it reads (dry-run R4).
-                                if (!dry && (sections || (tracker.writes && (profile.dependencies != null || sync.requests != null)))) a(href = "/sync/preview", classes = LINK_BUTTON) { +message("sync.preview") }
+                                val sends = (written - dry).any { (it === first && sync.requests != null) || (it.tracker.writes && it.profile.dependencies != null) }
+                                if (sends) a(href = "/sync/preview", classes = LINK_BUTTON) { +message("sync.preview") }
                             }
                         },
                     )
                     lastNotice(shown)
-                    if (tracker.writes || sections) dryRunState(dryRun.forced, dry, delivery) else p { +message("sync.readOnly") }
+                    // The option of the command line holds them all: one card says it (dry-run R3).
+                    for (one in if (first.dryRun.forced) written.take(1) else written) dryRunState(one, one in dry)
+                    for (one in trackers - written) p { +one.said(message("sync.readOnly")) }
                     h2 { +message("sync.does") }
                     // The steps in their order, each one that this profile leaves out with its reason.
                     ol {
                         li {
-                            +message(if (tracker.writes) "sync.step.requests" else "sync.step.requestsOnly")
-                            if (sync.requests == null) under { +message(if (profile.requestTracker == null) "sync.noRequests" else "links.noKey") }
+                            +message(if (first.tracker.writes) "sync.step.requests" else "sync.step.requestsOnly")
+                            if (sync.requests == null) under { +message(if (first.profile.requestTracker == null) "sync.noRequests" else "links.noKey") }
                             if (sections) under { +message("sync.step.sections") }
                         }
                         li { +message("sync.step.refresh") }
-                        if (tracker.writes) li {
+                        val runs = trackers.filter { it.tracker.writes }
+                        if (runs.isNotEmpty()) li {
                             +message("sync.step.run")
-                            if (profile.dependencies == null) under { +message("sync.noRun") }
+                            for (one in runs) if (one.profile.dependencies == null) under { +one.said(message("sync.noRun")) }
                         }
                     }
                 }
@@ -397,12 +442,12 @@ internal fun Application.syncPage(
                 page(PROGRESS_PAGE, call.viewer, reloads = true) {
                     pageTitle(
                         message("sync.progress.heading"),
-                        line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) },
+                        line = { projectLines(trackers, { it }) },
                         actions = { a(href = "/sync", classes = LINK_BUTTON) { +message("sync.progress.back") } },
                     )
                     p {
                         role = "status"
-                        +message("sync.progress.step", message(running.step.key), spell(spent))
+                        +message("sync.progress.step", running.step, spell(spent))
                     }
                     p {
                         progress {
@@ -424,25 +469,24 @@ internal fun Application.syncPage(
         }
         get("/sync/preview") {
             // Nothing is sent, and nothing read is kept.
-            val planned = plan(failed = {}).planned
-            val titles = withContext(Dispatchers.IO) { store.workItems(delivery.apiUrl, delivery.project).associateBy { it.number } }
+            val blocks = plan().map { it to it.of.cached(store) }
             call.respondHtml {
                 syncHead("preview.pageTitle")
                 page("/sync/preview", call.viewer) {
                     pageTitle(
                         message("preview.heading"),
-                        line = { +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host) },
+                        line = trackers.singleOrNull()?.let { one -> { projectLine(one) } },
                         actions = { a(href = "/sync", classes = LINK_BUTTON) { +message("preview.back") } },
                     )
-                    plannedWrites(planned, delivery.project, "preview.figure.total") { number -> titles[number]?.let { it.webUrl to it.title } }
+                    for ((one, cached) in blocks) trackerWrites(one.of, one.planned, "preview.figure.total", cached)
                 }
             }
         }
     }
 }
 
-/** A whole synchronisation as planned: what the sync of the links read, the dependency run, `null` without one, and what both would write. */
-private class Whole(val reading: LinkSync.Reading?, val run: DependencyRun?, val planned: Planned)
+/** A whole synchronisation as planned for the tracker [of]: what the sync of the links read for it, the dependency run, `null` without one, and what both would write. */
+private class Whole(val of: Reached, val reading: LinkSync.Reading?, val run: DependencyRun?, val planned: Planned)
 
 private fun HTML.syncHead(titleKey: String) {
     pageHead(message(titleKey))

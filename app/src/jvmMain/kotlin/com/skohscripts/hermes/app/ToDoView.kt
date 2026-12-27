@@ -198,9 +198,9 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
                 }
                 // The states of the installation, each a chip that says its whole sentence (application-theme R4).
                 val reading = viewer?.reading?.invoke() == true
-                if (viewer != null && (viewer.dryRun || viewer.open || reading)) {
+                if (viewer != null && (viewer.dryRun != null || viewer.open || reading)) {
                     p("app-state") {
-                        if (viewer.dryRun) stateOfHeader(message("dryRun.chip"), "watch", message("dryRun.banner"), "/sync".takeIf { viewer.mayRead(it) })
+                        viewer.dryRun?.let { (chip, sentence) -> stateOfHeader(chip, "watch", sentence, "/sync".takeIf { viewer.mayRead(it) }) }
                         if (viewer.open) stateOfHeader(message("roles.open.chip"), "short", message("roles.open"), "/login")
                         // The one that goes by itself comes last: the others do not move (storage R29).
                         if (reading) stateOfHeader(message("refresh.running.chip"), "short", message("refresh.running"), null)

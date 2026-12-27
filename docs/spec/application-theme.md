@@ -437,7 +437,8 @@ no value of its own and nothing fetched from elsewhere.
 
 - **Several states of the header at once** (an open application in a dry run, which reads the project by itself):
   "Dry run", then "No password", then "Reading the project", so that the two that stay do not move; on a narrow screen
-  they wrap with the session under the navigation (R4).
+  they wrap with the session under the navigation (R4). A chip wider than the screen, which names several trackers
+  (`product.md` R4), takes several lines.
 - **A reader who may not read "Synchronise"**: the chip "Dry run" is not a link (`dry-run.md` R5).
 - **A page that fits its window**: the bar of R28 is the last line of its form and floats over nothing.
 - **A window shorter than the bar and a field** (a phone in landscape with its keyboard): the bar stays; the field

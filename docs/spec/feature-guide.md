@@ -344,7 +344,8 @@ Acceptance, by the owner:
 - `fieldOf(key)` of `SettingsPage.kt` names the field of a key, for the links of that page to what was refused
   (`settings.md` R3) as for those of the table.
 - `fold()` of `Theme.kt` asks for the identifier of its panel, so that no panel comes without one; with several
-  trackers, the name of the tracker ends it. The other elements that a feature names have theirs in their page.
+  trackers, the name of the tracker ends it, as it ends that of the card of the dry run. The other elements that a
+  feature names have theirs in their page.
   `app.css` outlines `:target` as it does the focus; `app.js` opens the panels that hold what the address names.
 - `FeaturesPage.kt` answers `GET /features`, and says what fills the pages (R8) for the home page too, whose lists come
   from the catalogue (`HomePage.kt`).

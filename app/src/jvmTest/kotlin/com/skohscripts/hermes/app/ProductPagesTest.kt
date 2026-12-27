@@ -3,13 +3,17 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.Fault
 import com.skohscripts.hermes.core.CurrentRole
+import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
+import com.skohscripts.hermes.core.Request
+import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.dependencies.RunDuration
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.dependencies.withBlockedBySection
 import com.skohscripts.hermes.core.guards.Markers
@@ -36,11 +40,17 @@ import io.ktor.http.Url
 import io.ktor.server.application.install
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.withContext
+import kotlinx.html.div
+import kotlinx.html.stream.createHTML
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -48,6 +58,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 /** The pages over a product of three trackers, app and lib, which HERMES writes to, and site, which it reads; each has a work item 12. */
 class ProductPagesTest {
@@ -79,7 +92,7 @@ class ProductPagesTest {
 
     /** The trackers of [product] as HERMES reaches them, each with its token but the one [without]. */
     private fun reached(product: Product, record: Record? = null, without: String? = null): List<Reached> =
-        reach(product, product.trackers.map { one -> "token-${one.deliveryTracker.name}".takeIf { one.deliveryTracker.name != without }.orEmpty() }, dryRuns.take(product.trackers.size), Stores(store, record, emptyList())) { mockClient(fakes.getValue(Url(it).host.substringBefore('.'))) }
+        reach(product, product.trackers.map { one -> "token-${Url(one.deliveryTracker.apiUrl).host.substringBefore('.')}".takeIf { one.deliveryTracker.name != without }.orEmpty() }, dryRuns.take(product.trackers.size), Stores(store, record, emptyList())) { mockClient(fakes.getValue(Url(it).host.substringBefore('.'))) }
 
     private fun setting(name: String, key: String, value: String) = store.saveSetting("https://$name.example.org/api/v4", "group/$name", key, value)
 
@@ -105,6 +118,9 @@ class ProductPagesTest {
             themesPages(trackers, store, notice, err::add, product.without(Part.BACKLOG))
             reportPage(trackers.first(), store) { LocalDate.parse("2026-03-18") }
             dryRunPages(trackers, store, notice)
+            val first = trackers.first()
+            val links = LinkSync(first.profile, store, first.dryRun, requests.takeIf { first.profile.requestTracker != null }, err::add, first.tracker, Journal(store, first.profile))
+            syncPage(trackers, store, notice, links, err::add, patience = Duration.INFINITE, ticks = ticks, now = { clock.also { clock = it.plusSeconds(60) } })
         }
         check(createClient { followRedirects = false })
     }
@@ -169,6 +185,58 @@ class ProductPagesTest {
             WorkItem(number, "$title of $name", if (number == 14L) WorkItemState.CLOSED else WorkItemState.OPEN, "", labels = labels.toList(), createdAt = "2026-03-${10 + day + index}T09:00:00Z")
         hold(name, listOf(item(12, "Twelve", 4, "priority::1", "theme:core", "state::qa"), item(13, "Thirteen", 0), item(14, "Fourteen", 2, "priority::2", *listOfNotNull("priority::9".takeIf { name == "app" }).toTypedArray())))
     }
+
+    /** The time that the progress of a synchronisation reads, and the instant it is kept at: a minute later at each one. */
+    private val ticks = TestTimeSource()
+    private var clock = Instant.parse("2026-03-18T09:00:00Z")
+
+    /** The request 101, not finished, of the request tracker of [steered]. */
+    private val requests = StubRequests(mutableMapOf(101L to Request(101, "Export for all", "New", "Batch A", "0.2")), emptyMap())
+
+    /** app, lib and site with a request tracker; lib says in its own words what blocks a work item, and [more] of the context of lib. */
+    private fun steered(more: String = ""): Product = productOf(
+        example, tracker("app", """, "access": "write""""),
+        tracker("lib", """, "access": "write", "context": {"dependencies": {"headings": ["Waits for"], "blockedLabel": "waiting", "workflowStates": ["todo", "doing"], "fallbackState": "todo"}$more}"""),
+        tracker("site"), """{"name": "tickets", "provider": "redmine", "apiUrl": "https://requests.example.org", "project": "example", "role": "requests"}""",
+    )
+
+    /** Gives the trackers the same numbers, where the 13 of each waits for its 12, in the words of the tracker; the request 101 is linked to the 12 of app, and the 14 that lib alone has names it. */
+    private fun holdTheSameBlockers() {
+        for (name in names) {
+            fun item(number: Long, title: String, description: String) = WorkItem(number, "$title of $name", WorkItemState.OPEN, "https://$name.example.org/items/$number", description, projectId = 1)
+            val same = listOf(item(12, "Twelve", "Goal"), item(13, "Thirteen", "Goal\n\n## ${if (name == "lib") "Waits for" else "Blocked by"}\n\n#12\n"))
+            hold(name, if (name == "lib") same + item(14, "Fourteen", "Goal\n\n## Waits for\n\nhttps://requests.example.org/issues/101\n") else same)
+        }
+        setting("app", "links", """[{"request": 101, "workItems": [12]}]""")
+    }
+
+    /** Gives app and lib that many work items marked as waiting, which wait for nothing: the run takes the mark off, one write for each. */
+    private fun holdTheUnblocked(app: Int, lib: Int) = listOf(Triple("app", app, "state::blocked"), Triple("lib", lib, "waiting")).forEach { (name, count, label) ->
+        hold(name, (101L..100 + count).map { WorkItem(it, "Item $it", WorkItemState.OPEN, "", labels = listOf(label), projectId = 1) })
+    }
+
+    /** What a test does before the tracker of that name is read whole, or written to; what it throws, the tracker answers. */
+    private var onTracker: suspend (name: String, writes: Boolean) -> Unit = { _, _ -> }
+
+    /** The trackers of [product], which tell [onTracker] what they are asked. */
+    private fun watched(product: Product): List<Reached> = reached(product).map { one ->
+        val watched = object : DeliveryTracker by one.tracker {
+            override suspend fun workItems(): List<WorkItem> = onTracker(one.name!!, false).let { one.tracker.workItems() }
+
+            override suspend fun update(number: Long, change: WorkItemChange): WorkItem = onTracker(one.name!!, true).let { one.tracker.update(number, change) }
+        }
+        Reached(one.profile, watched, one.dryRun, one.record, one.name)
+    }
+
+    /** The headings of the blocks of a page of planned writes, one for each tracker. */
+    private fun blocks(html: String) = Regex("<h2>([^<]*)</h2>").findAll(html).map { it.groupValues[1] }.toList()
+
+    private fun history(name: String) = store.history("https://$name.example.org/api/v4", "group/$name", 100).reversed().map { "${it.outcome} ${it.text}" }
+
+    /** How long the synchronisations of the product lasted, each with its kind. */
+    private fun durations() = store.setting("", "example", RUN_DURATIONS)?.let { Json.decodeFromString<List<RunDuration>>(it) }.orEmpty().map { it.kind to it.seconds }
+
+    private suspend fun HttpClient.synchronise(vararg fields: Pair<String, String>): String? = form("/sync", *fields).headers[HttpHeaders.Location]
 
     /** product R43: the list goes tracker after tracker, and what a number names (a parent, a task, a comment, a request, a blocker) is looked for in its tracker alone; a tracker that is only read has no form, one without a scale no priority to miss. */
     @Test
@@ -522,6 +590,7 @@ class ProductPagesTest {
         val addresses = listOf(
             "/work-items", "/work-items?state=all&milestone=0.1", "/work-items?tracker=app&search=12", "/work-items.csv", "/work-items.csv?search=12",
             "/categorisation", "/categorisation?days=14&missing=1&complete=1&sort=least&tracker=app", "/milestones", "/milestones?tracker=app",
+            "/sync", "/sync/preview", HELD_PAGE,
         )
         val answers = listOf(listed, named).map { product ->
             val answers = mutableListOf<String>()
@@ -727,6 +796,311 @@ class ProductPagesTest {
         }
     }
 
+    /** product R8: a synchronisation plans the run of every tracker before it writes to the first, each on its own work items and in its own words; the links are those of the first, whose requests the others know, and one that is only read receives nothing. */
+    @Test
+    fun synchronisesEveryTracker() {
+        holdTheSameBlockers()
+        val product = steered()
+        val asked = ConcurrentLinkedQueue<String>()
+        onTracker = { name, writes -> asked += if (writes) name else "read" }
+        var requested = 0
+        requests.onRead = { requested++ }
+        pages(product, watched(product)) { client ->
+            assertEquals("/sync", client.synchronise())
+            assertEquals(
+                "app: Synchronised: 1 request read, 0 failed, 0 sub-requests discovered. Work items: 1 changed, 0 failed; related marks added: 0. Refreshed: 7 work items read, 7 open, 0 closed, 0 no longer listed. " +
+                    "app: Dependency run: 8 writes sent, 0 failed (1 request blockers, 0 ancestor labels and must-have milestone, 3 native links, 2 propagation, 0 blocked-by sections, 2 derived states). " +
+                    "lib: Dependency run: 7 writes sent, 0 failed (0 request blockers, 0 ancestor labels and must-have milestone, 3 native links, 2 propagation, 0 blocked-by sections, 2 derived states).",
+                noticeOf(client.get("/sync").bodyAsText()),
+            )
+            assertEquals(listOf(9, 7, 0), writes())
+            // The three are read for the cache, then app and lib for their plans, before a write; the two are read again.
+            val received = asked.filter { it != "read" }
+            assertEquals(Triple(5, 7, listOf("app", "lib")), Triple(asked.indexOfFirst { it != "read" }, asked.size - received.size, received.distinct()))
+            assertEquals(received.sorted(), received)
+            assertEquals(1, requested)
+
+            // The request of app#12 blocks no other 12; lib knows of it what the sync of the links read.
+            fun description(name: String, number: Long) = fakes.getValue(name).workItem("group/$name", number).description
+            assertEquals(listOf(true, false, false), names.map { "#101" in description(it, 12) })
+            assertTrue("## Waits for\n\n<!-- BLOCKERS:START -->" in description("lib", 13) && "| #12 | Tracker |" in description("lib", 13), description("lib", 13))
+            assertTrue("| [#101](https://requests.example.org/issues/101) | Request | 0.2 | New | **blocking** |" in description("lib", 14), description("lib", 14))
+            assertEquals(listOf(listOf("priority::4", "state::blocked"), listOf("priority::4", "waiting"), emptyList()), names.map { labels(it, 13).sorted() })
+            assertEquals(listOf("app", "app", "app", "lib", "lib"), err.map { it.removePrefix("sync: ").substringBefore(": note: ") }.sorted())
+        }
+    }
+
+    /** product R8: a tracker that is not read, that refuses its writes, whose run cannot be planned or that is not read again is said by its name, on the standard error too, and stops no other. */
+    @Test
+    fun goesOnWithoutTheTrackerThatFails() {
+        val product = steered()
+        val down = TrackerException(TrackerError.HttpStatus(500))
+        val unread = "could not be read: the tracker answered HTTP 500. Its data is from TIME."
+        fun String.steady() = replace(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}"), "TIME")
+        pages(product, watched(product)) { client ->
+            /** What a synchronisation says, the errors of its runs apart from their notes, and the runs of the history that have a failure. */
+            suspend fun said(answer: suspend (name: String, writes: Boolean) -> Unit): Triple<String?, List<String>, List<String>> {
+                holdTheSameBlockers()
+                err.clear()
+                val known = names.associateWith { history(it).size }
+                onTracker = answer
+                assertEquals("/sync", client.synchronise())
+                val failed = names.filter { name -> history(name).drop(known.getValue(name)).any { it.startsWith("ERROR") } }
+                return Triple(noticeOf(client.get("/sync").bodyAsText())?.steady(), err.filter { "note: " !in it }.map { it.steady() }, failed)
+            }
+
+            // The link of 13 stays from the first time.
+            fun sentToLib(said: String?) = Regex("lib: Dependency run: (\\d+) writes sent, 0 failed").find(said.orEmpty())?.groupValues?.get(1)
+            val (first, saidFirst, failedFirst) = said { name, _ -> if (name == "app") throw down }
+            assertTrue(first!!.startsWith("failed: app: Synchronised: 1 request read, 0 failed") && "Refreshed: 5 work items read, 5 open, 0 closed, 0 no longer listed. app $unread lib: " in first && sentToLib(first) == "7" && "app: Dependency run" !in first, first)
+            assertTrue("sync: app $unread" in saidFirst && saidFirst.none { "lib" in it }, "$saidFirst")
+            assertEquals(listOf("app"), failedFirst)
+
+            val denied = TrackerException(TrackerError.AccessDenied("group/app"))
+            val (refused, saidRefused, failedRefused) = said { name, writes -> if (name == "app" && writes) throw denied }
+            assertTrue(refused!!.startsWith("failed: app: ") && "app: Dependency run: 1 writes sent, 7 failed" in refused && sentToLib(refused) == "6", refused)
+            assertTrue(saidRefused.any { it.startsWith("sync: app#13: ") && it.endsWith(": access to group/app is denied (HTTP 403)") }, "$saidRefused")
+            assertEquals(listOf("app"), failedRefused)
+
+            // The second time that lib is read is for its plan, the third for what was written to it.
+            suspend fun failing(time: Int) = AtomicInteger().let { reads -> said { name, writes -> if (name == "lib" && !writes && reads.incrementAndGet() == time) throw down } }
+            val (unplanned, saidUnplanned, failedUnplanned) = failing(2)
+            assertTrue(unplanned!!.startsWith("failed: app: ") && unplanned.endsWith(" lib: Dependency run impossible: the tracker answered HTTP 500") && "app: Dependency run: " in unplanned, unplanned)
+            assertEquals(listOf("sync: lib: Dependency run impossible: the tracker answered HTTP 500") to listOf("lib"), saidUnplanned to failedUnplanned)
+            assertEquals(emptyList(), labels("lib", 13))
+
+            val (again, saidAgain, failedAgain) = failing(3)
+            assertTrue(again!!.startsWith("failed: app: ") && sentToLib(again) == "6" && again.endsWith("). lib $unread"), again)
+            assertEquals(listOf("sync: lib $unread") to listOf("lib"), saidAgain to failedAgain)
+            // What was written to app is read again all the same.
+            assertEquals(listOf(true, false), listOf("state::blocked" in labels("app", 13), "waiting" in labels("lib", 13)))
+            // Only a synchronisation that read them all says how long one lasts: the second and the third.
+            assertEquals(2, durations().size)
+        }
+    }
+
+    /** product R8: the page that follows a synchronisation names the tracker of a step that is about one; how long it lasted is kept for the product, as held back when nothing was sent. */
+    @Test
+    fun followsTheStepsOfEveryTracker() {
+        holdTheSameBlockers()
+        val product = steered()
+        pages(product, watched(product)) { client ->
+            val steps = ConcurrentLinkedQueue<String>()
+            var shown = ""
+
+            suspend fun look() {
+                shown = visible(client.get(PROGRESS_PAGE).bodyAsText()).substringAfter("Back to Synchronise ")
+                steps += shown.substringBefore(". Started")
+            }
+
+            /** A synchronisation of that many seconds, which its first tracker takes to answer; what its page says then of the time. */
+            suspend fun lasting(seconds: Int): String {
+                holdTheSameBlockers()
+                val first = AtomicBoolean(true)
+                var said = ""
+                onTracker = { _, _ ->
+                    val mine = first.getAndSet(false)
+                    if (mine) ticks += seconds.seconds
+                    look()
+                    if (mine) said = shown.substringAfter("ago. ").substringBefore(" The synchronisation goes on")
+                }
+                client.synchronise()
+                notice.take()
+                return said
+            }
+
+            requests.onRead = ::look
+            val unknown = "No earlier run to learn from: the time left is shown from the next one."
+            assertEquals(unknown, lasting(90))
+            assertEquals(
+                listOf("Reading the requests", "Reading the projects", "Planning the dependency run · app", "Planning the dependency run · lib", "Sending the writes · app", "Sending the writes · lib", "Reading the projects again"),
+                steps.distinct(),
+            )
+            assertTrue("group/app on app.example.org lib group/lib on lib.example.org site group/site on site.example.org" in visible(client.get("/sync").bodyAsText()))
+
+            // One that is written to is enough: the synchronisation lasts as those that send.
+            dryRuns[0].turn(true)
+            steps.clear()
+            assertEquals("About 45 s left: the earlier runs lasted 1 min 30 s on average.", lasting(45))
+            assertEquals(listOf("Sending the writes · lib", "Reading the project again · lib"), steps.distinct().takeLast(2))
+            dryRuns[1].turn(true)
+            assertEquals(unknown, lasting(20))
+            assertEquals("About 10 s left: the earlier runs lasted 20 s on average.", lasting(10))
+            assertEquals(listOf("sent" to 90.0, "sent" to 45.0, "planned" to 20.0, "planned" to 10.0), durations())
+            // The project of the first tracker has none of its own.
+            assertEquals(null, store.setting("https://app.example.org/api/v4", "group/app", RUN_DURATIONS))
+        }
+    }
+
+    /** product R4: in one synchronisation, a tracker whose dry run is on holds its writes, and the others receive theirs, which the page of what was held back says over its blocks; one that is only read has none, whatever its mode. */
+    @Test
+    fun holdsTheSynchronisationOfEachTracker() {
+        val product = steered()
+        pages(product, reached(product)) { client ->
+            /** The notice of the page of what was held back, its blocks, and what a reader sees of it from the first one. */
+            suspend fun held(): Triple<String?, List<String>, String> {
+                holdTheSameBlockers()
+                assertEquals(HELD_PAGE, client.synchronise())
+                val html = client.get(HELD_PAGE).bodyAsText()
+                assertFalse("Write these" in html || "name=\"confirmed\"" in html || "<p class=\"muted\"></p>" in html, html)
+                return Triple(noticeOf(html), blocks(html), visible(html.substringAfter("<h2>")))
+            }
+
+            dryRuns[1].turn(true)
+            dryRuns[2].turn(true)
+            val (sent, one, ofLib) = held()
+            assertTrue(sent!!.startsWith("app: Synchronised: 1 request read") && "Refreshed: 7 work items read" in sent && "app: Dependency run: 8 writes sent, 0 failed" in sent && "lib" !in sent, sent)
+            assertEquals(listOf("lib"), one)
+            assertTrue(ofLib.startsWith("lib group/lib on lib.example.org Dry run: nothing was sent. ") && "lib#13 Thirteen of lib" in ofLib && "app#" !in ofLib && "site" !in ofLib, ofLib)
+            assertEquals(listOf(9, 0, 0), writes())
+            assertEquals("INFO Dry run: 7 writes held back, nothing was sent.", history("lib").last())
+            assertTrue(history("app").none { "held back" in it } && history("app").any { it.startsWith("OK propagation: ") }, "${history("app")}")
+
+            // The writes of the links are held with those of app, their tracker.
+            dryRuns[0].turn(true)
+            dryRuns[1].turn(false)
+            val (sentToLib, other, ofApp) = held()
+            assertTrue(sentToLib!!.startsWith("Refreshed: 7 work items read") && "lib: Dependency run: 7 writes sent, 0 failed" in sentToLib && "app" !in sentToLib, sentToLib)
+            assertEquals(listOf("app"), other)
+            assertTrue("Dry run: nothing was sent. " in ofApp && "Synchronised: 1 request read" in ofApp && "Final priority" in ofApp && "app#13 Thirteen of app" in ofApp, ofApp)
+            assertEquals(listOf(9, 7, 0), writes())
+
+            dryRuns[1].turn(true)
+            val (none, both) = held()
+            assertEquals("Refreshed: 7 work items read, 7 open, 0 closed, 0 no longer listed." to listOf("app", "lib"), none to both)
+            assertEquals(listOf(9, 7, 0), writes())
+        }
+    }
+
+    /** product R4: the writes of a synchronisation are counted over the trackers that would receive them; above 50, none is sent before one button confirms them all, and a tracker whose dry run is on is neither counted nor confirmed. */
+    @Test
+    fun confirmsTheWritesOfEveryTracker() {
+        val product = steered()
+        val asks = "Nothing was sent yet: more than 50 writes are planned over the trackers. Read the lists, then confirm; the trackers notify the people concerned."
+        pages(product, reached(product)) { client ->
+            /** The blocks of the page of what was held back, each with the sentence that says why, and the button that ends it. */
+            suspend fun held(): Pair<List<Pair<String, String>>, String?> {
+                val html = client.get(HELD_PAGE).bodyAsText()
+                val whys = Regex("<h2>([^<]*)</h2>.*?</p>.*?<p>([^<]*)</p>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { it.groupValues[1] to it.groupValues[2] }.toList()
+                return whys to Regex("<form action=\"/sync\" method=\"post\"><input type=\"hidden\" name=\"confirmed\" value=\"(\\d+)\">.*?<button type=\"submit\">([^<]*)</button>", RegexOption.DOT_MATCHES_ALL).find(html)?.let { "${it.groupValues[1]}: ${it.groupValues[2]}" }
+            }
+
+            holdTheUnblocked(app = 30, lib = 30)
+            val both = listOf("app" to asks, "lib" to asks) to "60: Write these 60 changes to app, lib"
+            assertEquals(HELD_PAGE to both, client.synchronise() to held())
+            assertEquals(HELD_PAGE to both, client.synchronise("confirmed" to "59") to held())
+            assertEquals(listOf(0, 0, 0) to "INFO 30 writes to confirm, nothing was sent.", writes() to history("lib").last())
+            assertEquals("/sync" to listOf(30, 30, 0), client.synchronise("confirmed" to "60") to writes())
+
+            // What lib holds in its dry run is not counted: app is under the 50.
+            dryRuns[1].turn(true)
+            val dry = "lib" to "Dry run: nothing was sent."
+            holdTheUnblocked(app = 30, lib = 30)
+            assertEquals(HELD_PAGE to (listOf(dry) to null), client.synchronise() to held())
+            assertEquals(listOf(60, 30, 0), writes())
+            holdTheUnblocked(app = 60, lib = 30)
+            assertEquals(HELD_PAGE to (listOf("app" to asks, dry) to "60: Write these 60 changes to app"), client.synchronise() to held())
+            assertEquals(HELD_PAGE to (listOf(dry) to null), client.synchronise("confirmed" to "60") to held())
+            assertEquals(listOf(120, 30, 0), writes())
+
+            // A tracker that would receive nothing has nothing to confirm.
+            dryRuns[1].turn(false)
+            holdTheUnblocked(app = 51, lib = 0)
+            assertEquals(HELD_PAGE, client.synchronise())
+            assertTrue(noticeOf(client.get(HELD_PAGE).bodyAsText())!!.endsWith(" lib: Dependency run: nothing to write."))
+            assertEquals(listOf("app" to asks) to "51: Write these 51 changes to app", held())
+        }
+    }
+
+    /** product R4, R7: the page "Synchronise" has the card of each tracker that HERMES writes to, whose switch turns its dry run alone, and names the one that it only reads; the header and the start name those that the mode holds. */
+    @Test
+    fun turnsTheDryRunOfOneTracker() {
+        fun cards(html: String) = Regex("<section class=\"card state\" id=\"([^\"]*)\">(.*?)</section>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { "${it.groupValues[1]}: ${visible(it.groupValues[2])}" }.toList()
+        fun switches(html: String) = Regex("<form action=\"(/sync/dry-run[^\"]*)\".*?name=\"state\" value=\"([^\"]*)\".*?aria-label=\"([^\"]*)\"", RegexOption.DOT_MATCHES_ALL).findAll(html).map { it.groupValues.drop(1).joinToString(" ") }.toList()
+        val reads = "HERMES only reads this tracker: a synchronisation reads, and writes nothing."
+        pages { client ->
+            val page = client.get("/sync").bodyAsText()
+            assertEquals(listOf("app", "lib").map { "dry-run-$it: Dry run · $it off The dry run is off: HERMES writes to the tracker. Turn the dry run on" }, cards(page))
+            assertEquals(listOf("app", "lib").map { "/sync/dry-run/$it on Turn the dry run on · $it" }, switches(page))
+            assertEquals(listOf("site: $reads"), Regex("<p>([^<]*$reads)</p>").findAll(page).map { it.groupValues[1] }.toList())
+
+            assertEquals("/sync", client.form("/sync/dry-run/lib", "state" to "on").headers[HttpHeaders.Location])
+            val turned = client.get("/sync").bodyAsText()
+            assertEquals("lib: The dry run is now on.", noticeOf(turned))
+            assertTrue(cards(turned)[1].startsWith("dry-run-lib: Dry run · lib on ") && "are written to group/lib on lib.example.org" in cards(turned)[1] && " off " in cards(turned)[0], "${cards(turned)}")
+            assertEquals(listOf("/sync/dry-run/app on Turn the dry run on · app", "/sync/dry-run/lib off Turn the dry run off · lib"), switches(turned))
+            for (nowhere in listOf("/sync/dry-run", "/sync/dry-run/other")) assertEquals(HttpStatusCode.NotFound, client.form(nowhere, "state" to "on").status, nowhere)
+            assertEquals(HttpStatusCode.BadRequest, client.form("/sync/dry-run/app", "state" to "maybe").status)
+            assertEquals(listOf(false, true, false), dryRuns.map { it.on })
+
+            // The mode of site holds nothing: nothing is written there.
+            dryRuns[2].turn(true)
+            suspend fun atStart() = trackers.held(null).saidAtStart()
+            suspend fun chip(): List<String>? {
+                val viewer = Viewer("Admin", Permission.entries.toSet(), open = false, dryRun = trackers.saidInHeader(null))
+                return Regex("<a href=\"/sync\" class=\"chip chip-watch\" title=\"([^\"]*)\"[^>]*>([^<]*)</a>").find(createHTML().div { pagesNav("/links", viewer) })?.destructured?.toList()
+            }
+            // "Dry run" alone says that nothing is written at all: while app is written to, the chip names lib.
+            assertEquals("Dry run: nothing is written to lib.", atStart())
+            assertEquals(listOf("Dry run: nothing is written to lib.", "Dry run · lib"), chip())
+            dryRuns[0].turn(true)
+            assertEquals("Dry run: nothing is written to app, lib.", atStart())
+            assertEquals(listOf("Dry run: nothing is written to app, lib.", "Dry run"), chip())
+            dryRuns.forEach { it.turn(false) }
+            assertEquals(null to null, atStart() to chip())
+            // The sections of the requests are written under the dry run of the first tracker, that one only read or not, and of no other.
+            requests.writable = true
+            assertEquals(listOf(listOf("app", "lib"), listOf("site", "lib", "app")), listOf(trackers, trackers.reversed()).map { all -> all.writtenTo(requests).map { it.name } })
+        }
+
+        val forced = trackers.map { Reached(it.profile, it.tracker, DryRun(store, it.profile.deliveryTracker, forced = true), name = it.name) }
+        pages(product, forced) { client ->
+            val page = client.get("/sync").bodyAsText()
+            assertEquals(listOf("dry-run: Dry run on HERMES was started with --dry-run: the dry run stays on until HERMES is started without it."), cards(page))
+            assertTrue("/sync/dry-run" !in page && "site: $reads" in page, page)
+            client.form("/sync/dry-run/lib", "state" to "off")
+            assertTrue(notice.take()!!.text.startsWith("lib: HERMES was started with --dry-run"))
+        }
+
+        val settings = JsonObject(example.getValue("dependencies").jsonObject - "workItemAddress")
+        val bare = productOf(JsonObject(example - "dependencies" - "priorities"), tracker("app", """, "access": "write", "context": {"dependencies": $settings}"""), tracker("lib", """, "access": "write""""), tracker("site"))
+        pages(bare, reached(bare)) { client ->
+            assertEquals(listOf("lib: The profile has no dependency settings: the dependency run is left out."), Regex("<span class=\"sub\">([^<]*dependency settings[^<]*)</span>").findAll(client.get("/sync").bodyAsText()).map { it.groupValues[1] }.toList())
+        }
+    }
+
+    /** product R43: the preview of a synchronisation has a block for each tracker, with its own writes under its name; it sends nothing, and says which tracker cannot be read. The page "Synchronise" leads to it while one tracker at least would receive something. */
+    @Test
+    fun previewsEveryTracker() {
+        holdTheSameBlockers()
+        val product = steered()
+        pages(product, watched(product)) { client ->
+            val html = client.get("/sync/preview").bodyAsText()
+            assertEquals(names, blocks(html))
+            val (app, lib, site) = html.split("<h2>").drop(1).map(::visible)
+            assertTrue(app.startsWith("app group/app on app.example.org writes planned 9 writes of the links 1 ") && "Synchronised: 1 request read" in app && "app#13 Thirteen of app" in app && "lib#" !in app, app)
+            assertTrue(lib.startsWith("lib group/lib on lib.example.org writes planned 7 request blockers 0 ") && "writes of the links" !in lib && "lib#13 Thirteen of lib" in lib && "native links \"blocked by\" link to #12" in lib && "\"waiting\" set" in lib, lib)
+            assertTrue(site.startsWith("site group/site on site.example.org writes planned 0 HERMES only reads this tracker: "), site)
+            // Under the name of its tracker, no part of a block has a heading of its rank; each card and each table is named.
+            assertEquals(listOf("Requests and their work items", "Dependency run", "Notes", "Notes"), Regex("<h3>([^<]*)</h3>").findAll(html).map { it.groupValues[1] }.toList())
+            val labels = Regex("aria-label=\"([^\"]*)\"").findAll(html.substringAfter("<main")).map { it.groupValues[1] }.toList()
+            assertEquals(labels.distinct(), labels)
+            assertEquals(names.map { "Figures · $it" }, labels.filter { it.startsWith("Figures") })
+
+            onTracker = { name, _ -> if (name == "app") throw TrackerException(TrackerError.HttpStatus(500)) }
+            val failing = client.get("/sync/preview").bodyAsText().split("<h2>").drop(1).map(::visible)
+            assertEquals(listOf(true, false, false), failing.map { "Dependency run impossible: the tracker answered HTTP 500" in it })
+            assertTrue("writes planned 7 " in failing[1], failing[1])
+            assertEquals(Triple(listOf(0, 0, 0), emptyList<String>(), emptyList<String>()), Triple(writes(), err.toList(), names.flatMap(::history)))
+
+            suspend fun leads() = "href=\"/sync/preview\"" in client.get("/sync").bodyAsText()
+            dryRuns[0].turn(true)
+            assertTrue(leads())
+            dryRuns[1].turn(true)
+            assertFalse(leads())
+        }
+    }
+
     /** product R8: what a change of a milestone or of a theme reads again, and what the histories give, are recorded in the learning base for their tracker and for no other. */
     @Test
     fun recordsEachTrackerApart() {
@@ -770,16 +1144,18 @@ class ProductPagesTest {
             categorisationPage(trackers, store, notice, err::add)
             milestonesPage(trackers, store, notice, err::add)
             themesPages(trackers, store, notice, err::add)
+            dryRunPages(trackers, store, notice)
         }
         val client = createClient { followRedirects = false }
         val forms = listOf(
             "/categorisation/lib/13" to listOf("label" to "priority::1"), "/milestones/lib" to listOf("title" to "3.0"), "/milestones/lib/1" to listOf("title" to "1.0.1"),
             "/themes/lib" to listOf("name" to "core"), "/themes/lib/rename" to listOf("theme" to "core", "name" to "heart"), "/themes/lib/delete" to listOf("theme" to "heart", "confirm" to "yes"),
+            "/sync/dry-run/lib" to listOf("state" to "off"),
         )
         suspend fun answers(role: String) = forms.map { (path, fields) -> client.form(path, *fields.toTypedArray(), cookie = "$SESSION_COOKIE=${roles.cookie(role)}").status.value }
-        assertEquals(listOf(403, 403, 403, 403, 403, 403) to listOf(0, 0, 0), answers("Reader") to writes())
-        assertEquals(listOf(303, 403, 403, 403, 403, 403) to listOf(0, 1, 0), answers("Writer") to writes())
-        assertEquals(listOf(403, 303, 303, 303, 303, 303) to listOf(0, 6, 0), answers("Manager") to writes())
+        assertEquals(listOf(403, 403, 403, 403, 403, 403, 403) to listOf(0, 0, 0), answers("Reader") to writes())
+        assertEquals(listOf(303, 403, 403, 403, 403, 403, 403) to listOf(0, 1, 0), answers("Writer") to writes())
+        assertEquals(listOf(403, 303, 303, 303, 303, 303, 303) to listOf(0, 6, 0), answers("Manager") to writes())
 
         for (one in trackers.dropLast(1)) for (write in listOf<suspend () -> Any>({ one.tracker.update(12, WorkItemChange(addLabels = listOf("seen"))) }, { one.tracker.createMilestone(MilestoneChange("3.0")) }, { one.tracker.deleteLabel("theme:core") })) {
             val refused = assertFailsWith<TrackerException> { withContext(CurrentRole(setOf("links.write"))) { write() } }

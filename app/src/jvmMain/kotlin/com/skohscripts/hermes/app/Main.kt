@@ -470,7 +470,7 @@ private suspend fun serve(
     suspend fun saidOnceOpen(ready: Ready) {
         // Said at each start: a tool that keeps a history says so, and where (machine-learning R38).
         if (ready.stores.record != null && dataFolder != null) out("The history of the work items is recorded in ${dataFolder.resolve(LEARNING_FILE)} at each refresh (profile key learning.record).")
-        if (ready.dryRun.holds(ready.tracker, ready.requests)) out("Dry run: nothing is written to the tracker.")
+        ready.trackers.held(ready.requests).saidAtStart()?.let(out)
     }
 
     /** The gate of the roles and the pages, which read the stores: served from the start, or from the unlock (encryption R3). */
@@ -497,7 +497,7 @@ private suspend fun serve(
             this.share = link
             if (network) fromAnotherMachine = ::fromAnotherMachine
             window = desktop.window
-            this.dryRun = { (tracker.writes || requests?.writes == true) && dryRun.on }
+            this.dryRun = { ready.trackers.saidInHeader(requests) }
             reading = { auto?.reading == true }
             unread = { auto?.tell() }
         }
@@ -522,7 +522,7 @@ private suspend fun serve(
         linksPage(profile, store, notice, linkSync, share = link)
         workbookPages(profile, store, notice, linkSync)
         linkExports(profile, store, linkSync.links)
-        syncPage(profile, store, notice, linkSync, tracker, err, dryRun, journal, record)
+        syncPage(ready.trackers, store, notice, linkSync, err)
         dryRunPages(ready.trackers, store, notice)
         historyPage(profile, store)
         learningPage(profile, record, dataFolder, saidOfTheBase, notice, door?.elsewhere ?: { false })

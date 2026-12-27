@@ -35,7 +35,7 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
   its outcome ("done", "note" or "failed"), the work item or the request it is about when there is one, and its
   text. The entries are saved when the run ends, failed or not (PRV-10). The entries that the import of
   `cutover-import.md` R12 brought bear the source "the Python version (import)", "la version Python (import)" in
-  French.
+  French. In a product of several trackers, a whole synchronisation is a run for each (`product.md` R43).
 - **R2.** The synchronisation of the requests writes: one entry "done" for each request whose last-synchronised time
   changed (`links.md` R8), with "First synchronisation: status <status>." or what changed among the status and the
   version, as "status <before> → <after>", or "The data of the request changed." for anything else; one entry "done" for
@@ -87,7 +87,7 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
 - **The application stops during a run**: the entries of that run are lost; what the run wrote is on the
   trackers.
 - **A text with markup** is shown as text.
-- **Two runs at the same instant** cannot happen: one synchronisation runs at a time (`links.md` R8).
+- **Two runs of one project at the same instant** cannot happen: one synchronisation runs at a time (`links.md` R8).
 
 ### Non-functional requirements
 
@@ -122,10 +122,11 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
 
 - `core`, package `history`, `History.kt`: `HistoryEntry`, `Outcome`, `HistoryRun` and `historyRuns`, the
   grouping of R5.
-- `app`, `HistoryPage.kt`: `Journal`, which opens a run, collects its entries and saves them when it ends;
-  `historyPage`, the page; `plainCause`, the text without a cause that is not plain text, which the list of the links
-  uses too (`links.md` R10). `LinkSync` (`LinksPage.kt`) and the synchronisation page (`SyncPage.kt`) write their
-  entries in the run they are given.
+- `app`, `HistoryPage.kt`: `Journal`, which opens a run, collects its entries and saves them when it ends; a list of
+  journals, one for each tracker of a product, opens as many runs of one start (`product.md` R43); `historyPage`, the
+  page; `plainCause`, the text without a cause that is not plain text, which the list of the links uses too
+  (`links.md` R10). `LinkSync` (`LinksPage.kt`) and the synchronisation page (`SyncPage.kt`) write their entries in
+  the run they are given.
 - `storage`: the table `history_entry` and its two queries (`storage.md` R22).
 
 ### Data model and migrations

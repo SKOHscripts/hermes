@@ -110,12 +110,13 @@ internal class RoleStore(private val store: LocalStore, private val rounds: Int 
 
 /**
  * Who a page is shown to (roles-permissions R4, R8, R11): the [role] signed in, what it may do, whether the
- * application is [open], whether this is a view [shared] by a link (exports-and-sharing R11), and whether the page says
- * that the [dryRun] is on (dry-run R5), that HERMES is [reading] the project by itself (storage R29), which the page
- * itself may have started, or what it could not read, [unread], which one page takes.
+ * application is [open], whether this is a view [shared] by a link (exports-and-sharing R11), what the header says of the
+ * [dryRun], its chip then its sentence, `null` while it holds nothing back (dry-run R5), and whether the page says that
+ * HERMES is [reading] the project by itself (storage R29), which the page itself may have started, or what it could not
+ * read, [unread], which one page takes.
  */
 internal class Viewer(
-    val role: String?, val permissions: Set<Permission>, val open: Boolean, val shared: Boolean = false, val window: Boolean = false, val dryRun: Boolean = false,
+    val role: String?, val permissions: Set<Permission>, val open: Boolean, val shared: Boolean = false, val window: Boolean = false, val dryRun: Pair<String, String>? = null,
     val reading: () -> Boolean = { false }, val unread: () -> Said? = { null },
 ) {
     /** Whether "Refresh" is for them (work-queues R25), and with it what HERMES reads by itself (storage R28, R29). */
@@ -173,8 +174,8 @@ internal class RoleGateSettings {
     /** Whether the application was started with a window, which shows "Quit" (desktop R4). */
     var window = false
 
-    /** Whether the dry run is on, which every page says (dry-run R5). */
-    var dryRun: () -> Boolean = { false }
+    /** What every page says of the dry run, `null` while it holds nothing back (dry-run R5). */
+    var dryRun: suspend () -> Pair<String, String>? = { null }
 
     /** Whether HERMES is reading the project by itself, which every page says (storage R29). */
     var reading: () -> Boolean = { false }

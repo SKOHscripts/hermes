@@ -35,10 +35,9 @@ internal const val HISTORY_SHOWN = 2000L
 internal class Journal(private val store: LocalStore, profile: Profile, private val now: () -> Instant = Instant::now) {
     private val delivery = profile.deliveryTracker
 
-    /** The entries of one run, collected until it ends. */
-    inner class Run(private val source: String) {
-        private val start = now().toString()
-        val entries = mutableListOf<HistoryEntry>()
+    /** The entries of one run, which began at [start], collected until it ends. */
+    inner class Run(private val source: String, val start: String = now().toString()) {
+        private val entries = mutableListOf<HistoryEntry>()
 
         fun ok(text: String, item: Long? = null, request: Long? = null) = add(Outcome.OK, text, item, request)
 
@@ -49,17 +48,23 @@ internal class Journal(private val store: LocalStore, profile: Profile, private 
         private fun add(outcome: Outcome, text: String, item: Long?, request: Long?) {
             entries += HistoryEntry(start, now().toString(), source, outcome, text, item, request)
         }
+
+        fun save() = store.addHistory(delivery.apiUrl, delivery.project, entries)
     }
 
     /** Runs [block] as one run of [source], and saves its entries when it ends, failed or not (history R1). */
-    suspend fun <T> record(source: String, block: suspend (Run) -> T): T {
-        val run = Run(source)
-        try {
-            return block(run)
-        } finally {
-            // Saved even when the page that asked is gone.
-            withContext(NonCancellable + Dispatchers.IO) { store.addHistory(delivery.apiUrl, delivery.project, run.entries) }
-        }
+    suspend fun <T> record(source: String, block: suspend (Run) -> T): T = listOf(this).record(source) { (run) -> block(run) }
+}
+
+/** Runs [block] as one run of [source] in each of these journals, all of one start, and saves their entries when it ends, failed or not (history R1, product R43). */
+internal suspend fun <T> List<Journal>.record(source: String, block: suspend (List<Journal.Run>) -> T): T {
+    val first = first().Run(source)
+    val runs = listOf(first) + drop(1).map { it.Run(source, first.start) }
+    try {
+        return block(runs)
+    } finally {
+        // Saved even when the page that asked is gone.
+        withContext(NonCancellable + Dispatchers.IO) { runs.forEach { it.save() } }
     }
 }
 
