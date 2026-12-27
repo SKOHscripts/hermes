@@ -1423,9 +1423,9 @@ exist (#218); everything else below is planned.
   (`Answers.kt`), and one file by use (`RemainingTime.kt`, `ReleaseEnd.kt`, `EffortForecast.kt`, `Scenario.kt`,
   `Progress.kt`, `Stuck.kt`, `ScopeGrowth.kt`, `EffortEstimate.kt`, `Unusual.kt`, `Suggestions.kt`, `Finished.kt`,
   `Order.kt`, `Load.kt`).
-- **Remaining time** (R20): a Kaplan–Meier curve of the stays of the comparable examples, each weighing its
-  resemblance, censored stays included; what remains at age `a` is read on the curve cut at `a`. Percentiles by
-  nearest rank.
+- **Remaining time** (R20): a Kaplan–Meier curve of the stays in the workflow state of the same rank, in the project
+  and in those within its reach, censored stays included. A stay weighs what R10 gives it and nothing else: it has no
+  resemblance (decision 0018). What remains at age `a` is read on the curve cut at `a`. Percentiles by nearest rank.
 - **Past of the releases** (R21, R27, R64, R65), in common code: the cases and their weights (`PastReleases.kt`), the
   corrected dates and chance (`CorrectedDates.kt`), the regression and its range (`ReleaseEnd.kt`). The misses are
   weighed percentiles, by nearest rank.
@@ -1442,7 +1442,7 @@ exist (#218); everything else below is planned.
 - **Ranges** (R13): the gaps between the replayed ranges and reality, on the latest fifth of the replay, widen or
   narrow both ends by their 80 % quantile.
 - **Ageing examples** (R46): an example of age `d` days weighs 0.5 to the power `d / ageingDays`, times its
-  resemblance.
+  resemblance or, for a duration, times what R10 gives it.
 - **Resemblance of texts** (R32): by words and sequences of characters, in common code (`Resemblance.kt`), each score
   brought to the same scale over the items compared, then added; a pack adds its own score, brought to the same scale
   and counting as much as each of them. The subjects add the cosine of their labels, each weighed by its rarity,
@@ -1459,9 +1459,11 @@ exist (#218); everything else below is planned.
   (§ Data model). **Application** in `app`: the learning page, the load page, the record at the end of a refresh,
   the background reading of the older comments, the background training on `Dispatchers.Default`, the columns and
   panels added to the existing pages.
-- **Shared with Kairos**: the method (a gate on the person's own history, ranges checked against reality, a
-  Monte Carlo by effort) is the one of Kairos's duration model. Whether code moves to SKOHscripts/wip is the
-  analysis of SKOHscripts/wip#26, made during Phase 7, before the first wave is coded.
+- **Shared with Kairos**: four calculations come from the module `forecast` of SKOHscripts/wip, compiled into `core`
+  (its decision 0007, #277), and no use writes one of them again: the survival curve with its censored stays (R17, R20,
+  R26), the weighed percentile of the misses (R21, R27, R64, R65), the generator drawn from an identity (R70) and the
+  rank of a percentile. The method (a gate on the person's own history, ranges checked against reality, a Monte Carlo by
+  effort) is the one of Kairos's duration model; what reads the data of one tool stays in that tool.
 
 ### Data model and migrations
 
@@ -1883,6 +1885,9 @@ The first nine rows exist; the others are planned.
     against 86 out of 100).
   - *One place more, usual additions*: the model does not read the places, and its past ends already hold the
     additions; both scenarios of R49 are withdrawn.
+- **A duration has no resemblance** (2026-12-27, #277): the design gave each stay of the curve of R20 the weight of its
+  resemblance, against R20 and decision 0018. The decision wins: on public trackers the closest texts made the error
+  worse (0.045 to 0.052, against 0.045 by age alone). A stay counts by its project and its workflow state.
 - **Unselected is not excluded** (2026-12-26). `excluded` takes a project out of the base and deletes its
   history (R8); `unselected` only stops it from teaching the others. One key for both would make a trial of the
   selection destroy a history that cannot be read again.
