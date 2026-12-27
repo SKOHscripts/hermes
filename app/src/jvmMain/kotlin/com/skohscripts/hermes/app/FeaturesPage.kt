@@ -20,7 +20,6 @@ import kotlinx.html.div
 import kotlinx.html.dl
 import kotlinx.html.dt
 import kotlinx.html.form
-import kotlinx.html.h1
 import kotlinx.html.h2
 import kotlinx.html.id
 import kotlinx.html.input
@@ -51,27 +50,30 @@ internal fun headingAnchor(heading: String): String = heading.removePrefix("/")
 /**
  * The page "Features" (feature-guide R1 to R4, R8): everything HERMES can do, under the name of its page, with a link to its
  * place or the reason why it is not available to who asks, as the installation stands [here]. `q` searches it, and
- * `since` keeps what a version and the later ones brought.
+ * `since` keeps what a version and the later ones brought. The guided tour starts and ends there (R10, R14).
  */
-internal fun Application.featuresPage(here: suspend (ApplicationCall) -> Here) {
+internal fun Application.featuresPage(notice: Notice? = null, here: suspend (ApplicationCall) -> Here) {
     val versions = FEATURES.mapNotNull { it.since }.distinct().sortedByDescending(::version)
     routing {
         get(FEATURES_PAGE) {
             val viewer = call.viewer
             val installation = here(call)
+            val said = notice?.take()
             val asked = call.request.queryParameters["q"].orEmpty().trim()
             val words = plain(asked).split(' ').filter { it.isNotEmpty() }
             val since = version(call.request.queryParameters["since"])
             val shown = FEATURES.filter { feature ->
-                val said = plain("${feature.name} ${feature.what}")
-                words.all { it in said } && (since == null || version(feature.since ?: FIRST_VERSION)!! >= since)
+                val texts = plain("${feature.name} ${feature.what}")
+                words.all { it in texts } && (since == null || version(feature.since ?: FIRST_VERSION)!! >= since)
             }
             call.respondHtml {
                 pageHead(message("features.pageTitle"))
                 page(FEATURES_PAGE, viewer) {
-                    h1 { +message("features.heading") }
-                    p { +message("features.intro") }
-                    whatFillsThePages(installation, viewer)
+                    val first = stepsFor(installation, viewer).firstOrNull()
+                    pageTitle(message("features.heading"), { +message("features.intro") }, actions = first?.let { { takeTheTour(it) } })
+                    lastNotice(said)
+                    // The card of the tour says it already (R13).
+                    if (viewer?.tour == null) whatFillsThePages(installation, viewer)
                     form(action = FEATURES_PAGE, method = FormMethod.get, classes = "filters") {
                         span("filters-send") {
                             input(InputType.search, name = "q") {

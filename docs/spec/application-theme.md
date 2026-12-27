@@ -135,9 +135,11 @@ no value of its own and nothing fetched from elsewhere.
   way back beside the title: "Back to "Synchronise everything"" on the preview (`dependencies.md` R30, R31), "Back" on
   the page of what was held back (`dry-run.md` R8). The edit page of a work item has its title in that block, with
   "Back to the work items" beside it (`backlog.md` R8). The file of the roles is such a link too, under their list, as
-  "Roles" has no line under its title (R5, `roles-permissions.md` R12).
+  "Roles" has no line under its title (R5, `roles-permissions.md` R12). "Features" has under its title, in that block,
+  the sentence that says what it holds, and beside them "Take the tour", a neutral button (`feature-guide.md` R10).
   The title that opens a page stands at the padding of the page, 32 px under the header, and what follows the
-  title, a form, a card, a sentence, stands 20 px under it, on every page.
+  title, a form, a card, a sentence, stands 20 px under it, on every page. The card of a step of the guided tour,
+  when the page shows it, takes the place of the title, which stands 24 px under it (`feature-guide.md` R12).
 - **R11.** When a page shows key numbers, it shows them in a card of figures of the theme: each number in the
   monospace over its name, a note beside the number when it has one, in a chip when it calls for attention (R8). A
   figure that is a day is never cut in two: on a narrow screen it takes the width of two figures. What the figures
@@ -262,8 +264,9 @@ no value of its own and nothing fetched from elsewhere.
   them, with the long contents above written into their tables, then with every menu and every form of a row
   opened, and fails when a page, or the card of one of the four tables of R16, scrolls sideways; a form opened in a
   row may scroll its card, never the page. It opens the table of the features at the same widths, and follows each of
-  its links to an element of a page (`feature-guide.md` R1, R2). CI runs it on the packaged application it starts on the
-  demo (`build.md` R8).
+  its links to an element of a page (`feature-guide.md` R1, R2). It takes the guided tour from its first step to its
+  last at 360 and 1280 px, by the buttons of its cards (`feature-guide.md` R12). CI runs it on the packaged application
+  it starts on the demo (`build.md` R8).
 - **R18.** A page whose main content is a table of eight columns or more, "Work items", "Milestones" and "Themes",
   is as wide as the window up to 100rem; the other pages keep 76rem. Its header, its figures, its panels and its
   table share the same edges, and its figures do not spread: each is 14rem wide at most, so that a number stays
@@ -375,8 +378,9 @@ no value of its own and nothing fetched from elsewhere.
   not be read. What HERMES could not read by itself, which is nobody's action, is an alert of its own at the top of the
   page (`storage.md` R29).
 - **R28.** What a page is there for is on its first screen, when it is opened on the demo in a window of 1280 by 800
-  and of 960 by 1000. On "Work items", the first row of the list is wholly inside the window (`backlog.md` R1); on "To
-  do", the explanation of how the list is built is (`work-queues.md` R32). The main button of a page (R9) is inside
+  and of 960 by 1000, outside the guided tour, whose card stands above the title (`feature-guide.md` R12). On "Work
+  items", the first row of the list is wholly inside the window (`backlog.md` R1); on "To do", the explanation of how
+  the list is built is (`work-queues.md` R32). The main button of a page (R9) is inside
   the same windows: beside the title on "Synchronise" (R10); in the panel "New link" above the tables on "Links"
   (`links.md` R3); and, where it ends a form longer than the window, in a bar that stays at the bottom of the window
   while the page scrolls: "Save the settings" on "Settings", where the bar follows the form, which its button names, so

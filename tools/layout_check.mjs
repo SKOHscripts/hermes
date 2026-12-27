@@ -10,7 +10,7 @@
 // scroll. On each page as the demo gives it, it also lists a text smaller than 12 px (R20): what a copy takes
 // (#plan-copy, #release-copy, a table with styles of its own) and the words of a drawing are apart.
 //
-// Then come two passes that the same specification asks for, and one for the feature guide. "First screen" (R28) opens
+// Then come two passes that the same specification asks for, and two for the feature guide. "First screen" (R28) opens
 // the demo in a window of 1280 by 800 and of 960 by 1000 and lists what a page is there for when it is not wholly
 // inside the window: the first row of "Work items", the explanation of the list of "To do", the main button of
 // "Synchronise", of "Links", of the edit page of a work item and of "Settings" when it has one (the demo keeps no
@@ -19,6 +19,9 @@
 // page that widens or a panel cut by the window.
 // "Places" (docs/spec/feature-guide.md R2) follows each link of the page "Features" that names an element of a page, and
 // lists an element that is missing, outside the window, in a closed panel or without an outline.
+// "Tour" (docs/spec/feature-guide.md R12) takes the guided tour at 360 and 1280 px, from the page "Features" to its end, by the
+// buttons of its cards, and lists a page that scrolls sideways or a step that does not come. It is the last pass: the
+// others measure the pages without a card of the tour.
 // Exit status 1 when it lists one, 2 when it cannot run.
 //
 // It needs `playwright-core`, which `npm ci --prefix tools` installs at the version and the checksum of
@@ -34,6 +37,10 @@ const FOLDING = ["/work-items", "/milestones", "/themes", "/categorisation"];
 const WINDOWS = [[1280, 800], [960, 1000]];
 // The pages whose rows open their forms in a menu (R13).
 const ROW_MENUS = ["/milestones", "/themes"];
+// The widths of the guided tour, its steps on the demo, which has them all, and its card (feature-guide R12).
+const TOUR_WIDTHS = [360, 1280];
+const TOUR = ["/work-items", "/to-do", "/milestones", "/links", "/sync", "/report", "/features"];
+const CARD = 'main > section[aria-labelledby="tour"]:first-of-type';
 
 const base = (process.argv[2] || "").replace(/\/$/, "");
 if (!/^https?:\/\//.test(base)) {
@@ -325,10 +332,31 @@ try {
     if (lacks) failures.push(`places, ${place}: the element ${lacks}`);
   }
   await guide.close();
+  // Tour (feature-guide R12): each button opens the page of its step, until "Finish", after which no card is left.
+  let steps = 0;
+  for (const width of TOUR_WIDTHS) {
+    const page = await browser.newPage({ viewport: { width, height: HEIGHT } });
+    const press = (button) => Promise.all([page.waitForEvent("load"), page.click(button)]);
+    await page.goto(`${base}/features`, { waitUntil: "load" });
+    await press('.title-row form[action="/features/tour"] button');
+    const walked = [];
+    while (walked.length <= TOUR.length && (await page.$(CARD))) {
+      await settled(page);
+      const path = new URL(page.url()).pathname;
+      const { page: over } = await page.evaluate(measure, false);
+      if (over > 0) failures.push(`tour, ${path} at ${width} px: the page scrolls sideways by ${over} px`);
+      walked.push(path);
+      // The last two buttons of a card are "Next", or "Finish", and "Quit the tour".
+      await press(`${CARD} button:nth-last-of-type(2)`);
+    }
+    if (walked.join() !== TOUR.join()) failures.push(`tour at ${width} px: its steps were ${walked.join(", ") || "none"}`);
+    steps += walked.length;
+    await page.close();
+  }
   for (const failure of failures) console.error(failure);
   console.log(
     `layout check: ${paths.length} pages at ${WIDTHS.join(", ")} px, with the demo's contents, long ones, then every menu and form opened: ${checks} checks; ` +
-      `first screen at ${WINDOWS.map((size) => size.join(" by ")).join(" and ")}: ${screens} checks; row menus: ${menus} opened; places: ${places.length} followed; ` +
+      `first screen at ${WINDOWS.map((size) => size.join(" by ")).join(" and ")}: ${screens} checks; row menus: ${menus} opened; places: ${places.length} followed; tour: ${steps} steps; ` +
       `${failures.length} failure(s), widest overflow ${worst} px`,
   );
 } finally {

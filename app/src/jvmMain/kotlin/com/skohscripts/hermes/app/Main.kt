@@ -492,6 +492,14 @@ private suspend fun serve(
         val linkSync = LinkSync(profile, store, dryRun, requests, err, tracker, journal)
         // The project of a demo is read once, before it listens (storage R15); a tracker without token is not asked (skeleton R8).
         val auto = if (demo != null) null else AutoRefresh(ready.trackers.filterIndexed { index, _ -> tokens[index].isNotEmpty() }, store, err, listOf(refreshing, linkSync.syncing))
+        // A demo keeps nothing, not even a refusal; a start without window has no desktop to change.
+        val menu = if (desktop.window && demo == null) menuEntry(desktop.machine.appPath, desktop.env)?.let { MenuOffer(it, store) } else null
+        // How the installation stands for the guide (feature-guide R3, R8): the menu is the one of this machine, and the project may be read at any time.
+        val here: suspend (ApplicationCall) -> Here = { call ->
+            val neverRead = withContext(Dispatchers.IO) { store.refreshTime(settings) } == null
+            Here(profile, tracker, requests, demo != null, menu != null && !fromAnotherMachine(call), tokens.any(String::isEmpty), neverRead)
+        }
+        val tour = Tour(store, here)
         install(RoleGate) {
             this.roles = roles
             this.share = link
@@ -500,17 +508,12 @@ private suspend fun serve(
             this.dryRun = { ready.trackers.saidInHeader(requests) }
             reading = { auto?.reading == true }
             unread = { auto?.tell() }
+            this.tour = tour
         }
-        // A demo keeps nothing, not even a refusal; a start without window has no desktop to change.
-        val menu = if (desktop.window && demo == null) menuEntry(desktop.machine.appPath, desktop.env)?.let { MenuOffer(it, store) } else null
         menu?.let { menuEntryRoute(it, notice) }
-        // How the installation stands for the guide (feature-guide R3, R8): the menu is the one of this machine, and the project may be read at any time.
-        val here: suspend (ApplicationCall) -> Here = { call ->
-            val neverRead = withContext(Dispatchers.IO) { store.refreshTime(settings) } == null
-            Here(profile, tracker, requests, demo != null, menu != null && !fromAnotherMachine(call), tokens.any(String::isEmpty), neverRead)
-        }
-        homePage(here, notice, menu)
-        featuresPage(here)
+        homePage(here, notice, menu, tour)
+        featuresPage(notice, here)
+        tourRoute(tour, notice)
         rolesPages(roles, notice, link, network)
         sharePages(link, notice)
         settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door, menu)
@@ -527,7 +530,7 @@ private suspend fun serve(
         historyPage(ready.trackers, store)
         learningPage(profile, record, dataFolder, saidOfTheBase, notice, door?.elsewhere ?: { false })
         toDoPage(profile, store, notice)
-        reportPage(ready.trackers.first(), store)
+        reportPage(ready.trackers.first(), store, notice)
         themesPages(ready.trackers, store, notice, err, product.without(Part.BACKLOG))
         releaseNotesPages(profile, tracker, store, notice, err)
         auto?.let { autoRefresh(it) }

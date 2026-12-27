@@ -97,8 +97,8 @@ internal fun report(profile: Profile, items: List<WorkItem>, milestones: List<Mi
     )
 }
 
-/** The page of the weekly report (weekly-report R1 to R10) of the tracker [of]: computed from the cache at each display, it writes nothing. */
-internal fun Application.reportPage(of: Reached, store: LocalStore, today: () -> java.time.LocalDate = java.time.LocalDate::now) {
+/** The page of the weekly report (weekly-report R1 to R10) of the tracker [of]: computed from the cache at each display, it writes nothing. [notice] ends the guided tour there (feature-guide R14). */
+internal fun Application.reportPage(of: Reached, store: LocalStore, notice: Notice? = null, today: () -> java.time.LocalDate = java.time.LocalDate::now) {
     val delivery = of.profile.deliveryTracker
     routing {
         get("/report") {
@@ -107,6 +107,7 @@ internal fun Application.reportPage(of: Reached, store: LocalStore, today: () ->
             }
             val durations = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) }
             val query = call.request.queryParameters
+            val said = notice?.take()
             // The forecast of the releases is computed off the request thread (forecast § Non-functional requirements).
             val report = withContext(Dispatchers.Default) { report(of.profile, items, milestones, durations, LocalDate.parse(today().toString()), query["days"], query["since"], query["until"]) }
             call.respondHtml {
@@ -119,6 +120,7 @@ internal fun Application.reportPage(of: Reached, store: LocalStore, today: () ->
                             refreshed(refreshedAt)
                         },
                     )
+                    lastNotice(said)
                     report(report, of)
                 }
             }

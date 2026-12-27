@@ -144,7 +144,7 @@ internal fun Application.themesPages(profile: Profile, tracker: DeliveryTracker,
 
 /** The weekly report of a [profile] alone. */
 internal fun Application.reportPage(profile: Profile, store: LocalStore, today: () -> LocalDate = LocalDate::now) =
-    reportPage(Reached(profile, InMemoryTracker(emptyList()), writing(profile, store)), store, today)
+    reportPage(Reached(profile, InMemoryTracker(emptyList()), writing(profile, store)), store, today = today)
 
 /** "Synchronise everything" of a [profile] alone, which writes to [tracker]. */
 internal fun Application.syncPage(

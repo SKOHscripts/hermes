@@ -35,7 +35,8 @@ need no administrator right.
    ln -s ~/.local/opt/hermes/bin/hermes ~/.local/bin/
    ```
 
-3. Look around on invented data, with nothing to configure: `hermes --demo`.
+3. Look around on invented data, with nothing to configure: `hermes --demo`. Its home page offers a guided tour of the
+   pages.
 
 ### Update
 
@@ -73,7 +74,10 @@ so start it once from its folder and press "Update" on the home page, for your a
    background: "Work items" says so, and fills once it has finished. Reading writes nothing to the tracker. HERMES
    reads the project again at the first page you open each day, and "Refresh" reads it at once. To change that, give
    the key `refreshAfterHours` to your tracker in the profile: a number of hours, or 0 to read only when you ask.
-4. Press "Synchronise everything" on the page "Synchronise". HERMES starts with its **dry run** on: it reads
+4. On the home page, press "Take the tour": seven short steps at most, each on its page, say what the page is for. You
+   can start before HERMES has finished reading, and quit at any step. The home page offers the tour until you answer,
+   and the page "Features" starts it again at any time.
+5. Press "Synchronise everything" on the page "Synchronise". HERMES starts with its **dry run** on: it reads
    everything, writes nothing to your tracker, and lists what it would have written. Read the list, correct the profile
    and start again until it is right, then press "Turn the dry run off" on the same page.
 

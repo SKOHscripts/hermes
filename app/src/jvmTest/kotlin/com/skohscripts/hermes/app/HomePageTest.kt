@@ -71,6 +71,53 @@ class HomePageTest {
         }
     }
 
+    /**
+     * feature-guide R15: in each state of the home page, what stands above its tiles: one card of the guide at most, under the proposal of
+     * the applications menu; none while the token is missing or while a failure is told.
+     */
+    @Test
+    fun showsOneCardAtMost() {
+        val entry = object : MenuEntry {
+            override fun state() = EntryState.NONE
+            override fun create() = Unit
+            override fun remove() = Unit
+        }
+        val (menu, offer, waits) = listOf("Add HERMES to the applications menu, with its icon?", "7 short steps, each on its page, say what HERMES does and where.", "The tour waits at step 2 of 7.")
+        class State(val name: String, val shown: List<String>, val step: String? = null, val menu: Boolean = false, val noToken: Boolean = false, val failed: Boolean? = null, val unread: Boolean = false)
+        for (state in listOf(
+            State("nobody has answered", listOf(offer)),
+            State("the menu is proposed too", listOf(menu, offer), menu = true),
+            State("an action did what was asked", listOf(offer), failed = false),
+            State("an action failed", emptyList(), failed = true),
+            State("an action failed, and the menu is proposed", listOf(menu), menu = true, failed = true),
+            State("HERMES could not read by itself", emptyList(), unread = true),
+            State("HERMES could not read by itself, and the menu is proposed", listOf(menu), menu = true, unread = true),
+            State("the token is missing", emptyList(), noToken = true),
+            State("the token is missing, and the menu is proposed", listOf(menu), menu = true, noToken = true),
+            State("the tour waits", listOf(waits), step = "to-do"),
+            State("the tour waits, and the menu is proposed", listOf(menu, waits), step = "to-do", menu = true),
+            State("the tour waits, and the token is missing", emptyList(), step = "to-do", noToken = true),
+            State("the tour waits, and an action failed", emptyList(), step = "to-do", failed = true),
+            State("the tour is over", emptyList(), step = "over"),
+            State("the tour is over, and the menu is proposed", listOf(menu), step = "over", menu = true),
+        )) testApplication {
+            store.saveSetting("", "", "guide:", state.step?.let { """{"step":"$it"}""" }.orEmpty())
+            val here = installation(noToken = state.noToken)
+            application {
+                val notice = Notice().apply { state.failed?.let { set("Said by the last action.", it) } }
+                install(RoleGate) {
+                    roles = this@HomePageTest.roles
+                    unread = { Said("The reading failed.", failed = true).takeIf { state.unread } }
+                }
+                homePage({ here }, notice, MenuOffer(entry, store).takeIf { state.menu }, Tour(store, { here }))
+            }
+            val html = client.get("/").bodyAsText()
+            val cards = Regex("<section class=\"card[^>]*>(.*?)</section>", RegexOption.DOT_MATCHES_ALL).findAll(html.substringBefore("tile-group")).map { visible(it.groupValues[1]) }.toList()
+            assertEquals(state.shown, cards.map { card -> listOf(menu, offer, waits).single { it in card } }, "${state.name}\n$cards")
+            assertEquals(state.unread, "The reading failed." in html, state.name)
+        }
+    }
+
     /** What each tile of the home page lists, by the name of its page; its reason alone when it lists nothing. */
     private fun listed(html: String): Map<String, List<String>> = tiles(html).associate { tile ->
         val said = Regex("<(?:p|li)>(.*?)</(?:p|li)>", RegexOption.DOT_MATCHES_ALL).findAll(tile).map { visible(it.groupValues[1]) }.toList()

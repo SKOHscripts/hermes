@@ -127,7 +127,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   `backlog.md` R19), how long its last synchronisations lasted (key `sync.durations`, `dependencies.md` R43), what a
   reading of the history that was cut leaves (keys `history.cut` and `history.events`, R25). The settings of the
   application itself, which belong to no project, are kept the same way under an empty tracker and an empty project
-  (`roles-permissions.md` § Data model and migrations).
+  (`roles-permissions.md` § Data model and migrations; key `guide:<role>`, `feature-guide.md` R21).
 - **R18.** When the application saves one work item of a project, after it changed it in the tracker (`backlog.md`
   R10), HERMES replaces the cached item of that number, or adds it, and leaves the other items, the milestones and
   the time of the last refresh as they were. The item gets its entry days as at a refresh (R19, PRV-22). A refresh that
