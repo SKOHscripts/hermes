@@ -161,7 +161,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     sentence is "HERMES is reading the project by itself: the pages show what it read once it has finished." A shared
     view does not have it. While the cache holds no work item, the page "Work items" says "HERMES is reading the project
     for the first time: its work items show here once it has finished." (`backlog.md` R1), and the browser loads it again
-    every five seconds, without script, unless it shows a notice, which would go. No other page loads itself again:
+    every five seconds, without script, unless it shows a notice, which would go, or the card of the guided tour
+    (`feature-guide.md` R12), whose buttons would lose the focus. No other page loads itself again:
     somebody may be typing there.
   - When it ends, the history has one run, "refresh by HERMES itself", for each tracker it read, with one entry
     (`history.md` R1, R3).
@@ -435,7 +436,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`HistoryReadingTest.kt::goesOnAfterAStop`); the start, the unlock and a demo
   (`AutoRefreshTest.kt::readsOnceThePagesOpen`).
 - R29: the chip, the page "Work items" that fills, a reading that ends while this page is made, and the runs of the history
-  (`AutoRefreshTest.kt::saysThatItReads`); a failure said once, beside the notice of an action, to nobody else, not on a
+  (`AutoRefreshTest.kt::saysThatItReads`); no reload over the card of the tour
+  (`AutoRefreshTest.kt::doesNotLoadAgainOverTheTour`); a failure said once, beside the notice of an action, to nobody else, not on a
   page that loads itself again, not once the tracker was read, and again after a success
   (`AutoRefreshTest.kt::saysAFailureOnce`).
 - R19: the bounds at first sight, and no day for what an item does not hold

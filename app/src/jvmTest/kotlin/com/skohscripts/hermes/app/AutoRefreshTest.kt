@@ -126,13 +126,14 @@ class AutoRefreshTest {
     private fun auto(vararg trackers: Reached) = AutoRefresh(trackers.toList(), store, err::add, listOf(refreshing, syncing), { token }) { time.now }
 
     /** Serves the pages of [trackers], which HERMES reads by itself with [auto]. */
-    private fun pages(auto: AutoRefresh, vararg trackers: Reached, check: suspend (HttpClient) -> Unit) = testApplication {
+    private fun pages(auto: AutoRefresh, vararg trackers: Reached, tour: Tour? = null, check: suspend (HttpClient) -> Unit) = testApplication {
         application {
             install(RoleGate) {
                 roles = this@AutoRefreshTest.roles
                 share = this@AutoRefreshTest.share
                 reading = { auto.reading }
                 unread = { auto.tell() }
+                this.tour = tour
             }
             intercept(ApplicationCallPipeline.Plugins) { if (context.request.httpMethod == HttpMethod.Post) posted.complete(Unit) }
             themeAssets()
@@ -194,6 +195,23 @@ class AutoRefreshTest {
         time += 3.hours
         auto(*trackers.map { it.second }.toTypedArray()).start()!!.join()
         assertEquals(listOf(0, 1, 0), trackers.map { it.first.times })
+    }
+
+    /** storage R29: the page "Work items" that fills does not load itself again while it shows the card of the guided tour, whose buttons would lose the focus. */
+    @Test
+    fun doesNotLoadAgainOverTheTour() = runBlocking {
+        val answered = CompletableDeferred<Unit>()
+        val tracker = Asked { answered.await() }
+        val auto = auto(reached(tracker))
+        store.saveSetting("", "", "guide:", """{"step":"work-items","day":"${java.time.LocalDate.now()}"}""")
+        pages(auto, reached(tracker), tour = Tour(store, { installation() })) { client ->
+            auto.start()
+            val html = client.get("/work-items").bodyAsText()
+            assertTrue("Guided tour, step 1 of 7" in html && FIRST in html, html)
+            assertFalse(AGAIN in html, html)
+            answered.complete(Unit)
+            ended(auto)
+        }
     }
 
     /** storage R28: neither the start nor a page waits for the tracker that HERMES reads by itself; a stop ends the reading, of which nothing is kept. */

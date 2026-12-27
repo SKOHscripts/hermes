@@ -248,8 +248,9 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
             val cached = withContext(Dispatchers.IO) { covered.map { it to store.workItemsOf(it) } }
             val shown = cached.filter { (one) -> one.keptBy(filter.trackers) }.map { (one, items) -> modelOf(one, items, filter, store, day) }
             val model = Inventory(notice.take(), filter, names, notHere, cached.flatMap { it.second }, shown, reading)
-            // Nobody types in a page without a work item: it comes back until there are some, but not over a notice, shown once (storage R29).
-            val reloads = reading && model.cached.isEmpty() && model.notice == null
+            // Nobody types in a page without a work item: it comes back until there are some, but not over a notice, shown once,
+            // nor over the card of the tour, whose buttons would lose the focus (storage R29).
+            val reloads = reading && model.cached.isEmpty() && model.notice == null && call.viewer?.tour == null
             call.respondHtml {
                 pageHead(message("backlog.title"), reload = FILLING_SECONDS.takeIf { reloads })
                 page("/work-items", call.viewer, WIDE, reloads) { backlog(model, call.viewer) }
