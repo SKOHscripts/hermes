@@ -102,8 +102,8 @@ private class BacklogModel(
     val hygiene: Hygiene,
     /** The titles of the open cached milestones. */
     val milestones: List<String>,
-    /** The dashboard of the release the filter names, when it names one that exists (forecast R17). */
-    val dashboard: VersionDashboard?,
+    /** The release the filter names, when the tracker knows it and has releases, whose page the list leads to (backlog R23). */
+    val release: String?,
     /** The team flow (forecast R24). */
     val flow: TeamFlow,
     /** The panels of the dependencies, over the whole cache (dependencies R37, R39). */
@@ -236,18 +236,9 @@ private suspend fun modelOf(of: Reached, cached: List<WorkItem>, links: TrackerL
     val day = kotlinx.datetime.LocalDate.parse("$today")
     val (milestones, tracked, hierarchy) = withContext(Dispatchers.IO) { Triple(store.milestones(delivery.apiUrl, delivery.project), trackedNumbers(store, delivery), store.hierarchy(delivery)) }
     val items = filterBacklog(cached, filter, tracked)
-    // The forecast of the dashboard is computed off the request thread (forecast § Non-functional requirements).
-    val dashboard = filter.milestone?.let { release ->
-        val (durations, snapshots, historyReadAt) = withContext(Dispatchers.IO) {
-            Triple(
-                store.stateDurations(delivery.apiUrl, delivery.project), store.releaseSnapshots(delivery.apiUrl, delivery.project, release),
-                store.historyReadAt(delivery.apiUrl, delivery.project),
-            )
-        }
-        withContext(Dispatchers.Default) { versionDashboard(profile, release, cached, milestones, day, durations, historyReadAt != null, snapshots, of.name, links) }
-    }
+    val release = filter.milestone?.takeIf { title -> Part.RELEASES in delivery.parts && (milestones.any { it.title == title } || cached.any { it.milestone == title }) }
     return BacklogModel(
-        of, withContext(Dispatchers.IO) { store.refreshTime(delivery) }, cached, items, backlogHygiene(items, "$day", profile.backlog.staleDays, profile.backlog.listLength), milestones.filter { it.open }.map { it.title }, dashboard,
+        of, withContext(Dispatchers.IO) { store.refreshTime(delivery) }, cached, items, backlogHygiene(items, "$day", profile.backlog.staleDays, profile.backlog.listLength), milestones.filter { it.open }.map { it.title }, release,
         withContext(Dispatchers.Default) { teamFlow(profile, cached, items, day, of.name) },
         withContext(Dispatchers.Default) { dependencyPanels(cached, profile.dependencies, delivery.workItemLink, requestLink = profile.requestLink, of.name, links) },
         tracked, hierarchy, links, if (of.takesLinks) withContext(Dispatchers.IO) { store.linksFailure(delivery) } else null,
@@ -259,7 +250,7 @@ private suspend fun modelOf(of: Reached, cached: List<WorkItem>, links: TrackerL
  * (product R43, R48) in [store], the names of the others being [notHere]; with the redirect of `GET /` and the answer to
  * any path that no page answers (skeleton R11).
  */
-internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore, notice: Notice, notHere: List<String> = emptyList(), insights: Insights? = null, today: () -> LocalDate = LocalDate::now) {
+internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore, notice: Notice, notHere: List<String> = emptyList(), today: () -> LocalDate = LocalDate::now) {
     val covered = trackers.filter { Part.BACKLOG in it.profile.deliveryTracker.parts }
     val names = covered.mapNotNull { it.name }
     routing {
@@ -274,12 +265,9 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
             // Nobody types in a page without a work item: it comes back until there are some, but not over a notice, shown once,
             // nor over the card of the tour, whose buttons would lose the focus (storage R29).
             val reloads = reading && model.cached.isEmpty() && model.notice == null && call.viewer?.tour == null
-            // The page of a release holds what is about one of its work items, or concerns one (insights § Where an insight is shown).
-            val rows = shown.map { it.of.name }.toSet()
-            val block = filter.milestone?.let { release -> insights.block(call, store) { insight -> insight.items.any { it.ref.tracker in rows && it.item.milestone == release } } }
             call.respondHtml {
                 pageHead(message("backlog.title"), reload = FILLING_SECONDS.takeIf { reloads })
-                page("/work-items", call.viewer, WIDE, reloads) { backlog(model, call.viewer, block) }
+                page("/work-items", call.viewer, WIDE, reloads) { backlog(model, call.viewer) }
             }
         }
         get("/work-items.csv") {
@@ -306,7 +294,7 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
     }
 }
 
-private fun MAIN.backlog(model: Inventory, viewer: Viewer?, insights: (FlowContent.() -> Unit)?) {
+private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
     pageTitle(
         message("backlog.heading"),
         line = { projectLines(model.shown, { it.of }) { refreshed(it.refreshedAt) } },
@@ -347,8 +335,12 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?, insights: (FlowConte
     }
     // What the filters call for, then what explains the list, folded and on one row (backlog R1, application-theme R11).
     val shown = model.shown
-    insights?.invoke(this)
-    shown.forEach { one -> one.dashboard?.let { versionDashboard(it) } }
+    for (one in shown) one.release?.let { release ->
+        p {
+            naming(message("backlog.releasePage", HERE)) { releasePageLink(release, one.of.name) }
+            ofTracker(one.of.name)
+        }
+    }
     // Over the whole cache, whatever the filter (dependencies R37, R39).
     shown.forEach { one -> one.dependencies?.let { versionInversionAlert(it) } }
     div("insights") {

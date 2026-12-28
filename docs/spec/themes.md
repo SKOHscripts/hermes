@@ -123,7 +123,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   done, integration pending)" (SUB-17); then one numbered list of the open items in the order of R7. Each line
   gives the number, linked to the tracker; "[P<priority> · must-have]" or "optional", with what the item has; the
   title; then, separated by " · ", its workflow state, "blocked" when it bears the blocked label, or "no state",
-  unless the profile names no workflow state; its release with "(due <day>)" or "(no due date)", or "no release"; its
+  unless the profile names no workflow state; its release, which leads to its page on screen (`forecast.md` R36), with "(due <day>)" or "(no due date)", or
+  "no release"; its
   assignees or "unassigned"; and, when it waits for something, "blocked by" with the work items it still waits for,
   linked, those of other projects after its own (`product.md` R18), and the requests not lifted, linked when the
   profile gives their address (SUB-18, SUB-20, SUB-21). The closed items are not in the block.

@@ -125,6 +125,21 @@ class ProductPagesTest {
     /** The titles of the folded panels of a page. */
     private fun panels(html: String): List<String> = Regex("<details class=\"fold\" id=\"[a-z-]+\">\\s*<summary>(.*?)<span class=\"muted\">", RegexOption.DOT_MATCHES_ALL).findAll(html).map { visible(it.groupValues[1]) }.toList()
 
+    /** forecast R35: in a product of several trackers, a release has a page in each tracker that knows it, and none without the name of one. */
+    @Test
+    fun hasOnePageForEachTracker() = pages { client ->
+        for (name in listOf("lib", "site")) {
+            val html = client.get("/milestones/$name/2.0").bodyAsText()
+            assertTrue("<h1>Release 2.0 · $name</h1>" in html, html)
+        }
+        assertEquals(HttpStatusCode.NotFound, client.get("/milestones/app/2.0").status)
+        val alone = client.get("/milestones/2.0")
+        assertEquals(HttpStatusCode.NotFound, alone.status)
+        assertTrue("HERMES knows no release of this name" in alone.bodyAsText())
+        val table = client.get("/milestones").bodyAsText()
+        for (address in listOf("/milestones/app/0.1", "/milestones/lib/2.0", "/milestones/site/2.0")) assertTrue("href=\"$address\"" in table, table)
+    }
+
     @AfterTest
     fun close() = store.close()
 
@@ -358,10 +373,9 @@ class ProductPagesTest {
         val back = client.form("/work-items/bulk?state=all&tracker=lib&tracker=site", "item" to "lib#12", "addLabels" to "seen").headers[HttpHeaders.Location]
         assertEquals("/work-items?state=all&tracker=lib&tracker=site", back)
 
-        // One title in two trackers is two releases, each with its dashboard.
-        val release = visible(client.get("/work-items?milestone=2.0").bodyAsText())
-        for (heading in listOf("Version 2.0 · lib", "Version 2.0 · site")) assertTrue(heading in release, "$heading\n$release")
-        assertFalse("· app" in release, release)
+        // One title in two trackers is two releases, each leading to its page.
+        val release = client.get("/work-items?milestone=2.0").bodyAsText()
+        assertEquals(listOf("/milestones/lib/2.0", "/milestones/site/2.0"), Regex("<a href=\"(/milestones/[^\"]+)\"").findAll(release).map { it.groupValues[1] }.toList())
 
         for (whole in listOf("", "?tracker=", "?tracker=other", "?tracker=app&tracker=lib&tracker=site")) {
             assertEquals(6, items(client.get("/work-items$whole").bodyAsText()).size, whole)
@@ -488,7 +502,7 @@ class ProductPagesTest {
             export.drop(1).associate { "${it[0]};${it[1]}" to it[place] }.filterValues { it.isNotEmpty() },
         )
 
-        val release = visible(client.get("/work-items?milestone=1.0").bodyAsText())
+        val release = visible(client.get("/milestones/app/1.0").bodyAsText())
         assertTrue("no open work item is blocked (app#13, app#14)" in release, release)
         val theme = client.get("/themes/app/core").bodyAsText()
         assertTrue("· unassigned · blocked by lib#12 Closed" in visible(theme), visible(theme))
@@ -709,9 +723,9 @@ class ProductPagesTest {
             assertEquals(listOf("/milestones/lib/1", "/milestones/app/1", "/milestones/app/2", "/milestones/lib/2", "/milestones/app", "/milestones/lib"), actions(html))
             assertEquals(listOf("Figures", "Roadmap · app", "Roadmap · lib", "Roadmap · site", "New milestone · app", "New milestone · lib"), panels(html))
 
-            // Every link to the work items, in the table and in the roadmaps, names the tracker: "1.0" alone is a release of three.
-            assertTrue(links(html).isNotEmpty() && links(html).all { "&amp;tracker=" in it }, "${links(html)}")
-            assertTrue("<a href=\"/work-items?state=all&amp;milestone=1.0&amp;tracker=lib\">1.0</a>" in html, html)
+            // Every link to a release, in the table and in the roadmaps, names the tracker: "1.0" alone is a release of three.
+            assertTrue(links(html).isEmpty(), "${links(html)}")
+            assertTrue("<a href=\"/milestones/lib/1.0\" data-local=\"true\">1.0</a>" in html, html)
             assertEquals(listOf("lib#12", "lib#13"), items(client.get("/work-items?state=all&milestone=1.0&tracker=lib").bodyAsText()))
 
             val text = visible(html)
@@ -733,7 +747,7 @@ class ProductPagesTest {
             val html = client.get("/milestones").bodyAsText()
             assertEquals(listOf("1.0 site", "1.0 app", "2.0 app", "2.0 site"), table(html).drop(1).map { "${it[0]} ${it[1]}" })
             assertTrue("Not in this page, by the profile: lib." in visible(html), html)
-            assertEquals(setOf("app"), links(html).map { it.substringAfter("tracker=") }.toSet())
+            assertEquals(setOf("app", "site"), Regex("href=\"/milestones/([a-z]+)/[0-9.]+\"").findAll(html).map { it.groupValues[1] }.toSet())
         }
         for (name in names) hold(name, listOfNotNull(WorkItem(9, "Done", WorkItemState.CLOSED, "", closedAt = "2026-03-02T10:00:00Z").takeIf { name == "app" }))
         pages { client ->
@@ -921,8 +935,8 @@ class ProductPagesTest {
     @Test
     fun leadsFromTheReportToItsTracker() {
         holdTheSameReleases()
-        fun links(html: String) = Regex("href=\"(/work-items\\?[^\"]*)\"").findAll(html.substringAfter("<main")).map { it.groupValues[1] }.toList()
-        fun to(tracker: String) = listOf("1.0", "2.0").map { "/work-items?milestone=$it&amp;tracker=$tracker" }
+        fun links(html: String) = Regex("href=\"(/milestones/[^\"]*)\"").findAll(html.substringAfter("<main")).map { it.groupValues[1] }.toList()
+        fun to(tracker: String) = listOf("1.0", "2.0").map { "/milestones/$tracker/$it" }
         pages { client -> assertEquals(names.flatMap(::to), links(client.get("/report").bodyAsText())) }
         val apart = productOf(example, tracker("app", """, "parts": ["report"]"""), tracker("lib"))
         pages(apart, reached(apart)) { client ->
@@ -979,7 +993,7 @@ class ProductPagesTest {
             val loads = html.substringAfter("id=\"capacity\"").substringBefore("</details>").split("<h3>").drop(1)
             assertEquals(listOf("app" to listOf("1.0", "4"), "lib" to listOf("No release", "4"), "site" to listOf("No release", "4")), loads.map { visible(it.substringBefore("</h3>")) to rows(it).drop(1).single().take(2) })
             assertEquals(listOf("By release and theme", "Capacity", "Settings of this page"), panels(html))
-            val releases = blocks(html.substringAfter("<div id=\"release-copy\"").substringBefore("</details>")).map(::visible)
+            val releases = blocks(unlinked(html.substringAfter("<div id=\"release-copy\"").substringBefore("</details>"))).map(::visible)
             assertEquals(listOf("Release 1.0, due 2026-03-10 (4 work items)", "No release (4 work items)", "No release (4 work items)"), releases.map { it.substringBefore(" Theme") })
             for ((name, view) in names zip releases) assertTrue("$name#13 Thirteen of $name" in view, view)
             for (name in names) for (form in listOf("limit", "initiatives")) assertTrue("<form action=\"/to-do/$form/$name\" method=\"post\">" in html, "$form $name")

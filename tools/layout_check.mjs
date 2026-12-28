@@ -225,6 +225,9 @@ let checks = 0;
 try {
   const first = await browser.newPage({ viewport: { width: 1280, height: HEIGHT } });
   const paths = [...await navigation(first), BLOCKED];
+  // The page of a release is under no menu: the first one that "Milestones" names.
+  await first.goto(`${base}/milestones`, { waitUntil: "load" });
+  paths.push(await first.locator('a[href^="/milestones/"]').first().getAttribute("href"));
   await first.goto(base + BLOCKED, { waitUntil: "load" });
   const boxes = await first.locator('input[name="blockedBy"]').count();
   await first.close();

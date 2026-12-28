@@ -100,7 +100,7 @@ class MilestonesPageTest {
         fun texts(forecast: ForecastSettings, example: Profile? = profile): List<String?> {
             val texts = mutableListOf<String?>()
             pages(profile.copy(forecast = forecast, example = example)) { client ->
-                for (page in listOf("/milestones", "/work-items?milestone=0.2")) texts += Regex("<p>${Regex.escape(said)}(.*?)</p>").find(client.get(page).bodyAsText())?.groupValues?.get(1)
+                for (page in listOf("/milestones", "/milestones/0.2")) texts += Regex("<p>${Regex.escape(said)}(.*?)</p>").find(client.get(page).bodyAsText())?.groupValues?.get(1)
             }
             return texts
         }
@@ -124,11 +124,11 @@ class MilestonesPageTest {
             "<li><a href=\"/to-do\">Work items</a></li>", "<li><a href=\"/milestones\" aria-current=\"true\">Releases</a></li>", "<li><a href=\"/milestones\" aria-current=\"page\">Milestones</a></li>",
             "<li><a href=\"/release-notes\">Release notes</a></li>",
             "<p class=\"muted\">$PROJECT on gitlab.example.org · ", "<form action=\"/refresh?back=%2Fmilestones\" method=\"post\" id=\"refresh\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>",
-            "<caption>Milestones of $PROJECT</caption>", "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.3\">0.3</a></span>",
+            "<caption>Milestones of $PROJECT</caption>", "<td class=\"col-main\"><span class=\"mono\"><a href=\"/milestones/0.3\" data-local=\"true\">0.3</a></span>",
             // The description of a milestone is a quieter line under its title: its words, without the marks of its Markdown, which its form keeps.
-            "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.2\">0.2</a></span><br><span class=\"sub\">Second &lt;b&gt; release</span>",
+            "<td class=\"col-main\"><span class=\"mono\"><a href=\"/milestones/0.2\" data-local=\"true\">0.2</a></span><br><span class=\"sub\">Second &lt;b&gt; release</span>",
             // A closed milestone lists its work items in every state: it has no open one, and the inventory opens on those.
-            "<td class=\"col-main\"><span class=\"mono\"><a href=\"/work-items?state=all&amp;milestone=0.1\">0.1</a></span>",
+            "<td class=\"col-main\"><span class=\"mono\"><a href=\"/milestones/0.1\" data-local=\"true\">0.1</a></span>",
             // A closed milestone says so in a green chip, before its risk; the days are in the monospace, the start date under the due date.
             "<td class=\"col-text fold-2\"><span class=\"chip chip-done\">closed</span> <span class=\"chip",
             "<td class=\"col-date fold-3\"><span class=\"mono\">2026-04-15</span> (in 28 days)</td>",
@@ -282,7 +282,7 @@ class MilestonesPageTest {
         val html = client.get("/milestones").bodyAsText().replace(Regex(">\\s+<"), "><").substringBefore("</table>")
         val bars = Regex("<tr>(.*?)</tr>").findAll(html.substringAfter("<tbody>")).associate { row ->
             val bar = Regex("<progress( class=\"([a-z]+)\")? max=\"100\" value=\"(\\d+)\" aria-label=\"Progress\">").find(row.groupValues[1])
-            Regex("milestone=([0-9.]+)\"").find(row.groupValues[1])!!.groupValues[1] to bar?.let { it.groupValues[2] to it.groupValues[3] }
+            Regex("milestones/([0-9.]+)\"").find(row.groupValues[1])!!.groupValues[1] to bar?.let { it.groupValues[2] to it.groupValues[3] }
         }
         assertEquals(mapOf("0.0" to ("late" to "0"), "0.1" to ("done" to "100"), "0.1.1" to ("watch" to "0"), "0.2" to ("" to "0"), "0.3" to ("" to "0")), bars)
         // The chip of the row says the same in a word: the colour is never alone.
@@ -386,7 +386,7 @@ class MilestonesPageTest {
         for (part in listOf(
             "<p>From 2026-01-01 to 2026-06-30. In each bar, the box is the plan of the release, filled as far as its progress; a dashed line runs from its due date to a later projected end; " +
                 "the vertical line is the current day, 2026-03-18.</p>",
-            "<caption>Roadmap of $PROJECT</caption>", "<td><a href=\"/work-items?state=all&amp;milestone=0.1.1\">0.1.1</a></td>",
+            "<caption>Roadmap of $PROJECT</caption>", "<td><a href=\"/milestones/0.1.1\" data-local=\"true\">0.1.1</a></td>",
             "role=\"img\" aria-label=\"0.1.1: from 2026-03-18 to 2026-04-15, 33 % done, projected end 2026-04-16\"", "aria-label=\"0.2: from 2026-04-01 to 2026-06-30, 0 % done\"",
             "stroke-dasharray=\"6 4\"", "<h3>Overlaps</h3>", "<li>The projected end of 0.1.1 is 15 days after the start of 0.2.</li>",
             "<h3>Gaps</h3>", "<p class=\"empty\">No gap.</p>", "<h3>Rebalancing</h3>", "<p class=\"empty\">No release is overloaded.</p>",
@@ -408,7 +408,7 @@ class MilestonesPageTest {
         val overloaded = roadmap()
         assertTrue(" · 2 overloaded" in overloaded.substringBefore("</summary>"), overloaded.take(200))
         for (part in listOf(
-            "<td>Carry about 3 work items over to <a href=\"/work-items?milestone=0.2\">0.2</a></td>", "<td>Move the due date or add capacity: no later release is placed.</td>",
+            "<td>Carry about 3 work items over to <a href=\"/milestones/0.2\" data-local=\"true\">0.2</a></td>", "<td>Move the due date or add capacity: no later release is placed.</td>",
         )) assertTrue(part in overloaded, "$part\n$overloaded")
         assertEquals(
             listOf(listOf("0.1.1", "2026-03-18 (assumed)", "2026-04-15", "", "17 %", "overloaded +3 remaining 5, window capacity 2"), listOf("0.1.1", "5", "2", "3", "Carry about 3 work items over to 0.2")),
@@ -422,6 +422,23 @@ class MilestonesPageTest {
         assertTrue("<p class=\"empty\">No release that has work items has a start date or a due date: give one a date to place it on the roadmap.</p>" in roadmap(), roadmap())
         store.replaceProjectCache(API, PROJECT, emptyList(), emptyList())
         assertFalse("Roadmap" in client.get("/milestones").bodyAsText())
+    }
+
+    /** forecast R26: with start dates but no team throughput no end is projected, and the roadmap says that it cannot tell, not that nothing overlaps; unless no work remains. */
+    @Test
+    fun saysWhenNoPaceComparesTheStarts() {
+        val releases = listOf(Milestone(1, "1.0", true, "2026-04-01", "2026-04-30"), Milestone(2, "2.0", true, "2026-05-01", "2026-05-30"))
+        fun open(number: Long, release: String) = WorkItem(number, "Title $number", WorkItemState.OPEN, "", milestone = release)
+        store.replaceProjectCache(API, PROJECT, listOf(open(1, "1.0"), open(2, "2.0")), releases)
+        val cannot = "HERMES cannot tell: without a team throughput, no end is projected to compare with the next start date."
+        pages { client -> assertTrue(cannot in client.get("/milestones").bodyAsText()) }
+        val done = listOf("1.0", "2.0").mapIndexed { index, release -> open(index + 1L, release).copy(state = WorkItemState.CLOSED) }
+        store.replaceProjectCache(API, PROJECT, done, releases)
+        pages { client ->
+            val html = client.get("/milestones").bodyAsText()
+            assertFalse(cannot in html, html)
+            assertTrue("no release is still running at the start of the next version" in html, html)
+        }
     }
 
     /** forecast R26: the table and the roadmap name the same overlaps with the same days, whether the plan or the pace of the team keeps two releases apart; two that overlap have no gap; without a start date to compare with, the roadmap says that HERMES cannot tell. */

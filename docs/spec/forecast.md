@@ -3,8 +3,8 @@
 _Role: the forecast: what "done" means for a projection, the team throughput, the weekly samples, the Monte Carlo
 forecast in weeks, the order of versions, the remaining effort of a work item, the working days, and the readiness
 of each release, with its projected end, its slip, its risk and its overlaps, shown on the page "Milestones", and
-the dashboard of one version, with its burn-up and its go/no-go, and the team flow, with the delivery time, the
-bottlenecks and the stuck work items, both shown on the page of work items, and the roadmap, with its overlaps,
+the page of one release, with its figures, its burn-up and its go/no-go, the team flow, with the delivery time, the
+bottlenecks and the stuck work items, shown on the page of work items, and the roadmap, with its overlaps,
 its gaps and its overloads, shown on the page "Milestones". Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Forecast.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Readiness.kt`,
@@ -16,7 +16,7 @@ its gaps and its overloads, shown on the page "Milestones". Files covered:
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/MilestonesPage.kt` and
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/BacklogPage.kt`. Tests: `ForecastTest.kt`,
 `ForecastBudgetTest.kt`, `WorkingDaysTest.kt`, `ReadinessTest.kt`, `VersionDashboardTest.kt`, `TeamFlowTest.kt`, `RoadmapTest.kt`,
-`MilestonesPageTest.kt`, `BacklogPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt`._
+`MilestonesPageTest.kt`, `ReleasePageTest.kt`, `BacklogPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt`._
 
 Status: the core of the forecast implemented on 2026-12-19 (#103), the working days taken from the shared module
 on 2026-12-19 (#38), the readiness of the releases implemented on 2026-12-19 (#123), the dashboard of a version
@@ -27,7 +27,7 @@ module `forecast` on 2026-12-27 (#277). One definition of an overlap for the tab
 2026-12-27 (#343). The days off of the example (a part of R16 and R17, #345) implemented on 2026-12-27, as are the
 dashboard and the team flow of a profile that does not describe its workflow (parts of R17 and R24, #349) and the words
 of the description of a milestone (a part of R17, #353), as are the releases that nothing compares (parts of R26 and
-R28, #353). Tickets: #18, #38, #103, #123, #126, #129, #131, #204, #245,
+R28, #353, then #246), and the page of a release (R17, R35, R36, #246). Tickets: #18, #38, #103, #123, #126, #129, #131, #204, #245, #246,
 #277, #343, #345, #349, #353.
 
 ## 1. Business need
@@ -46,7 +46,7 @@ random computation owes its reader: the number of trials, the seed, the history 
 ### Users and roles
 
 - **The product owner**, who reads the readiness of the releases on the page "Milestones" (R16) and the
-  dashboard of a version on the page of work items (R17), and will read the rest on the pages of the next parts.
+  what one release holds on its own page (R17, R35), and will read the rest on the pages of the next parts.
 - **The weekly report** (`weekly-report.md`), which calls the same functions.
 
 ### Requirements
@@ -195,8 +195,7 @@ random computation owes its reader: the number of trials, the seed, the history 
   of them with work done.", followed under 4 such weeks by "Under 4 such weeks, they are not to be trusted." (R6). When
   an end is projected and days off of the profile come from the example (`skeleton.md` R25), a last sentence names them:
   "The projected ends skip days off that come from the example profile: the public holidays of FR, 2026-05-15. Write
-  yours on the page "Settings".". The title of a release leads to the page of work items filtered on it, where its
-  dashboard is (R17). A date of the table starts with its day in the monospace (`application-theme.md` R12). The
+  yours on the page "Settings".". The title of a release leads to its page (R36). A date of the table starts with its day in the monospace (`application-theme.md` R12). The
   remaining count, the projected end and the sentences are completed as R32 says.
 - **R32.** When the pages of R16 and R17 are shown, the readiness is computed with the costs of R29, from the
   durations the store recorded, and with the scope growth of R30, both over the whole cache. The scope growth is 0
@@ -216,12 +215,36 @@ random computation owes its reader: the number of trials, the seed, the history 
   count it.", N a whole number. The weekly report (`weekly-report.md`) projects with the same costs and writes
   neither the units nor the margin.
 
-#### The dashboard of a version
+#### The page of a release
 
-- **R17.** When the page of work items is filtered on a release (`backlog.md` R2) that a milestone or a work item
-  names, HERMES shows the block of the insights that the release holds (`insights.md` R3), then the dashboard of that
-  version, under the figures of the page, above its panels and its filters
-  (`backlog.md` R1), whatever the other filters (FCS-07): "Version <title>"; under it, a line in the secondary
+- **R35.** When `GET /milestones/<title>` is requested, with the title of a release of R10, HERMES answers 200 with the
+  page "<title> · HERMES", under "Milestones" in the navigation (`application-theme.md` R4): the heading
+  "Release <title>" with the project line and the last refresh and, beside them, "Refresh", which returns to this page
+  (`work-queues.md` R25), "All releases", which leads to the page "Milestones", and "Its work items", which leads to
+  the page of work items filtered on the release, with every state (`backlog.md` R2); the notice; the block of the
+  insights that the release holds (`insights.md` R3); then its dashboard (R17).
+  - The title is one part of the address, whatever its characters: that of "r&d/2.0" is `/milestones/r&d%2F2.0`.
+  - In a product of several trackers, the address is `/milestones/<name>/<title>`, and the heading "Release <title> ·
+    <name>": two trackers with a release of one title have a page each (`product.md` R4, R43). A tracker whose `parts`
+    do not hold `releases` has no such page, and one whose `parts` do not hold `backlog` has no "Its work items"
+    (`product.md` R48).
+  - A title that names no release answers 404 with the heading, "Refresh", "All releases" and the sentence "HERMES
+    knows no release of this name: it may have been renamed in the tracker, or a refresh may bring it.", in whose place
+    stands that of `storage.md` R29 while HERMES reads the project for the first time. In a product of several trackers,
+    an address without the name of a tracker answers the same.
+  - The page asks for the right of the page "Milestones" (`roles-permissions.md` R10), and a view shared by a link has
+    it (`exports-and-sharing.md` R11).
+- **R36.** When a page names a release of the cache, its name leads to the page of that release (R35), that of its
+  tracker: its title in the table of "Milestones" (`backlog.md` R15), in the table of the roadmap and in "Rebalancing"
+  (R28); in the capacity panel and in the view by release of "To do" (`work-queues.md` R38, R39); in the two tables of
+  the weekly report that name one (`weekly-report.md` R8, R10); on a line of an open work item, in the report of a
+  theme (`themes.md` R9); in the tip that proposes a release note (`feature-guide.md` R16); and the target version of
+  a request in the table of "Links" (`links.md` R3), when a release has that title or the one that the convention of
+  the dependencies gives it (`dependencies.md` R11). The name is a plain text for whoever may not read the page; for
+  a tracker whose `parts` do not hold `releases`, the name stays what it was without this page. A copy to
+  paste in a mail keeps the name without its link (`work-queues.md` R33): an address of HERMES opens for nobody else.
+- **R17.** When the page of a release is shown (R35), it holds, on the current day and over the whole release whatever
+  another page filters (FCS-07): under the title, a line in the secondary
   colour: the risk in its chip, with the overlaps of R16, "starts on <start date>" when the milestone has one, "due
   on <due date>" with the days as in R16, or "no due date", and "Open in the tracker" linked to the address of the
   milestone; the words of its description, without the marks of their Markdown; and a card
@@ -241,7 +264,7 @@ random computation owes its reader: the number of trials, the seed, the history 
   chart of R19 drawn from the series of R31, or "No work item of this version has a creation date: no burn-up." when the
   series is empty; and, when the profile names the workflow states and the headings of the blocked-by section, "Go /
   no-go" (R20). The milestone comes from the cache, which a refresh fills with the work items: nothing is read from the
-  tracker to show the dashboard (FCS-37). A title that names no release shows no dashboard.
+  tracker to show the dashboard (FCS-37).
 - **R18.** When HERMES rebuilds the burn-up of a release on a day, it gives one point a day from the earliest
   creation day of its work items to that day: the items created by that day, counted as delivered from the day
   they were closed and as open before, the scope being their sum. A work item without creation date is in no
@@ -320,7 +343,9 @@ random computation owes its reader: the number of trials, the seed, the history 
   assumes (R25) are compared with nothing. So two releases never both overlap and leave a gap (FCS-30). When several
   releases follow one another, in the order of R14 for the overlaps and of the roadmap for the gaps, and none after the
   first declares its start, as those of GitHub, nothing is compared, and HERMES says neither that there is an overlap or
-  a gap nor that there is none. A release is late when its projected end (R11) is after its due date.
+  a gap nor that there is none. Nor does it say that no release overlaps when work remains and no end could be
+  compared with a start: without a team throughput, while start dates are declared and work remains, no end is
+  projected and no overlap is found, and HERMES says that it cannot tell. A release is late when its projected end (R11) is after its due date.
 - **R27.** When a release of the roadmap has a due date after its start, the capacity of its window is the
   throughput × the working days from the start, excluded, to the due date, included (R9) ÷ 5, the past part of
   the window included, given as a whole number. The release is overloaded when what remains of it (R10) exceeds
@@ -332,13 +357,15 @@ random computation owes its reader: the number of trials, the seed, the history 
   and " · N late" when releases are. Unfolded, without a roadmap it says "No release that has work items has a start
   date or a due date: give one a date to place it on the roadmap." (FCS-32, whose throughput is the sentence of R16).
   Otherwise it holds a sentence with the two ends of the axis, the reading of a bar and the current day; a table of
-  the placed releases: the title, linked to the inventory filtered on it with every state (`backlog.md` R2), the start
+  the placed releases: the title, which leads to the page of the release (R36), the start
   and the end, followed by "(assumed)" when the release does not declare it, the bar, the progress and the load;
   "Overlaps" and "Gaps" (R26), the first a list of "The projected end of <release> is N days after the start of <next
   release>." in the order of the versions, or "By the projected ends, no release is still running at the start of the
   next version.", the second a list of "Between <release> and <next release>: N days, from <day> to <day>.", or "No
   gap.", and under either, when nothing was compared (R26), "HERMES cannot tell: no release has a start date to compare
-  with the end of the one before it."; and "Rebalancing".
+  with the end of the one before it.", or, under "Overlaps" when start dates are declared but no team throughput
+  projects an end, "HERMES cannot tell: without a team throughput, no end is projected to compare with the next start
+  date."; and "Rebalancing".
   A bar is a box from the start to the end, filled as far as the progress, with the month
   ticks, a line on the current day and, for a late release, a dashed line from the due date to the projected end; its
   label says the release, its dates, its progress and that projected end (FCS-29). The load reads "remaining <n>",
@@ -472,12 +499,18 @@ random computation owes its reader: the number of trials, the seed, the history 
   (`MilestonesPageTest.kt::showsTheReadiness`); the days off of the example named with the projected ends, not without
   one nor once they are replaced (`MilestonesPageTest.kt::saysThatTheDaysOffComeFromTheExample`).
 - R10 to R14: the fixtures `releaseReadiness` and `versionOverlaps`, replayed (the replay of `conformance.md`).
+- R35: the page of a release, its heading, its three ways out, a title with "&" and "/", the 404 of an unknown title
+  and of a first reading, the refresh that returns to it (`ReleasePageTest.kt::answersOnePageForARelease`); one page
+  for each tracker (`ProductPagesTest.kt::hasOnePageForEachTracker`); the shared view and the role without the right
+  (`SharePagesTest.kt::opensToTheViewThatReadsTheMilestones`).
+- R36: the name of a release leads to its page from each place, without link in a copy and for who may not read
+  it (`ReleasePageTest.kt::leadsToTheReleaseFromEveryPage`), nor for a role without the right
+  (`SharePagesTest.kt::opensToTheViewThatReadsTheMilestones`).
 - R17: the dashboard of a release with the line under its title, its figures, their slips and its chance, the dates
   of the trials and the sentences under them, its states, its chart and its failed checks; the same figures under
-  another filter; a release without work item, with its dashes; no dashboard without a release in the filter or for
-  an unknown title (`BacklogPageTest.kt::showsTheDashboardOfAVersion`); a profile without `dependencies`, with empty
+  a filter of another page; a release without work item, with its dashes (`ReleasePageTest.kt::showsTheDashboardOfAVersion`); a profile without `dependencies`, with empty
   ones, without workflow states or without heading, and the projected end that nothing gives
-  (`BacklogPageTest.kt::showsTheDashboardWithoutWorkflow`); the days off of the example
+  (`ReleasePageTest.kt::showsTheDashboardWithoutWorkflow`); the days off of the example
   (`MilestonesPageTest.kt::saysThatTheDaysOffComeFromTheExample`).
 - R18: a point a day, an item without creation date, a long history sampled, a release born on the day, no
   series (`VersionDashboardTest.kt::rebuildsTheBurnUp`).
@@ -507,7 +540,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   whatever their dates (`RoadmapTest.kt::neverLeavesAGapInAnOverlap`); the table and the roadmap naming the same
   overlaps with the same days, where the pace of the team joins two releases that the plan keeps apart, where it keeps
   apart two that the plan joins, without a start date or with that of the first release alone, and with a maintenance
-  release after a later version (`MilestonesPageTest.kt::agreesOnWhatOverlaps`); releases that nothing compares, in the
+  release after a later version (`MilestonesPageTest.kt::agreesOnWhatOverlaps`); start dates that no throughput compares, and finished releases
+  (`MilestonesPageTest.kt::saysWhenNoPaceComparesTheStarts`); releases that nothing compares, in the
   order of the versions, and one alone (`ReadinessTest.kt::saysWhenNothingCompares`).
 - R27: the capacity with a holiday, an overload and its excess, a window of one day, no throughput, nothing
   remaining (`RoadmapTest.kt::measuresTheOverload`).
@@ -522,10 +556,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   items left out, nothing there at a start, no entry day, no item (`ReadinessTest.kt::measuresTheScopeGrowth`).
 - R31: the rebuilt points cut at the first snapshot, no snapshot, no rebuilt point
   (`VersionDashboardTest.kt::joinsTheSnapshots`); the dashboard after two refreshes counts an item that has no
-  creation date (`BacklogPageTest.kt::showsWhatTheRefreshesRecorded`).
+  creation date (`ReleasePageTest.kt::showsWhatTheRefreshesRecorded`).
 - R32: the dashboard with recorded durations, ages and means, its units, its sentence, and the scope growth and the
   end with its margin, absent before a first reading of the history and shown after it
-  (`BacklogPageTest.kt::showsWhatTheRefreshesRecorded`); the units and the sentence of equal
+  (`ReleasePageTest.kt::showsWhatTheRefreshesRecorded`); the units and the sentence of equal
   costs on the page "Milestones", by the test of R16.
 - R8: no state, an unknown state, the first, a middle and the last state, costs at 0, a missing cost, a cost
   outside the workflow (`ForecastTest.kt::weighsTheRemainingEffort`).
@@ -643,15 +677,16 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 | R10 to R14 | `Readiness.kt` | `ReadinessTest.kt`, `ConformanceReplayTest.kt` |
 | R15 | `Profile.kt` | `ProfileTest.kt` |
 | R16 | `MilestonesPage.kt`, `ReleasePages.kt`, `UnknownWords.kt` | `MilestonesPageTest.kt` |
-| R17 | `ReleasePages.kt`, `BacklogPage.kt`, `UnknownWords.kt`, `ReleaseNotePdf.kt` (`plainText`) | `BacklogPageTest.kt`, `MilestonesPageTest.kt` |
+| R17 | `ReleasePages.kt`, `ReleasePage.kt`, `UnknownWords.kt`, `ReleaseNotePdf.kt` (`plainText`) | `ReleasePageTest.kt`, `MilestonesPageTest.kt` |
+| R35, R36 | `ReleasePage.kt`, `ReleasePages.kt` | `ReleasePageTest.kt` |
 | R18 to R20 | `VersionDashboard.kt` | `VersionDashboardTest.kt`, `ConformanceReplayTest.kt` |
 | R21 to R23 | `TeamFlow.kt` | `TeamFlowTest.kt`, `ConformanceReplayTest.kt` |
 | R24 | `TeamFlowPanel.kt`, `BacklogPage.kt` | `BacklogPageTest.kt` |
 | R25 to R27 | `Roadmap.kt`, `Readiness.kt` | `RoadmapTest.kt`, `ReadinessTest.kt`, `ConformanceReplayTest.kt` |
 | R28 | `ReleasePages.kt`, `MilestonesPage.kt` | `MilestonesPageTest.kt` |
 | R29, R30, R34 | `Readiness.kt` | `ReadinessTest.kt` |
-| R31 | `VersionDashboard.kt`, `ReleasePages.kt`, `BacklogPage.kt` | `VersionDashboardTest.kt`, `BacklogPageTest.kt` |
-| R32 | `ReleasePages.kt`, `MilestonesPage.kt`, `BacklogPage.kt`, `ReportPage.kt` | `BacklogPageTest.kt`, `MilestonesPageTest.kt` |
+| R31 | `VersionDashboard.kt`, `ReleasePages.kt`, `ReleasePage.kt` | `VersionDashboardTest.kt`, `ReleasePageTest.kt` |
+| R32 | `ReleasePages.kt`, `MilestonesPage.kt`, `ReleasePage.kt`, `ReportPage.kt` | `ReleasePageTest.kt`, `MilestonesPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -751,9 +786,11 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 - **An entry day after the day is an age of 0** (2026-12-20, #127): the reference takes the negative age, which a
   median would carry into a cost.
 - **The source "ages"**, not the reference's "proxy" (2026-12-20, #127): it says what is measured.
-- **The dashboard is on the page of work items** (2026-12-19, #126): as in the reference, it appears when the
-  inventory is filtered on a release, and the title of a release on the page "Milestones" leads there; the link
-  to the tracker, which that title carried, is on the dashboard.
+- **A release has a page of its own** (2026-12-28, #246): the dashboard stood above the filtered inventory
+  (2026-12-19, #126, as in the reference), where every place that names a release led to a list first. The filtered
+  list stays, with a line that leads to the page (`backlog.md` R23); a redirect of its address was set aside, as the
+  list is what that address asks for. The target version on "Links" is linked in its table only: the group captions
+  and the counts there are filters of that page.
 - **A release born on the day has one point** (2026-12-19, #126): the reference counts a span of one day at least
   and so adds a point for the next day; the series here ends on the day, as its rule says.
 - **The roadmap is a section of the page "Milestones"** (2026-12-19, #131): the reference gives it a page of its
@@ -830,8 +867,8 @@ None.
 ### Impacts on existing specs
 
 - `backlog.md` R15: the table of the page "Milestones" gains the columns of R16 and lists the releases of R10;
-  the title of a release links to the filtered inventory (R17).
-- `backlog.md` R2: the inventory filtered on a release shows the dashboard of R17.
+  the title of a release leads to its page (R36).
+- `backlog.md` R23: the inventory filtered on a release leads to the page of the release (R35).
 - `backlog.md` R2: the page shows the panel "Team flow" of R24.
 - `backlog.md` R15: the page "Milestones" shows the roadmap of R28 under its table.
 - `skeleton.md`: the profile gains the `forecast` keys (R15).

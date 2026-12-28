@@ -294,7 +294,7 @@ private fun FlowContent.report(report: Report, of: Reached) {
                             td { item(item, of) }
                             td { stateChip(item.state == WorkItemState.OPEN) }
                             td { workflowState(item.labels, states)?.let { valueChip(it) } }
-                            td { span(MONO) { +item.milestone.orEmpty() } }
+                            td { item.milestone?.let { span(MONO) { releaseName(it, of) } } }
                             td { span(MONO) { +item.updatedAt.orEmpty().take(10) } }
                         }
                     }
@@ -375,7 +375,7 @@ private fun FlowContent.report(report: Report, of: Reached) {
             for (row in ongoing) {
                 tr {
                     // The row counts what remains: its link lists the open items (backlog R2).
-                    td { span(MONO) { inventory(row.release, of) } }
+                    td { span(MONO) { releaseName(row.release, of) { inventory(row.release, of) } } }
                     td { dated(dueText(row)) }
                     td { dated(projectedText(row, report.today)) }
                     td { dated(cautiousText(row)) }

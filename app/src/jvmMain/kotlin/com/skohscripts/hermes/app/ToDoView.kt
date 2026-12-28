@@ -380,7 +380,7 @@ private fun FlowContent.capacityTable(model: ToDoModel) {
         tbody {
             for (release in dated.sortedBy { it.dueDate } + others) {
                 tr {
-                    td { +(release.release ?: message("capacity.noRelease")) }
+                    td { release.release?.let { releaseName(it, model.of) } ?: run { +message("capacity.noRelease") } }
                     td { +"${release.count}" }
                     td { +(release.dueDate ?: message("capacity.noDue")) }
                     td { +(release.weeksLeft?.let(::decimal) ?: "-") }
@@ -435,11 +435,12 @@ private fun FlowContent.releases(model: ToDoModel) {
             style = HEADING
             val name = release.release
             val due = release.dueDate
-            +when {
+            val says = when {
                 name == null -> message("releaseView.noRelease")
-                due == null -> message("releaseView.release.noDue", name)
-                else -> message("releaseView.release", name, due)
+                due == null -> message("releaseView.release.noDue", HERE)
+                else -> message("releaseView.release", HERE, due)
             }
+            naming(says) { releaseName(name.orEmpty(), model.of) }
             +" ${message("releaseView.count", release.count)}"
         }
         ol {

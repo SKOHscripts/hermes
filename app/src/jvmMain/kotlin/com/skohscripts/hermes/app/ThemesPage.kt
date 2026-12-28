@@ -520,16 +520,16 @@ private fun FlowContent.line(themes: Themes, report: ThemeReport, planned: PlanI
     if (marks.isNotEmpty()) +"[${marks.joinToString(" · ")}] "
     +cached?.title.orEmpty()
     val due = cached?.milestoneDueDate?.take(10)
-    val parts = listOfNotNull(
-        if (planned.blocked) message("theme.line.blocked") else planned.workflowState ?: message("theme.line.noState").takeIf { themes.rules.workflowStates.isNotEmpty() },
-        when {
-            planned.release == null -> message("theme.line.noRelease")
-            due == null -> message("theme.line.release.noDue", planned.release!!)
-            else -> message("theme.line.release", planned.release!!, due)
-        },
-        planned.assignees.joinToString().ifEmpty { message("report.unassigned") },
-    )
-    +" · ${parts.joinToString(" · ")}"
+    val state = if (planned.blocked) message("theme.line.blocked") else planned.workflowState ?: message("theme.line.noState").takeIf { themes.rules.workflowStates.isNotEmpty() }
+    state?.let { +" · $it" }
+    +" · "
+    val release = when {
+        planned.release == null -> message("theme.line.noRelease")
+        due == null -> message("theme.line.release.noDue", HERE)
+        else -> message("theme.line.release", HERE, due)
+    }
+    naming(release) { releaseName(planned.release.orEmpty(), themes.of) }
+    +" · ${planned.assignees.joinToString().ifEmpty { message("report.unassigned") }}"
     val blockers = report.openBlockers[planned.id].orEmpty()
     if (blockers.isEmpty() && planned.blockedElsewhere.isEmpty() && planned.requestBlockers.isEmpty()) return
     +" · ${message("theme.line.blockedBy")} "

@@ -146,8 +146,6 @@ html:has(.stay) { scroll-padding-bottom: calc(var(--target) + var(--space-5)); }
 /* In the line of a folded value they follow their name, one after the other. */
 .folded .line { display: inline; }
 .folded .line + .line { margin-left: var(--space-2); }
-/* The dashboard of a version: its risk and its dates on a line close under its title (forecast R17). */
-.dashboard > h2 + p { margin-top: var(--space-1); }
 /* Its chart stands clear of its heading: the line of the scope is drawn on the top edge. */
 .dashboard svg { display: block; margin-top: var(--space-4); }
 /* A drawing takes its size here, as every length of a page (R5): the burn-up of a version, as wide as a text at

@@ -201,6 +201,9 @@ fun noticeOf(html: String): String? =
         ?: Regex("$FAILED_NOTICE([^<]*)<").find(html)?.let { "failed: ${it.groupValues[1]}" }
 
 /** What a reader sees of a page: without its script and its tags, its spaces collapsed. */
+/** A page without the links to the pages of its releases (forecast R36), whose words stay: [visible] would set them apart. */
+fun unlinked(html: String): String = html.replace(Regex("<a href=\"/milestones/[^\"]*\"[^>]*>([^<]*)</a>"), "$1")
+
 fun visible(html: String): String =
     html.replace(Regex("<script>.*?</script>", RegexOption.DOT_MATCHES_ALL), "").replace(SCOPE, "$1").replace(Regex("<[^>]+>"), " ").unescaped().replace(Regex("\\s+"), " ").trim()
 

@@ -512,7 +512,7 @@ class InsightsPageTest {
             val insights = Insights(trackers.toList(), store) { day }
             insightsPage(insights, store, notice)
             if (share != null) sharePages(share, notice)
-            backlogPage(trackers.toList(), store, notice, insights = insights) { day }
+            backlogPage(trackers.toList(), store, notice) { day }
             milestonesPage(trackers.toList(), store, notice, errors::add, insights = insights) { "$day" }
             themesPages(trackers.toList(), store, notice, errors::add, insights = insights)
             toDoPage(trackers.toList(), store, notice, insights = insights) { day }
@@ -566,9 +566,9 @@ class InsightsPageTest {
             val ends = "#9 is planned in 0.1, due 2026-10-01, and waits for #8, planned in 0.2, due 2026-11-15."
             assertEquals(listOf(holds), held(client.at("/to-do")))
             assertEquals(listOf(ends), held(client.at("/milestones")))
-            assertEquals(listOf(holds, ends), held(client.at("/work-items?milestone=0.2")))
-            assertEquals(listOf(holds, ends), held(client.at("/work-items?milestone=0.1")))
-            assertEquals(emptyList(), held(client.at("/work-items")))
+            assertEquals(listOf(holds, ends), held(client.at("/milestones/0.2")))
+            assertEquals(listOf(holds, ends), held(client.at("/milestones/0.1")))
+            assertEquals(emptyList(), held(client.at("/work-items?milestone=0.2")))
             assertEquals(listOf(holds), held(client.at("/themes/export")))
             assertEquals(emptyList(), held(client.at("/themes/other")))
             assertFalse("insights-block" in client.at("/themes"))
@@ -588,7 +588,7 @@ class InsightsPageTest {
             val reader = client.at("/milestones", "$SESSION_COOKIE=${roles.cookie("Reader")}")
             assertInOrder(said(block(reader)), "What HERMES sees", "Open #9 in the tracker")
             assertFalse("<button" in block(reader), reader)
-            for (path in listOf("/milestones", "/work-items?milestone=0.2", "/themes/export")) {
+            for (path in listOf("/milestones", "/milestones/0.2", "/themes/export")) {
                 val shared = client.at(path, "$SHARED_COOKIE=${share.cookie()}")
                 assertTrue("<h1" in shared, shared)
                 assertFalse("insights-block" in shared, shared)

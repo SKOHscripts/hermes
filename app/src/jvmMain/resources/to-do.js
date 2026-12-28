@@ -6,6 +6,8 @@
     // The places where the figures of the page lead mean nothing in a mail (R40).
     copy.querySelectorAll('[id]').forEach(function (part) { part.removeAttribute('id'); });
     copy.querySelectorAll(brief ? '[data-full-only]' : '[data-brief-only]').forEach(function (part) { part.remove(); });
+    // A link to a page of HERMES opens for nobody else: its words stay (docs/spec/forecast.md R36).
+    copy.querySelectorAll('a[data-local]').forEach(function (link) { link.replaceWith.apply(link, link.childNodes); });
     copy.querySelectorAll('[hidden]').forEach(function (part) { part.hidden = false; });
     var html = copy.outerHTML;
     // In the document, off screen: the plain text of an element follows its layout, and a selection needs it there.

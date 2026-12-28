@@ -68,7 +68,8 @@ Once an administrator exists, reading the links and changing them each need thei
   "closed" when it is closed, a number the cache does not hold shown alone, and "no work item", in the secondary
   colour, for none; and "Edit", a menu (`application-theme.md` R13) named "Edit the link of request #<number>" for
   who does not see the row, which opens the two forms of that link (R5, R6). A table has no column for what its
-  caption says: the batch in the tables by batch, the version in those by version. Above the tables, between the
+  caption says: the batch in the tables by batch, the version in those by version. A version that a release has for
+  title, as it is or as the dependencies name it, leads to the page of that release (`forecast.md` R36). Above the tables, between the
   figures and the line of the filters, stands the folded panel "New link" (`application-theme.md` R11, R28), the
   form of R4 with the sentence that names the project the work items belong to (LNK-01); after the tables come
   two more, the workbook

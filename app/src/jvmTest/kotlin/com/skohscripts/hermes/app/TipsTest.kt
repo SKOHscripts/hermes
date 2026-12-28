@@ -84,7 +84,7 @@ class TipsTest {
     private suspend fun HttpClient.open(address: String, cookie: String? = null): String = get(address) { cookie?.let { header(HttpHeaders.Cookie, it) } }.bodyAsText()
 
     /** What the card of the tip says, its title first; `null` without one. */
-    private fun card(html: String): String? = Regex("<section class=\"card state\" aria-labelledby=\"tip\">(.*?)</section>", RegexOption.DOT_MATCHES_ALL).find(html)?.let { visible(it.groupValues[1]) }
+    private fun card(html: String): String? = Regex("<section class=\"card state\" aria-labelledby=\"tip\">(.*?)</section>", RegexOption.DOT_MATCHES_ALL).find(html)?.let { visible(unlinked(it.groupValues[1])) }
 
     private suspend fun HttpClient.tip(cookie: String? = null): String? = card(open("/", cookie))
 

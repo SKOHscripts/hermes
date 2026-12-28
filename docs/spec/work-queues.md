@@ -203,7 +203,7 @@ the plan, where the product owner sets the initiatives and copies the list for t
   monospace, or " · never refreshed"; "Refresh" is a text button beside the title (`application-theme.md` R10). When
   `POST /refresh` is requested, HERMES runs the refresh (`storage.md` R16), one at a time, without the trackers that it
   was reading by itself at that moment (`storage.md` R28), and redirects (303) to the page whose form sent it,
-  `/work-items`, `/milestones`, `/insights` or `/product` when its `back` parameter says so (`backlog.md` R1, R15;
+  `/work-items`, `/milestones`, the page of a release, `/insights` or `/product` when its `back` parameter says so (`backlog.md` R1, R15;
   `insights.md` R1; `product.md` R44)
   and `/to-do` otherwise; the next display of either page shows once "Refreshed: <n> work items read, <o> open, <c>
   closed, <p> no longer listed." (the notice of PRV-20), or, when the refresh failed, "The refresh failed: <message>.
@@ -301,13 +301,14 @@ the plan, where the product owner sets the initiatives and copies the list for t
   of the page; the sentence "A work item counts as done once it is closed or in a near-final state. The rate needed
   counts what is left to do in the release and in those due before it."; and a table of the releases of R36, the
   dated ones first, by due date, the order in which the rate accumulates, then the others in the order of R36:
-  "Release", its title or "No release"; "Open work items"; "Due date", the day or "no due date"; "Weeks left"; and
+  "Release", its title, which leads to its page (`forecast.md` R36), or "No release"; "Open work items"; "Due date", the day or "no due date"; "Weeks left"; and
   "Rate needed (cumulative)", a red chip "overdue" for an overdue release, else "<r> a week", followed by an
   amber chip "above the throughput" when it is (R37). A cell without figure holds "-".
 - **R39.** When the plan has open items, the page shows under the list a folded panel titled "By release and
   theme", whose line reads "in the order to handle them: importance, release, priority, state" (QUE-07, the detail
   of QUE-28). It holds the button "Copy this view" and the view: the title "Work items to handle, in order: as of
-  <today>"; for each release of R36, "Release <title>, due <day>", "Release <title>, no due date" or "No release",
+  <today>"; for each release of R36, "Release <title>, due <day>", "Release <title>, no due date" or "No release", the title
+  leading to its page on screen and staying a plain text in the copy (`forecast.md` R36),
   followed by "(<n> work items)" ("1 work item"); under it the numbered list of its groups, each "Theme <a + b>",
   its leaf themes joined by " + ", or "No theme"; and under each group the numbered list of its items, each as
   "#<number>" linking to its web address, "[P<priority> · must-have]", or "optional", with the parts the item has, its title, then,
