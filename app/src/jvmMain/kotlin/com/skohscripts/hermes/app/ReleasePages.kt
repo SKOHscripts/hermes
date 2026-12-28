@@ -20,6 +20,7 @@ import com.skohscripts.hermes.core.forecast.Risk
 import com.skohscripts.hermes.core.forecast.Roadmap
 import com.skohscripts.hermes.core.forecast.StateCosts
 import com.skohscripts.hermes.core.forecast.Throughput
+import com.skohscripts.hermes.core.forecast.ThroughputBasis
 import com.skohscripts.hermes.core.forecast.WORKING_DAYS_PER_WEEK
 import com.skohscripts.hermes.core.forecast.burnSeries
 import com.skohscripts.hermes.core.forecast.burnupChart
@@ -468,8 +469,15 @@ private fun FlowContent.roadmapBody(releases: Releases, of: Reached) {
     h3 { +message("roadmap.overlaps") }
     // Those of the table: the page says one thing of two releases (forecast R26).
     val overlaps = releases.overlaps.filterValues { it.next != null }
-    val unknown = nothingToCompare(inVersionOrder(releases.rows.map { it.span }).map { it.startDate })
-    if (overlaps.isEmpty()) empty(message(if (unknown) "roadmap.unknown" else "roadmap.overlaps.none")) else ul { for ((release, it) in overlaps) li { +message("roadmap.overlap", release, it.next!!, it.nextDays!!) } }
+    val starts = inVersionOrder(releases.rows.map { it.span }).map { it.startDate }
+    // Without a throughput no end is projected, so declared starts are compared with nothing (forecast R26).
+    val unpaced = releases.throughput.basis == ThroughputBasis.NONE && starts.size > 1 && releases.rows.any { it.remaining > 0 }
+    val none = when {
+        nothingToCompare(starts) -> "roadmap.unknown"
+        unpaced -> "roadmap.unknown.pace"
+        else -> "roadmap.overlaps.none"
+    }
+    if (overlaps.isEmpty()) empty(message(none)) else ul { for ((release, it) in overlaps) li { +message("roadmap.overlap", release, it.next!!, it.nextDays!!) } }
     h3 { +message("roadmap.gaps") }
     if (roadmap.gaps.isEmpty()) empty(message(if (nothingToCompare(roadmap.rows.map { it.declaredStart })) "roadmap.unknown" else "roadmap.gaps.none")) else ul { for (it in roadmap.gaps) li { +message("roadmap.gap", it.release, it.nextRelease, it.days, "${it.from}", "${it.to}") } }
     h3 { +message("roadmap.rebalancing") }

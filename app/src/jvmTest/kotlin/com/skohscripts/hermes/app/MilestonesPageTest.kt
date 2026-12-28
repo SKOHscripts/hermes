@@ -424,6 +424,23 @@ class MilestonesPageTest {
         assertFalse("Roadmap" in client.get("/milestones").bodyAsText())
     }
 
+    /** forecast R26: with start dates but no team throughput no end is projected, and the roadmap says that it cannot tell, not that nothing overlaps; unless no work remains. */
+    @Test
+    fun saysWhenNoPaceComparesTheStarts() {
+        val releases = listOf(Milestone(1, "1.0", true, "2026-04-01", "2026-04-30"), Milestone(2, "2.0", true, "2026-05-01", "2026-05-30"))
+        fun open(number: Long, release: String) = WorkItem(number, "Title $number", WorkItemState.OPEN, "", milestone = release)
+        store.replaceProjectCache(API, PROJECT, listOf(open(1, "1.0"), open(2, "2.0")), releases)
+        val cannot = "HERMES cannot tell: without a team throughput, no end is projected to compare with the next start date."
+        pages { client -> assertTrue(cannot in client.get("/milestones").bodyAsText()) }
+        val done = listOf("1.0", "2.0").mapIndexed { index, release -> open(index + 1L, release).copy(state = WorkItemState.CLOSED) }
+        store.replaceProjectCache(API, PROJECT, done, releases)
+        pages { client ->
+            val html = client.get("/milestones").bodyAsText()
+            assertFalse(cannot in html, html)
+            assertTrue("no release is still running at the start of the next version" in html, html)
+        }
+    }
+
     /** forecast R26: the table and the roadmap name the same overlaps with the same days, whether the plan or the pace of the team keeps two releases apart; two that overlap have no gap; without a start date to compare with, the roadmap says that HERMES cannot tell. */
     @Test
     fun agreesOnWhatOverlaps() = pages { client ->

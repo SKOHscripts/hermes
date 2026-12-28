@@ -343,7 +343,9 @@ random computation owes its reader: the number of trials, the seed, the history 
   assumes (R25) are compared with nothing. So two releases never both overlap and leave a gap (FCS-30). When several
   releases follow one another, in the order of R14 for the overlaps and of the roadmap for the gaps, and none after the
   first declares its start, as those of GitHub, nothing is compared, and HERMES says neither that there is an overlap or
-  a gap nor that there is none. A release is late when its projected end (R11) is after its due date.
+  a gap nor that there is none. Nor does it say that no release overlaps when work remains and no end could be
+  compared with a start: without a team throughput, while start dates are declared and work remains, no end is
+  projected and no overlap is found, and HERMES says that it cannot tell. A release is late when its projected end (R11) is after its due date.
 - **R27.** When a release of the roadmap has a due date after its start, the capacity of its window is the
   throughput × the working days from the start, excluded, to the due date, included (R9) ÷ 5, the past part of
   the window included, given as a whole number. The release is overloaded when what remains of it (R10) exceeds
@@ -361,7 +363,9 @@ random computation owes its reader: the number of trials, the seed, the history 
   release>." in the order of the versions, or "By the projected ends, no release is still running at the start of the
   next version.", the second a list of "Between <release> and <next release>: N days, from <day> to <day>.", or "No
   gap.", and under either, when nothing was compared (R26), "HERMES cannot tell: no release has a start date to compare
-  with the end of the one before it.",; and "Rebalancing".
+  with the end of the one before it.", or, under "Overlaps" when start dates are declared but no team throughput
+  projects an end, "HERMES cannot tell: without a team throughput, no end is projected to compare with the next start
+  date."; and "Rebalancing".
   A bar is a box from the start to the end, filled as far as the progress, with the month
   ticks, a line on the current day and, for a late release, a dashed line from the due date to the projected end; its
   label says the release, its dates, its progress and that projected end (FCS-29). The load reads "remaining <n>",
@@ -536,7 +540,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   whatever their dates (`RoadmapTest.kt::neverLeavesAGapInAnOverlap`); the table and the roadmap naming the same
   overlaps with the same days, where the pace of the team joins two releases that the plan keeps apart, where it keeps
   apart two that the plan joins, without a start date or with that of the first release alone, and with a maintenance
-  release after a later version (`MilestonesPageTest.kt::agreesOnWhatOverlaps`); releases that nothing compares, in the
+  release after a later version (`MilestonesPageTest.kt::agreesOnWhatOverlaps`); start dates that no throughput compares, and finished releases
+  (`MilestonesPageTest.kt::saysWhenNoPaceComparesTheStarts`); releases that nothing compares, in the
   order of the versions, and one alone (`ReadinessTest.kt::saysWhenNothingCompares`).
 - R27: the capacity with a holiday, an overload and its excess, a window of one day, no throughput, nothing
   remaining (`RoadmapTest.kt::measuresTheOverload`).
