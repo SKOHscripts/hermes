@@ -46,7 +46,7 @@ internal val SHARED_PAGES = listOf("/work-items", "/milestones", "/links", "/rep
 
 /** Whether a shared view opens [path] under [method] (exports-and-sharing R11): its five pages, "Product" of a product of several trackers, their exports and the pages of a theme, read only. */
 internal fun sharedOpens(method: HttpMethod, path: String): Boolean = (method == HttpMethod.Get || method == HttpMethod.Head) &&
-    (path == "/" || path in SHARED_PAGES || path == "/work-items.csv" || path == "/product" || path.startsWith("/links/export.") || path.startsWith("/themes/"))
+    (path == "/" || path in SHARED_PAGES || path == "/work-items.csv" || path == "/product" || path.startsWith("/links/export.") || path.startsWith("/themes/") || path.startsWith("/milestones/"))
 
 private val ADDRESS = Regex("^https?://[^/\\s?#]+$")
 

@@ -21,6 +21,7 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.respond
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import kotlinx.html.a
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.html.ButtonType
@@ -62,7 +63,7 @@ private const val OPEN_THEMES = 2
 private const val LINES_LEFT_OUT = 20
 
 /** A tip as the home page shows it (feature-guide R16): its [title], what it [says] and the [place] that "Show me" opens. */
-internal class Tip(val id: String, val title: String, val says: String, val place: String)
+internal class Tip(val id: String, val title: String, val says: String, val place: String, val release: Pair<String, String>? = null)
 
 /**
  * The tips (feature-guide R16 to R21): which one shows to a role, as the installation stands [here] for a call, and what
@@ -163,7 +164,8 @@ internal class Tips(
         val (one, release) = finished.of(covered.map { refreshedAt(it.profile.deliveryTracker) } + today()) {
             covered.firstNotNullOfOrNull { one -> lastRelease(one.profile.deliveryTracker, items)?.let { one to it } }
         } ?: return null
-        return tip("release-note", one.said(message("tip.release-note", release.first, release.second)))
+        val tip = tip("release-note", one.said(message("tip.release-note", HERE, release.second)))
+        return Tip(tip.id, tip.title, tip.says, tip.place, release.first to releaseAddress(release.first, one.name))
     }
 
     /** The release that the tracker [of] finished last among those of the last 14 days, and how many work items it delivered; [items] are those of the first. */
@@ -271,7 +273,7 @@ internal fun Application.tipsRoute(tips: Tips, notice: Notice) {
 }
 
 /** The card of a tip (feature-guide R16), for the home page or the page that replaces it. */
-internal fun FlowContent.tipCard(tip: Tip) = guideCard("tip", tip.title, { p { +tip.says } }) {
+internal fun FlowContent.tipCard(tip: Tip) = guideCard("tip", tip.title, { p { naming(tip.says) { tip.release?.let { (name, address) -> a(href = address) { +name } } } } }) {
     form(action = TIPS, method = FormMethod.post) {
         hiddenInput(name = "tip") { value = tip.id }
         p("actions") {

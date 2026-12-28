@@ -222,7 +222,7 @@ class ReportPageTest {
             assertEquals(listOf("Release", "Due date", "Projected end", "Cautious date (P85)", "Remaining", "Risk"), rows.first())
             // 0.1 is closed and 0.3 holds nothing.
             assertEquals(listOf(listOf("0.2", "2026-06-30 (in 104 days)", "2")), rows.drop(1).map { listOf(it[0], it[1], it[4]) })
-            assertParts(html, "<td><span class=\"mono\"><a href=\"/work-items?milestone=0.2\">0.2</a></span></td>", "<td><span class=\"mono\">2026-06-30</span> (in 104 days)</td>")
+            assertParts(html, "<td><span class=\"mono\"><a href=\"/milestones/0.2\" data-local=\"true\">0.2</a></span></td>", "<td><span class=\"mono\">2026-06-30</span> (in 104 days)</td>")
             assertFalse("example profile" in html)
         }
         val first = profile.copy(example = profile)

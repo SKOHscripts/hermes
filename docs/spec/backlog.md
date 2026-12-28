@@ -56,7 +56,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
   shows, in this order: the heading "Work items" with, under it, the line "<project> on <host>" and when the cache
   was last refreshed (`application-theme.md` R10) and, beside them, "Refresh" (`work-queues.md` R25) and "Export as
   CSV" (R7); the notice of `work-queues.md` R25; the filters (R2); what the filters call for, each only when it has
-  something to say, the dashboard of a release (`forecast.md` R17) and the alert of the releases out of order
+  something to say, the line that leads to the page of a release (R23) and the alert of the releases out of order
   (`dependencies.md` R39); three folded panels side by side on one row (`application-theme.md` R11), "Team flow"
   (`forecast.md` R24), "Dependencies" (`dependencies.md` R37) and "Backlog hygiene" (R6); the count of the list
   (R3); and the inventory of the cached work items of the profile's project (`storage.md` R13) (BKL-01, the header
@@ -165,6 +165,12 @@ Once an administrator exists, reading the inventory and changing an item each ne
   without it." The line is absent when no refresh kept a hierarchy, or when what is kept cannot be read. In a product
   of several trackers, <c> counts those whose parent is in another one too, and a line under this one says that the
   links with other projects could not be read (`product.md` R18).
+
+- **R23.** When the inventory is filtered on a release (R2) that a milestone or a work item of a tracker shown names,
+  and the `parts` of that tracker hold `releases`, HERMES shows, where what the filters call for stands (R1), the line
+  "Release <title>: its figures, its burn-up and its go/no-go are on its page." with "<title>" leading to that page
+  (`forecast.md` R35), followed by " · <name>" in a product of several trackers, one line for each such tracker.
+  A title that names no release has no line.
 
 #### The export
 
@@ -314,7 +320,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
   after a separator and in the secondary colour, the card says what was read of the history of the tracker
   (`storage.md` R26) and what the dates of the table rest on (`forecast.md` R16, R32). The table lists the open
   milestones first, then by due date, those without one last, then by title, each in eight columns: the title in
-  the monospace, linked to the inventory filtered on that milestone, with every state (R2), and
+  the monospace, which leads to the page of that release (`forecast.md` R36), and
   with the words of its description, without the marks of their Markdown, the box of a task and "~~" included, on a
   line under it; "Risk" (`forecast.md` R16), where a closed milestone says "closed", in a
   green chip, before its risk; the progress, with what is done under its bar; "Remaining"; the due date, a day in
@@ -486,6 +492,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   one write, the rest of the item kept, the item it blocks left as it was, the notice, the reopening from the page of
   the closed item, a value that is neither, a selection that asks for it
   (`BacklogEditTest.kt::closesAndReopensAWorkItem`).
+- R23: the line of a release that a work item names, and none without a release in the filter or for an unknown title
+  (`BacklogPageTest.kt::leadsToThePageOfTheRelease`).
 - R11: the box of each row, the folded panel and its fields with their lists, a profile without themes, the script
   and its hidden header box (`BacklogEditTest.kt::showsTheBulkForm`); the panel in view at the bottom of the window
   (`application-theme.md` R28).
@@ -646,6 +654,7 @@ catalogue.
 | R9 | `Edit.kt` | `BacklogTest.kt`, `ConformanceReplayTest.kt` |
 | R10 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
 | R22 | `Edit.kt`, `BacklogEdit.kt` | `BacklogTest.kt`, `BacklogEditTest.kt` |
+| R23 | `BacklogPage.kt`, `ReleasePages.kt` | `BacklogPageTest.kt` |
 | R11 | `BacklogPage.kt`, `bulk.js`, `assets/app.css` (`.stay`) | `BacklogEditTest.kt`, `tools/test_application_theme.py` |
 | R12 | `BacklogEdit.kt`, `Edit.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R13 | `BacklogEdit.kt` (`editForm`, `blockerDelta`, `withBlockers`) | `BacklogEditTest.kt` |
@@ -815,7 +824,7 @@ catalogue.
   search. The hidden button carries the state of the address, as "Filter" does.
 - **The panels stand above the filters, not after the table** (2026-12-24, #204): the inventory has hundreds of rows
   and no end in sight, so a panel after it would never be seen. Folded, the three panels take one line each, and
-  their line says what the reader would open them for. The dashboard of a release and the alert of the releases out
+  their line says what the reader would open them for. The line of R23 and the alert of the releases out
   of order stay open: they are what the page was asked for.
 - **The description of a milestone is a line under its title, not a column** (2026-12-24, #204): few milestones have
   one, and a column of blanks widened a table that already has eleven. It is said where the last comment of a work

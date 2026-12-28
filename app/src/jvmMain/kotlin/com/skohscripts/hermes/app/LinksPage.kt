@@ -37,6 +37,8 @@ import com.skohscripts.hermes.core.priorities.shownPriority
 import com.skohscripts.hermes.core.priorities.weightedMean
 import com.skohscripts.hermes.core.priorities.wholePriority
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.core.dependencies.conventionRelease
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
@@ -375,6 +377,8 @@ internal fun Application.linksPage(
     sync: LinkSync,
     now: () -> Instant = Instant::now,
     share: ShareLink? = null,
+    /** The delivery tracker the links are about, as the application reaches it (product R49). */
+    of: Reached? = null,
 ) {
     val delivery = profile.deliveryTracker
     val links = sync.links
@@ -408,6 +412,12 @@ internal fun Application.linksPage(
             val closed = cached.values.filter { it.state == WorkItemState.CLOSED }.map { it.number }.toSet()
             val rows = recorded.map { linkRow(it, closed, stakeholders) }
             val listed = dashboardRows(rows, query.filters)
+            // The releases whose page the version of a request leads to, for who may read it (forecast R36).
+            val releases = if (Part.RELEASES !in delivery.parts || !call.viewer.mayRead("/milestones")) emptySet() else {
+                withContext(Dispatchers.IO) { store.milestones(delivery.apiUrl, delivery.project) }.map { it.title }.toSet() + cached.values.mapNotNull { it.milestone }
+            }
+            val suffix = profile.dependencies?.releaseSuffix.orEmpty()
+            val releaseOf = { version: String -> version.takeIf { it in releases } ?: conventionRelease(version, suffix).takeIf { it in releases } }
             call.respondHtml {
                 pageHead(message("links.pageTitle"))
                 page("/links", call.viewer) {
@@ -479,7 +489,7 @@ internal fun Application.linksPage(
                         } else {
                             groupRows(listed, query.byVersion).forEachIndexed { index, (name, group) ->
                                 val caption = message("links.group", name ?: message(if (query.byVersion) "links.noVersion" else "links.noBatch"), group.size)
-                                linkTable(group, caption, cached, profile.dependencies?.requestAddress, query, requests != null, stakeholders, id = "links".takeIf { index == 0 })
+                                linkTable(group, caption, cached, profile.dependencies?.requestAddress, query, requests != null, stakeholders, id = "links".takeIf { index == 0 }, releaseOf = releaseOf, tracker = of?.name)
                             }
                         }
                     }
@@ -766,6 +776,9 @@ private fun FlowContent.linkTable(
     canSync: Boolean,
     stakeholders: List<Stakeholder>,
     id: String?,
+    /** The release that the version of a request names (forecast R36), `null` for a plain text. */
+    releaseOf: (String) -> String?,
+    tracker: String?,
 ) = cardTable(caption, id = id) {
     val owner = stakeholders.first { it.owner }.id
     val back = query.query
@@ -806,7 +819,12 @@ private fun FlowContent.linkTable(
                         under { +it }
                     }
                 }
-                td { if (query.byVersion) +link.batch else span(MONO) { +link.version.orEmpty() } }
+                td {
+                    if (query.byVersion) +link.batch else span(MONO) {
+                        val version = link.version.orEmpty()
+                        releaseOf(version)?.let { a(href = releaseAddress(it, tracker)) { +version } } ?: run { +version }
+                    }
+                }
                 td {
                     +link.followed.entries.joinToString(" · ") { (name, value) ->
                         val before = link.followedBefore[name]

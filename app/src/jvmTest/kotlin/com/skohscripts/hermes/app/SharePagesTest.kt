@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
@@ -52,6 +54,7 @@ class SharePagesTest {
             backlogPage(example, store, notice)
             linksPage(example, store, notice, LinkSync(example, store, writing(example, store)), share = share)
             linkExports(example, store, LinkSync(example, store, writing(example, store)).links)
+            milestonesPage(example, InMemoryTracker(emptyList()), store, notice, {}, writing(example, store))
             reportPage(example, store)
             toDoPage(example, store, notice)
             homePage()
@@ -126,6 +129,22 @@ class SharePagesTest {
         assertEquals(HttpStatusCode.Forbidden, client.form("/roles/share", "action" to "create", cookie = client.signIn("reader", "reader-password")).status)
         assertEquals(HttpStatusCode.Forbidden, client.form("/roles/share", "action" to "create", cookie = admin, origin = "https://evil.example").status)
         assertNull(share.token)
+    }
+
+    /** forecast R35, R36: a view shared by a link opens the page of a release; a role that may not read the milestones does not, and reads the version of a request as a plain text. */
+    @Test
+    fun opensToTheViewThatReadsTheMilestones() = pages { client ->
+        administrator()
+        val delivery = example.deliveryTracker
+        store.replaceProjectCache(delivery.apiUrl, delivery.project, emptyList(), listOf(Milestone(1, "0.2", true)))
+        store.saveSetting(delivery.apiUrl, delivery.project, "links", """[{"request": 500, "version": "0.2"}]""")
+        share.create()
+        val view = client.page("/shared/${share.token}").cookie(SHARED_COOKIE)!!
+        assertEquals(HttpStatusCode.OK, client.page("/milestones/0.2", view).status)
+        assertParts(client.page("/links", view).bodyAsText(), "href=\"/milestones/0.2\"")
+        val reader = client.signIn("reader", "reader-password")
+        assertEquals(HttpStatusCode.Forbidden, client.page("/milestones/0.2", reader).status)
+        assertFalse("href=\"/milestones/0.2\"" in client.page("/links", reader).bodyAsText())
     }
 
     /** exports-and-sharing R10, R11: the link opens a view without sign-in, which reads its five pages and their exports, shows no form that writes, and is refused everywhere else; a wrong token is not found, a person signed in keeps their role, and another link ends the view. */

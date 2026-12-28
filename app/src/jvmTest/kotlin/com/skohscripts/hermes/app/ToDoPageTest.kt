@@ -739,7 +739,7 @@ class ToDoPageTest {
         assertTrue("<summary>By release and theme <span class=\"muted\">in the order to handle them: importance, release, priority, state</span></summary>" in html, html)
         assertTrue(Regex("<button type=\"button\" id=\"copy-releases\" data-done=\"Copied\" data-failed=\"Copy failed: select the list and copy it.\">Copy this view</button>").containsMatchIn(html), html)
         assertTrue("wire('copy-releases', 'release-copy', false)" in html.substringAfter("<script>"))
-        val view = html.substringAfter("<div id=\"release-copy\" style=\"").substringBefore("</details>")
+        val view = unlinked(html.substringAfter("<div id=\"release-copy\" style=\"").substringBefore("</details>"))
         val lines = Regex("<(p|strong|li) ?[^>]*>(?:(?!<ol|<li|<strong|<p).)*", RegexOption.DOT_MATCHES_ALL).findAll(view).map { visible(it.value) }.filter { it.isNotEmpty() }.toList()
         assertEquals(
             listOf(

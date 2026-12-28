@@ -43,6 +43,9 @@ private val REFRESH_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-
 /** The pages a refresh returns to (work-queues R25): never an address a form could name. */
 private val REFRESH_PAGES = setOf("/to-do", INSIGHTS_PAGE, "/work-items", "/milestones", "/product")
 
+/** The address of the page of a release (forecast R35), whose title is encoded: one or two parts under "/milestones", nothing else. */
+private val RELEASE_PAGE = Regex("""/milestones(/[^/?#\s]+){1,2}""")
+
 /** What an action left for the next page (application-theme R27): its sentence, whether the action [failed], wholly or for some of what was asked, and what to do about it (providers R46). */
 internal class Said(val text: String, val failed: Boolean, val advice: List<Advice> = emptyList())
 
@@ -76,7 +79,7 @@ internal fun Application.refreshRoute(trackers: List<Reached>, store: LocalStore
                 withContext(Dispatchers.IO) { auto?.asked(read) }
                 notice.set(read.sortedBy { trackers.indexOf(it.of) }.said(store, err))
             }
-            call.seeOther(keeping(call.keptTrackers(names), call.request.queryParameters["back"]?.takeIf { it in REFRESH_PAGES } ?: "/to-do"))
+            call.seeOther(keeping(call.keptTrackers(names), call.request.queryParameters["back"]?.takeIf { it in REFRESH_PAGES || RELEASE_PAGE.matches(it) } ?: "/to-do"))
         }
         post("/refresh/history") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)

@@ -100,6 +100,7 @@ internal fun Application.milestonesPage(
 ) {
     val covered = trackers.filter { Part.RELEASES in it.profile.deliveryTracker.parts }
     val names = covered.mapNotNull { it.name }
+    releasePages(trackers, covered, store, notice, insights, today)
     routing {
         get("/milestones") {
             val kept = call.keptTrackers(names)
@@ -247,7 +248,7 @@ private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<St
     val columns = listOfNotNull(
         column("milestones.title", Kind.MAIN) { (one, row) ->
             // The row counts what is done with what remains: its link lists every state (backlog R2).
-            span(MONO) { inventory(row.release, one.of, every = true) }
+            span(MONO) { releaseName(row.release, one.of) }
             row.milestone?.description?.let(::plainText)?.takeIf { it.isNotEmpty() }?.let { under { +it } }
         },
         Column<ReleaseRow>(message("backlog.column.tracker"), Kind.KEY, 5) { (one) -> span(MONO) { +one.of.name.orEmpty() } }.takeIf { shown.any { it.of.name != null } },

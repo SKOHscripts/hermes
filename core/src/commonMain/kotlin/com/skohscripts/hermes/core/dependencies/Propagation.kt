@@ -186,7 +186,7 @@ private fun releaseCauses(
 }
 
 /** A request's version as a release of the convention: trimmed, `v` prefixed, the suffix appended; empty, none (R11). */
-private fun conventionRelease(version: String, suffix: String): String {
+fun conventionRelease(version: String, suffix: String): String {
     val trimmed = version.trim()
     if (trimmed.isEmpty()) return ""
     return (if (trimmed[0].lowercaseChar() == 'v') trimmed else "v$trimmed") + suffix

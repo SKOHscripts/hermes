@@ -99,14 +99,14 @@ look back at an old period. The reference is the report of the Python HERMES, in
   without case, whatever the period, the open ones first, then the closed ones, each group by its latest update
   first, in a table of work item, state, workflow state, release and day of the last update; "None." when no work
   item bears it. The state is a chip, green when closed, the workflow state a plain chip of its value alone (`application-theme.md` R21), and the number, the
-  release and the day are in the monospace (`application-theme.md` R8, R12). Without the key, the page has neither
+  release and the day are in the monospace (`application-theme.md` R8, R12), the release leading to its page
+  (`forecast.md` R36). Without the key, the page has neither
   the panel nor the figure of R7 (RPT-02, RPT-15).
 
 #### The ongoing releases
 
 - **R10.** When the page shows a period, HERMES ends with "Ongoing releases": the releases of the readiness
-  (`forecast.md` R16) that are neither done nor empty, each with its title, linked to its work items on the page of work
-  items (those of its tracker, `product.md` R43), its due date with the days left, its projected end with its slip, its
+  (`forecast.md` R16) that are neither done nor empty, each with its title, which leads to the page of the release (`forecast.md` R36; its tracker's, `product.md` R43), its due date with the days left, its projected end with its slip, its
   cautious date, what remains and its risk, written as on the page "Milestones"; "No ongoing release." when there is
   none (RPT-14). When one has a projected end, the sentence of `forecast.md` R16 on the days off of the example follows.
 

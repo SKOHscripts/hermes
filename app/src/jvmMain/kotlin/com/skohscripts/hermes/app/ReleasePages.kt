@@ -46,6 +46,7 @@ import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.reports.plainText
 import com.skohscripts.wip.holidays.Workdays
+import io.ktor.http.encodeURLPathPart
 import java.util.Locale
 import kotlinx.datetime.LocalDate
 import kotlinx.html.DL
@@ -248,14 +249,10 @@ private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section(
     }
 }
 
-/** The section of [dashboard] on the page of work items (forecast R17 to R20). */
+/** What the page of a release shows of [dashboard] under its title (forecast R17 to R20, R35). */
 internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section("dashboard") {
     val row = dashboard.row
     val milestone = row.milestone
-    h2 {
-        +message("dashboard.heading", row.release)
-        ofTracker(dashboard.tracker)
-    }
     // The line under the title: the risk first, then the dates of the milestone and the way to the tracker.
     p(SECONDARY) {
         risk(row, dashboard.releases.overlaps[row.release])
@@ -276,7 +273,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
     milestone?.description?.let(::plainText)?.takeIf { it.isNotEmpty() }?.let { p { +it } }
     dashboardFigures(dashboard)
 
-    h3 { +message("dashboard.states") }
+    h2 { +message("dashboard.states") }
     if (row.breakdown.isEmpty()) {
         empty(message("dashboard.states.none"))
     } else {
@@ -303,7 +300,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
         }
     }
 
-    h3 { +message("dashboard.burnup") }
+    h2 { +message("dashboard.burnup") }
     val chart = dashboard.chart
     val last = dashboard.last
     if (chart == null || last == null) {
@@ -339,7 +336,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
     }
 
     dashboard.gate?.let { gate ->
-        h3 { +message("dashboard.gate") }
+        h2 { +message("dashboard.gate") }
         p { if (gate.go) chip(message("dashboard.go"), "done") else chip(message("dashboard.noGo"), "error") }
         ul {
             for (check in gate.checks) {
@@ -366,6 +363,31 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
 internal fun FlowOrPhrasingContent.inventory(release: String, of: Reached, every: Boolean = false) {
     if (Part.BACKLOG !in of.profile.deliveryTracker.parts) return +release
     a(href = address(BacklogFilter(if (every) null else WorkItemState.OPEN, milestone = release, trackers = listOfNotNull(of.name)))) { +release }
+}
+
+/** The address of the page of [release], of the tracker named [tracker] in a product of several (forecast R35). */
+internal fun releaseAddress(release: String, tracker: String?): String = listOfNotNull("/milestones", tracker, release.encodeURLPathPart()).joinToString("/")
+
+/** A link to the page of [release]; `data-local` has a copy drop it, as an address of HERMES opens for nobody else (forecast R36). */
+internal fun FlowOrPhrasingContent.releasePageLink(release: String, tracker: String?) = a(href = releaseAddress(release, tracker)) {
+    attributes["data-local"] = "true"
+    +release
+}
+
+/** The name of [release] of the tracker [of], leading to its page; [otherwise] where its parts hold no releases (forecast R36). */
+internal fun FlowOrPhrasingContent.releaseName(release: String, of: Reached, otherwise: FlowOrPhrasingContent.() -> Unit = { +release }) {
+    if (Part.RELEASES in of.profile.deliveryTracker.parts) releasePageLink(release, of.name) else otherwise()
+}
+
+/** Where a message puts the name of a release, for [naming] to link it: a character that no text holds. */
+internal val HERE = 0.toChar().toString()
+
+/** The sentence [says], with [name] where it holds [HERE]. */
+internal fun FlowOrPhrasingContent.naming(says: String, name: FlowOrPhrasingContent.() -> Unit) {
+    +says.substringBefore(HERE)
+    if (HERE !in says) return
+    name()
+    +says.substringAfter(HERE)
 }
 
 /** The roadmap of the page "Milestones" (forecast R28): the placed releases of the tracker [of] on one axis, their overlaps, their gaps and their overloads. */
@@ -396,7 +418,7 @@ private fun FlowContent.roadmapBody(releases: Releases, of: Reached) {
                 // A late end is red whatever the risk says (FCS-29).
                 val tone = if (row.late || row.excess > 0) "error" else tone(readiness.getValue(row.release).risk).takeIf { it != "watch" }
                 tr {
-                    td { inventory(row.release, of, every = true) }
+                    td { releaseName(row.release, of) }
                     td { +if (row.declaredStart == null) message("roadmap.assumed", "${row.start}") else "${row.start}" }
                     td { +if (row.dueDate == null) message("roadmap.assumed", "${row.end}") else "${row.end}" }
                     td {
@@ -459,7 +481,7 @@ private fun FlowContent.roadmapBody(releases: Releases, of: Reached) {
         tbody {
             for (row in overloaded) {
                 tr {
-                    td { inventory(row.release, of) }
+                    td { releaseName(row.release, of) }
                     td { +"${row.remaining}" }
                     td { +"${row.windowCapacity}" }
                     td { +"${row.excess}" }
@@ -469,7 +491,7 @@ private fun FlowContent.roadmapBody(releases: Releases, of: Reached) {
                             +message("roadmap.suggestion.last")
                         } else {
                             +"${message("roadmap.suggestion.carry", row.excess)} "
-                            inventory(next, of)
+                            releaseName(next, of)
                         }
                     }
                 }

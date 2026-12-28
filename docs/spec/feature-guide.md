@@ -154,7 +154,8 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
 
 - **R16.** When the sign of a tip holds and nothing shows that its feature was used (§ The tips), the home page shows
   the tip: the name of the feature, one sentence with a figure of the installation, "Show me", "Later" and "Do not show
-  again". A tip whose feature is not available (R3) is not shown. When several could be, the first of § The tips is.
+  again". In the sentence of the tip "release-note", the name of the release leads to its page (`forecast.md` R36).
+  A tip whose feature is not available (R3) is not shown. When several could be, the first of § The tips is.
 - **R17.** When a role presses "Show me", HERMES opens the place of the feature (R2), and the tip does not come back.
   "Later" brings it back after 4 weeks if its sign still holds. "Do not show again" ends it, and HERMES says that the
   page "Features" turns off all of them.
