@@ -270,10 +270,14 @@ random computation owes its reader: the number of trials, the seed, the history 
   they were closed and as open before, the scope being their sum. A work item without creation date is in no
   point, and without any there is no series. Over more than a given number of points, 120 by default, it keeps
   one day in every span ÷ points, rounded down, and always ends on the day (FCS-21).
-- **R19.** When HERMES draws the burn-up of a series, the chart spans 365 days that end on the latest of the day,
-  the due date, the projected end and the P50 and P85 dates. A point of the series before the window is cut, and
+- **R19.** When HERMES draws the burn-up of a series, the chart ends on the latest of the day, the due date,
+  the projected end and the P50 and P85 dates, and starts 365 days before that date, or 90 days before the day when
+  that is earlier: it always holds the day and the pace of the last weeks. A point of the series before the window is
+  cut, and
   the lines start at the left edge from the last of them. The chart holds the scope line and the delivered line,
-  scaled to the largest scope, at least 1; the first day of each month of the window; the place of the due date;
+  scaled to the largest scope, at least 1; the first day of each month of the window, and of one month in n, from the
+  first, when the window is longer than
+  365 days, n being its days divided by 365, rounded up; the place of the due date;
   and, while open items remain at the last point, a projection line from the last delivered point to the scope
   at the projected end, and one such line to the P50 date and one to the P85 date. Every place is given to one
   decimal, from the left and from the top, on a width of 100 and a height of 36 by default. An empty series has
@@ -514,7 +518,9 @@ random computation owes its reader: the number of trials, the seed, the history 
   (`MilestonesPageTest.kt::saysThatTheDaysOffComeFromTheExample`).
 - R18: a point a day, an item without creation date, a long history sampled, a release born on the day, no
   series (`VersionDashboardTest.kt::rebuildsTheBurnUp`).
-- R19: the window and its right edge, the two lines, the projection, the forecast lines, the months and the due
+- R19: a forecast years away, with today, the last weeks and fewer months
+  (`VersionDashboardTest.kt::keepsTodayInTheWindowOfAFarForecast`); the window and its right edge, the two lines, the
+  projection, the forecast lines, the months and the due
   date, the history cut, nothing remaining, no series, a release without scope
   (`VersionDashboardTest.kt::drawsTheBurnUp`).
 - R20: every check passing, an early end, each failed check with its count or its six numbers, the blockers that
@@ -690,6 +696,9 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 
 ### Decisions and pitfalls
 
+- **The burn-up always holds the day** (2026-12-28, #264, R19): its window was 365 days before the latest date, so a
+  forecast years away showed neither the past nor the due date. It now grows instead, with fewer marks of the months;
+  a window that needs no growth is drawn as before. Set aside: a second chart, or cutting the far forecast.
 - **Percentiles by nearest rank** (2026-12-19, #103, settles the divergence recorded by the inventory and #25): the
   reference reads the sorted results at the index `int(n × p)`, capped at the last, that is the 5,001st, 8,501st and
   9,501st of 10,000; nearest rank reads the 5,000th, 8,500th and 9,500th. The rewrite takes nearest rank: it is the
