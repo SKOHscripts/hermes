@@ -10,8 +10,8 @@ import com.skohscripts.hermes.providers.tokenScope
 /** Where the user pages say how to give the variables of a network (providers R46). */
 private const val NETWORK_PAGE = "${DOCUMENTATION}about/use/#on-a-company-network"
 
-/** What a person is to do, in a sentence that stands alone, with the [place] that does it: for who has the [right], or in the user pages when it asks for none (providers R46). */
-internal class Advice(val text: String, val place: String? = null, val right: Permission? = null)
+/** What a person is to do, in a sentence that stands alone, with the [place] that does it: for who has the [right], or in the user pages when it asks for none (providers R46); [link] words the link otherwise (backlog R17). */
+internal class Advice(val text: String, val place: String? = null, val right: Permission? = null, val link: String? = null)
 
 /** What a page says of the [profile] just saved, whose address may be that of web pages (settings R3). */
 internal fun addressAdvice(profile: Profile): List<Advice> =

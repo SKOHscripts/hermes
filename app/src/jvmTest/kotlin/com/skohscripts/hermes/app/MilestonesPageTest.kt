@@ -11,6 +11,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.forecast.monteCarloForecast
 import com.skohscripts.hermes.core.profile.ForecastSettings
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
@@ -503,6 +504,25 @@ class MilestonesPageTest {
         assertEquals(5, cached().size)
     }
 
+    /** backlog R17: a closing says how many open work items the release keeps, with their list, and nothing without one or without closing. */
+    @Test
+    fun saysWhatAClosingLeavesOpen() = pages { client ->
+        suspend fun said(id: Int, vararg fields: Pair<String, String>): String {
+            client.form("/milestones/$id", *fields)
+            return Regex("<p role=\"status\">(.*?)</p>", RegexOption.DOT_MATCHES_ALL).find(client.get("/milestones").bodyAsText())!!.groupValues[1]
+        }
+        assertEquals("Release 0.2 changed.", said(2))
+        assertEquals("Release 0.3 changed.", said(1, "state" to "close"))
+        assertEquals("Release 0.2 changed.<br>1 work item of this release is still open. <a href=\"/work-items?milestone=0.2\">See them</a>", said(2, "state" to "close"))
+    }
+
+    /** backlog R17: a tracker whose parts hold no backlog has the count without the list. */
+    @Test
+    fun saysWhatIsOpenWithoutAListToOpen() = pages(profile.copy(deliveryTracker = profile.deliveryTracker.copy(parts = Part.entries.toSet() - Part.BACKLOG))) { client ->
+        client.form("/milestones/2", "state" to "close")
+        assertTrue("<p role=\"status\">Release 0.2 changed.<br>1 work item of this release is still open.</p>" in client.get("/milestones").bodyAsText())
+    }
+
     /** backlog R17: a change sends the title when given, the dates and the description always, and the state asked; the cached items follow; an unknown milestone is 404. */
     @Test
     fun changesAMilestone() = pages { client ->
@@ -514,7 +534,8 @@ class MilestonesPageTest {
         )
         assertEquals(milestones[1].copy(title = "0.2.1", open = false, startDate = null, dueDate = "2026-07-15", description = ""), cached()[1])
         assertEquals("0.2.1" to "2026-07-15", store.workItems(API, PROJECT).single().let { it.milestone to it.milestoneDueDate })
-        assertEquals("Release 0.2.1 changed.", client.notice())
+        // Closed with its open item: a line says so (saysWhatAClosingLeavesOpen).
+        assertTrue(client.get("/milestones").bodyAsText().contains("<p role=\"status\">Release 0.2.1 changed.<br>"))
 
         // A blank title keeps the old one; the state is left alone or reopened.
         client.form("/milestones/2", "title" to " ", "startDate" to "2026-05-01", "dueDate" to "2026-07-15", "description" to "Back", "state" to "reopen")

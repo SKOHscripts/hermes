@@ -333,7 +333,7 @@ internal fun FlowContent.lastNotice(said: Said?, viewer: Viewer? = NOBODY) {
             val place = advice.place ?: continue
             if (advice.right == null || viewer == null || advice.right in viewer.permissions) {
                 +" "
-                a(href = place) { +message(if (advice.right == null) "home.documentation" else "nav.settings") }
+                a(href = place) { +(advice.link ?: message(if (advice.right == null) "home.documentation" else "nav.settings")) }
             }
         }
     }

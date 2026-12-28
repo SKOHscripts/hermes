@@ -341,7 +341,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (`forecast.md` R16) when a work item is done. Nothing is read from the tracker to show the page (BKL-33).
 - **R16.** When `POST /milestones` is requested, HERMES creates the milestone through the connector (`providers.md`
   R25) with the title, the dates and the description of the form, the title and the dates trimmed, then refreshes
-  the cache (`storage.md` R16) and redirects (303) to the page, whose notice says "Milestone <title> created.". A
+  the cache (`storage.md` R16) and redirects (303) to the page, whose notice says "Release <title> created.". A
   blank title sends nothing and says "A milestone needs a title."; a date that is not written `YYYY-MM-DD` sends
   nothing and says "A date is written YYYY-MM-DD."; a failure of the write or of the refresh says "The milestone
   could not be saved: <message>.", also written on the standard error after "milestones: ". While the dry run is on,
@@ -351,7 +351,12 @@ Once an administrator exists, reading the inventory and changing an item each ne
   in one write: the title when it is not blank, a blank title keeping the old one; the start date, the due date and
   the description always, an empty one clearing it; and its closing or its reopening when the form asks it. It then
   refreshes the whole cache, as the work items carry the title and the due date of their milestone, redirects (303)
-  to the page and says "Milestone <title> changed.", with the title the tracker answers. The dates, the failures,
+  to the page and says "Release <title> changed.", with the title the tracker answers. When the form asked to
+  close it and open work items of the project still name it, a line follows in the notice (`application-theme.md`
+  R27): "<n> work items of this release are still open."
+  ("1 work item of this release is still open." for one), with the link "See them" to "Work items" filtered on that milestone,
+  when the tracker's `parts` hold `backlog` and the viewer may read that page. Nothing is asked: it can be reopened. The
+  dates, the failures,
   the dry run and the other origin are those of R16; an ID that is not a cached milestone gets 404 (BKL-32).
 
 ### Business rules and data
@@ -523,7 +528,9 @@ Once an administrator exists, reading the inventory and changing an item each ne
 - R16: a creation and its notice, the cache refreshed, a blank title, a bad date, a failure, 403
   (`MilestonesPageTest.kt::createsAMilestone`).
 - R17: a change of every part, a blank title, dates cleared, closing and reopening, the items of the cache that
-  follow, 404, a failure (`MilestonesPageTest.kt::changesAMilestone`).
+  follow, 404, a failure (`MilestonesPageTest.kt::changesAMilestone`); the open work items that a closing leaves, none
+  said without one or without closing (`MilestonesPageTest.kt::saysWhatAClosingLeavesOpen`), without the link where the tracker holds no backlog
+  (`MilestonesPageTest.kt::saysWhatIsOpenWithoutAListToOpen`).
 - **A2.** The owner selects rows with the header box in their browser and checks the count as it changes: no test
   runs the script.
 - **A1.** The owner opens the export of the demo in the spreadsheet they use and checks the columns, the accents and
@@ -669,6 +676,8 @@ catalogue.
 
 ### Decisions and pitfalls
 
+- **A closing asks nothing** (2026-12-28, #264, R17): it says what it leaves open, with the list, and the milestone
+  can be reopened. Set aside: a box to confirm.
 - **The page of work items is the inventory, at the same address** (2026-12-19, #90): the skeleton's list and the
   inventory show the same thing, and two pages for it would confuse. The page keeps `/work-items`, which the start
   line prints and the packaging checks read. Rejected: a second page `/backlog` beside the skeleton's.

@@ -5,6 +5,8 @@ import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.TrackerException
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.BacklogFilter
 import com.skohscripts.hermes.core.forecast.Readiness
 import com.skohscripts.hermes.core.forecast.ThroughputBasis
 import com.skohscripts.hermes.core.profile.Part
@@ -151,6 +153,15 @@ internal fun ApplicationCall.keptTrackers(names: List<String>): List<String> = k
 private fun Route.writeRoutes(of: Reached, names: List<String>, store: LocalStore, notice: Notice, err: (String) -> Unit) {
     val delivery = of.profile.deliveryTracker
 
+    /** What the closing of the release [title] leaves open, with its list where the viewer of [call] can have it (backlog R17). */
+    suspend fun stillOpen(call: ApplicationCall, title: String): Advice? {
+        val count = withContext(Dispatchers.IO) { store.workItemsOf(of) }.count { it.state == WorkItemState.OPEN && it.milestone == title }
+        if (count == 0) return null
+        val list = address(BacklogFilter(state = WorkItemState.OPEN, milestone = title, trackers = listOfNotNull(of.name)))
+            .takeIf { Part.BACKLOG in of.profile.deliveryTracker.parts && call.viewer?.mayRead("/work-items") != false }
+        return Advice(message("milestones.stillOpen", count), list, link = message("milestones.stillOpen.list"))
+    }
+
     /**
      * Sends what [write] makes of the checked [form], then refreshes the cache: the work items carry the title and
      * the due date of their milestone (backlog R16, R17). The notice of [done] takes the title the tracker answers.
@@ -164,7 +175,8 @@ private fun Route.writeRoutes(of: Reached, names: List<String>, store: LocalStor
                 val planning = of.dryRun.planning(of.tracker)
                 val saved = (planning ?: of.tracker).write(MilestoneChange(form["title"].orEmpty().trim(), dates[0], dates[1], form["description"].orEmpty()))
                 if (planning == null) refreshCache(of.tracker, store, delivery, of.tracking(), of.record, of.moved)
-                notice.set(of.said(planning?.projectNotice() ?: message(done, saved.title)))
+                val left = if (planning == null && asksOpen(form["state"]) == false) stillOpen(call, saved.title) else null
+                notice.set(Said(of.said(planning?.projectNotice() ?: message(done, saved.title)), failed = false, listOfNotNull(left)))
             } catch (e: TrackerException) {
                 val failed = of.said(message("milestones.failed", e.message.orEmpty()))
                 err("milestones: $failed")
