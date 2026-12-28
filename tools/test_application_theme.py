@@ -418,7 +418,8 @@ class ApplicationThemeTest(unittest.TestCase):
         # On the band an outlined chip has the two whites of the band, which are no hue either (R24).
         on_band = {"on-brand", "on-brand-2", "line-width"}
         for selector, body in rules.items():
-            if ".chip" in selector:
+            # The sentence of a state (R31) is a panel that floats beside its chip, not its colour.
+            if ".chip" in selector and not selector.endswith("::after"):
                 read = set(re.findall(r"var\(--([a-z0-9-]+)", " ".join(value for name, value in body.items() if name in ("background", "color", "box-shadow"))))
                 self.assertEqual(set(), read - (on_band if selector == ".app-band .chip-short" else neutral), selector)
         # The pages write the three states, a value that falls short and the tag: never a chip of another hue of the theme.
@@ -476,8 +477,11 @@ class ApplicationThemeTest(unittest.TestCase):
         band = rules[".app-band"]
         self.assertEqual(("var(--brand)", "var(--on-brand-2)"), (band["background"], band["color"]))
         # The ground reaches the edges of the window by a shadow cut above and below: nothing is laid out wider than the page.
-        self.assertEqual(("0 0 0 100vmax var(--brand)", "inset(0 -100vmax)"), (band["box-shadow"], band["clip-path"]))
-        self.assertFalse({"width", "margin", "margin-left", "margin-right", "position"} & set(band))
+        # It is that of a layer under the band: the cut leaves out what the band shows over the page (R31).
+        ground = rules[".app-band::before"]
+        self.assertEqual(("0 0 0 100vmax var(--brand)", "inset(0 -100vmax)"), (ground["box-shadow"], ground["clip-path"]))
+        self.assertEqual(("absolute", "0", "-1"), (ground["position"], ground["inset"], ground["z-index"]))
+        self.assertFalse({"width", "margin", "margin-left", "margin-right", "clip-path", "box-shadow"} & set(band))
         self.assertEqual({"color": "var(--on-brand)"}, rules[".app-band .app-name"])
         self.assertEqual({"color": "var(--on-brand-2)"}, rules[".app-band .tabs li > *"])
         self.assertEqual({"color": "var(--on-brand)"}, rules[".app-band .tabs a:hover"])
@@ -512,6 +516,30 @@ class ApplicationThemeTest(unittest.TestCase):
         colours = json.loads((ROOT / "wip" / "theme" / "tokens.json").read_text(encoding="utf-8"))["color"]
         for name in ("brand", "on-brand", "on-brand-2", "brand-raised"):
             self.assertEqual(colours[name]["light"], colours[name]["dark"], name)
+
+    def test_header_on_a_phone(self):
+        """application-theme R29: under 40rem the navigation comes after the states, each of its rows is one line that scrolls and fades at its end, which its last entry can leave, and the ring of an entry is drawn inside it."""
+        phone = _rules(MEDIA()["(max-width: 40rem)"])
+        self.assertEqual({"order": "1", "flex-basis": "100%"}, phone[".app-row > nav"])
+        row, entries = phone[".app-bar nav"], phone[".app-bar nav > ul"]
+        self.assertEqual("auto", row["overflow-x"])
+        self.assertEqual("linear-gradient(to left, transparent, var(--text) var(--space-6))", row["mask-image"])
+        self.assertEqual({"flex-wrap": "nowrap", "width": "max-content", "padding-right": "var(--space-6)"}, entries)
+        self.assertEqual({"outline-offset": "calc(-1 * var(--focus-width))"}, phone[".app-bar nav :focus-visible"])
+
+    def test_filters_fold_on_a_phone(self):
+        """application-theme R30: the box and the name of the filters are drawn under 40rem only, where the fields are hidden until the box is ticked; the ring of the box is drawn around its name."""
+        self.assertEqual({"display": "none"}, RULES()[".filters-box, .filters-name"])
+        phone = _rules(MEDIA()["(max-width: 40rem)"])
+        self.assertEqual({"display": "none"}, phone[".filters-box:not(:checked) ~ :is(label:not(.filters-name), .menu, .filters-send)"])
+        self.assertEqual("inset(50%)", phone[".filters-box"]["clip-path"])
+        self.assertIn("outline", phone[".filters-box:focus-visible + .filters-name"])
+
+    def test_sentence_of_a_state_on_focus(self):
+        """application-theme R31: a state of the header that has the focus of the keyboard draws its title under it, over the page, never wider than the window."""
+        sentence = RULES()[".app-state > .chip:focus-visible::after"]
+        self.assertEqual(("attr(title)", "absolute"), (sentence["content"], sentence["position"]))
+        self.assertIn("100vw", sentence["max-width"])
 
     def test_skip_link_shows_with_the_focus(self):
         """application-theme R26: the link "Skip to the content" is laid over the page, on the raised ground, and is drawn only while it has the focus."""

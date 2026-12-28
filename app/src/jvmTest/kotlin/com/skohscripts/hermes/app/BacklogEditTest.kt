@@ -340,7 +340,7 @@ class BacklogEditTest {
             assertTrue("<input type=\"checkbox\" name=\"item\" value=\"1\" aria-label=\"Select #1\">" in html, html)
             assertTrue("<input type=\"checkbox\" id=\"select-all\" hidden=\"hidden\" aria-label=\"Select every work item\">" in html, html)
             // The change is a folded panel that stays at the bottom of the window; its closed line counts the selection, which the script keeps up.
-            assertTrue("<details class=\"fold stay\" id=\"bulk-edit\"><summary>Change the selected work items <span class=\"muted\" id=\"selected-count\" data-text=\"{0} selected\">0 selected</span></summary>" in html.replace(Regex(">\\s+<"), "><"), html)
+            assertTrue("<details class=\"fold stay\" id=\"bulk-edit\"><summary>Change the selected work items <span class=\"muted\" id=\"selected-count\" data-text=\"{0} selected\" data-pending=\"change pending\">0 selected</span></summary>" in html.replace(Regex(">\\s+<"), "><"), html)
             assertTrue(html.indexOf("<details class=\"fold stay\" id=\"bulk-edit\">") > html.indexOf("</table>") && html.indexOf("<details class=\"fold stay\" id=\"bulk-edit\">") < html.indexOf("</form>", html.indexOf("</table>")), "the panel is in the form of the table, after it")
             assertEquals(listOf("" to "unchanged", "-" to "remove the milestone", "0.1" to "0.1", "0.2" to "0.2"), options(html.substringAfter("<fieldset>"), "milestone"))
             val themes = listOf("" to "none", "core" to "core", "reports" to "reports", "reports:kpi" to "reports:kpi")

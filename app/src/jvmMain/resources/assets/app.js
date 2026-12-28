@@ -21,6 +21,12 @@
   };
   addEventListener("hashchange", reveal);
   reveal();
+  // On a phone a row of the navigation is one line that scrolls (docs/spec/application-theme.md R29): the entry of the page shown starts in sight.
+  for (const here of document.querySelectorAll(".app-bar nav [aria-current]")) {
+    const row = here.closest("nav");
+    const [entry, line] = [here.getBoundingClientRect(), row.getBoundingClientRect()];
+    row.scrollLeft += entry.left - line.left - (line.width - entry.width) / 2;
+  }
   // Shows what is typed in a passphrase field, and hides it again (docs/spec/encryption.md, § Non-functional requirements).
   for (const button of document.querySelectorAll("button[data-shows]")) {
     const field = document.getElementById(button.dataset.shows);

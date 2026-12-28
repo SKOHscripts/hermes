@@ -246,7 +246,7 @@ items nobody has touched for a month, and an export of the list as CSV. The type
 a "tracked request", from a "development": an item is a tracked request as soon as a request is linked to it on the
 links page. The page opens on its list. Under the title, the filters stand on one line: the state as three buttons
 that say how many items each would list, then the milestone, the label and the type, then a search by number or by a
-part of the title. The panels "Team flow", "Dependencies" and "Backlog hygiene" come next, side by side and folded
+part of the title; on a phone these are folded under "Filters", which says how many are on. The panels "Team flow", "Dependencies" and "Backlog hygiene" come next, side by side and folded
 until you open them, each with a line that says what it holds; then the count of the list, and the list. A row gives
 the number of the item, its title with the day of its last update and its other labels, then its state, its
 priority, its theme, its milestone and its assignee, each in a column of its own: the state and the priority show

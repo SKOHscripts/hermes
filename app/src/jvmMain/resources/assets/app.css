@@ -25,6 +25,30 @@ body {
 .app-state .chip { white-space: normal; }
 .app-state a.chip { text-decoration: none; }
 .app-state a.chip:hover { text-decoration: underline; }
+/* The sentence of a state, which a pointer reads on the chip, shows under it when the keyboard reaches it (R31): over
+   the page, which does not move. */
+.app-state { position: relative; }
+.app-state > .chip:focus-visible::after {
+  content: attr(title); position: absolute; z-index: 1; top: calc(100% + var(--space-2)); right: 0; box-sizing: border-box;
+  width: max-content; max-width: min(var(--measure), calc(100vw - 2 * var(--space-4))); padding: var(--space-2) var(--space-3);
+  background: var(--raised); color: var(--text); border-radius: var(--radius-chip); box-shadow: var(--shadow);
+  font-weight: var(--weight-regular);
+}
+/* On a phone (R29) the states stand beside the name, and each row of the navigation is one line that scrolls: it fades
+   at its end, which its last entry can leave. The ring of an entry is drawn inside it, where the line does not cut it. */
+@media (max-width: 40rem) {
+  .app-row > nav { order: 1; flex-basis: 100%; }
+  .app-row > .app-state { margin-left: auto; justify-content: flex-end; }
+  .app-bar nav {
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to left, transparent, var(--text) var(--space-6));
+    mask-image: linear-gradient(to left, transparent, var(--text) var(--space-6));
+  }
+  .app-bar nav > ul { flex-wrap: nowrap; width: max-content; padding-right: var(--space-6); }
+  .app-bar nav :focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
+  /* Beside the name of the role, which wraps instead. */
+  .app-band button { white-space: nowrap; }
+}
 
 /* ---- Landmarks (R26): the link that skips the navigation is the first thing the keyboard reaches, and is drawn
    only while it has the focus, over the band ------------------------------------------------------------------ */
@@ -37,8 +61,10 @@ body {
 /* ---- The band (R24): the first row of the header on the deep blue of the suite, the same in the light and in the
    dark theme. The row keeps the width of the page; the ground of the band reaches the edges of the window by a
    shadow, cut above and below: a shadow is not laid out, so the page never scrolls sideways for it --------------- */
-.app-band {
-  background: var(--brand); color: var(--on-brand-2);
+/* The shadow is the one of a layer under the band, so that the cut leaves out the sentence of a state (R31). */
+.app-band { position: relative; z-index: 5; background: var(--brand); color: var(--on-brand-2); }
+.app-band::before {
+  content: ""; position: absolute; z-index: -1; inset: 0;
   box-shadow: 0 0 0 100vmax var(--brand); clip-path: inset(0 -100vmax);
 }
 .app-band .app-name { color: var(--on-brand); }
@@ -162,6 +188,17 @@ td > svg { width: 100%; min-width: var(--card-min); height: var(--line-body-m); 
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-6); }
 /* A line of filters made of several forms: each form is one piece of the line. */
 .filters > form, .filters > form > p { margin: 0; }
+/* On a phone the fields of the filters of "Work items" are folded under a name that says how many are on (R30). A box
+   opens them, not a folded part of the page: no stylesheet opens one again where the window is wide. */
+.filters-box, .filters-name { display: none; }
+@media (max-width: 40rem) {
+  .filters-box { display: block; position: absolute; width: var(--line-width); height: var(--line-width); margin: 0; clip-path: inset(50%); }
+  .filters-name { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--button-height); font-weight: var(--weight-medium); cursor: pointer; }
+  .filters-name::after { content: "+"; font-family: var(--font-mono); font-weight: var(--weight-bold); }
+  .filters-box:checked + .filters-name::after { content: "−"; }
+  .filters-box:focus-visible + .filters-name { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
+  .filters-box:not(:checked) ~ :is(label:not(.filters-name), .menu, .filters-send) { display: none; }
+}
 /* The button that the Enter key of the search sends is never shown: the rule of the buttons would show it. */
 button[hidden] { display: none; }
 /* A chip hidden until it applies, on the page of a release note draft, is not drawn: the theme gives it a display. */
@@ -400,6 +437,8 @@ td details:not([open]) > :not(summary) { display: none; }
 :is(.col-labels, .folded-labels, .control) .chip {
   display: inline-block; max-width: min(100%, var(--chip-max)); overflow: hidden; text-overflow: ellipsis; vertical-align: top;
 }
+/* A state that HERMES says in words, "development done", is not cut: it runs on two lines, with the corners of a tag. */
+:is(.col-labels, .folded-labels) .chip:is(.chip-done, .chip-short) { white-space: normal; border-radius: var(--radius-chip); }
 /* The chips never set the least width of their cell: no width of their own, then all of the cell's. */
 :is(.col-labels, .folded-labels) > .chips { display: flex; width: 0; min-width: 100%; }
 /* A bar takes the room its column has, and its percentage follows it; what the row adds goes under them. */
@@ -507,7 +546,7 @@ body.page-data { max-width: var(--page-max-data); }
 /* ---- Buttons as pills, fields, groups of fields as cards -------------------------------------------------------- */
 button {
   display: inline-flex; align-items: center; justify-content: center; min-height: var(--button-height);
-  padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--fill); color: var(--text);
+  padding: var(--space-1) var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--fill); color: var(--text);
   font-family: var(--font-text); font-size: var(--type-label-l); line-height: var(--line-label-l);
   font-weight: var(--weight-medium); cursor: pointer;
 }
@@ -543,8 +582,8 @@ p:has(> label) { display: flex; flex-wrap: wrap; align-items: center; gap: var(-
 ::placeholder { color: var(--text-2); opacity: 1; }
 /* A group of fields is a card, with the hairline edge of the theme's cards (R5). */
 fieldset {
-  min-width: 0; border: 0; padding: var(--space-4) var(--space-5); background: var(--card); border-radius: var(--radius-card);
-  box-shadow: 0 0 0 var(--line-width) var(--hairline);
+  min-width: 0; margin-inline: 0; border: 0; padding: var(--space-4) var(--space-5); background: var(--card);
+  border-radius: var(--radius-card); box-shadow: 0 0 0 var(--line-width) var(--hairline);
 }
 /* A legend drawn inside its card, not on its edge. A hidden field may come first: what is seen after it goes under the legend too. */
 legend { float: left; width: 100%; padding: 0; margin-bottom: var(--space-2); font-weight: var(--weight-bold); }

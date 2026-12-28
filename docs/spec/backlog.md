@@ -256,7 +256,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   milestones; the labels to add and the labels to remove, two texts; and, when the profile has themes, the theme
   to add and the theme to remove, two lists of the themes of the cached items after "none" (BKL-05). In a browser
   that runs scripts, a box in the header selects or clears every row, and the closed line of the panel says "<n>
-  selected" as the boxes change (BKL-30); the page is written with "0 selected", what it holds when it opens.
+  selected" as the boxes change (BKL-30), then "change pending" while a field of the closed panel asks for something; the
+  page is written with "0 selected", what it holds when it opens.
 - **R12.** When `POST /work-items/bulk` is requested, HERMES plans for each selected cached item, open or closed, the
   change of R9 that the form gives (BKL-29): the milestone set, or removed when the form says so, an unknown title
   changing nothing; the labels added and removed; the theme added with its ancestors; the theme removed, that label
@@ -495,7 +496,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
 - R23: the line of a release that a work item names, and none without a release in the filter or for an unknown title
   (`BacklogPageTest.kt::leadsToThePageOfTheRelease`).
 - R11: the box of each row, the folded panel and its fields with their lists, a profile without themes, the script
-  and its hidden header box (`BacklogEditTest.kt::showsTheBulkForm`); the panel in view at the bottom of the window
+  and its hidden header box (`BacklogEditTest.kt::showsTheBulkForm`); "change pending" once a field is set, in a
+  browser (`tools/layout_check.mjs`, pass "phone"); the panel in view at the bottom of the window
   (`application-theme.md` R28).
 - R12: the removal of a milestone, alone among the edits (`BacklogTest.kt::plansAnEdit`); one write per item that
   changes, the items already as asked, a failure that does not stop the others, the notice, nothing selected,

@@ -11,13 +11,18 @@
 // scroll. On each page as the demo gives it, it also lists a text smaller than 12 px (R20): what a copy takes
 // (#plan-copy, #release-copy, a table with styles of its own) and the words of a drawing are apart.
 //
-// Then come two passes that the same specification asks for, and two for the feature guide. "First screen" (R28) opens
+// Then come three passes that the same specification asks for, and two for the feature guide. "First screen" (R28) opens
 // the demo in a window of 1280 by 800 and of 960 by 1000 and lists what a page is there for when it is not wholly
 // inside the window: the first row of "Work items", the explanation of the list of "To do", the main button of
 // "Synchronise", of "Links", of the edit page of a work item and of "Settings" when it has one (the demo keeps no
 // profile file, so it has none), and the bar of "Work items" and of the edit page once the page is scrolled to its
 // middle. "Row menus" (R13) opens the menu of each row of "Milestones", of "Themes" and of "Links" and lists a row that grows, a
 // page that widens or a panel cut by the window.
+// "Phone" (R29 to R31) opens each page at 360 px and lists a row of the navigation that takes several lines, the entry of the
+// page shown when it is out of sight and the states when they are not beside the name; on "Work items", filters that
+// are not folded, or that their name does not open with the keyboard, and a panel of the selection that does not say
+// that a change waits (docs/spec/backlog.md R11); then, at 360 and 1280 px, a state whose sentence does not show inside
+// the window when the keyboard reaches it.
 // "Places" (docs/spec/feature-guide.md R2) follows each link of the page "Features" that names an element of a page, and
 // lists an element that is missing, outside the window, in a closed panel or without an outline.
 // "Tour" (docs/spec/feature-guide.md R12) takes the guided tour at 360 and 1280 px, from the page "Features" to its end, by the
@@ -183,6 +188,30 @@ function rowMenus() {
   return result;
 }
 
+// Runs in the page: what the header lacks on a phone (R29).
+function phoneHeader() {
+  const lacks = [];
+  for (const row of document.querySelectorAll(".app-bar nav")) {
+    const lines = new Set([...row.querySelectorAll("li")].map((entry) => Math.round(entry.getBoundingClientRect().top))).size;
+    if (lines > 1) lacks.push(`a row of the navigation takes ${lines} lines`);
+    const here = row.querySelector("[aria-current]")?.getBoundingClientRect();
+    if (here && (here.left < 0 || here.right > innerWidth)) lacks.push("the entry of the page shown is out of sight");
+  }
+  const states = document.querySelector(".app-state");
+  if (states && states.getBoundingClientRect().top >= document.querySelector(".app-name").getBoundingClientRect().bottom) lacks.push("the states are not beside the name");
+  return lacks;
+}
+
+// Runs in the page: what the sentence of the state that has the focus lacks (R31); null when no state has it.
+function stateSentence() {
+  const chip = document.activeElement.closest(".app-state > .chip");
+  if (!chip) return null;
+  const drawn = getComputedStyle(chip, "::after");
+  if (drawn.content !== JSON.stringify(chip.title)) return `"${chip.textContent}" does not show its sentence`;
+  // The sentence ends with the line of the states: its width says where it starts.
+  return chip.parentElement.getBoundingClientRect().right - parseFloat(drawn.width) < 0 ? `the sentence of "${chip.textContent}" starts outside the window` : "";
+}
+
 // What the element that the address names lacks to be the place of a feature (feature-guide R2); null when it lacks nothing.
 function lacking() {
   const place = document.getElementById(location.hash.slice(1));
@@ -328,6 +357,43 @@ try {
     }
     await page.close();
   }
+  // Phone (R29 to R31): the header on its lines, the filters folded, the sentence of a state for the keyboard.
+  let phones = 0;
+  for (const width of [360, 1280]) {
+    const page = await browser.newPage({ viewport: { width, height: HEIGHT } });
+    for (const path of width === 360 ? paths : []) {
+      await page.goto(base + path, { waitUntil: "load" });
+      await settled(page);
+      for (const lack of await page.evaluate(phoneHeader)) failures.push(`phone, ${path}: ${lack}`);
+      phones++;
+    }
+    await page.goto(`${base}/work-items`, { waitUntil: "load" });
+    const field = page.locator('.filters select[name="milestone"]');
+    if ((await field.isVisible()) !== width > 360) failures.push(`phone, /work-items at ${width} px: the filters are ${width > 360 ? "" : "not "}folded`);
+    if (width === 360) {
+      await page.focus(".filters-box");
+      await page.keyboard.press("Space");
+      if (!(await field.isVisible())) failures.push("phone, /work-items: the name of the filters does not open them");
+      await page.evaluate(() => {
+        const select = document.querySelector('#bulk-edit select[name="milestone"]');
+        select.selectedIndex = 1;
+        select.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      if (!(await page.evaluate(() => { const line = document.getElementById("selected-count"); return line.textContent.endsWith(line.dataset.pending); }))) failures.push("phone, /work-items: the closed panel of the selection does not say that a change waits");
+    }
+    // The first keys of a page go through its header.
+    await page.goto(`${base}/`, { waitUntil: "load" });
+    let states = 0;
+    for (let key = 0; key < 12; key++) {
+      await page.keyboard.press("Tab");
+      const lack = await page.evaluate(stateSentence);
+      if (lack !== null) states++;
+      if (lack) failures.push(`phone, a state at ${width} px: ${lack}`);
+    }
+    if (states === 0) failures.push(`phone, a state at ${width} px: the keyboard reaches none`);
+    phones += states + 1;
+    await page.close();
+  }
   // Places (feature-guide R2): from one place of a page to the next, only the end of the address changes.
   const guide = await browser.newPage({ viewport: { width: 1280, height: HEIGHT } });
   await guide.goto(`${base}/features`, { waitUntil: "load" });
@@ -364,7 +430,7 @@ try {
   for (const failure of failures) console.error(failure);
   console.log(
     `layout check: ${paths.length} pages at ${WIDTHS.join(", ")} px, with the demo's contents, long ones, then every menu and form opened: ${checks} checks; ` +
-      `first screen at ${WINDOWS.map((size) => size.join(" by ")).join(" and ")}: ${screens} checks; row menus: ${menus} opened; places: ${places.length} followed; tour: ${steps} steps; ` +
+      `first screen at ${WINDOWS.map((size) => size.join(" by ")).join(" and ")}: ${screens} checks; row menus: ${menus} opened; phone: ${phones} checks; places: ${places.length} followed; tour: ${steps} steps; ` +
       `${failures.length} failure(s), widest overflow ${worst} px`,
   );
 } finally {

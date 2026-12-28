@@ -22,8 +22,9 @@ fold and never widen the page and the forms on a grid (R15 to R19, #243, impleme
 of a text by its role, the values that recede, the dots of the themes, the bars and the band of the header (R20 to
 R25, #244, implemented on 2026-12-25), then the states of the header as chips, the list of a page before what
 explains it, the menu of a row on "Milestones" and "Themes", the landmarks, the notice that says a failure and the
-first screen (#245: R4, R8 to R11, R13, R16 and R24 as rewritten, and R26 to R28, implemented on 2026-12-25).
-Tickets: #37, #204, #242, #243, #244, #245.
+first screen (#245: R4, R8 to R11, R13, R16 and R24 as rewritten, and R26 to R28, implemented on 2026-12-25). The header and the filters on a phone and the sentence of a state for the
+keyboard (R29 to R31, #246) are implemented on 2026-12-28.
+Tickets: #37, #204, #242, #243, #244, #245, #246.
 
 ## 1. Business need
 
@@ -60,7 +61,7 @@ no value of its own and nothing fetched from elsewhere.
   with the right of the first (`roles-permissions.md` R11). The session: who is signed in with "Sign out"
   (`roles-permissions.md` R8), and "Quit" (`desktop.md` R4). The states of the installation are chips in the first
   row, between the navigation and the session, each a link to the page where the state changes and each saying its
-  whole sentence to who points at it and to a screen reader: "Dry run" while the dry run is on (`dry-run.md` R5),
+  whole sentence to who points at it, to who reaches it with the keyboard (R31) and to a screen reader: "Dry run" while the dry run is on (`dry-run.md` R5),
   "No password" while the application is open (`roles-permissions.md` R4). "Demo", in a demo (`skeleton.md` R34), and
   "Reading the project", while HERMES
   refreshes by itself (`storage.md` R29), is a chip of the same row and no link, as no page changes it. The name that a
@@ -178,7 +179,8 @@ no value of its own and nothing fetched from elsewhere.
 - **R12.** When a page filters a list, its filters stand on one line above the list, which wraps when the width
   lacks: a filter with a few values that the page can count is a segmented row of the theme, each segment with its
   count in the monospace and the active one pressed, whose segments wrap too when the page is narrower than the row;
-  the other filters are lists, then the search field when the page has one, then "Filter".
+  the other filters are lists, then the search field when the page has one, then "Filter". On a phone, those of "Work
+  items" are folded (R30).
   In a table of work items or of releases, a number, a version and a day are in the
   monospace and stay on one line, a text that starts with a day has that day alone in the monospace, and each label
   is a plain chip. "Work items" is the first page that does both (`backlog.md` R2, R4); "Milestones" follows for its
@@ -226,7 +228,7 @@ no value of its own and nothing fetched from elsewhere.
   | state | one chip | one line |
   | number | a figure to compare down the column | one line, right-aligned, tabular figures |
   | text | a name, a short free text | wraps; 9rem at least, no least width in a card under 56rem |
-  | labels | chips | the chips wrap and never widen their column; 12rem at least; a chip longer than 16rem, or than its cell, is cut with an ellipsis, its whole text in its title |
+  | labels | chips | the chips wrap and never widen their column; 12rem at least; a chip longer than 16rem, or than its cell, is cut with an ellipsis, its whole text in its title; a state in the words of HERMES, "development done", takes two lines instead |
   | progress | a bar and its percentage | the bar takes the room, 3rem at least, with its percentage beside it and what the row adds under them; 9rem at least, no least width in a card under 56rem; the percentage without its bar under 36rem |
   | actions | a link or the forms of the row | one line; the name is the word of its column, "Edit", with a label that says the row (R13); forms opened in the cell wrap, and closed they take no width |
   | controls | the fields of a row | the fields wrap in the cell, each under its name; 20rem, or half of the card when it is narrower; in a card under 36rem the row is a block, what names it then its fields, and the table shows no header |
@@ -284,7 +286,8 @@ no value of its own and nothing fetched from elsewhere.
   number; a list as wide as its longest choice, 8rem at least; 40rem for a field that its page declares long (an
   address, a path, a title), a list of several choices or a text of several lines. A field is never wider than its
   line. A box that follows a field starts where the fields do. Under 40rem of width the name stands over its
-  field. A button keeps the width of its words. In a group of fields, a line of several fields, the change of
+  field. A button keeps the width of its words; one that is longer than its line takes two, with room above and under
+  them. A group of fields has the edges of what stands above it. In a group of fields, a line of several fields, the change of
   several work items, puts them side by side, each under its name and as wide as its column, in columns of 18rem at
   least. A field in a cell of a table is as wide as its column, 4rem at least, 8rem when it suggests values, and
   the column of a rank or of a weight asks for 6rem; the fields of a form opened in a cell stand under their names,
@@ -403,6 +406,18 @@ no value of its own and nothing fetched from elsewhere.
   takes half the height of the window at most and scrolls past that; a row that takes the focus is scrolled clear of
   it.
   The page of the labels keeps "Save" in a bar at the bottom of the window, as "Settings" does.
+- **R29.** Under 40rem of width, the header keeps two lines above the second row: the name with the states of the
+  installation beside it, at the end of the line, then the headings. Each row of the navigation is one line that
+  scrolls sideways, without a scroll bar, and fades at its end, which says that a longer one goes on; a row that fits
+  keeps the fade, and the last entry of a longer one can leave it.
+  In a browser that runs scripts the entry of the page shown is in sight when the page opens. The session goes under
+  the name when the line lacks room, its button on one line, and the states then wrap.
+- **R30.** Under 40rem, the lists of the filters of "Work items", its search and "Filter" are folded under the name
+  "Filters", after the segments of the state, which stay. The name says how many of them are on, "2 on" (`backlog.md`
+  R2). A press or the space bar on it opens them, without script. On a wider window they stand on their line (R12), and
+  the name is not there.
+- **R31.** When the keyboard reaches a state of the header (R4), its sentence shows under it, over the page, which does
+  not move; it is never wider than the window.
 
 ### Business rules and data
 
@@ -435,13 +450,14 @@ no value of its own and nothing fetched from elsewhere.
 - **The `wip` submodule is not initialised at build**: the build fails and says to run
   `git submodule update --init`.
 - **A browser without scripts, or private browsing without session storage**: the page is shown from its top.
-- **A narrow screen**: each row of the navigation wraps. The columns of a table fold into the cell that names the
+- **A narrow screen**: each row of the navigation is one line that scrolls (R29). The columns of a table fold into the cell that names the
   row (R16), and a table still too wide scrolls sideways inside its card (R17); a block that a copy takes scrolls as
   a whole, and its tables keep the display that the copy takes; a label and its field are never wider than their
   line. The page itself does not scroll sideways.
 - **A browser without container queries**: no column folds, and a wide table scrolls in its card (R17).
 - **A browser without scripts**: the header of a table stays against the top of its card, not of the window, and
-  the menu of a row opens inside its cell, in every card (R13, R17).
+  the menu of a row opens inside its cell, in every card (R13, R17). On a phone, a row of the navigation shows its start,
+  whichever its current entry is (R29).
 - **A name hidden from the eye inside a card that scrolls** (the label of a menu): the card is positioned, so that
   the name scrolls with its column and never widens the page.
 - **A text at twice its size**: the widths of R15 to R19 are in rem and follow it; a window of 1280 px then folds
@@ -453,7 +469,7 @@ no value of its own and nothing fetched from elsewhere.
 
 - **Several states of the header at once** (an open application in a dry run, which reads the project by itself):
   "Dry run", then "No password", then "Reading the project", so that the two that stay do not move; on a narrow screen
-  they wrap with the session under the navigation (R4). A chip wider than the screen, which names several trackers
+  they stand beside the name and wrap there (R29). A chip wider than the screen, which names several trackers
   (`product.md` R4), takes several lines.
 - **A reader who may not read "Synchronise"**: the chip "Dry run" is not a link (`dry-run.md` R5).
 - **A page that fits its window**: the bar of R28 is the last line of its form and floats over nothing.
@@ -654,6 +670,17 @@ no value of its own and nothing fetched from elsewhere.
   (`tools/test_application_theme.py::ApplicationThemeTest.test_bar_stays_at_the_bottom`; the panels above a list on
   one row, by the test of R11); the eight pages looked at in light and dark at 1280 and 360 px, with the keyboard on
   "Settings" (manual check, listed in the pull request).
+- R29: under 40rem the states come before the navigation, whose rows are one line that scrolls, with a fade that the last
+  entry leaves (`tools/test_application_theme.py::ApplicationThemeTest.test_header_on_a_phone`); on each page of the demo
+  at 360 px, each row on one line, the entry of the page shown in sight and the states beside the name
+  (`tools/layout_check.mjs`, pass "phone").
+- R30: the box and its name, with the count of the filters that are on, and the box out of what the form sends
+  (`BacklogPageTest.kt::foldsTheFiltersOnAPhone`); folded under 40rem only
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_filters_fold_on_a_phone`), opened with the space bar in a
+  browser (`tools/layout_check.mjs`, pass "phone").
+- R31: the sentence of the chip drawn on its focus, out of the cut of the band
+  (`tools/test_application_theme.py::ApplicationThemeTest.test_sentence_of_a_state_on_focus`); shown inside the window at
+  360 and 1280 px, by the keys of a person (`tools/layout_check.mjs`, pass "phone").
 
 ### Out of scope
 
@@ -735,7 +762,12 @@ no value of its own and nothing fetched from elsewhere.
   in a rule of its own, and gives the bar back to the browser when the colours of the system are forced.
 - The band (R24): `pagesNav` (`ToDoView.kt`) wraps the first row in a `div` of class `app-band`, which holds the
   row at the width of the page; `assets/app.css` colours the band and what stands on it, and carries its ground to
-  the edges of the window with a shadow of the same colour, cut above and below (`box-shadow`, `clip-path`).
+  the edges of the window with a shadow of the same colour, cut above and below (`box-shadow`, `clip-path`), on a layer
+  under the band, `::before`, so that the cut spares the sentence of a state (R31).
+- The phone (R29 to R31): `assets/app.css` moves the navigation after the states by `order`, keeps its rows on a line
+  and draws the sentence of a chip from its `title` on `:focus-visible`; `assets/app.js` scrolls the current entry of
+  each row into sight; `filterForm` (`BacklogPage.kt`) writes the box without a name and its label, and
+  `tools/layout_check.mjs` has the pass "phone".
 - The states of the header (R4): `pagesNav` (`ToDoView.kt`) writes them in a `p` of class `app-state`, between the
   navigation and the session, each with `stateOfHeader`: a `chip` that is a link when the reader may follow it,
   else a `span` with the role of a note, with its sentence as `title` and `aria-label`; the two notes under the
@@ -833,6 +865,9 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R26 | `ToDoView.kt` (`pagesNav`), `Theme.kt` (`page`, `bare`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R27 | `RefreshRoute.kt` (`Notice`, `Said`), `Theme.kt` (`lastNotice`, `page`), `LinksPage.kt` (`SyncEnd`), the routes that leave a notice | `ThemeTest.kt` |
 | R28 | `assets/app.css`, `BacklogPage.kt`, `BacklogEdit.kt`, `ToDoView.kt`, `SyncPage.kt`, `LinksPage.kt`, `SettingsPage.kt`, `tools/layout_check.mjs` | `tools/layout_check.mjs`, `SettingsPageTest.kt`, `tools/test_application_theme.py` |
+| R29 | `assets/app.css`, `assets/app.js` | `tools/test_application_theme.py`, `tools/layout_check.mjs` |
+| R30 | `BacklogPage.kt` (`filterForm`), `assets/app.css` | `BacklogPageTest.kt`, `tools/test_application_theme.py`, `tools/layout_check.mjs` |
+| R31 | `ToDoView.kt` (`stateOfHeader`), `assets/app.css` | `tools/test_application_theme.py`, `tools/layout_check.mjs` |
 
 ### Decisions and pitfalls
 
@@ -1183,6 +1218,16 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   only the element right after it was put under it. In "Blocked by" that element is a hidden field, so the first box
   stood at the right of the card and past the window. `tools/layout_check.mjs` now opens the form of a blocked work
   item.
+- **The navigation of a phone scrolls** (2026-12-28, #246, R29): on two rows that wrap, the header took 249 px of a
+  phone at 360 px, and 133 on one line each. Rejected: a menu behind a button, one more press for every page. The order
+  of the keyboard stays that of the page, the navigation then the states, although the states are drawn first: they lead
+  to pages that the navigation has too.
+- **A box folds the filters, not a `details`** (2026-12-28, #246, R30): a stylesheet cannot open a closed `details` again
+  on a wide window in every engine, that of the window of HERMES included, and a script would fold them after the first
+  drawing. The list of "Work items" starts at 570 px on a phone, 933 before.
+- **The sentence of a state is its `title`, drawn on focus** (2026-12-28, #246, R31): one text for the pointer, the
+  keyboard and the screen reader. Pitfall: the band was cut above and below with all that it held; the cut is now that
+  of the layer that carries its ground.
 
 ### Open questions
 
