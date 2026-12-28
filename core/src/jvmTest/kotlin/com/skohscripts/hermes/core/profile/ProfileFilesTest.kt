@@ -1,8 +1,18 @@
 package com.skohscripts.hermes.core.profile
 
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.categorisation.criteria
+import com.skohscripts.hermes.core.categorisation.labelFills
 import com.skohscripts.hermes.core.product.MAX_TRACKERS
 import com.skohscripts.hermes.core.product.TRACKER_RULES
+import com.skohscripts.hermes.core.product.parseProduct
+import com.skohscripts.hermes.core.queues.Queue
+import com.skohscripts.hermes.core.queues.planItems
+import com.skohscripts.hermes.core.queues.planStep
+import com.skohscripts.hermes.core.queues.queueRules
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
@@ -12,6 +22,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 // The tests run in the module directory: the profiles are at the root of the repository.
 private val profiles = File("../profiles")
@@ -26,6 +38,39 @@ class ProfileFilesTest {
         assertEquals(listOf("Blocked by"), profile.dependencies!!.headings)
         assertEquals(RequestTrackerSettings("redmine", "https://requests.example.org", listOf("Customer"), versionLabelPrefix = "version:"), profile.requestTracker)
         assertEquals(ReminderSettings("needs-categorisation", "2026-01-01"), profile.categorisation!!.reminders)
+    }
+
+    /** product R59: the committed profile of the suite starts as it is: the three public repositories, all read only, with the labels that they share; without any one of its keys it would say something else. */
+    @Test
+    fun suiteProfileIsValid() {
+        val text = File(profiles, "suite.json").readText()
+        val suite = parseProduct(text).served()
+        assertEquals("suite", suite.name)
+        assertEquals(
+            listOf("wip", "hermes", "Kairos").map { DeliveryTrackerSettings("github", "https://api.github.com", "SKOHscripts/$it", Access.READ, it.lowercase()) },
+            suite.trackers.map { it.deliveryTracker },
+        )
+        for (tracker in suite.trackers) {
+            // The labels as the three repositories have them.
+            fun item(vararg labels: String) = WorkItem(1, "Item", WorkItemState.OPEN, "", labels = labels.toList())
+            fun planned(vararg labels: String) = planItems(listOf(item(*labels)), tracker.dependencies!!, tracker.workQueues!!, Regex("#(\\d+)"), Regex("#(\\d+)")).single()
+            val rules = queueRules(tracker.dependencies!!, tracker.workQueues!!)
+            assertEquals(Queue.NEXT_TO_START, planStep(planned("enhancement"), rules))
+            for (state in listOf("needs-decision", "needs-spec", "deferred")) assertEquals(Queue.TO_SPECIFY, planStep(planned("enhancement", state), rules), state)
+            assertEquals(listOf("2 shared tooling"), planned("suite: 2 shared tooling").themes)
+        }
+        val criteria = suite.trackers.map { it.categorisation?.criteria().orEmpty() }
+        assertEquals(listOf(0, 1, 0), criteria.map { it.size })
+        assertTrue(labelFills("domain: guards", criteria[1].single().prefix))
+
+        fun JsonObject.leaves(path: List<String> = emptyList()): List<List<String>> = flatMap { (key, value) -> if (value is JsonObject) value.leaves(path + key) else listOf(path + key) }
+        fun JsonObject.less(path: List<String>): JsonObject = JsonObject(if (path.size == 1) this - path.single() else this + (path[0] to getValue(path[0]).jsonObject.less(path.drop(1))))
+        val json = Json.parseToJsonElement(text).jsonObject
+        for (path in json.leaves() - setOf(listOf("\$schema"))) assertNotEquals(suite, runCatching { parseProduct("${json.less(path)}") }.getOrNull(), "$path")
+        for ((index, tracker) in json.getValue("product").jsonObject.getValue("trackers").jsonArray.withIndex()) for (path in tracker.jsonObject.leaves()) {
+            val less = json.getValue("product").jsonObject.getValue("trackers").jsonArray.mapIndexed { at, one -> if (at == index) one.jsonObject.less(path) else one }
+            assertNotEquals(suite, runCatching { parseProduct("${JsonObject(json + ("product" to JsonObject(mapOf("trackers" to JsonArray(less)))))}") }.getOrNull(), "$index $path")
+        }
     }
 
     /** skeleton R25: the committed example holds each word that the pages say, and the two addresses that HERMES replaces: whoever changes one here changes what a page says. */

@@ -71,8 +71,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **R6.** When a contributor runs `./gradlew :app:packageAppImage`, HERMES writes a Linux application image to
   `app/build/jpackage/hermes/`: `bin/hermes` starts the application with the Java 21 runtime bundled in the image,
   never a Java of the host, so the host needs no JDK (DSK-01, as a directory instead of a single file: see
-  § Decisions). The image has the native libraries of its window (`desktop.md` R1) beside its jars, and the example profile with its schema in `profiles/`, next to `bin`: whoever writes
-  a profile by hand has them in the archive, where the user page names `profiles/example.json` (`skeleton.md` R7).
+  § Decisions). The image has the native libraries of its window (`desktop.md` R1) beside its jars, and the example profile, that of the suite
+  (`product.md` R59) and their schema in `profiles/`, next to `bin`: whoever writes a profile by hand has them in the
+  archive, where the user page names them (`skeleton.md` R7).
 - **R7.** When a contributor runs `./gradlew :wall-e:linkReleaseExecutableLinuxX64`, HERMES writes the native WALL-E
   to `wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe`. It needs no JVM, no libcurl, no OpenSSL and no
   `libcrypt` on the host: `ldd` lists none of `libcurl`, `libssl`, `libcrypto` or `libcrypt`.

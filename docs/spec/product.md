@@ -208,6 +208,9 @@ taken alone.
 - **R52.** (lot 1) While HERMES reads by itself (`storage.md` R28, R29), "To do" says so in the block of each tracker that
   it is reading for the first time, and not in the others. "Work items" says it, and loads itself again, while HERMES
   reads one of the trackers that the page covers. The chip of the header is one for the product.
+- **R59.** (lot 1) The repository holds the profile of the suite, `profiles/suite.json` (§ Business rules and data):
+  three public repositories, all read only. It starts as it is, with a token for each, and gives no key whose default
+  says the same. The application image carries it beside the example (`build.md` R6).
 
 #### Reading the trackers (lot 1)
 
@@ -659,19 +662,21 @@ says "none" is hidden (R47).
 **Bounds and defaults.** 20 trackers; 4 read at once; 60 s of waiting (R9); 24 hours (R10); 30 days and 0.55
 (R21); 3 items (R22); 2 closings (R34); 30 examples and 5 releases (R37); 50 cases and 15 releases (R39).
 
-**The suite, as the example.** Its profile is committed (0010), as `profiles/suite.json`:
+**The suite, as the example.** Its profile is committed (0010), as `profiles/suite.json` (R59):
 
 | | wip | hermes | kairos |
 |---|---|---|---|
 | Provider, role, access | GitHub, delivery, read | GitHub, delivery, read | GitHub, delivery, read |
-| Type (R16) | the labels `enhancement`, `bug`, `documentation`, `infrastructure`, `decision`, the same in the three | the same | the same |
+| Type (R16, lot 2) | the labels `enhancement`, `bug`, `documentation`, `infrastructure`, `decision`, the same in the three | the same | the same |
 | State (R14) | `needs-decision`, `needs-spec` and `deferred`: "to specify"; no label: "next to start", by `workQueues.withoutState` | the same | the same |
-| Themes (R27) | `suite:`, the step of the suite | the same, and `domain:` as a criterion | the same, and its own labels as a criterion |
+| Put off (`insights.md` R17) | `deferred` | the same | the same |
+| Themes (R27) | `suite:`, the step of the suite | the same, and `domain:` as a criterion | the same, and its own labels as a criterion (lot 2) |
 | Releases | the versions of wip | the phases | the versions of Kairos |
 | Priority, weight, assignee | none: hidden (R47) | none | none |
 
 Its product releases are the steps of the suite: each is an epic of wip with its sub-issues in the three repositories
-(R29, by the parent). The sandbox repository of the agents, SKOHscripts/sandbox-hermes, is not in it: it is steered by a
+(R29, by the parent). In lot 1, a criterion is the beginning of a label (`categorisation.md` R1), and neither the types nor
+the labels of Kairos have one: they come with the list of labels of R16. The sandbox repository of the agents, SKOHscripts/sandbox-hermes, is not in it: it is steered by a
 profile of its own, the only one that gives the access "write" (§ Decisions, "The bounds of an agent").
 
 ### Errors and edge cases
@@ -854,6 +859,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`HomePageTest.kt::namesTheTrackersWithoutToken`, `ProductLaunchTest.kt::readsTheOtherTrackers`), the tips (`TipsTest.kt::readsTheQueuesOfEachTracker`,
   `TipsTest.kt::leadsToTheDryRunOfItsTracker`).
 - R52: `AutoRefreshTest.kt::saysWhichTrackerItReads`, `ProductPagesTest.kt::saysWhichTrackerIsBeingRead`.
+- R59: `ProfileFilesTest.kt::suiteProfileIsValid`.
 - R45, R46: `ProductPagesTest.kt::ordersTheQueuesOverTheTrackers`, `ProductPagesTest.kt::reportsTheProduct`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
 

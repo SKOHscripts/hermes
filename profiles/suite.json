@@ -1,0 +1,48 @@
+{
+  "$schema": "./profile.schema.json",
+  "name": "suite",
+  "product": {
+    "trackers": [
+      {
+        "name": "wip",
+        "provider": "github",
+        "apiUrl": "https://api.github.com",
+        "project": "SKOHscripts/wip"
+      },
+      {
+        "name": "hermes",
+        "provider": "github",
+        "apiUrl": "https://api.github.com",
+        "project": "SKOHscripts/hermes",
+        "context": {
+          "categorisation": {
+            "criteria": ["Domain=domain:"]
+          }
+        }
+      },
+      {
+        "name": "kairos",
+        "provider": "github",
+        "apiUrl": "https://api.github.com",
+        "project": "SKOHscripts/Kairos"
+      }
+    ]
+  },
+  "dependencies": {
+    "headings": ["Blocked by"],
+    "workflowStates": ["deferred", "needs-decision", "needs-spec"],
+    "themes": {
+      "prefix": "suite: ",
+      "separator": ":"
+    }
+  },
+  "workQueues": {
+    "withoutState": "nextToStart",
+    "stateQueues": {
+      "toSpecify": ["deferred", "needs-decision", "needs-spec"]
+    }
+  },
+  "insights": {
+    "postponed": ["deferred"]
+  }
+}
