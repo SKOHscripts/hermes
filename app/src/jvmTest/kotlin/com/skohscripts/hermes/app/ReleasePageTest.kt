@@ -208,9 +208,9 @@ class ReleasePageTest {
             "Thin line: the scope, 5 on 2026-03-18. Thick line: what is delivered, 2. Dashed line: the projection, to $end. Dotted lines: ",
             "P85 $cautious. Vertical dashed line: the due date, 2026-04-15.</p>",
             "<h2>Go / no-go</h2>", "<p><span class=\"chip chip-error\">NO GO</span></p>",
-            "<li>no: every work item of the version is closed (3 still open)</li>", "<li>no: every must-have work item is closed (#4)</li>",
+            "<li>no: every work item of the release is closed (3 still open)</li>", "<li>no: every must-have work item is closed (#4)</li>",
             "<li>no: no open work item is blocked (#4)</li>", "<li>no: the open work items are in a near-final state (2 upstream)</li>",
-            "<li>ok: the version has a due date (2026-04-15)</li>", "<li>no: no projected slip (projected end ${due.daysUntil(end)} days after the due date)</li>",
+            "<li>ok: the release has a due date (2026-04-15)</li>", "<li>no: no projected slip (projected end ${due.daysUntil(end)} days after the due date)</li>",
         )) assertTrue(part in section, "$part\n$section")
         assertEquals(listOf(listOf("State", "Open", "Share"), listOf("state::doing", "1", "33 %"), listOf("state::review (near-final)", "1", "33 %")), rows(section))
         // A release without work item: nothing to project or to draw, and nothing fails but the due date.
@@ -218,7 +218,7 @@ class ReleasePageTest {
         for (part in listOf(
             "<p class=\"muted\"><span class=\"chip\">empty</span> · no due date</p>",
             "<p class=\"empty\">No open work item has a workflow state.</p>", "<p class=\"empty\">No work item of this release has a creation date: no burn-up.</p>",
-            "<li>ok: every work item of the version is closed</li>", "<li>no: the version has a due date</li>", "<li>ok: no projected slip</li>",
+            "<li>ok: every work item of the release is closed</li>", "<li>no: the release has a due date</li>", "<li>ok: no projected slip</li>",
         )) assertTrue(part in empty, "$part\n$empty")
         assertEquals(listOf("progress: 0 % (0 of 0 done)", "work items remaining: 0", "projected end: –", "cautious date (P85): –"), dashboardFigures(empty))
         assertFalse("<svg" in empty || "Open in the tracker" in empty || "Chance to be done" in empty, empty)
