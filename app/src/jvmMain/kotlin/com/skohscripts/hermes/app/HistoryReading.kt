@@ -183,12 +183,12 @@ internal class HistoryReading(
                 .let { items -> items.count { it.state == WorkItemState.OPEN } + items.size / 10L }
         }
         try {
-            val counts = backfillHistory(one.tracker, store, one.profile.deliveryTracker, one.profile.dependencies, one.profile.requestLink, one.record) { read, items ->
+            val counts = backfillHistory(one.tracker, store, one.profile.deliveryTracker, one.profile.dependencies, one.profile.requestLink, one.record) { read, items, asks ->
                 val done = read - (first ?: read.also { first = it })
                 val left = if (done <= 0) null else ceil(start.elapsedNow().toDouble(DurationUnit.SECONDS) / done * (items - read)).toInt()
                 standings[one] = Standing(read, items, seconds = left, error = before?.error)
                 // One that the whole limit cannot hold is refused whatever is left.
-                one.tracker.sparedUntil(now()) { limit -> maxOf(limit / if (one in wanted) 10 else 5, synchronisation.takeIf { it < limit } ?: 0L) }?.let { throw Spared(it) }
+                if (asks) one.tracker.sparedUntil(now()) { limit -> maxOf(limit / if (one in wanted) 10 else 5, synchronisation.takeIf { it < limit } ?: 0L) }?.let { throw Spared(it) }
             }
             end(one, rests = null)
             return Ended(counts)

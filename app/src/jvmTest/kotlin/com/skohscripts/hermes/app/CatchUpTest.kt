@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.FamilyItem
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.HumanComment
+import com.skohscripts.hermes.core.ReadHistory
 import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
@@ -241,7 +242,7 @@ class CatchUpTest {
     /**
      * machine-learning R39, R57: the comments older than the last notes of a work item are read with its history,
      * by the read that gives a work item with its comments: they join those a refresh read, which stay, and what
-     * they name is kept with them. The reading of the whole history (storage R25) reads them too, and goes on when they
+     * they name is kept with them. The reading of the whole history (storage R25, R35) reads them too, and goes on when they
      * are refused. A profile that keeps no comment reads none, and the history is read all the same.
      */
     @Test
@@ -268,6 +269,24 @@ class CatchUpTest {
                     assertEquals(listOf(Triple(3L, "2026-01-15", 1L)), base.mentions(settings.apiUrl, settings.project).map { Triple(it.number, it.day, it.mention.number) })
                     assertEquals(0, base.counts().waiting)
                     base.forget()
+                }
+            }
+
+            // Comments that come with the events of many work items (R57, storage R35) are not asked for again.
+            store.forgetHistory(settings)
+            openRecord(example, dir, err::add, clock("2026-03-18"))!!.use { record ->
+                record.refreshed(tracker(fake).workItems(), null, CommentsRead.Read(recent))
+                val given = tracker(fake)
+                assertEquals(3, whole(record, object : DeliveryTracker by given {
+                    override suspend fun histories(numbers: List<Long>, comments: Boolean) =
+                        numbers.associateWith { ReadHistory(given.milestoneEvents(it), given.labelEvents(it), given.family(it).parent.comments.takeIf { comments }) }
+
+                    override suspend fun family(number: Long) = throw TrackerException(TrackerError.HttpStatus(500))
+                }))
+                base().use {
+                    assertEquals(3, it.comments(settings.apiUrl, settings.project).getValue(3L).size)
+                    assertEquals(0, it.counts().waiting)
+                    it.forget()
                 }
             }
 

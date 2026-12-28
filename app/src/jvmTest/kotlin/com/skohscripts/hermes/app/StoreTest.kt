@@ -8,6 +8,7 @@ import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.ReadHistory
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Milestone
@@ -360,6 +361,44 @@ class StoreTest {
     }
 
     /**
+     * storage R35: a reading asks for the histories of the 50 work items that come next; one that the answer leaves out is read alone, as are
+     * the 50 of a call that fails; the limit of requests stops the reading, which goes on from what it read.
+     */
+    @Test
+    fun asksForFiftyWorkItemsAhead() = runTest {
+        val profile = parseProfile(java.io.File("../profiles/example.json").readText())
+        val asked = mutableListOf<List<Long>>()
+        val alone = mutableListOf<Long>()
+        var limited = true
+        val tracker = object : DeliveryTracker by InMemoryTracker(emptyList()) {
+            override suspend fun histories(numbers: List<Long>, comments: Boolean): Map<Long, ReadHistory> {
+                asked += numbers
+                if (asked.size == 2) throw TrackerException(TrackerError.HttpStatus(500))
+                if (asked.size == 3 && limited) throw TrackerException(TrackerError.LimitReached(3600))
+                return numbers.filter { it != 7L }.associateWith { ReadHistory(emptyList(), emptyList()) }
+            }
+
+            override suspend fun milestoneEvents(number: Long) = emptyList<HistoryEvent>().also { alone += number }
+            override suspend fun labelEvents(number: Long) = emptyList<HistoryEvent>()
+        }
+        LocalStore.open(dir.resolve("ahead.db")).use { store ->
+            store.replaceProjectCache(settings.apiUrl, settings.project, (1L..120L).map { WorkItem(it, "Item $it", WorkItemState.OPEN, "") }, emptyList())
+            suspend fun read() = backfillHistory(tracker, store, settings, profile.dependencies, profile.requestLink, null)
+            assertFailsWith<TrackerException> { read() }
+            assertEquals(listOf(50, 50, 20), asked.map { it.size })
+            assertEquals(listOf(7L) + (51L..100L), alone)
+            assertEquals(CutReading(100, 120), store.cutReading(settings))
+
+            limited = false
+            asked.clear()
+            alone.clear()
+            assertEquals(120, read().items)
+            assertEquals(listOf((101L..120L).toList()), asked)
+            assertEquals(emptyList(), alone)
+        }
+    }
+
+    /**
      * storage R25: the closed work items are read first, the last closed first, then the open ones. One that the tracker refuses is
      * asked for once more after the others, unless the tracker no longer has it, then skipped, while the tracker still gives the events of
      * the one read last, or of one of the two before when it no longer has that one; when it does not, the reading stops with what it said
@@ -392,7 +431,7 @@ class StoreTest {
             refuses = refusal
             store.replaceProjectCache(settings.apiUrl, settings.project, items, emptyList())
             val given = try {
-                backfillHistory(tracker, store, settings, profile.dependencies, profile.requestLink, null) { read, all -> told += read to all }
+                backfillHistory(tracker, store, settings, profile.dependencies, profile.requestLink, null) { read, all, _ -> told += read to all }
             } catch (e: TrackerException) {
                 e.reason to store.cutReading(settings)?.read
             }

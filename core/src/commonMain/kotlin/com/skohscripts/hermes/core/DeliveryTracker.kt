@@ -44,6 +44,12 @@ interface DeliveryTracker {
     /** Sorted by date, ascending. */
     suspend fun milestoneEvents(number: Long): List<HistoryEvent>
 
+    /**
+     * The histories of several work items at once, with their [comments] when asked (providers R55). One that the answer does not give is read
+     * alone, as is every one of a tracker that gives none this way.
+     */
+    suspend fun histories(numbers: List<Long>, comments: Boolean): Map<Long, ReadHistory> = emptyMap()
+
     /** Sends [change] in one write, a description guarded first (R10, R12, R13); answers the work item after it. */
     suspend fun update(number: Long, change: WorkItemChange): WorkItem
 

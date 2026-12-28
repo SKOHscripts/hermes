@@ -138,7 +138,7 @@ a person applies.
   wrote among the last 20 notes of each work item (the request of `providers.md` R32), each with its text and the time
   it was written; the author is not kept, and the notes the tracker wrote itself are left out. The older comments of a
   work item are read once, in the background, with its history (R57; the request of `providers.md` R28, within its
-  bounds). A comment that was edited replaces its text, and a comment the tracker no longer gives leaves the base, at
+  bounds, or on GitHub the query of the whole history, `providers.md` R55). A comment that was edited replaces its text, and a comment the tracker no longer gives leaves the base, at
   the next read that reaches it (§ What a refresh records). With `comments` off in the profile, or on a tracker without
   comments, the base holds none and the learning page says so.
 - **R40.** When a description or a comment of a work item names another work item of a followed project (its number
@@ -1069,9 +1069,10 @@ keys until then: a key that changes nothing is not accepted.
   second, in the background, on half of the cores at most; the adjusting of R60 is within the 60 s of a training; a
   copy of a base of 100,000 work items in less than 60 s, in the background. No page waits for any of them (R18).
 - **Requests**: the record adds no request to a refresh, the comments being read by the request the refresh already
-  makes. The first reading of a work item costs three requests, two for its history and one for its older comments,
-  for 500 work items at most after a refresh (R57); the reading of the whole history of the project (`storage.md` R25)
-  has no such bound.
+  makes. The first reading of a work item of a learning source, or of one that still waits, costs three requests, two
+  for its history and one for its older comments, for 500 work items at most after a refresh (R57). The reading of the
+  whole history of the project (`storage.md` R25) has no such bound; on GitHub one query brings both, the history and
+  the older comments, for 50 work items (`providers.md` R55).
 - **Size**: the installer holds the source records and no model; a pack is 200 MB at most, its size written before
   the download; the base takes less than 1
   GB for 100,000 work items, comments included, and its automatic copies less than 3 GB together.

@@ -14,6 +14,7 @@ import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.HierarchyItem
 import com.skohscripts.hermes.core.HeldTracker
+import com.skohscripts.hermes.core.ReadHistory
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.Label
 import com.skohscripts.hermes.core.Link
@@ -115,7 +116,7 @@ class TrackerContractTest {
         for ((name, tracker) in connectors()) assertEquals(Expected(name).items.sortedBy { it.number }, tracker.workItems(), name)
     }
 
-    /** providers R8, R16, R36: one work item, an unknown one, and every read its capabilities declare. */
+    /** providers R8, R16, R36, R55: one work item, an unknown one, and every read its capabilities declare. */
     @Test
     fun readsWhatItsCapabilitiesAllow() = runTest {
         for ((name, tracker) in connectors()) {
@@ -201,6 +202,12 @@ class TrackerContractTest {
             assertEquals(expected.milestones to members, held.milestones() to held.members(), name)
             if (Capability.LABELS in held.capabilities) assertEquals(expected.labels to expected.links, held.labels() to held.links(1), name)
             if (Capability.HISTORY in held.capabilities) assertEquals(expected.events to expected.events, held.labelEvents(1) to held.milestoneEvents(1), name)
+            // What a connector reads of several work items at once passes too (R55).
+            val histories = mapOf(1L to ReadHistory(emptyList(), emptyList()))
+            val many = object : DeliveryTracker by tracker {
+                override suspend fun histories(numbers: List<Long>, comments: Boolean) = histories
+            }
+            assertEquals(histories to histories, HeldTracker(many) { on }.histories(listOf(1), false) to PlanningTracker(many).histories(listOf(1), false), name)
             // The reads that the stub does not answer: the family, which GitLab reads with a POST, the comments and a file.
             val family = WorkItemFamily(FamilyItem(1, "First", "", WorkItemState.OPEN))
             val others = HeldTracker(object : DeliveryTracker by tracker {

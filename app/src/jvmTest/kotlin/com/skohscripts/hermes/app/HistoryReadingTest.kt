@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.Allowance
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.ReadHistory
 import com.skohscripts.hermes.core.NoAnswer
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
@@ -82,6 +83,15 @@ class HistoryReadingTest {
 
         @Volatile
         override var allowance: Allowance? = null
+
+        /** Whether it gives the histories of several work items at once, noted in [given] too. */
+        @Volatile
+        var together: (() -> Unit)? = null
+        override suspend fun histories(numbers: List<Long>, comments: Boolean): Map<Long, ReadHistory> {
+            val asked = together ?: return emptyMap()
+            asked()
+            return numbers.associateWith { ReadHistory(milestoneEvents(it), labelEvents(it)) }
+        }
 
         @Volatile
         var listing: suspend () -> Unit = {}
@@ -352,6 +362,25 @@ class HistoryReadingTest {
         assertEquals(listOf(3601L to 4, 3601L to 13, 3601L to 25), waited)
         assertEquals((1L..30L).toList(), past.given)
         assertEquals(emptyList(), err)
+    }
+
+    /** storage R32, R35: what a request already brought is used, whatever it left of the limit: the reading rests before the next one. */
+    @Test
+    fun usesWhatItBroughtBeforeItRests() = runBlocking {
+        val past = Past((1L..60L).map(::item))
+        past.together = { counting(past, left = 1, limit = 200) }
+        val waited = Collections.synchronizedList(mutableListOf<Int>())
+        val one = refreshed(past)
+        reading(one) { seconds ->
+            waited += past.given.size
+            time += seconds.seconds
+            past.allowance = null
+        }.use { history ->
+            history.start()
+            until("the end") { readAt() != null && history.of(one) == null }
+        }
+        assertEquals(listOf(50), waited)
+        assertEquals((1L..60L).toList(), past.given)
     }
 
     /**

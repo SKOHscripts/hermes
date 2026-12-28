@@ -112,3 +112,6 @@ data class NativeLinks(val number: Long, val parent: LinkedItem? = null, val blo
 /** One event of a work item's label or milestone history (providers R8); [name] is empty when the tracker lost it. */
 @Serializable
 data class HistoryEvent(val id: Long, val added: Boolean, val createdAt: String, val name: String)
+
+/** The history of a work item read with others (providers R55): its two lists of events and, when they were asked, the comments people wrote. */
+data class ReadHistory(val milestoneEvents: List<HistoryEvent>, val labelEvents: List<HistoryEvent>, val comments: List<HumanComment>? = null)

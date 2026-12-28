@@ -338,6 +338,23 @@ configured address.
   the scheduled jobs of GitHub (§ Out of scope). When the profile lists several delivery trackers, WALL-E says it of that
   of its pipeline (`ci-robot.md` R18), "the tracker <name> of the profile is <provider>: this command knows GitLab only".
 
+- **R55.** When HERMES reads the history of several work items at once (`storage.md` R35), the connector of a GitHub
+  asks one query for 50 of them at most, each named by an alias on `issue(number:)`, with their two lists of events (R8),
+  100 of each at most, and, when asked, their first 100 comments, which are those of R36 without the sub-issues. A work
+  item with more than 100 events of a kind gets the rest by the pages of R8, within the same bound of 2,000: it gives
+  the events that R8 gives, in the same order. By the formula of GitHub, such a query names 15,000 nodes of the 500,000
+  allowed and costs 1 to 2 points of the hourly limit (measured on 2026-12-28: § Non-functional requirements). The
+  connectors of GitLab and in memory give nothing this way.
+- **R56.** When GitHub refuses such a query as too heavy (no answer in time, HTTP 502 or 504, or an error in its answer
+  other than a work item that is missing or forbidden and than the limit of requests), the connector asks for half as
+  many, down to one, and keeps that number until HERMES stops. When a query for one work item is refused so too, the
+  size is not the cause (an outage, say): it asks nothing more in this call, leaves what is left to be read alone, and
+  asks for 50 again at the next one. The limit of requests is the error of R35, as for any
+  query.
+- **R57.** When GitHub does not give a work item of such a query whole (one that it refuses or no longer has, a list
+  with an empty place, more than 2,000 events, or one that is refused at a later page), the connector leaves it out of
+  its answer and gives the others: GitHub answers data and errors together. `storage.md` R35 then reads it alone.
+
 #### The GitHub connector (writes)
 
 - **R41.** The GitHub connector offers the writes of R4 and declares every capability of R9 but four: "related links",
@@ -590,6 +607,11 @@ configured address.
   host.
 - **Common code**: `core`, `providers` and the in-memory connector are common Kotlin, compiled for the JVM and
   linuxX64, so native WALL-E has the same connector and the same guards.
+- **A first reading of a history on GitHub** (measured on 2026-12-28 on SKOHscripts/Kairos, 136 work items, the record
+  of the base on): one request for each list and one for the older comments made 408 requests, 408 points of the
+  hourly limit and 236 s; 50 work items a query (R55) made 3 requests, 5 points and 10 s, and kept the same events.
+  Extrapolated, not measured: 1,000 work items take 20 queries, about 40 points and a minute; 10,000 take 200 queries,
+  about 400 points and 11 minutes of requests, plus the writes of the store (`storage.md` R25).
 
 ### Success criteria
 
@@ -664,6 +686,14 @@ configured address.
   (`GitHubTrackerTest.kt::sendsQueriesOnly`); every failure, by status and in the answer, the end of a limit on the
   clock of GitHub, and what is left out (`GitHubTrackerTest.kt::mapsEveryError`).
 - R36: `GitHubTrackerTest.kt::readsWhatSurroundsAnIssue`, `TrackerContractTest.kt::readsWhatItsCapabilitiesAllow`.
+- R55: the events and the comments of 50 work items against those each gives alone, more than 100 events, one query
+  (`GitHubTrackerTest.kt::readsManyHistoriesInOneQuery`); the connectors behind the lock and in a plan
+  (`TrackerContractTest.kt::readsWhatItsCapabilitiesAllow`).
+- R56: queries refused until 12 work items are named, the number kept, a query without answer in time, 502 and 504
+  down to one then 50 again, the limit of requests
+  (`GitHubTrackerTest.kt::asksForFewerWhenTheQueryIsTooHeavy`).
+- R57: a work item that GitHub no longer has and one with more than 2,000 events, the others given
+  (`GitHubTrackerTest.kt::readsManyHistoriesInOneQuery`).
 - R37: `GitHubTrackerTest.kt::readsTheHierarchyAndTheComments`, `StoreTest.kt::refreshesFromGitHub`.
 - R50: a parent of a group, both sides, an end that the token may not read, a link "relates to", a work item without
   number, a role without capability and a plan, more than 100 links, and the same read against the synthetic tracker over
@@ -912,6 +942,7 @@ None: nothing is stored.
 | `family(number)`, with `WorkItemFamily(parent, children)`, `FamilyItem(number, title, description, state, comments)` and `HumanComment(author, body, createdAt)` | the work item and its children (R28) | hierarchy |
 | `hierarchy()`, with `HierarchyItem(number, parent, title, state, webUrl)` | every work item of the project with its parent (R31) | hierarchy |
 | `nativeLinks()`, with `NativeLinks(number, parent, blockedBy, blocks)` and `LinkedItem(url, title, state)` | the parent and the blocking links of each work item that has some (R50) | links |
+| `histories(numbers, comments)`, by number, with `ReadHistory(milestoneEvents, labelEvents, comments)` | the history of several work items in one call, their comments when asked; one not given is read alone, as all are by a connector that gives none this way (R55, R57) | history |
 | `movedItems()`, by number | the web address of what each moved work item became (R54) | moved items |
 | `recentComments()` | the comments people wrote among the last notes of each work item, and the time these notes start at, by work item (R32) | comments |
 | `attachment(url)` | the bytes of the file (R29) | attachments |
@@ -988,7 +1019,8 @@ read `repository(owner, name)`:
 | `workItems`, `workItem` | `Items`, `Item` | `issues(first: 100, after)` or `issue(number)`: number, title, state, address, body, the three dates, author, 20 assignees, 100 labels, milestone, number of comments |
 | `labels`, `milestones`, `members` | `Labels`, `Milestones`, `Members` | `labels`, `milestones`, `assignableUsers`, 100 at a time |
 | `links` | `Links` | `blockedBy`, `blocking` and `relatesTo` of the issue, 100 each |
-| `labelEvents`, `milestoneEvents` | `Events` | `timelineItems` of the issue, of the two types asked, 100 at a time |
+| `labelEvents`, `milestoneEvents` | `LabelEvents`, `MilestoneEvents` | `timelineItems` of the issue, of the two types asked, 100 at a time |
+| `histories` | `Histories` | by an alias on `issue(number)` for each of 50 work items at most: both `timelineItems`, the first 100 of each, and, when asked, `comments(first: 100)` (R55) |
 | `hierarchy` | `Hierarchy` | `issues`: number, title, state, address and parent |
 | `recentComments` | `LastComments` | `issues`: number and `comments(last: 20)` |
 | `comments` | `Comments` | `comments` of the issue, 100 at a time |
@@ -1010,6 +1042,7 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
 
 | Req. | Code | Tests |
 |------|------|-------|
+| R55 to R57 | `DeliveryTracker.kt`, `GitHubTracker.kt`, `HeldTracker.kt`, `PlanningTracker.kt`, `FakeGitHub.kt` | `GitHubTrackerTest.kt`, `TrackerContractTest.kt` |
 | R34 to R37 | `GitHubTracker.kt`, `Connectors.kt`, `Http.kt`, `FakeGitHub.kt`, `Profile.kt` | `GitHubTrackerTest.kt`, `TrackerContractTest.kt`, `ProfileTest.kt`, `StoreTest.kt` |
 | R41 to R45 | `GitHubTracker.kt`, `DeliveryTracker.kt`, `Connectors.kt`, `FakeGitHub.kt` | `GitHubTrackerTest.kt`, `TrackerContractTest.kt`, `GitHubPagesTest.kt` |
 | R39 | `ShadowCommand.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `WallETest.kt`, `ShadowCommandTest.kt` |
@@ -1035,6 +1068,14 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
 | R48 | `Http.kt`, `DeliveryTracker.kt`, `GitHubTracker.kt`, `GitLabTracker.kt`, `HeldTracker.kt`, `PlanningTracker.kt` | `GitHubTrackerTest.kt`, `GitLabTrackerTest.kt`, `TrackerContractTest.kt` |
 
 ### Decisions and pitfalls
+
+- **The histories of GitHub are asked by number, 50 by query** (2026-12-28, #238, R55): aliases on `issue(number:)`, as
+  HERMES keeps numbers. Set aside: `nodes(ids:)`, which needs identifiers that the store does not hold (a migration);
+  a default of the port that calls `labelEvents`, as a connector would not know it was bypassed. The older comments
+  come in the same query: without them the record of the base asked one request for each work item, and the gain was
+  three at most. A work item left out is read alone, so that `storage.md` R25 says what is wrong with it.
+- **The number of work items of a query grows back only from one** (R56): a smaller one stays until HERMES restarts,
+  which costs more queries and loses nothing; refused at one work item, the size was not the cause.
 
 - **One spec for the domain, `providers.md`** (2026-12-18): the inventory names it, so the traceability check holds
   every PRV feature to a requirement or to § Out of scope from this slice on. The skeleton's requirements on reading
