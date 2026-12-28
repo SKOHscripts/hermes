@@ -84,14 +84,15 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
         val (cached, links) = withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) }.let { it to store.linksOf(trackers, it) } }
         val plans = covering(Part.QUEUES).map { toDoModel(it, cached.getValue(it), links[it], store, null, "$day") }.filter { it.plan.total > 0 }
 
-        /** The line of the count that each of the [models] has at the [anchor] of "To do": on the block of the only one that has some. */
-        fun toDo(key: String, models: List<ToDoModel>, anchor: String, count: (ToDoModel) -> Int): TodayLine? {
+        /** The line of what the [blocks] of "To do" of each of the [models] count, by their anchor: on the only block that has some. */
+        fun toDo(key: String, models: List<ToDoModel>, blocks: (ToDoModel) -> List<Pair<String, Int>>): TodayLine? {
             if (models.isEmpty()) return null
-            val some = models.filter { count(it) > 0 }
-            return line("/to-do", key, some.sumOf(count), some.singleOrNull()?.let { "/to-do#${it.of.place(anchor)}" } ?: "/to-do")
+            val some = models.flatMap { model -> blocks(model).filter { it.second > 0 }.map { model.of.place(it.first) to it.second } }
+            return line("/to-do", key, some.sumOf { it.second }, some.singleOrNull()?.let { "/to-do#${it.first}" } ?: "/to-do")
         }
-        fun queue(key: String, models: List<ToDoModel>, queue: Queue) =
-            toDo(key, models, queueAnchor(queue)) { model -> model.plan.queues.filter { it.queue == queue }.sumOf { it.count } }
+        fun inQueue(model: ToDoModel, queue: Queue) = queueAnchor(queue) to model.plan.queues.filter { it.queue == queue }.sumOf { it.count }
+        fun queue(key: String, models: List<ToDoModel>, queue: Queue) = toDo(key, models) { listOf(inQueue(it, queue)) }
+        fun held(model: ToDoModel) = listOf(WAITING_ANCHOR to model.plan.waitingCount, inQueue(model, Queue.AFTER_UNBLOCKING))
 
         val backlog = covering(Part.BACKLOG)
         val open = backlog.sumOf { one -> cached.getValue(one).count { it.state == WorkItemState.OPEN } }
@@ -106,7 +107,7 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
         }
         val workItems = listOfNotNull(
             queue("toStart", plans.filter { it.saysWhatIsReady }, Queue.NEXT_TO_START) ?: line("/work-items", "open", open).takeIf { backlog.any { cached.getValue(it).isNotEmpty() } },
-            toDo("blocked", plans.filter { it.of.profile.dependencies != null || it.plan.waitingCount > 0 }, WAITING_ANCHOR) { it.plan.waitingCount },
+            toDo("blocked", plans.filter { model -> model.of.profile.dependencies != null || held(model).any { it.second > 0 } }, ::held),
             categorised,
         )
         val releases = releases(day) { cached.getValue(it) }
