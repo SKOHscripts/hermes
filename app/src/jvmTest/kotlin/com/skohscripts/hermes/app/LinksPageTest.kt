@@ -14,6 +14,7 @@ import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.priorities.Review
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.product.productOf
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
@@ -317,12 +318,32 @@ class LinksPageTest {
         val client = createClient { followRedirects = false }
         suspend fun page() = client.get("/links").bodyAsText()
         page().let { html -> assertTrue("No key for the request tracker" in html && "/links/sync" !in html, html) }
-        key.store("key")
+        key.store(Given("key", null))
         page().let { html -> assertTrue("<p>The key of the request tracker is stored, and HERMES uses it once it restarts. <a href=\"/settings\">Settings</a></p>" in html && "No key" !in html && "/links/sync" !in html, html) }
         assertEquals(HttpStatusCode.NotFound, client.form("/links/sync").status)
-        key.use()
+        key.settle(requestKeyOf(productOf(example)), runs = true)
         page().let { html -> assertTrue("key" !in visible(html) && "<form action=\"/links/sync\" method=\"post\"" in html, html) }
         assertEquals(HttpStatusCode.SeeOther, client.form("/links/sync").status)
+    }
+
+    /** settings R17: a key that was given for another address is as no key; who may open "Settings" reads both addresses, the others and a shared view neither. */
+    @Test
+    fun saysThatTheKeyIsForAnotherAddress() = testApplication {
+        val key = LiveSecret().apply {
+            store(Given("key", "https://requests.example.com (redmine)"))
+            settle(requestKeyOf(productOf(example)), runs = true)
+        }
+        val sync = LinkSync(example, store, writing(example, store), StubRequests(mutableMapOf(), emptyMap()), key = key)
+        application { linksPage(example, store, Notice(), sync) }
+        val html = client.get("/links").bodyAsText()
+        assertTrue(
+            "<p>Key of the request tracker: given for https://requests.example.com (redmine), while the profile says https://requests.example.org (redmine). HERMES sends it nowhere. Check the address, then give it again. " +
+                "<a href=\"/settings#secrets\">Settings</a></p>" in html && "/links/sync" !in html, html,
+        )
+        assertEquals(HttpStatusCode.NotFound, client.form("/links/sync").status)
+        for (viewer in listOf(Viewer("Reader", setOf(Permission.LINKS_READ), open = false), Viewer(null, setOf(Permission.LINKS_READ), open = false, shared = true))) {
+            assertEquals("<p>The key of the request tracker was given for another address: HERMES reads none of its requests.</p>", createHTML(prettyPrint = false).p { keyless(sync, viewer) })
+        }
     }
 
     /** links R7, R8, R10: without the key the page says so, sends to "Settings" whoever may open it, and offers no sync; with it the sync reads each request, keeps an error on its link, discovers, and the page shows what was read; what a form changed during the sync is kept. */

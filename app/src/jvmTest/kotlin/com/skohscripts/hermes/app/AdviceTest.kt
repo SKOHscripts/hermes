@@ -201,6 +201,7 @@ class AdviceTest {
         for ((error, sentence, place) in listOf(
             Triple(TrackerError.NoToken(), "lib: HERMES has no token for the tracker. Give it one.", TOKEN_FIELD),
             Triple(TrackerError.TokenWaits(), "lib: The token of the delivery tracker is stored, and HERMES uses it once it restarts.", "/settings"),
+            Triple(TrackerError.TokenElsewhere(), "lib: The token was given for another address, and HERMES sends it nowhere else. Check the address of the tracker, then give the token again.", TOKEN_FIELD),
             Triple(TrackerError.Unreachable("gitlab.example.org", NoAnswer.FAILED), "lib: gitlab.example.org refused the connection, or cut it. Check the network of this computer, then the address.", "/settings"),
         )) assertEquals(sentence to place, lib.whatToDo(error)?.let { it.text to it.place })
         for (error in listOf(TrackerError.WorkItemNotFound(4), TrackerError.MilestoneNotFound(4), TrackerError.TooMany("10,000 work items"), TrackerError.ReadOnly("lib"), TrackerError.DryRun())) {

@@ -102,9 +102,10 @@ Once an administrator exists, reading the links and changing them each need thei
   token (`skeleton.md` R8), and starts without one when neither holds
   it or the keyring cannot be read: the page of links then says "No key for the request tracker: HERMES reads none of
   its requests." and offers no sync (LNK-27). A key stored on the page "Settings" offers the sync at once, or once
-  HERMES restarts, and the page of links then says so instead (`settings.md` R9). Either sentence is followed by a link
-  "Settings" for whoever may open that page (`roles-permissions.md` R10): to its secrets for a key to give, to its top,
-  where the button that restarts HERMES is, for a key that waits. When the owner runs
+  HERMES restarts, and the page of links then says so instead (`settings.md` R9). A key of the keyring that was given for
+  another address than that of the profile is as none: the page says so, and offers no sync (`settings.md` R17). Each of
+  these sentences is followed by a link "Settings" for whoever may open that page (`roles-permissions.md` R10): to its
+  secrets for a key to give, to its top, where the button that restarts HERMES is, for a key that waits. When the owner runs
   `hermes token set --request-tracker [--profile PATH]`, HERMES stores the line read as that key, as `skeleton.md`
   R9 does for the token, and prints "Key of the request tracker stored in the keyring for profile <name>.".
 - **R8.** When `POST /links/sync` is requested and the key is known, HERMES reads each linked request through the

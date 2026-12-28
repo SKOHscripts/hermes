@@ -74,7 +74,7 @@ class LaunchTest {
         assertEquals(listOf("HERMES $version"), out)
     }
 
-    /** settings R6: `hermes --check-keyring` says where each secret of the profile comes from, with its length, the white space around it not counted, and never its value, and what the keyring answered when it gave none. */
+    /** settings R6, R17: `hermes --check-keyring` says where each secret of the profile comes from, with its length, the white space around it not counted, and never its value, and what the keyring answered when it gave none. */
     @Test
     fun checksTheKeyring() = runTest {
         val path = exampleProfile()
@@ -92,6 +92,12 @@ class LaunchTest {
         assertEquals(
             listOf("Session bus: DBUS_SESSION_BUS_ADDRESS is set", "example/delivery-tracker: present in the keyring (12 characters)", "example/request-tracker: given by the variable HERMES_REQUEST_TRACKER_KEY"),
             lines(mapOf("DBUS_SESSION_BUS_ADDRESS" to "unix:path=/run/user/1000/bus", "HERMES_REQUEST_TRACKER_KEY" to "key", "HERMES_DELIVERY_TRACKER_TOKEN" to " ")).drop(1),
+        )
+        // settings R17: one that was given for another address says which.
+        keyring.set("example/delivery-tracker/address", "https://gitlab.example.com/api/v4 (gitlab)")
+        assertEquals(
+            "example/delivery-tracker: present in the keyring (12 characters), given for https://gitlab.example.com/api/v4 (gitlab), while the profile says https://gitlab.example.org/api/v4 (gitlab): not sent",
+            lines()[2],
         )
         keyring.failure = "no Secret Service"
         assertEquals(listOf("example/delivery-tracker: not in the keyring (the keyring answered: no Secret Service)"), lines().drop(2).take(1))

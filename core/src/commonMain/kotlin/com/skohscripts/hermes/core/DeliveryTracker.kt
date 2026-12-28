@@ -218,6 +218,8 @@ sealed class TrackerError(val message: String) {
     class NoToken : TrackerError("the tracker has no token, give it on the page \"Settings\"")
     /** A token was stored since the start and serves at the next one (settings R9): HERMES asks nothing, neither the tracker nor for a token. */
     class TokenWaits : TrackerError("the token is stored, restart HERMES to use it")
+    /** The token was given for another address than that of the tracker (settings R17): HERMES asks nothing. No address here, as any role may read it. */
+    class TokenElsewhere : TrackerError("the token was given for another address, give it again on the page \"Settings\"")
     /** The token holds a character that the header of a request cannot carry: HERMES asks nothing (providers R5, R20). */
     class TokenNotSendable : TrackerError("the token holds a line break or another character that a request cannot carry, copy it again")
     class TokenRefused : TrackerError("the token was refused (HTTP 401)")

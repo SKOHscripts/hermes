@@ -141,6 +141,8 @@ taken alone.
     several, each has its own: the variable `HERMES_TOKEN_<NAME>`, the name in capitals with "_" for "-", and the
     account "<profile name>/trackers/<name>". None of them takes the token of `skeleton.md` R8, which belongs to another
     address for all but one: once a second tracker is listed, each token is typed again.
+  - A token goes only to the address that it was given for (`settings.md` R17): a tracker that takes the name of another one
+    does not receive its token.
   - `hermes token set --tracker <name>` stores the token of this tracker (`skeleton.md` R9), and
     `hermes --check-keyring` has one line for each secret (`settings.md` R6). With several delivery trackers, a
     `token set` that names none of them stores nothing and stops with "--tracker must name a delivery tracker of the

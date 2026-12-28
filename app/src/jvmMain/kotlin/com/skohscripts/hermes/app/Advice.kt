@@ -30,6 +30,7 @@ internal fun Reached.whatToDo(error: TrackerError): Advice? {
     return when (error) {
         is TrackerError.NoToken -> token("advice.noToken")
         is TrackerError.TokenWaits -> advice("home.tokenWaits", place = "/settings", right = Permission.OWN_SETTINGS)
+        is TrackerError.TokenElsewhere -> token("advice.tokenElsewhere")
         is TrackerError.TokenRefused, is TrackerError.TokenNotSendable -> token("advice.token")
         is TrackerError.Unreachable -> when (error.why) {
             NoAnswer.UNTRUSTED_CERTIFICATE -> variables("advice.untrusted", error.host)

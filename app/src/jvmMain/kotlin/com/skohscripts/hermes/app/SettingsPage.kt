@@ -14,10 +14,12 @@ import com.skohscripts.hermes.core.profile.ValueType
 import com.skohscripts.hermes.core.profile.at
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
+import com.skohscripts.hermes.providers.addressToWrite
 import com.skohscripts.hermes.storage.Protection
 import com.skohscripts.hermes.storage.ProtectionFile
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.http.Url
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
@@ -164,11 +166,34 @@ internal fun withParts(json: JsonObject, fields: Parameters): JsonObject {
 }
 
 /**
- * A secret of a profile (settings R5): the [field] of the form, its [account] in the keyring and the [variable] that gives it;
- * with several delivery trackers, the token of one says which, [of] (R16).
+ * A secret of a profile (settings R5): the [field] of the form, its [account] in the keyring and the [variable] that gives it, for
+ * the tracker of this [provider] at [apiUrl]; with several delivery trackers, the token of one says which, [of] (R16).
  */
-internal class Secret(val field: String, val account: String, val variable: String, val of: DeliveryTrackerSettings? = null) {
+internal class Secret(val field: String, val account: String, val variable: String, val provider: String, val apiUrl: String, val of: DeliveryTrackerSettings? = null) {
     val name: String get() = if (of == null) message("settings.secret.${this.field}") else message("settings.secret.tokenOf", of.name)
+
+    /** Where the address that the secret was given for is kept (R17). */
+    val addressAccount: String get() = "$account/address"
+
+    /** The object of the profile that names its tracker, when this one is not in a list. */
+    val tracker: String get() = if (this.field == REQUEST_KEY) "requestTracker" else "deliveryTracker"
+
+    private val rule = RULES.getValue("$tracker.apiUrl").pattern!!
+
+    // The parser of the connectors: what it reads is where a request goes. It makes an address of any text, so what a profile refuses is not given to it.
+    private val url = apiUrl.takeIf(Regex(rule.regex)::matches)?.let { runCatching { Url(it) }.getOrNull() }
+
+    /** The address of its tracker as the keyring keeps it (R17); one that a profile refuses stays as it is written. */
+    val address: String = "${url?.run { "${protocol.name}://${host.lowercase()}${if (port == protocol.defaultPort) "" else ":$port"}${encodedPath.trimEnd('/')}" } ?: apiUrl} ($provider)"
+
+    /** The address to keep with a secret given for this tracker, `null` while it is not that of an API (R18): that of the example, one that a profile refuses, or one of web pages. */
+    val kept: String? get() {
+        if (url == null || apiUrl.removeSuffix("/") == rule.example) return null
+        return address.takeUnless { this.field != REQUEST_KEY && DeliveryTrackerSettings(provider, apiUrl, of?.project.orEmpty()).addressToWrite != null }
+    }
+
+    /** What is said, to who may give it again, of a secret that was given for the address [former] (R17). */
+    fun elsewhere(former: String): String = message("settings.secret.elsewhere", name, former, address)
 
     /** What the page shows of the tracker that the token is for, and sends back with it (R16). */
     val place: String? get() = of?.run { "$project ($apiUrl)" }
@@ -176,7 +201,15 @@ internal class Secret(val field: String, val account: String, val variable: Stri
 
 /** The secrets of [product]: the token of each delivery tracker, in their order, then the key of the request tracker. */
 internal fun secretsOf(product: Product): List<Secret> = product.trackers.map { tokenOf(product, it.deliveryTracker.name) } +
-    listOfNotNull(Secret(REQUEST_KEY, requestKeyAccount(product.name), REQUEST_KEY_VARIABLE).takeIf { product.requestTrackers.isNotEmpty() })
+    listOfNotNull(requestKeyOf(product).takeIf { product.requestTrackers.isNotEmpty() })
+
+/** Where the key of the request tracker of [product] is (links R7); it may be stored before the profile names this tracker. */
+internal fun requestKeyOf(product: Product): Secret =
+    product.requestTrackers.firstOrNull().let { Secret(REQUEST_KEY, requestKeyAccount(product.name), REQUEST_KEY_VARIABLE, it?.provider.orEmpty(), it?.apiUrl.orEmpty()) }
+
+/** This secret for the tracker that the form [fields] names (R18), or as it is when the form names none. */
+private fun Secret.askedBy(fields: Parameters): Secret =
+    Secret(field, account, variable, fields["v:$tracker.provider"] ?: return this, fields["v:$tracker.apiUrl"] ?: return this, of)
 
 /** The field of the key of the request tracker. */
 internal const val REQUEST_KEY = "requestKey"
@@ -193,37 +226,43 @@ private fun Product.opened(field: String): Any? =
  * Where the token of the delivery tracker [name] of [product] is (product R6). The only one keeps the place of
  * skeleton R8; one of several never takes it, since what is there may be the token of another address.
  */
-internal fun tokenOf(product: Product, name: String): Secret =
-    if (product.trackers.size == 1) Secret("token", tokenAccount(product.name), TOKEN_VARIABLE)
-    else Secret("token:$name", "${product.name}/trackers/$name", "HERMES_TOKEN_${name.uppercase().replace('-', '_')}", product.trackers.map { it.deliveryTracker }.find { it.name == name })
+internal fun tokenOf(product: Product, name: String): Secret {
+    product.trackers.singleOrNull()?.deliveryTracker?.let { return Secret("token", tokenAccount(product.name), TOKEN_VARIABLE, it.provider, it.apiUrl) }
+    val of = product.trackers.map { it.deliveryTracker }.first { it.name == name }
+    return Secret("token:$name", "${product.name}/trackers/$name", "HERMES_TOKEN_${name.uppercase().replace('-', '_')}", of.provider, of.apiUrl, of)
+}
 
 /**
  * Copies the secrets [before] a change of the profile to their accounts [after] it, when its name changed (settings
- * R3). An account that holds one keeps it, and what the keyring refuses shows on the page as not defined.
+ * R3), each with its address (R18). An account that holds one keeps it, and what the keyring refuses shows on the page as not defined.
  */
 private fun Keyring.carry(before: List<Secret>, after: List<Secret>) {
     // The keyring of the system throws for a secret it does not have.
-    fun held(account: String) = runCatching { get(account) }.getOrNull().asSecret()
+    fun held(secret: Secret) = runCatching { given(secret) }.getOrNull()
     for (secret in before) {
         val next = after.find { it.field == secret.field && it.account != secret.account } ?: continue
-        val value = held(secret.account) ?: continue
-        if (held(next.account) == null) runCatching { set(next.account, value) }
-        // The former entry leaves only once its copy is read back under the new name (R13).
-        if (held(next.account) == value) runCatching { delete(secret.account) }
+        val given = held(secret) ?: continue
+        if (held(next) == null) runCatching {
+            // The address goes first: a secret copied without it would take that of the next start.
+            keepAddress(next, given.address)
+            set(next.account, given.secret)
+        }
+        // The former entries leave only once their copies are read back under the new name (R13).
+        if (held(next)?.let { it.secret == given.secret && it.address == given.address } == true) runCatching { forget(secret) }
     }
 }
 
-/** Where a secret comes from (settings R5, R6): the variable, the keyring with the length of the secret, or nowhere, with what the keyring answered. */
+/** Where a secret comes from (settings R5, R6): the variable, the keyring with the length of the secret and the address that it was given for when it is not that of its tracker (R17), or nowhere, with what the keyring answered. */
 internal sealed interface SecretState {
     data object Variable : SecretState
-    data class Stored(val length: Int) : SecretState
+    data class Stored(val length: Int, val elsewhere: String? = null) : SecretState
     data class Missing(val answer: String?) : SecretState
 }
 
 internal fun stateOf(secret: Secret, env: Map<String, String>, keyring: Keyring): SecretState = when {
     env[secret.variable].asSecret() != null -> SecretState.Variable
     else -> try {
-        keyring.get(secret.account).asSecret()?.let { SecretState.Stored(it.length) } ?: SecretState.Missing(null)
+        keyring.given(secret)?.let { given -> SecretState.Stored(given.secret.length, given.address.takeUnless { given.goesTo(secret.address) }) } ?: SecretState.Missing(null)
     } catch (e: KeyringException) {
         SecretState.Missing(e.message)
     }
@@ -240,7 +279,7 @@ internal fun checkKeyring(path: String, product: Product, env: Map<String, Strin
     for (secret in secretsOf(product)) {
         val state = when (val found = stateOf(secret, env, keyring)) {
             SecretState.Variable -> "given by the variable ${secret.variable}"
-            is SecretState.Stored -> "present in the keyring (${found.length} characters)"
+            is SecretState.Stored -> "present in the keyring (${found.length} characters)" + found.elsewhere?.let { ", given for $it, while the profile says ${secret.address}: not sent" }.orEmpty()
             is SecretState.Missing -> "not in the keyring" + found.answer?.let { " (the keyring answered: $it)" }.orEmpty()
         }
         out("${secret.account}: $state")
@@ -460,6 +499,12 @@ private fun FlowContent.secretFields(states: List<Pair<Secret, SecretState>>) {
             // Last: the style aligns the box with the field by the label just before it.
             secret.place?.let { hiddenInput(name = "for:${secret.field}") { value = it } }
         }
+        (found as? SecretState.Stored)?.elsewhere?.let {
+            p {
+                role = "alert"
+                +secret.elsewhere(it)
+            }
+        }
     }
 }
 
@@ -592,6 +637,11 @@ internal fun Application.settingsPage(
             } else {
                 form(action = "/settings/secrets", method = FormMethod.post) {
                     secretFields(states)
+                    // The addresses that the secrets are typed for, which the form of the profile has in its fields (R18).
+                    for ((secret, _) in states) if (secret.of == null) {
+                        hiddenInput(name = "v:${secret.tracker}.provider") { value = secret.provider }
+                        hiddenInput(name = "v:${secret.tracker}.apiUrl") { value = secret.apiUrl }
+                    }
                     p { button(type = ButtonType.submit) { +message("settings.secrets.save") } }
                 }
                 if (administers) {
@@ -619,6 +669,7 @@ internal fun Application.settingsPage(
      */
     fun Keyring.save(fields: Parameters, before: List<Secret>, written: Boolean = false, refusal: ((Boolean) -> String)? = null): Said {
         var refused = 0
+        var withoutAddress = 0
         var answer = ""
         // The trackers whose address changed since the page was shown: their token was typed for the former one (R16).
         val moved = mutableListOf<String>()
@@ -635,7 +686,7 @@ internal fun Application.settingsPage(
         // One that a variable gives stays the one that runs, as at the next start.
         fun running(secret: Secret) = live[secret.field]?.takeIf { env[secret.variable].asSecret() == null }
         val (ticked, others) = before.partition { fields["clear:${it.field}"] != null }
-        val cleared = ticked.sumOf { done { delete(it.account).also { _ -> running(it)?.clear() } } }
+        val cleared = ticked.sumOf { done { forget(it).also { _ -> running(it)?.clear() } } }
         val after = secrets()
         carry(before, after)
         val stored = others.sumOf { secret ->
@@ -643,17 +694,35 @@ internal fun Application.settingsPage(
             // The key of a tracker that the same form takes out of the profile keeps its place.
             if (typed == null) return@sumOf 0
             if (secret.of != null && fields["for:${secret.field}"] != secret.place) return@sumOf 0.also { moved += secret.of.name }
-            done {
-                set((after.find { it.field == secret.field } ?: secret).account, typed)
-                running(secret)?.store(typed)
-            }.also { if (it == 0) variables += secret.variable }
+            val next = after.find { it.field == secret.field } ?: secret
+            val address = next.askedBy(fields).kept
+            val kept = done {
+                set(next.account, typed)
+                running(secret)?.store(Given(typed, address))
+            }
+            if (kept == 0) {
+                variables += secret.variable
+            } else {
+                // After the secret (R18): the former one never stays beside the new address.
+                try {
+                    keepAddress(next, address)
+                } catch (e: KeyringException) {
+                    withoutAddress++
+                    answer = e.message.orEmpty()
+                }
+            }
+            kept
         }
-        // A secret goes to the tracker it was typed for and to no other (R9): never to the one that runs when the file names
+        // A secret goes to the tracker it was typed for and to no other (R9, R17): never to the one that runs when the file names
         // another, nor when what came with it was refused.
         val saved = saved()
-        if (refusal == null && saved != null) for ((field, secret) in live) if (saved.opened(field) == product.opened(field)) secret.use()
+        if (refusal == null && saved != null) for (secret in after) {
+            live[secret.field]?.settle(secret, runs = saved.opened(secret.field) == product.opened(secret.field))
+            // One typed beside an address that was refused takes the one saved now; what the keyring refuses, the next start says.
+            runCatching { given(secret)?.let { keepMissingAddress(secret, it) } }
+        }
         val changed = stored + cleared > 0
-        val failures = listOfNotNull(refusal?.invoke(changed), message("settings.secrets.moved", moved.joinToString()).takeIf { moved.isNotEmpty() }, message("settings.secrets.refused", refused, answer).takeIf { refused > 0 }, message("settings.secrets.variable", variables.size, variables.joinToString()).takeIf { variables.isNotEmpty() })
+        val failures = listOfNotNull(refusal?.invoke(changed), message("settings.secrets.moved", moved.joinToString()).takeIf { moved.isNotEmpty() }, message("settings.secrets.refused", refused, answer).takeIf { refused > 0 }, message("settings.secrets.variable", variables.size, variables.joinToString()).takeIf { variables.isNotEmpty() }, message("settings.secrets.withoutAddress", withoutAddress, answer).takeIf { withoutAddress > 0 })
         val successes = listOfNotNull(
             message(if (late(saved)) "settings.saved" else "settings.saved.inUse").takeIf { refusal == null && (written || changed) },
             message("settings.secrets.done", stored, cleared).takeIf { changed },
@@ -662,7 +731,9 @@ internal fun Application.settingsPage(
     }
 
     fun stored(): JsonObject? = file?.let { runCatching { Json.parseToJsonElement(Files.readString(it)) as? JsonObject }.getOrNull() }
-    fun states() = if (keyring == null) emptyList() else secrets().map { it to stateOf(it, env, keyring) }
+
+    /** Where each secret comes from, for the trackers of the file, or for those that a refused form names, which the page shows again. */
+    fun states(fields: Parameters? = null) = if (keyring == null) emptyList() else secrets().map { secret -> (fields?.let(secret::askedBy) ?: secret).let { it to stateOf(it, env, keyring) } }
     suspend fun entry(call: ApplicationCall) = withContext(Dispatchers.IO) { menu?.takeUnless { fromAnotherMachine(call) }?.entry?.state() }
 
     fun written(json: JsonObject) = PRETTY.encodeToString(JsonObject.serializer(), json) + "\n"
@@ -704,7 +775,7 @@ internal fun Application.settingsPage(
             notice.set(Said(said.text, said.failed, advice()))
             return call.seeOther("/settings")
         }
-        val found = withContext(Dispatchers.IO) { states() }
+        val found = withContext(Dispatchers.IO) { states(fields) }
         val entry = entry(call)
         call.respondHtml(HttpStatusCode.BadRequest) { settings(call.viewer, said, sent, ticked, problems, found, entry) }
     }

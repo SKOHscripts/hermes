@@ -58,6 +58,9 @@ class ProductLaunchTest {
         val requests = """{"name": "tickets", "provider": "redmine", "apiUrl": "https://requests.example.org", "project": "tickets", "role": "requests"}"""
     }
 
+    /** What the keyring holds without the addresses, which AddressTest.kt compares. */
+    private fun tokens() = keyring.secrets.filterKeys { !it.endsWith("/address") }
+
     private fun served(test: suspend CoroutineScope.(Served) -> Unit) = runBlocking {
         val served = Served(FakeGitLabServer.start(gitLab), FakeGitHubServer.start(gitHub))
         try {
@@ -122,7 +125,7 @@ class ProductLaunchTest {
     fun startsWithAGitLabAndAGitHub() = served { trackers ->
         product(trackers.app, trackers.site)
         assertEquals(Launch.Exit(0), launch(listOf("token", "set", "--tracker", "site", "--profile", "$path"), env, keyring, out::add, err::add) { "token-site" })
-        assertEquals(mapOf("team/trackers/site" to "token-site"), keyring.secrets.toMap())
+        assertEquals(mapOf("team/trackers/site" to "token-site"), tokens())
         running(env = env + ("HERMES_TOKEN_APP" to "token-app")) {
             assertEquals("Refreshed: 4 work items read, 4 open, 0 closed, 0 no longer listed.", send("/refresh"))
             assertEquals(listOf("app#1", "app#2", "site#1", "site#2"), items())
@@ -220,7 +223,7 @@ class ProductLaunchTest {
                 append("token:site", "token-site")
                 append("for:token:site", "acme/site (${trackers.gitHub.apiUrl})")
             })
-            assertEquals(mapOf("team/delivery-tracker" to "token-app", "team/trackers/app" to "token-app", "team/trackers/site" to "token-site"), keyring.secrets.toMap())
+            assertEquals(mapOf("team/delivery-tracker" to "token-app", "team/trackers/app" to "token-app", "team/trackers/site" to "token-site"), tokens())
             client.submitForm("$address/restart", parameters { })
         }
         opened(2)
@@ -279,7 +282,7 @@ class ProductLaunchTest {
         profile(trackers.alone)
         val after = running { pages.map { page(it) } }
         for ((index, page) in pages.withIndex()) assertEquals(before[index].steady(), after[index].steady(), page)
-        assertEquals(mapOf("team/delivery-tracker" to "token-app"), keyring.secrets.toMap())
+        assertEquals(mapOf("team/delivery-tracker" to "token-app"), tokens())
         product(trackers.site, trackers.app, trackers.requests)
         running(env = env + ("HERMES_TOKEN_SITE" to "token-site")) { assertTrue("value=\"3\"" in page("/to-do") && "value=\"7\"" in page("/to-do")) }
     }

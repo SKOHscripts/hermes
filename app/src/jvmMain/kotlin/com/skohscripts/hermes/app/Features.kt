@@ -47,9 +47,9 @@ internal enum class Need(val key: String? = null) {
 /**
  * How one delivery tracker stands for the guide (feature-guide R3, R8): its [profile] and its [tracker] as the start built it,
  * whether it has [noToken], and whether its project was [neverRead]. A token that was stored and waits for the next start
- * ([tokenWaits]) is not asked for again (settings R9).
+ * ([tokenWaits]) is not asked for again (settings R9), and one that was given for another address has its sentence, [elsewhere] (R17).
  */
-internal class TrackerHere(val profile: Profile, val tracker: DeliveryTracker, val noToken: Boolean = false, val tokenWaits: Boolean = false, val neverRead: Boolean = false) {
+internal class TrackerHere(val profile: Profile, val tracker: DeliveryTracker, val noToken: Boolean = false, val tokenWaits: Boolean = false, val neverRead: Boolean = false, val elsewhere: String? = null) {
     val name: String get() = profile.deliveryTracker.name
 
     /** Whether it gives [need], one of those of a tracker. */
@@ -79,7 +79,8 @@ private val READS_THEM_ALL = setOf("refresh", "read-history")
 /**
  * How the installation stands for the guide (feature-guide R3, R8): the delivery [trackers] of its product, in their order, its
  * [requests], whether it is a [demo], and whether the page "Settings" offers the entry of the applications [menu] to who asks. A key
- * of the request tracker that was stored and waits for the next start ([keyWaits]) is not asked for again (settings R9).
+ * of the request tracker that was stored and waits for the next start ([keyWaits]) is not asked for again (settings R9); one may have
+ * been given for another address ([keyElsewhere], R17).
  */
 internal class Here(
     private val trackers: List<TrackerHere>,
@@ -89,6 +90,7 @@ internal class Here(
     private val keyWaits: Boolean = false,
     /** Whether who asks may be offered the button of the demo, their role aside (desktop R18). */
     val opensDemo: Boolean = false,
+    private val keyElsewhere: Boolean = false,
 ) {
     /** What the trackers share, which the profile of each holds. */
     private val profile = trackers.first().profile
@@ -101,7 +103,10 @@ internal class Here(
     val tokenWaits = trackers.filter { it.noToken }.let { missing -> missing.isNotEmpty() && missing.all { it.tokenWaits } }
 
     /** The trackers that nobody gave a token, while HERMES reads others (product R51); none in a product of one. */
-    val withoutToken = trackers.filter { severalTrackers && it.noToken && !it.tokenWaits }.map { it.name }
+    val withoutToken = trackers.filter { severalTrackers && it.noToken && !it.tokenWaits && it.elsewhere == null }.map { it.name }
+
+    /** For who may give them again, the tokens that were given for another address, and serve no tracker (settings R17). */
+    val elsewhere = trackers.filter { it.noToken }.mapNotNull { it.elsewhere }
     val neverRead = trackers.all { it.neverRead }
 
     /** The features that the table lists for this installation: those of a product only there (product R2). */
@@ -165,7 +170,7 @@ internal class Here(
         Need.REQUESTS -> message("feature.lacks.requests")
         Need.RECORD -> message("feature.lacks.record")
         Need.FORM -> message("settings.product")
-        Need.REQUEST_KEY -> message(if (keyWaits) "links.keyWaits" else "feature.lacks.requestKey")
+        Need.REQUEST_KEY -> message(if (keyWaits) "links.keyWaits" else if (keyElsewhere) "links.keyElsewhere" else "feature.lacks.requestKey")
         Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA -> message("feature.lacks.key", need.key!!)
         Need.SEVERAL_TRACKERS, Need.LISTED -> message("feature.lacks.product")
     }

@@ -80,7 +80,7 @@ internal suspend fun shadowCommand(
         return 2
     }
     val token = try {
-        resolveToken(env, keyring, productOf(profile))
+        resolveToken(env, keyring, productOf(profile), err = err)
     } catch (e: TokenException) {
         e.message!!.lines().forEach(err)
         return 2

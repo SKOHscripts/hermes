@@ -94,6 +94,7 @@ configured address.
   | Connection refused, DNS failure, TLS failure or no answer within 20 s, after the retries of R7 | "cannot reach <host>: <cause>", the cause being "no machine has this name", "its certificate is not trusted on this machine", "its certificate is out of date or made for another name", "it did not answer in time" or, for anything else, "the connection failed"; when a proxy leads to the tracker (R30), "cannot reach <host> through the proxy <host>:<port> (<variable>): <cause>" |
   | No token was given to HERMES (`skeleton.md` R8): nothing is sent | "the tracker has no token, give it on the page "Settings"" |
   | A token was stored since the application started, and serves once it restarts (`settings.md` R9): nothing is sent | "the token is stored, restart HERMES to use it" |
+  | The token was given for another address than that of the tracker (`settings.md` R17): nothing is sent | "the token was given for another address, give it again on the page "Settings"" |
   | The token holds a control character, such as a line break, that the header of a request cannot carry: nothing is sent | "the token holds a line break or another character that a request cannot carry, copy it again" |
   | HTTP 401 | "the token was refused (HTTP 401)" |
   | HTTP 403 | "access to <project> is denied (HTTP 403)" |
@@ -212,8 +213,8 @@ configured address.
   project takes minutes. It sends no write, whatever the dry run and the role,
   and reads neither the store nor the lock of a running HERMES. Exit code 0 when the file is written; else 2, with
   the reason and no file: an unknown option or no file named, a profile that cannot be read or that names no managed
-  region, no token, a way to the tracker refused (R30), a tracker that fails to answer, or a file that cannot be
-  written.
+  region, no token, or one that was given for another address (`settings.md` R17), a way to the tracker refused (R30), a
+  tracker that fails to answer, or a file that cannot be written.
 
 - **R25.** When HERMES creates a milestone, the connector sends its title and, when they are not empty, its start
   date, its due date and its description; when HERMES changes a milestone, named by its ID, the connector sends one
@@ -397,6 +398,7 @@ configured address.
   | Case | Message |
   |---|---|
   | The key was cleared since the application started (`settings.md` R9): nothing is sent | "the tracker has no token, give it on the page "Settings"" |
+  | The key was given for another address than that of the tracker (`settings.md` R17): nothing is sent | "the token was given for another address, give it again on the page "Settings"" |
   | Connection refused, DNS failure, TLS failure or no answer within 20 s, after the retries of R7 | "cannot reach <host>: <cause>", or "cannot reach <host> through the proxy <host>:<port> (<variable>): <cause>", as in R5 |
   | The key holds a control character that the header of a request cannot carry: nothing is sent, and there is nothing to describe | "the token holds a line break or another character that a request cannot carry, copy it again" |
   | HTTP 401 | "the token was refused (HTTP 401)" |
@@ -476,6 +478,7 @@ configured address.
   |---|---|---|
   | No token was given | "HERMES has no token for the tracker. Give it one." | the token |
   | A token that waits for the next start (`settings.md` R9) | "The token of the delivery tracker is stored, and HERMES uses it once it restarts." | the page "Settings" |
+  | A token that was given for another address (`settings.md` R17) | "The token was given for another address, and HERMES sends it nowhere else. Check the address of the tracker, then give the token again." | the token |
   | HTTP 401, or a token that the header of a request cannot carry | "The tracker does not accept this token: it may have expired, or lost a character when it was copied. Give another one." | the token |
   | The certificate is not trusted | "This computer does not know the authority that signed the certificate of <host>. On the network of a company, give the file of that authority in the variable SSL_CERT_FILE, then quit HERMES and start it again." | the variables |
   | The certificate is out of date or made for another name | "<host> shows a certificate that is out of date, or made for another name. Check the address, then the date of this computer." | the address |
@@ -872,7 +875,7 @@ Each feature of the inventory that this spec does not cover is in the spec named
   `issue(id, children)`, which decodes the `issue` object as JSON elements, since a custom field's value is a text, a
   list or nothing. `leafSubRequests` walks the tree with one read per request, as the reference does.
 - **`conformance`**, `FakeRedmine.kt`: `FakeRedmine(apiKey)` (R23), a pure handler like `FakeGitLab`, seeded with
-  `addRequest(request, parent = null)`; it shares `FakeResponse` and `Fault`. `InMemoryRequestTracker.kt`:
+  `addRequest(request, parent = null)`; it counts the requests that it receives, and shares `FakeResponse` and `Fault`. `InMemoryRequestTracker.kt`:
   `InMemoryRequestTracker(requests)` (R22).
 - **`core`**, `Profile.kt`: `Profile.requestTracker: RequestTrackerSettings?` (`provider`, `apiUrl`), its rules in
   `PROFILE_RULES` and in `profiles/profile.schema.json` (R24).

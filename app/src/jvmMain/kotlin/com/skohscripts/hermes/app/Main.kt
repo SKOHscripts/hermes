@@ -271,15 +271,18 @@ suspend fun launch(
     }
     if (profilePath == null && !writeFirstProfile(Path.of(path), env, out, err)) return Launch.Exit(2)
     val product = loaded(path, err, Product::served) ?: return Launch.Exit(2)
-    val tokens = product.trackers.map { tracker ->
-        try {
-            LiveSecret(resolveToken(env, keyring, product, tracker.deliveryTracker.name))
-        } catch (e: TokenException) {
-            // The pages open without it, and say where to give it (skeleton R8).
-            e.message!!.lines().forEach(err)
-            LiveSecret()
+    fun live(secret: Secret, resolve: () -> String?): LiveSecret = try {
+        LiveSecret(resolve().orEmpty())
+    } catch (e: TokenException) {
+        // The pages open without it, and say where to give it (skeleton R8), or that it was given for another address (settings R17).
+        e.message!!.lines().forEach(err)
+        LiveSecret().apply {
+            e.given?.let(::store)
+            settle(secret, runs = true)
         }
     }
+    val tokens = product.trackers.map { it.deliveryTracker.name }.map { name -> live(tokenOf(product, name)) { resolveToken(env, keyring, product, name, err) } }
+    val keyOfRequests = live(requestKeyOf(product)) { resolveRequestKey(env, keyring, product, err) }
     val trackers = product.addresses()
     // The proxy and the certificates of the environment (providers R30), refused before anything starts.
     val outbound = try {
@@ -326,7 +329,7 @@ suspend fun launch(
     // The roles of the data folder, or else those handed with the image (desktop R7).
     val roles = listOfNotNull(folder.resolve("roles.json"), machine.appPath?.parent?.parent?.resolve("roles.json")).let { all -> all.firstOrNull(Files::exists) ?: all.first() }
     return serve(
-        product, tokens, LiveSecret(resolveRequestKey(env, keyring, product.name).orEmpty()), chosen, stores, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock,
+        product, tokens, keyOfRequests, chosen, stores, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock,
         outbound, dryRun, standing, former,
     )
 }
@@ -555,9 +558,9 @@ private suspend fun serve(
         // How the installation stands for the guide (feature-guide R3, R8): the menu is the one of this machine, and the project may be read at any time.
         val here: suspend (ApplicationCall) -> Here = { call ->
             val trackers = withContext(Dispatchers.IO) {
-                ready.trackers.zip(tokens) { one, token -> TrackerHere(one.profile, one.tracker, noToken = token.value.isEmpty(), tokenWaits = token.waits, neverRead = store.refreshTime(one.profile.deliveryTracker) == null) }
+                ready.trackers.zip(tokens) { one, token -> TrackerHere(one.profile, one.tracker, noToken = token.value.isEmpty(), tokenWaits = token.waits, neverRead = store.refreshTime(one.profile.deliveryTracker) == null, elsewhere = token.elsewhere) }
             }
-            Here(trackers, linkSync.requests, demo != null, menu != null && !fromAnotherMachine(call), requestKey.waits, opensDemo && !fromAnotherMachine(call))
+            Here(trackers, linkSync.requests, demo != null, menu != null && !fromAnotherMachine(call), requestKey.waits, opensDemo && !fromAnotherMachine(call), requestKey.elsewhere != null)
         }
         val tour = Tour(store, here)
         val tips = Tips(store, profile, ready.trackers, linkSync.links, here)

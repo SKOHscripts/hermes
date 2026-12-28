@@ -213,8 +213,10 @@ another tracker. "What HERMES sees" names the one that holds work up in several 
 3. Start HERMES again. The dry run is on for a tracker that is new to it, and has one card on the page "Synchronise" for
    each tracker that HERMES may write to.
 
-A token is kept under the name of its tracker. When you change the address of a tracker, or give its name to another one,
-store its new token, or clear the old one, before you start HERMES again: it would send the old one to the new address.
+A token is kept under the name of its tracker, with the address that you gave it for. When you change the address of a
+tracker, or give its name to another one, HERMES sends the old token nowhere: the page "Settings" says for which address
+it was given, and asks for it again. It does the same for the key of the request tracker. A token that you give in a
+variable has no address: HERMES sends it to the tracker that the profile names.
 
 A work item waits for one of another tracker when its "blocked by" section gives the web address of that one, or when
 their server links the two. When you move a work item from a GitLab project to another of the product, HERMES
@@ -683,7 +685,8 @@ What HERMES wrote in your trackers stays there. What it put on your machine goes
 
 4. Open the application of your system that shows the keyring (on GNOME, "Passwords and Keys") and delete every entry
    "HERMES" that is left: the token of a tracker that your profile no longer lists, the one that you gave when it had
-   one tracker, or what a name that your profile had before still holds. If you encrypted your data, one of them is the
+   one tracker, or what a name that your profile had before still holds. An entry whose account ends with "/address"
+   holds the address that a token is for, no secret. If you encrypted your data, one of them is the
    passphrase, account "passphrase/" followed by the data folder, which HERMES never deletes. A copy that you kept opens
    with this passphrase only: write it down first.
 5. Revoke the tokens, and the key of the request tracker, in the settings of your account on each tracker. Deleted from

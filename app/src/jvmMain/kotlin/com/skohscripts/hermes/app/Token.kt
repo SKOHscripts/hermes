@@ -18,8 +18,8 @@ interface Keyring {
 
 class KeyringException(message: String) : Exception(message)
 
-/** That the delivery tracker has no token, with how to give one; [message] may span two lines. */
-class TokenException(message: String) : Exception(message)
+/** That a tracker has no secret, or one that was [given] for another address (settings R17), with how to give one; [message] may span two lines. */
+internal class TokenException(message: String, val given: Given? = null) : Exception(message)
 
 const val TOKEN_VARIABLE = "HERMES_DELIVERY_TRACKER_TOKEN"
 
@@ -27,6 +27,11 @@ fun tokenAccount(profileName: String) = "$profileName/delivery-tracker"
 
 /** This text as a secret: without the white space around it, which a copy or a file adds, or `null` when nothing is left (skeleton R8). */
 internal fun String?.asSecret(): String? = this?.trim()?.ifEmpty { null }
+
+/** A [secret], and the [address] that it was given for (settings R17), `null` while there is none to keep (R18). */
+internal class Given(val secret: String, val address: String?) {
+    fun goesTo(address: String) = this.address == null || this.address == address
+}
 
 /**
  * A secret that HERMES reads a tracker with, which the connector asks for at each request (settings R9): the [value] that
@@ -37,45 +42,95 @@ internal class LiveSecret(value: String = "") {
     var value: String = value
         private set
 
-    // What was stored since, and is not in use yet: it may be for a tracker that only the next start knows.
+    /** What the keyring holds and is not in use: it waits for a tracker that only the next start knows, or was given for another address than that of the profile, [notFor]. */
+    private class Unused(val given: Given, val notFor: Secret?)
+
     @Volatile
-    private var stored: String? = null
+    private var unused: Unused? = null
 
     /** Whether a secret was stored that only the next start uses. */
-    val waits: Boolean get() = stored != null
+    val waits: Boolean get() = unused?.let { it.notFor == null } == true
 
-    /** The secret for one request; without any, a refusal that asks for a restart rather than for a secret that was given. */
-    fun give(): String = if (value.isEmpty() && waits) throw TrackerException(TrackerError.TokenWaits()) else value
+    /** For who may give it again, that the secret of the keyring was given for another address than that of the profile, and goes nowhere (R17). */
+    val elsewhere: String? get() = unused?.let { it.notFor?.elsewhere("${it.given.address}") }
 
-    fun store(secret: String) {
-        stored = secret
+    /** The secret for one request; without any, a refusal that says what became of the one that was given. */
+    fun give(): String {
+        val unused = unused
+        return if (value.isNotEmpty() || unused == null) value
+        else throw TrackerException(if (unused.notFor == null) TrackerError.TokenWaits() else TrackerError.TokenElsewhere())
     }
 
-    /** Uses from now on the secret that waits, if any. */
-    fun use() {
-        stored?.let { value = it }
-        stored = null
+    fun store(given: Given) {
+        unused = Unused(given, notFor = null)
+    }
+
+    /** What becomes of the one stored, once the profile gives the address of [secret]: it serves from now on if it was given for it and the profile names the tracker that [runs]. */
+    fun settle(secret: Secret, runs: Boolean) {
+        // One without address takes this one, as in the keyring (R18): it never serves the tracker of the profile before.
+        val given = unused?.given?.let { Given(it.secret, it.address ?: secret.kept) } ?: return
+        val goes = given.goesTo(secret.address)
+        if (goes && runs) value = given.secret
+        unused = if (goes && runs) null else Unused(given, secret.takeUnless { goes })
     }
 
     fun clear() {
         value = ""
-        stored = null
+        unused = null
     }
 }
 
+/** What the keyring holds of [secret], `null` without it; throws [KeyringException] when the keyring gives none. */
+internal fun Keyring.given(secret: Secret): Given? = get(secret.account).asSecret()?.let { value ->
+    // The keyring of the system throws for an entry that it does not have, as every secret of an older version lacks this one (settings R18).
+    Given(value, runCatching { get(secret.addressAccount) }.getOrNull().asSecret())
+}
+
+/** Keeps [address] beside [secret] (settings R18), or that there is none; throws [KeyringException]. */
+internal fun Keyring.keepAddress(secret: Secret, address: String?) {
+    if (address != null) set(secret.addressAccount, address) else runCatching { delete(secret.addressAccount) }
+}
+
+/** Keeps the address of the profile beside what was [given] for [secret] without one (settings R18); throws [KeyringException]. */
+internal fun Keyring.keepMissingAddress(secret: Secret, given: Given) {
+    if (given.address == null) secret.kept?.let { keepAddress(secret, it) }
+}
+
+/** Deletes [secret], then its address, which it may not have; throws [KeyringException] when the secret stays. */
+internal fun Keyring.forget(secret: Secret) {
+    delete(secret.account)
+    runCatching { delete(secret.addressAccount) }
+}
+
+/**
+ * The [secret] of the keyring for a start, `null` without one: [what] names it, and [how] says how to give it. One that was given
+ * for another address goes nowhere (settings R17), and one without address takes that of the profile (R18), unless the keyring
+ * refuses it, which [err] says.
+ */
+private fun Keyring.take(secret: Secret, what: String, how: String, err: (String) -> Unit): String? {
+    val given = given(secret) ?: return null
+    if (!given.goesTo(secret.address)) throw TokenException("the $what was given for ${given.address}, and the profile says ${secret.address}: HERMES sends it nowhere. Check the address, then $how", given)
+    try {
+        keepMissingAddress(secret, given)
+    } catch (e: KeyringException) {
+        err("the $what: the keyring did not keep the address that it is for: ${e.message}")
+    }
+    return given.secret
+}
+
 /** The token of the delivery tracker [name] of [product]: the environment first, then the keyring, where its own place is (skeleton R8, product R6). */
-internal fun resolveToken(env: Map<String, String>, keyring: Keyring, product: Product, name: String = product.trackers.first().deliveryTracker.name): String {
+internal fun resolveToken(env: Map<String, String>, keyring: Keyring, product: Product, name: String = product.trackers.first().deliveryTracker.name, err: (String) -> Unit = {}): String {
     val secret = tokenOf(product, name)
     env[secret.variable].asSecret()?.let { return it }
     val alone = product.trackers.size == 1
-    val missing = "no token for ${if (alone) "the delivery tracker" else name} of profile ${product.name}: give it on the page \"Settings\", " +
-        "run `hermes token set${if (alone) "" else " --tracker $name"}` or set ${secret.variable}"
+    val what = "token for ${if (alone) "the delivery tracker" else name} of profile ${product.name}"
+    val how = "give it on the page \"Settings\", run `hermes token set${if (alone) "" else " --tracker $name"}` or set ${secret.variable}"
     val stored = try {
-        keyring.get(secret.account)
+        keyring.take(secret, what, how, err)
     } catch (e: KeyringException) {
-        throw TokenException("$missing\nkeyring: ${e.message}")
+        throw TokenException("no $what: $how\nkeyring: ${e.message}")
     }
-    return stored.asSecret() ?: throw TokenException(missing)
+    return stored ?: throw TokenException("no $what: $how")
 }
 
 const val REQUEST_KEY_VARIABLE = "HERMES_REQUEST_TRACKER_KEY"
@@ -83,13 +138,15 @@ const val REQUEST_KEY_VARIABLE = "HERMES_REQUEST_TRACKER_KEY"
 fun requestKeyAccount(profileName: String) = "$profileName/request-tracker"
 
 /**
- * The key of the profile's request tracker, or `null` (links R7): the environment first, then the keyring, whose
+ * The key of the request tracker of [product], or `null` (links R7): the environment first, then the keyring, whose
  * failure counts as no key, since the application starts without one.
  */
-fun resolveRequestKey(env: Map<String, String>, keyring: Keyring, profileName: String): String? {
+internal fun resolveRequestKey(env: Map<String, String>, keyring: Keyring, product: Product, err: (String) -> Unit = {}): String? {
     env[REQUEST_KEY_VARIABLE].asSecret()?.let { return it }
+    if (product.requestTrackers.isEmpty()) return null
+    val how = "give it on the page \"Settings\", run `hermes token set --request-tracker` or set $REQUEST_KEY_VARIABLE"
     return try {
-        keyring.get(requestKeyAccount(profileName)).asSecret()
+        keyring.take(requestKeyOf(product), "key for the request tracker of profile ${product.name}", how, err)
     } catch (e: KeyringException) {
         null
     }
@@ -112,11 +169,17 @@ internal fun storeToken(product: Product, tracker: String?, requestTracker: Bool
         err("empty token: nothing stored")
         return 2
     }
+    val secret = if (requestTracker) requestKeyOf(product) else tokenOf(product, name!!)
     try {
-        keyring.set(if (requestTracker) requestKeyAccount(product.name) else tokenOf(product, name!!).account, line)
+        keyring.set(secret.account, line)
     } catch (e: KeyringException) {
         err("cannot store the token in the keyring: ${e.message}")
         return 2
+    }
+    try {
+        keyring.keepAddress(secret, secret.kept)
+    } catch (e: KeyringException) {
+        err("the keyring did not keep the address that it is for: ${e.message}")
     }
     val stored = if (requestTracker) "Key of the request tracker" else if (names.size == 1) "Token" else "Token of $name"
     out("$stored stored in the keyring for profile ${product.name}.")
