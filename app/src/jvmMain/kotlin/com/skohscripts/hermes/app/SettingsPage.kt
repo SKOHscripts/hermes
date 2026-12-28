@@ -90,8 +90,8 @@ internal fun Profile.settingAddress(key: String): String {
     return "/settings#" + fieldOf(if (closed) around else key)
 }
 
-/** Whether [viewer] has the field of a key of this profile on the page "Settings", which has no form for a profile that lists its trackers (settings R2). */
-internal fun Profile.changedBy(viewer: Viewer?) = deliveryTracker.name.isEmpty() && (viewer == null || Permission.ADMIN_SETTINGS in viewer.permissions)
+/** Whether [viewer] has the field of a key of this profile on the page "Settings", which has no form for a profile that lists its trackers (settings R2), nor for a demo. */
+internal fun Profile.changedBy(viewer: Viewer?) = deliveryTracker.name.isEmpty() && (viewer == null || Permission.ADMIN_SETTINGS in viewer.permissions && !viewer.demo)
 
 /** After a sentence, the link to the setting [key] that it speaks of, for whoever may change it (settings R10). */
 internal fun FlowOrPhrasingContent.settingLink(profile: Profile, key: String, viewer: Viewer?) {
