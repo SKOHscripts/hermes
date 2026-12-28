@@ -39,6 +39,7 @@ import com.skohscripts.hermes.providers.workItemLink
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.Headers
 import io.ktor.http.HeadersBuilder
@@ -242,6 +243,78 @@ class GitHubTrackerTest {
         assertEquals(emptyList(), tracker().links(1))
         val partial = """{"data":{"repository":{"issue":{"relatesTo":{"nodes":[null]},"blocking":{"nodes":[]},"blockedBy":{"nodes":[]}}}},$forbidden}"""
         assertEquals(emptyList(), answering(partial).links(1))
+    }
+
+    /**
+     * providers R55, R57: one query gives the events and the comments of 50 work items, those that each gives alone; a
+     * list of more than 100 goes on by its pages; one that GitHub no longer has, or with more than 2,000 events, is
+     * left to be read alone, and the others stay.
+     */
+    @Test
+    fun readsManyHistoriesInOneQuery() = runTest {
+        fake.addRepository(PROJECT, 7, (1L..60L).map { item(it) })
+        fun events(count: Int, name: String) = (0 until count).map { HistoryEvent(0, it % 2 == 0, "2026-01-01T10:${(it % 60).toString().padStart(2, '0')}:00Z", "$name$it") }
+        fake.setHistory(GitHubIssue(PROJECT, 1), events(3, "doing"), events(2, "v"))
+        fake.setHistory(GitHubIssue(PROJECT, 2), events(250, "doing"))
+        fake.setHistory(GitHubIssue(PROJECT, 3), events(2_001, "doing"))
+        fake.setComments(GitHubIssue(PROJECT, 1), HumanComment("Ana", "Hi", "2026-01-02T08:00:00Z") to false, HumanComment("bot", "Done", "2026-01-03T08:00:00Z") to true)
+
+        val read = tracker().histories((1L..50L).toList() + 99, comments = true)
+
+        assertEquals((1L..50L).toSet() - 3, read.keys)
+        for (number in listOf(1L, 2L, 4L)) {
+            assertEquals(tracker().milestoneEvents(number) to tracker().labelEvents(number), read.getValue(number).let { it.milestoneEvents to it.labelEvents }, "#$number")
+        }
+        assertEquals(tracker().family(1).parent.comments, read.getValue(1).comments)
+        fake.queries.clear()
+        assertNull(tracker().histories(listOf(1, 2), comments = false).getValue(1).comments)
+        assertEquals(listOf("Histories", "LabelEvents", "LabelEvents"), fake.queries)
+        assertEquals(emptyList(), fake.writes)
+    }
+
+    /**
+     * providers R56: a query that GitHub refuses as too heavy is asked again for half as many, down to one, and the
+     * number is kept; the limit of requests is not such a refusal.
+     */
+    @Test
+    fun asksForFewerWhenTheQueryIsTooHeavy() = runTest {
+        fake.addRepository(PROJECT, 7, (1L..60L).map { item(it) })
+        fake.heaviest = 20
+        val tracker = tracker()
+        assertEquals(50, tracker.histories((1L..50L).toList(), comments = false).size)
+        // 50 and 25 refused, then 12 at a time.
+        assertEquals(7, fake.queries.size)
+        fake.queries.clear()
+        assertEquals(24, tracker.histories((1L..24L).toList(), comments = false).size)
+        assertEquals(2, fake.queries.size)
+
+        // No answer in time is such a refusal too.
+        fake.heaviest = Int.MAX_VALUE
+        var silent = 1
+        val slow = GitHubTracker(API, PROJECT, TOKEN, HttpClient(
+            MockEngine { request ->
+                if (silent-- > 0) throw SocketTimeoutException("slow")
+                respond(fake.handle(request.method.value, request.url.encodedPath, request.headers["Authorization"], (request.body as? TextContent)?.text).body)
+            },
+        ))
+        fake.queries.clear()
+        assertEquals(50, slow.histories((1L..50L).toList(), comments = false).size)
+        assertEquals(2, fake.queries.size)
+
+        // One work item refused too: the outage is not the size, nothing more is asked and the next call asks for 50 again.
+        for (status in listOf(502, 504)) {
+            val down = tracker()
+            fake.fault = Fault.Status(status)
+            requests.clear()
+            assertEquals(emptyMap(), down.histories((1L..50L).toList(), comments = false), "$status")
+            assertEquals(6, requests.size)
+            fake.fault = null
+            fake.queries.clear()
+            assertEquals(50, down.histories((1L..50L).toList(), comments = false).size)
+            assertEquals(1, fake.queries.size)
+        }
+        val limited = answering("""{"errors":[{"type":"RATE_LIMITED","message":"API rate limit exceeded"}]}""")
+        assertEquals("the tracker's limit of requests is reached: try again later", failure { limited.histories(listOf(1), comments = false) }.message)
     }
 
     /** providers R36: the labels, the milestones, the members, the links of each type and both histories, with the bounds of their lists. */

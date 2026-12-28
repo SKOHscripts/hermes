@@ -54,6 +54,9 @@ class FakeGitHub(private val token: String) {
     /** Set by a test to make every request fail one way; null answers normally. */
     var fault: Fault? = null
 
+    /** The work items that a query of several may name at most: one more and it is refused as too heavy (providers R56). */
+    var heaviest = Int.MAX_VALUE
+
     /** The names of the queries answered, in order. */
     val queries = mutableListOf<String>()
 
@@ -138,6 +141,7 @@ class FakeGitHub(private val token: String) {
         fun list(connection: String, nodes: List<JsonObject>) = buildJsonObject { put(connection, page(nodes, from)) }
         fun issues() = repository.items.values.filter { GitHubIssue(project, it.number) !in pullRequests }.map { issue(project, it, deep = true) }
         val number = (variables["number"] as? JsonPrimitive)?.longOrNull
+        if (name == "Histories") return histories(project, repository, asked.getValue("query").jsonPrimitive.content)
         val answer = when (name) {
             "Items", "Hierarchy", "NativeLinks", "LastComments" -> list("issues", issues())
             "Labels" -> list("labels", repository.labels.map(::label))
@@ -154,6 +158,38 @@ class FakeGitHub(private val token: String) {
             }
         }
         return FakeResponse(200, body = buildJsonObject { putJsonObject("data") { put("repository", answer) } }.toString())
+    }
+
+    /** The histories of the work items that [query] names by aliases (providers R55): data and errors together for one that is not there. */
+    private fun histories(project: String, repository: Repository, query: String): FakeResponse {
+        val wanted = ALIAS.findAll(query).map { it.groupValues[1].toLong() }.toList()
+        if (wanted.size > heaviest) return failed("RESOURCE_LIMITS_EXCEEDED", "Resource limits for this query exceeded.")
+        val missing = mutableListOf<Long>()
+        val data = buildJsonObject {
+            putJsonObject("repository") {
+                for (number in wanted) {
+                    val self = GitHubIssue(project, number)
+                    if (number !in repository.items || self in pullRequests) {
+                        missing += number
+                        put("i$number", JsonNull)
+                        continue
+                    }
+                    putJsonObject("i$number") {
+                        for ((alias, name) in listOf("labels" to "LabelEvents", "milestones" to "MilestoneEvents")) put(alias, page(events[self to name].orEmpty().map { event(it, name) }, 0))
+                        if ("comments(" in query) put("comments", page(comments[self].orEmpty().map(::comment), 0))
+                    }
+                }
+            }
+        }
+        return FakeResponse(
+            200,
+            body = buildJsonObject {
+                put("data", data)
+                if (missing.isNotEmpty()) putJsonArray("errors") {
+                    for (number in missing) addJsonObject { put("type", "NOT_FOUND"); put("message", "Could not resolve to an Issue with the number of $number.") }
+                }
+            }.toString(),
+        )
     }
 
     /** What the REST address does of a write (providers R43, R44). */
@@ -367,6 +403,9 @@ class FakeGitHub(private val token: String) {
 
     private companion object {
         val NAME = Regex("^query (\\w+)\\(")
+
+        /** The work items that a query of several names. */
+        val ALIAS = Regex("i\\d+: issue\\(number: (\\d+)\\)")
 
         /** The writes, by what they are sent to: the repository, then what is named, then the link to remove. */
         val ROUTES = listOf(

@@ -80,7 +80,11 @@ internal data class FirstReading(val read: Int, val refused: String? = null)
  * The label and milestone events of a work item, as the tracker gives them (providers R8), and the instant just
  * before it was asked for them, [askedAt], on the clock of the record ([Record.now]).
  */
-internal class ItemEvents(val number: Long, val milestoneEvents: List<HistoryEvent>, val labelEvents: List<HistoryEvent>, val askedAt: Instant)
+internal class ItemEvents(
+    val number: Long, val milestoneEvents: List<HistoryEvent>, val labelEvents: List<HistoryEvent>, val askedAt: Instant,
+    /** Those that came with the events (providers R55), `null` when they are still to ask for. */
+    val comments: List<HumanComment>? = null,
+)
 
 /** What the base holds, for the learning page (machine-learning R35): in all, project by project, and what a copy of it would hold. */
 internal class BaseState(val counts: BaseCounts, val projects: List<ProjectCounts>, val content: BaseContent)
@@ -396,7 +400,7 @@ internal class Record private constructor(
     suspend fun recordHistory(tracker: DeliveryTracker, history: ItemEvents, project: String = delivery.project) {
         val withComments = readsComments && Capability.COMMENTS in tracker.capabilities && Capability.HIERARCHY in tracker.capabilities
         // Asked before the history is recorded: a refusal leaves the work item waiting for both.
-        val older = if (withComments) olderComments(tracker, history.number) else null
+        val older = if (withComments) history.comments ?: olderComments(tracker, history.number) else null
         histories(listOf(history), project)
         val named = if (project == delivery.project) mentions else rules(project)
         if (older != null) writing { base.recordOlderComments(delivery.apiUrl, project, history.number, older, today(), named) }

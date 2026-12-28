@@ -30,6 +30,7 @@ class HeldTracker(
     override suspend fun links(number: Long): List<Link> = inner.links(number)
     override suspend fun labelEvents(number: Long): List<HistoryEvent> = inner.labelEvents(number)
     override suspend fun milestoneEvents(number: Long): List<HistoryEvent> = inner.milestoneEvents(number)
+    override suspend fun histories(numbers: List<Long>, comments: Boolean): Map<Long, ReadHistory> = inner.histories(numbers, comments)
     override suspend fun comments(number: Long): List<Comment> = inner.comments(number)
     override suspend fun family(number: Long): WorkItemFamily = inner.family(number)
     override suspend fun hierarchy(): List<HierarchyItem> = inner.hierarchy()

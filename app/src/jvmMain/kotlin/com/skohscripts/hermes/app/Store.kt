@@ -83,6 +83,9 @@ data class BackfillCounts(val items: Int, val releases: Int, val stays: Int, val
 private const val CUT_READING = "history.cut"
 private const val CUT_EVENTS = "history.events"
 
+/** How many work items a reading of the history asks for ahead, in one call (storage R35). */
+private const val READ_AHEAD = 50
+
 /** After how many work items a reading of the history keeps what it read, and how many refusals stop one that no work item read tells apart (storage R25). */
 private const val KEPT_EVERY = 100
 private const val FIRST_REFUSALS = 3
@@ -90,12 +93,12 @@ private const val FIRST_REFUSALS = 3
 /**
  * Reads the label and milestone events of every cached work item of [settings]'s project from [tracker], by reads only, and
  * replaces the entry days and the state durations of [store] with what they settle (storage R25), telling [at] how far it is
- * before each. An item that the tracker refuses is skipped; what stops the reading is thrown, and [store] keeps the events
+ * before each, and whether it is about to ask the tracker. An item that the tracker refuses is skipped; what stops the reading is thrown, and [store] keeps the events
  * read, from which the next reading goes on. They go to [record] too, when there is one, with their real days (machine-learning R6).
  */
 internal suspend fun backfillHistory(
     tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, dependencies: DependencySettings?, requestLink: Regex, record: Record?,
-    at: (read: Int, items: Int) -> Unit = { _, _ -> },
+    at: (read: Int, items: Int, asks: Boolean) -> Unit = { _, _, _ -> },
 ): BackfillCounts {
     // In the order of the reading, the last one at the end.
     val events = withContext(Dispatchers.IO) { store.kept<List<KeptEvents>>(settings, CUT_EVENTS) }.orEmpty().associateByTo(mutableMapOf()) { it.number }
@@ -138,9 +141,24 @@ internal suspend fun backfillHistory(
         BackfillCounts(read.size, read.count { it.second.release != null }, stays.size, items.size - read.size)
     }
 
+    // What a call brought of the work items to come (R35).
+    val brought = mutableMapOf<Long, ItemEvents>()
+
+    suspend fun bring(next: List<WorkItem>) {
+        val asked = record?.now() ?: Instant.now()
+        try {
+            val read = patience.read { tracker.histories(next.map { it.number }, comments = record?.readsComments == true) }
+            for ((number, history) in read) brought[number] = ItemEvents(number, history.milestoneEvents, history.labelEvents, asked, history.comments)
+        } catch (e: TrackerException) {
+            // Each is then read alone, which says what is wrong.
+            if (e.reason is TrackerError.LimitReached) throw e
+        }
+    }
+
     suspend fun read(item: WorkItem) {
         val asked = record?.now() ?: Instant.now()
-        val read = patience.read { ItemEvents(item.number, tracker.milestoneEvents(item.number), tracker.labelEvents(item.number), asked) }
+        val read = brought.remove(item.number)
+            ?: patience.read { ItemEvents(item.number, tracker.milestoneEvents(item.number), tracker.labelEvents(item.number), asked) }
         events[item.number] = KeptEvents(item.number, seen(item), read.milestoneEvents, read.labelEvents)
         try {
             record?.recordHistory(tracker, read)
@@ -166,7 +184,9 @@ internal suspend fun backfillHistory(
         while (true) {
             withContext(Dispatchers.IO) { settle() }?.let { return it }
             for ((index, item) in left.withIndex()) {
-                at(events.size, items.size)
+                val ahead = index % READ_AHEAD == 0
+                at(events.size, items.size, ahead || item.number !in brought)
+                if (ahead) bring(left.subList(index, minOf(index + READ_AHEAD, left.size)))
                 try {
                     read(item)
                 } catch (e: TrackerException) {

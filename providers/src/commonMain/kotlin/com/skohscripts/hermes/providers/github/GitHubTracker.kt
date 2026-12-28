@@ -19,6 +19,8 @@ import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.MilestoneChange
 import com.skohscripts.hermes.core.NativeLinks
+import com.skohscripts.hermes.core.NoAnswer
+import com.skohscripts.hermes.core.ReadHistory
 import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
@@ -62,7 +64,7 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 /**
- * The GitHub connector (providers R34 to R37, R41 to R45): the issues of [project], `owner/repository`, at the API address
+ * The GitHub connector (providers R34 to R37, R41 to R45, R55 to R57): the issues of [project], `owner/repository`, at the API address
  * [apiUrl]. Every read is a query of the query endpoint, which leaves the pull requests out and gives the parents and the
  * links with the issues; every write is a REST request, whose address names the repository. [client] brings the engine,
  * [token] is asked for at each request and [descriptionWrites] gives what a description write needs, as for the GitLab
@@ -118,10 +120,76 @@ class GitHubTracker(
     }
 
     override suspend fun labelEvents(number: Long): List<HistoryEvent> =
-        events(number, LABEL_EVENTS, "label", "LabeledEvent") { it["label"]["name"].text() }
+        events(number, LABEL_EVENTS, "label", "LabeledEvent", ::labelName)
 
     override suspend fun milestoneEvents(number: Long): List<HistoryEvent> =
-        events(number, MILESTONE_EVENTS, "milestone", "MilestonedEvent") { it["milestoneTitle"].text() }
+        events(number, MILESTONE_EVENTS, "milestone", "MilestonedEvent", ::milestoneName)
+
+    /** How many work items a query of [histories] names: half as many once GitHub refused one as too heavy (R56). */
+    @Volatile
+    private var batch = BATCH
+
+    override suspend fun histories(numbers: List<Long>, comments: Boolean): Map<Long, ReadHistory> {
+        val read = mutableMapOf<Long, ReadHistory>()
+        var from = 0
+        while (from < numbers.size) {
+            val asked = numbers.subList(from, minOf(from + batch, numbers.size))
+            try {
+                read += together(asked, comments)
+            } catch (e: TrackerException) {
+                if (!tooHeavy(e.reason)) throw e
+                // One work item refused too: the size is not the cause, and what is left is read alone (R56).
+                if (asked.size == 1) {
+                    batch = BATCH
+                    return read
+                }
+                batch = asked.size / 2
+                continue
+            }
+            from += asked.size
+        }
+        return read
+    }
+
+    private fun tooHeavy(reason: TrackerError) = reason is TrackerError.UnexpectedAnswer || reason is TrackerError.HttpStatus && reason.status in listOf(502, 504) ||
+        reason is TrackerError.Unreachable && reason.why == NoAnswer.SILENT
+
+    /** One query for the histories of [numbers]; one that the answer does not give whole is left out (R57). */
+    private suspend fun together(numbers: List<Long>, comments: Boolean): Map<Long, ReadHistory> {
+        val fields = "labels: ${timeline(LABEL_TYPES)} milestones: ${timeline(MILESTONE_TYPES)}" +
+            if (comments) " comments(first: 100) { nodes { $COMMENT } }" else ""
+        val issues = numbers.joinToString(" ") { "i$it: issue(number: $it) { ...History }" }
+        val repository = query("query Histories(\$owner: String!, \$name: String!) { repository(owner: \$owner, name: \$name) { $issues } } fragment History on Issue { $fields }")
+        return numbers.mapNotNull { number ->
+            val issue = repository["i$number"] as? JsonObject ?: return@mapNotNull null
+            val milestones = rest(issue["milestones"], MILESTONE_EVENTS, number) ?: return@mapNotNull null
+            val labels = rest(issue["labels"], LABEL_EVENTS, number) ?: return@mapNotNull null
+            val said = if (comments) issue["comments"]["nodes"] as? JsonArray ?: return@mapNotNull null else null
+            number to ReadHistory(history(milestones, "MilestonedEvent", ::milestoneName), history(labels, "LabeledEvent", ::labelName), said?.let { written(it.seen()) })
+        }.toMap()
+    }
+
+    /** The events of the first page [list] of a work item and of the pages after it, by the query of R8; `null` when they are not whole. */
+    private suspend fun rest(list: JsonElement?, document: String, number: Long): List<JsonElement>? {
+        val nodes = (list["nodes"] as? JsonArray)?.toMutableList() ?: return null
+        if (list["pageInfo"]["hasNextPage"].text() == "true") {
+            val after = list["pageInfo"]["endCursor"].text().ifEmpty { return null }
+            try {
+                nodes += nodes(document, "timelineItems", EVENT_PAGES - 1, "2,000 events", number, after)
+            } catch (e: TrackerException) {
+                if (e.reason is TrackerError.LimitReached) throw e
+                return null
+            }
+        }
+        return nodes.takeIf { all -> all.all { it is JsonObject } }
+    }
+
+    private fun labelName(event: JsonElement) = event["label"]["name"].text()
+
+    private fun milestoneName(event: JsonElement) = event["milestoneTitle"].text()
+
+    private fun history(nodes: List<JsonElement>, added: String, name: (JsonElement) -> String) =
+        nodes.map { HistoryEvent(0, it["__typename"].text() == added, it["createdAt"].text(), name(it)) }.sortedBy { it.createdAt }
 
     override suspend fun comments(number: Long): List<Comment> =
         nodes(COMMENTS, "comments", 20, "2,000 comments of work item #$number", number).map { Comment(it["body"].text()) }
@@ -274,9 +342,7 @@ class GitHubTracker(
     }
 
     private suspend fun events(number: Long, document: String, what: String, added: String, name: (JsonElement) -> String): List<HistoryEvent> =
-        nodes(document, "timelineItems", 20, "2,000 $what events of work item #$number", number)
-            .map { HistoryEvent(0, it["__typename"].text() == added, it["createdAt"].text(), name(it)) }
-            .sortedBy { it.createdAt }
+        history(nodes(document, "timelineItems", EVENT_PAGES, "2,000 $what events of work item #$number", number), added, name)
 
     private fun workItem(issue: JsonElement?): WorkItem = WorkItem(
         number = issue.long("number"),
@@ -336,9 +402,9 @@ class GitHubTracker(
      * error naming [bound]. An entry the token may not see fails the read: a shorter list would pass for the whole one,
      * and a refresh would drop the rest of the cache (R35).
      */
-    private suspend fun nodes(document: String, connection: String, maxPages: Int, bound: String, item: Long? = null): List<JsonElement> {
+    private suspend fun nodes(document: String, connection: String, maxPages: Int, bound: String, item: Long? = null, from: String? = null): List<JsonElement> {
         val nodes = mutableListOf<JsonElement>()
-        var after: String? = null
+        var after = from
         repeat(maxPages) {
             val page = query(document, item, after, listOf(connection), whole = true)[connection]
             nodes += page["nodes"].list()
@@ -428,6 +494,10 @@ class GitHubTracker(
         private val UNSEEN = setOf("NOT_FOUND", "FORBIDDEN")
 
         private const val ITEM_PAGES = 100
+        private const val EVENT_PAGES = 20
+
+        /** The work items of one query of [histories] (R55). */
+        private const val BATCH = 50
         private const val ITEM_BOUND = "10,000 work items"
 
         /** The comments that [LAST_COMMENTS] asks of each issue. */
@@ -462,8 +532,18 @@ class GitHubTracker(
         private val LINKS = issueQuery(
             "Links", LINK_TYPES.joinToString(" ") { (connection, _) -> "$connection(first: 100) { pageInfo { hasNextPage } nodes { number fullDatabaseId $HOME } }" },
         )
-        private val LABEL_EVENTS = events("LabelEvents", "LABELED_EVENT, UNLABELED_EVENT", listOf("LabeledEvent", "UnlabeledEvent"), "label { name }")
-        private val MILESTONE_EVENTS = events("MilestoneEvents", "MILESTONED_EVENT, DEMILESTONED_EVENT", listOf("MilestonedEvent", "DemilestonedEvent"), "milestoneTitle")
+        /** The events of one kind: their types, the objects of the answer and the field that names what was added or removed. */
+        private class Kind(val types: String, val events: List<String>, val field: String)
+
+        private val LABEL_TYPES = Kind("LABELED_EVENT, UNLABELED_EVENT", listOf("LabeledEvent", "UnlabeledEvent"), "label { name }")
+        private val MILESTONE_TYPES = Kind("MILESTONED_EVENT, DEMILESTONED_EVENT", listOf("MilestonedEvent", "DemilestonedEvent"), "milestoneTitle")
+
+        private val LABEL_EVENTS = events("LabelEvents", LABEL_TYPES)
+        private val MILESTONE_EVENTS = events("MilestoneEvents", MILESTONE_TYPES)
+
+        /** A page of the events of [kind] of an issue, [after] naming the variable of the page it follows. */
+        private fun timeline(kind: Kind, after: String = "") = "timelineItems(first: 100, ${after}itemTypes: [${kind.types}]) { pageInfo { hasNextPage endCursor } nodes { __typename " +
+            kind.events.joinToString(" ") { "... on $it { createdAt ${kind.field} }" } + " } }"
         private val HIERARCHY = issues("Hierarchy", "number title state url $HOME parent { number $HOME }")
         private val NATIVE_LINKS = issues(
             "NativeLinks", "number parent { title state url } " + listOf("blockedBy", "blocking").joinToString(" ") { "$it(first: 100) { pageInfo { hasNextPage } nodes { title state url } }" },
@@ -472,9 +552,6 @@ class GitHubTracker(
         private val COMMENTS = issueQuery("Comments", "comments(first: 100, after: \$after) { pageInfo { hasNextPage endCursor } nodes { body } }")
         private val FAMILY = issueQuery("Family", "$FAMILY_FIELDS subIssues(first: 100) { pageInfo { hasNextPage } nodes { $FAMILY_FIELDS } }")
 
-        private fun events(name: String, types: String, events: List<String>, field: String) = issueQuery(
-            name, "timelineItems(first: 100, after: \$after, itemTypes: [$types]) { pageInfo { hasNextPage endCursor } nodes { __typename " +
-                events.joinToString(" ") { "... on $it { createdAt $field }" } + " } }",
-        )
+        private fun events(name: String, kind: Kind) = issueQuery(name, timeline(kind, "after: \$after, "))
     }
 }
