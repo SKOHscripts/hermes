@@ -391,7 +391,7 @@ internal fun FlowOrPhrasingContent.naming(says: String, name: FlowOrPhrasingCont
     +says.substringAfter(HERE)
 }
 
-/** The roadmap of the page "Milestones" (forecast R28): the placed releases of the tracker [of] on one axis, their overlaps, their gaps and their overloads. */
+/** The roadmap of the page "Releases" (forecast R28): the placed releases of the tracker [of] on one axis, their overlaps, their gaps and their overloads. */
 internal fun FlowContent.roadmap(releases: Releases, of: Reached) {
     val placed = releases.roadmap
     val holds = if (placed == null) {

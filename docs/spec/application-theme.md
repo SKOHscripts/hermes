@@ -423,7 +423,7 @@ no value of its own and nothing fetched from elsewhere.
   report and the documentation. A retired word comes back in a catalogue only in the keys that the table leaves to
   it.
 - **R33.** A heading of the navigation with several pages names an activity, never one of them. With several trackers
-  the last heading, "Report" alone otherwise, is "Review" / "Faire le point" and holds "Report" and "Product".
+  the heading "Report" is "Review" / "Faire le point" and holds "Report" and "Product".
 
 ### Business rules and data
 
@@ -438,6 +438,9 @@ no value of its own and nothing fetched from elsewhere.
   | Report / Rapport | Report; for a product of several trackers (`product.md` R44) the heading is Review / Faire le point, with Report and Product / Produit |
   | Set up / Configurer | Settings, Roles, Learning |
 
+  Nothing opens under the pointer and no script is needed: the second row is always shown. The addresses of the
+  pages do not change. A shared view keeps the headings that still hold one of its pages (`exports-and-sharing.md`
+  R11).
 - **The words of the interface** (R32). The code, the addresses and the specs keep the words of the trackers
   (`milestone` is the name of a field); the interface says the words of this table.
 
@@ -445,13 +448,9 @@ no value of its own and nothing fetched from elsewhere.
   |---|---|---|---|
   | what the team delivers | release | version | "milestone" / "jalon", but where the reader must find the object in the tracker (help of a setting) or reads what HERMES writes there (lines of a dependency run and of a dry run) |
   | the number of a software, the target version of a request | version | version | "release" |
-  | the unit of work of the delivery tracker | work item | fiche | "issue", "ticket" |
+  | the unit of work of the delivery tracker | work item | fiche | "ticket"; "issue" but where the tracker's own word is quoted |
   | what each synchronisation did (page `/history`) | sync log | journal | "history" / "historique" |
   | what was read in the tracker or recorded of the work items over time | history | historique | "sync log" / "journal" |
-
-  Nothing opens under the pointer and no script is needed: the second row is always shown. The addresses of the
-  pages do not change. A shared view keeps the headings that still hold one of its pages (`exports-and-sharing.md`
-  R11).
 - **Red** is for an error, an overrun and a delay; **green** for what is done; the accent for links, the focus
   ring and the current page (theme, direction points 1 and 2). A state is a word, never a colour alone.
 - **What a copy takes with it** (the to-do list, the table of the links to copy) keeps its inline styles: a mail

@@ -493,7 +493,7 @@ first refresh, HERMES also writes a compressed copy of that file into `backups/`
 copy reads back, and keeps the copies of the last 7 days and the first copy of each of the last 4 weeks
 (`learning.backupDays` and `learning.backupWeeks` on the "Settings" page; 0 for both writes none). If `learning.db` is
 damaged, HERMES sets it aside as `learning-damaged-<day>.db`, starts a new one, says so at its start, and deletes no
-copy until you have deleted the file set aside. The "Learning" page, under "Settings", shows what is recorded: since
+copy until you have deleted the file set aside. The "Learning" page, under "Set up", shows what is recorded: since
 when, how many work items, events, comments and forecasts, project by project, the size of the file, and the copies
 kept; it never shows a title, a description or a comment. Its button "Forget what was learned" deletes the base and its
 copies after a box is ticked, and nothing else; the record then starts again at the next refresh, unless you turn it
@@ -570,7 +570,7 @@ key of your profile or a right for example. You can search the table, or keep wh
 The navigation has two rows. The first holds "Today" and five headings: "Steer" (To do, What HERMES sees, Work
 items, Categorise, Themes), "Deliver" (Releases, Release notes), "Connect" (Links, Synchronise, Sync log), "Report" and
 "Set up" (Settings, Roles, Learning). A heading opens the first of its pages, and the second row shows the pages of
-the heading you are in. The cards and the tiles of "Today" stand under the same headings.
+the heading you are in. With several trackers, the heading "Report" is "Review" and holds "Report" and "Product". The cards and the tiles of "Today" stand under the same headings.
 
 ## The CI robot
 

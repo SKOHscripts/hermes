@@ -584,7 +584,7 @@ taken alone.
     (R12). "Next release" is the open milestone that comes first by due date, an overdue one included, those without a
     due date last, with its due date. A tracker never read says "never refreshed" and "–" for the counts and the release. A tracker whose
     parts have no `backlog` has "–" for the two counts, and one without `releases` for the next release (R48).
-  - The page is under the heading "Report" of the navigation, for a product of several trackers only. It opens to who
+  - The page is under the heading "Review" of the navigation ("Report" with one tracker, `application-theme.md` R33), for a product of several trackers only. It opens to who
     may read the work items, has the button "Refresh" (`work-queues.md` R25), reads nothing from a tracker, and a
     shared view shows it (`exports-and-sharing.md` R11). The table of the features lists it for a product of several
     trackers only (`feature-guide.md`), so with one tracker the pages stay as they are (R2).
@@ -871,7 +871,7 @@ Acceptance, by the owner:
   issues, epics and blockers as the Gantt of wip on the same day, and scenario S13 is replayed. Done on 2026-12-28, with
   HERMES behind a local program that passes on the reads of these three repositories and nothing else: 34 open issues on
   GitHub, in the Gantt and in HERMES (wip 4, hermes 24, Kairos 6), and the 14 open blockers of the Gantt all found in HERMES, the
-  three that cross two repositories on the page "Product". The two lists were not found equal: the comparison was on 46
+  three that cross two repositories on the page "Product". This does not show that the two sets are equal: the comparison was on 46
   pairs, mentions included. The two epics have their open sub-issues under them, those of the other
   repositories included, and "Themes" gives the progress of each step by repository. The first reading took 31 requests
   and less than 10 seconds.

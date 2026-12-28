@@ -16,7 +16,7 @@
 // inside the window: the first row of "Work items", the explanation of the list of "To do", the main button of
 // "Synchronise", of "Links", of the edit page of a work item and of "Settings" when it has one (the demo keeps no
 // profile file, so it has none), and the bar of "Work items" and of the edit page once the page is scrolled to its
-// middle. "Row menus" (R13) opens the menu of each row of "Milestones", of "Themes" and of "Links" and lists a row that grows, a
+// middle. "Row menus" (R13) opens the menu of each row of "Releases", of "Themes" and of "Links" and lists a row that grows, a
 // page that widens or a panel cut by the window.
 // "Phone" (R29 to R31) opens each page at 360 px and lists a row of the navigation that takes several lines, the entry of the
 // page shown when it is out of sight and the states when they are not beside the name; on "Work items", filters that
@@ -254,7 +254,7 @@ let checks = 0;
 try {
   const first = await browser.newPage({ viewport: { width: 1280, height: HEIGHT } });
   const paths = [...await navigation(first), BLOCKED];
-  // The page of a release is under no menu: the first one that "Milestones" names.
+  // The page of a release is under no menu: the first one that "Releases" names.
   await first.goto(`${base}/milestones`, { waitUntil: "load" });
   paths.push(await first.locator('a[href^="/milestones/"]').first().getAttribute("href"));
   await first.goto(base + BLOCKED, { waitUntil: "load" });

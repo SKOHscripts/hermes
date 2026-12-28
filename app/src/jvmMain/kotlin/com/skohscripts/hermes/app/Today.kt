@@ -121,7 +121,7 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
         else -> TodayLine(page, message("today.$key.none", days))
     }
 
-    /** The releases that are late or at risk, and the next due date (skeleton R36), as "Milestones" has them on that [day]. */
+    /** The releases that are late or at risk, and the next due date (skeleton R36), as "Releases" has them on that [day]. */
     private suspend fun releases(day: LocalDate, items: (Reached) -> List<WorkItem>): List<TodayLine> {
         val now = kotlinx.datetime.LocalDate.parse("$day")
         val dated = covering(Part.RELEASES).flatMap { one ->

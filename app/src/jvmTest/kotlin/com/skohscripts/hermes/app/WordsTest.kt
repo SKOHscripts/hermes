@@ -23,8 +23,14 @@ class WordsTest {
     private val retired = listOf(
         Retired("en", "milestone", tracker),
         Retired("fr", "jalon", tracker),
-        // The number of a software, or the target version of a request.
-        Retired("en", "version", listOf("releaseNote.field.version", "links.", "workbook.label.version", "history.source.", "history.request.", "settings.help.", "exports.", "run.VERSION_PREFIX_ADDED", "learning.")),
+        // The number of a software (that of a component of a release note too), or the target version of a request.
+        Retired("en", "version", listOf("releaseNote.field.version", "links.", "workbook.label.version", "history.source.", "history.request.", "exports.", "run.VERSION_PREFIX_ADDED", "learning.",
+            "settings.help.dependencies.releaseSuffix", "settings.help.dependencies.columns", "settings.help.dependencies.requestContext.fields",
+            "settings.help.requestTracker.versionLabelPrefix", "settings.help.priorities.steeringBlock.version")),
+        // "Issues" is the name of a permission of GitHub.
+        Retired("en", "issue", listOf("settings.secret.scope")),
+        Retired("en", "ticket", emptyList()),
+        Retired("fr", "ticket", emptyList()),
         // "history" is what is read in the tracker or recorded of the work items, never the page of the synchronisations.
         Retired("en", "history", past),
         Retired("fr", "historique", past),

@@ -2160,7 +2160,7 @@ class ProductPagesTest {
             for (row in table(client.get("/product").bodyAsText(), "Trackers").drop(1)) assertEquals(listOf("never refreshed", "–", "–", "–"), row.drop(3))
             val said = client.get("/product").bodyAsText().substringAfter("What a provider does not give").substringBefore("</ul>")
             val start = "The github connector gives milestones no start date: their form has none, and the roadmap has no declared start for them."
-            val files = "The github connector cannot read the files attached to an issue: release notes embed none of their images."
+            val files = "The github connector cannot read the files attached to a work item: release notes embed none of their images."
             val relates = "The github connector reads “relates to” links and writes none: HERMES adds and removes none."
             val moved = "The github connector does not say where a moved work item went: a blocker that names its old number stays unread."
             assertEquals(listOf("lib: $start", "lib: $files", "lib: $relates", "lib: $moved", "site: $start", "site: $files", "site: $moved"), Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(said).map { visible(it.groupValues[1]) }.toList())

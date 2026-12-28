@@ -109,7 +109,8 @@ internal val PAGE_NAMES = (PAGES + PRODUCT_PAGE).toMap()
 
 /**
  * The headings that the navigation shows to [viewer], each with its pages: all of them, or those of a shared view
- * under the headings that still hold one (exports-and-sharing R11); with several trackers, "Product" beside "Report".
+ * under the headings that still hold one (exports-and-sharing R11); with several trackers, "Product" beside "Report",
+ * under the heading "Review" (application-theme R33).
  */
 internal fun headingsFor(viewer: Viewer?): List<Heading> {
     val headings = if (viewer?.shared != true) {

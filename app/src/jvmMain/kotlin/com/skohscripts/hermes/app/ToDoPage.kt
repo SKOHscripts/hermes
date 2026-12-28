@@ -144,7 +144,7 @@ internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, no
             }
             val page = ToDo(shown, names, kept, notHere, notice.take(), reading, day)
             val rows = shown.map { it.of.name }.toSet()
-            // A release that ends before the one that waits is for "Milestones" (insights § Where an insight is shown).
+            // A release that ends before the one that waits is for "Releases" (insights § Where an insight is shown).
             val block = insights.block(call, store) { insight -> insight.fact != Fact.RELEASE_ENDS_BEFORE && insight.about.any { it.ref.tracker in rows } }
             call.respondHtml { toDoView(page, call.viewer, block) }
         }
