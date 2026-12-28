@@ -870,8 +870,9 @@ Acceptance, by the owner:
 - **A1.** The suite profile is opened on the three repositories, read-only. The page "Product" gives the same open
   issues, epics and blockers as the Gantt of wip on the same day, and scenario S13 is replayed. Done on 2026-12-28, with
   HERMES behind a local program that passes on the reads of these three repositories and nothing else: 34 open issues on
-  GitHub, in the Gantt and in HERMES (wip 4, hermes 24, Kairos 6), and the same 14 open blockers, the three that cross
-  two repositories on the page "Product". The two epics have their open sub-issues under them, those of the other
+  GitHub, in the Gantt and in HERMES (wip 4, hermes 24, Kairos 6), and the 14 open blockers of the Gantt all found in HERMES, the
+  three that cross two repositories on the page "Product". The two lists were not found equal: the comparison was on 46
+  pairs, mentions included. The two epics have their open sub-issues under them, those of the other
   repositories included, and "Themes" gives the progress of each step by repository. The first reading took 31 requests
   and less than 10 seconds.
 - **A2.** On the texts of the public projects used for the measures, kept out of the repository, the proposals of R21
