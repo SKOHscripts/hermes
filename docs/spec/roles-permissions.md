@@ -147,6 +147,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/history` | `history.read` | |
   | `/learning` | `delivery.read` | |
   | `/settings` | `settings.own` | |
+  | `/settings/labels` (`label-words.md` R1) | `settings.admin` | `settings.admin` |
   | `/settings/secrets`, `/settings/menu-entry` (`desktop.md` R5) | | `settings.own` |
   | `/restart`, and `/quit` and `/demo`, which are only written to (`desktop.md` R4, R13, R18) | `settings.own` | `settings.own` |
   | `/links/sync`, `/links/<request>/sync` | | `project.manage` |

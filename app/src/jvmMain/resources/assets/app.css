@@ -469,6 +469,30 @@ td.col-main .folded .mono { white-space: nowrap; }
   .control { max-width: none; }
 }
 
+/* The meanings of the labels (label-words R13): a column each in a wide card; in a narrower one each label is a block,
+   and each circle has its name beside it. */
+.label-words .name { position: absolute; width: var(--line-width); height: var(--line-width); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.label-words td label { justify-content: center; min-width: var(--target); min-height: var(--target); }
+.label-words td.meaning { text-align: center; }
+.table-card.label-words thead th { overflow-wrap: normal; padding-inline: var(--space-1); text-align: center; }
+.table-card.label-words thead th:first-child { text-align: left; padding-left: var(--space-4); }
+.label-words td { padding-inline: var(--space-1); }
+/* The panel of the other labels gives its padding back: its card is as wide as the one above, a table where that one is. */
+.fold > .label-words { margin-inline: calc(-1 * var(--space-5)); }
+@container table (width < 76rem) {
+  .label-words :is(table, tbody) { display: block; }
+  .label-words thead { display: none; }
+  .label-words tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); padding: var(--space-3) var(--space-4); }
+  .label-words tr + tr { border-top: var(--line-width) solid var(--hairline); }
+  .table-card.label-words :is(th, td), .table-card.label-words tbody tr + tr > * { display: block; position: static; padding: 0; border: 0; background: none; }
+  .table-card.label-words th { flex: 1 1 60%; text-align: left; }
+  /* The circles start on the line after the name and its number. */
+  .label-words tr::after { content: ""; order: 1; flex-basis: 100%; }
+  .table-card.label-words td.meaning { order: 2; text-align: left; }
+  .label-words td.meaning label { justify-content: flex-start; }
+  .label-words .name { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+}
+
 /* ---- A page whose main content is a wide table (R18) ------------------------------------------------------------- */
 body.page-data { max-width: var(--page-max-data); }
 /* Past the width of the other pages its figures do not spread: a number stays near its neighbours. */

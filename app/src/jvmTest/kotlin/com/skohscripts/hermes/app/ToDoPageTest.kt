@@ -168,9 +168,11 @@ class ToDoPageTest {
         val states = "The profile names no workflow states: the queues need them."
         val queues = "The profile does not say which workflow state feeds which queue."
         fun link(field: String) = " <a href=\"/settings#$field\">Settings</a>"
+        // Without any state, the items bear none: the sentence of label-words R2 takes the place, but where they need none.
+        val ready = WorkQueueSettings(withoutState = "nextToStart")
         for ((profile, said) in listOf(
-            example.copy(dependencies = null, workQueues = null) to states + link("has:dependencies"),
-            example.copy(dependencies = example.dependencies!!.copy(workflowStates = emptyList())) to states + link("v:dependencies.workflowStates"),
+            example.copy(dependencies = null, workQueues = ready) to states + link("has:dependencies"),
+            example.copy(dependencies = example.dependencies!!.copy(workflowStates = emptyList()), workQueues = ready) to states + link("v:dependencies.workflowStates"),
             example.copy(workQueues = null) to queues + link("has:workQueues"),
             example.copy(workQueues = WorkQueueSettings()) to queues + link("has:workQueues.stateQueues"),
             // A profile that lists its trackers has no form on "Settings".
@@ -191,6 +193,23 @@ class ToDoPageTest {
         assertEquals("<p>${link("has:workQueues")}</p>", linked(Permission.ADMIN_SETTINGS))
         // The page "Settings" of a demo has no field to lead to.
         assertEquals("<p></p>", linked(Permission.ADMIN_SETTINGS, demo = true))
+    }
+
+    /** label-words R2: while no open work item bears a state of the profile, "To do" says so and leads to the page of the labels; the sentence alone without the right or for a list of trackers, neither on a shared view, nothing once a state is borne. */
+    @Test
+    fun leadsToTheLabelsWhileNoStateIsBorne() {
+        val said = "None of the 2 open work items bears a state of the profile."
+        val link = " <a href=\"/settings/labels\">Say what your labels mean</a>"
+        cache(item(1, "Doing"), item(2))
+        pages { client -> assertTrue("<p>$said$link</p>" in client.get("/to-do").bodyAsText().replace(Regex(">\\s+<"), "><")) }
+        pages(example.copy(deliveryTracker = example.deliveryTracker.copy(name = "app"))) { client ->
+            val html = client.get("/to-do").bodyAsText()
+            assertTrue(said in html && "/settings/labels" !in html, html)
+        }
+        // Nothing where an item without state is ready (product R14).
+        pages(example.copy(workQueues = WorkQueueSettings(withoutState = "nextToStart"))) { client -> assertFalse("bears a state" in client.get("/to-do").bodyAsText()) }
+        cache(item(1, "state::doing"), item(2))
+        pages { client -> assertFalse("bears a state" in client.get("/to-do").bodyAsText()) }
     }
 
     /** work-queues R24: without an open item, the page asks for a refresh until the project was read, says after that that the project has none, and keeps the refresh line, its button and the settings. */

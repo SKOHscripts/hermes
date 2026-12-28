@@ -44,6 +44,7 @@ fixing a row each need their right (`roles-permissions.md` R10).
   not `false`, a theme of a work item is *to specify* when a label of the project is one of its sub-themes, the
   theme followed by the separator, and the item carries none of its sub-themes; the criterion whose prefix is the
   themes' is then missing on that item, with its values kept (TRI-09).
+  The prefix of the themes and that of their criterion are compared without the space at the end of the former.
 
 #### The view
 
@@ -96,6 +97,7 @@ fixing a row each need their right (`roles-permissions.md` R10).
   <prefix>, …" (TRI-13), and the state labels of R9, "State labels that the workflow of the profile does not name:
   <label> (<n>), …" (TRI-06). When the profile has no `categorisation` object, the page says "The profile has no
   categorisation criteria.", followed by the link to the setting (`settings.md` R10), and nothing else (TRI-18).
+  A profile whose list of criteria is empty, which the page of the labels may leave, is shown as one without criteria.
 - **R11.** When `POST /categorisation/<number>` is requested for an open work item of the cache, HERMES takes the
   labels the form gives, one list per criterion on the row, which offers the values of R7 that the item lacks
   after "no change" for an exclusive criterion and "add none" for another, a criterion with nothing to offer
@@ -151,7 +153,8 @@ fixing a row each need their right (`roles-permissions.md` R10).
   (`CategorisationTest.kt::plansScopedLabels`, and the replay).
 - R9: the labels counted and ordered, no common prefix (`CategorisationTest.kt::listsUnknownStateLabels`, and the
   replay).
-- R10: the page, its figures, its choices and what each sends, its rows and their chips, its hints, a window that
+- R10: an empty list of criteria (`CategorisationPageTest.kt::takesAnEmptyListForNoCriteria`);
+  the page, its figures, its choices and what each sends, its rows and their chips, its hints, a window that
   the list does not offer, and a profile without criteria (`CategorisationPageTest.kt::listsWhatToCategorise`); the name
   of the last column on a tracker only read (`CategorisationPageTest.kt::namesWhatItCannotFix`).
 - R11: an exclusive value replaced, a value added, a theme and its parents in one write, nothing to change, a label that is no value, a failure, the

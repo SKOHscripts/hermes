@@ -1104,7 +1104,8 @@ class ProductPagesTest {
             pages(product, reached(product)) { client -> for (address in addresses) answers += client.get(address).bodyAsText() }
             answers
         }
-        assertEquals(answers[1], answers[0])
+        // The link to the page of the labels is the one thing that a list of trackers does not have (label-words R2).
+        assertEquals(answers[1].map { it.replace(" <a href=\"/settings/labels\">Say what your labels mean</a>", "") }, answers[0])
         for (page in answers[0].filter { "<html" in it }) assertFalse("Tracker" in page || "app#1" in page || "Not in this page" in page || "tracker=" in page, page)
         assertTrue(answers[0][3].drop(1).startsWith("number;title;"), answers[0][3])
     }

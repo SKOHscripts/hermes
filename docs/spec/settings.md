@@ -42,6 +42,7 @@ changes without opening a specification.
   (`encryption.md` R9, R11) and a link to the roles. One form holds all that its button saves: for "settings and roles"
   the secrets and the profile are one form, whose button is "Save the settings" (R3). In a demo, which has no profile
   file and no keyring, it says "The demo has no settings to change." and shows no form (CFG-01, CFG-02, CFG-29).
+  Above the sections of "Profile", the form starts with the link "Say what your labels mean" (`label-words.md` R2).
 - **R2.** The form of the profile has one section per part of the profile, in the order of the profile's keys:
   "General" for the keys of the first level, then one per object of the first level, each a folded panel of the
   theme (`application-theme.md` R11). Each key has one field,
@@ -77,6 +78,7 @@ changes without opening a specification.
     the new one, where the next start looks for them; an account that already holds a secret keeps it. A secret typed
     in the same form goes under the new name, whatever is there, and a box "Clear" clears the one of the former name.
     The former entry then leaves the keyring (R13), and the address of each secret follows it (R18).
+  The page of the labels writes the file by the same check, copy and move (`label-words.md` R8).
 - **R4.** A profile saved applies once HERMES restarts, a secret at once (R9). The page says so under its heading: "What
   you save here applies once HERMES restarts. A token or a key serves at once." The notice of a save says "Settings
   saved: restart HERMES to apply them." while the file differs from the profile that runs or a secret waits (R9), and

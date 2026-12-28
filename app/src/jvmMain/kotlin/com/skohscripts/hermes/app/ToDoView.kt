@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.profile.asksForState
+import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.queues.Importance
 import com.skohscripts.hermes.core.queues.InitiativeLine
 import com.skohscripts.hermes.core.queues.InitiativeQueue
@@ -289,6 +291,11 @@ internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null, insights: (FlowCo
     }
 }
 
+private val ToDoModel.bearsNoState: Boolean get() {
+    val states = dependencies.workflowStates.map { it.lowercase() }.toSet()
+    return items.values.none { item -> item.state == WorkItemState.OPEN && item.labels.any { it.lowercase() in states } }
+}
+
 private val ToDoModel.stateQueues: Map<Queue, List<String>> get() = queueRules(dependencies, queues).stateQueues
 
 /** Whether the short copy, which holds two queues, has something to take of the tracker: a state that feeds one of them (work-queues R23). */
@@ -296,6 +303,18 @@ private val ToDoModel.inBrief: Boolean get() = BRIEF.any { !stateQueues[it].isNu
 
 /** That the tracker of [model] has no open work item to show (work-queues R24), or what its queues lack to sort them, outside what a copy takes (R23); HERMES may be [reading] it by itself (product R52). */
 private fun FlowContent.lacking(model: ToDoModel, reading: Boolean, viewer: Viewer?) {
+    // Before the settings that the queues lack: the words of the profile are not those of the project (label-words R2).
+    if (model.plan.total > 0 && model.of.profile.asksForState && model.bearsNoState) {
+        if (viewer?.shared == true) return
+        p {
+            +model.of.said(message("toDo.noStateBorne", model.plan.total))
+            if (model.of.profile.changedBy(viewer)) {
+                +" "
+                a(href = LABELS_PAGE) { +message("labels.link") }
+            }
+        }
+        return
+    }
     val (said, setting) = when {
         model.plan.total == 0 -> (if (model.refreshedAt != null) "toDo.none" else if (reading) "refresh.first" else "toDo.empty") to null
         model.dependencies.workflowStates.isEmpty() -> "toDo.noStates" to "dependencies.workflowStates"

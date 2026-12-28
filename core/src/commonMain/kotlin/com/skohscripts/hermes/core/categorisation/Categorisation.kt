@@ -36,7 +36,7 @@ class Categorised(val item: WorkItem, val values: List<List<String>>, val missin
 fun categorise(item: WorkItem, criteria: List<Criterion>, known: Set<String>, themes: ThemeSettings?): Categorised {
     val values = criteria.map { criterion -> item.labels.filter { labelFills(it, criterion.prefix) } }
     val imprecise = if (themes == null) emptyList() else impreciseThemes(item.labels, known, themes)
-    val missing = criteria.indices.filter { values[it].isEmpty() || (imprecise.isNotEmpty() && criteria[it].prefix == themes?.prefix) }
+    val missing = criteria.indices.filter { values[it].isEmpty() || (imprecise.isNotEmpty() && criteria[it].prefix == themes?.prefix?.trimEnd()) }
     return Categorised(item, values, missing, imprecise)
 }
 

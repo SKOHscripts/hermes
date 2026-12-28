@@ -56,6 +56,10 @@ class CategorisationTest {
     /** categorisation R4, R5, R6, R7: the open items of the window, the counts before the filters, the filter on a criterion, the complete rows on demand, both orders, and the values offered. */
     @Test
     fun buildsTheView() {
+        // A theme prefix that ends with a space is that of the criterion written without it.
+        val area = ThemeSettings("area: ", ":")
+        val specify = categorise(item(9, null, "area: a"), listOf(Criterion("Theme", "area:")), setOf("area: a", "area: a:b"), area)
+        assertEquals(listOf(0), specify.missing)
         fun view(query: TriageQuery, precise: Boolean = false) = triageView(items, criteria, themes.takeIf { precise }, query, "2026-03-18")
         fun rows(query: TriageQuery, precise: Boolean = false) = view(query, precise).rows.map { it.item.number }
 

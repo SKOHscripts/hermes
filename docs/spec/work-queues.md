@@ -193,6 +193,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   does not say which workflow state feeds which queue." when `workQueues.stateQueues` names none. The button "Copy next
   developments and analyses" is left out when no state feeds "next to start" nor "to specify", since it copies these two
   queues (R33), unless an item without state goes to "next to start" (`product.md` R14).
+  While no open work item bears a state of the profile, the sentence and the link of `label-words.md` R2 take the place of
+  what this requirement says, unless the profile takes an item without state for one that is ready (`product.md` R14).
 - **R24.** When the cache holds no open work item of the project, the page shows, in place of the list, "The cache
   holds no open work item: refresh the backlog." (QUE-29) until the project was read once, or, while HERMES reads it by
   itself, the sentence of `storage.md` R29; and after that "The project has no open work item: those you create in the

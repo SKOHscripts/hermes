@@ -126,7 +126,8 @@ internal fun Application.categorisationPage(
     today: () -> String = { LocalDate.now().toString() },
 ) {
     val covered = trackers.filter { Part.BACKLOG in it.profile.deliveryTracker.parts }
-    val criteria = covered.mapNotNull { one -> one.profile.categorisation?.let { one to it.criteria() } }.toMap()
+    // An empty list, which the page of the labels may leave, is a profile without criteria.
+    val criteria = covered.mapNotNull { one -> one.profile.categorisation?.criteria()?.takeIf { it.isNotEmpty() }?.let { one to it } }.toMap()
     val without = (covered - criteria.keys).mapNotNull { it.name }
     val names = criteria.keys.mapNotNull { it.name }
     val joined = criteria.joined()
