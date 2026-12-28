@@ -271,6 +271,10 @@ taken alone.
   that the profile maps to no queue takes the queue of its category when the tracker has categories: "next to start"
   for to do, "development" for in progress. An open item without state goes to "to qualify", as today, or to "next to
   start" when the key `workQueues.withoutState` of the context of its tracker says `nextToStart` (lot 1).
+  - With that key, no page asks for a state: such an item is "open" in the list and in its form (`backlog.md` R4) and
+    misses none (`backlog.md` R5), is no inconsistency of "To do" (`work-queues.md` R10), and is not counted "without
+    state" in the themes (`themes.md` R2). "To do" keeps the button of its short copy, even when no state feeds "next to
+    start" nor "to specify" (`work-queues.md` R23).
 - **R15.** When HERMES compares the **priorities** of two trackers, it compares their rank in the scale of their
   tracker, 1 for the highest. A tracker whose scale is longer or shorter may give the rank of each of its priorities
   in the key `priorityRanks`; an item without priority comes after every other, as today.
@@ -800,6 +804,9 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R44: the page, its trackers and who it opens to (`ProductPagesTest.kt::showsTheProduct`,
   `ProductPagesTest.kt::hasNoProductPageWithOneTracker`, `ProductPagesTest.kt::opensTheProductToWhoReadsTheWorkItems`).
 - R47: the lacks of the providers (`ProductPagesTest.kt::saysWhatAProviderLacks`).
+- R14: in lot 1, an item without state, in the queues, in their inconsistencies, in the list and in the themes
+  (`WorkQueuesTest.kt::takesAnItemWithoutStateForAReadyOne`, `BacklogPageTest.kt::missesNoStateWhereNoneMeansReady`,
+  `ThemesTest.kt::asksForNoState`).
 - R45, R46: `ProductPagesTest.kt::ordersTheQueuesOverTheTrackers`, `ProductPagesTest.kt::reportsTheProduct`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
 
@@ -990,6 +997,7 @@ repeated for several.
 | R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ToDoPage.kt`, `app/ToDoView.kt`, `app/ReportPage.kt`, `app/SyncPage.kt`, `app/HistoryPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `app/Insights.kt`, `app/InsightsPage.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt`, `InsightsPageTest.kt` |
 | R25, R26, R44 to R47 | `core/product/Waiting.kt`, `app/ProductPage.kt` and the current pages | `WaitingTest.kt`, `ProductPagesTest.kt` |
 | R62, R63 | `app/ReleaseNotesPage.kt` | `ProductPagesTest.kt` |
+| R14 (lot 1), R59 | `core/profile/Profile.kt` (`asksForState`), `core/queues/WorkQueues.kt`, `core/queues/PlanItems.kt`, `core/themes/Themes.kt`, `app/BacklogPage.kt`, `profiles/suite.json` | `WorkQueuesTest.kt`, `ThemesTest.kt`, `BacklogPageTest.kt`, `ProfileFilesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
 
 ### Decisions and pitfalls

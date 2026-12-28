@@ -292,7 +292,7 @@ internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null, insights: (FlowCo
 private val ToDoModel.stateQueues: Map<Queue, List<String>> get() = queueRules(dependencies, queues).stateQueues
 
 /** Whether the short copy, which holds two queues, has something to take of the tracker: a state that feeds one of them (work-queues R23). */
-private val ToDoModel.inBrief: Boolean get() = BRIEF.any { !stateQueues[it].isNullOrEmpty() }
+private val ToDoModel.inBrief: Boolean get() = BRIEF.any { !stateQueues[it].isNullOrEmpty() || (it == Queue.NEXT_TO_START && queues.withoutState != null) }
 
 /** That the tracker of [model] has no open work item to show (work-queues R24), or what its queues lack to sort them, outside what a copy takes (R23). */
 private fun FlowContent.lacking(model: ToDoModel, reading: Boolean, viewer: Viewer?) {

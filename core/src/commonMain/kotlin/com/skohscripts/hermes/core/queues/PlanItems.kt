@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.dependencies.priorityLevel
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.DependencySettings
+import com.skohscripts.hermes.core.profile.NEXT_TO_START
 import com.skohscripts.hermes.core.profile.WorkQueueSettings
 
 /** The queue rules of a profile (work-queues R2): its `workQueues` object, the near-final states of `dependencies` and what they cannot tell (work-queues R41). */
@@ -29,6 +30,7 @@ fun queueRules(dependencies: DependencySettings, queues: WorkQueueSettings): Que
     }.orEmpty(),
     nearFinalStates = dependencies.nearFinalStates,
     solvableState = queues.solvableState,
+    withoutState = if (queues.withoutState == NEXT_TO_START) Queue.NEXT_TO_START else Queue.TO_QUALIFY,
     untold = setOfNotNull(
         AnomalyKind.CITES_OPEN_BLOCKER_WITHOUT_BLOCKED_STATE.takeIf { dependencies.blockedLabel.isNullOrEmpty() },
         AnomalyKind.NO_STATE.takeIf { dependencies.workflowStates.isEmpty() },

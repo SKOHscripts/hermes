@@ -3,6 +3,7 @@ package com.skohscripts.hermes.core.queues
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.DependencySettings
+import com.skohscripts.hermes.core.profile.NEXT_TO_START
 import com.skohscripts.hermes.core.profile.parseProfile
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -102,6 +103,19 @@ class WorkQueuesTest {
         // A profile that names no acceptance prefix gives no acceptance value.
         val read = planItems(listOf(workItem(1, labels = listOf("acceptance::validated", "state::doing"))), settings.dependencies!!, settings.workQueues!!.copy(acceptance = null), LINK, REQUEST_LINK)
         assertNull(read.single().acceptance)
+    }
+
+    /** product R14: with the key `workQueues.withoutState` of a tracker, an open item without state is next to start and is no inconsistency; its blocked state, its acceptance value and its workflow state still come first. */
+    @Test
+    fun takesAnItemWithoutStateForAReadyOne() {
+        val ready = queueRules(settings.dependencies!!, settings.workQueues!!.copy(withoutState = NEXT_TO_START))
+        val states = listOf(null, "state::doing").map { state -> planStep(item(1, state = state), ready) }
+        assertEquals(listOf<Queue?>(Queue.NEXT_TO_START, Queue.DEVELOPMENT), states)
+        assertNull(planStep(item(1, state = null, blocked = true), ready))
+        assertEquals(Queue.ACCEPTANCE_TO_LAUNCH, planStep(item(1, state = null, acceptance = "pending"), ready))
+        fun unstated(rules: QueueRules) = workQueues(listOf(item(1, state = null)), rules, TODAY, 0, 30).let { plan -> plan.queues.map { it.queue } to plan.anomalies.map { it.kind } }
+        assertEquals(listOf(Queue.NEXT_TO_START) to emptyList(), unstated(ready))
+        assertEquals(listOf(Queue.TO_QUALIFY) to listOf(AnomalyKind.NO_STATE), unstated(queueRules(settings.dependencies!!, settings.workQueues!!)))
     }
 
     /** work-queues R3: the queues come from the step closest to delivery to the furthest, then what comes after unblocking, and an empty queue is left out. */

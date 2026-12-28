@@ -22,6 +22,7 @@ import com.skohscripts.hermes.core.product.FarItem
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.asksForState
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
@@ -240,7 +241,7 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
                     line = {
                         +message("page.projectLine", delivery.project, Url(delivery.apiUrl).host)
                         +" · "
-                        itemState(item, profile.dependencies?.workflowStates)
+                        itemState(item, profile.dependencies?.workflowStates, ask = profile.asksForState)
                         if (item.webUrl.startsWith("https://") || item.webUrl.startsWith("http://")) {
                             +" · "
                             a(href = item.webUrl) { +message("dashboard.tracker") }

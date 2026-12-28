@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.asksForState
 import com.skohscripts.hermes.core.profile.ThemeSettings
 import com.skohscripts.hermes.core.profile.WorkQueueSettings
 import com.skohscripts.hermes.core.queues.Importance
@@ -130,7 +131,7 @@ private class Themes(val of: Reached, cached: List<WorkItem>, val links: Tracker
     val prefix: String = settings.prefix
     val items: Map<Long, WorkItem> = cached.associateBy { it.number }
     val plan: List<PlanItem> = planItems(cached, dependencies, of.profile.workQueues ?: WorkQueueSettings(), of.profile.deliveryTracker.workItemLink, requestLink = of.profile.requestLink, links = links)
-    val rules = ThemeRules(settings.separator, dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel)
+    val rules = ThemeRules(settings.separator, dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel, of.profile.asksForState)
     val dots: ThemeDots? = themeDots(cached, settings)
 
     /** The themes of the tracker no cached work item bears (themes R10), by name. */

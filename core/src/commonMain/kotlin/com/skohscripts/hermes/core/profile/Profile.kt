@@ -288,10 +288,18 @@ data class ThemeSettings(val prefix: String, val separator: String)
 @Serializable
 data class MustHaveSettings(val label: String, val milestone: String)
 
+/** The value of `workQueues.withoutState` that takes an item without state for one that is ready (product R14). */
+const val NEXT_TO_START = "nextToStart"
+
+/** Whether the pages ask for the state of an open work item that has none: not when the profile takes it for one that is ready (product R14). */
+val Profile.asksForState: Boolean get() = workQueues?.withoutState == null
+
 /** The steps of the workflow as the work queues read them (work-queues § Interfaces). */
 @Serializable
 data class WorkQueueSettings(
     val stateQueues: StateQueueSettings = StateQueueSettings(),
+    /** The queue of an open item without state: [NEXT_TO_START], or "to qualify" without the key (product R14). */
+    val withoutState: String? = null,
     val solvableState: String? = null,
     val acceptance: AcceptanceSettings? = null,
     val importance: ImportanceSettings? = null,
@@ -435,6 +443,7 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
 ) + listOf("integrated", "toIntegrate", "controlAndMonitoring", "development", "nextToStart", "toSpecify", "toDraftRequirements").map {
     texts("workQueues.stateQueues.$it", required = false)
 } + listOf(
+    ProfileRule("workQueues.withoutState", ValueType.STRING, required = false, allowed = listOf(NEXT_TO_START)),
     text("workQueues.solvableState", required = false),
     ProfileRule("workQueues.acceptance", ValueType.OBJECT, required = false),
     text("workQueues.acceptance.prefix"),

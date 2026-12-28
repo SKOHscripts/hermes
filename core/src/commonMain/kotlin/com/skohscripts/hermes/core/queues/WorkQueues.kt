@@ -67,6 +67,8 @@ data class QueueRules(
     val acceptanceValues: Map<Queue, String> = emptyMap(),
     val nearFinalStates: List<String> = emptyList(),
     val solvableState: String? = null,
+    /** The queue of an item without state (product R14). */
+    val withoutState: Queue = Queue.TO_QUALIFY,
     /** The inconsistencies that the profile cannot tell, and that no list gives (work-queues R41). */
     val untold: Set<AnomalyKind> = emptySet(),
 )
@@ -131,7 +133,7 @@ private fun nearFinal(item: PlanItem, rules: QueueRules) =
 
 /** The queue to which the profile maps the workflow state of [item] (work-queues R2). */
 private fun stateQueue(item: PlanItem, rules: QueueRules): Queue {
-    val state = item.workflowState ?: return Queue.TO_QUALIFY
+    val state = item.workflowState ?: return rules.withoutState
     return Queue.entries.firstOrNull { queue -> rules.stateQueues[queue].orEmpty().any { it.equals(state, ignoreCase = true) } }
         ?: Queue.OTHER_STATES
 }

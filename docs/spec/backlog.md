@@ -97,7 +97,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (BKL-15, BKL-16): "Item", "#<number>" linking to its web address, in the monospace; "Title", as text (markup in a
   title is shown, never interpreted), after the chip "request" when the item is a tracked request (R18); "State",
   for an open item its workflow states of the profile, each in a plain chip, in the order of the workflow, or
-  "open" in a plain chip when the profile names no workflow state, and for a closed item "closed" in a green
+  "open" in a plain chip when the profile names no workflow state or takes an item without one for one that is ready
+  (`product.md` R14), and for a closed item "closed" in a green
   chip (`application-theme.md` R8); "Priority", the item's level of the profile's scale, in the monospace;
   "Theme", the short name of each theme the item bears after its dot (`application-theme.md` R22), one a line;
   "Milestone", in the monospace; "Assignee", the names separated by ", "; "Other labels", the labels that are no
@@ -111,7 +112,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   completeness expects, among what the profile can tell (BKL-17, corrected): a workflow state of the profile,
   compared without case; a theme, a label that starts with the theme prefix of the profile; a milestone; an
   assignee. The state is expected only when the profile names workflow states, the theme only when it has
-  `dependencies.themes`: a list of states left empty names none, and no item lacks one. The page shows no score: the
+  `dependencies.themes`: a list of states left empty names none, and no item lacks one; nor does it where an item
+  without state is one that is ready (`product.md` R14). The page shows no score: the
   points and the possible points are still counted, and replayed with the reference. Any other value that an item
   lacks, a priority, another label, or any value of a closed item, is written "–", which recedes
   (`application-theme.md` R21): a closed item misses nothing. The dash is no value: a folded column writes no line for

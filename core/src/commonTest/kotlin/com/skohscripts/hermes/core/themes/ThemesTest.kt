@@ -54,6 +54,15 @@ class ThemesTest {
         assertEquals(0 to ThemeFigures(6, 5, 1, 2, 1, 17, 17, emptyList()), unnamed.withoutState to unnamed.figures)
     }
 
+    /** product R14: where an item without state is one that is ready, no theme says how many lack a state, and the figures stay. */
+    @Test
+    fun asksForNoState() {
+        val ready = rules.copy(asksForState = false)
+        assertEquals(listOf(0, 0, 0), themesOverview(items, ready).map { it.withoutState })
+        assertEquals(themesOverview(items, rules).map { it.figures }, themesOverview(items, ready).map { it.figures })
+        assertEquals(emptyList(), themeReport(items, "billing", ready).withoutState)
+    }
+
     /** themes R3: the open items of a theme by workflow state, in the order of the workflow, only the states that have some, the near-final ones marked. */
     @Test
     fun countsTheOpenItemsByState() {

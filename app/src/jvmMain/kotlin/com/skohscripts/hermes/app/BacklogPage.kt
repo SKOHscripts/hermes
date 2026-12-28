@@ -22,6 +22,7 @@ import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Part
+import com.skohscripts.hermes.core.profile.asksForState
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
@@ -123,10 +124,13 @@ private class BacklogModel(
     val scale = of.profile.dependencies?.priorityScale?.ifEmpty { null }
     val themes = of.profile.dependencies?.themes
 
+    /** Whether an open item without state lacks one; not where the profile takes it for one that is ready (product R14). */
+    val asksForState = of.profile.asksForState
+
     /** The dots of the themes come from the whole cache: a filter does not change the colour of a theme (application-theme R22). */
     val dots = themeDots(cached, themes)
     val addresses = cached.associate { it.number to it.webUrl }
-    val scores = items.associate { it.number to completeness(it, states, themes) }
+    val scores = items.associate { it.number to completeness(it, states.takeIf { asksForState }, themes) }
 
     /** The labels that a column of their own says: a workflow state, a priority level, a theme (backlog R4). */
     val said = items.associate { item ->
@@ -428,7 +432,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?, insights: (FlowConte
                 }
             },
             column("state", Kind.STATE, 2) { row ->
-                if (row.task != null) stateChip(row.task.open) else itemState(row.item, row.of.states)
+                if (row.task != null) stateChip(row.task.open) else itemState(row.item, row.of.states, row.of.asksForState)
             },
             // A tracker without a scale, or without themes, has nothing to say there, nor to miss (product R43).
             if (shown.all { it.scale == null }) null else {
@@ -595,15 +599,15 @@ private fun FlowContent.filterForm(model: Inventory) = form(action = "/work-item
 /**
  * The state of a work item as its row says it (backlog R4, R5): "closed" in green; for an open item its workflow
  * states among [states], as the profile writes them and in the order of the workflow, "missing" when it has none,
- * or "open" when the profile names no workflow state.
+ * or "open" when the profile names no workflow state, or does not [ask] for one.
  */
-internal fun FlowOrPhrasingContent.itemState(item: WorkItem, states: List<String>?) {
+internal fun FlowOrPhrasingContent.itemState(item: WorkItem, states: List<String>?, ask: Boolean = true) {
     when {
         item.state != WorkItemState.OPEN -> chip(message("state.closed"), "done")
         states.isNullOrEmpty() -> chip(message("state.open"))
         else -> {
             val own = states.filter { state -> item.labels.any { it.trim().equals(state, ignoreCase = true) } }
-            if (own.isEmpty()) chip(message("backlog.missing"), "short") else span("chips") { own.forEach { valueChip(it) } }
+            if (own.isEmpty()) (if (ask) chip(message("backlog.missing"), "short") else chip(message("state.open"))) else span("chips") { own.forEach { valueChip(it) } }
         }
     }
 }
