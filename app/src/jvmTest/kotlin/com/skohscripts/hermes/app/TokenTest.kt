@@ -147,10 +147,6 @@ class TokenTest {
             "no token for lib-2 of profile example: give it on the page \"Settings\", run `hermes token set --tracker lib-2` or set HERMES_TOKEN_LIB_2",
             assertFailsWith<TokenException> { resolveToken(mapOf(TOKEN_VARIABLE to "of-one"), keyring, product, "lib-2") }.message,
         )
-        // The pages read one tracker yet: the start refuses the others.
-        assertEquals(Launch.Exit(2), run("--profile", several))
-        assertEquals(listOf("profile $several: product: this version reads one delivery tracker and at most one request tracker"), err)
-        err.clear()
 
         // Without a name, or with one the profile does not list, nothing is stored.
         for (args in listOf(emptyList(), listOf("--tracker", "site"))) assertEquals(Launch.Exit(2), run("token", "set", *args.toTypedArray(), "--profile", several))

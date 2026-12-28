@@ -20,6 +20,7 @@ import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.reports.writeWorkbook
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.hermes.core.product.productOf
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.forms.formData
@@ -71,7 +72,7 @@ class RolesPagesTest {
             homePage()
             backlogPage(example, store, notice)
             linksPage(example, store, notice, LinkSync(example, store, writing(example, store)))
-            settingsPage(example, File("../profiles/example.json").copyTo(directory.resolve("profile.json").toFile(), overwrite = true).toPath(), directory, emptyMap(), keyring, notice)
+            settingsPage(productOf(example), File("../profiles/example.json").copyTo(directory.resolve("profile.json").toFile(), overwrite = true).toPath(), directory, emptyMap(), keyring, notice)
         }
         check(createClient { followRedirects = false })
     }

@@ -27,6 +27,19 @@ class FakeGitLabServer private constructor(private val server: EmbeddedServer<*,
     }
 }
 
+/** [FakeGitHub] served over HTTP on 127.0.0.1, for the starts of a product of two providers (product R50). */
+class FakeGitHubServer private constructor(private val server: EmbeddedServer<*, *>, val apiUrl: String) {
+    fun stop() = server.stop(0, 0)
+
+    companion object {
+        /** Starts serving [fake] on [port] of 127.0.0.1, 0 for a free one; [apiUrl] is `http://127.0.0.1:<port>`. */
+        suspend fun start(fake: FakeGitHub, port: Int = 0): FakeGitHubServer {
+            val (server, actual) = serveFake(port) { method, path, _, header, body -> fake.handle(method, path, header("Authorization"), body) }
+            return FakeGitHubServer(server, "http://127.0.0.1:$actual")
+        }
+    }
+}
+
 /** [FakeRedmine] served over HTTP on 127.0.0.1, for the demo (skeleton R22). */
 class FakeRedmineServer private constructor(private val server: EmbeddedServer<*, *>, val apiUrl: String) {
     fun stop() = server.stop(0, 0)

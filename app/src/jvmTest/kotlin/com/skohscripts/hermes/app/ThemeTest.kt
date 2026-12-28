@@ -3,6 +3,7 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.hermes.core.product.productOf
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
@@ -167,7 +168,7 @@ class ThemeTest {
         val folder = createTempDirectory("theme-settings")
         val file = folder.resolve("profile.json").also { Files.writeString(it, text) }
         testApplication {
-            application { settingsPage(parseProfile(text), file, folder, emptyMap(), MemoryKeyring(), Notice()) }
+            application { settingsPage(productOf(parseProfile(text)), file, folder, emptyMap(), MemoryKeyring(), Notice()) }
             val settings = createClient { followRedirects = false }.get("/settings").bodyAsText()
             assertTrue("<code>name</code> <span class=\"qualifier\">(required)</span>" in settings)
             assertFalse("</code> (required)" in settings)
@@ -355,7 +356,7 @@ class ThemeTest {
         val folder = createTempDirectory("theme-settings")
         val text = File("../profiles/example.json").readText()
         testApplication {
-            application { settingsPage(parseProfile(text), folder.resolve("profile.json").also { Files.writeString(it, text) }, folder, emptyMap(), MemoryKeyring(), Notice()) }
+            application { settingsPage(productOf(parseProfile(text)), folder.resolve("profile.json").also { Files.writeString(it, text) }, folder, emptyMap(), MemoryKeyring(), Notice()) }
             assertEquals(listOf("Save the settings"), main(client.get("/settings").bodyAsText()))
         }
     }

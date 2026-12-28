@@ -13,9 +13,8 @@ embedded. Files covered:
 Status: the drafts implemented on 2026-12-19 (#141), the export as a PDF and its embedded images on 2026-12-19 (#142);
 the state of a draft, and the buttons beside the title of a draft (#204), on 2026-12-24; the parents added to a draft,
 the save as it is typed and the PDF in the look of the suite (#213), on 2026-12-24; the size of an image left out of
-the PDF (#316), the PDF made without the network (#321), and the drafts of several trackers (#257), on 2026-12-27; a
-product of several trackers is still refused at start (`product.md`, Status). Tickets: #20, #141, #142, #204, #213,
-#257, #316, #321.
+the PDF (#316), the PDF made without the network (#321), and the drafts of several trackers (#257), on 2026-12-27.
+Tickets: #20, #141, #142, #204, #213, #257, #316, #321.
 
 ## 1. Business need
 

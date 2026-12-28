@@ -16,6 +16,7 @@ import com.skohscripts.hermes.storage.Encrypting
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.ProtectionFile
 import com.skohscripts.hermes.storage.StoreFiles
+import com.skohscripts.hermes.core.product.productOf
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
@@ -144,7 +145,7 @@ class AutoRefreshTest {
             refreshRoute(trackers.toList(), store, notice, err::add, refreshing, auto)
             backlogPage(trackers.toList(), store, notice)
             historyPage(trackers.first().profile, store)
-            settingsPage(trackers.first().profile, null, null, emptyMap(), null, notice)
+            settingsPage(productOf(trackers.first().profile), null, null, emptyMap(), null, notice)
             autoRefresh(auto, HistoryReading(trackers.toList(), store, err::add))
         }
         startApplication()

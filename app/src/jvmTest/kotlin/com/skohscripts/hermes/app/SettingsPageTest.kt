@@ -9,6 +9,9 @@ import com.skohscripts.hermes.core.profile.SteeringBlockSettings
 import com.skohscripts.hermes.core.profile.ValueType
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.hermes.core.product.Product
+import com.skohscripts.hermes.core.product.parseProduct
+import com.skohscripts.hermes.core.product.productOf
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.get
@@ -46,9 +49,9 @@ class SettingsPageTest {
 
     private fun pages(
         file: Path? = this.file, env: Map<String, String> = emptyMap(), keyring: Keyring = this.keyring, live: Map<String, LiveSecret> = emptyMap(), restarts: Boolean = false,
-        check: suspend (HttpClient) -> Unit,
+        product: Product = productOf(example), check: suspend (HttpClient) -> Unit,
     ) = testApplication {
-        application { settingsPage(example, file, folder, env, keyring.takeIf { file != null }, Notice(), live = live, restarts = restarts) }
+        application { settingsPage(product, file, folder, env, keyring.takeIf { file != null }, Notice(), live = live, restarts = restarts) }
         check(createClient { followRedirects = false })
     }
 
@@ -123,7 +126,7 @@ class SettingsPageTest {
     private fun boxes(app: List<String> = every, lib: List<String> = listOf("backlog", "links"), desk: List<String> = listOf("links")) =
         listOf("app" to app, "lib" to lib, "desk" to desk).flatMap { (name, parts) -> listOf("tracker" to name) + parts.map { "parts:$name" to it } }
 
-    /** A profile that lists two delivery trackers and a request tracker, which this version does not start with, so that any part may be saved. */
+    /** A profile that lists two delivery trackers and a request tracker. */
     private fun listProduct() = Files.writeString(file, listed)
 
     private fun tracker(index: Int) = stored().getValue("product").jsonObject.getValue("trackers").jsonArray[index].jsonObject
@@ -157,7 +160,7 @@ class SettingsPageTest {
             assertEquals(before, Files.readString(file))
 
             assertEquals(HttpStatusCode.SeeOther, client.form("/settings/parts", boxes(app = listOf("queues", "backlog"), lib = every)).status)
-            assertEquals("failed: Settings saved: restart HERMES to apply them. But this version of HERMES does not start with this profile: product: this version reads one delivery tracker and at most one request tracker; product: this version gives a tracker the parts of its role: take parts out of app", client.notice())
+            assertEquals("Settings saved: restart HERMES to apply them.", client.notice())
             assertEquals(before, Files.readString(folder.resolve("profile.json.bak")))
             assertEquals(was.keys.toList(), stored().keys.toList())
             assertEquals(JsonObject(was - "product"), JsonObject(stored() - "product"))
@@ -176,7 +179,7 @@ class SettingsPageTest {
         }
     }
 
-    /** settings R14: a greyed part sent all the same is refused as the reading of the profile refuses it, and so is a tracker without any box; the file stays as it is, and the form comes back as sent with the problem under its tracker and a link to it. */
+    /** settings R14: a greyed part sent all the same is refused as the reading of the profile refuses it, so is a tracker without any box, and so are boxes that a start would refuse (product R50); the file stays as it is, and the form comes back as sent with the problem under its tracker and a link to it. */
     @Test
     fun refusesParts() {
         listProduct()
@@ -187,6 +190,11 @@ class SettingsPageTest {
             val html = refused.bodyAsText().replace(Regex(">\\s+<"), "><")
             assertParts(html, "Nothing was saved: 2 settings are refused.", "the redmine connector does not give queues", "must hold at least 1 item(s)", "href=\"#v:product.trackers[0].parts\"", "id=\"v:product.trackers[0].parts\"")
             assertFalse(Regex("<input [^>]*name=\"parts:app\"[^>]*checked").containsMatchIn(html), html)
+            assertEquals(before, Files.readString(file))
+
+            val alone = client.form("/settings/parts", boxes(app = listOf("backlog"), lib = listOf("backlog")))
+            assertEquals(HttpStatusCode.BadRequest, alone.status)
+            assertParts(alone.bodyAsText().replace(Regex(">\\s+<"), "><"), "no delivery tracker takes part in the links, which the requests of desk need", "href=\"#v:product\"", "id=\"v:product\"")
             assertEquals(before, Files.readString(file))
         }
     }
@@ -204,16 +212,6 @@ class SettingsPageTest {
             assertFalse("/settings/parts" in client.get("/settings").bodyAsText())
             assertEquals(HttpStatusCode.Conflict, client.form("/settings/parts", boxes()).status)
             assertEquals(text, Files.readString(file))
-        }
-    }
-
-    /** settings R14: a listed profile that HERMES starts with, saved with parts that this version does not start with, says so with the reason. */
-    @Test
-    fun saysThatTheStartRefusesTheParts() {
-        Files.writeString(file, """{"name": "team-1", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "7"}]}}""")
-        pages { client ->
-            assertEquals(HttpStatusCode.SeeOther, client.form("/settings/parts", listOf("tracker" to "app", "parts:app" to "backlog")).status)
-            assertTrue("does not start with this profile: product: this version gives a tracker the parts of its role: take parts out of app" in client.notice()!!)
         }
     }
 
@@ -488,7 +486,7 @@ class SettingsPageTest {
             testApplication {
                 application {
                     val door = Door(folder, DoorState.Undecided, keyring, { }, elsewhere = { false }) { null }
-                    settingsPage(example, file, folder, emptyMap(), keyring, Notice(), door, MenuOffer(LinuxEntry(Path.of("/opt/hermes/bin/hermes"), folder), store))
+                    settingsPage(productOf(example), file, folder, emptyMap(), keyring, Notice(), door, MenuOffer(LinuxEntry(Path.of("/opt/hermes/bin/hermes"), folder), store))
                 }
                 val html = client.get("/settings").bodyAsText()
                 assertEquals(listOf("Secrets", "Profile", "Applications menu", "Encryption"), Regex("<h2[^>]*>([^<]*)</h2>").findAll(html).map { it.groupValues[1] }.toList(), content)
@@ -644,5 +642,81 @@ class SettingsPageTest {
                 assertEquals(true to "", token.waits to token.value, "$change")
             }
         }
+    }
+
+    /** The profile of a product of these trackers, by name and project, all of one address. */
+    private fun several(vararg trackers: Pair<String, String>): String {
+        val listed = trackers.joinToString { (name, project) -> """{"name": "$name", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "$project"}""" }
+        return """{"name": "team", "product": {"trackers": [$listed]}}"""
+    }
+
+    /** The secrets that HERMES runs [product] with, by field. */
+    private fun running(product: Product) = secretsOf(product).associate { it.field to LiveSecret("runs") }
+
+    /** What the page asks of the tokens and what it says of each, and the form that a browser sends with these [typed]. */
+    private suspend fun HttpClient.type(vararg typed: Pair<String, String>, page: String? = null): String? {
+        val shown = page ?: get("/settings").bodyAsText()
+        val hidden = Regex("<input type=\"hidden\" name=\"(for:[^\"]*)\" value=\"([^\"]*)\">").findAll(shown).map { it.groupValues[1] to it.groupValues[2] }.toList()
+        assertEquals(HttpStatusCode.SeeOther, form("/settings/secrets", hidden + typed).status)
+        return notice()
+    }
+
+    /** settings R16: with several trackers, the page asks for the token of each under its name, with its project and its address, in the order of the profile; each goes to its own account and serves its own tracker at once. */
+    @Test
+    fun asksForTheTokenOfEachTracker() {
+        Files.writeString(file, several("app" to "group/app", "lib" to "group/lib"))
+        val product = parseProduct(Files.readString(file))
+        val live = running(product)
+        keyring.set("team/trackers/lib", "lib-1")
+        pages(live = live, product = product) { client ->
+            val html = client.get("/settings").bodyAsText()
+            val fields = listOf("Token of app", "group/app (https://gitlab.example.org/api/v4) · not defined", "name=\"token:app\"", "Token of lib", "group/lib (https://gitlab.example.org/api/v4) · defined in the keyring", "name=\"token:lib\"")
+            assertEquals(fields, fields.sortedBy { html.indexOf(it) })
+            assertParts(html, *fields.toTypedArray(), "</label> <label><input type=\"checkbox\" name=\"clear:token:app\"")
+            assertEquals("Settings saved, and in use. Secrets: 1 stored, 0 cleared.", client.type("token:app" to "app-2"))
+            assertEquals(listOf("app-2", "runs"), live.values.map(LiveSecret::give))
+            assertEquals(mapOf("team/trackers/lib" to "lib-1", "team/trackers/app" to "app-2"), keyring.secrets.toMap())
+            client.type("clear:token:lib" to "on")
+            assertEquals(listOf("app-2", ""), live.values.map(LiveSecret::give))
+        }
+    }
+
+    /**
+     * settings R16: whatever the file changes while HERMES runs with several trackers, a token typed serves at once the tracker of its name when this one is still at the same address, and no
+     * other: not the one that had the name, nor the one at its former place in the list. One typed on a page shown before the change is not stored.
+     */
+    @Test
+    fun sendsNoTokenToAnotherTracker() {
+        val started = several("app" to "group/app", "lib" to "group/lib")
+        val product = parseProduct(started)
+
+        /** Runs with [started] while the file says [now], types the token of [field], and gives what each tracker that runs has, then what the keyring holds. */
+        fun typed(now: String, field: String, from: Product = product, page: String? = null, notice: String = "Settings saved: restart HERMES to apply them. Secrets: 1 stored, 0 cleared."): Pair<List<String>, Map<String, String>> {
+            Files.writeString(file, now)
+            keyring.secrets.clear()
+            val live = running(from)
+            pages(live = live, product = from) { client -> assertEquals(notice, client.type(field to "new", page = page), now) }
+            return live.values.map { it.value } to keyring.secrets.toMap()
+        }
+        val kept = listOf("runs", "runs")
+        // Another order: each keeps its own.
+        assertEquals(listOf("new", "runs") to mapOf("team/trackers/app" to "new"), typed(several("lib" to "group/lib", "app" to "group/app"), "token:app"))
+        // A new address, two names exchanged, a new name: the trackers that run get nothing.
+        assertEquals(kept to mapOf("team/trackers/app" to "new"), typed(several("app" to "group/other", "lib" to "group/lib"), "token:app"))
+        assertEquals(kept to mapOf("team/trackers/app" to "new"), typed(several("app" to "group/lib", "lib" to "group/app"), "token:app"))
+        assertEquals(kept to mapOf("team/trackers/desk" to "new"), typed(several("desk" to "group/app", "lib" to "group/lib"), "token:desk"))
+        // From several trackers to one, and back: neither place is the other's.
+        val one = """{"name": "team", "deliveryTracker": {"provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "group/app"}}"""
+        assertEquals(kept to mapOf("team/delivery-tracker" to "new"), typed(one, "token"))
+        assertEquals(listOf("runs") to mapOf("team/trackers/app" to "new"), typed(started, "token:app", from = parseProduct(one)))
+        // A file that cannot be read says nothing of the tracker: the token waits for the next start.
+        assertEquals(kept to mapOf("team/trackers/app" to "new"), typed("{", "token:app"))
+
+        // The page was shown before the file gave app another address.
+        Files.writeString(file, started)
+        var page = ""
+        pages(product = product) { client -> page = client.get("/settings").bodyAsText() }
+        val refused = "The profile gives another address since this page was shown, so the token typed was not stored: app. Check the address, then give the token again."
+        assertEquals(kept to emptyMap(), typed(several("app" to "group/lib", "lib" to "group/app"), "token:app", page = page, notice = "failed: $refused"))
     }
 }

@@ -264,14 +264,13 @@ suspend fun launch(
     if (demo) return startDemo(port, out, err, network, desktop, dryRun)
     val path = profilePath ?: defaultProfilePath(env)
     if (tokenSet || checkKeyring) {
-        // The secrets of a product of several trackers, which the start refuses, can be given beforehand.
+        // The secrets of a product that a start refuses can be given beforehand.
         val product = loaded(path, err) { it } ?: return Launch.Exit(2)
         if (tokenSet) return Launch.Exit(storeToken(product, tracker, requestKey, keyring, out, err, readToken))
         return Launch.Exit(0).also { checkKeyring(path, product, env, keyring, out) }
     }
     if (profilePath == null && !writeFirstProfile(Path.of(path), env, out, err)) return Launch.Exit(2)
-    // shortcut: a start reads one delivery tracker, until the pages read several (product R43, #257).
-    val product = loaded(path, err) { product -> product.also { it.single() } } ?: return Launch.Exit(2)
+    val product = loaded(path, err, Product::served) ?: return Launch.Exit(2)
     val tokens = product.trackers.map { tracker ->
         try {
             LiveSecret(resolveToken(env, keyring, product, tracker.deliveryTracker.name))
@@ -583,7 +582,7 @@ private suspend fun serve(
         sharePages(link, notice)
         // The secrets that run, by the field of the page that stores each.
         val live = product.trackers.map { tokenOf(product, it.deliveryTracker.name).field }.zip(tokens).toMap() + (REQUEST_KEY to requestKey)
-        settingsPage(profile, profileFile, dataFolder, env, keyring, notice, door, menu, live, restarts = desktop.window)
+        settingsPage(product, profileFile, dataFolder, env, keyring, notice, door, menu, live, restarts = desktop.window)
         val history = HistoryReading(ready.trackers, store, err)
         refreshRoute(ready.trackers, store, notice, err, refreshing, auto, history)
         val insights = Insights(ready.trackers, store)

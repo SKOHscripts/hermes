@@ -28,7 +28,7 @@ class ProductProfileTest {
 
     private fun problems(text: String) = assertFailsWith<ProfileException>(text) { parseProduct(text) }.problems
 
-    /** product R1, R3: the trackers of a product, each with its name, its address and its access, "read" unless the profile says "write"; this version reads one of them. */
+    /** product R1, R3: the trackers of a product, each with its name, its address and its access, "read" unless the profile says "write". */
     @Test
     fun readsAProduct() {
         val product = parseProduct(product(app, site, with(requests, """{"followedFields": ["Customer"]}"""), shared = queues))
@@ -42,11 +42,37 @@ class ProductProfileTest {
         )
         assertEquals(listOf(RequestTrackerSettings("redmine", "https://requests.example.org", listOf("Customer"), name = "requests")), product.requestTrackers)
         assertEquals(List(2) { "state::ready" }, product.trackers.map { it.workQueues?.solvableState })
+    }
 
-        val refusal = listOf("product: this version reads one delivery tracker and at most one request tracker")
-        assertEquals(refusal, assertFailsWith<ProfileException> { product.single() }.problems)
-        val one = parseProduct(product(site, requests)).single()
-        assertEquals("site" to "https://requests.example.org", one.deliveryTracker.name to one.requestTracker?.apiUrl)
+    /** product R50: HERMES starts with several delivery trackers whatever their parts, and refuses, with what to do, several request trackers and one whose requests no delivery tracker may be linked to; a command that works on one delivery tracker refuses several. */
+    @Test
+    fun saysWhatAStartRefuses() {
+        fun parts(tracker: String, vararg keys: String) = tracker.dropLast(1) + ", \"parts\": [${keys.joinToString { "\"$it\"" }}]}"
+        fun refusal(vararg trackers: String) = parseProduct(product(*trackers)).let { read -> runCatching { assertEquals(read, read.served()) }.exceptionOrNull() as ProfileException? }?.problems
+        for (served in listOf(listOf(app), listOf(app, site), listOf(app, parts(site, "links"), requests), listOf(parts(app, "backlog"), parts(site, "report")), listOf(parts(app, "backlog")))) {
+            assertEquals(null, refusal(*served.toTypedArray()), "$served")
+        }
+        val desk = """{"name": "desk", "provider": "redmine", "apiUrl": "https://desk.example.org", "project": "example", "role": "requests"}"""
+        assertEquals(listOf("product: HERMES reads one request tracker for now: keep one, and take out desk"), refusal(app, requests, desk))
+        assertEquals(
+            listOf("product: no delivery tracker takes part in the links, which the requests of requests need: add links to the parts of one, or take requests out"),
+            refusal(parts(app, "backlog"), requests),
+        )
+
+        assertEquals("site" to "https://requests.example.org", parseProduct(product(site, requests)).single().let { it.deliveryTracker.name to it.requestTracker?.apiUrl })
+        val several = assertFailsWith<ProfileException> { parseProduct(product(app, site)).single() }.problems
+        assertEquals(listOf("product: this command works on one delivery tracker, and this profile lists 2: give it a profile that lists one"), several)
+    }
+
+    /** product R49: the page "Links" covers the first delivery tracker, in the order of the profile, that takes part in the links. */
+    @Test
+    fun saysWhichTrackerTheLinksCover() {
+        fun parts(tracker: String, vararg keys: String) = tracker.dropLast(1) + ", \"parts\": [${keys.joinToString { "\"$it\"" }}]}"
+        fun linked(vararg trackers: String) = parseProduct(product(*trackers)).trackers.let { it[it.linked()].deliveryTracker.name }
+        assertEquals("app", linked(app, site, requests))
+        assertEquals("site", linked(site, app, requests))
+        assertEquals("site", linked(parts(app, "backlog", "queues"), parts(site, "links"), requests))
+        assertEquals("app", linked(parts(app, "backlog"), parts(site, "report")))
     }
 
     /** product R5: the address of a work item is that of one project: several delivery trackers do not share it, each gives its own. */
@@ -79,7 +105,7 @@ class ProductProfileTest {
         assertEquals(listOf("dependencies.requestLink"), retired(DEPENDENCIES.replaceFirst("{", "{$key, "), "{}"))
     }
 
-    /** product R48: a tracker takes part in what its role gives, or in what its key "parts" says; until the pages read the key, a start refuses one that changes anything. */
+    /** product R48: a tracker takes part in what its role gives, or in what its key "parts" says. */
     @Test
     fun readsThePartsOfEachTracker() {
         fun parts(tracker: String, vararg keys: String) = tracker.dropLast(1) + ", \"parts\": [${keys.joinToString { "\"$it\"" }}]}"
@@ -87,8 +113,6 @@ class ProductProfileTest {
         assertEquals(listOf(Part.entries.toSet(), setOf(Part.BACKLOG, Part.LINKS)), product.trackers.map { it.deliveryTracker.parts })
         assertEquals("requests" to setOf(Part.LINKS), product.requestTrackers.single().let { it.name to it.parts })
 
-        val refusal = listOf("product: this version gives a tracker the parts of its role: take parts out of site")
-        assertEquals(refusal, assertFailsWith<ProfileException> { parseProduct(product(parts(site, "backlog"), requests)).single() }.problems)
         val all = Part.entries.map { it.key }.toTypedArray()
         assertEquals("site", parseProduct(product(parts(site, *all), parts(requests, "links"))).single().deliveryTracker.name)
         assertEquals(listOf("product.trackers[0].parts: must hold at least 1 item(s)"), problems(product(parts(app))))
