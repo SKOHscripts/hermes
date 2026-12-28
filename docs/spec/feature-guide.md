@@ -209,11 +209,9 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
 - The availability is that of the installation, neither of its data nor of a failure. The timeline of the releases is
   available on a project without a milestone, whose page says that it has none; a base that did not open is said on the
   page "Learning".
-- **With several trackers** (#257), a feature is available when one of them at least gives it. Its line then names the
-  others with the reason of each, such as "Not for <name>: HERMES only reads this tracker, as the profile gives it no
-  access "write".", in the words of the page "Product" (`product.md` R47), and so for a tracker that the profile leaves
-  out of a page (`product.md` R48). The tour does not change. The sign of a tip is read tracker by tracker, and the tip
-  names the first one where it holds. The sentence of R8 goes with the first tracker read.
+- **With several trackers**, a feature is available when one of them at least gives it, and its line names the others with
+  the reason of each (`product.md` R51). The tour does not change. The sign of a tip is read tracker by tracker, and the
+  tip names the first one where it holds. The sentence of R8 goes with the first tracker read.
 
 #### The catalogue
 
@@ -251,9 +249,9 @@ cannot know it is not made (R16).
 | `workbook` | the profile names other stakeholders than `priorities.owner`, and 5 requests or more, linked with a work item and not finished (closed, or of a status that ends one, `links.md` R27), have no rating from any of them | a workbook was imported once | "<n> requests wait for the rating of other stakeholders: a workbook collects the ratings in one file." |
 | `initiatives` | 2 themes or more have open work items, and the queues of "To do" leave out 20 lines or more | the project has initiatives | ""To do" leaves out <n> lines: initiatives say which themes come first." |
 
-The figure of `dry-run` counts synchronisations. `workbook` and `initiatives` read the first tracker, for now; `dry-run`
-reads each tracker, `release-note` each one that takes part in the releases (`product.md` R48), and both name, in a
-product of several, the first where the sign holds. The version of "New in HERMES <version>" is the latest
+The figure of `dry-run` counts synchronisations. `workbook` reads the tracker of the page "Links" (`product.md` R49).
+`dry-run` reads each tracker, `release-note` each one that takes part in the releases and `initiatives` each one that takes
+part in the queues (`product.md` R48); these three name, in a product of several, the first where the sign holds. The version of "New in HERMES <version>" is the latest
 that brought one of the features it names; a role whose version HERMES does not know, as it never answered the tour, is
 told nothing new. An answer to a tip counts only once the tour is over, as the card of a tip shows only then.
 

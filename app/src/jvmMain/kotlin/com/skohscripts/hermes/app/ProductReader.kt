@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.behindAccess
 import com.skohscripts.hermes.core.product.FarReader
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.Product
+import com.skohscripts.hermes.core.product.linked
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.deliveryTracker
 import com.skohscripts.hermes.storage.LocalStore
@@ -99,6 +100,9 @@ internal class Reached(
     /** Whether a page whose filter "Tracker" keeps those [names], all when there are none, shows this one (product R43). */
     fun keptBy(names: List<String>): Boolean = names.isEmpty() || name in names
 }
+
+/** The tracker that the page "Links" covers (product R49), among all those of the product. */
+internal val List<Reached>.linked: Reached get() = this[map { it.profile }.linked()]
 
 /** How long before the last read of those a page counts a reading is old enough to be said (product R10). */
 private val OLD_AFTER = java.time.Duration.ofHours(24)

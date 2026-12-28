@@ -126,7 +126,8 @@ internal data class Viewer(
     val role: String?, val permissions: Set<Permission>, val open: Boolean, val shared: Boolean = false, val window: Boolean = false, val dryRun: Pair<String, String>? = null,
     /** Whether this HERMES is a demo, which every page says (skeleton R34). */
     val demo: Boolean = false,
-    val reading: () -> Boolean = { false }, val unread: () -> Said? = { null }, val tour: Walk? = null,
+    /** Whether HERMES is reading by itself the tracker given, or any for `null` (product R52). */
+    val reading: (Reached?) -> Boolean = { false }, val unread: () -> Said? = { null }, val tour: Walk? = null,
     /** Whether the product has several delivery trackers, which gives it the page "Product" (product R44). */
     val severalTrackers: Boolean = false,
 ) {
@@ -194,8 +195,8 @@ internal class RoleGateSettings {
     /** What every page says of the dry run, `null` while it holds nothing back (dry-run R5). */
     var dryRun: suspend () -> Pair<String, String>? = { null }
 
-    /** Whether HERMES is reading the project by itself, which every page says (storage R29). */
-    var reading: () -> Boolean = { false }
+    /** Whether HERMES is reading the project by itself, which every page says (storage R29), or the tracker given (product R52). */
+    var reading: (Reached?) -> Boolean = { false }
 
     /** What HERMES could not read by itself, which one page says to somebody who may refresh (storage R29). */
     var unread: () -> Said? = { null }

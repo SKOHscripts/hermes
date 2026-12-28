@@ -78,7 +78,7 @@ still asks first.
   then asks to tick the box "Write these words to the tracker"; without it, the mode stays on, and the notice, that of a
   failure, says "Tick the box to turn the dry run off: the profile still holds words of the example.". In a product of
   several trackers, the card of each names the words that its tracker would get, those of the links on the card of the
-  first (`product.md` R8); the one card of R3 names them all.
+  tracker that the page "Links" covers (`product.md` R49); the one card of R3 names them all.
 
   The buttons send `POST /sync/dry-run`, which comes back to the page (303) with "The dry run is now on." or "The dry
   run is now off." as notice. Under R3 it changes nothing and gives the sentence above. A state that is neither "on"

@@ -57,7 +57,7 @@ class TourTest {
                 roles = this@TourTest.roles
                 share = ShareLink(store, this@TourTest.roles)
                 this.tour = tour
-                reading = reads
+                reading = { reads() }
             }
             homePage({ here() }, notice, tour = tour)
             featuresPage(notice) { here() }

@@ -75,6 +75,12 @@ class TipsTest {
         test(createClient { followRedirects = false })
     }
 
+    /** The trackers of a product, the first out of the releases and of the queues. */
+    private fun several(byDefault: Boolean = false) = listOf("site" to setOf(Part.BACKLOG), "app" to Part.entries.toSet(), "lib" to Part.entries.toSet()).map { (name, parts) ->
+        val own = profile.copy(deliveryTracker = profile.deliveryTracker.copy(name = name, project = "group/$name", parts = parts))
+        Reached(own, InMemoryTracker(emptyList()), DryRun(store, own.deliveryTracker, forced = false, byDefault), name = name)
+    }
+
     private suspend fun HttpClient.open(address: String, cookie: String? = null): String = get(address) { cookie?.let { header(HttpHeaders.Cookie, it) } }.bodyAsText()
 
     /** What the card of the tip says, its title first; `null` without one. */
@@ -98,8 +104,8 @@ class TipsTest {
     private fun cache(items: List<WorkItem>, milestones: List<Milestone> = emptyList()) = store.replaceProjectCache(api, project, items, milestones)
 
     /** [count] synchronisations, one after the other, each holding writes back. */
-    private fun heldRuns(count: Int, from: Int = 1) = store.addHistory(
-        api, project,
+    private fun heldRuns(count: Int, from: Int = 1, of: String = project) = store.addHistory(
+        api, of,
         (from until from + count).map { HistoryEntry("2026-12-%02dT08:00:00Z".format(it), "2026-12-%02dT08:00:00Z".format(it), "sync", Outcome.INFO, message("held.note", 2)) },
     )
 
@@ -187,10 +193,7 @@ class TipsTest {
     /** feature-guide R16: with several trackers, the tip of the release note names the first one that finished a release, without the one that takes no part in them; a draft of any of them shows that the feature was used. */
     @Test
     fun namesTheTrackerOfTheRelease() {
-        val trackers = listOf("site" to setOf(Part.BACKLOG), "app" to Part.entries.toSet(), "lib" to Part.entries.toSet()).map { (name, parts) ->
-            val own = profile.copy(deliveryTracker = profile.deliveryTracker.copy(name = name, project = "group/$name", parts = parts))
-            Reached(own, InMemoryTracker(emptyList()), DryRun(store, own.deliveryTracker, forced = false, byDefault = false), name = name)
-        }
+        val trackers = several()
         fun released(name: String, count: Long) = store.replaceProjectCache(api, "group/$name", (1L..count).map { item(it, "2.0.0", "2026-12-20T10:00:00Z") }, listOf(Milestone(1, "2.0.0", open = false)))
         fun draft(name: String) = store.createReleaseNote(api, "group/$name", ReleaseNote(listOf(1), "Draft", emptyList()))
         guided(profile = trackers.first().profile, trackers = trackers) { client ->
@@ -205,6 +208,32 @@ class TipsTest {
             assertTrue(client.tip() != null)
             draft("lib")
             assertNull(client.tip())
+        }
+    }
+
+    /** product R51: with several trackers, the tip of the initiatives counts the queues of each, those that "To do" covers, names the first that leaves out enough lines, and is over once one of them has initiatives. */
+    @Test
+    fun readsTheQueuesOfEachTracker() {
+        val trackers = several()
+        fun waiting(name: String, count: Int) = store.replaceProjectCache(api, "group/$name", (1L..count).map { WorkItem(it, "Item $it", WorkItemState.OPEN, "", labels = listOf("state::ready", if (it % 2 == 0L) "theme:a" else "theme:b")) }, emptyList())
+        guided(profile = trackers[1].profile, trackers = trackers) { client ->
+            waiting("site", 40)
+            waiting("app", 12)
+            assertNull(client.tip())
+            waiting("lib", 30)
+            assertTrue("lib: \"To do\" leaves out 20 lines" in client.tip().orEmpty(), client.tip())
+            store.saveSetting(api, "group/app", "toDo.initiatives", """[{"name":"One","themes":["a"],"weight":1}]""")
+            assertNull(client.tip())
+        }
+    }
+
+    /** product R51: with several trackers, the tip of the dry run leads to the card of the tracker that it names. */
+    @Test
+    fun leadsToTheDryRunOfItsTracker() = several(byDefault = true).let { trackers ->
+        guided(profile = trackers.first().profile, trackers = trackers) { client ->
+            heldRuns(10, of = "group/lib")
+            assertTrue("lib: " in client.tip().orEmpty(), client.tip())
+            assertEquals("/sync#dry-run-lib", client.answer("dry-run", "show"))
         }
     }
 

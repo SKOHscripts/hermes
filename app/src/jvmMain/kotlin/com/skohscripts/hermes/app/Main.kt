@@ -4,7 +4,6 @@ import com.skohscripts.hermes.conformance.DemoData
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.FakeGitLabServer
 import com.skohscripts.hermes.conformance.FakeRedmineServer
-import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.HermesBuild
 import com.skohscripts.hermes.core.RequestTracker
@@ -15,6 +14,7 @@ import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
+import com.skohscripts.hermes.core.product.linked
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.product.productOf
 import com.skohscripts.hermes.core.profile.MarkerSettings
@@ -491,10 +491,11 @@ private suspend fun serve(
     /** The port of the HERMES that this one restarts (desktop R13). */
     former: Int? = null,
 ): Launch {
-    // The conventions that the trackers share, and the one that the pages read (product R43).
-    val profile = product.trackers.first()
+    // Which tracker the page "Links" covers (product R49).
+    val ofLinks = product.trackers.linked()
+    // Any of the profiles has what the trackers share: the language, the name, the settings of the record.
+    val profile = product.trackers[ofLinks]
     useLanguage(profile.language)
-    val settings = profile.deliveryTracker
     val notice = Notice()
     // The other HERMES that a second launch asked for, said by the home page (desktop R16).
     val other = AtomicReference<String?>()
@@ -513,19 +514,17 @@ private suspend fun serve(
     val opensDemo = demo == null && ownWindow != null && desktop.machine.appPath != null
 
     /** What the pages need of the stores: the delivery [trackers] behind their locks. */
-    class Ready(val stores: Stores, val trackers: List<Reached>, val linkSync: LinkSync) {
-        val tracker: DeliveryTracker get() = trackers.first().tracker
-    }
+    class Ready(val stores: Stores, val trackers: List<Reached>, val linkSync: LinkSync)
 
     fun ready(stores: Stores): Ready {
         // The trackers of a demo are synthetic: its dry run waits to be turned on (dry-run R2).
         val dryRuns = product.trackers.map { DryRun(stores.store, it.deliveryTracker, forceDryRun, byDefault = demo == null) }
-        val dryRun = dryRuns.first()
+        val dryRun = dryRuns[ofLinks]
         val trackers = reach(product, tokens, dryRuns, stores) { outbound.client(it, err) }
         val requests = profile.requestTracker?.let { tracker ->
             dryRun.lock(RedmineTracker(tracker.apiUrl, requestKey::give, outbound.client(tracker.apiUrl, err), descriptionWrites = sectionWrites(profile, stores.store)))
         }
-        return Ready(stores, trackers, LinkSync(profile, stores.store, dryRun, requests, err, trackers.first().tracker, Journal(stores.store, profile), key = requestKey, tracking = trackers.first()::tracking))
+        return Ready(stores, trackers, LinkSync(profile, stores.store, dryRun, requests, err, trackers[ofLinks].tracker, Journal(stores.store, profile), key = requestKey, tracking = trackers[ofLinks]::tracking))
     }
 
     /** What a start says once its stores are open. */
@@ -540,7 +539,6 @@ private suspend fun serve(
         val store = ready.stores.store
         val record = ready.stores.record
         val saidOfTheBase = ready.stores.saidOfTheBase
-        val tracker = ready.tracker
         val linkSync = ready.linkSync
         restart.syncing = linkSync.syncing
         val roles = RoleStore(store)
@@ -557,9 +555,10 @@ private suspend fun serve(
         val menu = if (desktop.window && demo == null) menuEntry(desktop.machine.appPath, desktop.env)?.let { MenuOffer(it, store) } else null
         // How the installation stands for the guide (feature-guide R3, R8): the menu is the one of this machine, and the project may be read at any time.
         val here: suspend (ApplicationCall) -> Here = { call ->
-            val neverRead = withContext(Dispatchers.IO) { store.refreshTime(settings) } == null
-            val missing = tokens.filter { it.value.isEmpty() }
-            Here(profile, tracker, linkSync.requests, demo != null, menu != null && !fromAnotherMachine(call), missing.isNotEmpty(), neverRead, missing.all(LiveSecret::waits), requestKey.waits, opensDemo && !fromAnotherMachine(call), severalTrackers = product.trackers.size > 1)
+            val trackers = withContext(Dispatchers.IO) {
+                ready.trackers.zip(tokens) { one, token -> TrackerHere(one.profile, one.tracker, noToken = token.value.isEmpty(), tokenWaits = token.waits, neverRead = store.refreshTime(one.profile.deliveryTracker) == null) }
+            }
+            Here(trackers, linkSync.requests, demo != null, menu != null && !fromAnotherMachine(call), requestKey.waits, opensDemo && !fromAnotherMachine(call))
         }
         val tour = Tour(store, here)
         val tips = Tips(store, profile, ready.trackers, linkSync.links, here)
@@ -571,7 +570,7 @@ private suspend fun serve(
             this.demo = demo != null
             severalTrackers = ready.trackers.size > 1
             this.dryRun = { ready.trackers.saidInHeader(linkSync.requests) }
-            reading = { auto?.reading == true }
+            reading = { one -> auto?.reading(one) == true }
             unread = { auto?.tell() }
             this.tour = tour
         }
@@ -627,7 +626,7 @@ private suspend fun serve(
     if (demo != null && first != null) {
         // The demo shows its project at the first page (storage R15); a real one is read once the pages answer (R28).
         try {
-            refreshCache(first.tracker, first.stores.store, settings, profile.tracking(), first.stores.record)
+            refreshCache(first.trackers.single().tracker, first.stores.store, profile.deliveryTracker, profile.tracking(), first.stores.record)
         } catch (e: TrackerException) {
             err("refresh: ${e.message}")
         }

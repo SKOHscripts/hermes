@@ -6,7 +6,6 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.guards.isFinishedStatus
 import com.skohscripts.hermes.core.history.HistoryEntry
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
-import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.WorkQueueSettings
@@ -67,8 +66,8 @@ internal class Tip(val id: String, val title: String, val says: String, val plac
 
 /**
  * The tips (feature-guide R16 to R21): which one shows to a role, as the installation stands [here] for a call, and what
- * each role answered, kept in [store]. The signs are read in the cache of the first tracker; those of the dry run and
- * of the releases tracker by tracker. [version] is the one that runs and [features] the catalogue.
+ * each role answered, kept in [store]. A sign is read tracker by tracker, but that of the workbook, which is about the [links] of the
+ * tracker of [profile] (product R49). [version] is the one that runs and [features] the catalogue.
  */
 internal class Tips(
     private val store: LocalStore,
@@ -80,6 +79,7 @@ internal class Tips(
     private val version: String = HermesBuild.VERSION,
     private val features: List<Feature> = FEATURES,
 ) {
+    /** The tracker of the page "Links" (product R49), which the tip of the workbook is about. */
     private val delivery = profile.deliveryTracker
 
     /** What a sign counted in the work items, with what it was counted for: reading 10,000 of them at each opening costs too much. */
@@ -92,9 +92,9 @@ internal class Tips(
     }
 
     private val finished = Kept<Pair<Reached, Pair<String, Int>>?>()
-    private val leftOut = Kept<Int>()
+    private val leftOut = Kept<Pair<Reached, Int>?>()
 
-    private fun refreshedAt(of: DeliveryTrackerSettings = delivery) = store.refreshedAt(of.apiUrl, of.project)
+    private fun refreshedAt(of: DeliveryTrackerSettings) = store.refreshedAt(of.apiUrl, of.project)
 
     /** Whether the tips are on for [viewer] (feature-guide R20). */
     suspend fun on(viewer: Viewer?): Boolean = withContext(Dispatchers.IO) { on(store.guide(viewer?.role)) }
@@ -128,7 +128,8 @@ internal class Tips(
 
     private fun feature(id: String) = features.single { it.id == id }
 
-    private fun tip(id: String, says: String) = Tip(id, feature(id).name, says, feature(id).place!!)
+    /** The tip [id], whose place is that of the tracker [of] when its page has one for each (product R51). */
+    private fun tip(id: String, says: String, of: String? = null) = Tip(id, feature(id).name, says, listOfNotNull(feature(id).place!!, of).joinToString("-"))
 
     /** What the versions after the one that the role has seen brought, and that it may use (feature-guide R19). */
     private fun news(answers: JsonObject, here: Here, viewer: Viewer?): Tip? {
@@ -147,7 +148,7 @@ internal class Tips(
         val settings = one.profile.deliveryTracker
         val held = heldRuns(store.history(settings.apiUrl, settings.project, HISTORY_SHOWN))
         if (held < HELD_RUNS) return@firstNotNullOfOrNull null
-        tip("dry-run", listOfNotNull(one.name, message("tip.dry-run", held)).joinToString(": "))
+        tip("dry-run", listOfNotNull(one.name, message("tip.dry-run", held)).joinToString(": "), one.name)
     }
 
     /** The synchronisations, the newest first, that each held writes back, in a row, as the note of their run says (dry-run R7). */
@@ -191,18 +192,24 @@ internal class Tips(
 
     private fun initiatives(items: Lazy<List<WorkItem>>): Tip? {
         // An initiative gathers themes, which a profile without the object does not name.
-        val dependencies = profile.dependencies ?: return null
-        val queues = profile.workQueues ?: WorkQueueSettings()
-        val settings = ToDoSettings(store, delivery.apiUrl, delivery.project)
-        if (settings.initiatives.isNotEmpty()) return null
-        val key = listOf(refreshedAt(), settings.queueLimit, settings.otherWeight, today())
-        val cut = leftOut.of(key) { linesLeftOut(items.value, dependencies, queues, settings) }
-        return if (cut < LINES_LEFT_OUT) null else tip("initiatives", message("tip.initiatives", cut))
+        val covered = trackers.filter { Part.QUEUES in it.profile.deliveryTracker.parts && it.profile.dependencies != null }
+            .map { one -> one to one.profile.deliveryTracker.let { ToDoSettings(store, it.apiUrl, it.project) } }
+        if (covered.any { (_, settings) -> settings.initiatives.isNotEmpty() }) return null
+        // Kept once for them all: the first tracker where the sign holds, with its lines.
+        val key = covered.flatMap { (one, settings) -> listOf(refreshedAt(one.profile.deliveryTracker), settings.queueLimit, settings.otherWeight) } + today()
+        val (one, cut) = leftOut.of(key) {
+            covered.firstNotNullOfOrNull { (one, settings) -> linesLeftOut(one.profile, items, settings).takeIf { it >= LINES_LEFT_OUT }?.let { one to it } }
+        } ?: return null
+        return tip("initiatives", one.said(message("tip.initiatives", cut)))
     }
 
-    /** The lines that the queues of "To do" leave out; none while fewer than two themes have open work items. */
-    private fun linesLeftOut(cached: List<WorkItem>, dependencies: DependencySettings, queues: WorkQueueSettings, settings: ToDoSettings): Int {
-        val planned = planItems(cached, dependencies, queues, delivery.workItemLink, requestLink = profile.requestLink)
+    /** The lines that the queues of "To do" leave out for the tracker of this [profile]; none while fewer than two themes have open work items. */
+    private fun linesLeftOut(profile: Profile, items: Lazy<List<WorkItem>>, settings: ToDoSettings): Int {
+        val of = profile.deliveryTracker
+        val dependencies = profile.dependencies ?: return 0
+        val queues = profile.workQueues ?: WorkQueueSettings()
+        val cached = if (of == delivery) items.value else store.workItems(of.apiUrl, of.project)
+        val planned = planItems(cached, dependencies, queues, of.workItemLink, requestLink = profile.requestLink)
         val open = cached.filter { it.state == WorkItemState.OPEN }.map { it.number }.toSet()
         if (planned.filter { it.id in open }.flatMap { it.themes }.distinct().size < OPEN_THEMES) return 0
         val separator = dependencies.themes?.separator ?: ":"
@@ -231,7 +238,11 @@ internal class Tips(
             val before = store.guide(viewer?.role)
             // A card shows only once the tour is over: a page out of date must not bring its step back.
             if (before.text("step").let { it != null && it != "over" }) return@withContext "/"
-            val place = if (id == NEW) news(before, here, viewer)?.place ?: return@withContext "/" else feature(id!!).place!!
+            val place = when (id) {
+                NEW -> news(before, here, viewer)?.place ?: return@withContext "/"
+                "dry-run" -> dryRun()?.place
+                else -> null
+            } ?: feature(id!!).place!!
             val kept = (before["answers"] as? JsonObject).orEmpty()
             val after = before + ("day" to JsonPrimitive("${today()}")) + when {
                 answer == "later" -> mapOf("answers" to JsonObject(kept + (id!! to JsonPrimitive("${today().plusDays(DAYS_LATER)}"))))

@@ -49,6 +49,9 @@ data class Product(val name: String, val trackers: List<Profile>, val requestTra
     }
 }
 
+/** The place, among these delivery trackers, of the one that the page "Links" covers (product R49): the first that takes part in the links. */
+fun List<Profile>.linked(): Int = indexOfFirst { Part.LINKS in it.deliveryTracker.parts }.coerceAtLeast(0)
+
 /** The work item [number] of the [tracker] of that name (product R3, R4), `null` when the product has one: `lib#12`, or `#12`. */
 data class ItemRef(val tracker: String?, val number: Long) {
     override fun toString() = "${tracker.orEmpty()}#$number"

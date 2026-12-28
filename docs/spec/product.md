@@ -178,6 +178,29 @@ taken alone.
   - A part that the connector of the tracker cannot feed is refused: "product.trackers[2].parts: the redmine connector
     does not give queues". The settings page shows one box for each part, that one greyed with its reason. The boxes have a
     form of their own, which changes the `parts` of the trackers and nothing else in the profile (`settings.md` R14).
+- **R49.** (lot 1) When the product has several delivery trackers, the page "Links" (`links.md`) covers one of them: the
+  first, in the order of the profile, that has the part `links`. The links, their ratings, their exports, their
+  workbook and its tip, the requests that a synchronisation reads, what it writes in them (`links.md` R28) and the dry
+  run that holds it are those of this tracker. Putting another tracker first moves the page to it, and each tracker
+  keeps the links recorded for it.
+  - The dependency run of a tracker that the page does not cover takes the links recorded for it while the page did, and
+    never those of the page, whose numbers are of another tracker (R8).
+- **R51.** (lot 1) When the product has several trackers, the guide (`feature-guide.md`) answers for them all. A feature
+  is available when one of them gives it. Its line then has one sentence for each reason that keeps it from others: "Not
+  for <names>: <reason>.", where the reason is that of `feature-guide.md` R3 or, for a page that the profile leaves
+  them out of (R48), "the profile leaves this tracker out of the page". When none gives it, these sentences are the
+  reason. What the whole product lacks, a request tracker for example, comes before them.
+  - Where a page has one for each tracker (the panels "New theme", "Roadmap" and "New milestone", the card "Dry run"), the
+    name of the feature leads to that of the first tracker that gives it, and the tip of the dry run to that of the tracker
+    that it names.
+  - Where `feature-guide.md` R8 asks for a token, the home page and the table of the features name each tracker without
+    one, but for a tracker whose token waits for a restart (`settings.md` R9): "No token, so not read: <names>. On the
+    page "Settings", give each its own." "Nothing was read yet" stands while none was read.
+  - The tip of the initiatives reads the trackers that have the part `queues`, one after the other. It names the first
+    where its sign holds, and is over once one of them has initiatives.
+- **R52.** (lot 1) While HERMES reads by itself (`storage.md` R28, R29), "To do" says so in the block of each tracker that
+  it is reading for the first time, and not in the others. "Work items" says it, and loads itself again, while HERMES
+  reads one of the trackers that the page covers. The chip of the header is one for the product.
 
 #### Reading the trackers (lot 1)
 
@@ -209,11 +232,11 @@ taken alone.
     "sync: ", a note and a run that cannot be planned start with "<name>: ", and a work item that a run could not write
     is named as in R3. The page that follows a synchronisation (`dependencies.md` R42) says "Reading the projects" while
     it reads several, and names the tracker when a step is about one: "Sending the writes · <name>".
-  - The links between requests and work items (`links.md` R1) are those of the first delivery tracker, until the page
-    "Links" covers several (§ Impacts): a synchronisation reads their requests, and writes what they change to that
-    tracker and, under its dry run, to the requests. The run of another tracker gets no link; what it knows of the
-    requests that the descriptions of its work items name comes from the same reading (`dependencies.md` R29). Until
-    then too, a work item of the links that could not be read or written keeps its number alone on the standard error.
+  - The links between requests and work items (`links.md` R1) are those of the tracker of the page "Links" (R49): a
+    synchronisation reads their requests, and writes what they change to that tracker and, under its dry run, to the
+    requests. The run of another tracker gets none of them; what it knows of the requests that the descriptions of its
+    work items name comes from the same reading (`dependencies.md` R29). A work item of the links that could not be read
+    or written keeps its number alone on the standard error.
   - How long a synchronisation lasts (`dependencies.md` R43) is kept for the product when it has several trackers
     (§ Data model), once every one of them was read. It is of the kind "planned" when writes were held back and none was
     sent.
@@ -807,6 +830,13 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R14: in lot 1, an item without state, in the queues, in their inconsistencies, in the list and in the themes
   (`WorkQueuesTest.kt::takesAnItemWithoutStateForAReadyOne`, `BacklogPageTest.kt::missesNoStateWhereNoneMeansReady`,
   `ThemesTest.kt::asksForNoState`).
+- R49: a synchronisation when the tracker of the links is not the first of the profile, the links recorded for another
+  one, and the dry run that holds what is written in the requests
+  (`ProductPagesTest.kt::synchronisesTheLinksOfTheirTracker`).
+- R51: the reasons of each tracker (`FeaturesTest.kt::saysWhichTrackersGiveAFeature`), the missing tokens
+  (`HomePageTest.kt::namesTheTrackersWithoutToken`), the tips (`TipsTest.kt::readsTheQueuesOfEachTracker`,
+  `TipsTest.kt::leadsToTheDryRunOfItsTracker`).
+- R52: `AutoRefreshTest.kt::saysWhichTrackerItReads`, `ProductPagesTest.kt::saysWhichTrackerIsBeingRead`.
 - R45, R46: `ProductPagesTest.kt::ordersTheQueuesOverTheTrackers`, `ProductPagesTest.kt::reportsTheProduct`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
 
@@ -998,6 +1028,7 @@ repeated for several.
 | R25, R26, R44 to R47 | `core/product/Waiting.kt`, `app/ProductPage.kt` and the current pages | `WaitingTest.kt`, `ProductPagesTest.kt` |
 | R62, R63 | `app/ReleaseNotesPage.kt` | `ProductPagesTest.kt` |
 | R14 (lot 1), R59 | `core/profile/Profile.kt` (`asksForState`), `core/queues/WorkQueues.kt`, `core/queues/PlanItems.kt`, `core/themes/Themes.kt`, `app/BacklogPage.kt`, `profiles/suite.json` | `WorkQueuesTest.kt`, `ThemesTest.kt`, `BacklogPageTest.kt`, `ProfileFilesTest.kt` |
+| R51, R52 | `app/Features.kt` (`Here`), `app/FeaturesPage.kt`, `app/Tips.kt`, `app/AutoRefresh.kt`, `app/RoleGate.kt`, `app/ToDoPage.kt`, `app/BacklogPage.kt` | `FeaturesTest.kt`, `HomePageTest.kt`, `TipsTest.kt`, `AutoRefreshTest.kt`, `ProductPagesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
 
 ### Decisions and pitfalls
@@ -1105,7 +1136,7 @@ repeated for several.
   do not know.
 - **How long a synchronisation lasts belongs to the product** (2026-12-27, #257, R8): it reads and writes them all.
   Rejected: keeping it with the first tracker, whose durations alone would then follow the number of the others.
-- **Only the run of the first tracker gets the links** (2026-12-27, #257, R8). Pitfall: the request tracker belongs to
+- **Only the run of the tracker of the page "Links" gets its links** (2026-12-27, #257, R8). Pitfall: the request tracker belongs to
   the shared conventions, so that the profile of every tracker has it, and a link names its work items by their number
   alone. Given to each run, the request of `app#12` would also block `lib#12`.
 - **"Dry run" alone in the header means that nothing is written at all** (2026-12-27, #257, R4), as with one tracker.

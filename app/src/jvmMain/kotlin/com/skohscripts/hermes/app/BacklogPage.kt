@@ -265,7 +265,7 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
     routing {
         get("/work-items") {
             // Asked before the cache is read: a reading that ends in between is in the page, or the page comes back (storage R29).
-            val reading = call.viewer?.reading?.invoke() == true
+            val reading = covered.any { call.viewer?.reading?.invoke(it) == true }
             val filter = call.request.queryParameters.backlogFilter().over(names)
             val day = today()
             val (cached, links) = withContext(Dispatchers.IO) { covered.map { it to store.workItemsOf(it) }.let { it to store.linksOf(trackers, it.toMap()) } }

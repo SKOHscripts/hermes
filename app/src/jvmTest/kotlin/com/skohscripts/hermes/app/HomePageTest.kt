@@ -94,6 +94,29 @@ class HomePageTest {
         }
     }
 
+    /** product R51: with several trackers, the home page names those without a token while HERMES reads the others, but for one that was stored and waits for a restart; it asks for the first refresh while none was read. */
+    @Test
+    fun namesTheTrackersWithoutToken() {
+        val example = parseProfile(File("../profiles/example.json").readText())
+        fun one(name: String, noToken: Boolean, tokenWaits: Boolean = false, neverRead: Boolean = true) =
+            TrackerHere(example.copy(deliveryTracker = example.deliveryTracker.copy(name = name)), giving(emptySet()), noToken, tokenWaits, neverRead)
+        val several = "No token, so not read: app, lib. On the page \"Settings\", give each its own. Settings"
+        val waits = "The token of the delivery tracker is stored, and HERMES uses it once it restarts. Settings"
+        val never = "Nothing was read yet: \"Refresh\", on the page \"Work items\", reads the project and changes nothing in it. Work items"
+        val cases = listOf(
+            listOf(one("app", true), one("lib", true), one("site", false)) to several,
+            listOf(one("app", true), one("lib", true)) to several,
+            listOf(one("app", true, tokenWaits = true), one("lib", true, tokenWaits = true)) to waits,
+            listOf(one("app", true, tokenWaits = true), one("lib", false)) to never,
+            listOf(one("app", false), one("lib", false, neverRead = false)) to null,
+        )
+        for ((trackers, said) in cases) testApplication {
+            application { homePage({ Here(trackers) }) }
+            val html = client.get("/").bodyAsText()
+            assertEquals(said, listOf(several, waits, never).singleOrNull { it in visible(html) }, html)
+        }
+    }
+
     /**
      * feature-guide R8: with a token, while the project was never read, the home page says what fills the pages, to whoever may ask for
      * it, with a link to the page that does it; not to a shared view, nor while HERMES reads the project by itself; and no more once it was read.

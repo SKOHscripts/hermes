@@ -3,6 +3,7 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.RequestTracker
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.core.writes
@@ -44,70 +45,123 @@ internal enum class Need(val key: String? = null) {
 }
 
 /**
- * How the installation stands for the guide (feature-guide R3, R8): its [profile], its trackers as the start built them,
- * whether it is a [demo], whether the page "Settings" offers the entry of the applications [menu] to who asks, whether the
- * delivery tracker has [noToken], and whether its project was [neverRead]. A token or the key of the request tracker that was
- * stored and waits for the next start ([tokenWaits], [keyWaits]) is not asked for again (settings R9).
+ * How one delivery tracker stands for the guide (feature-guide R3, R8): its [profile] and its [tracker] as the start built it,
+ * whether it has [noToken], and whether its project was [neverRead]. A token that was stored and waits for the next start
+ * ([tokenWaits]) is not asked for again (settings R9).
  */
-// shortcut: one delivery tracker, as a start has; with several, a feature is available when one of them gives it (feature-guide, #257).
+internal class TrackerHere(val profile: Profile, val tracker: DeliveryTracker, val noToken: Boolean = false, val tokenWaits: Boolean = false, val neverRead: Boolean = false) {
+    val name: String get() = profile.deliveryTracker.name
+
+    /** Whether it gives [need], one of those of a tracker. */
+    fun gives(need: Need): Boolean = when (need) {
+        Need.WRITES -> tracker.writes
+        Need.HISTORY -> Capability.HISTORY in tracker.capabilities
+        Need.DEPENDENCIES -> profile.dependencies != null
+        Need.HEADINGS -> !profile.dependencies?.headings.isNullOrEmpty()
+        Need.THEMES -> profile.dependencies?.themes != null
+        Need.CRITERIA -> profile.categorisation != null
+        else -> true
+    }
+}
+
+/** What a feature takes from a tracker, and that another one of the product may give (product R51). */
+private val OF_A_TRACKER = setOf(Need.WRITES, Need.HISTORY, Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA)
+
+/** The part of the steering that a page is about (product R48), which a tracker may be left out of. */
+private val PART_OF_PAGE = mapOf(
+    "/to-do" to Part.QUEUES, INSIGHTS_PAGE to Part.BACKLOG, "/work-items" to Part.BACKLOG, "/categorisation" to Part.BACKLOG, "/themes" to Part.BACKLOG,
+    "/milestones" to Part.RELEASES, "/release-notes" to Part.RELEASES, "/report" to Part.REPORT,
+)
+
+/** The buttons that read every tracker, whatever the page where they stand covers. */
+private val READS_THEM_ALL = setOf("refresh", "read-history")
+
+/**
+ * How the installation stands for the guide (feature-guide R3, R8): the delivery [trackers] of its product, in their order, its
+ * [requests], whether it is a [demo], and whether the page "Settings" offers the entry of the applications [menu] to who asks. A key
+ * of the request tracker that was stored and waits for the next start ([keyWaits]) is not asked for again (settings R9).
+ */
 internal class Here(
-    private val profile: Profile,
-    private val tracker: DeliveryTracker,
+    private val trackers: List<TrackerHere>,
     private val requests: RequestTracker? = null,
     private val demo: Boolean = false,
     private val menu: Boolean = false,
-    val noToken: Boolean = false,
-    val neverRead: Boolean = false,
-    val tokenWaits: Boolean = false,
     private val keyWaits: Boolean = false,
     /** Whether who asks may be offered the button of the demo, their role aside (desktop R18). */
     val opensDemo: Boolean = false,
-    private val severalTrackers: Boolean = false,
 ) {
+    /** What the trackers share, which the profile of each holds. */
+    private val profile = trackers.first().profile
+    private val severalTrackers = trackers.size > 1
+
+    /** Whether no tracker has a token: nothing is read (skeleton R8). */
+    val noToken = trackers.all { it.noToken }
+
+    /** Whether each token that is missing was stored, and waits for a restart. */
+    val tokenWaits = trackers.filter { it.noToken }.let { missing -> missing.isNotEmpty() && missing.all { it.tokenWaits } }
+
+    /** The trackers that nobody gave a token, while HERMES reads others (product R51); none in a product of one. */
+    val withoutToken = trackers.filter { severalTrackers && it.noToken && !it.tokenWaits }.map { it.name }
+    val neverRead = trackers.all { it.neverRead }
+
     /** The features that the table lists for this installation: those of a product only there (product R2). */
     fun listed(features: List<Feature>): List<Feature> = features.filter { (Need.SEVERAL_TRACKERS !in it.needs || severalTrackers) && (Need.LISTED !in it.needs || Need.LISTED in this) }
 
     operator fun contains(need: Need): Boolean = when (need) {
         Need.NOT_A_DEMO -> !demo
         Need.MENU -> menu
-        Need.WRITES -> tracker.writes
-        Need.ANY_WRITES -> tracker.writes || requests?.writes == true
-        Need.HISTORY -> Capability.HISTORY in tracker.capabilities
+        Need.ANY_WRITES -> trackers.any { it.tracker.writes } || requests?.writes == true
         Need.REQUESTS -> profile.requestTracker != null
-        Need.DEPENDENCIES -> profile.dependencies != null
-        Need.HEADINGS -> !profile.dependencies?.headings.isNullOrEmpty()
-        Need.THEMES -> profile.dependencies?.themes != null
-        Need.CRITERIA -> profile.categorisation != null
         Need.RECORD -> profile.learning?.record != false
         // A tracker has a name when the profile lists it in "product" (product R3).
         Need.FORM -> !demo && profile.deliveryTracker.name.isEmpty()
         Need.REQUEST_KEY -> requests != null
         Need.SEVERAL_TRACKERS -> severalTrackers
         Need.LISTED -> profile.deliveryTracker.name.isNotEmpty()
+        else -> trackers.any { it.gives(need) }
+    }
+
+    /** What keeps [feature] from this tracker, one of several (product R51), `null` when nothing does: a need that it does not give, or the page that the profile leaves it out of. */
+    private fun TrackerHere.lacks(feature: Feature): String? =
+        Need.entries.firstOrNull { it in feature.needs && it in OF_A_TRACKER && !gives(it) }?.let { said(it, this) }
+            ?: message("feature.lacks.part").takeIf { PART_OF_PAGE[feature.page]?.let { part -> part !in profile.deliveryTracker.parts } == true && feature.id !in READS_THEM_ALL }
+
+    /** The trackers that do not give [feature], each reason with their names (product R51); none in a product of one. */
+    fun notFor(feature: Feature): List<String> = if (!severalTrackers) emptyList() else
+        trackers.mapNotNull { one -> one.lacks(feature)?.let { it to one.name } }.groupBy({ it.first }, { it.second })
+            // A reason starts a sentence elsewhere; "HERMES" keeps its capitals.
+            .map { (reason, names) -> message("feature.notFor", names.joinToString(", "), if (reason[1].isLowerCase()) reason.replaceFirstChar(Char::lowercase) else reason) }
+
+    /** The place of [feature] (feature-guide R2): in a product of several trackers, what its page has one of for each is that of the first tracker that gives it (product R51). */
+    fun placeOf(feature: Feature): String? = feature.place?.let { place ->
+        val gives = trackers.firstOrNull { it.lacks(feature) == null && (Need.ANY_WRITES !in feature.needs || it.tracker.writes) }
+        if (!severalTrackers || !feature.each) place else gives?.let { "$place-${it.name}" } ?: feature.page
     }
 
     /** Why [feature] is not available to [viewer], the first reason that holds (feature-guide R3); `null` when it is. */
     fun refuses(feature: Feature, viewer: Viewer?): Reason? {
         fun may(right: Permission) = viewer == null || right in viewer.permissions
-        val need = Need.entries.firstOrNull { it in feature.needs && it !in this }
+        // What the whole product lacks comes before what each of its trackers does (product R51).
+        val need = Need.entries.firstOrNull { it in feature.needs && it !in this && !(severalTrackers && it in OF_A_TRACKER) }
+        if (need == null && trackers.all { it.lacks(feature) != null }) return Reason(if (severalTrackers) notFor(feature).joinToString(" ") else trackers.single().lacks(feature)!!)
         if (need != null) {
             val settings = when {
                 need.key != null && Need.FORM in this && may(Permission.ADMIN_SETTINGS) -> profile.settingAddress(need.key)
                 need == Need.REQUEST_KEY && may(Permission.OWN_SETTINGS) -> "/settings#secrets"
                 else -> null
             }
-            return Reason(said(need), settings)
+            return Reason(said(need, trackers.first()), settings)
         }
         // The right comes last: whoever asked for it would gain nothing while another reason holds.
         val right = feature.rights.firstOrNull { !may(it) } ?: return null
         return Reason(message("nav.needs", message("permission.${right.key}")))
     }
 
-    private fun said(need: Need): String = when (need) {
+    private fun said(need: Need, of: TrackerHere): String = when (need) {
         Need.NOT_A_DEMO -> message("feature.lacks.demo")
         Need.MENU -> message("feature.lacks.menu")
         Need.WRITES, Need.ANY_WRITES -> message("feature.lacks.writes")
-        Need.HISTORY -> message("feature.lacks.history", profile.deliveryTracker.provider)
+        Need.HISTORY -> message("feature.lacks.history", of.profile.deliveryTracker.provider)
         Need.REQUESTS -> message("feature.lacks.requests")
         Need.RECORD -> message("feature.lacks.record")
         Need.FORM -> message("settings.product")
@@ -144,6 +198,8 @@ internal class Feature(
     val command: String? = null,
     /** The version that brought it, for what came after 1.0.0. */
     val since: String? = null,
+    /** Whether its page has one [element] for each tracker of a product of several (product R51). */
+    val each: Boolean = false,
 ) {
     val name: String get() = message("feature.$id.name")
 
@@ -206,12 +262,12 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("themes", "/themes", needs = THEMES),
     Feature("theme-report", "/themes", "themes", THEMES, "GET /themes/{name}"),
     Feature("theme-order", "/themes", "dependencies", THEMES + Need.HEADINGS),
-    Feature("theme-edit", "/themes", "new-theme", WRITES + THEMES, "POST /themes", setOf("POST /themes/rename", "POST /themes/delete")),
+    Feature("theme-edit", "/themes", "new-theme", WRITES + THEMES, "POST /themes", setOf("POST /themes/rename", "POST /themes/delete"), each = true),
 
     Feature("release-dates", "/milestones"),
-    Feature("roadmap", "/milestones", "roadmap"),
+    Feature("roadmap", "/milestones", "roadmap", each = true),
     Feature("release-dashboard", "/milestones", "releases", action = "GET /work-items"),
-    Feature("release-edit", "/milestones", "new-milestone", WRITES, "POST /milestones", setOf("POST /milestones/{id}")),
+    Feature("release-edit", "/milestones", "new-milestone", WRITES, "POST /milestones", setOf("POST /milestones/{id}"), each = true),
     Feature("read-history", "/milestones", "read-history", setOf(Need.HISTORY), "POST /refresh/history"),
 
     Feature(
@@ -228,7 +284,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("links-exports", "/links", "exports", REQUESTS, "GET /links/export.csv", setOf("GET /links/export.pdf", "GET /links/export.html")),
 
     Feature("sync", "/sync", action = "POST /sync", others = setOf("GET /sync/progress")),
-    Feature("dry-run", "/sync", "dry-run", setOf(Need.ANY_WRITES), "POST /sync/dry-run", setOf("GET /sync/preview", "GET /sync/held")),
+    Feature("dry-run", "/sync", "dry-run", setOf(Need.ANY_WRITES), "POST /sync/dry-run", setOf("GET /sync/preview", "GET /sync/held"), each = true),
 
     Feature("history", "/history"),
 

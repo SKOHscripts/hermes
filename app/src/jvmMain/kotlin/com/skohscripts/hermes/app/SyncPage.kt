@@ -159,11 +159,11 @@ internal fun Application.syncPage(
     ticks: TimeSource = TimeSource.Monotonic,
     now: () -> Instant = Instant::now,
 ) {
-    // shortcut: the links are those of the first tracker, until the page "Links" covers several (product § Impacts).
-    val first = trackers.first()
+    // The links of the requests are those of one tracker (product R49).
+    val ofLinks = trackers.linked
     val journals = trackers.map { Journal(store, it.profile) }
     // How long a synchronisation lasts belongs to the product, which is kept under the name of its profile (product § Data model).
-    val (host, project) = first.profile.deliveryTracker.let { if (first.name == null) it.apiUrl to it.project else "" to first.profile.name }
+    val (host, project) = ofLinks.profile.deliveryTracker.let { if (ofLinks.name == null) it.apiUrl to it.project else "" to ofLinks.profile.name }
     // A synchronisation outlives the request that started it (R41), and stops with the application.
     val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     monitor.subscribe(ApplicationStopped) { background.cancel() }
@@ -183,9 +183,11 @@ internal fun Application.syncPage(
             (read ?: if (profile.requestTracker != null) sync.links.all() else emptyList()) to
                 store.workItems(delivery.apiUrl, delivery.project).map { (changed[it.number] ?: it).description }
         }
-        val known = knownRequests(links, descriptions, settings, profile.requestTracker?.solvableStatuses.orEmpty(), sync.requests, delivery.workItemLink, requestLink = profile.requestLink, elsewhere = other?.reader)
-        // A link names a work item of the first tracker by its number alone, which another tracker may have too (product R8).
-        val linked = if (of !== first) emptyMap() else links.flatMap { link -> link.workItems.map { it to link.request } }.groupBy({ it.first }, { it.second })
+        // A link names a work item of its tracker by the number alone, which another tracker may have too (product R8): one that the
+        // page "Links" does not cover keeps the links recorded while it did (R49).
+        val own = if (of === ofLinks || profile.requestTracker == null) links else withContext(Dispatchers.IO) { LinkStore(store, delivery).all() }
+        val known = knownRequests(own + links, descriptions, settings, profile.requestTracker?.solvableStatuses.orEmpty(), sync.requests, delivery.workItemLink, requestLink = profile.requestLink, elsewhere = other?.reader)
+        val linked = own.flatMap { link -> link.workItems.map { it to link.request } }.groupBy({ it.first }, { it.second })
         val today = LocalDate.parse("${now().atZone(ZoneId.systemDefault()).toLocalDate()}")
         return DependencyRun(on, settings, delivery.workItemLink, requestLink = profile.requestLink, requests = known, linked = linked, today = today, across = other)
     }
@@ -222,10 +224,10 @@ internal fun Application.syncPage(
         between: suspend (LinkSync.Reading?) -> Map<Reached, String> = { emptyMap() },
     ): List<Whole> {
         val planning = trackers.associateWith { PlanningTracker(it.tracker) }
-        val links = planning.getValue(first)
+        val links = planning.getValue(ofLinks)
         val reading = sync.requests?.let { requests ->
             step(SyncStep.REQUESTS, emptyList())
-            sync.plan(requests, links.takeIf { first.tracker.writes }, failed = entries?.let { sync.failures(it.getValue(first)) } ?: {})
+            sync.plan(requests, links.takeIf { ofLinks.tracker.writes }, failed = entries?.let { sync.failures(it.getValue(ofLinks)) } ?: {})
         }
         val changes = links.writes.toList()
         val stopped = between(reading)
@@ -234,7 +236,7 @@ internal fun Application.syncPage(
             val writes = of.tracker.writes
             val runs = writes && of !in stopped
             if (runs && of.profile.dependencies != null) step(SyncStep.PLAN, listOf(of))
-            val changed = if (of === first) changes else emptyList()
+            val changed = if (of === ofLinks) changes else emptyList()
             val run = if (!runs) null else run(of, on, reading?.result?.links, changed.filterIsInstance<PlannedChange.Update>().associate { it.after.number to it.after }, across[of])
             val (planned, noRun) = try {
                 run?.plan() to (stopped[of] ?: message(if (writes) "sync.noRun" else "sync.readOnly").takeIf { run == null })
@@ -246,7 +248,7 @@ internal fun Application.syncPage(
                 }
                 null to why
             }
-            val read = reading.takeIf { of === first }
+            val read = reading.takeIf { of === ofLinks }
             Whole(of, read, run, Planned(read?.sentence, read?.failures.orEmpty(), changed, read?.sections.orEmpty(), planned, noRun))
         }
     }
@@ -289,7 +291,7 @@ internal fun Application.syncPage(
         // Whether a step failed: a request or a work item of the links, a refresh, a run or one of its writes (application-theme R27).
         var failed = false
         val wholes = plan(entries, step) { reading ->
-            reading?.let { sync.keep(it, entries.getValue(first)) }
+            reading?.let { sync.keep(it, entries.getValue(ofLinks)) }
             step(SyncStep.REFRESH, trackers)
             val (read, unread, toDo) = refresh(trackers, entries)
             fresh = unread.isEmpty()
@@ -371,7 +373,7 @@ internal fun Application.syncPage(
                 SyncEnd(message("sync.stopped", e.message ?: message("error.unexpected")), held = false, failed = true)
             }
             // The page of what was held back says what the other trackers received (product R4), and what to do about one that was not read (dry-run R7).
-            if (!end.held || first.name != null || end.advice.isNotEmpty()) notice.set(Said(end.text, end.failed, end.advice))
+            if (!end.held || ofLinks.name != null || end.advice.isNotEmpty()) notice.set(Said(end.text, end.failed, end.advice))
             running.ended = if (end.held) HELD_PAGE else "/sync"
         }
         // Its page knows it before its first step runs, which would find no synchronisation otherwise.
@@ -386,7 +388,7 @@ internal fun Application.syncPage(
             val written = trackers.writtenTo(sync.requests)
             val dry = trackers.held(sync.requests)
             val sections = sync.requests?.writes == true
-            val words = written.wordsWritten(store, first)
+            val words = written.wordsWritten(store, ofLinks)
             val running = last.get()?.job?.isActive == true
             call.respondHtml {
                 syncHead("sync.pageTitle")
@@ -404,21 +406,21 @@ internal fun Application.syncPage(
                             } else {
                                 form(action = "/sync", method = FormMethod.post) { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("sync.button") } }
                                 // In a dry run the button does as the preview, and keeps what it reads (dry-run R4).
-                                val sends = (written - dry).any { (it === first && sync.requests != null) || (it.tracker.writes && it.profile.dependencies != null) }
+                                val sends = (written - dry).any { (it === ofLinks && sync.requests != null) || (it.tracker.writes && it.profile.dependencies != null) }
                                 if (sends) a(href = "/sync/preview", classes = LINK_BUTTON) { +message("sync.preview") }
                             }
                         },
                     )
                     lastNotice(shown, call.viewer)
                     // The option of the command line holds them all: one card says it (dry-run R3).
-                    for (one in if (first.dryRun.forced) written.take(1) else written) dryRunState(one, one in dry, words.getValue(one), call.viewer)
+                    for (one in if (ofLinks.dryRun.forced) written.take(1) else written) dryRunState(one, one in dry, words.getValue(one), call.viewer)
                     for (one in trackers - written) p { +one.said(message("sync.readOnly")) }
                     h2 { +message("sync.does") }
                     // The steps in their order, each one that this profile leaves out with its reason.
                     ol {
                         li {
-                            +message(if (first.tracker.writes) "sync.step.requests" else "sync.step.requestsOnly")
-                            if (sync.requests == null) under { if (first.profile.requestTracker == null) +message("sync.noRequests") else keyless(sync, call.viewer) }
+                            +message(if (ofLinks.tracker.writes) "sync.step.requests" else "sync.step.requestsOnly")
+                            if (sync.requests == null) under { if (ofLinks.profile.requestTracker == null) +message("sync.noRequests") else keyless(sync, call.viewer) }
                             if (sections) under { +message("sync.step.sections") }
                         }
                         li { +message("sync.step.refresh") }

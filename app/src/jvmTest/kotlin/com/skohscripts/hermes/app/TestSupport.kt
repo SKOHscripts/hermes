@@ -132,7 +132,7 @@ internal fun installation(
     severalTrackers: Boolean = false,
     keyWaits: Boolean = false,
     opensDemo: Boolean = false,
-) = Here(profile, tracker, requests, demo, menu, noToken, neverRead, tokenWaits, keyWaits, opensDemo, severalTrackers)
+) = Here(List(if (severalTrackers) 2 else 1) { TrackerHere(profile, tracker, noToken, tokenWaits, neverRead) }, requests, demo, menu, keyWaits, opensDemo)
 
 /** The home page of that installation. */
 internal fun Application.homePage(notice: Notice? = null, menu: MenuOffer? = null) = homePage({ installation() }, notice, menu)

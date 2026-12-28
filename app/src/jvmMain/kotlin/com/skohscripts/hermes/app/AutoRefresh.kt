@@ -57,10 +57,12 @@ internal class AutoRefresh(
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val unread = ConcurrentHashMap<Reached, Unread>()
 
-    /** Whether HERMES is reading by itself now (storage R29). */
+    /** The trackers that HERMES is reading by itself now (storage R29, product R52). */
     @Volatile
-    var reading: Boolean = false
-        private set
+    private var underWay: List<Reached> = emptyList()
+
+    /** Whether HERMES is reading by itself now, or whether it is reading this [one]. */
+    fun reading(one: Reached? = null): Boolean = underWay.let { if (one == null) it.isNotEmpty() else one in it }
 
     /** What the last of its readings gave, another list each time: "Refresh" takes the one that ended while it waited (storage R28). */
     @Volatile
@@ -76,14 +78,14 @@ internal class AutoRefresh(
             // Looked at again: what held the locks until now may have read it.
             val due = if (held.size == locks.size) due() else emptyList()
             if (due.isNotEmpty()) {
-                reading = true
+                underWay = due
                 started = background.launch { read(due) }
             }
         } finally {
             if (started == null) held.forEach { it.unlock() }
         }
         started?.invokeOnCompletion {
-            reading = false
+            underWay = emptyList()
             held.forEach { it.unlock() }
         }
         return started

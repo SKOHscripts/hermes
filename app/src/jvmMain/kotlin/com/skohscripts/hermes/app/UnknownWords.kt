@@ -39,10 +39,10 @@ internal suspend fun Reached.wordsWritten(store: LocalStore, links: Boolean): Li
     return profile.exampleWords(borne = cached(store).values.flatMapTo(HashSet()) { it.labels }).filter { written(it.key) }
 }
 
-/** The words that the card of each of these trackers names, the links being those of the [first]; all of them on the one card of the option of the command line (dry-run R3, R4). */
-internal suspend fun List<Reached>.wordsWritten(store: LocalStore, first: Reached): Map<Reached, List<ExampleWord>> {
-    val words = associateWith { it.wordsWritten(store, links = it === first) }
-    return if (first.dryRun.forced) words.mapValues { words.values.flatten().distinct() } else words
+/** The words that the card of each of these trackers names, the links being those of the tracker [ofLinks]; all of them on the one card of the option of the command line (dry-run R3, R4). */
+internal suspend fun List<Reached>.wordsWritten(store: LocalStore, ofLinks: Reached): Map<Reached, List<ExampleWord>> {
+    val words = associateWith { it.wordsWritten(store, links = it === ofLinks) }
+    return if (ofLinks.dryRun.forced) words.mapValues { words.values.flatten().distinct() } else words
 }
 
 /** The [words] that a synchronisation would write, on the card of the dry run (dry-run R4): a line for each key, which leads to its field. */

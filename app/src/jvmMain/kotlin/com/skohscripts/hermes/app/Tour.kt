@@ -180,7 +180,7 @@ internal fun FlowContent.tourStep(walk: Walk, viewer: Viewer?) {
     val next = walk.steps.getOrNull(at + 1)?.let { message("tour.next", it.name) to it.id } ?: (message("tour.finish") to OVER)
     tourCard(message("tour.step", at + 1, walk.steps.size), listOfNotNull(previous, next, message("tour.quit") to OVER)) {
         // While HERMES reads by itself (storage R29), the page "Work items" says it in its own words.
-        val filling = walk.here.neverRead && viewer?.reading?.invoke() == true
+        val filling = walk.here.neverRead && viewer?.reading?.invoke(null) == true
         if (!filling) whatFillsThePages(walk.here, viewer) else if (step.page != "/work-items") p { +message("refresh.running") }
         p { +step.text }
     }
