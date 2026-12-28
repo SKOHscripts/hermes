@@ -378,7 +378,8 @@ no value of its own and nothing fetched from elsewhere.
   action failed. The notice of an action that did what was asked is a status, as it was. The notice of an action
   that failed, wholly or for some of what was asked, is an alert for assistive technologies and starts with the
   chip "failed", in red (R8). What to do about a reading that failed follows in the notice, on a line of its own
-  (`providers.md` R46). The action says which it is when it leaves the notice: a refresh or a reading of the
+  (`providers.md` R46), as does what a change leaves to look at, with a link that says where it leads (`backlog.md`
+  R17). The action says which it is when it leaves the notice: a refresh or a reading of the
   history that failed (`work-queues.md` R25, `storage.md` R26); a change of a work item, of several, of a milestone
   or of a theme that the tracker refused, for one of several included (`backlog.md` R10, R12, R16, R17,
   `themes.md` R12 to R14); a link that was refused (`links.md` R4); a synchronisation, a dependency run or a held

@@ -18,8 +18,9 @@ import kotlin.math.round
 /** The points a rebuilt burn-up holds at most, the day of the measure not counted (forecast R18). */
 const val BURN_POINTS = 120
 
-/** The days a burn-up chart spans (forecast R19). */
+/** The days a burn-up chart spans at least, and those it shows before the day at least (forecast R19). */
 const val BURNUP_WINDOW_DAYS = 365
+const val BURNUP_PAST_DAYS = 90
 
 /** The item numbers a failed check of the go/no-go lists at most (forecast R20). */
 const val GATE_LISTED = 6
@@ -68,15 +69,16 @@ class BurnupChart(
     val yMax: Int,
     val windowStart: LocalDate,
     val windowEnd: LocalDate,
-    /** The first day of each month of the window, and where it stands. */
+    /** The first day of each month of the window, of one month in n over a long one, and where it stands. */
     val months: List<Pair<LocalDate, Double>>,
 )
 
 private fun tenth(value: Double) = round(value * 10) / 10
 
 /**
- * The burn-up chart of [series], in date order, on a window of [BURNUP_WINDOW_DAYS] days that ends on the latest of
- * [today], [dueDate], [projectedEnd], [p50] and [p85] (forecast R19); `null` without a point.
+ * The burn-up chart of [series], in date order, on a window that ends on the latest of [today], [dueDate],
+ * [projectedEnd], [p50] and [p85] and spans [BURNUP_WINDOW_DAYS] days, more when [BURNUP_PAST_DAYS] days before
+ * [today] ask for it (forecast R19); `null` without a point.
  */
 fun burnupChart(
     series: List<BurnPoint>,
@@ -90,17 +92,20 @@ fun burnupChart(
 ): BurnupChart? {
     if (series.isEmpty()) return null
     val end = listOfNotNull(today, dueDate, projectedEnd, p50, p85).max()
-    val start = end.minus(BURNUP_WINDOW_DAYS, DateTimeUnit.DAY)
+    val start = minOf(end.minus(BURNUP_WINDOW_DAYS, DateTimeUnit.DAY), today.minus(BURNUP_PAST_DAYS, DateTimeUnit.DAY))
+    val days = start.daysUntil(end)
     // The history before the window is cut: the lines start from what it held at the left edge.
     val (before, inside) = series.partition { it.date < start }
     val shown = listOfNotNull(before.lastOrNull()?.copy(date = start)) + inside
     val yMax = shown.maxOf { it.scope }.coerceAtLeast(1)
-    fun x(date: LocalDate) = tenth((start.daysUntil(date).toDouble() / BURNUP_WINDOW_DAYS).coerceIn(0.0, 1.0) * width)
+    fun x(date: LocalDate) = tenth((start.daysUntil(date).toDouble() / days).coerceIn(0.0, 1.0) * width)
     fun point(date: LocalDate, value: Int) = ChartPoint(x(date), tenth(height - value.toDouble() / yMax * height))
     val last = shown.last()
     val remains = last.open > 0
     fun to(date: LocalDate) = listOf(point(last.date, last.delivered), point(date, last.scope))
     val months = generateSequence(LocalDate(start.year, start.month, 1)) { it.plus(1, DateTimeUnit.MONTH) }.dropWhile { it < start }.takeWhile { it <= end }
+    // One mark in n over a longer window, so that they stay apart.
+    val every = (days + BURNUP_WINDOW_DAYS - 1) / BURNUP_WINDOW_DAYS
     return BurnupChart(
         scopeLine = shown.map { point(it.date, it.scope) },
         deliveredLine = shown.map { point(it.date, it.delivered) },
@@ -111,7 +116,7 @@ fun burnupChart(
         yMax = yMax,
         windowStart = start,
         windowEnd = end,
-        months = months.map { it to x(it) }.toList(),
+        months = months.filterIndexed { index, _ -> index % every == 0 }.map { it to x(it) }.toList(),
     )
 }
 

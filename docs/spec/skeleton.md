@@ -154,7 +154,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   |---|---|---|---|
   | Steer | "to start" | the profile says which states feed the queue "Next to start", or that an item without state is ready, and an open work item bears a state of the profile | that queue of "To do" (`work-queues.md` R40) |
   | | "open work items" | in place of "to start", when it is not there | "Work items" |
-  | | "blocked" | the profile has `dependencies`, or an item is in the waiting list | the waiting list of "To do" |
+  | | "blocked" | the profile has `dependencies`, or it counts an item | the block of "To do" that holds them, the waiting list or the queue "After unblocking" (`work-queues.md` R17); "To do" when both do |
   | | "to categorise" | the profile has criteria (`categorisation.md` R10) | "Categorise" |
   | | "without a state" | in place of "to categorise", when the profile names states and asks for one, and an open work item bears one | the queue "To qualify" of "To do" |
   | | "not updated for <n> days" | in place of the two before, when neither is there | the panel "Backlog hygiene" of "Work items" (`backlog.md` R6) |
@@ -165,6 +165,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   | | "requests without my rating" | a request of "Links" has a rating of the owner | "Links", on the requests that remain and that the owner did not rate |
   | | "last synchronisation" | the project was synchronised | "Sync log" |
 
+  - "blocked" counts the items of the waiting list and those of the queue "After unblocking", which the queue limit
+    cuts and does not uncount: "Nothing is blocked." says that both are empty.
   - Under the figures of "Steer", the fact of the first insight is said in one sentence, as "What HERMES sees" says
     it. Who may not read the work items has neither this figure nor this fact (`insights.md` R14).
   - "late" and "at risk" say the names of their releases, three at most, and leave out a closed release.
@@ -173,13 +175,15 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   - "last synchronisation" says when the last one started and, in red, how many of its lines failed.
 - **R37.** A figure whose page the viewer may not read, or that a shared view does not have, is not there, nor is its
   sentence. In a product of several trackers, a figure adds up those of the trackers that its page covers
-  (`product.md` R43, R48); it leads to the block of a tracker when it counts items of this one only, and to the page
-  otherwise. When no open work item bears a state of the profile and nothing else on the page asks for something (the
+  (`product.md` R43, R48); it leads to the block of a tracker when it counts items of this one only, in one block of its
+  page, and to the page otherwise. When no open work item bears a state of the profile and nothing else on the page asks
+  for something (the
   sentence of a missing token or of a project never read, a failure, the banner of the applications menu, the tour, a tip),
   the sentence of "To do" that says so stands above the cards, with its link to the page of the labels
   (`label-words.md` R2).
 - **R38.** The home page reads no tracker. What its figures count in the work items is kept in memory until the cache,
-  the settings of "To do" (`work-queues.md` R17: what waits depends on its limit) or the day changes, and is counted again in the background within 10 seconds of a change, as the insights are
+  the settings of "To do" (`work-queues.md` R17: what waits, and what is after unblocking, depend on its limit) or the
+  day changes, and is counted again in the background within 10 seconds of a change, as the insights are
   (`insights.md` R6). A card that cannot be counted is left out, the reason goes to the error output, and the rest of
   the page is there.
 - **R28.** Every page ends with "HERMES <version>", the version in the monospace (`application-theme.md` R12), and
@@ -390,6 +394,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   (`TodayTest.kt::aShortProfileHasItsFigures`); zero in words, and what is not said without a due date or before the
   first refresh (`TodayTest.kt::saysInWordsThatNothingWaits`); several releases late or at risk, a closed one aside
   (`TodayTest.kt::severalReleasesLeadToTheirList`).
+- R36: what waits after unblocking counted as blocked, in its own block or with the waiting list
+  (`TodayTest.kt::countsWhatIsAfterUnblockingAsBlocked`, `TodayTest.kt::followsTheSettingsOfToDo`).
 - R37: the same for a product of two trackers (`TodayTest.kt::severalTrackersAreAddedUp`), and for a role of each right
   and a shared view, which has nothing of what HERMES sees (`TodayTest.kt::aViewerHasTheFiguresOfTheirPages`); the
   sentence about the labels, for who may change them (`TodayTest.kt::asksForTheLabelsWhenNothingElseIsAsked`) and after
@@ -576,6 +582,8 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 
 ### Decisions and pitfalls
 
+- **"blocked" is what waits, planned or not** (2026-12-28, #264, R36): the queue "After unblocking" holds blocked
+  work items too.
 - **The `Host` is checked, not only the listening address** (2026-12-19, #88): listening on 127.0.0.1 keeps other
   machines out, not the user's own browser, which a hostile page can point at the loopback address under its own name.
   The names are fixed: the application has no other address until the sharing slice gives it one, which reopens this.

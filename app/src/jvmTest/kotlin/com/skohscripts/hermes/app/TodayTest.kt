@@ -117,7 +117,7 @@ class TodayTest {
         // On the block of one tracker, or over the figures of the page when several have some.
         "to start", "blocked", "without a state" -> figure.href.substringAfter('#', "").let { anchor ->
             if (anchor.isNotEmpty()) number("id=\"$anchor\".*?\\(([\\d,]*\\d)[,)]", html)
-            else Regex("<dt>(?:<a [^>]*>)?${if (figure.name == "to start") "next to start" else if (figure.name == "blocked") "waiting" else "to qualify"}(?:</a>)?</dt>\\s*<dd><span class=\"figure[^\"]*\">(\\d+)<").findAll(html).sumOf { it.groupValues[1].toInt() }
+            else Regex("<dt>(?:<a [^>]*>)?(?:${if (figure.name == "to start") "next to start" else if (figure.name == "blocked") "waiting|after unblocking" else "to qualify"})(?:</a>)?</dt>\\s*<dd><span class=\"figure[^\"]*\">(\\d+)<").findAll(html).sumOf { it.groupValues[1].toInt() }
         }
         "to categorise" -> number("<dt>to complete</dt>\\s*<dd><span class=\"figure[^\"]*\">(\\d+)<", html)
         "open work items", "open work item" -> number("Open\\s*<span class=\"mono\">(\\d+)</span>", html)
@@ -169,7 +169,7 @@ class TodayTest {
             assertEquals(
                 """
                 to start 2 /to-do#queue-next-to-start
-                blocked 1 /to-do#waiting
+                blocked 2 /to-do
                 to categorise 1 /categorisation
                 seen by HERMES 1 /insights
                 late 1 /milestones/0.1
@@ -212,7 +212,7 @@ class TodayTest {
         cache(lib, DemoData.workItems.filter { it.number != 10L }, listOf(Milestone(3, "2.0", true, dueDate = "2027-12-31")))
         pages(reached(app, lib)) { client, _ ->
             assertEquals(
-                "to start 4 /to-do\nblocked 1 /to-do#waiting-app\nto categorise 2 /categorisation\nseen by HERMES 1 /insights\nlate 1 /milestones/app/0.1\nat risk 1 /milestones/app/0.2\nnext due date, 0.2 · app 2026-03-20 /milestones/app/0.2",
+                "to start 4 /to-do\nblocked 3 /to-do\nto categorise 2 /categorisation\nseen by HERMES 1 /insights\nlate 1 /milestones/app/0.1\nat risk 1 /milestones/app/0.2\nnext due date, 0.2 · app 2026-03-20 /milestones/app/0.2",
                 said(client.followed()),
             )
         }
@@ -303,16 +303,29 @@ class TodayTest {
         }
     }
 
-    /** skeleton R38: a setting of "To do" moves what waits, without a change of the cache: an item is placed against the lines that the queues show (work-queues R17). */
+    /** skeleton R36: "blocked" counts what waits after unblocking too, and leads to "To do" when the two blocks hold some. */
+    @Test
+    fun countsWhatIsAfterUnblockingAsBlocked() {
+        fun item(number: Long, state: String, blocker: Long? = null) =
+            WorkItem(number, "Item $number", WorkItemState.OPEN, "", description = blocker?.let { "## Blocked by\n\n#$it\n" }.orEmpty(), labels = listOf("state::$state", "priority::2"), updatedAt = "2026-03-17T09:00:00Z")
+        // #2 waits for a planned item; #3 and #4 wait for each other, which no queue plans.
+        cache(example, listOf(item(1, "ready"), item(2, "blocked", blocker = 1), item(3, "blocked", blocker = 4), item(4, "blocked", blocker = 3)))
+        pages(reached(example)) { client, _ ->
+            assertEquals("3 /to-do", client.followed().getValue("blocked").let { "${it.value} ${it.href}" })
+        }
+    }
+
+    /** skeleton R36, R38: a setting of "To do" moves what waits, without a change of the cache: an item is placed against the lines that the queues show (work-queues R17). */
     @Test
     fun followsTheSettingsOfToDo() {
         fun item(number: Long, priority: Int, state: String, blocker: Long? = null) =
             WorkItem(number, "Item $number", WorkItemState.OPEN, "", description = blocker?.let { "## Blocked by\n\n#$it\n" }.orEmpty(), labels = listOf("state::$state", "priority::$priority"), updatedAt = "2026-03-17T09:00:00Z")
         cache(example, listOf(item(1, 1, "ready"), item(2, 3, "ready"), item(3, 3, "blocked", blocker = 2)))
         pages(reached(example)) { client, _ ->
-            assertNull(client.followed()["blocked"])
+            assertEquals("1 /to-do#queue-after-unblocking", client.followed().getValue("blocked").let { "${it.value} ${it.href}" })
+            // Its blocker is no longer among the lines shown: the item goes back to the waiting list.
             ToDoSettings(store, example.deliveryTracker.apiUrl, example.deliveryTracker.project).queueLimit = 1
-            assertEquals("1", client.followed().getValue("blocked").value)
+            assertEquals("1 /to-do#waiting", client.followed().getValue("blocked").let { "${it.value} ${it.href}" })
         }
     }
 

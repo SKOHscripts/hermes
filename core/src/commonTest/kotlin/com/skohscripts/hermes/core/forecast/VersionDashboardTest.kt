@@ -3,7 +3,11 @@ package com.skohscripts.hermes.core.forecast
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.parseProfile
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -89,6 +93,21 @@ class VersionDashboardTest {
         assertNull(burnupChart(emptyList(), today, LocalDate(2026, 4, 30)))
         // A release without scope keeps a scale.
         assertEquals(1, burnupChart(listOf(point("2026-03-18", 0, 0)), today)!!.yMax)
+    }
+
+    /** forecast R19: a forecast years away keeps the day and the last weeks in the window, with fewer marks of the months. */
+    @Test
+    fun keepsTodayInTheWindowOfAFarForecast() {
+        val far = burnupChart(series, today, LocalDate(2026, 6, 30), p85 = LocalDate(2031, 3, 18))!!
+        assertEquals(today.minus(90, DateTimeUnit.DAY) to LocalDate(2031, 3, 18), far.windowStart to far.windowEnd)
+        assertEquals(ChartPoint(100.0, 0.0), far.forecastLines.single().line.last())
+        // 1916 days: one mark every 6 months, from the first one.
+        assertEquals(listOf(LocalDate(2026, 1, 1), LocalDate(2026, 7, 1), LocalDate(2027, 1, 1)), far.months.take(3).map { it.first })
+        assertEquals(11, far.months.size)
+        // Up to 275 days ahead, 365 days before the latest date hold today and its 90 days: the window keeps its size.
+        val near = burnupChart(series, today, today.plus(275, DateTimeUnit.DAY))!!
+        assertEquals(today.minus(90, DateTimeUnit.DAY), near.windowStart)
+        assertEquals(365, near.windowStart.daysUntil(near.windowEnd))
     }
 
     /** forecast R20: six checks in order, each with what fails it, and "go" only when all pass. */

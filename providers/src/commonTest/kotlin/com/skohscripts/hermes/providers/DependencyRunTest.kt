@@ -272,7 +272,7 @@ class DependencyRunTest {
         }
     }
 
-    /** dependencies R18, R24: priorities and releases with their causes, a cycle and a tie noted, a missing milestone noted. */
+    /** dependencies R18, R24: priorities and releases with their causes and the release left, a cycle and a tie noted, a missing milestone noted. */
     @Test
     fun propagatesPrioritiesAndReleases() = runTest {
         val items = arrayOf(
@@ -296,7 +296,7 @@ class DependencyRunTest {
         )
         assertEquals(
             listOf(
-                "#30 PROPAGATION: propagation: milestone \"v3.0 - maintenance\" (release of its blocker #31)",
+                "#30 PROPAGATION: propagation: milestone \"v3.0 - maintenance\" instead of \"v2.0 - maintenance\" (release of its blocker #31)",
                 "#31 PROPAGATION: propagation: priority priority::1 (one level above #30 that it blocks)",
                 "#37 PROPAGATION: propagation: milestone \"v4.0 - maintenance\" (release required by a request blocker)",
             ),
@@ -491,7 +491,7 @@ class DependencyRunTest {
         val plan = run(tracker).plan()
         assertEquals(
             listOf(
-                "#60 PROPAGATION: propagation: milestone \"v2.0 - maintenance\" (release of its blocker #61)",
+                "#60 PROPAGATION: propagation: milestone \"v2.0 - maintenance\" instead of \"v1.0 - maintenance\" (release of its blocker #61)",
                 "#60 SECTIONS: blocked-by section normalised",
             ),
             plan.writes.journal(),
@@ -569,10 +569,10 @@ class DependencyRunTest {
         assertEquals(
             listOf(
                 "#32 PROPAGATION: milestone \"v1.5 - maintenance\" created, due 2026-03-09",
-                "#32 PROPAGATION: propagation: milestone \"v1.5 - maintenance\" (version prefix added); priority priority::3 (one level above #33 that it blocks)",
+                "#32 PROPAGATION: propagation: milestone \"v1.5 - maintenance\" instead of \"1.5 - maintenance\" (version prefix added); priority priority::3 (one level above #33 that it blocks)",
                 "#33 PROPAGATION: propagation: milestone \"v1.5 - maintenance\" (release of its blocker #32); priority priority::4 (default priority of an item in a dependency)",
                 "#34 PROPAGATION: milestone \"v1.6 - maintenance\" created, due 2026-03-09",
-                "#34 PROPAGATION: propagation: milestone \"v1.6 - maintenance\" (version prefix added)",
+                "#34 PROPAGATION: propagation: milestone \"v1.6 - maintenance\" instead of \"1.6 - maintenance\" (version prefix added)",
             ),
             plan.writes.journal(RunStep.PROPAGATION),
         )
@@ -768,9 +768,9 @@ class DependencyRunTest {
                 "#1 LINKS: blocked-by section synchronised with the native links, normalised",
                 "#5 LINKS: blocked-by section: +#2, normalised",
                 "#6 LINKS: blocked-by section synchronised with the native links, normalised",
-                "#1 PROPAGATION: propagation: milestone \"v2.0 - maintenance\" (release of its blocker #2); priority priority::4 (default priority of an item in a dependency)",
+                "#1 PROPAGATION: propagation: milestone \"v2.0 - maintenance\" instead of \"v1.0 - maintenance\" (release of its blocker #2); priority priority::4 (default priority of an item in a dependency)",
                 "#2 PROPAGATION: propagation: priority priority::3 (one level above #1, #5 that it blocks)",
-                "#4 PROPAGATION: propagation: milestone \"v3.0 - maintenance\" (version prefix added)",
+                "#4 PROPAGATION: propagation: milestone \"v3.0 - maintenance\" instead of \"3.0 - maintenance\" (version prefix added)",
                 "#5 PROPAGATION: propagation: milestone \"v2.0 - maintenance\" (release of its blocker #2); priority priority::4 (default priority of an item in a dependency)",
                 "#6 PROPAGATION: propagation: milestone \"v3.0 - maintenance\" (release required by a request blocker)",
                 "#1 DERIVED_STATES: \"state::blocked\" set",
@@ -785,7 +785,7 @@ class DependencyRunTest {
         assertEquals(all.filter { it.startsWith("#4 ") }, run(without, whole.copy(headings = emptyList())).plan().writes.journal())
         assertEquals(0, without.linksRead())
         assertEquals(all.filterNot { it.startsWith("#2 ") }.map { it.substringBefore("; priority ") }, writes(whole.copy(priorityScale = emptyList())))
-        val milestone = Regex("milestone \"[^\"]+\" \\([^)]+\\)(; )?")
+        val milestone = Regex("milestone \"[^\"]+\"( instead of \"[^\"]+\")? \\([^)]+\\)(; )?")
         assertEquals(all.map { it.replace(milestone, "") }.filterNot { it.endsWith("propagation: ") }, writes(whole.copy(releaseSuffix = "")))
         assertEquals(all.map { it.substringBefore(", moved to ") }, writes(whole.copy(workflowStates = emptyList())))
     }
