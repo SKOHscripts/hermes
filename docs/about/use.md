@@ -71,7 +71,9 @@ applications menu to open it, and add `--no-window` where you started `hermes` a
    shows: `https://gitlab.example.org/api/v4` for GitLab. Then press "Save the settings", once for all: HERMES stores
    the token in the keyring of your session, and the rest in your profile. When a setting is refused, the top of the
    page names it, with a link to its field and an example of what to write. The other sections of the example hold
-   invented labels, names and days off: write yours, or clear the box "present" of the sections you do not use. A field
+   invented labels, names and days off. After the first reading, open "To do" and press "Say what your labels mean". Check
+   the meanings that HERMES proposes, press another circle where one is wrong, then "Save" and "Restart HERMES". The
+   words of the example that your project does not use leave your profile. A field
    that you empty takes its default, which the page gives under its name: without `priorityScale`, for a project that
    has no priority, HERMES asks for none and writes none. What you leave would go to your tracker: a synchronisation
    gives your work items the labels of the example, such as `priority::1`, `state::blocked` or `version:2.0`, which

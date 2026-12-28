@@ -586,6 +586,7 @@ private suspend fun serve(
         // The secrets that run, by the field of the page that stores each.
         val live = product.trackers.map { tokenOf(product, it.deliveryTracker.name).field }.zip(tokens).toMap() + (REQUEST_KEY to requestKey)
         settingsPage(product, profileFile, dataFolder, env, keyring, notice, door, menu, live, restarts = desktop.window)
+        labelWordsPage(ready.trackers, product, profileFile, store, notice, restarts = desktop.window)
         val history = HistoryReading(ready.trackers, store, err)
         refreshRoute(ready.trackers, store, notice, err, refreshing, auto, history)
         val insights = Insights(ready.trackers, store)

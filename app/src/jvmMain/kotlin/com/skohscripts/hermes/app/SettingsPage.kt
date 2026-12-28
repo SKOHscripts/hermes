@@ -104,6 +104,22 @@ internal fun FlowOrPhrasingContent.settingLink(profile: Profile, key: String, vi
 
 private val PRETTY = Json { prettyPrint = true }
 
+/** The text of the profile file that says [json]. */
+internal fun profileText(json: JsonObject) = PRETTY.encodeToString(JsonObject.serializer(), json) + "\n"
+
+/** Writes [text] in the profile [file], the former one kept beside it as ".bak" (settings R3, label-words R8). */
+internal fun writeProfile(file: Path, text: String) {
+    val next = Files.createTempFile(file.parent, file.fileName.toString(), ".new")
+    Files.writeString(next, text)
+    if (Files.exists(file)) Files.copy(file, file.resolveSibling("${file.fileName}.bak"), StandardCopyOption.REPLACE_EXISTING)
+    Files.move(next, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+}
+
+/** The product of the [file], which the next start reads, compared with the example of the one that [runs]; `null` when it cannot be. */
+internal fun savedProduct(file: Path?, runs: Product): Product? = file?.let {
+    runCatching { parseProduct(Files.readString(it)).served() }.getOrNull()?.let { read -> read.copy(trackers = read.trackers.map { one -> one.copy(example = runs.trackers.first().example) }) }
+}
+
 /** What the field of [rule] shows for the profile [json] (settings R2): a list as one text per line, nothing for a key the profile leaves out. */
 internal fun fieldValue(json: JsonObject, rule: ProfileRule): String = when (val value = json.at(rule.key)) {
     is JsonArray -> value.joinToString("\n") { (it as? JsonPrimitive)?.content ?: "$it" }
@@ -526,9 +542,7 @@ internal fun Application.settingsPage(
     restarts: Boolean = false,
 ) {
     /** The product of the file, which the next start reads; `null` when it cannot be. */
-    fun saved(): Product? = file?.let {
-        runCatching { parseProduct(Files.readString(it)).served() }.getOrNull()?.let { read -> read.copy(trackers = read.trackers.map { one -> one.copy(example = product.trackers.first().example) }) }
-    }
+    fun saved(): Product? = savedProduct(file, product)
 
     /** Whether HERMES runs with something else than what was [saved], until it restarts (R4). */
     fun late(saved: Product?) = saved != product || live.values.any(LiveSecret::waits)
@@ -542,6 +556,11 @@ internal fun Application.settingsPage(
     fun FlowContent.profileHeading(json: JsonObject?) {
         h2 { +message("settings.profile") }
         for (key in json?.let { runCatching { parseProduct("$it").retired }.getOrNull() }.orEmpty()) p { +message("settings.retired.$key") }
+        // The page of the labels has no form either for a profile that lists its trackers (label-words R2, R12).
+        if (json != null && "product" !in json) p {
+            id = "labels"
+            a(href = LABELS_PAGE) { +message("labels.link") }
+        }
     }
 
     /** The sections of the profile [json] (R2), whose boxes are [ticked] or not, with the [problems] of each key (R3). */
@@ -736,8 +755,6 @@ internal fun Application.settingsPage(
     fun states(fields: Parameters? = null) = if (keyring == null) emptyList() else secrets().map { secret -> (fields?.let(secret::askedBy) ?: secret).let { it to stateOf(it, env, keyring) } }
     suspend fun entry(call: ApplicationCall) = withContext(Dispatchers.IO) { menu?.takeUnless { fromAnotherMachine(call) }?.entry?.state() }
 
-    fun written(json: JsonObject) = PRETTY.encodeToString(JsonObject.serializer(), json) + "\n"
-
     /**
      * Writes [text], the file of [sent], once [check] accepts it (R3, R14), then does what [fields] asks of the secrets.
      * The page follows with the notice, or the form comes back as it was sent, its boxes [ticked], with its problems.
@@ -756,10 +773,7 @@ internal fun Application.settingsPage(
                 check()
                 // Writing again what the file says would lose the copy before the last change, the only way back.
                 if (sent != stored()) {
-                    val next = Files.createTempFile(target.parent, target.fileName.toString(), ".new")
-                    Files.writeString(next, text)
-                    if (Files.exists(target)) Files.copy(target, target.resolveSibling("${target.fileName}.bak"), StandardCopyOption.REPLACE_EXISTING)
-                    Files.move(next, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                    writeProfile(target, text)
                     written = true
                 }
             } catch (e: ProfileException) {
@@ -796,7 +810,7 @@ internal fun Application.settingsPage(
             if (withContext(Dispatchers.IO) { stored() }?.containsKey("product") == true) return@post call.respond(HttpStatusCode.Conflict)
             val fields = call.receiveParameters()
             val sent = profileOf(fields)
-            val text = written(sent)
+            val text = profileText(sent)
             keyring.saves(call, fields, sent, text, { parseProfile(text) }, { addressAdvice(parseProfile(text)) }) { fields["has:$it"] != null || RULES[it]?.required == true }
         }
         post("/settings/parts") {
@@ -807,7 +821,7 @@ internal fun Application.settingsPage(
             val was = withContext(Dispatchers.IO) { stored()?.takeIf { "product" in it && runCatching { parseProduct("$it") }.isSuccess } }
             if (was == null || listedIn(was).map { trackerBoxes(it).name } != fields.getAll("tracker")) return@post call.respond(HttpStatusCode.Conflict)
             val sent = withParts(was, fields)
-            val text = written(sent)
+            val text = profileText(sent)
             // As a start reads it (product R50): HERMES would not come back from the restart that follows.
             keyring.saves(call, fields, sent, text, { parseProduct(text).served() }) { false }
         }

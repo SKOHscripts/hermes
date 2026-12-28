@@ -72,6 +72,12 @@ class CategorisationPageTest {
 
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/categorisation").bodyAsText())?.groupValues?.get(1)
 
+    /** categorisation R10: an empty list of criteria, which the page of the labels may leave, is a profile without criteria. */
+    @Test
+    fun takesAnEmptyListForNoCriteria() = pages(example.copy(categorisation = example.categorisation!!.copy(criteria = emptyList()))) { client ->
+        assertTrue("The profile has no categorisation criteria." in client.get("/categorisation").bodyAsText())
+    }
+
     /** The notice of an action that failed (application-theme R27). */
     private suspend fun HttpClient.failure() = Regex("$FAILED_NOTICE([^<]*)</p>").find(get("/categorisation").bodyAsText())?.groupValues?.get(1)
 

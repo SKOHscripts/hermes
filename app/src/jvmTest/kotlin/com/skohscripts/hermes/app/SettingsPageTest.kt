@@ -79,6 +79,15 @@ class SettingsPageTest {
     private fun edited(json: JsonObject, vararg changes: Pair<String, String?>): List<Pair<String, String>> =
         shown(json).filterNot { field -> changes.any { it.first == field.first } } + changes.mapNotNull { (name, value) -> value?.let { name to it } }
 
+    /** label-words R2: "Profile" starts with the link to the page of the labels, which a profile that lists its trackers does not have. */
+    @Test
+    fun leadsToTheLabels() {
+        val link = "<a href=\"/settings/labels\">Say what your labels mean</a>"
+        pages { client -> assertParts(client.get("/settings").bodyAsText().replace(Regex(">\\s+<"), "><"), "Profile</h2><p id=\"labels\">$link") }
+        Files.writeString(file, """{"name": "team-1", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "7"}]}}""")
+        pages { client -> assertFalse(link in client.get("/settings").bodyAsText()) }
+    }
+
     /** settings R4: in a window, the page offers to restart HERMES as long as what was saved waits, whatever was said since, and no more once the file is the profile that runs again, nor when it cannot be read, nor beside a form that was refused, which a restart would lose; without a window it never does. */
     @Test
     fun offersToRestart() {
@@ -225,7 +234,7 @@ class SettingsPageTest {
         Files.writeString(file, old)
         pages { client ->
             suspend fun page() = client.get("/settings").bodyAsText().replace(Regex(">\\s+<"), "><")
-            assertParts(page(), said, "fill in dependencies.requestAddress. WALL-E 1.0.0 still needs the key: ", "update WALL-E before you save.</p><details ")
+            assertParts(page(), said, "fill in dependencies.requestAddress. WALL-E 1.0.0 still needs the key: ", "update WALL-E before you save.</p><p id=\"labels\">")
             assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", shown(stored())).status)
             assertEquals(Json.parseToJsonElement(text), stored())
             assertEquals(old, Files.readString(folder.resolve("profile.json.bak")))

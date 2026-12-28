@@ -1,10 +1,10 @@
 # Label words: what the labels of a project mean to HERMES
 
 _Role: the page where a person says what each label of their project means to HERMES, with the usual names filled in,
-and what its "Save" writes in the profile. Files covered: none yet; § Design names the planned ones. Tests: none yet;
-§ Success criteria names them._
+and what its "Save" writes in the profile. Files covered: `LabelWords.kt`, `ExampleWords.kt`, `LabelWordsPage.kt`. Tests:
+`LabelWordsTest.kt`, `LabelWordsPageTest.kt`._
 
-Status: proposed on 2026-12-27, not implemented; it waits for the owner's approval, then for #349. Ticket: #354.
+Status: approved on 2026-12-28; implemented. Ticket: #354.
 
 Decisions: [0002](../decisions/0002-ui-architecture.md) (pages that work without script),
 [0006](../decisions/0006-instance-configuration.md) (the words of a team are in one place, its profile),
@@ -32,7 +32,7 @@ means:
 - **What it costs**: from the first refresh to a "To do" that shows its queues, 5 clicks and nothing to type (§ The
   path, click by click).
 
-The choices to approve are in § Decisions and pitfalls; the two questions, in § Open questions.
+The choices, approved on 2026-12-28, are in § Decisions and pitfalls.
 
 ### Users and roles
 
@@ -106,7 +106,8 @@ Doing  proposed            12  ○ None
   entry in the navigation, which marks "Settings".
 - **R2.** When there are open work items and none bears a state of the profile (`dependencies.workflowStates`), "To do"
   says under its title "None of the 49 open work items bears a state of the profile.", followed by the link "Say what
-  your labels mean", to this page. Whoever may not open the page, or whose profile lists its trackers (R12), reads the
+  your labels mean", to this page, unless the profile takes an item without state for one that is ready.
+  Whoever may not open the page, or whose profile lists its trackers (R12), reads the
   sentence alone; a view shared by a link says neither. "Settings" has the same link at the top of "Profile", whatever
   the work items bear.
 
@@ -172,7 +173,7 @@ Doing  proposed            12  ○ None
 - **R12.** When there is nothing to choose, the page says why in place of the form:
   - in the demo, "The demo has no settings to change.";
   - with a profile that lists its trackers in `product`, "This profile lists its trackers in its product key: change it
-    in the file." (`settings.md` R2; § Open questions, 2);
+    in the file." (`settings.md` R2; § Decisions and pitfalls);
   - for a project never read, "Nothing was read yet: "Refresh", on the page "Work items", reads the project and changes
     nothing in it.", with the link (`feature-guide.md` R8).
 
@@ -267,7 +268,7 @@ press: 7 clicks if it knew neither. A HERMES without window is restarted where i
 | **GitLab, scoped labels** (`state::doing`) | Read by R5 and written whole. That a work item bears one label of a scope at a time changes nothing here. |
 | **GitHub, plain prefixes** (`state: doing`) | The same. The prefix of the themes keeps its space, "area: ", so that the theme is "web", not " web"; "Categorise" gets the criterion "area:", which it reads the same. |
 | **200 labels** | Those with a meaning, proposed or to choose are in sight, the others in "Other labels", the most borne first. "Save" sends the rows of the closed panel too. |
-| **A product of several trackers** | R12: no form, as on "Settings" (§ Open questions, 2). |
+| **A product of several trackers** | R12: no form, as on "Settings" (§ Decisions and pitfalls). |
 | **A label of the profile on no open work item** | Its row says 0, and keeps its meaning until somebody presses "None". |
 | **A team without states** | It saves with "None" everywhere, and nothing is proposed again. The sentence of R2 stays on "To do", where every work item is in "To qualify". |
 | **Nothing to change** | "Nothing was changed.": the file and its copy stay as they are. |
@@ -289,24 +290,26 @@ press: 7 clicks if it knew neither. A HERMES without window is restarted where i
 
 - R1: the title, the line, the rows of a cache of 49 open work items, and no request to the tracker
   (`LabelWordsPageTest.kt::listsTheLabelsOfTheOpenItems`, `LabelWordsPageTest.kt::asksTheTrackerNothing`); the right
-  (`LaunchTest.kt::everyAddressAsksForARight`); the feature (`FeaturesTest.kt::everyAddressHasItsFeature`).
-- R2: the sentence and its link, the sentence alone without the right, nothing on a shared view nor once a work item
-  bears a state (`ToDoPageTest.kt::leadsToTheLabelsWhileNoStateIsBorne`); the link of "Settings"
-  (`SettingsPageTest.kt::leadsToTheLabels`).
+  and the feature, by the tables of `LaunchTest.kt` and `FeaturesTest.kt`, which hold every address.
+- R2: the sentence and its link, the sentence alone for a list of trackers, nothing where an item without state is
+  ready nor once a work item bears a state (`ToDoPageTest.kt::leadsToTheLabelsWhileNoStateIsBorne`); the link of "Settings"
+  (`SettingsPageTest.kt::leadsToTheLabels`); the path from
+  "To do" to both queues (`LabelWordsPageTest.kt::goesFromTheFirstRefreshToBothQueues`).
 - R3: the order of the rows, a label of the profile on 0 work items, two cases on one row, 200 labels with the others
   folded (`LabelWordsPageTest.kt::putsTheLabelsWithAMeaningFirst`, `LabelWordsPageTest.kt::foldsTheOthers`).
 - R4: one group of circles for each row, one filled, every meaning once, no script
   (`LabelWordsPageTest.kt::givesACircleForEachMeaning`).
 - R5: every name of § The usual names, in capitals, without accent, as `state: x` and as `state::x`; nothing for
   `area: testing`; the ranks of the priorities; nothing once the team has answered, an empty list included
-  (`LabelWordsTest.kt::proposesTheUsualNames`, `LabelWordsTest.kt::ranksThePriorities`,
+  (`LabelWordsTest.kt::readsEveryNameOfTheTable`, `LabelWordsTest.kt::proposesTheUsualNames`, `LabelWordsTest.kt::ranksThePriorities`,
   `LabelWordsTest.kt::proposesNothingOnceTheTeamHasAnswered`).
 - R6: "Blocked" in sight and on "None", with its sentence (`LabelWordsPageTest.kt::leavesBlockedToThePerson`).
 - R7: the prefixes found, their numbers, the one filled in, the sentence without any
   (`LabelWordsTest.kt::findsThePrefixesOfTheThemes`).
 - R8: each meaning, key by key, the order of the states, a level without gap, every other key as it was
   (`LabelWordsTest.kt::writesTheKeysOfEachMeaning`, `LabelWordsTest.kt::leavesTheOtherKeys`); the copy, the notice, the
-  button, "Nothing was changed." (`LabelWordsPageTest.kt::savesAsSettingsDoes`).
+  button, "Nothing was changed." (`LabelWordsPageTest.kt::savesAsSettingsDoes`); a form of 1,400 fields read whole
+  (`LabelWordsPageTest.kt::readsAFormOfManyLabels`).
 - R9: the words named are those taken out, and a group that a closed work item bears stays
   (`LabelWordsTest.kt::takesOutTheWordsOfTheExample`, `LabelWordsPageTest.kt::namesTheWordsItTakesOut`).
 - R10: the fallback state and the three criteria, that follow, go or stay
@@ -333,7 +336,7 @@ Acceptance:
   joins the page with its first work item.
 - **Creating or renaming a label**: in the tracker, or on "Themes" for a theme.
 - **Proposing a label for a work item**: #222. **The tips, which would name this page**: #339.
-- **A product of several trackers**: § Open questions, 2.
+- **A product of several trackers**: § Decisions and pitfalls.
 
 ## 2. Technical solution
 
@@ -349,8 +352,7 @@ Acceptance:
   `SettingsPage.kt`, its check, its copy and its move become a function that both call.
 - `ToDoView.kt` and `SettingsPage.kt` get the link, `Features.kt` its line, `app.css` the table of circles and its
   blocks.
-- It is built after #349, which lets `priorityScale` be empty and gives every key of `dependencies` a default: today the
-  profile refuses an empty scale, and asks for 18 keys as soon as `dependencies` is there.
+- It rests on #349: `priorityScale` may be empty and every key of `dependencies` has a default.
 
 ### Data model and migrations
 
@@ -363,7 +365,8 @@ None: the answers are the profile.
 | `GET /settings/labels` | `settings.admin` | 200, the page, or what R12 says |
 | `POST /settings/labels` | `settings.admin` | 303 to the page; 400 (R11); 403; 404 in the demo and 409 for a product, as `POST /settings/profile` |
 
-Fields of the form: `meaning.<label>`, one for each row, with `none`, `toDraftRequirements`, `toSpecify`, `nextToStart`,
+Fields of the form, two for each row `<n>`: `label.<n>`, the label, sent as a value since Ktor does not read back a
+space in the name of a field, and `meaning.<n>`, with `none`, `toDraftRequirements`, `toSpecify`, `nextToStart`,
 `development`, `controlAndMonitoring`, `toIntegrate`, `integrated`, `almostFinished`, `otherState`, `blocked` or
 `priority.<n>`; and `themes`, a prefix, or nothing for "None". A field or a value that the page does not offer is
 ignored. No key of the profile, no right and no command is added.
@@ -379,7 +382,7 @@ ignored. No key of the profile, no right and no command is added.
 
 ### Decisions and pitfalls
 
-The choices to approve, all of 2026-12-27:
+The choices of 2026-12-27, approved by the owner on 2026-12-28:
 
 - **A page of its own, under "Settings", that "To do" leads to.** It serves once or twice, to the person who may change
   the profile. Rejected: a part of the form of "Settings", 22 windows long, which asks for words and shows no label; a
@@ -396,7 +399,9 @@ The choices to approve, all of 2026-12-27:
 - **Nothing is proposed once the team has answered.** A label left on "None" on purpose would come back filled in at
   each visit, and a "Save" made for something else would take it. Rejected: remembering each refusal, for which the
   profile has no place.
-- **"Blocked" waits for a press** (§ Open questions, 1).
+- **"Blocked" waits for a press.** This meaning makes HERMES write: at each synchronisation it takes the label off the
+  work items that wait for nothing it knows. Rejected: filling it in as "Doing" is, since a team that puts it by hand,
+  for a reason that HERMES does not see, would lose it there.
 - **"Done" is "Almost finished"; "In review" is not.** An open work item marked "Done" is developed and waits to be
   closed. A review may send the work back, and a forecast that counts it as done would come too early. The example does
   count its review so: a team that wants it presses "Almost finished".
@@ -413,23 +418,14 @@ The choices to approve, all of 2026-12-27:
   Rejected: out of the list, since "Work items" would say that its state is missing (`backlog.md` R5).
 - **"Save", then "Restart HERMES", as on "Settings"**, whose decision stands (`settings.md` § Decisions and pitfalls).
   Rejected: one button for both, which a HERMES without window could not have.
-- **A profile that lists its trackers waits** (§ Open questions, 2).
+- **A profile that lists its trackers gets the page later**, with the last step of #257: one page for each tracker,
+  whose words go into the `context` of this tracker (`product.md` R5). Whoever has such a profile wrote it by hand.
+- **The row of a label is named by its number**, its label sent as a value: Ktor does not read back a space in the name
+  of a field.
+- **Nothing is said to a profile that takes an item without state for one that is ready** (`product.md` R14).
 - **A spec of its own, rather than R12 to R19 of `settings.md`.** "Settings" starts from the keys of the profile, this
   page from the labels of the project, with a vocabulary of its own. And `settings.md` is implemented: the checks
   compare it with the code, and refuse a requirement whose tests do not exist yet.
-
-### Open questions
-
-For the owner, each with what this spec proposes:
-
-1. **May HERMES fill in "Blocked" as it fills in "Doing"?** This meaning makes HERMES write: at each synchronisation,
-   once the dry run is off, it takes the label off the work items that wait for nothing it knows. A team that puts it by
-   hand, for a reason that HERMES does not see, would lose it there. *Proposed: no.* The row is in sight, with the
-   sentence that says so, and one press chooses it (R6).
-2. **Does a profile that lists its trackers in `product` get this page at once?** It has no form on "Settings" today.
-   *Proposed: no, later.* Whoever has such a profile wrote it by hand, words included, and a new user does not start
-   with one. It would come with the last step of #257: one page for each tracker, whose words go into the `context` of
-   this tracker (`product.md` R5). With a yes, it is part of the first code.
 
 ### Impacts on existing specs
 

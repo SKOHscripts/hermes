@@ -59,7 +59,7 @@ internal class TrackerHere(val profile: Profile, val tracker: DeliveryTracker, v
         Need.DEPENDENCIES -> profile.dependencies != null
         Need.HEADINGS -> !profile.dependencies?.headings.isNullOrEmpty()
         Need.THEMES -> profile.dependencies?.themes != null
-        Need.CRITERIA -> profile.categorisation != null
+        Need.CRITERIA -> !profile.categorisation?.criteria.isNullOrEmpty()
         else -> true
     }
 }
@@ -298,6 +298,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("product", "/product", "trackers", setOf(Need.SEVERAL_TRACKERS), since = "1.2.0"),
 
     Feature("profile", "/settings", "profile", setOf(Need.NOT_A_DEMO, Need.FORM), "POST /settings/profile"),
+    Feature("label-words", "/settings", "labels", setOf(Need.NOT_A_DEMO, Need.FORM), "POST /settings/labels", setOf("GET /settings/labels"), since = "1.2.0"),
     Feature("tracker-parts", "/settings", "parts", setOf(Need.NOT_A_DEMO, Need.LISTED), "POST /settings/parts", since = "1.2.0"),
     Feature("tokens", "/settings", "secrets", setOf(Need.NOT_A_DEMO), "POST /settings/secrets"),
     Feature("encryption", "/settings", "encryption", setOf(Need.NOT_A_DEMO), "POST /protect", setOf("GET /protect", "POST /settings/passphrase")),

@@ -118,9 +118,9 @@ class LaunchTest {
                     Permission.OWN_SETTINGS to "GET /restart, GET /settings, POST /settings/secrets",
                     // Choosing how the installation is protected and changing its passphrase are the administrator's (encryption R9, R11),
                     // as are forgetting, saving and restoring the learning base (machine-learning R8, R44).
-                    Permission.ADMIN_SETTINGS to "GET /learning/restore, GET /protect, GET /roles, GET /roles/export.json, POST /learning/forget, POST /learning/restore, " +
+                    Permission.ADMIN_SETTINGS to "GET /learning/restore, GET /protect, GET /roles, GET /roles/export.json, GET /settings/labels, POST /learning/forget, POST /learning/restore, " +
                         "POST /learning/restore/confirm, POST /learning/restore/file, POST /learning/restore/give-up, POST /learning/restore/open, POST /learning/save, POST /protect, " +
-                        "POST /roles, POST /roles/delete, POST /roles/share, POST /settings/parts, POST /settings/passphrase, POST /settings/profile",
+                        "POST /roles, POST /roles/delete, POST /roles/share, POST /settings/labels, POST /settings/parts, POST /settings/passphrase, POST /settings/profile",
                     Permission.HISTORY_READ to "GET /history",
                     Permission.LINKS_READ to "GET /links, GET /links/export.csv, GET /links/export.html, GET /links/export.pdf, GET /links/export.xlsx, GET /links/import",
                     Permission.LINKS_WRITE to "POST /links, POST /links/import, POST /links/{request}, POST /links/{request}/delete",

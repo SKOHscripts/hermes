@@ -83,6 +83,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
     page "Settings" show, and which no page says: `workItemAddress` counts as absent, so that a description holds the
     number alone, which the tracker turns into a link; `requestAddress` is taken at the address of `requestTracker`.
     Without one it stays, since a number alone would lead to a work item.
+  The page of the labels also names, by group, the words of the example in the steps and the themes that no work item
+  bears, and its "Save" takes them out (`label-words.md` R9).
 
 #### Token
 

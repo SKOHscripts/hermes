@@ -215,6 +215,8 @@ no value of its own and nothing fetched from elsewhere.
   is data, not a style (`themes.md` R12).
 - **R15.** Every column of a table of data has a kind, which gives it its width and the way it breaks, so that a
   table shares its width by what its columns hold and not by the length of their headers:
+  The table of the meanings of the labels has a circle for each meaning, and in a card under 76rem each label is a block
+  (`label-words.md` R13).
 
   | Kind | What it holds | Rule |
   |---|---|---|
@@ -400,6 +402,7 @@ no value of its own and nothing fetched from elsewhere.
   the focus is scrolled clear of it; at the end of the page it rests in its place in the form. An open panel in a bar
   takes half the height of the window at most and scrolls past that; a row that takes the focus is scrolled clear of
   it.
+  The page of the labels keeps "Save" in a bar at the bottom of the window, as "Settings" does.
 
 ### Business rules and data
 

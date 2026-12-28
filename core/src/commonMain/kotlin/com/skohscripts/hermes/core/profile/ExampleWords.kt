@@ -5,6 +5,36 @@ import com.skohscripts.hermes.core.priorities.stakeholderOf
 /** A word of the example profile (skeleton R25): the [key] of the profile that holds it, and its [text], the name of a stakeholder. */
 data class ExampleWord(val key: String, val text: String)
 
+/** The four groups of words of the example that "Save" of the page of the labels takes out (label-words R9). */
+enum class WordGroup { STEPS, BLOCKED, PRIORITIES, THEMES }
+
+private fun Profile.stepWords(): List<String> {
+    val queues = workQueues?.stateQueues ?: StateQueueSettings()
+    val d = dependencies ?: DependencySettings()
+    return d.workflowStates + d.nearFinalStates + listOfNotNull(d.fallbackState) + queues.run { toDraftRequirements + toSpecify + nextToStart + development + controlAndMonitoring + toIntegrate + integrated }
+}
+
+/**
+ * The words of the example that no work item bears, among those that this profile holds, by group (label-words R9):
+ * [borne] are the labels of the work items, open or closed. A group with one word that is borne is the project's and
+ * stays whole (skeleton R25); "Blocked" also stays when the steps do. A group with nothing to take out is left out.
+ */
+fun Profile.unusedExampleWords(borne: Set<String>): Map<WordGroup, List<String>> {
+    val invented = example ?: return emptyMap()
+    val used = borne.mapTo(HashSet()) { it.lowercase() }
+    fun held(values: Profile.() -> List<String>) = values().distinct().filter { it in invented.values().toSet() }
+    fun unused(words: List<String>) = words.takeIf { it.none { word -> word.lowercase() in used } }.orEmpty()
+    val blocked = listOfNotNull(invented.dependencies?.blockedLabel).toSet()
+    val steps = held { stepWords().filter { it !in blocked } }
+    val theme = dependencies?.themes?.takeIf { it == invented.dependencies?.themes }?.prefix
+    return mapOf(
+        WordGroup.STEPS to unused(steps),
+        WordGroup.BLOCKED to if (unused(steps) == steps) unused(held { listOfNotNull(dependencies?.blockedLabel) }) else emptyList(),
+        WordGroup.PRIORITIES to unused(held { dependencies?.priorityScale.orEmpty() }),
+        WordGroup.THEMES to listOfNotNull(theme?.takeIf { prefix -> used.none { it.startsWith(prefix.lowercase()) } }),
+    ).filterValues { it.isNotEmpty() }
+}
+
 /**
  * The words of the example that this profile still holds (skeleton R25): the labels, the people and the days off that the
  * example invents, written as it writes them. A key whose label is one of those [borne] by the work items holds words of

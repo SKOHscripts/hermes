@@ -96,6 +96,8 @@ once, and stops from its window.
   HERMES stops, then starts again in the same process, with the command line it was started with: the same profile, the
   same data folder, the same options. It keeps its port and its window, and opens no other browser. The passphrase of an
   encrypted installation is asked again first (`encryption.md` R1).
+  The page of the labels has the same button after a save, and HERMES then comes back to "Settings"
+  (`label-words.md` R8).
 
   Nothing that writes is cut. HERMES does not restart while a synchronisation is not over ("HERMES did not restart: a
   synchronisation is not over. Try again once it ends."), nor while it does what another page asked ("HERMES did not
