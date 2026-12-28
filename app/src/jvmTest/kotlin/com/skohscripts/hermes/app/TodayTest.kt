@@ -160,7 +160,7 @@ class TodayTest {
         steer(trackers.single())
         pages(trackers) { client, _ ->
             val html = client.page("/")
-            assertEquals(listOf("Work items", "Releases", "Links"), cards(html).keys.toList(), html)
+            assertEquals(listOf("Steer", "Deliver", "Connect"), cards(html).keys.toList(), html)
             for ((heading, card) in cards(html)) assertTrue(figures(card).size <= 4, heading)
             // The pages stay on the page, in a closed panel that opens without a script (R11).
             assertTrue(Regex("<details class=\"fold\" id=\"pages\"><summary>All the pages ").containsMatchIn(html) && html.split("<section class=\"card\">").size == 15, html)
@@ -183,7 +183,7 @@ class TodayTest {
             )
             assertEquals("0.1", figures.getValue("late").note)
             assertEquals("1 failed", figures.getValue("last synchronisation").note)
-            assertTrue("#8 holds 3 open work items." in visible(cards(html).getValue("Work items")), html)
+            assertTrue("#8 holds 3 open work items." in visible(cards(html).getValue("Steer")), html)
             // The projected end stands with its chance, the one that the page of the release gives (forecast R34).
             val note = figures.getValue("next due date, 0.2").note
             val chance = Regex("chance to be done by 2026-03-20: \\d+ %").find(note)?.value
@@ -199,7 +199,7 @@ class TodayTest {
         cache(short)
         pages(reached(short)) { client, _ ->
             assertEquals("open work items 8 /work-items\nnot updated for 30 days 8 /work-items#hygiene\nlate 1 /milestones/0.1\nat risk 1 /milestones/0.2\nnext due date, 0.2 2026-03-20 /milestones/0.2", said(client.followed()))
-            assertEquals(listOf("Work items", "Releases"), cards(client.page("/")).keys.toList())
+            assertEquals(listOf("Steer", "Deliver"), cards(client.page("/")).keys.toList())
         }
     }
 
@@ -244,7 +244,7 @@ class TodayTest {
         cache(example, DemoData.workItems.map { it.copy(labels = emptyList()) })
         pages(trackers) { client, _ ->
             val shared = "$SHARED_COOKIE=${share.cookie()}"
-            assertEquals(listOf("open work items"), figures(cards(client.page("/", shared)).getValue("Work items")).map { it.name })
+            assertEquals(listOf("open work items"), figures(cards(client.page("/", shared)).getValue("Steer")).map { it.name })
             assertFalse("holds 3 open work items" in client.page("/", shared))
             assertTrue("holds 3 open work items" in visible(client.page("/", "$SESSION_COOKIE=${roles.cookie("Admin")}")))
         }
@@ -270,13 +270,13 @@ class TodayTest {
         cache(example, done)
         pages(reached(example)) { client, _ ->
             val cards = cards(client.page("/"))
-            assertEquals("Work items Nothing is ready to start. Nothing is blocked. Every open work item is categorised. HERMES has nothing to point out.", visible(cards.getValue("Work items")))
-            assertTrue("Nothing is late or at risk." in visible(cards.getValue("Releases")), cards.getValue("Releases"))
-            assertNull(cards["Links"])
+            assertEquals("Steer Nothing is ready to start. Nothing is blocked. Every open work item is categorised. HERMES has nothing to point out.", visible(cards.getValue("Steer")))
+            assertTrue("Nothing is late or at risk." in visible(cards.getValue("Deliver")), cards.getValue("Deliver"))
+            assertNull(cards["Connect"])
         }
         // Without a due date, nothing says that a release is in time.
         cache(example, done, listOf(Milestone(3, "0.3", true)))
-        pages(reached(example)) { client, _ -> assertEquals(listOf("Work items"), cards(client.page("/")).keys.toList()) }
+        pages(reached(example)) { client, _ -> assertEquals(listOf("Steer"), cards(client.page("/")).keys.toList()) }
         // Nothing read yet: no card, and the pages unfolded.
         cache(example, emptyList(), emptyList())
         pages(reached(example)) { client, _ ->
@@ -297,7 +297,7 @@ class TodayTest {
             LinkStore(store, example.deliveryTracker).change { listOf(link(101, 2), link(102, null)) }
             assertEquals("1", client.followed().getValue("request without my rating").value)
             store.saveSetting(example.deliveryTracker.apiUrl, example.deliveryTracker.project, "links", "{")
-            assertEquals(listOf("Work items", "Releases"), cards(client.page("/")).keys.toList())
+            assertEquals(listOf("Steer", "Deliver"), cards(client.page("/")).keys.toList())
             assertEquals(1, err.size, "$err")
             assertTrue(err.single().startsWith("today: "), "$err")
         }

@@ -193,11 +193,11 @@ class RolesPagesTest {
         val links = client.page("/links", cookie)
         assertEquals(HttpStatusCode.OK, links.status)
         assertParts(
-            links.bodyAsText(), "<a href=\"/links\" aria-current=\"true\">Links</a>", "<a href=\"/links\" aria-current=\"page\">Links</a>",
+            links.bodyAsText(), "<a href=\"/links\" aria-current=\"true\">Connect</a>", "<a href=\"/links\" aria-current=\"page\">Links</a>",
             // A heading is greyed when the role may read none of its pages, with the right of the first one; the page of the insights opens for every role (insights R14).
-            "<li><a href=\"/insights\">Work items</a></li>", "<span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Report</span>",
-            "<span aria-disabled=\"true\" title=\"Needs the right: Own settings\">Settings</span>",
-            "<span aria-disabled=\"true\" title=\"Needs the right: History: read\">History</span>", "Signed in as Links",
+            "<li><a href=\"/insights\">Steer</a></li>", "<span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Report</span>",
+            "<span aria-disabled=\"true\" title=\"Needs the right: Own settings\">Set up</span>",
+            "<span aria-disabled=\"true\" title=\"Needs the right: Sync log: read\">Sync log</span>", "Signed in as Links",
         )
         val refused = client.page("/work-items", cookie)
         assertEquals(HttpStatusCode.Forbidden, refused.status)
@@ -273,10 +273,10 @@ class RolesPagesTest {
         roles.save(mapOf("Admin" to roles.role(everything, "administrator"), "Links" to roles.role(listOf(Permission.LINKS_WRITE), "links-pass")))
         val editor = client.signIn("Links", "links-pass")
         for (path in listOf("/links/sync", "/links/101/sync")) {
-            assertEquals(neither, writes { assertParts(client.form(path, cookie = editor).bodyAsText(), "it lacks the right &quot;Project: manage the milestones, the themes and the sync&quot;.") })
+            assertEquals(neither, writes { assertParts(client.form(path, cookie = editor).bodyAsText(), "it lacks the right &quot;Project: manage the releases, the themes and the sync&quot;.") })
         }
         assertEquals(neither, writes { import(editor) })
-        assertParts(client.page("/links/import", editor).bodyAsText(), "<p>No sync ran: your role lacks the right &quot;Project: manage the milestones, the themes and the sync&quot;.</p>")
+        assertParts(client.page("/links/import", editor).bodyAsText(), "<p>No sync ran: your role lacks the right &quot;Project: manage the releases, the themes and the sync&quot;.</p>")
         // A page that would write though it only asks for the links: the locks stop it.
         assertEquals(neither, writes { client.form("/links/later", cookie = editor) })
         assertEquals(listOf("project.manage, workItems.write", "project.manage").map { "the current role may not write to the tracker: it has none of the capabilities $it. The personal token does not change this: the role is at fault." }, refused)
@@ -357,7 +357,7 @@ class RolesPagesTest {
         assertEquals(
             listOf(
                 listOf("Role", "Rights", "State", "Delete"),
-                listOf("Boss", "Links: read Delivery pages: read Release notes: read History: read Links: write Work items: write Project: manage the milestones, the themes and the sync Release notes: write Own settings Settings and roles", "enabled", "Delete Boss Delete"),
+                listOf("Boss", "Links: read Delivery pages: read Release notes: read Sync log: read Links: write Work items: write Project: manage the releases, the themes and the sync Release notes: write Own settings Settings and roles", "enabled", "Delete Boss Delete"),
             ),
             rows(page).take(2),
         )

@@ -125,7 +125,7 @@ class LinksPageTest {
             val html = answer.bodyAsText()
             for (part in listOf(
                 "<html lang=\"en\">", "<title>Links · HERMES</title>", "<h1>Links</h1>",
-                "<li><a href=\"/milestones\">Releases</a></li>", "<li><a href=\"/links\" aria-current=\"page\">Links</a></li>",
+                "<li><a href=\"/milestones\">Deliver</a></li>", "<li><a href=\"/links\" aria-current=\"page\">Links</a></li>",
                 "<p class=\"muted\">$PROJECT on gitlab.example.org</p>", "<caption>No batch: 2 links</caption>",
                 "<a href=\"https://requests.example.org/issues/205\">#205</a>",
                 "<div><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/12\">#12</a></span> Export &lt;the&gt; list</div>",

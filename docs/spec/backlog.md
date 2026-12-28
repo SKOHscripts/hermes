@@ -53,7 +53,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
 #### The page
 
 - **R1.** When `GET /work-items` is requested, HERMES answers 200 with a page titled "Work items · HERMES" that
-  shows, in this order: the heading "Work items" with, under it, the line "<project> on <host>" and when the cache
+  shows, in this order: the heading "Steer" with, under it, the line "<project> on <host>" and when the cache
   was last refreshed (`application-theme.md` R10) and, beside them, "Refresh" (`work-queues.md` R25) and "Export as
   CSV" (R7); the notice of `work-queues.md` R25; the filters (R2); what the filters call for, each only when it has
   something to say, the line that leads to the page of a release (R23) and the alert of the releases out of order
@@ -546,9 +546,9 @@ Each feature of the inventory that this part does not cover goes to the part or 
 - **The last comment as a tooltip and the icon of the reference** (a part of BKL-15): the text is written under
   the title, where a touch screen and a screen reader find it.
 - **The questions of the steering page** (BKL-02), one block per question: each is answered on the page that holds its
-  figures, the dates and the risks on "Milestones" (`forecast.md` R16), what blocks in "Team flow" (`forecast.md` R24),
+  figures, the dates and the risks on "Releases" (`forecast.md` R16), what blocks in "Team flow" (`forecast.md` R24),
   the health of the backlog in R6. The home page gathers them (`skeleton.md` R36).
-- **The freshness of the history** (the rest of BKL-18): on the page "Milestones", `storage.md` R26.
+- **The freshness of the history** (the rest of BKL-18): on the page "Releases", `storage.md` R26.
 - **The workflow states typed in a field** (BKL-44, fixture `labelList`) and cleaned when saved (a part of
   BKL-10): dropped. The states are a list of the profile, which refuses a blank or a duplicate instead of removing
   it (`skeleton.md` R6); the settings page edits the profile (`settings.md`). The blocked label shown as a state
@@ -725,7 +725,7 @@ catalogue.
 - **"Save" stays in sight** (2026-12-25, #245): with the labels shown and the blockers in a card of their own the
   form is taller than a window of 1280 by 800, so its main button is in the bar of `application-theme.md` R28.
   Rejected: two columns of fields, which would separate what is read (the labels) from what changes it.
-- **Fewer columns on "Milestones"** (2026-12-25, #245, asked to the owner with the approval): 8 for 11. "State"
+- **Fewer columns on "Releases"** (2026-12-25, #245, asked to the owner with the approval): 8 for 11. "State"
   said "open" on almost every row and "closed" is a state of the risk; "Done" repeated the bar; the start date is
   read with the due date. The form of a row is a menu (`application-theme.md` R13): it opened in the row and made
   it as tall as a form.

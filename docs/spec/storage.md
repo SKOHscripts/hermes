@@ -277,7 +277,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (R25) leaves the last of them to the other tools of the person and to HERMES itself. It looks before it asks for
   50 work items (R35), once whatever the number of requests that this takes, and before it asks for one alone; it uses
   what an answer already brought: when only those are left, it rests until the tracker counts again from nothing, then goes on by itself, whether a page
-  is open or not. The page "Milestones" says so (R26); the standard error has nothing, as nothing failed.
+  is open or not. The page "Releases" says so (R26); the standard error has nothing, as nothing failed.
   - A reading that HERMES starts by itself (R30) leaves a fifth of the limit. One that a person asks for (R26) goes
     further, and leaves a tenth. A reading that already runs or rests becomes one that a person asked for with "Read the
     history", and stays so until it ends or HERMES stops.
@@ -288,7 +288,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   - A tracker that says nothing of its limit is read at the same pace until it refuses (R25).
 - **R33.** When several trackers of the product have the same API address, HERMES reads their histories (R25) one after
   the other, and those at another address beside them: at one address, they share the limit of an account and what the
-  tracker accepts at once. A tracker whose turn has not come is asked for nothing, and the page "Milestones" says that
+  tracker accepts at once. A tracker whose turn has not come is asked for nothing, and the page "Releases" says that
   it waits (R26). The turn passes on when a reading ends, stops or rests (R30, R32): one that rests keeps nobody
   waiting, and waits for its turn again once its rest is over.
 - **R35.** When a reading of the history (R25) comes to a work item whose events no request has brought, it asks the
@@ -298,7 +298,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   R25 says: its refusal, its second try and the count of the refusals are those of R25. When that call fails for another
   reason than the limit of requests, the 50 are read alone, which says what is wrong. The events of a work item read
   this way go to the record of the base with the time at which they were asked (`machine-learning.md` R6).
-- **R26.** When the page "Milestones" is shown and the tracker has a history, the page says, under its figures, or
+- **R26.** When the page "Releases" is shown and the tracker has a history, the page says, under its figures, or
   under its title while it lists no release (`backlog.md` R15), where the reading of that history stands:
   - while it runs, "HERMES is reading the history of the tracker: N of M work items read, about <time> left. The figures
     use it once it is read to its end.", with the time that the work items left take at the pace of those just read,
@@ -789,7 +789,7 @@ The version is SQLite's `PRAGMA user_version`.
   history gave, and a second reading gives the same store.
 - **HERMES reads the history by itself, and the button stays** (2026-12-20, #127; reopened on 2026-12-27, #238, R26,
   R30, for the owner's request of that day to spare every manual action). The first version was a button of the page
-  "Milestones", which did not answer before the end: a new user had figures dated from the first refresh until they
+  "Releases", which did not answer before the end: a new user had figures dated from the first refresh until they
   found it. The page stays the place that says how far the reading is, as the figures it corrects are there. The reading
   costs two requests a work item, and a third for the older comments when the learning base keeps them
   (`machine-learning.md` R39): at 7,200 requests an hour, the limit of a GitLab that keeps its default, some 2,400 work

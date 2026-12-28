@@ -147,25 +147,25 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   navigation and named as it is, with the figures of R36, four at most. Each figure is a link to the place that shows the
   items it counts, and that place counts as many. A figure of zero is said in words under the figures of its card: "Nothing
   is late or at risk.". What the profile or the project cannot tell is neither a figure nor a sentence, and a heading that
-  has neither has no card: "Report" and "Settings" have none.
+  has neither has no card: "Report" and "Set up" have none.
 - **R36.** The figures are, by card:
 
   | Card | Figure | It is there when | It leads to |
   |---|---|---|---|
-  | Work items | "to start" | the profile says which states feed the queue "Next to start", or that an item without state is ready, and an open work item bears a state of the profile | that queue of "To do" (`work-queues.md` R40) |
+  | Steer | "to start" | the profile says which states feed the queue "Next to start", or that an item without state is ready, and an open work item bears a state of the profile | that queue of "To do" (`work-queues.md` R40) |
   | | "open work items" | in place of "to start", when it is not there | "Work items" |
   | | "blocked" | the profile has `dependencies`, or an item is in the waiting list | the waiting list of "To do" |
   | | "to categorise" | the profile has criteria (`categorisation.md` R10) | "Categorise" |
   | | "without a state" | in place of "to categorise", when the profile names states and asks for one, and an open work item bears one | the queue "To qualify" of "To do" |
   | | "not updated for <n> days" | in place of the two before, when neither is there | the panel "Backlog hygiene" of "Work items" (`backlog.md` R6) |
   | | "seen by HERMES" | the work items were read | "What HERMES sees" (`insights.md` R1) |
-  | Releases | "late" and "at risk" | an open release that has work left has a due date | the page of the release (`forecast.md` R17) when it is alone, else "Milestones" |
+  | Deliver | "late" and "at risk" | an open release that has work left has a due date | the page of the release (`forecast.md` R17) when it is alone, else "Releases" |
   | | the next due date, with the name of its release | an open release that has work left is due today or later | the page of that release |
-  | Links | "writes held back" | an operation of this start was held back or waits to be confirmed, and no synchronisation started since | the page of what was held back (`dry-run.md` R8) |
+  | Connect | "writes held back" | an operation of this start was held back or waits to be confirmed, and no synchronisation started since | the page of what was held back (`dry-run.md` R8) |
   | | "requests without my rating" | a request of "Links" has a rating of the owner | "Links", on the requests that remain and that the owner did not rate |
-  | | "last synchronisation" | the project was synchronised | "History" |
+  | | "last synchronisation" | the project was synchronised | "Sync log" |
 
-  - Under the figures of "Work items", the fact of the first insight is said in one sentence, as "What HERMES sees" says
+  - Under the figures of "Steer", the fact of the first insight is said in one sentence, as "What HERMES sees" says
     it. Who may not read the work items has neither this figure nor this fact (`insights.md` R14).
   - "late" and "at risk" say the names of their releases, three at most, and leave out a closed release.
   - The next due date says the projected end, with its slip, and the chance to be done by the due date, as the page of the

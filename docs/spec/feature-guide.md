@@ -190,7 +190,7 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
 - A feature is what a person can do or read in HERMES and can name. One feature has one line, and one line one feature:
   two things that a person would look for separately are two features.
 - Signing in and out, unlocking an encrypted installation, the home page, the files of the theme, "Quit",
-  "Restart HERMES" and the guide itself are no features, nor are the folded runs of "History", sections of "Settings"
+  "Restart HERMES" and the guide itself are no features, nor are the folded runs of "Sync log", sections of "Settings"
   and insights of "What HERMES sees" (R6).
 - Its sentence says what it serves, not the list of its buttons, which would go stale, and says neither "always" nor
   "never".
@@ -540,7 +540,7 @@ Chosen while building the tour (#338), on 2026-12-27:
 - **Four texts of the steps were corrected on a project that had just been read** (§ The steps of the tour). "Work
   items" gave "Refresh" as what fills the page, which HERMES now does by itself (`storage.md` R28): the step says where
   the page dates its copy, which is true for whoever turned that reading off, and in a demo. "To do" promised the
-  reason of each line: the page gives the rules of the order, above the list. "Milestones" promised a later
+  reason of each line: the page gives the rules of the order, above the list. "Releases" promised a later
   day for each release: HERMES gives none to a team that finished too little lately (`forecast.md` R12), and "Roadmap"
   holds the releases that have dates. "Synchronise" read "the requests", which the profile may not have.
 - **The buttons of the card are neutral**: a page has one main button (`application-theme.md` R9), and on "Synchronise"

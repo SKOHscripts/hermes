@@ -2,10 +2,10 @@
 
 _Role: the forecast: what "done" means for a projection, the team throughput, the weekly samples, the Monte Carlo
 forecast in weeks, the order of versions, the remaining effort of a work item, the working days, and the readiness
-of each release, with its projected end, its slip, its risk and its overlaps, shown on the page "Milestones", and
+of each release, with its projected end, its slip, its risk and its overlaps, shown on the page "Releases", and
 the page of one release, with its figures, its burn-up and its go/no-go, the team flow, with the delivery time, the
 bottlenecks and the stuck work items, shown on the page of work items, and the roadmap, with its overlaps,
-its gaps and its overloads, shown on the page "Milestones". Files covered:
+its gaps and its overloads, shown on the page "Releases". Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Forecast.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/Readiness.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/forecast/VersionDashboard.kt`,
@@ -45,7 +45,7 @@ random computation owes its reader: the number of trials, the seed, the history 
 
 ### Users and roles
 
-- **The product owner**, who reads the readiness of the releases on the page "Milestones" (R16) and the
+- **The product owner**, who reads the readiness of the releases on the page "Releases" (R16) and the
   what one release holds on its own page (R17, R35), and will read the rest on the pages of the next parts.
 - **The weekly report** (`weekly-report.md`), which calls the same functions.
 
@@ -218,9 +218,9 @@ random computation owes its reader: the number of trials, the seed, the history 
 #### The page of a release
 
 - **R35.** When `GET /milestones/<title>` is requested, with the title of a release of R10, HERMES answers 200 with the
-  page "<title> · HERMES", under "Milestones" in the navigation (`application-theme.md` R4): the heading
+  page "<title> · HERMES", under "Releases" in the navigation (`application-theme.md` R4): the heading
   "Release <title>" with the project line and the last refresh and, beside them, "Refresh", which returns to this page
-  (`work-queues.md` R25), "All releases", which leads to the page "Milestones", and "Its work items", which leads to
+  (`work-queues.md` R25), "All releases", which leads to the page "Releases", and "Its work items", which leads to
   the page of work items filtered on the release, with every state (`backlog.md` R2); the notice; the block of the
   insights that the release holds (`insights.md` R3); then its dashboard (R17).
   - The title is one part of the address, whatever its characters: that of "r&d/2.0" is `/milestones/r&d%2F2.0`.
@@ -232,10 +232,10 @@ random computation owes its reader: the number of trials, the seed, the history 
     knows no release of this name: it may have been renamed in the tracker, or a refresh may bring it.", in whose place
     stands that of `storage.md` R29 while HERMES reads the project for the first time. In a product of several trackers,
     an address without the name of a tracker answers the same.
-  - The page asks for the right of the page "Milestones" (`roles-permissions.md` R10), and a view shared by a link has
+  - The page asks for the right of the page "Releases" (`roles-permissions.md` R10), and a view shared by a link has
     it (`exports-and-sharing.md` R11).
 - **R36.** When a page names a release of the cache, its name leads to the page of that release (R35), that of its
-  tracker: its title in the table of "Milestones" (`backlog.md` R15), in the table of the roadmap and in "Rebalancing"
+  tracker: its title in the table of "Releases" (`backlog.md` R15), in the table of the roadmap and in "Rebalancing"
   (R28); in the capacity panel and in the view by release of "To do" (`work-queues.md` R38, R39); in the two tables of
   the weekly report that name one (`weekly-report.md` R8, R10); on a line of an open work item, in the report of a
   theme (`themes.md` R9); in the tip that proposes a release note (`feature-guide.md` R16); and the target version of
@@ -351,7 +351,7 @@ random computation owes its reader: the number of trials, the seed, the history 
   the window included, given as a whole number. The release is overloaded when what remains of it (R10) exceeds
   that capacity, by an excess of their difference, rounded, at least 0; without such a window it has no
   capacity, is not overloaded and has no excess (FCS-31).
-- **R28.** When the page "Milestones" lists releases, a folded panel "Roadmap" follows their table (FCS-09,
+- **R28.** When the page "Releases" lists releases, a folded panel "Roadmap" follows their table (FCS-09,
   `application-theme.md` R11). Its line says "no release has a start date or a due date" without a roadmap, and
   otherwise "N releases, from <start> to <end>" ("1 release"), the two ends of the axis, followed by " · N overloaded"
   and " · N late" when releases are. Unfolded, without a roadmap it says "No release that has work items has a start
@@ -560,7 +560,7 @@ random computation owes its reader: the number of trials, the seed, the history 
 - R32: the dashboard with recorded durations, ages and means, its units, its sentence, and the scope growth and the
   end with its margin, absent before a first reading of the history and shown after it
   (`ReleasePageTest.kt::showsWhatTheRefreshesRecorded`); the units and the sentence of equal
-  costs on the page "Milestones", by the test of R16.
+  costs on the page "Releases", by the test of R16.
 - R8: no state, an unknown state, the first, a middle and the last state, costs at 0, a missing cost, a cost
   outside the workflow (`ForecastTest.kt::weighsTheRemainingEffort`).
 
@@ -758,7 +758,7 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   (SKOHscripts/wip#24), whose sources `core` compiles (decision 0011). Including the shared build was tried first:
   it stops at the dependency verification (`build.md` R4) on the Android Gradle plugin, which the shared module
   applies for Kairos. HERMES calls `Workdays` and `PublicHolidays` as they are, without a layer of its own.
-- **The readiness is shown on the page "Milestones"** (2026-12-19, #123): the reference shows its releases table
+- **The readiness is shown on the page "Releases"** (2026-12-19, #123): the reference shows its releases table
   on the backlog page, above the inventory; the rewrite already has a page that lists the milestones with their
   forms, so the readiness is its table, one row per release, and no second list of the same releases exists.
 - **The holidays are in the profile, and off without it** (2026-12-19, #123): the reference keeps them in its
@@ -772,7 +772,7 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   none; here a P95 beyond the horizon (R6) leaves the P50 and the P85 their dates.
 - **The scope margin is shown after the projected end** (2026-12-20, #127): the inventory keeps FCS-10, which the
   reference computes and shows nowhere, and asks where it is shown. It follows the projected end of a release, on
-  the page "Milestones" and on the dashboard, only when it is another day, and one sentence gives the growth it
+  the page "Releases" and on the dashboard, only when it is another day, and one sentence gives the growth it
   counts (R32). The growth is one figure for the project, as in the reference: a release that has just started
   has no history of its own.
 - **The scope margin waits for a first reading of the history** (owner, 2026-12-22, #199): until then, an item
@@ -793,7 +793,7 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   and the counts there are filters of that page.
 - **A release born on the day has one point** (2026-12-19, #126): the reference counts a span of one day at least
   and so adds a point for the next day; the series here ends on the day, as its rule says.
-- **The roadmap is a section of the page "Milestones"** (2026-12-19, #131): the reference gives it a page of its
+- **The roadmap is a section of the page "Releases"** (2026-12-19, #131): the reference gives it a page of its
   own; here it follows the table of the releases, which already holds their dates, their progress and their
   risk, and is computed with it, once. A page of its own is a move of `roadmap`, when the page grows too long.
 - **An overload under half a work item is not shown** (2026-12-19, #131): the reference flags a release as
@@ -866,10 +866,10 @@ None.
 
 ### Impacts on existing specs
 
-- `backlog.md` R15: the table of the page "Milestones" gains the columns of R16 and lists the releases of R10;
+- `backlog.md` R15: the table of the page "Releases" gains the columns of R16 and lists the releases of R10;
   the title of a release leads to its page (R36).
 - `backlog.md` R23: the inventory filtered on a release leads to the page of the release (R35).
 - `backlog.md` R2: the page shows the panel "Team flow" of R24.
-- `backlog.md` R15: the page "Milestones" shows the roadmap of R28 under its table.
+- `backlog.md` R15: the page "Releases" shows the roadmap of R28 under its table.
 - `skeleton.md`: the profile gains the `forecast` keys (R15).
 - `docs/spec/README.md` gains its index row and `docs/plan/README.md` a sentence on the slice.

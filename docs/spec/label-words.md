@@ -23,7 +23,7 @@ took 20 clicks, 13 fields and one more restart, on a page of 121 fields (#354).
 After the first refresh, HERMES knows the labels of the work items. One page lists them, and one press says what a label
 means:
 
-- **Where**: "What your labels mean", a page under "Settings", for whoever has the right "settings and roles". "To do"
+- **Where**: "What your labels mean", a page under "Set up", for whoever has the right "settings and roles". "To do"
   leads to it.
 - **What it shows**: one row for each label, with its number of open work items, and one column for each meaning. The
   usual names, in English and in French, are already filled in.
@@ -385,7 +385,7 @@ ignored. No key of the profile, no right and no command is added.
 
 The choices of 2026-12-27, approved by the owner on 2026-12-28:
 
-- **A page of its own, under "Settings", that "To do" leads to.** It serves once or twice, to the person who may change
+- **A page of its own, under "Set up", that "To do" leads to.** It serves once or twice, to the person who may change
   the profile. Rejected: a part of the form of "Settings", 22 windows long, which asks for words and shows no label; a
   step of the first start, when no label is known yet; a panel of "To do", which everybody reads every day.
 - **A circle for each meaning.** Rejected: a list to unfold in each row, which takes two presses and hides the choices;
@@ -439,7 +439,7 @@ The choices of 2026-12-27, approved by the owner on 2026-12-28:
 - [`application-theme.md`](application-theme.md): R15 (the table of circles and its blocks), R28 (the bar of "Save").
 - [`desktop.md`](desktop.md): R13 (the button on a second page, with the same way back).
 - [`roles-permissions.md`](roles-permissions.md): the table of the rights names `/settings/labels`.
-- [`feature-guide.md`](feature-guide.md): one feature more under "Settings", in the application and in
+- [`feature-guide.md`](feature-guide.md): one feature more under "Set up", in the application and in
   `docs/about/features.md`.
 - [`user-pages.md`](user-pages.md): `docs/about/use.md` § First start no longer says "write yours, or clear the box
   "present" of the sections you do not use". After the first reading, it says: "Open "To do" and press "Say what your

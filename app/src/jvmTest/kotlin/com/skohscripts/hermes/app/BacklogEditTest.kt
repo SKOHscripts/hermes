@@ -131,7 +131,7 @@ class BacklogEditTest {
             assertEquals(listOf("") + dependencies.priorityScale, options(html, "priority").map { it.first })
             assertEquals(listOf("" to "unchanged: 0.1", "0.1" to "0.1", "0.2" to "0.2"), options(html, "milestone"))
             assertEquals(listOf("" to "unchanged: ana", "1" to "Ana Example (ana)", "2" to "Ben Example (ben)"), options(html, "assignee"))
-            for (name in listOf("Workflow state", "Priority", "Milestone", "Assignee", "Labels to add, separated by commas", "Labels to remove, separated by commas", "New themes, separated by commas")) {
+            for (name in listOf("Workflow state", "Priority", "Release", "Assignee", "Labels to add, separated by commas", "Labels to remove, separated by commas", "New themes, separated by commas")) {
                 assertTrue(Regex("<label>${Regex.escape(name)}\\s").containsMatchIn(html), name)
             }
             assertEquals(HttpStatusCode.OK, client.get("/work-items/2/edit").status)
@@ -342,7 +342,7 @@ class BacklogEditTest {
             // The change is a folded panel that stays at the bottom of the window; its closed line counts the selection, which the script keeps up.
             assertTrue("<details class=\"fold stay\" id=\"bulk-edit\"><summary>Change the selected work items <span class=\"muted\" id=\"selected-count\" data-text=\"{0} selected\" data-pending=\"change pending\">0 selected</span></summary>" in html.replace(Regex(">\\s+<"), "><"), html)
             assertTrue(html.indexOf("<details class=\"fold stay\" id=\"bulk-edit\">") > html.indexOf("</table>") && html.indexOf("<details class=\"fold stay\" id=\"bulk-edit\">") < html.indexOf("</form>", html.indexOf("</table>")), "the panel is in the form of the table, after it")
-            assertEquals(listOf("" to "unchanged", "-" to "remove the milestone", "0.1" to "0.1", "0.2" to "0.2"), options(html.substringAfter("<fieldset>"), "milestone"))
+            assertEquals(listOf("" to "unchanged", "-" to "remove the release", "0.1" to "0.1", "0.2" to "0.2"), options(html.substringAfter("<fieldset>"), "milestone"))
             val themes = listOf("" to "none", "core" to "core", "reports" to "reports", "reports:kpi" to "reports:kpi")
             assertEquals(themes, options(html, "addTheme"))
             assertEquals(themes, options(html, "removeTheme"))
@@ -350,7 +350,7 @@ class BacklogEditTest {
             for (part in listOf("<input type=\"text\" name=\"addLabels\">", "<input type=\"text\" name=\"removeLabels\">", "<button type=\"submit\">Apply to the selected work items</button>")) {
                 assertTrue(part in fields, part)
             }
-            for (name in listOf("Milestone", "Theme to add", "Theme to remove", "Labels to add, separated by commas")) assertTrue(Regex("<label>${Regex.escape(name)}\\s").containsMatchIn(fields), name)
+            for (name in listOf("Release", "Theme to add", "Theme to remove", "Labels to add, separated by commas")) assertTrue(Regex("<label>${Regex.escape(name)}\\s").containsMatchIn(fields), name)
             assertTrue("getElementById('select-all')" in html.substringAfter("<script>"))
             // A closed item can be selected too.
             assertTrue("name=\"item\" value=\"2\"" in client.get("/work-items?state=all").bodyAsText())

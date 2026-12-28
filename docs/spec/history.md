@@ -74,7 +74,7 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
   linked when the profile gives the address of a request (PRV-28, PRV-29). When older entries exist, the page says
   "Only the 2,000 newest entries are shown." Without entry: "Nothing was synchronised yet." In a product of several
   trackers, the page covers them as `product.md` R43 says.
-- **R6.** The navigation has the entry "History", and the roles ask for the right "history" to read it
+- **R6.** The navigation has the entry "Sync log", and the roles ask for the right "history" to read it
   (`roles-permissions.md` R10).
 
 ### Business rules and data

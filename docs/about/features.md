@@ -36,18 +36,18 @@ passwords, a role also needs the right that goes with a feature.
 
 ## Work items
 
-- **Filter and search the work items**: Every work item of the project, open or closed, with what each one lacks: a state, a theme, a milestone.
+- **Filter and search the work items**: Every work item of the project, open or closed, with what each one lacks: a state, a theme, a release.
 - **Read the project again**: HERMES shows a copy of the project: read it again when the tracker has changed. Nothing is written there.
 - **Edit a work item**: Put a work item right without opening the tracker: HERMES writes the change there.\
   Needs: a tracker that HERMES may write to.
-- **Edit several work items at once**: Tick the lines, then change their milestone, their labels or their themes in one go.\
+- **Edit several work items at once**: Tick the lines, then change their release, their labels or their themes in one go.\
   Needs: a tracker that HERMES may write to.
 - **Close or reopen a work item** (since 1.1.0): Say that a work item is finished, or open it again, without opening the tracker: HERMES writes it there.\
   Needs: a tracker that HERMES may write to.
 - **See where the work waits**: The pace of the team, the days that a work item takes, and those that have been stuck the longest.
 - **See what each blocked item waits for**: What still holds each blocked work item, and those that nothing holds any more.\
   Needs: `dependencies.headings`.
-- **Find the stale and incomplete items**: The open work items without milestone, assignee or label, and those that nobody has touched for a while.
+- **Find the stale and incomplete items**: The open work items without release, assignee or label, and those that nobody has touched for a while.
 - **Export the list as CSV**: The list as you filtered it, in a file that a spreadsheet opens.
 
 ## Categorise
@@ -68,12 +68,12 @@ passwords, a role also needs the right that goes with a feature.
 - **Create, rename and delete a theme**: A theme is a label of your tracker: HERMES changes it there, together with its sub-themes.\
   Needs: a tracker that HERMES may write to, `dependencies.themes`.
 
-## Milestones
+## Releases
 
 - **See when each release should end**: The day each release should end at the pace of the team, and a later day that is safer to promise.
 - **See the releases on a timeline**: The releases that overlap, the gaps between them, and those that hold more than the team can deliver.
 - **Open the page of a release**: One release on one page: what is left, the chance to end on time, and what to check before it goes out.
-- **Create a milestone, change its dates**: Plan a release or close it without opening the tracker: HERMES writes the change there.\
+- **Create a release, change its dates**: Plan a release or close it without opening the tracker: HERMES writes the change there.\
   Needs: a tracker that HERMES may write to.
 - **Read the whole history of the tracker**: HERMES reads by itself what happened before you installed it, so that its dates rest on the real days; the button reads it all again.\
   Needs: a tracker that gives its history (GitLab and GitHub do).
@@ -104,7 +104,7 @@ passwords, a role also needs the right that goes with a feature.
 - **See the writes before they are made**: While the dry run is on, HERMES sends nothing to the tracker and lists what it would have written.\
   Needs: a tracker or a request tracker that HERMES may write to.
 
-## History
+## Sync log
 
 - **See what each synchronisation did**: What changed, why, and what failed, the last synchronisation first.
 

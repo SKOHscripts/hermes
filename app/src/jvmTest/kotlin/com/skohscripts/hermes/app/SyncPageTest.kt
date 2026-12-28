@@ -316,7 +316,7 @@ class SyncPageTest {
             for (part in listOf(
                 "<title>Synchronisation in progress · HERMES</title>", "<meta content=\"2\" http-equiv=\"refresh\">", "<h1>Synchronisation in progress</h1>",
                 "<a href=\"/sync\" aria-current=\"true\">Synchronise</a>", "<a href=\"/sync\" class=\"button button-secondary\">Back to Synchronise</a>",
-                "<p>The synchronisation goes on if you leave this page: its result is in the history.</p>",
+                "<p>The synchronisation goes on if you leave this page: its result is in the sync log.</p>",
             )) assertTrue(part in page, "$part\n$page")
             assertEquals("Reading the requests. Started 1 min 05 s ago.", status(page))
             assertEquals("<progress max=\"100\" aria-label=\"Progress of the synchronisation\"></progress> No earlier run to learn from: the time left is shown from the next one.", bar(page))
@@ -344,13 +344,13 @@ class SyncPageTest {
             onTracker = { error("the disk is full") }
             client.post("/sync")
             assertEquals("/sync", ended())
-            assertEquals("The synchronisation stopped: the disk is full. The history says what was done.", client.failure())
+            assertEquals("The synchronisation stopped: the disk is full. The sync log says what was done.", client.failure())
             assertTrue("sync: the disk is full" in err, "$err")
             // The class of one that says nothing is for the standard error alone (providers R5).
             onTracker = { throw IllegalStateException() }
             client.post("/sync")
             assertEquals("/sync", ended())
-            assertEquals("The synchronisation stopped: an unexpected error. The history says what was done.", client.failure())
+            assertEquals("The synchronisation stopped: an unexpected error. The sync log says what was done.", client.failure())
             assertTrue("sync: IllegalStateException" in err, "$err")
         }
     }

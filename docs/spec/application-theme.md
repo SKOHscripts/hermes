@@ -21,9 +21,9 @@ design approved on 2026-12-25 comes in lots, the suite theme first (SKOHscripts/
 fold and never widen the page and the forms on a grid (R15 to R19, #243, implemented on 2026-12-25), then the type
 of a text by its role, the values that recede, the dots of the themes, the bars and the band of the header (R20 to
 R25, #244, implemented on 2026-12-25), then the states of the header as chips, the list of a page before what
-explains it, the menu of a row on "Milestones" and "Themes", the landmarks, the notice that says a failure and the
+explains it, the menu of a row on "Releases" and "Themes", the landmarks, the notice that says a failure and the
 first screen (#245: R4, R8 to R11, R13, R16 and R24 as rewritten, and R26 to R28, implemented on 2026-12-25). The header and the filters on a phone and the sentence of a state for the
-keyboard (R29 to R31, #246) are implemented on 2026-12-28.
+keyboard (R29 to R31, #246) are implemented on 2026-12-28, as are the words of the interface (R32, R33, #246).
 Tickets: #37, #204, #242, #243, #244, #245, #246.
 
 ## 1. Business need
@@ -109,7 +109,7 @@ no value of its own and nothing fetched from elsewhere.
   (amber), a sync that failed (red, `links.md` R10, R16) and the workbook to import again (amber,
   `collaborative-priorities.md` R14), and, on "Synchronise", the dry run while it is on (amber, `dry-run.md` R4),
   and, in its preview and in what was held back, a label that the project does not have (an outline, `dry-run.md` R8),
-  and, on "History", the outcome of an entry and the notes and failures of a run (green for "done", an outline
+  and, on "Sync log", the outcome of an entry and the notes and failures of a run (green for "done", an outline
   for a note, red for a failure, `history.md` R5), and, on "Report", the state of a work item to raise (green when
   closed, `weekly-report.md` R9), and, on "Roles", a role that is not enabled (an outline, `roles-permissions.md`
   R12), and, on "Learning", a base set aside and a restore that waits (amber, `machine-learning.md` R43, R44). The
@@ -122,14 +122,14 @@ no value of its own and nothing fetched from elsewhere.
   Every other button is neutral. The main button is in sight when the page opens (R28). A page that only reads has no
   main button, and a button that deletes is never the main one.
 - **R10.** On a page that says when the cache was last refreshed ("Today", "To do", "What HERMES sees", "Work items",
-  "Themes", "Milestones", "Report"), the title stands with the line under it and, beside them, the buttons of the
+  "Themes", "Releases", "Report"), the title stands with the line under it and, beside them, the buttons of the
   page, which go under them
   when the width lacks. The line names the project and its tracker (R5), then says " · last refresh <yyyy-MM-dd
   HH:mm>", the time in the monospace, or " · never refreshed". Where the page can refresh the cache ("To do",
-  "What HERMES sees", "Work items", "Milestones"), "Refresh" is the first of the buttons, a text button of the theme
+  "What HERMES sees", "Work items", "Releases"), "Refresh" is the first of the buttons, a text button of the theme
   (`work-queues.md` R25). A
   download of the page stands there too, as a link with the look of a neutral button: "Export as CSV" on "Work items"
-  (`backlog.md` R7). "Read the history" follows "Refresh" on "Milestones", a neutral button (`storage.md` R26). The
+  (`backlog.md` R7). "Read the history" follows "Refresh" on "Releases", a neutral button (`storage.md` R26). The
   pages that say no refresh write their title and the line under it in the same block: "Categorise"
   (`categorisation.md` R10), "Release notes" and a draft (`release-notes.md` R5, R7). The links that leave a page
   stand beside its title as neutral buttons too: "All themes" and "Its work items" on the report of a theme
@@ -148,13 +148,13 @@ no value of its own and nothing fetched from elsewhere.
 - **R11.** When a page shows key numbers, it shows them in a card of figures of the theme: each number in the
   monospace over its name, a note beside the number when it has one, in a chip when it calls for attention (R8). A
   figure that is a day is never cut in two: on a narrow screen it takes the width of two figures. What the figures
-  rest on is said under them in the same card, after a separator, in the secondary colour ("Milestones",
+  rest on is said under them in the same card, after a separator, in the secondary colour ("Releases",
   `backlog.md` R15; the dashboard of a version, `forecast.md` R17). "Categorise" has its figures too
   (`categorisation.md` R10), as have the overview of the themes, which folds the form of a new theme at its end, and
   the report of a theme (`themes.md` R4, R8, R11). When a page folds a part, the part is a folded panel of the
   theme: a title, then a line in the secondary colour that says what the panel holds, and, but for the runs of
-  "History" and the sections of "Settings", an identifier by which an address leads to it (`feature-guide.md` R2). The
-  folded panels come after the content ("To do", `work-queues.md` R22, R38 to R40; "Milestones", `backlog.md` R15,
+  "Sync log" and the sections of "Settings", an identifier by which an address leads to it (`feature-guide.md` R2). The
+  folded panels come after the content ("To do", `work-queues.md` R22, R38 to R40; "Releases", `backlog.md` R15,
   `forecast.md` R28), or
   above the list when the content is a list without an end in sight: between the filters and the list on "Work
   items" (`backlog.md` R1, R6), above the table on "Themes" (`dependencies.md` R37). Panels that follow one
@@ -168,7 +168,7 @@ no value of its own and nothing fetched from elsewhere.
   workbook to import again. The preview of a synchronisation and the page of what was held back count the planned
   writes by kind (`dependencies.md` R31, `dry-run.md` R8); their names are long, and the numbers of a row of figures
   stay on one line when a name takes several. A card that says a state in words, the dry run on "Synchronise"
-  (`dry-run.md` R4), is as wide as a text, with its chip beside its title. The runs of "History" are folded panels
+  (`dry-run.md` R4), is as wide as a text, with its chip beside its title. The runs of "Sync log" are folded panels
   too, the last one open, each with its table (`history.md` R5). "Report" opens on the essentials of its period, the
   period as the line under them (`weekly-report.md` R7).
   Under the title of a page, the sentence that says nothing is there yet ("Nothing was synchronised yet.") stands
@@ -183,7 +183,7 @@ no value of its own and nothing fetched from elsewhere.
   items" are folded (R30).
   In a table of work items or of releases, a number, a version and a day are in the
   monospace and stay on one line, a text that starts with a day has that day alone in the monospace, and each label
-  is a plain chip. "Work items" is the first page that does both (`backlog.md` R2, R4); "Milestones" follows for its
+  is a plain chip. "Work items" is the first page that does both (`backlog.md` R2, R4); "Releases" follows for its
   table (`backlog.md` R15), "Categorise" for both (`categorisation.md` R10), the pages of the themes for the labels
   and the numbers outside the block that is copied (`themes.md` R4, R5, R8), those of the release notes for the
   parents, the sections and the last save (`release-notes.md` R5, R7), and "Links" for both (`links.md` R3, R18):
@@ -204,7 +204,7 @@ no value of its own and nothing fetched from elsewhere.
   does not see it ("Edit the link of request #<number>"). In a
   table that scrolls in its card (R17) the menu of a row opens inside its cell, which the card scrolls to, since
   the card would cut a panel drawn over it. "Links" is the first page with both (`links.md` R3, R18); the rows of
-  "Milestones" and of "Themes" open their forms in such a menu too (`backlog.md` R15, `themes.md` R11), so that an
+  "Releases" and of "Themes" open their forms in such a menu too (`backlog.md` R15, `themes.md` R11), so that an
   open form changes neither the height of its row nor the width of the page.
 - **R14.** When something leaves the application, a list copied into a mail (`work-queues.md` R33), the table for an
   e-mail or the PDF of the links (`exports-and-sharing.md` R4 to R7), it is written on a light sheet in the light
@@ -255,7 +255,7 @@ no value of its own and nothing fetched from elsewhere.
   | Table | Always | Rank 2 | Rank 3 | Rank 4 | Rank 5 |
   |---|---|---|---|---|---|
   | "Work items" | box, number, title | state, edit | priority, milestone | theme, assignee | other labels, updated, the tracker when the product has several |
-  | "Milestones" | title, progress, edit | risk, projected end | due date | remaining, cautious date | the tracker when the product has several |
+  | "Releases" | title, progress, edit | risk, projected end | due date | remaining, cautious date | the tracker when the product has several |
   | "Themes" | name, progress, edit | open | by state | the tracker when the product has several | |
   | "Categorise" | work item, fix | score | the tracker when the product has several | author, created | |
   | "Product", trackers | tracker, open | closed, next release | access, last reading | provider | |
@@ -277,7 +277,7 @@ no value of its own and nothing fetched from elsewhere.
   features at the same widths, and follows each of its links to an element of a page (`feature-guide.md` R1, R2). It
   takes the guided tour from its first step to its last at 360 and 1280 px, by the buttons of its cards
   (`feature-guide.md` R12). CI runs it on the packaged application it starts on the demo (`build.md` R8).
-- **R18.** A page whose main content is a table of eight columns or more, "Work items", "Milestones" and "Themes",
+- **R18.** A page whose main content is a table of eight columns or more, "Work items", "Releases" and "Themes",
   is as wide as the window up to 100rem; the other pages keep 76rem. Its header, its figures, its panels and its
   table share the same edges, and its figures do not spread: each is 14rem wide at most, so that a number stays
   near its neighbours. A text keeps the measure of the theme.
@@ -418,6 +418,12 @@ no value of its own and nothing fetched from elsewhere.
   the name is not there.
 - **R31.** When the keyboard reaches a state of the header (R4), its sentence shows under it, over the page, which does
   not move; it is never wider than the window.
+- **R32.** The interface, in each language, gives one thing one word (§ Business rules, table of the words), on the
+  pages, the titles of the browser, the names read aloud, the messages, the feature table, the tour, the tips, the
+  report and the documentation. A retired word comes back in a catalogue only in the keys that the table leaves to
+  it.
+- **R33.** A heading of the navigation with several pages names an activity, never one of them. With several trackers
+  the heading "Report" is "Review" / "Faire le point" and holds "Report" and "Product".
 
 ### Business rules and data
 
@@ -426,15 +432,25 @@ no value of its own and nothing fetched from elsewhere.
   | Heading | Pages, in order |
   |---|---|
   | Today / Aujourd'hui | the home page |
-  | Work items / Fiches | To do, What HERMES sees, Work items, Categorise, Themes |
-  | Releases / Versions | Milestones, Release notes |
-  | Links / Liaisons | Links, Synchronise, History |
-  | Report / Rapport | Report, then Product / Produit for a product of several trackers (`product.md` R44) |
-  | Settings / Réglages | Settings, Roles, Learning |
+  | Steer / Piloter | To do, What HERMES sees, Work items, Categorise, Themes |
+  | Deliver / Livrer | Releases, Release notes |
+  | Connect / Relier | Links, Synchronise, Sync log |
+  | Report / Rapport | Report; for a product of several trackers (`product.md` R44) the heading is Review / Faire le point, with Report and Product / Produit |
+  | Set up / Configurer | Settings, Roles, Learning |
 
   Nothing opens under the pointer and no script is needed: the second row is always shown. The addresses of the
   pages do not change. A shared view keeps the headings that still hold one of its pages (`exports-and-sharing.md`
   R11).
+- **The words of the interface** (R32). The code, the addresses and the specs keep the words of the trackers
+  (`milestone` is the name of a field); the interface says the words of this table.
+
+  | The thing | English | French | Never |
+  |---|---|---|---|
+  | what the team delivers | release | version | "milestone" / "jalon", but where the reader must find the object in the tracker (help of a setting) or reads what HERMES writes there (lines of a dependency run and of a dry run) |
+  | the number of a software, the target version of a request | version | version | "release" |
+  | the unit of work of the delivery tracker | work item | fiche | "ticket"; "issue" but where the tracker's own word is quoted |
+  | what each synchronisation did (page `/history`) | sync log | journal | "history" / "historique" |
+  | what was read in the tracker or recorded of the work items over time | history | historique | "sync log" / "journal" |
 - **Red** is for an error, an overrun and a delay; **green** for what is done; the accent for links, the focus
   ring and the current page (theme, direction points 1 and 2). A state is a word, never a colour alone.
 - **What a copy takes with it** (the to-do list, the table of the links to copy) keeps its inline styles: a mail
@@ -537,7 +553,7 @@ no value of its own and nothing fetched from elsewhere.
   left alone (`MilestonesPageTest.kt::chipsTheRisks`); a change for the worse in its amber chip, one for the
   better as a text (`ReportPageTest.kt::chipsAChangeForTheWorse`); the verdict of the go/no-go, by the test of
   `forecast.md` R20; the chips of "Links", by the tests of `links.md` R10 and R16; the chip of the dry run, by the
-  test of `dry-run.md` R4; the chips of "History", by the test of `history.md` R5; the chips of "To raise", by the
+  test of `dry-run.md` R4; the chips of "Sync log", by the test of `history.md` R5; the chips of "To raise", by the
   test of `weekly-report.md` R9; the chips of a role, by the test of `roles-permissions.md` R12.
 - R9: the main button of each page of the demo, of a draft, of the sign-in page and of the settings of a profile
   kept in a file, and none on the pages that only read (`ThemeTest.kt::showsOneMainButtonAtMost`).
@@ -554,8 +570,8 @@ no value of its own and nothing fetched from elsewhere.
   (`tools/test_application_theme.py::ApplicationThemeTest.test_method_under_the_figures`), and lays the panels
   above a list on one row, an open one across it, the line of a closed one cut
   (`tools/test_application_theme.py::ApplicationThemeTest.test_panels_side_by_side`); "To do", "Work items",
-  "Milestones", the dashboard of a version, "Categorise", "Themes", the report of a theme, "Links", "Synchronise",
-  its preview, "Writes held back", "History" and "Report" looked at in Chromium at 1280 and 360 px, light and dark,
+  "Releases", the dashboard of a version, "Categorise", "Themes", the report of a theme, "Links", "Synchronise",
+  its preview, "Writes held back", "Sync log" and "Report" looked at in Chromium at 1280 and 360 px, light and dark,
   on the demo (manual check, listed in the pull request); a figure whose name is a link, by the test of `links.md`
   R17; the figures of the report, by the test of `weekly-report.md` R7; the identifiers of the panels, their outline and
   their opening, by the checks of `feature-guide.md` R2.
@@ -606,7 +622,7 @@ no value of its own and nothing fetched from elsewhere.
   width of its column, and gives the search the room of its line
   (`tools/test_application_theme.py::ApplicationThemeTest.test_forms_on_a_grid`); the search and "Filter" written
   as one piece of the line (`ThemeTest.kt::showsFiltersOnOneLine`); the forms of the edit page of a work item, of
-  "Roles", of "Settings", of "Milestones" and of the change of several work items looked at in Chromium at 1280 and
+  "Roles", of "Settings", of "Releases" and of the change of several work items looked at in Chromium at 1280 and
   360 px, in French (manual check, listed in the pull request).
 
 - R20: the stylesheet gives each role of the table its size, its line, its weight and its colour from the tokens,
@@ -614,7 +630,7 @@ no value of its own and nothing fetched from elsewhere.
   under 40rem (`tools/test_application_theme.py::ApplicationThemeTest.test_type_by_role`); the first line of a main
   cell, a line under it, a note, an empty sentence, a qualifier and a key written with their role
   (`ThemeTest.kt::writesTheRoleOfATextInItsMarkup`); no text under 12 px on a page of the demo, what a copy takes
-  apart, at the five widths (`tools/layout_check.mjs`, which lists such a text); "Work items", "Milestones",
+  apart, at the five widths (`tools/layout_check.mjs`, which lists such a text); "Work items", "Releases",
   "Report" and "Settings" looked at in light and dark at 1280 and 360 px, in French (manual check, listed in the
   pull request).
 - R21: a figure and a cell at zero or empty written as receding, a number that is not zero left alone
@@ -681,6 +697,9 @@ no value of its own and nothing fetched from elsewhere.
 - R31: the sentence of the chip drawn on its focus, out of the cut of the band
   (`tools/test_application_theme.py::ApplicationThemeTest.test_sentence_of_a_state_on_focus`); shown inside the window at
   360 and 1280 px, by the keys of a person (`tools/layout_check.mjs`, pass "phone").
+- R32: no catalogue holds a retired word outside the keys left to it (`WordsTest.kt::noRetiredWordComesBack`).
+- R33: in both languages, for a signed-in reader, a shared view and a product of several trackers, no heading of
+  several pages has the name of one of them (`WordsTest.kt::noHeadingHasTheNameOfOneOfItsPages`).
 
 ### Out of scope
 
@@ -708,7 +727,7 @@ no value of its own and nothing fetched from elsewhere.
 - **Typographic quotation marks and apostrophes in English**, and the texts of the files that HERMES gives to
   download: the workbook and the CSV of the links, the table to copy, their PDF and the PDF of a release note
   (`exports-and-sharing.md`, `collaborative-priorities.md`, `release-notes.md`). R25 is the French interface.
-- **Ranks for the tables of the folded panels and of "Report", "Links", "History", "Synchronise", "Learning" and the
+- **Ranks for the tables of the folded panels and of "Report", "Links", "Sync log", "Synchronise", "Learning" and the
   release notes**: they follow R15 and R17, and scroll in their card when they lack room. To rank when one of them
   is found too wide in use.
 - **A secondary line cut after two lines**: proposed by the audit, not taken; nothing is hidden behind a title.
@@ -868,6 +887,8 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R29 | `assets/app.css`, `assets/app.js` | `tools/test_application_theme.py`, `tools/layout_check.mjs` |
 | R30 | `BacklogPage.kt` (`filterForm`), `assets/app.css` | `BacklogPageTest.kt`, `tools/test_application_theme.py`, `tools/layout_check.mjs` |
 | R31 | `ToDoView.kt` (`stateOfHeader`), `assets/app.css` | `tools/test_application_theme.py`, `tools/layout_check.mjs` |
+| R32 | `messages.properties`, `messages_fr.properties` | `WordsTest.kt` |
+| R33 | `ToDoView.kt` (`HEADINGS`, `headingsFor`) | `WordsTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -896,17 +917,17 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   when the page opens, whatever it holds: what must be seen is not folded.
 - **Tables inside a folded panel keep their card**, the same colour as the panel: they lose their edge and keep
   their separators, which is enough inside a panel.
-- **No main button on the pages that edit a list in place** ("Work items", "Categorise", "Themes", "Milestones"):
+- **No main button on the pages that edit a list in place** ("Work items", "Categorise", "Themes", "Releases"):
   each row or panel has its own "Save", and none of them is what the page is for.
 - **The navigation on two rows** (owner, 2026-12-22, approved on the preview on 2026-12-24, #204): thirteen entries of
-  equal weight became "Home", "Today" since #246, and five headings; "Learning" is the fourteenth, under "Settings" (#218), and "What HERMES
-  sees" the fifteenth, under "Work items" (#273). Rejected: a menu that opens under the pointer or by a script (it hides
+  equal weight became "Home", "Today" since #246, and five headings; "Learning" is the fourteenth, under "Set up" (#218), and "What HERMES
+  sees" the fifteenth, under "Steer" (#273). Rejected: a menu that opens under the pointer or by a script (it hides
   the pages and asks for a script on every page); a side panel that folds (CFG-35).
 - **A heading leads to a page, it is not a page**: the first page of its list that the role may read, so that a
-  heading is never a dead end. "Work items" leads to "To do", the page of every day, and to "What HERMES sees" for a role
+  heading is never a dead end. "Steer" leads to "To do", the page of every day, and to "What HERMES sees" for a role
   that may not read the work items: that page opens for every role (`insights.md` R14).
 - **A page under a page of the navigation marks it** (2026-12-24): the form of a work item shows the second row of
-  "Work items" with that page marked and still a link, which is the way back. Before, such a page marked nothing.
+  "Steer" with that page marked and still a link, which is the way back. Before, such a page marked nothing.
   The mark is `aria-current="true"`, kept apart from `page`, which says the page shown.
 - **The line under the navigation is the application's** (2026-12-24, changed on 2026-12-25 with the band): the
   theme gives the two rows, and the stylesheet draws the line under the second. A heading with one page has no
@@ -1022,11 +1043,11 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   of `build.md` R8 holds. The release workflow does not run it: the checks of `main` have, on the commit it
   releases, and a release must not wait for a package registry.
 - **The comfort widths give way before a card scrolls** (2026-12-25, #243): with the least widths of the draft, the
-  five columns that "Milestones" keeps between 36rem and 56rem asked for 41.6rem, and its card scrolled by 15 px at
+  five columns that "Releases" keeps between 36rem and 56rem asked for 41.6rem, and its card scrolled by 15 px at
   683 px. Under 56rem a text and a bar keep no least width, and under 36rem the percentage stands without its bar:
   the columns that stay share what the card has. Rejected: one more rank for these columns, which would fold what
   the page is read for.
-- **The start date of a milestone folds first** (2026-12-25, #243): at 1280 px the card of "Milestones" is 78rem
+- **The start date of a milestone folds first** (2026-12-25, #243): at 1280 px the card of "Releases" is 78rem
   wide, over the 76rem under which rank 4 folds, and its eleven columns asked for 45 px more with the headers in
   French. The start date, the least read of its four days, takes rank 5.
 - **The action of a row is one word** (2026-12-25, #243): "Edit theme:connector" kept 140 px of a card of 328 px.
@@ -1049,7 +1070,7 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 - **A list is as wide as its longest choice** (2026-12-25, #243): the draft gave a short list 10rem; a list cut
   shorter than its choices hides the one that is chosen.
 - **A form opened in a cell stays narrow** (2026-12-25, #243): at the width of a name it widened its column until
-  the card scrolled. It keeps the width of a field of a row, until the forms of a row of "Milestones" and "Themes"
+  the card scrolled. It keeps the width of a field of a row, until the forms of a row of "Releases" and "Themes"
   open as a menu (#245). Opened, it may still scroll its card, which the check of R17 accepts in its third pass:
   the page never scrolls. **Pitfall**: in a grid whose column may shrink to zero, the fields left their cell and
   widened the page by 70 px while the script still read the table as fitting; the column is as wide as its fields
@@ -1156,7 +1177,7 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   names the form (the `form` attribute): the same form is sent, with the same fields. The first row of "Work
   items" is measured above the bar, which covers the bottom of the window.
 - **"Remaining" folds a rank earlier, and the name of a row menu is a bare word** (2026-12-25, #245, choice of
-  the implementation, measured in French): the approved ranks kept seven columns of "Milestones" in a card of 58rem
+  the implementation, measured in French): the approved ranks kept seven columns of "Releases" in a card of 58rem
   (a window of 960 px), which need 948 px in French for 928: the card scrolled sideways. "Remaining" is of rank 4,
   with the cautious date, and its line goes under the title sooner. The name of the menu of a row lost the mark
   of a folded part and took the colour of a link: "Modifier" with its mark was 94 px wide, the widest column of a
@@ -1207,7 +1228,7 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   - *The copied list of "To do" keeps plain tables with inline styles* (`work-queues.md` R33): its cells now have a
     line under each row, in the hairline of the theme, and more room, in place of a full grid. The width of each
     table is left to its content: a mail client that ignores `max-width` would stretch a table set to 100 %.
-  - *A page that has nothing yet shows a frame in dashes* (R11): "History", "Release notes" and "Roles" opened on one
+  - *A page that has nothing yet shows a frame in dashes* (R11): "Sync log", "Release notes" and "Roles" opened on one
     grey line under their title, which read as a page that failed to load. Only the sentence that follows the title
     is framed: the "None." of a section of the report stays a line.
   - *The numbers of "Learning" stand in a card of figures* (R11), as on every other page: they stood bare under
@@ -1218,6 +1239,12 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   only the element right after it was put under it. In "Blocked by" that element is a hidden field, so the first box
   stood at the right of the card and past the window. `tools/layout_check.mjs` now opens the form of a blocked work
   item.
+- **One word for each thing** (2026-12-28, #246, accepted by the owner on 2026-12-27): headings are verbs, so that
+  none can meet the name of a page. "Release" / "version" is what the team delivers: the trackers call it a
+  milestone, which a team reads as a step of a plan. The page of the synchronisations is "Sync log" / "Journal",
+  because "History" also named what is read in the tracker; rejected: "Synchronisations", too close to the page
+  "Synchronise" beside it. The addresses and anchors keep their old words, so that bookmarks live. A text written to
+  a tracker or read back from one did not change.
 - **The navigation of a phone scrolls** (2026-12-28, #246, R29): on two rows that wrap, the header took 249 px of a
   phone at 360 px, and 133 on one line each. Rejected: a menu behind a button, one more press for every page. The order
   of the keyboard stays that of the page, the navigation then the states, although the states are drawn first: they lead

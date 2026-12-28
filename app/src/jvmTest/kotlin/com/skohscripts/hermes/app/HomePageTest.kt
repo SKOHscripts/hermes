@@ -290,7 +290,7 @@ class HomePageTest {
         val client = createClient { followRedirects = false }
         val html = client.get("/").bodyAsText()
         for (part in listOf(
-            "<title>HERMES</title>", "<h1>Today</h1>", "<li><a href=\"/\" aria-current=\"page\">Today</a></li>", "<li><a href=\"/to-do\">Work items</a></li>",
+            "<title>HERMES</title>", "<h1>Today</h1>", "<li><a href=\"/\" aria-current=\"page\">Today</a></li>", "<li><a href=\"/to-do\">Steer</a></li>",
             "<a href=\"https://skohscripts.github.io/hermes/\">Documentation</a>",
         )) assertTrue(part in html, "$part\n$html")
         val all = tiles(html)
@@ -300,7 +300,7 @@ class HomePageTest {
         assertEquals(PAGES.drop(1).map { (address, key) -> "<a href=\"$address\">${message(key)}</a>" }, all.map { Regex("<h3>(.*?)</h3>").find(it)!!.groupValues[1] })
         assertEquals(14, all.size)
         // The tiles stand under the headings of the navigation, the home page aside.
-        assertEquals(listOf("Work items" to 5, "Releases" to 2, "Links" to 3, "Report" to 1, "Settings" to 3), groups(html))
+        assertEquals(listOf("Steer" to 5, "Deliver" to 2, "Connect" to 3, "Report" to 1, "Set up" to 3), groups(html))
         assertTrue(all.all { Regex("<p>[^<]+</p>\\s*<ul>\\s*(<li>.+?</li>\\s*)+</ul>").containsMatchIn(it) }, html)
         assertTrue("<p>The work items of the project, as the last refresh read them.</p>" in all[2] && "<li><a href=\"/features#work-items\">and 5 more</a></li>" in all[2], all[2])
 
@@ -317,8 +317,8 @@ class HomePageTest {
         // A shared view has the tiles of its five pages.
         share.create()
         val shared = client.get("/") { header(HttpHeaders.Cookie, "$SHARED_COOKIE=${share.cookie()}") }.bodyAsText()
-        assertEquals(listOf("Work items", "Themes", "Milestones", "Links", "Report"), tiles(shared).map { Regex("<h3><a [^>]*>(.*?)</a></h3>").find(it)!!.groupValues[1] })
-        assertEquals(listOf("Work items" to 2, "Releases" to 1, "Links" to 1, "Report" to 1), groups(shared))
+        assertEquals(listOf("Work items", "Themes", "Releases", "Links", "Report"), tiles(shared).map { Regex("<h3><a [^>]*>(.*?)</a></h3>").find(it)!!.groupValues[1] })
+        assertEquals(listOf("Steer" to 2, "Deliver" to 1, "Connect" to 1, "Report" to 1), groups(shared))
         assertFalse("Settings" in shared)
     }
 }

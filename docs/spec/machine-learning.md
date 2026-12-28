@@ -288,13 +288,13 @@ a person applies.
   effort done over the effort done and remaining, the effort of an item being its weight, else its learned effort
   (R25), and what remains of an open item its share of R20. It stands next to the current progress, closed items
   over all. On the burn-up, the range draws a cone up to the end date of R21.
-- **R24.** (ML7) When releases were delivered while the record was on, the page "Milestones" gives the record of the
+- **R24.** (ML7) When releases were delivered while the record was on, the page "Releases" gives the record of the
   forecasts: over the last 12 delivered releases, the median gap, in working days, between the end forecast at the
   middle of the release and its real end, and the relative error of R45, for the learned figure, the
   corrected one and the current one.
 - **R50.** (ML17) When a release has forecasts recorded (R19) over 2 weeks or more, HERMES gives the **drift of its
   forecast**: the working days by which its P50 and P85 ends moved over the last 4 weeks (by default, 2 to 12), in
-  all and by week, for the learned forecast, the corrected one and the current one, and the page "Milestones" draws
+  all and by week, for the learned forecast, the corrected one and the current one, and the page "Releases" draws
   both ends week after week, next to the due date. A release whose P85 end moved back by 5 working days or more a
   week over that time is marked "end receding as fast as time passes", outlined with an icon.
 
@@ -516,7 +516,7 @@ near-final state and the day it is closed, each next to the due date. The two re
   <state>" and "Close" send the form of the work item (`backlog.md` R9, R22), once the person presses them: HERMES
   closes nothing by itself.
 - **R54.** When every work item of an open milestone is done (`forecast.md` R1), and none entered it for 7 days or
-  its due date has passed, HERMES proposes to close it, on the page "Milestones" and in "To do". "Close" sends the
+  its due date has passed, HERMES proposes to close it, on the page "Releases" and in "To do". "Close" sends the
   form of the milestone (`backlog.md` R17). This is a rule and not a learned figure: it has no gate, and shows with
   learning on only (R1).
 
@@ -854,7 +854,7 @@ background: no page waits for it, and one copy is written at a time.
 #### The learning page
 
 What R35 and R8 do today. The page reads the base and the data directory at each request, and keeps no figure of
-its own. It is the third page of the heading "Settings" (`application-theme.md` R4), read with the right
+its own. It is the third page of the heading "Set up" (`application-theme.md` R4), read with the right
 "delivery"; what changes the base asks for "settings and roles" (`roles-permissions.md` R10).
 
 - **The record**: "The record is on since <day>; the last refresh recorded is of <day>.", or, while no refresh was
@@ -1392,7 +1392,7 @@ exist (#218); everything else below is planned.
   when an excluded project left
   work items behind. `launch` keeps the lines `openRecord` wrote and hands them to `serve`, which hands them to
   the page; `permissionFor` gives `GET /learning` the right "delivery", and `HEADINGS` of `ToDoView.kt` lists the
-  page under "Settings".
+  page under "Set up".
 - `SavedBase.kt` of `storage`: a base saved outside its file, in its three forms (`SavedForm`, read from the first
   bytes: the compressed file of a base, its rows under a passphrase, its rows under the key of an installation).
   `compress` and `sealRows` write a copy and check it, for `LearningCopies.write` and for `save`, the file on

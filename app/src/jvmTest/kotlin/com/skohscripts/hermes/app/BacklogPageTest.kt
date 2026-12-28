@@ -110,7 +110,7 @@ class BacklogPageTest {
         )) assertTrue(part in flow, "$part\n$flow")
         assertEquals(
             listOf(
-                listOf("Work item", "State", "Milestone", "Age", "Level"),
+                listOf("Work item", "State", "Release", "Age", "Level"),
                 listOf("#3 Title 3", "state::doing", "0.2", "21 d", "beyond the 85th percentile"), listOf("#4 Title 4", "state::ready", "", "1 d", "within bounds"),
             ),
             rows(flow),
@@ -128,7 +128,7 @@ class BacklogPageTest {
             listOf(
                 listOf("State", "Open", "Median age", "Oldest age", "Oldest work item"),
                 listOf("state::doing", "2", "5.0 d", "7 d", "#3 Title 3"), listOf("state::review (near-final) · bottleneck", "1", "30.0 d", "30 d", "#5 Title 5"),
-                listOf("Work item", "State", "Milestone", "Age", "Level"), listOf("#3 Title 3", "state::doing", "0.2", "7 d", "within bounds"), listOf("#4 Title 4", "state::doing", "", "3 d", "within bounds"),
+                listOf("Work item", "State", "Release", "Age", "Level"), listOf("#3 Title 3", "state::doing", "0.2", "7 d", "within bounds"), listOf("#4 Title 4", "state::doing", "", "3 d", "within bounds"),
             ),
             rows(panel("/work-items")),
         )
@@ -191,7 +191,7 @@ class BacklogPageTest {
         )
         val html = client.get("/work-items?milestone=1.0").bodyAsText()
         val parts = listOf(
-            "<h1>Work items</h1>", "<form action=\"/work-items\" method=\"get\" class=\"filters\">", "Milestone: 1.0</a>", "are on its page.", "<div class=\"insights\">",
+            "<h1>Work items</h1>", "<form action=\"/work-items\" method=\"get\" class=\"filters\">", "Release: 1.0</a>", "are on its page.", "<div class=\"insights\">",
             "<summary>Team flow ", "<summary>Dependencies ", "<summary>Backlog hygiene ", "<p class=\"muted\">2 of 3 work items</p>", "<form action=\"/work-items/bulk?milestone=1.0\" method=\"post\" id=\"work-items\">", "<caption>Work items of ",
             "<details class=\"fold stay\" id=\"bulk-edit\">", "<summary>Change the selected work items ",
         )
@@ -314,7 +314,7 @@ class BacklogPageTest {
         assertEquals(listOf("", "1.0*", "Next &amp; &lt;later&gt;"), options("milestone"))
         assertEquals(listOf("", "bug", "theme:core"), options("label"))
         assertEquals(listOf("", "development", "tracked"), options("type"))
-        assertTrue(Regex("<label>Milestone\\s").containsMatchIn(html) && Regex("<label>Label\\s").containsMatchIn(html), html)
+        assertTrue(Regex("<label>Release\\s").containsMatchIn(html) && Regex("<label>Label\\s").containsMatchIn(html), html)
         assertFalse("<select name=\"state\">" in html)
         assertTrue(Regex("<label>Type\\s").containsMatchIn(html), html)
         val typed = client.get("/work-items?state=open&type=tracked").bodyAsText()
@@ -322,8 +322,8 @@ class BacklogPageTest {
         assertTrue("<option value=\"tracked\" selected=\"selected\">tracked request</option>" in typed, typed)
         // The open items are what the page opens on: no filter to drop says them.
         assertFalse("State: " in html, html)
-        assertTrue("<a href=\"/work-items\">Milestone: 1.0</a>" in html, html)
-        assertTrue("<a href=\"/work-items?milestone=1.0\">State: all</a>" in every && "<a href=\"/work-items?state=all\">Milestone: 1.0</a>" in every, every)
+        assertTrue("<a href=\"/work-items\">Release: 1.0</a>" in html, html)
+        assertTrue("<a href=\"/work-items?milestone=1.0\">State: all</a>" in every && "<a href=\"/work-items?state=all\">Release: 1.0</a>" in every, every)
         assertTrue("<a href=\"/work-items\">Clear all</a>" in html, html)
         assertFalse("Clear all" in client.get("/work-items").bodyAsText())
         assertTrue("<a href=\"/work-items?state=closed\">Label: theme:core</a>" in client.get("/work-items?state=closed&label=theme:core").bodyAsText())
@@ -331,7 +331,7 @@ class BacklogPageTest {
         // A filter that nothing passes: the message in place of the table, the segments and the filter still shown.
         val none = client.get("/work-items?milestone=2.0").bodyAsText()
         assertTrue("<p class=\"empty\">No work item passes these filters.</p>" in none, none)
-        assertTrue("<a href=\"/work-items\">Milestone: 2.0</a>" in none, none)
+        assertTrue("<a href=\"/work-items\">Release: 2.0</a>" in none, none)
         assertEquals(listOf("Open", "Closed", "All"), segments(none).map { it[2] })
         assertFalse("<table" in none)
         assertFalse("Backlog hygiene" in none)
@@ -391,7 +391,7 @@ class BacklogPageTest {
             val html = client.get("/work-items?state=all").bodyAsText()
             assertEquals(
                 listOf(
-                    listOf("", "Item", "Title", "State", "Priority", "Theme", "Milestone", "Assignee", "Other labels", "Updated", "Edit"),
+                    listOf("", "Item", "Title", "State", "Priority", "Theme", "Release", "Assignee", "Other labels", "Updated", "Edit"),
                     listOf("", "#1", "Title 1", "closed", "–", "–", "–", "–", "–", "", "Edit"),
                     listOf("", "#2", "request <b>Bold</b> & co", "doing", "2", "core reports:kpi", "1.0", "ana, ben", "bug", "2026-03-10", "Edit"),
                     listOf("", "#3", "Title 3", "ready doing", "–", "missing", "1.0", "missing", "–", "2026-03-10", "Edit"),
@@ -420,7 +420,7 @@ class BacklogPageTest {
         // A profile that cannot tell a state, a priority or a theme has no column for them: the open item says "open", and its labels are all tags.
         pages(example.copy(dependencies = null)) { client ->
             val html = client.get("/work-items?state=all").bodyAsText()
-            assertEquals(listOf("", "Item", "Title", "State", "Milestone", "Assignee", "Other labels", "Updated", "Edit"), rows(html).first())
+            assertEquals(listOf("", "Item", "Title", "State", "Release", "Assignee", "Other labels", "Updated", "Edit"), rows(html).first())
             assertEquals(listOf("closed", "open", "open"), rows(html).drop(1).map { it[3] })
             assertEquals(listOf("–", "state::doing theme:core bug Priority::2 theme:reports:kpi", "state::Doing state::ready"), rows(html).drop(1).map { it[6] })
             assertTrue("<td class=\"col-state fold-2\"><span class=\"chip\">open</span></td>" in html, html)
@@ -428,7 +428,7 @@ class BacklogPageTest {
         // Without theme labels: no column "Theme", and a label that looked like a theme is a tag among the others.
         pages(example.copy(dependencies = example.dependencies!!.copy(themes = null))) { client ->
             val html = client.get("/work-items?state=all").bodyAsText()
-            assertEquals(listOf("", "Item", "Title", "State", "Priority", "Milestone", "Assignee", "Other labels", "Updated", "Edit"), rows(html).first())
+            assertEquals(listOf("", "Item", "Title", "State", "Priority", "Release", "Assignee", "Other labels", "Updated", "Edit"), rows(html).first())
             assertEquals(listOf("–", "theme:core bug theme:reports:kpi", "–"), rows(html).drop(1).map { it[7] })
         }
     }
@@ -482,7 +482,7 @@ class BacklogPageTest {
         cache(item(1, "state::doing", "priority::1", "theme:core"), item(2))
         pages(example.copy(dependencies = DependencySettings(themes = example.dependencies!!.themes))) { client ->
             val rows = rows(client.get("/work-items").bodyAsText())
-            assertEquals(listOf("State", "Theme", "Milestone", "Assignee", "Other labels"), rows[0].subList(3, 8))
+            assertEquals(listOf("State", "Theme", "Release", "Assignee", "Other labels"), rows[0].subList(3, 8))
             assertEquals(listOf("open", "core", "missing", "missing", "state::doing priority::1"), rows[1].subList(3, 8))
             assertEquals(listOf("open", "missing", "missing", "missing", "–"), rows[2].subList(3, 8))
         }
@@ -589,15 +589,15 @@ class BacklogPageTest {
         val html = client.get("/work-items").bodyAsText()
         val panel = "<summary>Backlog hygiene" + html.substringAfter("<details class=\"fold\" id=\"hygiene\"><summary>Backlog hygiene").substringBefore("</details>")
         assertFalse("<details open" in html)
-        assertTrue("<summary>Backlog hygiene <span class=\"muted\">1 without milestone · 2 without assignee · 1 without label · 2 not updated for 30 days</span></summary>" in panel, html)
-        assertTrue("Among the 3 open work items: 1 without milestone · 2 without assignee · 1 without label · 2 not updated for 30 days or more." in visible(panel), visible(panel))
+        assertTrue("<summary>Backlog hygiene <span class=\"muted\">1 without release · 2 without assignee · 1 without label · 2 not updated for 30 days</span></summary>" in panel, html)
+        assertTrue("Among the 3 open work items: 1 without release · 2 without assignee · 1 without label · 2 not updated for 30 days or more." in visible(panel), visible(panel))
         assertTrue("#2 Title 2 · last updated on 2026-02-16 #3 Title 3 · last updated on 2026-01-02" in visible(panel), visible(panel))
         assertTrue("<a href=\"https://gitlab.example.org/$PROJECT/-/issues/3\">#3</a>" in panel, panel)
         assertFalse("+ " in panel)
 
         val filtered = visible(client.get("/work-items?milestone=1.0").bodyAsText())
-        assertTrue("Among the 2 open work items: 0 without milestone · 1 without assignee · 1 without label · 1 not updated for 30 days or more." in filtered, filtered)
-        assertTrue("Among the 2 open work items: 1 without milestone · 1 without assignee · 0 without label · 1 not updated for 30 days or more." in visible(client.get("/work-items?label=bug").bodyAsText()))
+        assertTrue("Among the 2 open work items: 0 without release · 1 without assignee · 1 without label · 1 not updated for 30 days or more." in filtered, filtered)
+        assertTrue("Among the 2 open work items: 1 without release · 1 without assignee · 0 without label · 1 not updated for 30 days or more." in visible(client.get("/work-items?label=bug").bodyAsText()))
         assertFalse("Backlog hygiene" in client.get("/work-items?state=closed").bodyAsText())
 
         cache(*(1L..23L).map { item(it, updated = "2025-12-01T00:00:00Z") }.toTypedArray())

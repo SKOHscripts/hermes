@@ -635,7 +635,7 @@ suspend fun sendSections(planned: List<PlannedSection>, tracker: RequestTracker,
 - **The exports keep their two groupings** (2026-12-23, #117): asked from the view by work item, a file or the
   table to copy groups the links by batch, as from the view by batch (`exports-and-sharing.md`).
 - **The page opens on the links** (2026-12-24, #204): the figures, the filters and the tables come first, and what
-  changes the links, the new link, the workbook and the exports, follows in folded panels, as "Milestones" does with
+  changes the links, the new link, the workbook and the exports, follows in folded panels, as "Releases" does with
   its new milestone. Rejected: the three forms above the tables, as before, which pushed the first link under a
   screen of fields.
 - **"To synchronise" counts the links never read** (2026-12-24, #204): a link just recorded, or imported from a

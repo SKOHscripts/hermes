@@ -120,11 +120,11 @@ class MilestonesPageTest {
         assertEquals(HttpStatusCode.OK, answer.status)
         val html = answer.bodyAsText()
         for (part in listOf(
-            "<html lang=\"en\">", "<title>Milestones · HERMES</title>", "<h1>Milestones</h1>",
-            "<li><a href=\"/to-do\">Work items</a></li>", "<li><a href=\"/milestones\" aria-current=\"true\">Releases</a></li>", "<li><a href=\"/milestones\" aria-current=\"page\">Milestones</a></li>",
+            "<html lang=\"en\">", "<title>Releases · HERMES</title>", "<h1>Releases</h1>",
+            "<li><a href=\"/to-do\">Steer</a></li>", "<li><a href=\"/milestones\" aria-current=\"true\">Deliver</a></li>", "<li><a href=\"/milestones\" aria-current=\"page\">Releases</a></li>",
             "<li><a href=\"/release-notes\">Release notes</a></li>",
             "<p class=\"muted\">$PROJECT on gitlab.example.org · ", "<form action=\"/refresh?back=%2Fmilestones\" method=\"post\" id=\"refresh\"><button type=\"submit\" class=\"button-text\">Refresh</button></form>",
-            "<caption>Milestones of $PROJECT</caption>", "<td class=\"col-main\"><span class=\"mono\"><a href=\"/milestones/0.3\" data-local=\"true\">0.3</a></span>",
+            "<caption>Releases of $PROJECT</caption>", "<td class=\"col-main\"><span class=\"mono\"><a href=\"/milestones/0.3\" data-local=\"true\">0.3</a></span>",
             // The description of a milestone is a quieter line under its title: its words, without the marks of its Markdown, which its form keeps.
             "<td class=\"col-main\"><span class=\"mono\"><a href=\"/milestones/0.2\" data-local=\"true\">0.2</a></span><br><span class=\"sub\">Second &lt;b&gt; release</span>",
             // A closed milestone lists its work items in every state: it has no open one, and the inventory opens on those.
@@ -137,14 +137,14 @@ class MilestonesPageTest {
             "<span class=\"bar-note muted\">0 of 0 done</span>",
             // The form of a row is a menu, which says its milestone to who does not see the row.
             "<td class=\"col-actions\"><details class=\"menu menu-end\" name=\"menu\"><summary aria-label=\"Edit 0.2\">Edit</summary><div><form action=\"/milestones/2\" method=\"post\">",
-            "<details class=\"fold\" id=\"new-milestone\"><summary>New milestone <span class=\"muted\">its title, its dates and its description</span></summary>",
+            "<details class=\"fold\" id=\"new-milestone\"><summary>New release <span class=\"muted\">its title, its dates and its description</span></summary>",
             // The form of an open milestone, with what it holds.
             "<form action=\"/milestones/2\" method=\"post\">", "<input type=\"text\" name=\"title\" value=\"0.2\">",
             "<input type=\"date\" name=\"startDate\" value=\"2026-04-01\" placeholder=\"YYYY-MM-DD\">", "<input type=\"date\" name=\"dueDate\" value=\"2026-06-30\" placeholder=\"YYYY-MM-DD\">",
             "<textarea rows=\"3\" name=\"description\">- [x] **Second** ~~`&lt;b&gt;`~~ [release](https://example.org)</textarea>",
             // The creation form.
             "<form action=\"/milestones\" method=\"post\">", "<input type=\"text\" name=\"title\" required=\"required\">",
-            "<input type=\"date\" name=\"startDate\" placeholder=\"YYYY-MM-DD\">", "<button type=\"submit\">Create the milestone</button>",
+            "<input type=\"date\" name=\"startDate\" placeholder=\"YYYY-MM-DD\">", "<button type=\"submit\">Create the release</button>",
         )) assertTrue(part in html || part in flat(html), "$part\n${flat(html)}")
         // Eight columns: no column for the state, for the start date or for what is done.
         assertEquals(listOf("Title", "Risk", "Progress", "Remaining", "Due date", "Projected end", "Cautious date (P85)", "Edit"), releaseRows(html).first())
@@ -162,16 +162,16 @@ class MilestonesPageTest {
         fun states(id: Int) = Regex("<option value=\"([^\"]*)\">([^<]*)</option>").findAll(html.substringAfter("<form action=\"/milestones/$id\"").substringBefore("</form>")).map { it.groupValues[1] to it.groupValues[2] }.toList()
         assertEquals(listOf("" to "unchanged", "close" to "close"), states(2))
         assertEquals(listOf("" to "unchanged", "reopen" to "reopen"), states(3))
-        assertFalse("name=\"state\"" in html.substringAfter("<summary>New milestone"))
+        assertFalse("name=\"state\"" in html.substringAfter("<summary>New release"))
         // The creation is a folded panel, after the table and the roadmap, closed when the page opens.
-        assertTrue(html.indexOf("<summary>Roadmap") in html.indexOf("</table>")..html.indexOf("<summary>New milestone") && "<details open" !in html, html)
+        assertTrue(html.indexOf("<summary>Roadmap") in html.indexOf("</table>")..html.indexOf("<summary>New release") && "<details open" !in html, html)
         // The heading "Releases" of the navigation leads to this page from the others.
-        assertTrue("<a href=\"/milestones\">Releases</a>" in client.get("/work-items").bodyAsText())
+        assertTrue("<a href=\"/milestones\">Deliver</a>" in client.get("/work-items").bodyAsText())
         assertEquals(0, fake.writeAttempts)
 
         store.replaceProjectCache(API, PROJECT, emptyList(), emptyList())
         val empty = client.get("/milestones").bodyAsText()
-        assertTrue("<p class=\"empty\" id=\"releases\">The project has no milestone yet: " in empty && "<table" !in empty && "<summary>New milestone" in empty && "class=\"figures\"" !in empty, empty)
+        assertTrue("<p class=\"empty\" id=\"releases\">The project has no release yet: " in empty && "<table" !in empty && "<summary>New release" in empty && "class=\"figures\"" !in empty, empty)
         // The refresh of this page returns to it and fills the cache.
         assertEquals("/milestones", client.form("/refresh?back=%2Fmilestones").headers[HttpHeaders.Location])
         assertEquals(4, cached().size)
@@ -185,13 +185,13 @@ class MilestonesPageTest {
     fun saysWhatAMilestoneBrings() {
         fun sentence(html: String) = Regex("<p class=\"empty\" id=\"releases\">(.*?)</p>").find(html)?.groupValues?.get(1)
         pages(profile.copy(deliveryTracker = profile.deliveryTracker.copy(project = "example-group/never-read"))) { client ->
-            assertEquals("No milestone in the cache.", sentence(client.get("/milestones").bodyAsText()))
+            assertEquals("No release in the cache.", sentence(client.get("/milestones").bodyAsText()))
         }
         pages { client ->
             for ((read, pace) in listOf(items.map { it.copy(milestone = null) } to null, listOf(WorkItem(2, "Title 2", WorkItemState.CLOSED, "", closedAt = "2026-03-02T10:00:00Z")) to "Team throughput: 0.08 work items a week, over the last 12 weeks.")) {
                 store.replaceProjectCache(API, PROJECT, read, emptyList())
                 val html = client.get("/milestones").bodyAsText()
-                assertEquals("The project has no milestone yet: create one with a due date, and this page says when its work items end at the pace of the team, and whether the date holds.", sentence(html))
+                assertEquals("The project has no release yet: create one with a due date, and this page says when its work items end at the pace of the team, and whether the date holds.", sentence(html))
                 assertEquals(pace, Regex("<p class=\"muted\">(Team throughput: [^<]*)</p>").find(html)?.groupValues?.get(1), html)
             }
         }
@@ -221,12 +221,12 @@ class MilestonesPageTest {
             listOf(item(8, "0.1.1", "state::doing"), item(9, "0.1.1", "state::review"), item(10, "0.1.1", "state::ready"), item(11, "Later"))
         store.replaceProjectCache(API, PROJECT, cache, milestones)
         val html = client.get("/milestones").bodyAsText()
-        // The card of figures: the throughput and its period, the effort that remains, the open milestones and those with a due date.
+        // The card of figures: the throughput and its period, the effort that remains, the open releases and those with a due date.
         fun figures(page: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure(?: zero)?\">([^<]+)</span>(?:<span class=\"chip chip-watch\">([^<]+)</span>)?</dd>").findAll(page).map {
             it.groupValues[1] + ": " + it.groupValues[2] + it.groupValues[3].let { note -> if (note.isEmpty()) "" else " [$note]" }
         }.toList()
         assertTrue("<section class=\"card\" aria-label=\"Figures\">" in html, html)
-        assertEquals(listOf("work items a week, over the last 12 weeks: 0.50", "units of remaining effort: ≈ 3.8", "open milestones: 3", "with a due date: 2"), figures(html))
+        assertEquals(listOf("work items a week, over the last 12 weeks: 0.50", "units of remaining effort: ≈ 3.8", "open releases: 3", "with a due date: 2"), figures(html))
         assertFalse("Team throughput:" in html)
         assertTrue("<p>Cautious dates: 10000 trials with the seed 1234, drawn from the last 26 weeks, 1 of them with work done. Under 4 such weeks, they are not to be trusted.</p>" in html, html)
         assertTrue("<span class=\"bar\"><progress max=\"100\" value=\"40\" aria-label=\"Progress\"></progress><span class=\"bar-value\">40 %</span></span>" in html.replace(Regex(">\\s+<"), "><"), html)
@@ -373,7 +373,7 @@ class MilestonesPageTest {
         fun item(number: Long, milestone: String?, vararg labels: String, closed: String? = null) = WorkItem(
             number, "Title $number", if (closed == null) WorkItemState.OPEN else WorkItemState.CLOSED, "", labels = labels.toList(), milestone = milestone, closedAt = closed,
         )
-        fun roadmap() = runBlocking { client.get("/milestones").bodyAsText() }.substringAfter("<details class=\"fold\" id=\"roadmap\"><summary>Roadmap").substringBefore("<summary>New milestone")
+        fun roadmap() = runBlocking { client.get("/milestones").bodyAsText() }.substringAfter("<details class=\"fold\" id=\"roadmap\"><summary>Roadmap").substringBefore("<summary>New release")
         // 6 items closed in the last 12 weeks: 0.5 a week. 0.1.1 has no start, one near-final item and two that remain, in the first state: each weighs 1.
         val done = (2L..7L).map { item(it, "0.1", closed = "2026-03-02T10:00:00Z") }
         val open = listOf(item(8, "0.1.1", "state::ready"), item(9, "0.1.1", "state::review"), item(10, "0.1.1", "state::ready"), item(11, "Later"))
@@ -437,7 +437,7 @@ class MilestonesPageTest {
         pages { client ->
             val html = client.get("/milestones").bodyAsText()
             assertFalse(cannot in html, html)
-            assertTrue("no release is still running at the start of the next version" in html, html)
+            assertTrue("no release is still running at the start of the next one" in html, html)
         }
     }
 
@@ -458,7 +458,7 @@ class MilestonesPageTest {
             assertEquals(listOf(overlaps, overlaps), listOf(table, roadmap), html)
             // Neither an overlap nor a gap is denied when no release after the first says when it starts.
             val compares = dates.drop(1).any { it.first != null }
-            assertEquals(compares && overlaps.isEmpty(), "<p class=\"empty\">By the projected ends, no release is still running at the start of the next version.</p>" in html, html)
+            assertEquals(compares && overlaps.isEmpty(), "<p class=\"empty\">By the projected ends, no release is still running at the start of the next one.</p>" in html, html)
             assertEquals(compares && gap == null, "<p class=\"empty\">No gap.</p>" in html, html)
             assertEquals(if (compares) 0 else 2, Regex("<p class=\"empty\">HERMES cannot tell: no release has a start date to compare with the end of the one before it.</p>").findAll(html).count(), html)
             assertEquals(listOfNotNull(gap), Regex("<li>(Between [^<]+)</li>").findAll(html).map { it.groupValues[1] }.toList(), html)
@@ -482,11 +482,11 @@ class MilestonesPageTest {
         assertEquals(HttpStatusCode.SeeOther to "/milestones", answer.status to answer.headers[HttpHeaders.Location])
         assertEquals("""{"title":"0.4","due_date":"2026-12-31","description":"Fourth\nrelease"}""", fake.writes.single().body.toString())
         assertEquals(Milestone(5, "0.4", true, null, "2026-12-31", "Fourth\nrelease"), cached().last())
-        assertEquals("Milestone 0.4 created.", client.notice())
+        assertEquals("Release 0.4 created.", client.notice())
         assertEquals(null, client.notice())
 
         client.form("/milestones", "title" to "   ", "dueDate" to "2026-12-31")
-        assertEquals("A milestone needs a title.", client.failure())
+        assertEquals("A release needs a title.", client.failure())
         for (bad in listOf("31/12/2026", "2026-1-1", "soon")) {
             client.form("/milestones", "title" to "0.5", "startDate" to bad)
             assertEquals("A date is written YYYY-MM-DD.", client.failure(), bad)
@@ -498,7 +498,7 @@ class MilestonesPageTest {
         client.form("/milestones", "title" to "0.5")
         fake.fault = null
         val failed = client.failure()!!
-        assertTrue(Regex("The milestone could not be saved: .*500.*\\.").matches(failed), failed)
+        assertTrue(Regex("The release could not be saved: .*500.*\\.").matches(failed), failed)
         assertEquals(listOf("milestones: $failed"), errors)
         assertEquals(5, cached().size)
     }
@@ -514,12 +514,12 @@ class MilestonesPageTest {
         )
         assertEquals(milestones[1].copy(title = "0.2.1", open = false, startDate = null, dueDate = "2026-07-15", description = ""), cached()[1])
         assertEquals("0.2.1" to "2026-07-15", store.workItems(API, PROJECT).single().let { it.milestone to it.milestoneDueDate })
-        assertEquals("Milestone 0.2.1 changed.", client.notice())
+        assertEquals("Release 0.2.1 changed.", client.notice())
 
         // A blank title keeps the old one; the state is left alone or reopened.
         client.form("/milestones/2", "title" to " ", "startDate" to "2026-05-01", "dueDate" to "2026-07-15", "description" to "Back", "state" to "reopen")
         assertEquals("""{"start_date":"2026-05-01","due_date":"2026-07-15","description":"Back","state_event":"activate"}""", fake.writes.last().body.toString())
-        assertEquals("Milestone 0.2.1 changed.", client.notice())
+        assertEquals("Release 0.2.1 changed.", client.notice())
         client.form("/milestones/2", "title" to "0.2.1", "dueDate" to "2026-07-15", "state" to "other")
         assertEquals("""{"title":"0.2.1","start_date":"","due_date":"2026-07-15","description":""}""", fake.writes.last().body.toString())
         assertTrue(cached()[1].open)
@@ -534,7 +534,7 @@ class MilestonesPageTest {
         fake.fault = Fault.Status(500)
         client.form("/milestones/2", "title" to "x")
         fake.fault = null
-        assertTrue(Regex("The milestone could not be saved: .*500.*\\.").matches(client.failure()!!))
+        assertTrue(Regex("The release could not be saved: .*500.*\\.").matches(client.failure()!!))
         assertEquals("0.2.1", cached()[1].title)
         assertEquals(1, errors.size)
     }

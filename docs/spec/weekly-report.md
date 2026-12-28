@@ -107,7 +107,7 @@ look back at an old period. The reference is the report of the Python HERMES, in
 
 - **R10.** When the page shows a period, HERMES ends with "Ongoing releases": the releases of the readiness
   (`forecast.md` R16) that are neither done nor empty, each with its title, which leads to the page of the release (`forecast.md` R36; its tracker's, `product.md` R43), its due date with the days left, its projected end with its slip, its
-  cautious date, what remains and its risk, written as on the page "Milestones"; "No ongoing release." when there is
+  cautious date, what remains and its risk, written as on the page "Releases"; "No ongoing release." when there is
   none (RPT-14). When one has a projected end, the sentence of `forecast.md` R16 on the days off of the example follows.
 
 #### A product of several trackers
