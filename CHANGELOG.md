@@ -1,5 +1,127 @@
 # Changelog
 
+## [1.2.0](https://github.com/SKOHscripts/hermes/compare/v1.1.0...v1.2.0) (2026-12-28)
+
+
+### Features
+
+* **app:** add the page Product for several trackers [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([21568d2](https://github.com/SKOHscripts/hermes/commit/21568d266ecc9bf51d49a3108dae7605bbbf8f6d))
+* **app:** count a work item moved between trackers once [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([1a783b2](https://github.com/SKOHscripts/hermes/commit/1a783b231a44dd9e76fff56d72ce30ea92ac78e5))
+* **app:** give each release its own page, opened wherever it is named [[#246](https://github.com/SKOHscripts/hermes/issues/246)] ([e2ba23f](https://github.com/SKOHscripts/hermes/commit/e2ba23f1e70a94cade34eabbb2c0b7d01d32be6a))
+* **app:** give the pace of the team without milestone [[#353](https://github.com/SKOHscripts/hermes/issues/353)] ([2e7719f](https://github.com/SKOHscripts/hermes/commit/2e7719f68d304e360d5b951dc075dad90568fd95))
+* **app:** guide the person over every tracker of a product [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([e099d0d](https://github.com/SKOHscripts/hermes/commit/e099d0d147afc6b7535ef3278c5ea8a117aefe2f))
+* **app:** lead from a page to the setting that it lacks [[#349](https://github.com/SKOHscripts/hermes/issues/349)] ([875d475](https://github.com/SKOHscripts/hermes/commit/875d475300a14d598b75f081a05f7e16432b52f3))
+* **app:** let a work item of the demo hold three others [[#273](https://github.com/SKOHscripts/hermes/issues/273)] ([5bccd22](https://github.com/SKOHscripts/hermes/commit/5bccd226816c537ae1309bb1b97e6a56dbe26967))
+* **app:** open on "Today", with what waits and what is due [[#246](https://github.com/SKOHscripts/hermes/issues/246)] ([1927a03](https://github.com/SKOHscripts/hermes/commit/1927a035bdb0ee014b1ee34b81ce424d801db0b1))
+* **app:** open the demo from the pages, beside HERMES [[#344](https://github.com/SKOHscripts/hermes/issues/344)] ([701e32a](https://github.com/SKOHscripts/hermes/commit/701e32aaf4a14e4d7cbd06a8513f73164a9765da))
+* **app:** print the usage with --help [[#353](https://github.com/SKOHscripts/hermes/issues/353)] ([9ef0ac9](https://github.com/SKOHscripts/hermes/commit/9ef0ac9fdc6d54544df1da7a73ead3a344488c20))
+* **app:** read from GitLab what a moved work item became [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([04c634a](https://github.com/SKOHscripts/hermes/commit/04c634ac31549bb670932019aad8b80819763423))
+* **app:** say what the labels of a project mean [[#354](https://github.com/SKOHscripts/hermes/issues/354)] ([27b9796](https://github.com/SKOHscripts/hermes/commit/27b9796e7344c7b689255eee6e7c0df912ad91b2))
+* **app:** say what to do when the tracker cannot be read [[#350](https://github.com/SKOHscripts/hermes/issues/350)] ([e2d3ed0](https://github.com/SKOHscripts/hermes/commit/e2d3ed01edd13a9ac72d710c8190ac24b6461610))
+* **app:** say which version and which profile run [[#352](https://github.com/SKOHscripts/hermes/issues/352)] ([eb6a4fc](https://github.com/SKOHscripts/hermes/commit/eb6a4fc9a652c37f9a5bd21d1f7b67f505855148))
+* **app:** show requests and their links in the demo [[#344](https://github.com/SKOHscripts/hermes/issues/344)] ([be89336](https://github.com/SKOHscripts/hermes/commit/be89336cf04f74f5261e460ef81397afdd4ef0de))
+* **app:** show the insights of a page above its list [[#273](https://github.com/SKOHscripts/hermes/issues/273)] ([3d7439b](https://github.com/SKOHscripts/hermes/commit/3d7439b442b1eaad131dce21581abd1639014d5f))
+* **app:** show what HERMES sees, and what to do about it [[#273](https://github.com/SKOHscripts/hermes/issues/273)] ([a6e60a7](https://github.com/SKOHscripts/hermes/commit/a6e60a760faa58c06ff526114dff43a3daeb3782))
+* **app:** steer several trackers at once, each with its token [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([07b1ade](https://github.com/SKOHscripts/hermes/commit/07b1ade4ddafe54215dc269806cefde13210f66d))
+* **app:** tick the parts of each tracker on the settings page [[#284](https://github.com/SKOHscripts/hermes/issues/284)] ([e995f33](https://github.com/SKOHscripts/hermes/commit/e995f33c95de61cfc1317dc6e25b2c2200cd81b4))
+* **app:** use one word for each thing in both languages [[#246](https://github.com/SKOHscripts/hermes/issues/246)] ([3c3c0e6](https://github.com/SKOHscripts/hermes/commit/3c3c0e6d4cbbefb9da6562c068bd0f1025b5cef5))
+* **app:** write the first profile in French on a French system [[#353](https://github.com/SKOHscripts/hermes/issues/353)] ([6e1b741](https://github.com/SKOHscripts/hermes/commit/6e1b7419866f3607976e185f338a003aef227eb3))
+* **ci-robot:** keep the blockers of other projects in WALL-E [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([7477a2b](https://github.com/SKOHscripts/hermes/commit/7477a2b0dfa74fc542d4e5c4fa46af33ccf1c76b))
+* **ci-robot:** let WALL-E find its tracker among several [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([8973852](https://github.com/SKOHscripts/hermes/commit/8973852896424ff6f6b3ea5cf0f6d06317c75d8d))
+* **guide:** show a tip when the data says a feature would serve [[#339](https://github.com/SKOHscripts/hermes/issues/339)] ([ce128bc](https://github.com/SKOHscripts/hermes/commit/ce128bcefc911e7e063e7b59d778f246436dec42))
+* **guide:** tips on the home page [[#339](https://github.com/SKOHscripts/hermes/issues/339)] ([73af139](https://github.com/SKOHscripts/hermes/commit/73af139fb32540929c8fad4c235275acd37d22ea))
+* **insights:** find what the links and the plan already say [[#273](https://github.com/SKOHscripts/hermes/issues/273)] ([e034d0c](https://github.com/SKOHscripts/hermes/commit/e034d0c616fcc808b018f48b994e24791096151d))
+* **product:** say which tracker was read long before the others [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([aa357bd](https://github.com/SKOHscripts/hermes/commit/aa357bdb2d3f20526a8b5a4af7a5b2c5cb94a110))
+* **profile:** add the profile of the three repositories of [wip] [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([f89b946](https://github.com/SKOHscripts/hermes/commit/f89b946b2f7b5b27d9fb4a868dd041e08afa5856))
+* **profile:** let a profile leave out any word of dependencies [[#349](https://github.com/SKOHscripts/hermes/issues/349)] ([519a7e2](https://github.com/SKOHscripts/hermes/commit/519a7e2bc997dc055d0a925477595463a4a61f59))
+* **queues:** list the open work before the workflow is described [[#349](https://github.com/SKOHscripts/hermes/issues/349)] ([ed7a769](https://github.com/SKOHscripts/hermes/commit/ed7a76972bb604ac882059351591fd759d893d30))
+* **queues:** take an item without label for one that is ready [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([17a8fc9](https://github.com/SKOHscripts/hermes/commit/17a8fc9028263a33ce021d88248bc09a9927e9c7))
+* **report:** propose the three heaviest insights in the report [[#273](https://github.com/SKOHscripts/hermes/issues/273)] ([f14c853](https://github.com/SKOHscripts/hermes/commit/f14c853283d09f3b984d56fb0f0fa6c4157950b2))
+* **report:** show the weekly report of each tracker of a product [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([efd5a7e](https://github.com/SKOHscripts/hermes/commit/efd5a7ec38a012bee540cd1650e645af46aae6ca))
+* **settings:** say which right a token needs [[#353](https://github.com/SKOHscripts/hermes/issues/353)] ([aff4d62](https://github.com/SKOHscripts/hermes/commit/aff4d62fe46f768a8ddbedca778d476504c8937b))
+* **settings:** warn when the address is that of web pages [[#350](https://github.com/SKOHscripts/hermes/issues/350)] ([198a2ec](https://github.com/SKOHscripts/hermes/commit/198a2ecdf75f75d02069983caeb4fa63a9c48ec1))
+* **storage:** keep the insights in force and their answers [[#273](https://github.com/SKOHscripts/hermes/issues/273)] ([1ab5580](https://github.com/SKOHscripts/hermes/commit/1ab5580279a1863b81ba6a74bc669219241928e4))
+* **storage:** leave a fifth of the tracker's limit to your tools [[#238](https://github.com/SKOHscripts/hermes/issues/238)] ([d1f02ce](https://github.com/SKOHscripts/hermes/commit/d1f02ce2958c43e402759c582c63d0a3f05744d8))
+* **storage:** read one history at a time at each address [[#238](https://github.com/SKOHscripts/hermes/issues/238)] ([8567daa](https://github.com/SKOHscripts/hermes/commit/8567daa692cf593f9a7f8857712875a80725f93f))
+* **storage:** read the history of the tracker in the background [[#238](https://github.com/SKOHscripts/hermes/issues/238)] ([d6b8b15](https://github.com/SKOHscripts/hermes/commit/d6b8b15ce16d448bc36cd7e19bbd137929b47ece))
+
+
+### Bug fixes
+
+* **app:** ask for no state or priority the profile leaves out [[#349](https://github.com/SKOHscripts/hermes/issues/349)] ([534fdf1](https://github.com/SKOHscripts/hermes/commit/534fdf16e55d7eebe1c8b6bc01801611ae725969))
+* **app:** call "Missing" what HERMES cannot fix [[#353](https://github.com/SKOHscripts/hermes/issues/353)] ([1fdebd6](https://github.com/SKOHscripts/hermes/commit/1fdebd6b54bc0c845467093708d1a32d4dcb7c6e))
+* **app:** call a tracker "outil de suivi" in every French sentence [[#284](https://github.com/SKOHscripts/hermes/issues/284)] ([ed25c65](https://github.com/SKOHscripts/hermes/commit/ed25c65e8b1e939f564608bc4cb902ec2974247b))
+* **app:** correct the words left out of the table of the words [[#246](https://github.com/SKOHscripts/hermes/issues/246)] ([744076b](https://github.com/SKOHscripts/hermes/commit/744076ba8ca0038cd9ec67cbef1c4d0660e79577))
+* **app:** count what waits after unblocking as blocked [[#264](https://github.com/SKOHscripts/hermes/issues/264)] ([a2fe226](https://github.com/SKOHscripts/hermes/commit/a2fe226ebd59021f4ce30fbf6f9ca6eb102e0a93))
+* **app:** darken the links of a copied theme in the dark theme [[#349](https://github.com/SKOHscripts/hermes/issues/349)] ([e4f3b11](https://github.com/SKOHscripts/hermes/commit/e4f3b11535c22986014b33e9e2da5a5216287059))
+* **app:** follow a blocker that names a work item by its old number [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([4bfc344](https://github.com/SKOHscripts/hermes/commit/4bfc344d4b53ba53f9b79cc04a8006eb3a4cebfb))
+* **app:** keep a blocker typed tool[#3](https://github.com/SKOHscripts/hermes/issues/3) for a project outside the product [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([8508d01](https://github.com/SKOHscripts/hermes/commit/8508d01c37c894f66dfa29e9d04d5c1966a926e6))
+* **app:** keep the boxes of "Blocked by" inside their card [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([964cc6e](https://github.com/SKOHscripts/hermes/commit/964cc6ecfffb7d032e7703dd008de2a62b0fa835))
+* **app:** keep the focus on the tour while the first reading runs [[#339](https://github.com/SKOHscripts/hermes/issues/339)] ([afda24a](https://github.com/SKOHscripts/hermes/commit/afda24a4b023217332d5f943ffc7330d2dc61d0c))
+* **app:** keep the word beside a box of "Settings" whole [[#349](https://github.com/SKOHscripts/hermes/issues/349)] ([93c4dc3](https://github.com/SKOHscripts/hermes/commit/93c4dc36d1ef52c5747d2e5944e0fd9faa92da0e))
+* **app:** lead back to HERMES from the password page [[#353](https://github.com/SKOHscripts/hermes/issues/353)] ([9402c9d](https://github.com/SKOHscripts/hermes/commit/9402c9d8230a08eb38e119a91d0dba75d3371d2a))
+* **app:** lead nobody from the demo to a setting it does not have [[#273](https://github.com/SKOHscripts/hermes/issues/273)] ([40d3a90](https://github.com/SKOHscripts/hermes/commit/40d3a903ccd2b222724dc66541842c298201f611))
+* **app:** record the blockers of other projects by their path [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([29a9867](https://github.com/SKOHscripts/hermes/commit/29a98676e6a3f7619d3d667c1e0e42fafca1fdac))
+* **app:** remove a renamed profile's former keyring entries [[#351](https://github.com/SKOHscripts/hermes/issues/351)] ([62b80aa](https://github.com/SKOHscripts/hermes/commit/62b80aae52fc32f51732633adfd51fa9afefca6f))
+* **app:** say how a first profile is made when there is none [[#353](https://github.com/SKOHscripts/hermes/issues/353)] ([7ee57a8](https://github.com/SKOHscripts/hermes/commit/7ee57a81ecbe7882512c53a226bd0c52a3b4d8ac))
+* **app:** say release, not version, on the go/no-go of a release [[#246](https://github.com/SKOHscripts/hermes/issues/246)] ([7862007](https://github.com/SKOHscripts/hermes/commit/78620074de08fb1b73697be6c967ced0f849ddd2))
+* **app:** say that a project is empty once it was read [[#353](https://github.com/SKOHscripts/hermes/issues/353)] ([6dc14ca](https://github.com/SKOHscripts/hermes/commit/6dc14caa12c0aab4ea0c8478f55b2ec87ac85bb1))
+* **app:** say that overlaps cannot be told without a team throughput [[#246](https://github.com/SKOHscripts/hermes/issues/246)] ([81a3169](https://github.com/SKOHscripts/hermes/commit/81a3169fd7c3f38a199df1615f4c1e221583aaf6))
+* **app:** say what closing a release leaves open [[#264](https://github.com/SKOHscripts/hermes/issues/264)] ([0237f26](https://github.com/SKOHscripts/hermes/commit/0237f26888a87d5bd2f78995785c93cf52bb5f67))
+* **app:** show the words of a milestone without its Markdown [[#353](https://github.com/SKOHscripts/hermes/issues/353)] ([3921dae](https://github.com/SKOHscripts/hermes/commit/3921dae35486a96de2b86f2b56e7230800783502))
+* **app:** without a keyring, promise nothing and name the way out [[#351](https://github.com/SKOHscripts/hermes/issues/351)] ([ca77ab9](https://github.com/SKOHscripts/hermes/commit/ca77ab9e2db105b60de05aac1521428a6f167c26))
+* **dependencies:** say which milestone a work item leaves [[#264](https://github.com/SKOHscripts/hermes/issues/264)] ([d4cecd9](https://github.com/SKOHscripts/hermes/commit/d4cecd9cea0a59dcfe833163884b248f85f3ece0))
+* **forecast:** keep today in the burn-up of a far projected end [[#264](https://github.com/SKOHscripts/hermes/issues/264)] ([1fd62ce](https://github.com/SKOHscripts/hermes/commit/1fd62cea200350c7c4e9eaaeb0541d25fcab36da))
+* **forecast:** say when no start date lets releases compare [[#353](https://github.com/SKOHscripts/hermes/issues/353)] ([3089225](https://github.com/SKOHscripts/hermes/commit/3089225c3434f3991abeeaaef156263e4cd13050))
+* four defects found by the play on the sandbox [[#264](https://github.com/SKOHscripts/hermes/issues/264)] ([877d070](https://github.com/SKOHscripts/hermes/commit/877d0705a5af2c8ea7e6006a18eecdf8fe2bdade))
+* **learning:** bring back no comment once forgotten [[#238](https://github.com/SKOHscripts/hermes/issues/238)] ([d86b69c](https://github.com/SKOHscripts/hermes/commit/d86b69cc516ac7ad3facd59c1aa11f6203c55738))
+* **links:** send to "Settings" for the key of the requests [[#353](https://github.com/SKOHscripts/hermes/issues/353)] ([54ad9ad](https://github.com/SKOHscripts/hermes/commit/54ad9ade67ee79e7eb0b7e3040d83eadd1d108c8))
+* **pages:** make the header and the filters fit a phone [[#246](https://github.com/SKOHscripts/hermes/issues/246)] ([0b4bdc4](https://github.com/SKOHscripts/hermes/commit/0b4bdc435a7f0a8662bc6e8f330f3b09e2e05792))
+* **product:** read any text for the links between trackers [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([b68a357](https://github.com/SKOHscripts/hermes/commit/b68a357ba4e91ad3cf038bfbbe825ad5a80c9693))
+* **providers:** say in plain words why a reading failed [[#350](https://github.com/SKOHscripts/hermes/issues/350)] ([0fa321c](https://github.com/SKOHscripts/hermes/commit/0fa321c4625a3f18805ffc99a2f719503264ba76))
+* **providers:** wait for the limit of GitHub on its own clock [[#238](https://github.com/SKOHscripts/hermes/issues/238)] ([74a8979](https://github.com/SKOHscripts/hermes/commit/74a8979201c8c44ea4d22178c8de4aa2d54a548d))
+* **queues:** ask for no blocked state that no label names [[#353](https://github.com/SKOHscripts/hermes/issues/353)] ([4211350](https://github.com/SKOHscripts/hermes/commit/42113509f372ff4951095855a1394d88cf30fe65))
+* **queues:** say on "To do" that the first reading runs [[#356](https://github.com/SKOHscripts/hermes/issues/356)] ([00003e7](https://github.com/SKOHscripts/hermes/commit/00003e7e6df520b44213e0ef2e87a5bd65f97e06))
+* **settings:** send a token only to the address it was given for [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([7a34219](https://github.com/SKOHscripts/hermes/commit/7a3421981ecc22a28d68e9b3ed7058fc7257f63f))
+* **storage:** ask again for a work item refused in passing [[#238](https://github.com/SKOHscripts/hermes/issues/238)] ([63d7622](https://github.com/SKOHscripts/hermes/commit/63d76224d08825bde39d8f095f40e6e221baf299))
+* **storage:** let two writes wait for each other [[#238](https://github.com/SKOHscripts/hermes/issues/238)] ([f9ebc74](https://github.com/SKOHscripts/hermes/commit/f9ebc748d15a677070273b1c6f612c0b9bffdbb5))
+* **storage:** lose no reading asked for as the last one ends [[#238](https://github.com/SKOHscripts/hermes/issues/238)] ([a8fbd1c](https://github.com/SKOHscripts/hermes/commit/a8fbd1c047731e3ba7441a58eff66a96f3fbde37))
+* **storage:** read on past work items that left the tracker [[#238](https://github.com/SKOHscripts/hermes/issues/238)] ([6988637](https://github.com/SKOHscripts/hermes/commit/69886377e88d3a8f8ee54a21a4b891a677427059))
+* **storage:** read the history of what a month away changed [[#238](https://github.com/SKOHscripts/hermes/issues/238)] ([c60066d](https://github.com/SKOHscripts/hermes/commit/c60066d650b4a99490d6e708a2dd1df66eb1b541))
+
+
+### Performance
+
+* **app:** read the GitHub history 50 work items at a time [[#238](https://github.com/SKOHscripts/hermes/issues/238)] ([f8773b2](https://github.com/SKOHscripts/hermes/commit/f8773b276a08b3087cc9e867a7f58de5798f165d))
+
+
+### Refactoring
+
+* **app:** read the links of every tracker at a refresh [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([ff947d8](https://github.com/SKOHscripts/hermes/commit/ff947d8abbd94b40d2a991f738b88f0d56434163))
+* **app:** read the release note tip tracker by tracker [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([7a365fe](https://github.com/SKOHscripts/hermes/commit/7a365fe0a042200745d2c2bd51ec920715bdb40d))
+* **app:** show the links between the trackers of a product [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([3a9ea67](https://github.com/SKOHscripts/hermes/commit/3a9ea67097c0faa9df7cc5151b91dff3c612fc72))
+* **product:** let an item wait for one of another tracker [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([c9d2883](https://github.com/SKOHscripts/hermes/commit/c9d28838fee49c6dfc2a26e0010f6b182b365480))
+* **providers:** read the parent and blockers of all items [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([c2b23ea](https://github.com/SKOHscripts/hermes/commit/c2b23ea0f6f3eb5fa7573a9c833861d15ce7ab16))
+* **queues:** plan with the links of the other trackers [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([d35aae3](https://github.com/SKOHscripts/hermes/commit/d35aae33df5a15ea1637c3f93f58be5006d2b906))
+* **queues:** show the plan of every tracker of a product [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([d588866](https://github.com/SKOHscripts/hermes/commit/d588866090b1ea33324985fb3ce31001b6c6d46a))
+* **release-notes:** read the drafts tracker by tracker [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([8c46491](https://github.com/SKOHscripts/hermes/commit/8c46491ace2d2feaf20c4cffb68ba82adb42b09a))
+* **storage:** keep the links with other projects [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([a9fd045](https://github.com/SKOHscripts/hermes/commit/a9fd0455df9d1f51926eb977df6e2b632d4a04d3))
+
+
+### Specs and documentation
+
+* **plan:** record what Phase 7 delivered on 2026-12-28 [[#1](https://github.com/SKOHscripts/hermes/issues/1)] ([e36bda4](https://github.com/SKOHscripts/hermes/commit/e36bda458bb148d8a18aa16177baab17cbce3083))
+* **plan:** say that the second provider is done [[#46](https://github.com/SKOHscripts/hermes/issues/46)] ([e201d1e](https://github.com/SKOHscripts/hermes/commit/e201d1ef8678dcb6e5590b470af3be1f2b6396ec))
+* **plan:** say that the short profile and the tips are done [[#349](https://github.com/SKOHscripts/hermes/issues/349)] ([9ab4d08](https://github.com/SKOHscripts/hermes/commit/9ab4d08c9b0c1d43210099950dbd50144c92aec8))
+* **plan:** say what phase 7 has and what is left ([a5e86e1](https://github.com/SKOHscripts/hermes/commit/a5e86e124240fa70256ea731a05db88b71c83818))
+* **plan:** the second provider is done [[#46](https://github.com/SKOHscripts/hermes/issues/46)] ([9f19d82](https://github.com/SKOHscripts/hermes/commit/9f19d821a8a6260feb4e17183d4775fd84c92539))
+* **spec:** measure the pace of a reading of the history [[#238](https://github.com/SKOHscripts/hermes/issues/238)] ([9126f92](https://github.com/SKOHscripts/hermes/commit/9126f9293ff1e103cd774088d96a29849fc8101b))
+* **spec:** propose a page that says what the labels mean [[#354](https://github.com/SKOHscripts/hermes/issues/354)] ([6d6d5e0](https://github.com/SKOHscripts/hermes/commit/6d6d5e026b86d273db3760cc117a2b89c40ad847))
+* **spec:** quote the new names of the headings and pages [[#246](https://github.com/SKOHscripts/hermes/issues/246)] ([6ac232a](https://github.com/SKOHscripts/hermes/commit/6ac232ae4cef4f4478f3e8b3924651729c9cc483))
+* **spec:** say what step A1 of the product compared [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([7260d19](https://github.com/SKOHscripts/hermes/commit/7260d192f1af2a1654416fbaa61ecf38329fc511)), refs [#246](https://github.com/SKOHscripts/hermes/issues/246)
+* **spec:** say what the first facts to point out say and open [[#273](https://github.com/SKOHscripts/hermes/issues/273)] ([8f5e531](https://github.com/SKOHscripts/hermes/commit/8f5e5314468e424a572a25e4cf38774185c99acb))
+* **spec:** write the names between brackets as the page shows them [[#257](https://github.com/SKOHscripts/hermes/issues/257)] ([b4d2e49](https://github.com/SKOHscripts/hermes/commit/b4d2e4944d0efacc2452faab0210463f2f8ac096))
+
 ## [1.1.0](https://github.com/SKOHscripts/hermes/compare/v1.0.0...v1.1.0) (2026-12-27)
 
 

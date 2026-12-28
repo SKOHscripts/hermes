@@ -493,7 +493,7 @@ wall-e:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $WALL_E_RUN == "1"'
   cache: []
   variables:
-    WALL_E_VERSION: "1.1.0"
+    WALL_E_VERSION: "1.2.0"
   script:
     - WALL_E="wall-e-$WALL_E_VERSION-linux-x64"
     - RELEASE="https://github.com/SKOHscripts/hermes/releases/download/v$WALL_E_VERSION"
