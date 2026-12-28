@@ -277,7 +277,7 @@ class HomePageTest {
         assertEquals(listOf("<div></div>", "<div></div>"), listOf(shown(), shown(Permission.OWN_SETTINGS, shared = true)))
     }
 
-    /** skeleton R11: the home page has one tile per page of the navigation, in its order and under its heading, each with what the page is for and what can be done there, and a link to the documentation; the tile of a page that the role may not read names the right it needs, and a shared view has the tiles of its pages only. */
+    /** skeleton R11: the panel "All the pages" of the home page has one tile per page of the navigation, in its order and under its heading, each with what the page is for and what can be done there, and a link to the documentation; the tile of a page that the role may not read names the right it needs, and a shared view has the tiles of its pages only. */
     @Test
     fun showsTheHomePage() = testApplication {
         application {
@@ -290,10 +290,12 @@ class HomePageTest {
         val client = createClient { followRedirects = false }
         val html = client.get("/").bodyAsText()
         for (part in listOf(
-            "<title>HERMES</title>", "<h1>HERMES</h1>", "<li><a href=\"/\" aria-current=\"page\">Home</a></li>", "<li><a href=\"/to-do\">Work items</a></li>",
+            "<title>HERMES</title>", "<h1>Today</h1>", "<li><a href=\"/\" aria-current=\"page\">Today</a></li>", "<li><a href=\"/to-do\">Work items</a></li>",
             "<a href=\"https://skohscripts.github.io/hermes/\">Documentation</a>",
         )) assertTrue(part in html, "$part\n$html")
         val all = tiles(html)
+        // The tiles stand in the panel "All the pages", which a page without a card opens (TodayTest has the page with its cards).
+        assertTrue(Regex("<details class=\"fold\" id=\"pages\" open=\"open\"><summary>All the pages ").containsMatchIn(html), html)
         // Every page of the navigation but the home page itself, in its order.
         assertEquals(PAGES.drop(1).map { (address, key) -> "<a href=\"$address\">${message(key)}</a>" }, all.map { Regex("<h3>(.*?)</h3>").find(it)!!.groupValues[1] })
         assertEquals(14, all.size)

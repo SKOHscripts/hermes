@@ -266,6 +266,17 @@ internal suspend fun Insights?.proposals(
     }
 }
 
+/**
+ * What the home page says of the insights (skeleton R36): how many the page "What HERMES sees" shows, and the fact of the first one;
+ * `null` when nothing could be checked, in a shared view (insights R3) and for who may not read the work items (insights R14).
+ */
+internal suspend fun Insights.seen(call: ApplicationCall, store: LocalStore): Pair<Int, (FlowOrPhrasingContent.() -> Unit)?>? {
+    if (call.viewer?.shared == true) return null
+    val sight = sight(call, store)
+    if (!sight.mayRead || sight.found.read == 0 || sight.checked.isEmpty()) return null
+    return sight.shown.size to sight.shown.firstOrNull()?.let { one -> { sentence(one.insight.sentences().first()) } }
+}
+
 /** What another page may show of the insights that it [holds] (insights R3, R14). */
 private suspend fun Insights.held(call: ApplicationCall, store: LocalStore, holds: (Insight) -> Boolean): Pair<Sight, List<Pointed>>? {
     val viewer = call.viewer

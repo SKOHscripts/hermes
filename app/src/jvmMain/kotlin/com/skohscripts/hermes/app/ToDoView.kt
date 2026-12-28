@@ -291,7 +291,7 @@ internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null, insights: (FlowCo
     }
 }
 
-private val ToDoModel.bearsNoState: Boolean get() {
+internal val ToDoModel.bearsNoState: Boolean get() {
     val states = dependencies.workflowStates.map { it.lowercase() }.toSet()
     return items.values.none { item -> item.state == WorkItemState.OPEN && item.labels.any { it.lowercase() in states } }
 }
@@ -300,6 +300,9 @@ private val ToDoModel.stateQueues: Map<Queue, List<String>> get() = queueRules(d
 
 /** Whether the short copy, which holds two queues, has something to take of the tracker: a state that feeds one of them (work-queues R23). */
 private val ToDoModel.inBrief: Boolean get() = BRIEF.any { !stateQueues[it].isNullOrEmpty() || (it == Queue.NEXT_TO_START && queues.withoutState != null) }
+
+/** Whether the queue "Next to start" says what is ready: the profile feeds it, with an item without state or with states that the open work items bear (skeleton R36). */
+internal val ToDoModel.saysWhatIsReady: Boolean get() = !of.profile.asksForState || (!stateQueues[Queue.NEXT_TO_START].isNullOrEmpty() && !bearsNoState)
 
 /** That the tracker of [model] has no open work item to show (work-queues R24), or what its queues lack to sort them, outside what a copy takes (R23); HERMES may be [reading] it by itself (product R52). */
 private fun FlowContent.lacking(model: ToDoModel, reading: Boolean, viewer: Viewer?) {
@@ -328,10 +331,10 @@ private fun FlowContent.lacking(model: ToDoModel, reading: Boolean, viewer: View
 }
 
 /** The place of the waiting list on the page (work-queues R40). */
-private const val WAITING_ANCHOR = "waiting"
+internal const val WAITING_ANCHOR = "waiting"
 
 /** The place of a queue on the page, where its figure leads (work-queues R40). */
-private fun queueAnchor(queue: Queue) = "queue-" + queue.name.lowercase().replace('_', '-')
+internal fun queueAnchor(queue: Queue) = "queue-" + queue.name.lowercase().replace('_', '-')
 
 /**
  * The card of figures (work-queues R40): the open work items, each queue of the plan, the waiting items. The same

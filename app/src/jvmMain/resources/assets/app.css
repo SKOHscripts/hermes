@@ -614,6 +614,10 @@ td form label > :is(input:not([type="checkbox"], [type="radio"]), select, textar
 }
 .tiles > section { margin-top: 0; }
 .tiles h3 { margin-top: 0; }
+/* The cards of the home page (docs/spec/skeleton.md R35), above the tiles: apart as its other blocks are, a heading one step above its figures. */
+.card.today { margin-top: var(--space-5); }
+.today > h2 { margin-bottom: var(--space-3); }
+.today > p { margin-bottom: 0; }
 /* The tiles stand under the headings of the navigation. */
 .tile-group { margin-top: var(--space-7); }
 .tile-group > .tiles { margin-top: var(--space-3); }

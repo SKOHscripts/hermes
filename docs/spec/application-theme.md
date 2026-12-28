@@ -50,7 +50,7 @@ no value of its own and nothing fetched from elsewhere.
   stylesheet, and the script, deferred; no page loads a stylesheet, a script or a font from another origin. The
   colours follow the light or dark setting of the system.
 - **R4.** Every page starts with a header: the name "HERMES", the navigation, and the session. The navigation has
-  two rows (§ Business rules). The first holds "Home" and five headings; a heading leads to the first of its pages
+  two rows (§ Business rules). The first holds "Today" and five headings; a heading leads to the first of its pages
   that the role may read. The second holds the pages of the heading that the page shown is under; the home page
   and a heading with one page have none. The heading of the page shown is marked, and the page shown is marked as
   the current page in the second row, or on its heading when the heading has one page. A page that is under a page
@@ -72,7 +72,7 @@ no value of its own and nothing fetched from elsewhere.
   tables (on a card, the header on the sunken colour, a hairline between rows, the header kept in view, the veil on
   the row under the pointer),
   buttons as pills, fields, groups of fields as cards, the notices (a status, an alert in the error colours, a
-  note), the tiles of the home page. It writes no colour, length or font of its own: every value reads a token. No
+  note), the tiles and the cards of the home page. It writes no colour, length or font of its own: every value reads a token. No
   page writes a style of its own either: only what a copy takes keeps inline styles (the to-do list, the summary of
   a theme, the table of the links to copy), and a drawing, the burn-up of a version or the bar of a release, takes
   its size from the stylesheet. No page scrolls sideways, at any width from 360 px (R17), and a word longer than
@@ -120,7 +120,7 @@ no value of its own and nothing fetched from elsewhere.
   of a work item (`backlog.md` R8), "Sign in" on the sign-in page and "Create the administrator" on the first start.
   Every other button is neutral. The main button is in sight when the page opens (R28). A page that only reads has no
   main button, and a button that deletes is never the main one.
-- **R10.** On a page that says when the cache was last refreshed ("To do", "What HERMES sees", "Work items",
+- **R10.** On a page that says when the cache was last refreshed ("Today", "To do", "What HERMES sees", "Work items",
   "Themes", "Milestones", "Report"), the title stands with the line under it and, beside them, the buttons of the
   page, which go under them
   when the width lacks. The line names the project and its tracker (R5), then says " · last refresh <yyyy-MM-dd
@@ -410,7 +410,7 @@ no value of its own and nothing fetched from elsewhere.
 
   | Heading | Pages, in order |
   |---|---|
-  | Home / Accueil | the home page |
+  | Today / Aujourd'hui | the home page |
   | Work items / Fiches | To do, What HERMES sees, Work items, Categorise, Themes |
   | Releases / Versions | Milestones, Release notes |
   | Links / Liaisons | Links, Synchronise, History |
@@ -507,7 +507,7 @@ no value of its own and nothing fetched from elsewhere.
   (`tools/test_application_theme.py::ApplicationThemeTest.test_navigation_rows_come_from_the_theme`); the cards of
   the application have the hairline edge
   (`tools/test_application_theme.py::ApplicationThemeTest.test_cards_have_an_edge`); the project line under the title of
-  the pages that read the project, and none on the home page, the settings, the roles and the learning page
+  the pages that read the project, and none on the settings, the roles and the learning page
   (`ThemeTest.kt::mutesTheProjectLine`); the learning page, with the path of its copies, measured in Chromium at 360 px,
   not wider than the screen (manual check, 2026-12-25); the pages looked at in Firefox at 1280 and 360 px, light and
   dark (manual check, listed in the pull request).
@@ -663,8 +663,8 @@ no value of its own and nothing fetched from elsewhere.
   tables, one main button per page, the filters on one line, folded panels, tables that scroll in their card on a
   phone. Approved on three pages (SKOHscripts/wip, `docs/theme/preview/hermes-to-do.html`,
   `hermes-work-items.html`, `hermes-milestones.html`), to do page by page.
-- **The rest of the design approved on 2026-12-25** (#242), deferred to #246: the home page of the morning, a page
-  for a version, the words of the navigation.
+- **The rest of the design approved on 2026-12-25** (#242), deferred to #246: the home page of the morning (`skeleton.md`
+  R35) and the page of a version (`forecast.md` R17) are done; the words of the navigation remain.
 - **The other findings of the audit on reading aids** (#245 leaves them): a title inside the name of a folded
   panel, a caption on the six tables that have none, the first cell of a row as its header, a page with the header
   for an unknown address, the right a greyed entry needs as visible text, "Refresh" on "Themes" and "Report", one
@@ -864,7 +864,7 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 - **No main button on the pages that edit a list in place** ("Work items", "Categorise", "Themes", "Milestones"):
   each row or panel has its own "Save", and none of them is what the page is for.
 - **The navigation on two rows** (owner, 2026-12-22, approved on the preview on 2026-12-24, #204): thirteen entries of
-  equal weight became "Home" and five headings; "Learning" is the fourteenth, under "Settings" (#218), and "What HERMES
+  equal weight became "Home", "Today" since #246, and five headings; "Learning" is the fourteenth, under "Settings" (#218), and "What HERMES
   sees" the fifteenth, under "Work items" (#273). Rejected: a menu that opens under the pointer or by a script (it hides
   the pages and asks for a script on every page); a side panel that folds (CFG-35).
 - **A heading leads to a page, it is not a page**: the first page of its list that the role may read, so that a

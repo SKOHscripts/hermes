@@ -91,7 +91,7 @@ internal fun orderedRows(ranks: List<String>, names: List<String>, themes: List<
  * The plan of the [cached] work items of the tracker [of] on that [day], with their [links] to other projects (product R18) and its settings
  * kept in [store]; [oneOffLimit] takes the place of its limit (work-queues R30).
  */
-private fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?, store: LocalStore, oneOffLimit: Int?, day: String): ToDoModel {
+internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?, store: LocalStore, oneOffLimit: Int?, day: String): ToDoModel {
     val profile = of.profile
     val delivery = profile.deliveryTracker
     val settings = ToDoSettings(store, delivery.apiUrl, delivery.project)

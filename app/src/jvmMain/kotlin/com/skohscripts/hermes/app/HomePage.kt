@@ -9,7 +9,6 @@ import kotlinx.html.FlowContent
 import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.div
-import kotlinx.html.h1
 import kotlinx.html.h2
 import kotlinx.html.h3
 import kotlinx.html.li
@@ -24,13 +23,14 @@ internal const val DOCUMENTATION = "https://skohscripts.github.io/hermes/"
 private const val TILE_FEATURES = 4
 
 /**
- * The home page (skeleton R11): one tile per page that the navigation shows to the viewer, under its heading, with what
+ * The home page (skeleton R11): the cards of what waits [today] (R35), then, folded, one tile per page that the navigation shows
+ * to the viewer, under its heading, with what
  * can be done there as the installation stands [here] (feature-guide R5). It is the page shown after an unlock, so it says
  * what the unlock left to say (encryption R10), and what fills the pages while nothing does (skeleton R8, feature-guide R8).
  * It proposes the entry of the applications [menu] (desktop R5) and the guided [tour] (feature-guide R10) or, without one, a
  * [tips] card (R16); both wait while a failure is told (feature-guide R15).
  */
-internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notice: Notice? = null, menu: MenuOffer? = null, tour: Tour? = null, tips: Tips? = null, other: () -> String? = { null }) {
+internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notice: Notice? = null, menu: MenuOffer? = null, tour: Tour? = null, tips: Tips? = null, today: Today? = null, other: () -> String? = { null }) {
     routing {
         get("/") {
             val viewer = call.viewer
@@ -43,14 +43,19 @@ internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notic
             val walk = tour?.onHome(call, installation).takeIf { quiet }
             // One card at most (feature-guide R15): a tip stands neither beside the tour nor beside the proposal of the menu entry.
             val tip = tips?.takeIf { quiet && walk == null && proposed == null && !installation.noToken }?.card(call)
+            val (cards, bearsNoState) = today?.cards(call) ?: (emptyList<TodayCard>() to null)
+            // One thing asked at a time (skeleton R37): the sentence, which stays until it is dealt with, gives way to a tip, which is answered once.
+            val asksForLabels = bearsNoState?.takeIf { quiet && walk == null && proposed == null && tip == null && !installation.noToken && !installation.neverRead && today!!.trackers.first().profile.changedBy(viewer) }
+            val read = if (today == null || !viewer.mayRead("/work-items")) emptyList() else today.trackers.map { it to today.refreshedAt(it) }
+            val old = if (read.isEmpty()) emptyList() else today!!.oldReadings()
             call.respondHtml {
                 pageHead(message("home.pageTitle"))
                 page("/", viewer) {
                     lastNotice(unread, viewer)
-                    div("title-row") {
-                        h1 { +message("home.heading") }
+                    pageTitle(message("home.heading"), line = if (read.isEmpty()) null else ({ projectLines(read, { it.first }) { refreshed(it.second) } })) {
                         if (viewer?.shared != true) a(href = FEATURES_PAGE) { +message("features.all") }
                     }
+                    oldReadingsLine(old)
                     lastNotice(shown)
                     // It names a profile file: for the machine itself, never a shared view (desktop R16).
                     if (viewer?.shared != true && !fromAnotherMachine(call)) lastNotice(other()?.let { Said(it, failed = false) })
@@ -59,24 +64,33 @@ internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notic
                     tip?.let { tipCard(it) }
                     whatFillsThePages(installation, viewer)
                     if (installation.noToken || installation.neverRead) demoButton(installation, viewer, "/")
-                    p { +message("home.intro") }
-                    // The tiles stand under the headings of the navigation, the home page itself aside.
-                    for (heading in headingsFor(viewer).drop(1)) {
-                        section("tile-group") {
-                            h2 { +message(heading.key) }
-                            div("tiles") {
-                                for ((address, key) in heading.pages) {
-                                    section("card") {
-                                        h3 { if (viewer.mayRead(address)) a(href = address) { +message(key) } else +message(key) }
-                                        p { +message("home.${key.removePrefix("nav.")}.what") }
-                                        whatCanBeDone(address, installation, viewer)
-                                    }
-                                }
-                            }
+                    asksForLabels?.let {
+                        p {
+                            +"$it "
+                            a(href = LABELS_PAGE) { +message("labels.link") }
                         }
+                    }
+                    cards.forEach { todayCard(it) }
+                    fold("pages", message("home.pages"), message("home.intro"), open = cards.isEmpty()) {
+                        // The tiles stand under the headings of the navigation, the home page itself aside.
+                        for (heading in headingsFor(viewer).drop(1)) tiles(heading, installation, viewer)
                     }
                     p { a(href = DOCUMENTATION) { +message("home.documentation") } }
                 }
+            }
+        }
+    }
+}
+
+/** The tiles of the pages of a [heading] of the navigation (skeleton R11). */
+private fun FlowContent.tiles(heading: Heading, here: Here, viewer: Viewer?) = section("tile-group") {
+    h2 { +message(heading.key) }
+    div("tiles") {
+        for ((address, key) in heading.pages) {
+            section("card") {
+                h3 { if (viewer.mayRead(address)) a(href = address) { +message(key) } else +message(key) }
+                p { +message("home.${key.removePrefix("nav.")}.what") }
+                whatCanBeDone(address, here, viewer)
             }
         }
     }

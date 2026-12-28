@@ -533,7 +533,8 @@ Each feature of the inventory that this part does not cover goes to the part or 
 
 - **The theme labels**, created, renamed and deleted (BKL-07, BKL-34, BKL-35, BKL-36): the reference does it from
   its page of themes and returns there; they are `themes.md` R11 to R14.
-- **The home page of the morning, a page for a version and the words of the navigation** (#246, deferred).
+- **The words of the navigation** (#246, deferred). The home page of the morning is `skeleton.md` R35, the page of a
+  version `forecast.md` R17.
 - **Closing several work items at once**: a slip on a selection would notify as many people as it has rows, and each
   would be reopened one by one.
 - **The reason of a closing** (not planned, a duplicate): GitLab keeps none, and the labels of the profile that say it
@@ -544,7 +545,7 @@ Each feature of the inventory that this part does not cover goes to the part or 
   the title, where a touch screen and a screen reader find it.
 - **The questions of the steering page** (BKL-02), one block per question: each is answered on the page that holds its
   figures, the dates and the risks on "Milestones" (`forecast.md` R16), what blocks in "Team flow" (`forecast.md` R24),
-  the health of the backlog in R6. A page that gathers them is the home page above.
+  the health of the backlog in R6. The home page gathers them (`skeleton.md` R36).
 - **The freshness of the history** (the rest of BKL-18): on the page "Milestones", `storage.md` R26.
 - **The workflow states typed in a field** (BKL-44, fixture `labelList`) and cleaned when saved (a part of
   BKL-10): dropped. The states are a list of the profile, which refuses a blank or a duplicate instead of removing
