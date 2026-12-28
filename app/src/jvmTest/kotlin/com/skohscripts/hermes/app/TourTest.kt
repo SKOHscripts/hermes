@@ -159,7 +159,7 @@ class TourTest {
     fun waitsAtItsStepTheNextDay() = guided { client ->
         client.press(client.open("/"), "Take the tour")
         client.press(client.open("/work-items"), "Next: To do")
-        client.press(client.open("/to-do"), "Next: Milestones")
+        client.press(client.open("/to-do"), "Next: Releases")
         val waits = "Guided tour The tour waits at step 3 of 7. Continue the tour Quit the tour"
         val step = card(client.open("/milestones"))
         assertTrue(step!!.startsWith("Guided tour, step 3 of 7 "), step)
@@ -193,7 +193,7 @@ class TourTest {
 
             here = installation()
             client.press(client.open("/features"), "Take the tour")
-            for (step in listOf("To do", "Milestones", "Links")) client.press(client.open("/"), "Continue the tour").let { client.press(client.open(it), "Next: $step") }
+            for (step in listOf("To do", "Releases", "Links")) client.press(client.open("/"), "Continue the tour").let { client.press(client.open(it), "Next: $step") }
             assertTrue("step 4 of 7" in card(client.open("/links"))!!)
             here = installation(example.copy(requestTracker = null))
             assertTrue("waits at step 4 of 6." in card(client.open("/"))!!)

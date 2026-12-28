@@ -351,7 +351,7 @@ class ProductPagesTest {
             val text = visible(html)
             for (said in listOf(
                 "app group/app on app.example.org", "lib group/lib on lib.example.org", "6 work items · 1 tracked request (17 %)", "Open 6",
-                "lib Hierarchy at the last refresh: 3 work items read", "Among the 6 open work items: 6 without milestone", "app#13 Thirteen of app core".removeSuffix(" core"),
+                "lib Hierarchy at the last refresh: 3 work items read", "Among the 6 open work items: 6 without release", "app#13 Thirteen of app core".removeSuffix(" core"),
             )) assertTrue(said in text, "$said\n$text")
             assertFalse("Not in this page" in text, text)
         }
@@ -703,7 +703,7 @@ class ProductPagesTest {
     @Test
     fun listsTheMilestonesOfEveryTracker() {
         holdTheSameReleases()
-        fun table(html: String) = rows(html.substringAfter("<caption>Milestones of").substringBefore("</table>"))
+        fun table(html: String) = rows(html.substringAfter("<caption>Releases of").substringBefore("</table>"))
         fun links(html: String) = Regex("href=\"(/work-items\\?[^\"]*)\"").findAll(html.substringAfter("<main")).map { it.groupValues[1] }.toList()
         fun actions(html: String) = Regex("<form action=\"(/milestones[^\"]*)\" method=\"post\">").findAll(html).map { it.groupValues[1] }.toList()
         pages { client ->
@@ -721,7 +721,7 @@ class ProductPagesTest {
             assertEquals(listOf(true, false, true, true, true, false), releases.drop(1).map { it[8].startsWith("Edit") })
             assertTrue("aria-label=\"Edit 1.0 · lib\"" in html && "aria-label=\"Edit 1.0 · app\"" in html, html)
             assertEquals(listOf("/milestones/lib/1", "/milestones/app/1", "/milestones/app/2", "/milestones/lib/2", "/milestones/app", "/milestones/lib"), actions(html))
-            assertEquals(listOf("Figures", "Roadmap · app", "Roadmap · lib", "Roadmap · site", "New milestone · app", "New milestone · lib"), panels(html))
+            assertEquals(listOf("Figures", "Roadmap · app", "Roadmap · lib", "Roadmap · site", "New release · app", "New release · lib"), panels(html))
 
             // Every link to a release, in the table and in the roadmaps, names the tracker: "1.0" alone is a release of three.
             assertTrue(links(html).isEmpty(), "${links(html)}")
@@ -729,15 +729,15 @@ class ProductPagesTest {
             assertEquals(listOf("lib#12", "lib#13"), items(client.get("/work-items?state=all&milestone=1.0&tracker=lib").bodyAsText()))
 
             val text = visible(html)
-            for (said in listOf("app group/app on app.example.org", "site group/site on site.example.org", "Tracker: all", "Milestones of app, lib, site")) assertTrue(said in text, "$said\n$text")
+            for (said in listOf("app group/app on app.example.org", "site group/site on site.example.org", "Tracker: all", "Releases of app, lib, site")) assertTrue(said in text, "$said\n$text")
             // One block of figures for each tracker, never a sum.
-            val figures = Regex("(app|lib|site) work items a week.*?≈ ([\\d.]+) open milestones (\\d+) with a due date (\\d+)").findAll(text.substringBefore("Milestones of app")).map { it.groupValues.drop(1) }.toList()
+            val figures = Regex("(app|lib|site) work items a week.*?≈ ([\\d.]+) open releases (\\d+) with a due date (\\d+)").findAll(text.substringBefore("Milestones of app")).map { it.groupValues.drop(1) }.toList()
             assertEquals(listOf(listOf("app", "2.0", "2", "2"), listOf("lib", "3.0", "2", "2"), listOf("site", "3.0", "2", "2")), figures)
 
             val lib = client.get("/milestones?tracker=lib").bodyAsText()
             assertEquals(listOf("1.0 lib", "2.0 lib"), table(lib).drop(1).map { "${it[0]} ${it[1]}" })
             assertEquals(listOf("/milestones/lib/1?tracker=lib", "/milestones/lib/2?tracker=lib", "/milestones/lib?tracker=lib"), actions(lib))
-            assertEquals(listOf("Roadmap · lib", "New milestone · lib"), panels(lib))
+            assertEquals(listOf("Roadmap · lib", "New release · lib"), panels(lib))
             assertTrue("<section class=\"card\" aria-label=\"Figures\">" in lib && "Tracker: lib" in visible(lib) && "group/app on" !in visible(lib), lib)
         }
 
@@ -752,7 +752,7 @@ class ProductPagesTest {
         for (name in names) hold(name, listOfNotNull(WorkItem(9, "Done", WorkItemState.CLOSED, "", closedAt = "2026-03-02T10:00:00Z").takeIf { name == "app" }))
         pages { client ->
             val text = visible(client.get("/milestones").bodyAsText())
-            assertTrue("lib: The history of the tracker was never read" in text && "and whether the date holds. app: Team throughput: 0.08 work items a week, over the last 12 weeks. New milestone · app" in text && "Figures" !in text, text)
+            assertTrue("lib: The history of the tracker was never read" in text && "and whether the date holds. app: Team throughput: 0.08 work items a week, over the last 12 weeks. New release · app" in text && "Figures" !in text, text)
         }
     }
 
@@ -1234,12 +1234,12 @@ class ProductPagesTest {
             // Its identifier and its title are those of the first milestone of the two others.
             val answer = client.form("/milestones/lib/1?tracker=lib&tracker=other", "title" to "1.0.1", "dueDate" to "2026-05-31")
             assertEquals(HttpStatusCode.SeeOther to "/milestones?tracker=lib", answer.status to answer.headers[HttpHeaders.Location])
-            assertEquals("lib: Milestone 1.0.1 changed." to false, notice.take()?.let { it.text to it.failed })
+            assertEquals("lib: Release 1.0.1 changed." to false, notice.take()?.let { it.text to it.failed })
             assertEquals("/milestones", client.form("/milestones/lib", "title" to "3.0").headers[HttpHeaders.Location])
-            assertEquals("lib: Milestone 3.0 created." to false, notice.take()?.let { it.text to it.failed })
+            assertEquals("lib: Release 3.0 created." to false, notice.take()?.let { it.text to it.failed })
             // lib alone has the identifier 3: it is looked for in the milestones of the tracker of the address.
             client.form("/milestones/lib/3", "title" to "3.1")
-            assertEquals("lib: Milestone 3.1 changed.", notice.take()?.text)
+            assertEquals("lib: Release 3.1 changed.", notice.take()?.text)
             // Each fake refuses any token but its own.
             val project = "/api/v4/projects/group%2Flib/milestones"
             assertEquals(listOf("PUT $project/1", "POST $project", "PUT $project/3"), sent("lib").map { it.substringBefore(" {") })
@@ -1250,18 +1250,18 @@ class ProductPagesTest {
             client.form("/milestones/lib/2", "title" to "2.0", "state" to "close")
             assertEquals("lib: Dry run, nothing was sent. Milestone 2.0: start date 2026-04-01 → -; due date 2026-07-01 → -; closed.", notice.take()?.text)
             client.form("/milestones/app/2", "title" to "2.0", "state" to "close")
-            assertEquals("app: Milestone 2.0 changed.", notice.take()?.text)
+            assertEquals("app: Release 2.0 changed.", notice.take()?.text)
             assertEquals(listOf(1, 3, 0), writes())
             assertEquals(listOf(false, true, true), names.map { name -> milestones(name).single { it.id == 2L }.open })
             dryRuns[1].turn(false)
 
             // site is only read: a form sent all the same reaches nothing.
             client.form("/milestones/site/1", "title" to "1.0.1")
-            assertEquals("site: The milestone could not be saved: site is read-only in the profile." to true, notice.take()?.let { it.text to it.failed })
+            assertEquals("site: The release could not be saved: site is read-only in the profile." to true, notice.take()?.let { it.text to it.failed })
             client.form("/milestones/site", "title" to "3.0")
-            assertEquals(List(2) { "milestones: site: The milestone could not be saved: site is read-only in the profile." }, err)
+            assertEquals(List(2) { "milestones: site: The release could not be saved: site is read-only in the profile." }, err)
             client.form("/milestones/lib", "title" to " ")
-            assertEquals("lib: A milestone needs a title.", notice.take()?.text)
+            assertEquals("lib: A release needs a title.", notice.take()?.text)
 
             for (address in listOf("/milestones", "/milestones/1", "/milestones/other", "/milestones/other/1", "/milestones/lib/99", "/milestones/app/3")) {
                 assertEquals(HttpStatusCode.NotFound, client.form(address, "title" to "3.0").status, address)
@@ -2214,7 +2214,7 @@ class ProductPagesTest {
 
         // "0.1" is a milestone of app: lib says that it has none of that name, and its item is not "already as asked".
         client.form("/work-items/bulk", *both, "milestone" to "0.1")
-        assertEquals("Changed: 1. Already as asked: 0. lib has no milestone 0.1." to true, notice.take()?.let { it.text to it.failed })
+        assertEquals("Changed: 1. Already as asked: 0. lib has no release 0.1." to true, notice.take()?.let { it.text to it.failed })
         client.form("/work-items/bulk", *both, "item" to "site#12", "addLabels" to "late")
         assertEquals("Changed: 2. Already as asked: 0. Failed: site#12 (site is read-only in the profile)." to true, notice.take()?.let { it.text to it.failed })
         assertEquals(listOf("edit: site#12: site is read-only in the profile"), err)

@@ -27,7 +27,7 @@ each one needs.
 - **Dependencies** ([dependencies](../inventory/dependencies.md)): "blocked by" links become a readable table; a
   blocked item gets its blocker's milestone and a lower priority never wins over what it unblocks. A panel lists
   what each blocked item waits for, and the order to treat the themes in.
-- **Backlog** ([backlog](../inventory/backlog.md)): a filterable backlog with an edit panel, bulk edits, milestones,
+- **Backlog** ([backlog](../inventory/backlog.md)): a filterable backlog with an edit panel, bulk edits, releases,
   labels and a hygiene panel for stale or incomplete items.
 - **Categorisation** ([categorisation](../inventory/categorisation.md)): one page lists the items that miss a
   criterion (type, state, any label family you define) and fixes them row by row.
@@ -38,7 +38,7 @@ each one needs.
   the order are readable, each line says what it is tied to, and the waiting list is grouped by blocker.
 - **Themes** ([themes](../inventory/themes.md)): group items by theme, see progress per theme and a prioritised list
   for each.
-- **Forecasts** ([forecasting](../inventory/forecast.md)): throughput, projected end per milestone, a cautious
+- **Forecasts** ([forecasting](../inventory/forecast.md)): throughput, projected end per release, a cautious
   Monte Carlo date, burn-up, team flow and a roadmap timeline, counted in working days.
 - **Weekly report** ([weekly report](../inventory/weekly-report.md)): what was created, closed, blocked and moved over
   7, 14 or 30 days.

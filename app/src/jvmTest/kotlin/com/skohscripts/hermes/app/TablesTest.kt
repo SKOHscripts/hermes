@@ -175,7 +175,7 @@ class TablesTest {
         fun ranks(page: String) = header(pages.getValue(page)).groupBy({ it.second.substringAfter(" fold-", "always") }, { it.first })
         assertEquals(
             mapOf(
-                "always" to listOf("", "Item", "Title"), "2" to listOf("State", "Edit"), "3" to listOf("Priority", "Milestone"),
+                "always" to listOf("", "Item", "Title"), "2" to listOf("State", "Edit"), "3" to listOf("Priority", "Release"),
                 "4" to listOf("Theme", "Assignee"), "5" to listOf("Other labels", "Updated"),
             ),
             ranks("/work-items"),

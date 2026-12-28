@@ -166,7 +166,7 @@ CI robot works with GitLab only.
 ## Steer several trackers
 
 From version 1.2.0, one HERMES steers up to 20 projects at once, on GitLab, on GitHub or on both. "To do", "Work items",
-"Categorise", "Themes", "Milestones", "Release notes", "Report" and "History" then cover them all, with a filter
+"Categorise", "Themes", "Releases", "Release notes", "Report" and "Sync log" then cover them all, with a filter
 "Tracker". A work item has the name of its tracker before its number, `app#12`, and each change goes to the tracker of
 its work item. The page "Product", beside "Report", puts the trackers side by side and lists the work items that wait for
 another tracker. "What HERMES sees" names the one that holds work up in several of them.
@@ -240,38 +240,38 @@ The rules are in the [product specification](../spec/product.md).
 
 ## What each page does
 
-The page of work items is the inventory of the backlog: every item of the project, filtered by state, milestone,
-label, type or a search, with what each one lacks (a workflow state, a theme, a milestone, an assignee), the open
+The page of work items is the inventory of the backlog: every item of the project, filtered by state, release,
+label, type or a search, with what each one lacks (a workflow state, a theme, a release, an assignee), the open
 items nobody has touched for a month, and an export of the list as CSV. The type tells an item that answers a request,
 a "tracked request", from a "development": an item is a tracked request as soon as a request is linked to it on the
 links page. The page opens on its list. Under the title, the filters stand on one line: the state as three buttons
-that say how many items each would list, then the milestone, the label and the type, then a search by number or by a
+that say how many items each would list, then the release, the label and the type, then a search by number or by a
 part of the title; on a phone these are folded under "Filters", which says how many are on. The panels "Team flow", "Dependencies" and "Backlog hygiene" come next, side by side and folded
 until you open them, each with a line that says what it holds; then the count of the list, and the list. A row gives
 the number of the item, its title with the day of its last update and its other labels, then its state, its
-priority, its theme, its milestone and its assignee, each in a column of its own: the state and the priority show
+priority, its theme, its release and its assignee, each in a column of its own: the state and the priority show
 their value alone ("review", "1"), and a chip "missing" stands where the item lacks one. When the tracker links work
 items as parent and children, a child is listed under its parent, the tasks of an item too, and the last comment a
 person wrote on an item is under its title; a line above the list says how that read went, and when the tracker
 could not be read for it. "Edit", at the end of a row, opens the page of the item. Each field shows what the item
 has today, "unchanged: review", and keeps it unless you choose another value: its workflow state, its priority, its
-milestone, its assignee, whether it is open or closed, its labels and its themes, sent to the tracker in one change,
+release, its assignee, whether it is open or closed, its labels and its themes, sent to the tracker in one change,
 and the items that block it, which you untick or add by their numbers. HERMES then updates the "blocked by" links of
 the tracker and the section of the description, whose previous text it keeps. A number that is not another work item
-of the project is refused, and nothing is written. An item that you close keeps its labels, its milestone and its
+of the project is refused, and nothing is written. An item that you close keeps its labels, its release and its
 blockers; it moves under "Closed", where "Edit" can reopen it, and the items it blocked are freed at the next
 synchronisation. To change several items at once, tick their rows and open "Change the selected work items",
-which stays at the bottom of the window: a milestone to set or to remove, labels to add or to remove, a theme to add
+which stays at the bottom of the window: a release to set or to remove, labels to add or to remove, a theme to add
 or to remove. The page then says how many items changed and which ones failed. The panel "Dependencies" names every
 open item that declares a blocker, what still blocks it and what is already lifted, and the page warns when an open
 item waits for an item planned for a later release.
 
-The "Milestones" page lists the releases of the project and lets you create one and, from the menu "Edit" of its row,
+The "Releases" page lists the releases of the project and lets you create one and, from the menu "Edit" of its row,
 change its dates and its description, close it or reopen it. For each release it shows where it stands: the progress,
 what is done and what remains, the end projected from the pace of the team, counted in working days, and how late or
 early that is against the due date; a cautious date, which 85 % of the simulated futures meet; a risk; and a warning
 when a version would still be running at the start of the next one. The figures above the table give the pace of the
-team and how it was measured, the effort that remains in all the releases, and how many milestones are open and dated.
+team and how it was measured, the effort that remains in all the releases, and how many releases are open and dated.
 What remains is weighed: a work item far in the workflow counts for less than one that has not started, by the days
 the team spends in each state, which HERMES records at each refresh; the weighed figure follows the count when it
 differs, and a sentence under the figures says what it rests on. Once the history of the tracker has been read, and
@@ -286,7 +286,7 @@ further, or reads it all again once it is done.
 Under the table, the folded panel "Roadmap" places the dated releases on one time axis
 and tells which ones overlap, as the table does, where a gap is left between two, and which release holds more than the
 team delivers in its window, with what to carry over to the next one; its line says how many releases are placed, and
-how many are overloaded or late. "New milestone", folded under it, creates one. The title of a release opens its
+how many are overloaded or late. "New release", folded under it, creates one. The title of a release opens its
 page, as its name does wherever HERMES says it, and the list of work items filtered on a release has a line that leads
 there. The page says its risk and its dates under its title, then its figures: the
 progress, what remains, the projected end, the cautious date and, when the release has a due date, the chance to be
@@ -389,7 +389,7 @@ the project, which registers a linked request that is not resolved as a blocker 
 is resolved. The page lists these three steps, and says which one your profile leaves out, and why. A synchronisation
 that lasts more than a second shows its progress: the step it is at, the time since it started, and the time left,
 which HERMES learns from your earlier synchronisations (none is shown for the first one). It goes on if you close the
-page, and its result is on the page "History". "Preview the
+page, and its result is on the page "Sync log". "Preview the
 synchronisation" shows, without writing anything, what the whole operation would write: first the count of the writes,
 in all and by kind, then the labels, the steering block and the related marks that the requests would change on each
 linked work item, then each change the dependency run would make and why, with the lines of the description that would
@@ -407,7 +407,7 @@ you turn the dry run off. `hermes --dry-run` keeps it on whatever was chosen. On
 would write more than 50 changes shows them first and waits for your confirmation. The rules are in the [dry-run
 specification](../spec/dry-run.md).
 
-The "Milestones" page lists the milestones of the project, creates one and changes one: its title, its dates, its
+The "Releases" page lists the releases of the project (the milestones of your tracker), creates one and changes one: its title, its dates, its
 description, and whether it is open or closed. The rules are in the [backlog specification](../spec/backlog.md).
 
 The "Categorise" page lists the open work items that miss a label your profile asks for: a priority, a theme, a
@@ -444,7 +444,7 @@ page ends with what HERMES checks, and says what it could not check and why. It 
 how many insights the page shows, and the checks to leave out. The rules are in the
 [insights specification](../spec/insights.md).
 
-"To do", "Milestones", the page of a release, the report of a theme and "Product" show, above their list, the
+"To do", "Releases", the page of a release, the report of a theme and "Product" show, above their list, the
 insights that are about what they list ("Product": those about two trackers or more): two at most, or what
 `insights.perPage` says (0 for none), each with its fact, what HERMES suggests and its first button. The weekly report proposes the 3 heaviest, each with a link "Remove": the choice is
 in the address of the report, and a shared view shows none.
@@ -521,7 +521,7 @@ data directory is readable by your user only, and a backup of your home director
 rules are in the [machine learning specification](../spec/machine-learning.md).
 
 To show the state of the requests to a person who has no role, the administrator creates a share link on the
-"Roles" page. Whoever opens it reads the links, the work items, the milestones, the themes and the report, and
+"Roles" page. Whoever opens it reads the links, the work items, the releases, the themes and the report, and
 changes nothing; the links page gives the link of its current view, filters included. "Create a new link" ends
 the link before it, and "Stop sharing" ends them all. HERMES answers on your machine only: start it with
 `hermes --network` for another machine to open the link, on a network you trust, since nothing is encrypted. Until
@@ -550,7 +550,7 @@ yours in both: they come from the profile and from the tracker.
 The pages have the look of the suite and follow the light or dark setting of your system; nothing is fetched
 from another site, fonts included. A page comes back where you left it after you send one of its forms.
 
-The "History" page keeps what each synchronisation did: the requests whose data changed, the work items written
+The "Sync log" page keeps what each synchronisation did: the requests whose data changed, the work items written
 with their labels and their description, the refresh, and every write of the dependency run with its cause; and
 what HERMES read by itself. The entries are grouped by run, the last one open; a failure stays there after its
 notice is gone. The rules are in the [history specification](../spec/history.md).
@@ -567,9 +567,9 @@ every page, brings you back. "All the features", beside its title, opens the pag
 by page. The name of a feature leads to its place; when the feature is not available, its line says what it needs, a
 key of your profile or a right for example. You can search the table, or keep what the last version brought.
 
-The navigation has two rows. The first holds "Today" and five headings: "Work items" (To do, What HERMES sees, Work
-items, Categorise, Themes), "Releases" (Milestones, Release notes), "Links" (Links, Synchronise, History), "Report" and
-"Settings" (Settings, Roles, Learning). A heading opens the first of its pages, and the second row shows the pages of
+The navigation has two rows. The first holds "Today" and five headings: "Steer" (To do, What HERMES sees, Work
+items, Categorise, Themes), "Deliver" (Releases, Release notes), "Connect" (Links, Synchronise, Sync log), "Report" and
+"Set up" (Settings, Roles, Learning). A heading opens the first of its pages, and the second row shows the pages of
 the heading you are in. The cards and the tiles of "Today" stand under the same headings.
 
 ## The CI robot

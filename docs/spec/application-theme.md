@@ -23,7 +23,7 @@ of a text by its role, the values that recede, the dots of the themes, the bars 
 R25, #244, implemented on 2026-12-25), then the states of the header as chips, the list of a page before what
 explains it, the menu of a row on "Milestones" and "Themes", the landmarks, the notice that says a failure and the
 first screen (#245: R4, R8 to R11, R13, R16 and R24 as rewritten, and R26 to R28, implemented on 2026-12-25). The header and the filters on a phone and the sentence of a state for the
-keyboard (R29 to R31, #246) are implemented on 2026-12-28.
+keyboard (R29 to R31, #246) are implemented on 2026-12-28, as are the words of the interface (R32, R33, #246).
 Tickets: #37, #204, #242, #243, #244, #245, #246.
 
 ## 1. Business need
@@ -418,6 +418,12 @@ no value of its own and nothing fetched from elsewhere.
   the name is not there.
 - **R31.** When the keyboard reaches a state of the header (R4), its sentence shows under it, over the page, which does
   not move; it is never wider than the window.
+- **R32.** The interface, in each language, gives one thing one word (§ Business rules, table of the words), on the
+  pages, the titles of the browser, the names read aloud, the messages, the feature table, the tour, the tips, the
+  report and the documentation. A retired word comes back in a catalogue only in the keys that the table leaves to
+  it.
+- **R33.** A heading of the navigation with several pages names an activity, never one of them. With several trackers
+  the last heading, "Report" alone otherwise, is "Review" / "Faire le point" and holds "Report" and "Product".
 
 ### Business rules and data
 
@@ -426,11 +432,22 @@ no value of its own and nothing fetched from elsewhere.
   | Heading | Pages, in order |
   |---|---|
   | Today / Aujourd'hui | the home page |
-  | Work items / Fiches | To do, What HERMES sees, Work items, Categorise, Themes |
-  | Releases / Versions | Milestones, Release notes |
-  | Links / Liaisons | Links, Synchronise, History |
-  | Report / Rapport | Report, then Product / Produit for a product of several trackers (`product.md` R44) |
-  | Settings / Réglages | Settings, Roles, Learning |
+  | Steer / Piloter | To do, What HERMES sees, Work items, Categorise, Themes |
+  | Deliver / Livrer | Releases, Release notes |
+  | Connect / Relier | Links, Synchronise, Sync log |
+  | Report / Rapport | Report; for a product of several trackers (`product.md` R44) the heading is Review / Faire le point, with Report and Product / Produit |
+  | Set up / Configurer | Settings, Roles, Learning |
+
+- **The words of the interface** (R32). The code, the addresses and the specs keep the words of the trackers
+  (`milestone` is the name of a field); the interface says the words of this table.
+
+  | The thing | English | French | Never |
+  |---|---|---|---|
+  | what the team delivers | release | version | "milestone" / "jalon", but where the reader must find the object in the tracker (help of a setting) or reads what HERMES writes there (lines of a dependency run and of a dry run) |
+  | the number of a software, the target version of a request | version | version | "release" |
+  | the unit of work of the delivery tracker | work item | fiche | "issue", "ticket" |
+  | what each synchronisation did (page `/history`) | sync log | journal | "history" / "historique" |
+  | what was read in the tracker or recorded of the work items over time | history | historique | "sync log" / "journal" |
 
   Nothing opens under the pointer and no script is needed: the second row is always shown. The addresses of the
   pages do not change. A shared view keeps the headings that still hold one of its pages (`exports-and-sharing.md`
@@ -681,6 +698,9 @@ no value of its own and nothing fetched from elsewhere.
 - R31: the sentence of the chip drawn on its focus, out of the cut of the band
   (`tools/test_application_theme.py::ApplicationThemeTest.test_sentence_of_a_state_on_focus`); shown inside the window at
   360 and 1280 px, by the keys of a person (`tools/layout_check.mjs`, pass "phone").
+- R32: no catalogue holds a retired word outside the keys left to it (`WordsTest.kt::noRetiredWordComesBack`).
+- R33: in both languages, for a signed-in reader, a shared view and a product of several trackers, no heading of
+  several pages has the name of one of them (`WordsTest.kt::noHeadingHasTheNameOfOneOfItsPages`).
 
 ### Out of scope
 
@@ -868,6 +888,8 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R29 | `assets/app.css`, `assets/app.js` | `tools/test_application_theme.py`, `tools/layout_check.mjs` |
 | R30 | `BacklogPage.kt` (`filterForm`), `assets/app.css` | `BacklogPageTest.kt`, `tools/test_application_theme.py`, `tools/layout_check.mjs` |
 | R31 | `ToDoView.kt` (`stateOfHeader`), `assets/app.css` | `tools/test_application_theme.py`, `tools/layout_check.mjs` |
+| R32 | `messages.properties`, `messages_fr.properties` | `WordsTest.kt` |
+| R33 | `ToDoView.kt` (`HEADINGS`, `headingsFor`) | `WordsTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -1218,6 +1240,12 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   only the element right after it was put under it. In "Blocked by" that element is a hidden field, so the first box
   stood at the right of the card and past the window. `tools/layout_check.mjs` now opens the form of a blocked work
   item.
+- **One word for each thing** (2026-12-28, #246, accepted by the owner on 2026-12-27): headings are verbs, so that
+  none can meet the name of a page. "Release" / "version" is what the team delivers: the trackers call it a
+  milestone, which a team reads as a step of a plan. The page of the synchronisations is "Sync log" / "Journal",
+  because "History" also named what is read in the tracker; rejected: "Synchronisations", too close to the page
+  "Synchronise" beside it. The addresses and anchors keep their old words, so that bookmarks live. A text written to
+  a tracker or read back from one did not change.
 - **The navigation of a phone scrolls** (2026-12-28, #246, R29): on two rows that wrap, the header took 249 px of a
   phone at 360 px, and 133 on one line each. Rejected: a menu behind a button, one more press for every page. The order
   of the keyboard stays that of the page, the navigation then the states, although the states are drawn first: they lead

@@ -103,7 +103,7 @@ class CategorisationPageTest {
             val html = answer.bodyAsText()
             for (part in listOf(
                 "<html lang=\"en\">", "<title>Categorise · HERMES</title>", "<div class=\"title-row\"><div><h1>Categorise</h1>",
-                "<li><a href=\"/to-do\">To do</a></li>", "<li><a href=\"/categorisation\" aria-current=\"page\">Categorise</a></li>", "<li><a href=\"/milestones\">Releases</a></li>",
+                "<li><a href=\"/to-do\">To do</a></li>", "<li><a href=\"/categorisation\" aria-current=\"page\">Categorise</a></li>", "<li><a href=\"/milestones\">Deliver</a></li>",
                 "<p class=\"muted\">$PROJECT on gitlab.example.org</p>", "<section class=\"card\" aria-label=\"Figures\"><dl class=\"figures\">",
                 // The choices on one line: the criteria as segments that send the form, then the lists, the box and "Filter".
                 "<form action=\"/categorisation\" method=\"get\" class=\"filters\"><div class=\"segmented\" role=\"group\" aria-label=\"Missing\">" +

@@ -228,7 +228,7 @@ class ThemeTest {
         try {
             HttpClient().use { client ->
                 val refreshes = setOf("/to-do", "/work-items", "/milestones")
-                for ((page, heading) in listOf("/to-do" to "To do", "/work-items" to "Work items", "/themes" to "Themes", "/milestones" to "Milestones", "/report" to "Weekly report")) {
+                for ((page, heading) in listOf("/to-do" to "To do", "/work-items" to "Work items", "/themes" to "Themes", "/milestones" to "Releases", "/report" to "Weekly report")) {
                     val html = flat(client.get("http://127.0.0.1:${running.port}$page").bodyAsText())
                     val title = Regex(
                         "<div class=\"title-row\"><div><h1>([^<]*)</h1><p class=\"muted\">example-group/example-project on 127\\.0\\.0\\.1 · last refresh " +
@@ -366,12 +366,12 @@ class ThemeTest {
     fun showsTheHeader() {
         val open = flat(header("/links", Viewer(null, Permission.entries.toSet(), open = true)))
         assertTrue(open.startsWith("<div><a href=\"#content\" class=\"skip\">Skip to the content</a><header class=\"app-bar\"><div class=\"app-band\"><div class=\"app-row\"><span class=\"app-name\">HERMES</span><nav class=\"tabs\" aria-label=\"Pages\"><ul><li><a href=\"/\">Today</a></li>"), open)
-        assertEquals(listOf("Today", "Work items", "Releases", "Links", "Report", "Settings"), entries(open, "tabs"))
+        assertEquals(listOf("Today", "Steer", "Deliver", "Connect", "Report", "Set up"), entries(open, "tabs"))
         assertEquals(listOf("/", "/to-do", "/milestones", "/links", "/report", "/settings"), Regex("href=\"([^\"]+)\"").findAll(row(open, "tabs")).map { it.groupValues[1] }.toList())
-        assertTrue("<nav class=\"subtabs\" aria-label=\"Links\">" in open, open)
-        assertEquals(listOf("Links", "Synchronise", "History"), entries(open, "subtabs"))
+        assertTrue("<nav class=\"subtabs\" aria-label=\"Connect\">" in open, open)
+        assertEquals(listOf("Links", "Synchronise", "Sync log"), entries(open, "subtabs"))
         // The heading of the page shown, then the page itself.
-        assertEquals(listOf("<a href=\"/links\" aria-current=\"true\">Links</a>", "<a href=\"/links\" aria-current=\"page\">Links</a>"), marks(open))
+        assertEquals(listOf("<a href=\"/links\" aria-current=\"true\">Connect</a>", "<a href=\"/links\" aria-current=\"page\">Links</a>"), marks(open))
         assertTrue("</nav><p class=\"app-state\"><a href=\"/login\" class=\"chip chip-short\"" in open && "role=\"note\"" !in open, open)
         assertFalse("/logout" in open || "/quit" in open || "aria-disabled" in open || "data-shared" in open)
         // Every page of the navigation stands under one heading, and the home page under none.
@@ -380,11 +380,11 @@ class ThemeTest {
 
         val reader = flat(header("/links", Viewer("Reader", setOf(Permission.LINKS_READ, Permission.RELEASE_NOTES_READ, Permission.OWN_SETTINGS), open = false, window = true)))
         // A heading with no page to read is greyed, with the right of its first page; one page to read is enough for a link, to that page.
-        assertTrue("<li><a href=\"/insights\">Work items</a></li><li><a href=\"/release-notes\">Releases</a></li>" in reader, reader)
-        assertTrue("<li><span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Report</span></li><li><a href=\"/settings\">Settings</a></li>" in reader, reader)
+        assertTrue("<li><a href=\"/insights\">Steer</a></li><li><a href=\"/release-notes\">Deliver</a></li>" in reader, reader)
+        assertTrue("<li><span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Report</span></li><li><a href=\"/settings\">Set up</a></li>" in reader, reader)
         assertEquals(
             "<li><a href=\"/links\" aria-current=\"page\">Links</a></li><li><span aria-disabled=\"true\" title=\"Needs the right: Delivery pages: read\">Synchronise</span></li>" +
-                "<li><span aria-disabled=\"true\" title=\"Needs the right: History: read\">History</span></li>",
+                "<li><span aria-disabled=\"true\" title=\"Needs the right: Sync log: read\">Sync log</span></li>",
             row(reader, "subtabs").substringAfter("<ul>").substringBefore("</ul>"),
         )
         assertTrue("Signed in as Reader" in visible(reader) && "<form action=\"/logout\" method=\"post\">" in reader)
@@ -524,12 +524,12 @@ class ThemeTest {
             assertFalse("subtabs" in html, address)
         }
         val preview = flat(header("/sync/preview", everything))
-        assertEquals(listOf("<a href=\"/links\" aria-current=\"true\">Links</a>", "<a href=\"/sync\" aria-current=\"true\">Synchronise</a>"), marks(preview))
+        assertEquals(listOf("<a href=\"/links\" aria-current=\"true\">Connect</a>", "<a href=\"/sync\" aria-current=\"true\">Synchronise</a>"), marks(preview))
         val edit = flat(header("/work-items/5/edit", everything))
-        assertEquals(listOf("<a href=\"/to-do\" aria-current=\"true\">Work items</a>", "<a href=\"/work-items\" aria-current=\"true\">Work items</a>"), marks(edit))
+        assertEquals(listOf("<a href=\"/to-do\" aria-current=\"true\">Steer</a>", "<a href=\"/work-items\" aria-current=\"true\">Work items</a>"), marks(edit))
         assertEquals(listOf("To do", "What HERMES sees", "Work items", "Categorise", "Themes"), entries(edit, "subtabs"))
         val draft = flat(header("/release-notes/3", everything))
-        assertEquals(listOf("<a href=\"/milestones\" aria-current=\"true\">Releases</a>", "<a href=\"/release-notes\" aria-current=\"true\">Release notes</a>"), marks(draft))
+        assertEquals(listOf("<a href=\"/milestones\" aria-current=\"true\">Deliver</a>", "<a href=\"/release-notes\" aria-current=\"true\">Release notes</a>"), marks(draft))
         // An address that only starts like a page is not under it.
         for (outside in listOf("", "/login", "/themesque", "/work-items.csv")) {
             val html = flat(header(outside, everything))
@@ -555,12 +555,12 @@ class ThemeTest {
         assertTrue("<header class=\"app-bar\" data-shared=\"true\">" in shared, shared)
         assertTrue(shared.trimEnd().endsWith("</header>\n  <p role=\"note\">Read-only view, shared by a link.</p>\n</div>"), shared)
         // The five pages under their headings: a heading left with one page is that page, without a second row.
-        assertEquals(listOf("Today", "Work items", "Releases", "Links", "Report"), entries(flat(shared), "tabs"))
-        assertEquals(listOf("<a href=\"/links\" aria-current=\"page\">Links</a>"), marks(shared))
+        assertEquals(listOf("Today", "Steer", "Deliver", "Connect", "Report"), entries(flat(shared), "tabs"))
+        assertEquals(listOf("<a href=\"/links\" aria-current=\"page\">Connect</a>"), marks(shared))
         assertFalse("subtabs" in shared)
         val items = flat(header("/work-items", Viewer(null, SHARED_RIGHTS, open = false, shared = true)))
         assertEquals(listOf("Work items", "Themes"), entries(items, "subtabs"))
-        assertTrue("<li><a href=\"/work-items\" aria-current=\"true\">Work items</a></li><li><a href=\"/milestones\">Releases</a></li>" in items, items)
+        assertTrue("<li><a href=\"/work-items\" aria-current=\"true\">Steer</a></li><li><a href=\"/milestones\">Deliver</a></li>" in items, items)
         val sheet = ThemeTest::class.java.getResource("/assets/app.css")!!.readText()
         for (rule in listOf("form[method=\"post\"]:not(:has(table))", "form[method=\"post\"] :is(fieldset, input)", "a[href*=\"/edit\"]")) {
             assertTrue(".app-bar[data-shared] ~ $rule" in sheet && ".app-bar[data-shared] ~ * $rule" in sheet, rule)
