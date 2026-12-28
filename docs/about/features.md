@@ -121,6 +121,8 @@ passwords, a role also needs the right that goes with a feature.
 
 - **Change the settings of the project**: The words, the states and the rules of your project, each one explained, and checked before they are saved.\
   Needs: your own project (not the demo).
+- **Choose what each tracker takes part in** (since 1.2.0): For a profile that lists its trackers: one box for each part of the steering, for each tracker.\
+  Needs: your own project (not the demo), a profile that lists its trackers in `product`.
 - **Give the tokens of the trackers**: A token lets HERMES read your project in your name; it stays in the keyring of your session.\
   Needs: your own project (not the demo).
 - **Encrypt the data with a passphrase**: Whoever gets a copy of the files of HERMES then reads nothing in them without the passphrase.\

@@ -114,6 +114,17 @@ private val NOTHING = JsonObject(emptyMap())
 
 private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.content.orEmpty()
 
+/**
+ * The boxes of one tracker of a profile that reads (settings R14): its [name], the parts it takes part in ([ticked]),
+ * those of its [role] and those that its connector can feed ([fed]).
+ */
+class TrackerBoxes(val name: String, val ticked: Set<Part>, val role: Set<Part>, val fed: Set<Part>)
+
+/** The boxes of `product.trackers[n]` of a profile that [parseProduct] accepts. */
+fun trackerBoxes(tracker: JsonObject): TrackerBoxes = Listed("", tracker).let {
+    TrackerBoxes(it.name, it.parts, DEFAULT_PARTS.getValue(it.role), FED_PARTS[tracker.text("provider")] ?: Part.entries.toSet())
+}
+
 /** Reads a profile of either form (product R1), listing every problem as `parseProfile` does. */
 fun parseProduct(text: String): Product {
     val root = parseJson(text)

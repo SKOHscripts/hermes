@@ -9,7 +9,7 @@ Status: the settings page, the secrets and the diagnostic implemented on 2026-12
 setting on 2026-12-22 (#203), the key no longer used on 2026-12-27 (#288), one press that saves all on 2026-12-27
 (#346), what was refused at the top of the page on 2026-12-27 (#347), a secret that serves at once on 2026-12-27 (#348),
 the link of a page to the setting that it lacks (R10) on 2026-12-27 (#349), what a token must be (a part of R5) on
-2026-12-27 (#353).
+2026-12-27 (#353), the boxes of the parts of each tracker (R14) on 2026-12-28 (#284).
 The home page is `skeleton.md` R11. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it
 names; the roles are in `roles-permissions.md`.
 Tickets: #23, #155, #203, #288, #346, #347, #348, #349, #353.
@@ -52,8 +52,8 @@ changes without opening a specification.
   an object with the box ticked and no key filled is written empty. A field left blank, or on "default", writes no key
   (CFG-01), but for a list that the profile must hold and that may be empty, `categorisation.criteria`: it is written
   empty, and its field is not marked "(required)" as those of the other keys that the profile must hold. A profile that
-  lists its trackers in `product` (`product.md` R1) has no form: the page says "This profile lists its trackers in its
-  product key: change it in the file.", and `POST /settings/profile` answers 409 and leaves the file as it is. When the
+  lists its trackers in `product` (`product.md` R1) has no form of this kind: the page has the boxes of R14, and
+  `POST /settings/profile` answers 409 and leaves the file as it is. When the
   file, of either form, holds a key that HERMES no longer uses (`skeleton.md` R6), a text under "Profile" says so: what
   replaces the key, that a save takes it out (R3), and which version of WALL-E still needs it.
 - **R3.** `POST /settings/profile`, for "settings and roles", builds a profile from the form and checks it as a
@@ -104,10 +104,33 @@ changes without opening a specification.
 - **R10.** When a page lacks a setting for what it shows, it says so, followed by "Settings", a link to the field of
   that setting for whoever may change it; the link leads to the box of the object around it when the profile leaves this
   object out, since the keys of a box that is not ticked are not written (R2). For a profile that lists its trackers,
-  which has no form (R2), the sentence stands alone. These pages are "To do" (`work-queues.md` R23), "Categorise"
+  which has no field for them (R2), the sentence stands alone. These pages are "To do" (`work-queues.md` R23), "Categorise"
   (`categorisation.md` R10), "Themes" (`themes.md` R4), "Links" (`links.md` R3) and "What HERMES sees"
   (`insights.md` R17); the table of the features and the
   home page lead to the same place (`feature-guide.md` R3).
+
+- **R14.** For a profile that lists its trackers in `product`, the page shows under "Profile", for "settings and roles",
+  a form of its own: what each of the six parts does, one sentence each, then one group of boxes for each tracker of the
+  product, request trackers included, in the order of the file, one box for each part (`product.md` R48), ticked as the
+  file says or, without the key `parts`, as the role of the tracker says. The box of a part that the connector cannot
+  feed is greyed, and the group says why in words: "HERMES reads this tracker one request at a time: it cannot feed the
+  greyed parts." Its button is "Save the parts". Under the form: "This profile lists its trackers in its product key:
+  change everything else in the file." A file that cannot be read as a profile has no such form: the page then says
+  "This profile lists its trackers in its product key: change it in the file."
+  - `POST /settings/parts`, for "settings and roles", changes the `parts` of the trackers in the file and nothing else:
+    the other keys, known or not, those that HERMES no longer uses among them, keep their order and their values (the
+    spacing of the file is that of a save of R3). A tracker whose boxes are those of its role gets no `parts` key; one
+    whose boxes say what it already says, and are not those of its role, keeps what it wrote. A key `parts` that writes
+    the parts of the role is taken out by the next press of the button.
+  - The result is checked as a profile is read (`product.md` R48), so a greyed part sent all the same and a tracker
+    without any box are refused: the file stays, and the page answers 400 as in R3, with the boxes as sent, each problem
+    under its tracker and a link to it at the top.
+  - The file before is kept, the notice and the restart are those of R3 and R4. While this version does not start with
+    every profile that it reads (`product.md`, status), a save whose result it would not start with says so after the
+    notice, as a failure: "But this version of HERMES does not start with this profile: &lt;why&gt;".
+  - A form sent from another site is refused. A file that no longer lists trackers, or lists other names or another order
+    than the form, or that no longer reads as a profile, answers 409 and stays as it is. A form that changes nothing in
+    the file writes nothing.
 
 #### The secrets
 
@@ -211,6 +234,13 @@ changes without opening a specification.
   (`SettingsPageTest.kt::typesAListOfKnownTexts`).
 - R2, R3: a key no longer used, named with what replaces it for both forms of the profile, left out by a save and
   kept in the copy (`SettingsPageTest.kt::leavesOutAKeyNoLongerUsed`).
+- R14: the boxes of each tracker, ticked, greyed with the reason, the sentence under them
+  (`SettingsPageTest.kt::showsTheBoxesOfTheParts`); only the parts changed, the order kept, the file read again with the
+  same trackers, nothing written for the same boxes (`SettingsPageTest.kt::savesTheParts`); a greyed part and no box
+  refused (`SettingsPageTest.kt::refusesParts`); another site, a file changed meanwhile
+  (`SettingsPageTest.kt::keepsThePartsForItsFile`); the start that would refuse, said
+  (`SettingsPageTest.kt::saysThatTheStartRefusesTheParts`); nothing of it for a role without "settings and roles"
+  (`RolesPagesTest.kt::keepsThePartsFromOwnSettings`).
 - R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals counted at the top of the
   page, each with a link to its field, the file untouched; a file that cannot be written
   (`SettingsPageTest.kt::savesTheProfile`).
@@ -292,6 +322,7 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 |---|---|
 | `GET /settings` | The page (R1, R2, R5). |
 | `POST /settings/profile` | Fields `v:<key>`, the value of a key, `has:<key>`, the box of an optional object, and those of `POST /settings/secrets` (R3, R5). |
+| `POST /settings/parts` | Fields `tracker`, one for each tracker of the form, and `parts:<name>`, one for each box ticked (R14). |
 | `POST /settings/secrets` | Fields `token`, `requestKey`, and the boxes `clear:token`, `clear:requestKey` (R5). |
 | `hermes --check-keyring [--profile PATH]` | The diagnostic (R6). |
 
@@ -300,6 +331,7 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 | Requirement | Code | Tests |
 |---|---|---|
 | R1 to R5 | `SettingsPage.kt`, `Token.kt` | `SettingsPageTest.kt`, `RolesPagesTest.kt` |
+| R14 | `SettingsPage.kt` (`partsForm`, `withParts`), `core/product/Product.kt` (`trackerBoxes`), `Features.kt` | `SettingsPageTest.kt`, `RolesPagesTest.kt`, `FeaturesTest.kt` |
 | R12, R13 | `SettingsPage.kt` (`Keyring.save`, `carry`), `messages.properties`, `messages_fr.properties` | `SettingsPageTest.kt` |
 | R9 | `Token.kt::LiveSecret`, `SettingsPage.kt`, `Main.kt`, `HomePage.kt`, `LinksPage.kt`, `SyncPage.kt` | `SettingsPageTest.kt`, `LaunchTest.kt`, `HomePageTest.kt`, `LinksPageTest.kt` |
 | R8 | `Profile.kt` (`ForecastSettings`, `BacklogSettings`, `WorkQueueSettings`), `ReleasePages.kt`, `BacklogPage.kt`, `ToDoPage.kt` | `ProfileTest.kt`, `BacklogPageTest.kt`, `MilestonesPageTest.kt`, `ToDoPageTest.kt` |
@@ -383,6 +415,11 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
   The text says it on the page where that key is changed; the line of the start only names the old one. It names
   WALL-E 1.0.0 too, since one profile serves the application and the job of the pipeline (`ci-robot.md`). Rejected:
   keeping the key at a save, which would leave it in every file for the sake of one version of WALL-E.
+- **The boxes of a product change its JSON, not a model of it** (2026-12-28, #284): the file is read, `parts` set or
+  removed tracker by tracker, and written back, so no key that HERMES does not know of is lost. Rejected: writing the
+  profile from what was read, which would drop the shared keys and the context as written.
+- **A profile that this version does not start with is saved, and said so** (2026-12-28, #284): until the refusal of
+  `product.md` is lifted, refusing to save it would leave the boxes without any use.
 - **The copy ".bak" is the one before the last save**: one level, enough to undo a mistake seen at the next
   start.
 

@@ -288,6 +288,20 @@ class RolesPagesTest {
         assertEquals(both, writes { import(admin) })
     }
 
+    /** settings R14: the boxes of the parts are for "settings and roles": a role with "own settings" alone sees none of them, and its form is refused, the file untouched. */
+    @Test
+    fun keepsThePartsFromOwnSettings() = pages { client ->
+        roles.save(mapOf("Admin" to roles.role(everything, "admin-pass"), "Reader" to roles.role(READER, "reader-pass")))
+        val reader = client.signIn("Reader", "reader-pass")
+        val listed = """{"name": "example", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "7"}]}}"""
+        val file = directory.resolve("profile.json")
+        Files.writeString(file, listed)
+        assertFalse("/settings/parts" in client.page("/settings", reader).bodyAsText())
+        assertEquals(HttpStatusCode.Forbidden, client.form("/settings/parts", "tracker" to "app", "parts:app" to "links", cookie = reader).status)
+        assertEquals(listed, Files.readString(file))
+        assertTrue("/settings/parts" in client.page("/settings", client.signIn("Admin", "admin-pass")).bodyAsText())
+    }
+
     /** settings R5: a role that has "own settings" alone has one button on the settings page, for the secrets, and no profile; the administrator has one too, which saves both. */
     @Test
     fun givesOneButtonToSaveTheSettings() = pages { client ->
