@@ -44,6 +44,7 @@ look back at an old period. The reference is the report of the Python HERMES, in
   with the free range shown; each requests the page (RPT-04). The page reports what happened in the period and the
   releases ahead; it does not repeat the current state of the backlog, which the page of work items gives (RPT-03).
   When the guided tour is quit there, the page says so once, under its title (`feature-guide.md` R14).
+  Above the essentials stand the insights that the report proposes (`insights.md` R3).
 - **R2.** When HERMES gathers what happened in a period, it keeps: the work items created in it, newest first; the
   work items closed in it, latest closing first; the new blockages, the open work items whose blocked day
   (`storage.md` R19) falls in it; and the release entries, the open work items of a release whose release day
@@ -230,7 +231,7 @@ None: the report reads the cache of `storage.md`, with the entry days of its R19
 
 | Interface | Input | Output |
 |-----------|-------|--------|
-| `GET /report` | `days`: whole number, 7 by default, 1 to 3,650; `since`, `until`: `YYYY-MM-DD`; `tracker`: a name, repeated (R11) | the page (R1) |
+| `GET /report` | `days`: whole number, 7 by default, 1 to 3,650; `since`, `until`: `YYYY-MM-DD`; `tracker`: a name, repeated (R11); `remove`, repeated (`insights.md` R3) | the page (R1) |
 | `reportWindow` | `items`, `today`, `days = 7`, `since`, `until`: `LocalDate?` | `ReportWindow(since, until, created, closed, newBlockages, releaseEntries)`, `days` the days covered |
 | `reportPeriodStats` | `items`, `window`, `workflowStates` | `PeriodStats`: `previousSince`, `previousUntil`, `indicators` (`Indicator(key, value, previous, better)`, `delta`), `leadTimeCount`, `leadTimeP85`, `newBlockageAverageAge`, `slices` (`Slice(start, end, created, closed)`), `slicePeak`, `activeCount`, `byState`, `byRelease`, `byAssignee` (`Share(value, count, percent)`) |
 | `flaggedItems` | `items`, `label: String?` | the work items to raise, ordered (R9) |
@@ -279,7 +280,7 @@ None: the report reads the cache of `storage.md`, with the entry days of its R19
   each tracker, are `product.md` R46.
 - **A tracker never read has no figure** (2026-12-28, #257, R11): every count would be 0, which reads as a quiet week.
 - **No button to copy** (2026-12-28, #257, R11): the report never had one. What is passed on is the shared view, which
-  is the same page.
+  is the same page, without the insights (`insights.md` R3).
 
 ### Open questions
 

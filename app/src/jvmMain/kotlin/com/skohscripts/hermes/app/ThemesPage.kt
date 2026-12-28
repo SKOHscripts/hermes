@@ -161,7 +161,7 @@ internal fun themeName(text: String?, themes: ThemeSettings): String? {
  * that have theme labels (product R43, R48), the names of the trackers without the part being [notHere]; the forms of the
  * overview create, rename and delete theme labels in the tracker they name.
  */
-internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit, notHere: List<String> = emptyList()) {
+internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit, notHere: List<String> = emptyList(), insights: Insights? = null) {
     val covered = trackers.filter { Part.BACKLOG in it.profile.deliveryTracker.parts }
     val themed = covered.filter { it.profile.dependencies?.themes != null }
     val without = (covered - themed.toSet()).mapNotNull { it.name }
@@ -218,6 +218,10 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
                     // The page of a theme counts its closed items with the open ones: its link lists every state (backlog R2).
                     a(href = address(BacklogFilter(label = label, trackers = listOfNotNull(one.name))), classes = LINK_BUTTON) { +message("theme.items") }
                 }
+                val report = themes?.let { themeReport(it.plan, name, it.rules) }
+                // The work items of the theme, open and closed (insights § Where an insight is shown).
+                val numbers = report?.let { (it.openItems + it.closedItems).toSet() }.orEmpty()
+                val block = insights.block(call, store) { insight -> insight.items.any { it.ref.tracker == one.name && it.ref.number in numbers } }
                 call.respondHtml {
                     pageHead(message("theme.pageTitle", one.named(label)))
                     page("/themes", call.viewer) {
@@ -228,7 +232,8 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
                             actions = links.takeIf { themes != null },
                             mark = themes?.dots?.of(name),
                         )
-                        if (themes == null) noThemes(one.profile, call.viewer) else report(themes, themeReport(themes.plan, name, themes.rules))
+                        block?.invoke(this)
+                        if (themes == null || report == null) noThemes(one.profile, call.viewer) else report(themes, report)
                     }
                 }
             }

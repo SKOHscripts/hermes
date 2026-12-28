@@ -502,6 +502,179 @@ class InsightsPageTest {
         }
     }
 
+    /** The pages that hold insights above their list, over the same trackers. */
+    private fun others(vararg trackers: Reached, roles: RoleStore? = null, share: ShareLink? = null, check: suspend (HttpClient) -> Unit) = testApplication {
+        application {
+            if (roles != null) install(RoleGate) {
+                this.roles = roles
+                this.share = share
+            }
+            val insights = Insights(trackers.toList(), store) { day }
+            insightsPage(insights, store, notice)
+            if (share != null) sharePages(share, notice)
+            backlogPage(trackers.toList(), store, notice, insights = insights) { day }
+            milestonesPage(trackers.toList(), store, notice, errors::add, insights = insights) { "$day" }
+            themesPages(trackers.toList(), store, notice, errors::add, insights = insights)
+            toDoPage(trackers.toList(), store, notice, insights = insights) { day }
+            productPage(trackers.toList(), store, notice, insights) { day }
+            reportPage(trackers.toList(), store, insights = insights) { day }
+        }
+        check(createClient { followRedirects = false })
+    }
+
+    private suspend fun HttpClient.at(path: String, cookie: String? = null) = get(path) { if (cookie != null) header(HttpHeaders.Cookie, cookie) }.bodyAsText()
+
+    /** The block of the insights of a page, or nothing. */
+    private fun block(html: String) = html.substringAfter("id=\"insights-block\"", "").substringBefore("</section>")
+
+    /** The facts of that block, one by line of it. */
+    private fun held(html: String) = Regex("<strong>(.*?)</strong>", RegexOption.DOT_MATCHES_ALL).findAll(block(html)).map { said(it.groupValues[1]) }.toList()
+
+    /** Three blockers, the first of which holds the most. */
+    private val chains = (1L..3).flatMap { blocker -> listOf(item(blocker)) + (1..6 - blocker).map { item(blocker * 100 + it, blocker) } }
+
+    /** insights R3: above its list, a page shows the heaviest insights that it holds, as many as the profile says, 2 without it, then how many more with the link to their page: the fact, what HERMES suggests and the first button; nothing when there is none or the profile says 0. */
+    @Test
+    fun showsTwoOnAPage() {
+        val fake = fake(chains)
+        others(reached(fake)) { client ->
+            val html = client.at("/to-do")
+            assertEquals(listOf("#1 holds 5 open work items.", "#2 holds 4 open work items."), held(html))
+            assertInOrder(said(block(html)), "What HERMES sees", "Take #1 first, or remove the link if it no longer holds.", "Start #1", "1 more")
+            assertParts(block(html), "<a href=\"/insights\">1 more</a>")
+            // Neither the title, what it changes, the answers nor the work items that it comes from.
+            for (part in listOf("Title", "can start as soon", "Read in the trackers", "Put aside", "Where this comes from")) assertFalse(part in said(block(html)), part)
+            assertTrue(html.indexOf("id=\"insights-block\"") < html.indexOf("id=\"plan-copy\""), html)
+            val pressed = client.form("/insights/answer", formOf(block(html), "Start #1"))
+            assertEquals(HttpStatusCode.SeeOther to "/work-items/1/edit?from=insights&fill-state=state%3A%3Adoing", pressed.goesTo())
+        }
+        for ((perPage, facts) in listOf(1 to 1, 3 to 3, 0 to 0)) others(reached(fake, profile.copy(insights = InsightSettings(perPage = perPage)))) { client ->
+            val html = client.at("/to-do")
+            assertEquals(facts, held(html).size, "$perPage")
+            assertEquals(perPage == 1, "2 more" in block(html), html)
+            assertEquals(perPage > 0, "insights-block" in html, html)
+        }
+        others(reached(fake(listOf(item(1), item(2, 1))))) { client -> assertFalse("insights-block" in client.at("/to-do")) }
+    }
+
+    /** insights R3, R11: each page holds its facts: "To do" all but a release that ends before, which "Milestones" holds; the page of a release and the report of a theme those about one of their work items or concerning one; an insight put aside is on none. */
+    @Test
+    fun showsOnAPageWhatItHolds() {
+        val items = plan.map { if (it.number == 10L) it.copy(labels = it.labels + "theme:export") else it } + item(20, release = soon) + item(30, labels = listOf("theme:other"))
+        others(reached(fake(items))) { client ->
+            val holds = "#8 holds 4 open work items, and is marked \"deferred\"."
+            val ends = "#9 is planned in 0.1, due 2026-10-01, and waits for #8, planned in 0.2, due 2026-11-15."
+            assertEquals(listOf(holds), held(client.at("/to-do")))
+            assertEquals(listOf(ends), held(client.at("/milestones")))
+            assertEquals(listOf(holds, ends), held(client.at("/work-items?milestone=0.2")))
+            assertEquals(listOf(holds, ends), held(client.at("/work-items?milestone=0.1")))
+            assertEquals(emptyList(), held(client.at("/work-items")))
+            assertEquals(listOf(holds), held(client.at("/themes/export")))
+            assertEquals(emptyList(), held(client.at("/themes/other")))
+            assertFalse("insights-block" in client.at("/themes"))
+
+            client.form("/insights/answer", formOf(client.page(), "Not useful"))
+            assertEquals(emptyList(), held(client.at("/to-do")))
+        }
+    }
+
+    /** insights R3, R10, R14: a view opened by a share link shows no block; who may not write gets the link to the work item in its tracker in place of the button; a link to remove says which. */
+    @Test
+    fun showsNoBlockToWhoMayNotSee() {
+        val roles = RoleStore(store, rounds = 1)
+        roles.save(mapOf("Admin" to roles.role(Permission.entries, "a"), "Reader" to roles.role(listOf(Permission.DELIVERY_READ), "r")))
+        val share = ShareLink(store, roles).apply { create() }
+        others(reached(fake(plan)), roles = roles, share = share) { client ->
+            val reader = client.at("/milestones", "$SESSION_COOKIE=${roles.cookie("Reader")}")
+            assertInOrder(said(block(reader)), "What HERMES sees", "Open #9 in the tracker")
+            assertFalse("<button" in block(reader), reader)
+            for (path in listOf("/milestones", "/work-items?milestone=0.2", "/themes/export")) {
+                val shared = client.at(path, "$SHARED_COOKIE=${share.cookie()}")
+                assertTrue("<h1" in shared, shared)
+                assertFalse("insights-block" in shared, shared)
+            }
+        }
+        others(reached(fake(listOf(item(4, 5), item(5, 4))))) { client ->
+            val html = client.at("/to-do")
+            assertInOrder(said(block(html)), "Remove the link: #4 waits for #5")
+            assertEquals(HttpStatusCode.SeeOther to "/work-items/4/edit?from=insights&fill-unblock=5", client.form("/insights/answer", formOf(block(html), "Remove the link: #4 waits for #5")).goesTo())
+        }
+    }
+
+    /** insights R3: in a product of several trackers, a page shows the insights about a work item of the trackers that it shows, and "Product" those about two trackers or more. */
+    @Test
+    fun showsTheTrackersOfThePage() {
+        fun of(name: String) = profile.copy(deliveryTracker = profile.deliveryTracker.copy(name = name, project = "group/$name"))
+        fun chain(name: String) = fake(listOf(item(1), item(2, 1), item(3, 1), item(4, 1)).map { it.copy(webUrl = "https://gitlab.example.org/group/$name/-/issues/${it.number}") }, "group/$name")
+        others(reached(chain("app"), of("app"), "app"), reached(chain("lib"), of("lib"), "lib")) { client ->
+            assertEquals(listOf("app#1 holds 3 open work items.", "lib#1 holds 3 open work items."), held(client.at("/to-do")))
+            assertEquals(listOf("lib#1 holds 3 open work items."), held(client.at("/to-do?tracker=lib")))
+            // Each chain is in one tracker: "Product" holds neither.
+            assertFalse("insights-block" in client.at("/product"))
+        }
+        // The same work, open in one tracker and done in the other.
+        fun twin(name: String, open: Boolean) = item(9, open = open).copy(title = "Export the report", createdAt = "2026-03-0${if (open) 1 else 3}T08:00:00Z", closedAt = "2026-03-10T08:00:00Z".takeIf { !open }, webUrl = "https://gitlab.example.org/group/$name/-/issues/9")
+        others(reached(fake(listOf(twin("web", true)), "group/web"), of("web"), "web"), reached(fake(listOf(twin("cli", false)), "group/cli"), of("cli"), "cli")) { client ->
+            assertEquals(listOf("web#9 is open, and the same work is done in cli#9."), held(client.at("/product")))
+        }
+    }
+
+    /** insights R3: the report proposes the 3 heaviest, each with "Remove", which the address keeps beside the period and which brings in no other; several trackers have them once, above their blocks, those of the trackers shown; a shared view has none. */
+    @Test
+    fun proposesThreeInsights() {
+        fun removals(html: String) = Regex("<a[^>]*href=\"(/report[^\"]*)\"[^>]*>Remove</a>").findAll(block(html)).map { it.groupValues[1].replace("&amp;", "&") }.toList()
+        val more = (1L..4).flatMap { blocker -> listOf(item(blocker)) + (1..8 - blocker).map { item(blocker * 100 + it, blocker) } }
+        val roles = RoleStore(store, rounds = 1)
+        roles.save(mapOf("Admin" to roles.role(Permission.entries, "a")))
+        val share = ShareLink(store, roles).apply { create() }
+        others(reached(fake(more), profile.copy(insights = InsightSettings(perPage = 0)))) { client ->
+            val html = client.at("/report?days=14")
+            assertEquals(listOf("#1 holds 7 open work items.", "#2 holds 6 open work items.", "#3 holds 5 open work items."), held(html))
+            assertFalse("<button" in block(html), html)
+            val first = removals(html).first()
+            assertTrue(first.startsWith("/report?days=14&remove="), first)
+            val without = client.at(first)
+            assertEquals(listOf("#2 holds 6 open work items.", "#3 holds 5 open work items."), held(without))
+            val name = first.substringAfter("remove=")
+            // The forms of the period keep what was removed.
+            assertEquals(2, Regex("name=\"remove\" value=\"$name\"").findAll(without).count(), without)
+            assertEquals(listOf("#3 holds 5 open work items."), held(client.at(removals(without).first())))
+        }
+        others(reached(fake(more)), roles = roles, share = share) { client ->
+            val shared = client.at("/report", "$SHARED_COOKIE=${share.cookie()}")
+            assertTrue("<h1" in shared, shared)
+            assertFalse("insights-block" in shared, shared)
+        }
+        fun of(name: String) = profile.copy(deliveryTracker = profile.deliveryTracker.copy(name = name, project = "group/$name"))
+        fun chain(name: String) = fake(listOf(item(1), item(2, 1), item(3, 1), item(4, 1)), "group/$name")
+        others(reached(chain("app"), of("app"), "app"), reached(chain("lib"), of("lib"), "lib")) { client ->
+            val html = client.at("/report")
+            assertEquals(listOf("app#1 holds 3 open work items.", "lib#1 holds 3 open work items."), held(html))
+            assertEquals(1, Regex("id=\"insights-block\"").findAll(html).count())
+            assertTrue(html.indexOf("id=\"insights-block\"") < html.indexOf("<h2><span"), html)
+            val lib = client.at("/report?tracker=lib")
+            assertEquals(listOf("lib#1 holds 3 open work items."), held(lib))
+            // The filter is in the address of "Remove", and keeps what was removed, as the two forms of the period do.
+            val without = removals(lib).single()
+            assertTrue("tracker=lib" in without, without)
+            val name = without.substringAfter("remove=")
+            val both = client.at("/report?remove=$name")
+            assertEquals(3, Regex("name=\"remove\" value=\"$name\"").findAll(both).count(), both)
+        }
+    }
+
+    /** insights R3: a page whose insights cannot be computed is shown without their block. */
+    @Test
+    fun keepsThePageWithoutTheBlock() {
+        val of = reached(fake(plan))
+        testApplication {
+            application { toDoPage(listOf(of), store, notice, insights = Insights(listOf(of), store) { error("no clock") }) { day } }
+            val answer = client.get("/to-do")
+            assertEquals(HttpStatusCode.OK, answer.status)
+            assertFalse("insights-block" in answer.bodyAsText())
+        }
+    }
+
     /** insights R15, R17: a chain goes from one tracker to another; a link is removed here only when the description of its work item holds it. The links of a GitHub repository are known once a refresh read them. */
     @Test
     fun followsTheLinksBetweenTrackers() {

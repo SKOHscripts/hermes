@@ -760,6 +760,11 @@
           "minimum": 1,
           "maximum": 20
         },
+        "perPage": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
         "holdsAtLeast": {
           "type": "integer",
           "minimum": 2,

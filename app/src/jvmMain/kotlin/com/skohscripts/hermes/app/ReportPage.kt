@@ -24,6 +24,7 @@ import com.skohscripts.hermes.core.report.flaggedItems
 import com.skohscripts.hermes.core.report.reportPeriodStats
 import com.skohscripts.hermes.core.report.reportWindow
 import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.http.formUrlEncode
 import io.ktor.server.application.Application
 import io.ktor.server.html.respondHtml
 import io.ktor.server.routing.get
@@ -104,7 +105,7 @@ private class TrackerReport(val of: Reached, val refreshedAt: String?, val repor
  * (product R43, R48), the names of the others being [notHere]. Computed from the cache at each display, it writes
  * nothing. [notice] ends the guided tour there (feature-guide R14).
  */
-internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, notice: Notice? = null, notHere: List<String> = emptyList(), today: () -> java.time.LocalDate = java.time.LocalDate::now) {
+internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, notice: Notice? = null, notHere: List<String> = emptyList(), insights: Insights? = null, today: () -> java.time.LocalDate = java.time.LocalDate::now) {
     val covered = trackers.filter { Part.REPORT in it.profile.deliveryTracker.parts }
     val names = covered.mapNotNull { it.name }
     routing {
@@ -122,6 +123,13 @@ internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, 
                 // The forecast of the releases is computed off the request thread (forecast § Non-functional requirements).
                 TrackerReport(of, refreshedAt, withContext(Dispatchers.Default) { report(of.profile, items, milestones, durations, day, query["days"], query["since"], query["until"]) })
             }
+            // The period and the trackers stay in the address of each "Remove" (insights R3).
+            val removed = query.getAll("remove").orEmpty()
+            val asked = listOf("days", "since", "until").mapNotNull { key -> query[key]?.let { key to it } }
+            val rows = shown.map { it.of.name }.toSet()
+            val proposals = insights.proposals(call, store, removed, { insight -> insight.about.any { it.ref.tracker in rows } }) { name ->
+                "/report?" + (asked + kept.map { "tracker" to it } + (removed + name).map { "remove" to it }).formUrlEncode()
+            }
             call.respondHtml {
                 pageHead(message("report.pageTitle"))
                 page("/report", call.viewer) {
@@ -129,8 +137,9 @@ internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, 
                     lastNotice(said)
                     notInThisPage(notHere)
                     // The period is one for all: the address says it, whichever the tracker.
-                    shown.firstOrNull()?.let { periodForms(it.report, kept) }
-                    trackerForm("/report", names, kept, listOf("days", "since", "until").mapNotNull { key -> query[key]?.let { key to it } })
+                    shown.firstOrNull()?.let { periodForms(it.report, kept.map { name -> "tracker" to name } + removed.map { name -> "remove" to name }) }
+                    trackerForm("/report", names, kept, asked + removed.map { "remove" to it })
+                    proposals?.invoke(this)
                     for (one in shown) {
                         val name = one.of.name
                         if (name != null) {
@@ -209,14 +218,14 @@ private fun FlowContent.shares(of: Reached, name: String, shares: List<Share>, v
     }
 }
 
-/** The choice of the period (weekly-report R1), whose two forms keep the trackers [kept] (product R43). */
-private fun FlowContent.periodForms(report: Report, kept: List<String>) {
+/** The choice of the period (weekly-report R1), whose two forms keep what [kept] says of the trackers (product R43) and of the insights removed (insights R3). */
+private fun FlowContent.periodForms(report: Report, kept: List<Pair<String, String>>) {
     val window = report.window
     // The period on one line (application-theme R12): the sliding windows as segments, then the free range, a form
     // of its own, as its first day is required.
     div("filters") {
         form(action = "/report", method = FormMethod.get) {
-            for (name in kept) input(type = InputType.hidden, name = "tracker") { value = name }
+            for ((field, asked) in kept) input(type = InputType.hidden, name = field) { value = asked }
             span("segmented") {
                 role = "group"
                 attributes["aria-label"] = message("report.windows")
@@ -230,7 +239,7 @@ private fun FlowContent.periodForms(report: Report, kept: List<String>) {
             }
         }
         form(action = "/report", method = FormMethod.get) {
-            for (name in kept) input(type = InputType.hidden, name = "tracker") { value = name }
+            for ((field, asked) in kept) input(type = InputType.hidden, name = field) { value = asked }
             p {
                 for ((name, required) in listOf("since" to true, "until" to false)) {
                     label {

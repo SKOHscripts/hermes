@@ -16,6 +16,7 @@ import io.ktor.http.Parameters
 import io.ktor.http.formUrlEncode
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
+import com.skohscripts.hermes.core.insights.Fact
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.respond
@@ -94,6 +95,7 @@ internal fun Application.milestonesPage(
     err: (String) -> Unit,
     notHere: List<String> = emptyList(),
     history: HistoryReading? = null,
+    insights: Insights? = null,
     today: () -> String = { java.time.LocalDate.now().toString() },
 ) {
     val covered = trackers.filter { Part.RELEASES in it.profile.deliveryTracker.parts }
@@ -104,6 +106,8 @@ internal fun Application.milestonesPage(
             val day = LocalDate.parse(today())
             val shown = covered.filter { it.keptBy(kept) }.map { trackerReleases(it, store, day, history?.of(it), call.viewer?.mayRefresh != false) }
             val said = notice.take()
+            val rows = shown.map { it.of.name }.toSet()
+            val block = insights.block(call, store) { insight -> insight.fact == Fact.RELEASE_ENDS_BEFORE && insight.about.any { it.ref.tracker in rows } }
             call.respondHtml {
                 pageHead(message("milestones.pageTitle"))
                 page("/milestones", call.viewer, WIDE) {
@@ -115,6 +119,7 @@ internal fun Application.milestonesPage(
                     lastNotice(said, call.viewer)
                     if (shown.isEmpty()) return@page
                     trackerForm("/milestones", names, kept)
+                    block?.invoke(this)
                     if (shown.all { it.releases.rows.isEmpty() }) {
                         for (one in shown) one.history?.let { p(SECONDARY) { +one.of.said(it) } }
                         empty(message(if (shown.any { it.refreshedAt == null }) "milestones.empty" else "milestones.none"), id = "releases")

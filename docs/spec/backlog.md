@@ -303,7 +303,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
 - **R15.** When `GET /milestones` is requested, HERMES answers the page "Milestones · HERMES": the navigation
   (`application-theme.md` R4); the heading with the project line and the last refresh and, beside them, "Refresh",
   which returns to this page, and "Read the history" when the tracker has one (`storage.md` R26); the notice; a
-  card of figures (`application-theme.md` R11); the cached milestones in a table; then two folded panels, "Roadmap"
+  block of the insights about the releases (`insights.md` R3); a card of figures (`application-theme.md` R11); the
+  cached milestones in a table; then two folded panels, "Roadmap"
   (`forecast.md` R28) and "New milestone". In a product of several trackers, it covers them, and its forms write to
   them, as `product.md` R43 and R4 say. The figures are the team throughput (`forecast.md` R16); "units of
   remaining effort", the weighed work that remains in all the releases (`forecast.md` R32), written "≈ N" with one
