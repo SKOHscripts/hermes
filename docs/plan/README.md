@@ -69,7 +69,7 @@ reason in the issue (owner, 2026-12-22). The release 1.0.0 ends Phase 6.
 | 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | done; the checks on the owner's machine are in #28 |
 | 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | done; the owner accepted the differences left (#28) |
 | 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | done: the Python version was retired and version 1.0.0 released on 2026-12-27; one check is left to the owner, the import of their data (#28) |
-| 7. Second provider | GitHub Issues connector and the profile of the [wip] suite | wip, HERMES and Kairos steered from HERMES without changing the core | in progress: the connector is there, and one profile holds several trackers; since 1.0.0, what a new user meets first goes before the rest |
+| 7. Second provider | GitHub Issues connector and the profile of the [wip] suite | wip, HERMES and Kairos steered from HERMES without changing the core | done on 2026-12-28: the connector reads and writes, one profile holds several trackers, and what had to change in the core is listed in decision 0010; one check is left to the owner, the tips after four weeks of use (#339) |
 | 8. Kairos integration and ML forecasting | Optional connector on both sides, versioned contract; ML forecasts on top of the baseline | Both tools work together and each still works alone; ML used only where it beats the baseline | started: the forecasting code shared with Kairos is there |
 
 ### Phase 0: Framing
@@ -214,21 +214,24 @@ then shadow run with zero difference, then done.
   #356, the restart #348, one press for all that was typed #346, the history #238), says what to do when the tracker
   cannot be read (#350), keeps the words of the example profile out of a real tracker (#345), gives "To do" to a
   project without the conventions of the profile (#349), says the version and the profile that run (#352), names the way
-  out of a machine without a keyring (#351), and has corrected the sentences that sent the wrong way (#353). Left: the
-  words chosen among the labels of the project (#354, `label-words.md` proposed on 2026-12-27).
+  out of a machine without a keyring (#351), and has corrected the sentences that sent the wrong way (#353). Done on
+  2026-12-28: the words chosen among the labels of the project ([`label-words.md`](../spec/label-words.md), #354).
 - The feature guide ([`feature-guide.md`](../spec/feature-guide.md), #336 to #339). Done on 2026-12-27: the page of
   everything that HERMES can do (#336), the same table on the site (#337), the tour (#338), the tips (#339), and the
-  demo with its requests and their links, opened from the pages (#344). The home page changes after it (#246).
+  demo with its requests and their links, opened from the pages (#344). Done on 2026-12-28: the home page "Today", the
+  page of a release, and one word for each thing in both languages (#246). Left to the owner: whether the tips served,
+  after four weeks of use (#339).
 - [The second provider is GitHub Issues](../decisions/0010-second-provider-github-issues.md) (accepted): steer wip,
   HERMES and Kairos from HERMES, write the suite profile, and list what had to change in the core (#46). The target
-  is nothing. Done on 2026-12-28, the list in the decision; the run of the agents is left.
+  is nothing. Done on 2026-12-28, the list in the decision.
 - Autonomous agents exercise the application on this use case, within bounds specified first (#46). Done on 2026-12-27:
-  the GitHub connector also writes, to a repository given the access `write` (#264), proven on a repository made for it;
-  the run of an agent there is left.
+  the GitHub connector also writes, to a repository given the access `write` (#264), proven on a repository made for it.
+  Done on 2026-12-28: an agent steered that repository through the pages, and the four defects it met are corrected; its
+  report is in #264.
 - The foundations of a product of several trackers, by
   [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): one profile that lists them, their
   access, their reading, and the links from one to another; lot 1 of [`product.md`](../spec/product.md) (#257). Done on
-  2026-12-28: one refresh, one synchronisation, the dry run and "History" for all of them; the links from one tracker to
+  2026-12-28: one refresh, one synchronisation, the dry run and "Sync log" for all of them; the links from one tracker to
   another; "To do", the weekly report and the release notes by tracker; the page "Product"; WALL-E, which finds its
   tracker among them; and the start with several trackers, opened the same day on the three repositories of the suite
   with `profiles/suite.json` (scenario S13).
