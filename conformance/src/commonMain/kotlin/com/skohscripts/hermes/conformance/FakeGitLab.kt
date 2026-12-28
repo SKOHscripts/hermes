@@ -71,11 +71,12 @@ class FakeGitLab(private val token: String) {
     private val tasks = mutableMapOf<String, MutableList<HierarchyItem>>()
     private val notes = mutableMapOf<Pair<String, Long>, List<Pair<HumanComment, Boolean>>>()
     private val native = mutableMapOf<Pair<String, Long>, NativeLinks>()
+    private val moved = mutableMapOf<Pair<String, Long>, String>()
 
     /** Whether a scoped label added by a PUT replaces the labels of its scope, as on a tracker that has the rule (dependencies R40). */
     var exclusiveScopedLabels: Boolean = false
 
-    /** The names of the paged queries, "Hierarchy", "NativeLinks" or "LastComments", that the query endpoint answers with an error. */
+    /** The names of the paged queries, "Hierarchy", "NativeLinks", "MovedItems" or "LastComments", that the query endpoint answers with an error. */
     var failingQueries: Set<String> = emptySet()
     private val uploads = mutableMapOf<Pair<String, String>, ByteArray>()
 
@@ -193,6 +194,11 @@ class FakeGitLab(private val token: String) {
         native[project to links.number] = links
     }
 
+    /** Says that work item [number] of [project] moved to the work item at [to] (`providers.md` R54); an empty address for none. */
+    fun setMoved(project: String, number: Long, to: String) {
+        moved[project to number] = to
+    }
+
     /** A work item as the query endpoint names it at the end of a link, `null` when the token may not read it. */
     private fun linked(other: LinkedItem?): JsonElement = if (other == null || other.url.isEmpty()) JsonNull else buildJsonObject {
         put("title", other.title)
@@ -207,7 +213,15 @@ class FakeGitLab(private val token: String) {
     private fun paged(project: String, name: String, connection: String, after: String?): JsonObject {
         val items = projects[project] ?: return buildJsonObject { put("data", buildJsonObject { put("project", JsonNull) }) }
         val address = { number: Long -> "https://gitlab.example.org/$project/-/issues/$number" }
-        val nodes: List<JsonObject> = if (name == "NativeLinks") {
+        val nodes: List<JsonObject> = if (name == "MovedItems") {
+            items.keys.sorted().map { number ->
+                buildJsonObject {
+                    put("iid", "$number")
+                    val to = moved[project to number].orEmpty()
+                    if (to.isEmpty()) put("movedTo", JsonNull) else putJsonObject("movedTo") { put("webUrl", to) }
+                }
+            }
+        } else if (name == "NativeLinks") {
             items.keys.sorted().map { number ->
                 val links = native[project to number]
                 val linked = links?.blockedBy.orEmpty().map { "is_blocked_by" to it } + links?.blocks.orEmpty().map { "blocks" to it }
@@ -317,7 +331,7 @@ class FakeGitLab(private val token: String) {
             if (!document.startsWith("query")) return FakeResponse(200, body = """{"errors":[{"message":"only queries are answered"}]}""")
             val variables = asked?.get("variables") as? JsonObject
             fun variable(name: String) = (variables?.get(name) as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
-            val paged = mapOf("Hierarchy" to "workItems", "NativeLinks" to "workItems", "LastComments" to "issues").entries.firstOrNull { document.startsWith("query ${it.key}(") }
+            val paged = mapOf("Hierarchy" to "workItems", "NativeLinks" to "workItems", "MovedItems" to "issues", "LastComments" to "issues").entries.firstOrNull { document.startsWith("query ${it.key}(") }
             if (paged != null && paged.key in failingQueries) return FakeResponse(200, body = """{"errors":[{"message":"the field of ${paged.key} does not exist"}]}""")
             if (paged != null) return FakeResponse(200, body = paged(variable("fullPath").orEmpty(), paged.key, paged.value, variable("after")).toString())
             return FakeResponse(200, body = family(variable("fullPath").orEmpty(), variable("iid")?.toLongOrNull() ?: 0).toString())

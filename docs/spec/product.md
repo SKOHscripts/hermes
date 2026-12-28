@@ -23,7 +23,7 @@ and the page "History" (R4, R7, R8, R43), the links of the work items with those
 do" with its settings (R2, R4, R43, R48), "Release notes" (R62, R63) and the page "Product" with its trackers, what
 waits for another tracker and what a provider lacks (R26, R47, R44 as far as these); on 2026-12-28,
 the weekly report with a block for each tracker (R43) and the sentence on a tracker read
-long before the others (R10). Until every page reads several trackers (R43), a product of
+long before the others (R10), and the work items moved from a tracker to another (R11, R18). Until every page reads several trackers (R43), a product of
 more than one delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads
 one delivery tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until
 every page reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets:
@@ -238,6 +238,18 @@ taken alone.
   from the tracker (§ Business rules, what each provider gives). Where the tracker does not say it, two items with the
   same title, the same description and the same second of creation are proposed as "Moved" (R23), and count twice until
   a person confirms.
+  - A refresh of a product of several trackers asks each one that tells them (`providers.md` R54) which of its work
+    items moved, whatever its parts; a product of one asks nothing (R2).
+  - A work item that is closed, or no longer listed, and whose destination is the web address of a work item of a tracker
+    of the product, is left out of what the refresh read before anything is kept: it is not cached, neither a task nor a
+    parent in the hierarchy, and the learning base gets nothing new of it. So the refresh that drops one kept before
+    counts it once as no longer listed. The destination counts even when its tracker was not read yet, or failed. A
+    project that the profile names by its number is recognised after its first reading.
+  - One still open, or whose destination is outside the product or hidden from the token, stays, counted as before.
+  - A tracker that refuses the question stops nothing: what it said last stands. The reading that follows a write from
+    "Milestones" or "Themes" leaves out the same ones, without asking.
+  - WALL-E reads its tracker alone and still sees the old one, closed; a request linked to the old number is not followed
+    to the new one. A move that GitHub makes is not told: the issue leaves its repository, and the cache with it.
 - **R12.** When a work item was closed without being done, HERMES counts it closed, but never as delivered: not in the
   throughput, nor in the samples, the durations, the progress or the past releases. This is told by the reason the
   tracker gives (not planned, duplicate, rejected), or by one of the labels of the key `notDelivered`, compared without
@@ -279,6 +291,12 @@ taken alone.
     the work items says so on a line of its own, after that of the hierarchy (`backlog.md` R21): the name of the
     tracker, the chip "links not read" and "The last refresh could not read the links with other projects: <what the
     tracker said>. Those shown are older, or missing."
+  - A blocker, a parent or a mention that names the old number of a moved work item (R11), by its address, by its
+    reference, by a native link or, in a text of its own project, as `#12`, leads to the one it became, over several
+    moves, a move back included. Its state is that of the new one, never that of the old one, which is closed, and its
+    row is written again on the new one without the status that the old row said. A number in the text of a link is the
+    link's, and stays. A run does not mirror the native link to the old one, and neither a run nor the form of a work
+    item removes it.
   - A web address names a work item of the product when its project is that of a tracker, in any case: the project of
     the web addresses of the work items in the cache or, before the first reading, that of the profile, under the path
     of a server that has one. Until HERMES knows the project of a tracker that the profile names by a number, its
@@ -315,8 +333,11 @@ taken alone.
   blocks too.
   - A text names a work item outside the product by an address that ends as those of GitLab or of GitHub do,
     `/-/issues/<n>`, `/-/work_items/<n>` or `/<owner>/<repository>/issues/<n>`, or by a path with a "/",
-    `other/tool#3`, which stands on the server of the text. HERMES reads no other address there, and an address of the
-    request tracker names a request (`dependencies.md` R45).
+    `other/tool#3`, which stands on the server of the text. On GitLab a project of the same group is named without it,
+    `tool#3`, which is `group/tool#3`: the word before the "#" does not end with "." or "-" (in `cf.#3`, `#3` is a number
+    of the project of the text). Any such word counts, `PR#12` in a blocked-by section too: a row too many is seen, a
+    lost blocker is not. HERMES reads no other address there, and an address of the request tracker names a request
+    (`dependencies.md` R45).
   - Its title follows its address, then "(closed)" when it is; a blocker whose state is unknown is followed by "(state
     unknown)".
   - A link to a work item that the tracker hides from the token has no address: "a work item that the tracker does not
@@ -541,7 +562,9 @@ taken alone.
     - no attached files, for a tracker with the part `releases`: "The &lt;provider&gt; connector cannot read the files attached
       to an issue: release notes embed none of their images.";
     - no "relates to" links, for a tracker that HERMES writes to and has the part `links`: "The &lt;provider&gt; connector
-      reads “relates to” links and writes none: HERMES adds and removes none."
+      reads “relates to” links and writes none: HERMES adds and removes none.";
+    - no moved items, for a tracker with the part `links`: "The &lt;provider&gt; connector does not say where a moved work
+      item went: a blocker that names its old number stays unread."
   - What a tracker that HERMES only reads cannot do comes from its access, shown in the list of the trackers, and is no
     lack of its provider. Without a line, the section is absent.
 - **R62.** (lot 1) When the product has several trackers, "Release notes" (`release-notes.md` R5) covers those whose
@@ -583,7 +606,7 @@ says "none" is hidden (R47).
 | Number | in the project | in the repository | in the whole instance | in the project, with its key |
 | State | labels, open or closed | labels, open or closed | status, with a "closed" flag | status, with 3 fixed categories |
 | Closed without being done (R12) | a label | the closing reason "not planned" | a status | the resolution (to check) |
-| Moved (R11) | `moved_to_id` | the item leaves the repository, and its old address leads to the new one | the project changes, the number stays (to check) | the key changes (to check) |
+| Moved (R11) | `movedTo`, by the query endpoint | the item leaves the repository, and its old address leads to the new one | the project changes, the number stays (to check) | the key changes (to check) |
 | "Blocks" links | issue links, across projects; the edition needed is to check | dependencies, across repositories | relations, across projects when the instance allows it | issue links between any two items (across projects, to check) |
 | Parent and children | the work-item hierarchy | sub-issues, 100 by parent, 8 levels, across the repositories of one owner | subtasks | the parent (to check) |
 | Link to another system | the text | the text | the text | remote links, with an address and a title |
@@ -702,6 +725,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`ProductPagesTest.kt::followsTheStepsOfEveryTracker`).
 - R11, R12: a moved item, by the tracker and by its texts; a closing "not planned"
   (`ProductItemsTest.kt::countsAMovedItemOnce`, `ProductItemsTest.kt::countsNoDeliveryForNotPlanned`,
+  `ProductRefreshTest.kt::dropsTheMovedItems`, `ProductPagesTest.kt::keepsAMovedItemOutAfterAWrite`,
   `EntryDaysTest.kt::settlesWhatWasNotDelivered`; in the cache, the tests of `storage.md` R13, R20, R23 and R25).
 - R13 to R17: two trackers with different scales, criteria without prefix, points and hours
   (`CommonScaleTest.kt::comparesTheQueues`, `::comparesTheRanks`, `::joinsTheCriteria`, `::neverAddsTwoUnits`).
@@ -709,7 +733,10 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`CrossLinksTest.kt::blocksAcrossTrackers`, `CrossLinksTest.kt::placesAChildUnderItsParent`,
   `CrossLinksTest.kt::showsALinkOutsideTheProduct`, `CrossLinksTest.kt::readsTheMentions`), the rows of the section
   and the writes of a run (`CrossLinksTest.kt::keepsTheRowsOfOtherProjects`,
-  `DependencyRunTest.kt::countsTheBlockersOfOtherProjects`); nothing of the blockers without a heading, in the core
+  `DependencyRunTest.kt::countsTheBlockersOfOtherProjects`); the old number of a moved work item, in a section, a link
+  and the writes of a run (`CrossLinksTest.kt::followsTheMovedItems`,
+  `DependencyRunTest.kt::writesTheRowOfAMovedItemOnWhatItBecame`,
+  `ProductPagesTest.kt::keepsTheLinkToAMovedItemInTheForm`); nothing of the blockers without a heading, in the core
   and in the pages (`CrossLinksTest.kt::readsNoBlockerWithoutHeading`,
   `ProductPagesTest.kt::readsNoBlockerWithoutHeading`); texts made to trap the reading
   (`CrossLinksTest.kt::readsAnyText`); a refresh whose links are refused, and one of a tracker alone
@@ -951,7 +978,7 @@ repeated for several.
 | R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/BacklogEdit.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ToDoPage.kt`, `app/DryRun.kt`, `app/SyncPage.kt` | `ProductProfileTest.kt`, `ProfileTest.kt`, `ItemRefTest.kt`, `ProductPagesTest.kt` |
 | R6 to R10 | `app/ProductReader.kt`, `app/RefreshRoute.kt`, `app/SyncPage.kt`, `app/DryRun.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `GitHubPagesTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt`, `ProductPagesTest.kt` |
 | R10 | `app/ProductReader.kt` (`oldReadings`), `app/Theme.kt` (`oldReadingsLine`), `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/ThemesPage.kt`, `app/InsightsPage.kt` | `ProductPagesTest.kt` |
-| R11, R12 | `core/product/Product.kt`, `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt` |
+| R11, R12 | `core/product/CrossLinks.kt` (`movedAway`), `app/ProductLinks.kt` (`movedFrom`), `app/Store.kt` (`readProject`), `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt`, `ProductRefreshTest.kt`, `ProductPagesTest.kt` |
 | R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
 | R18 to R20 | `core/product/CrossLinks.kt`, `core/dependencies/Section.kt`, `core/dependencies/Run.kt`, `core/dependencies/Panels.kt`, `core/queues/WorkQueues.kt`, `core/backlog/Hierarchy.kt`, `core/forecast/VersionDashboard.kt`, `core/themes/Themes.kt`, `core/insights/Insight.kt`, `core/backlog/EntryDays.kt`, `core/learning/Record.kt`, `app/ProductLinks.kt`, `app/ProductReader.kt`, `app/Record.kt`, `app/Store.kt`, `app/Insights.kt`, the current pages, the connectors | `CrossLinksTest.kt`, `DependencyRunTest.kt`, `EntryDaysTest.kt`, `RecordRulesTest.kt`, `InsightsTest.kt`, `ProductPagesTest.kt`, `ProductRefreshTest.kt`, `InsightsPageTest.kt` |
 | R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |
@@ -966,6 +993,10 @@ repeated for several.
 
 ### Decisions and pitfalls
 
+- **The moves are a setting of the project, not links** (2026-12-28, R11): a new kind of link would make an older
+  HERMES, which reads each kind by name, fail on the file. No migration either way.
+- **A destination counts when its address is in the product** (2026-12-28, R11), its tracker read or not: waiting for
+  it would count the item twice while it fails. An open work item is never dropped, whatever the tracker says.
 - **By tracker, then the last to finish** (2026-12-26). One pot held its P85 20 times in 100: it lets the fast tracker
   finish the work of the slow one. Corrected by the past it holds 87 times in 100, against 77 by tracker, with 11 % more
   error [-2; +27], a gap that stays uncertain; but it cannot say which tracker ends last. Drawing the same weeks for all

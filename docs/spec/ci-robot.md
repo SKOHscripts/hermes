@@ -280,9 +280,6 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   person who reads both projects, sets. Named in the section, the blocker counts for both.
 - A blocker of another project that only a native link names, and whose development is finished: no row says so to
   WALL-E, which sets the blocked label that the application lifts. Named in the section, the blocker is lifted for both.
-- A blocker typed as GitLab writes a project of the same group, `tool#3`, when that project is not in the product: it
-  names nothing, and is lost when the section is written again, by WALL-E as by the application. Its web address, or
-  `group/tool#3`, keeps its row.
 - Two pipelines at once: each reads and guards on its own; the last write wins, as in the reference.
 - `--max-writes 0`: nothing is sent; every write is postponed and listed in the slice line.
 - `--max-reminders 0`: no reminder and no follow-up is sent, and no comment is read, so no exhausted item is

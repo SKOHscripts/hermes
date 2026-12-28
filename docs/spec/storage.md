@@ -100,7 +100,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   mentions of what was read, and what it said is the setting `links.failure` (R17), empty after a reading that went
   well. A refresh that does not ask for them, such as the one after a write, changes none. A file older than version
   10 has none. The store gives them back by number, and the web address of one cached work item, which says where the
-  project stands.
+  project stands. A refresh of a product of several also keeps, as the setting `links.moved` (R17), by number, the web
+  address of what each work item that it left out became (`product.md` R11), whether or not it reads the links; the
+  reading after a write reads it, and an older HERMES ignores it.
 - **R31.** When two writes of the store meet, the second waits for the end of the first, and neither fails: a refresh
   replaces the cache while a reading of the history keeps its events (R25), for example. The driver gives up after 3
   seconds.

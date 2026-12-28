@@ -103,6 +103,7 @@ class InMemoryTracker(
 
     override suspend fun nativeLinks(): List<NativeLinks> = unsupported(Capability.LINKS)
 
+    override suspend fun movedItems(): Map<Long, String> = unsupported(Capability.MOVED_ITEMS)
     override suspend fun recentComments(): Map<Long, RecentComments> = unsupported(Capability.COMMENTS)
 
     override suspend fun attachment(url: String): ByteArray = unsupported(Capability.ATTACHMENTS)

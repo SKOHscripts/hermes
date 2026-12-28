@@ -26,6 +26,24 @@ class ProductItemsTest {
         createdAt = "2026-03-02T08:00:00Z", closedAt = closed?.let { "${it}T08:00:00Z" }, notDelivered = notDelivered,
     )
 
+    /** product R11: a moved work item is measured once, as the one it became with its day of creation; one still open, or gone outside, stays. */
+    @Test
+    fun countsAMovedItemOnce() {
+        val lib = "https://gitlab.example.org/group/lib/-/issues/7"
+        val references = References(listOf(Place("lib", "https://gitlab.example.org", "group/lib", false)))
+        val before = listOf(item(1), item(2, "2026-03-06"))
+        val items = before + item(3, "2026-03-16")
+        val moves = mapOf(1L to lib, 2L to "https://gitlab.example.org/group/tool/-/issues/1", 3L to lib)
+        val moved = movedAway(items, moves, references)
+        assertEquals(setOf(3L), moved.keys)
+        fun measures(items: List<WorkItem>) = flowItems(items, emptyList()).let { flow ->
+            val row = releaseReadiness(flow, emptyList(), emptyList(), emptyList(), today, 1.0).single()
+            listOf(teamThroughput(flow, emptyList(), "$today").perWeek, deliveryTime(flow), row.open, row.closed, row.progressPercent, reconstructBurn(flow, today))
+        }
+        assertEquals(measures(before), measures(items.filter { it.number !in moved }))
+        assertEquals(listOf(2L), reportWindow(items.filter { it.number !in moved }, today, days = 17).closed.map { it.number })
+    }
+
     /** product R12: a work item closed without being done is in no throughput, duration, release, burn-up nor figure of a theme, and blocks nothing; the report counts it closed, without its duration. */
     @Test
     fun countsNoDeliveryForNotPlanned() {

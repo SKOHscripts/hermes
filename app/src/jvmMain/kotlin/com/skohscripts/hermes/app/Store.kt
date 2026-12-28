@@ -189,9 +189,12 @@ internal suspend fun backfillHistory(
  * gives the items their entry days (storage R16, R19); then [record], when there is one, adds what was read to the
  * learning base (machine-learning R6), starts its copy of the day (R42) and its first reading (R57).
  */
-internal suspend fun refreshCache(tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?): RefreshCounts {
+internal suspend fun refreshCache(
+    tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?,
+    moved: (List<WorkItem>) -> Map<Long, String> = { emptyMap() },
+): RefreshCounts {
     val since = store.reading()
-    return readProject(tracker, forRecord = record?.readsComments == true).keep(store, settings, track, record, since).also {
+    return readProject(tracker, forRecord = record?.readsComments == true, moved = { _, items -> moved(items) }).keep(store, settings, track, record, since).also {
         record?.backUp()
         record?.catchUp(tracker, store)
     }
@@ -202,17 +205,27 @@ internal class LinksRead(val native: List<NativeLinks>, val failure: String? = n
 
 /**
  * What a refresh read of a project, nothing of it kept yet: [hierarchy] is `null` on a tracker without one, [comments] what it read of
- * them, and [links] `null` when it was not to read them.
+ * them, and [links] `null` when it was not to read them. [moved] gives, by number, where each work item that left the [items] went
+ * (product R11).
  */
-internal class ProjectRead(val items: List<WorkItem>, val milestones: List<Milestone>, val hierarchy: Hierarchy?, val comments: CommentsRead, val links: LinksRead?)
+internal class ProjectRead(
+    val items: List<WorkItem>, val milestones: List<Milestone>, val hierarchy: Hierarchy?, val comments: CommentsRead, val links: LinksRead?,
+    val moved: Map<Long, String> = emptyMap(),
+)
 
 /** Reads the project of [tracker], by reads only, waiting as it asks when its limit of requests is reached (product R9); its links only [withLinks] (R18). */
-internal suspend fun readProject(tracker: DeliveryTracker, forRecord: Boolean, withLinks: Boolean = false): ProjectRead {
+internal suspend fun readProject(
+    tracker: DeliveryTracker, forRecord: Boolean, withLinks: Boolean = false,
+    moved: suspend (Patience, List<WorkItem>) -> Map<Long, String> = { _, _ -> emptyMap() },
+): ProjectRead {
     val patience = Patience()
-    val items = patience.read { tracker.workItems() }
+    val listed = patience.read { tracker.workItems() }
     val milestones = if (Capability.MILESTONES in tracker.capabilities) patience.read { tracker.milestones() } else emptyList()
-    val (hierarchy, comments) = readHierarchy(tracker, patience, items.map { it.number }.toSet(), forRecord)
-    return ProjectRead(items, milestones, hierarchy, comments, if (withLinks) readLinks(tracker, patience) else null)
+    // After what a refresh cannot do without: the wait that this one may take is what is left.
+    val gone = moved(patience, listed)
+    val items = if (gone.isEmpty()) listed else listed.filter { it.number !in gone }
+    val (hierarchy, comments) = readHierarchy(tracker, patience, items.map { it.number }.toSet(), forRecord, gone.keys)
+    return ProjectRead(items, milestones, hierarchy, comments, if (withLinks) readLinks(tracker, patience) else null, gone)
 }
 
 /** The native links of the project (providers R50); a tracker that refuses them stops nothing. */
@@ -247,12 +260,13 @@ internal suspend fun ProjectRead.keep(store: LocalStore, settings: DeliveryTrack
  * refuses either read stops nothing: what it said stands in their place. A tracker without hierarchy is not asked for it, and the
  * comments are then read only [forRecord], for the learning base (machine-learning R39): one request serves both.
  */
-private suspend fun readHierarchy(tracker: DeliveryTracker, patience: Patience, cached: Set<Long>, forRecord: Boolean): Pair<Hierarchy?, CommentsRead> {
+private suspend fun readHierarchy(tracker: DeliveryTracker, patience: Patience, cached: Set<Long>, forRecord: Boolean, moved: Set<Long>): Pair<Hierarchy?, CommentsRead> {
     val withHierarchy = Capability.HIERARCHY in tracker.capabilities
     val withComments = Capability.COMMENTS in tracker.capabilities
     var failure: String? = null
     val nodes = if (!withHierarchy) null else try {
-        patience.read { tracker.hierarchy() }
+        // A moved work item is no task of its parent, and no parent.
+        patience.read { tracker.hierarchy() }.filter { it.number !in moved }
     } catch (e: TrackerException) {
         failure = e.message.orEmpty()
         null
@@ -261,7 +275,7 @@ private suspend fun readHierarchy(tracker: DeliveryTracker, patience: Patience, 
         !withComments -> CommentsRead.None
         nodes == null && !forRecord -> CommentsRead.NotAsked
         else -> try {
-            CommentsRead.Read(patience.read { tracker.recentComments() })
+            CommentsRead.Read(patience.read { tracker.recentComments() } - moved)
         } catch (e: TrackerException) {
             CommentsRead.Refused(e.message.orEmpty())
         }

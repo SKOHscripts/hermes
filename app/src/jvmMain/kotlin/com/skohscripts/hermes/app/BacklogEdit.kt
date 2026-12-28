@@ -160,7 +160,8 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
     suspend fun withBlockers(to: DeliveryTracker, item: WorkItem, change: WorkItemChange, delta: BlockerDelta?): Triple<WorkItemChange, Int, Int> {
         if (dependencies == null || delta == null || (delta.removed.isEmpty() && delta.added.isEmpty())) return Triple(change, 0, 0)
         // A blocker of another project keeps its row.
-        val format = dependencies.sectionFormat(delivery.workItemLink, profile.requestLink, across()?.reader)
+        val across = across()
+        val format = dependencies.sectionFormat(delivery.workItemLink, profile.requestLink, across?.reader)
         val live = to.workItem(item.number)
         val declared = declaredBlockers(live.description, format).workItems
         // In the order of the numbers: the section must not be rewritten because a number was typed before a box.
@@ -172,8 +173,10 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
         if (dependencies.nativeLinks && Capability.LINKS in tracker.capabilities) {
             // The links first: a blocker removed from the section alone would come back at the next run (dependencies R5).
             // A "relates to" link that the tracker cannot remove stays beside the new one.
-            val links = blockerLinks(live, to.links(item.number).filter { it.type != LinkType.RELATES_TO || Capability.RELATED_LINKS in tracker.capabilities }, wanted)
-            val present = links.present.toMutableList()
+            // A link to a moved work item is not the form's to remove (product R18): the sync marker still records it.
+            val (moved, tied) = to.links(item.number).partition { it.number in across?.moved.orEmpty() }
+            val links = blockerLinks(live, tied.filter { it.type != LinkType.RELATES_TO || Capability.RELATED_LINKS in tracker.capabilities }, wanted)
+            val present = (links.present + moved.filter { it.type == LinkType.IS_BLOCKED_BY }.map { it.number }).toMutableList()
             for (blocker in links.mutual) err("edit: " + message("edit.mutual", "${of.ref(item.number)}", "$blocker"))
             for ((blocker, relatesTo) in links.add) {
                 try {

@@ -101,7 +101,9 @@ reference's order and applies them, so that native WALL-E replaces the generated
   its first place, then the other kept numbers in ascending order; a number that is not positive is dropped everywhere
   (the reference put it back at the end: a defect, fixed by the owner's decision). The sync marker is the profile's
   marker, anywhere in the description, holding the numbers separated by commas; an empty marker records no link. The
-  blockers of other projects are not merged: they stay as the section declares them (`product.md` R18).
+  blockers of other projects are not merged: they stay as the section declares them (`product.md` R18). A link to a
+  work item that moved to another tracker of the product (`product.md` R11) is merged as none: the section names the one
+  it became, and the marker still records the link.
 - **R6.** When HERMES decides the status of a work item that blocks another one, the status is "unread" when the
   blocker is not among the work items read, "closed" when it is closed, "development finished" when it is open with a
   label equal, in any case, to one of the near-final workflow states of the profile, and "open" otherwise; a blocker is

@@ -91,7 +91,7 @@ class GitHubTracker(
     // A server of one's own answers its queries beside its REST address, github.com under its address.
     private val queryUrl = (if (apiUrl.endsWith("/api/v3")) apiUrl.removeSuffix("/v3") else apiUrl) + "/graphql"
 
-    override val capabilities: Set<Capability> = Capability.entries.toSet() - setOf(Capability.RELATED_LINKS, Capability.START_DATES, Capability.ATTACHMENTS)
+    override val capabilities: Set<Capability> = Capability.entries.toSet() - setOf(Capability.RELATED_LINKS, Capability.START_DATES, Capability.ATTACHMENTS, Capability.MOVED_ITEMS)
 
     @Volatile
     override var allowance: Allowance? = null
@@ -155,6 +155,8 @@ class GitHubTracker(
     }
 
     override suspend fun attachment(url: String): ByteArray = throw TrackerException(TrackerError.NotSupported(Capability.ATTACHMENTS))
+
+    override suspend fun movedItems(): Map<Long, String> = throw TrackerException(TrackerError.NotSupported(Capability.MOVED_ITEMS))
 
     override suspend fun update(number: Long, change: WorkItemChange): WorkItem {
         val rules = change.description?.let {

@@ -51,10 +51,10 @@ class CrossLinksTest {
 
     private fun requestLink(tracker: String) = Regex(if (tracker == "site") "desk\\.example\\.org/issues/(\\d+)" else "/issues/(\\d+)")
 
-    private fun links(items: Map<String, List<WorkItem>>, kept: Map<String, List<ItemLink>> = emptyMap(), product: Product = this.product) = crossLinks(
+    private fun links(items: Map<String, List<WorkItem>>, kept: Map<String, List<ItemLink>> = emptyMap(), product: Product = this.product, moved: Map<String, Map<Long, String>> = emptyMap()) = crossLinks(
         product.trackers.map { one ->
             val name = one.deliveryTracker.name
-            LinkedTracker(one, workItemLink(name), requestLink(name), items[name].orEmpty(), kept[name].orEmpty())
+            LinkedTracker(one, workItemLink(name), requestLink(name), items[name].orEmpty(), kept[name].orEmpty(), moved[name].orEmpty())
         },
     )
 
@@ -217,6 +217,36 @@ class CrossLinksTest {
     }
 
     /**
+     * product R18: a blocker that names the old number of a moved work item, in a section or by a native link, leads to the one it became
+     * with its state, over two moves and back; a number that the text of a link alone holds is left to the link.
+     */
+    @Test
+    fun followsTheMovedItems() {
+        val app = "$gitLab/group/app/-/issues"
+        val lib = "$gitLab/group/lib/-/issues"
+        val desk = "[#12](https://desk.example.org/issues/12)"
+        val links = links(
+            mapOf("app" to listOf(item(1, "#12"), item(2, "[the old]($app/12)"), item(3), item(4, "group/app#13"), item(5, "#20"), item(6, desk), item(30)), "lib" to listOf(item(7))),
+            mapOf("app" to listOf(ItemLink(3, LinkKind.BLOCKED_BY, "$app/12", "Twelve", WorkItemState.CLOSED))),
+            moved = mapOf(
+                "app" to mapOf(12L to "$lib/7", 13L to "$lib/9", 20L to "$lib/3"),
+                "lib" to mapOf(9L to "https://github.com/example/site/issues/5", 3L to "$app/30"),
+            ),
+        ).getValue("app")
+        val blockers = links.blockers.mapValues { (_, all) -> all.workItems to all.elsewhere.map { it.name to it.status } }
+        val there = emptyList<Long>() to listOf("lib#7" to BlockerStatus.OPEN)
+        assertEquals(
+            mapOf(
+                1L to there, 2L to there, 3L to there, 4L to (emptyList<Long>() to listOf("site#5" to BlockerStatus.UNREAD)),
+                5L to (listOf(30L) to emptyList()), 6L to (emptyList<Long>() to emptyList()), 30L to (emptyList<Long>() to emptyList()),
+            ),
+            blockers,
+        )
+        assertEquals(listOf(12L), links.blockers.getValue(6).requests)
+        assertEquals(setOf(12L, 13L, 20L), links.moved)
+    }
+
+    /**
      * product R18, R19: a rewrite of the section keeps a row for each blocker of another project, with the status that its tracker gives or, when
      * nobody knows it, that of its row, named as its provider writes it, on its address. Writing it again changes nothing.
      */
@@ -227,12 +257,13 @@ class CrossLinksTest {
         val steering = Markers("<!-- ST -->", "<!-- /ST -->")
         fun write(text: String, format: SectionFormat, vararg own: Long) = withBlockedBySection(text, own.toList(), own.associateWith { BlockerStatus.OPEN }, null, format, steering)
         fun rows(text: String) = text.lines().filter { it.startsWith("| ") }.drop(2)
-        val text = item(1, "#2", "[the API]($gitLab/group/lib/-/issues/7) or group/lib#7", "other/tool#3", "https://github.com/acme/kit/issues/4").description
+        val text = item(1, "#2", "[the API]($gitLab/group/lib/-/issues/7) or group/lib#7", "other/tool#3", "https://github.com/acme/kit/issues/4", "tool#5").description
         val written = write(text, format(item(7, open = false)), 2)
         assertEquals(
             listOf(
                 "| #2 | Tracker | - | open | blocking |", "| [group/lib#7]($gitLab/group/lib/-/issues/7) | Tracker | - | closed | lifted |",
                 "| [other/tool#3]($gitLab/other/tool/-/issues/3) | Tracker | - | - | blocking |", "| [acme/kit#4](https://github.com/acme/kit/issues/4) | Tracker | - | - | blocking |",
+                "| [group/tool#5]($gitLab/group/tool/-/issues/5) | Tracker | - | - | blocking |",
             ),
             rows(written),
         )
@@ -242,6 +273,10 @@ class CrossLinksTest {
         assertEquals(rows(written).drop(1), rows(write(written, format())))
         assertEquals("| [group/lib#7]($gitLab/group/lib/-/issues/7) | Tracker | - | open | blocking |", rows(write(written, format(item(7)))).first())
         assertEquals(DeclaredBlockers(emptyList(), emptyList(), emptyList()), declaredBlockers(write("\n\n## Blocked by\n\n#2", format()), format()))
+        // What ends as no name of a project does leaves the number to the project of the text; GitHub has no such short form.
+        assertEquals(DeclaredBlockers(listOf(3, 4), emptyList(), emptyList()), declaredBlockers("## Blocked by\n\ncf.#3 --#4", format()))
+        val site = product.trackers.last()
+        assertEquals(emptyList(), References(listOf(placeOf(site.deliveryTracker, null)!!)).inText("kit#4", site).map { it.address })
     }
 
     /** product R18, R20: a text made to trap the reading names nothing, and the references after it are read; a project under 20 groups is found. */

@@ -65,6 +65,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.Link
+import com.skohscripts.hermes.core.LinkType
 import io.ktor.http.HttpMethod
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -372,6 +374,42 @@ class ProductPagesTest {
     }
 
     /** The address of the work item of that number of a tracker. */
+    /** product R11: the reading that follows a write from a page keeps a moved work item out. */
+    @Test
+    fun keepsAMovedItemOutAfterAWrite() {
+        val items = listOf(WorkItem(12, "Twelve of app", WorkItemState.OPEN, ""), WorkItem(13, "Thirteen of app", WorkItemState.CLOSED, ""))
+        fakes.getValue("app").apply {
+            addProject("group/app", items, listOf(Milestone(1, "0.1", true)))
+            setMoved("group/app", 13, at("lib", 12))
+        }
+        pages { client ->
+            fun numbers() = store.workItems("https://app.example.org/api/v4", "group/app").map { it.number }.sorted()
+            client.form("/refresh")
+            assertEquals(listOf(12L), numbers())
+            client.form("/milestones/app", "title" to "0.2")
+            assertEquals(listOf(12L), numbers())
+        }
+    }
+
+    /** product R18: a blocker added in the form leaves the native link to a moved work item, and the row is written on the one it became. */
+    @Test
+    fun keepsTheLinkToAMovedItemInTheForm() {
+        fun item(number: Long, description: String = "", state: WorkItemState = WorkItemState.OPEN) = WorkItem(number, "Item $number", state, "", description, projectId = 1)
+        fakes.getValue("app").apply {
+            addProject("group/app", listOf(item(12, state = WorkItemState.CLOSED), item(13, "## Blocked by\n\n#12"), item(14)), emptyList())
+            addLink("group/app", 13, Link(101, 12, 1, LinkType.IS_BLOCKED_BY))
+            setMoved("group/app", 12, at("lib", 12))
+        }
+        pages { client ->
+            client.form("/refresh")
+            client.form("/work-items/app/13", "manageBlockers" to "1", "addBlockers" to "14")
+            val fake = fakes.getValue("app")
+            assertEquals(listOf(12L, 14L), fake.links("group/app", 13).map { it.number }.sorted())
+            val description = fake.workItem("group/app", 13).description
+            assertTrue("[group/lib#12](${at("lib", 12)})" in description && "| #12 |" !in description, description)
+        }
+    }
+
     private fun at(name: String, number: Long) = "https://$name.example.org/group/$name/-/issues/$number"
 
     /**
@@ -2058,7 +2096,8 @@ class ProductPagesTest {
             val start = "The github connector gives milestones no start date: their form has none, and the roadmap has no declared start for them."
             val files = "The github connector cannot read the files attached to an issue: release notes embed none of their images."
             val relates = "The github connector reads “relates to” links and writes none: HERMES adds and removes none."
-            assertEquals(listOf("lib: $start", "lib: $files", "lib: $relates", "site: $start", "site: $files"), Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(said).map { visible(it.groupValues[1]) }.toList())
+            val moved = "The github connector does not say where a moved work item went: a blocker that names its old number stays unread."
+            assertEquals(listOf("lib: $start", "lib: $files", "lib: $relates", "lib: $moved", "site: $start", "site: $files", "site: $moved"), Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(said).map { visible(it.groupValues[1]) }.toList())
         }
         // Every lack of a connector has its sentence.
         for (one in reached(product) + trackers) assertEquals(emptySet(), Capability.entries.toSet() - one.tracker.capabilities - LACKS.keys - Capability.WRITES - Capability.DESCRIPTION_WRITES, one.name)

@@ -256,6 +256,11 @@ class GitLabTracker(
     /** Whether a [node] of the query endpoint is closed: it writes the state in capitals. */
     private fun state(node: JsonElement?) = if (node["state"].text().equals("closed", ignoreCase = true)) WorkItemState.CLOSED else WorkItemState.OPEN
 
+    override suspend fun movedItems(): Map<Long, String> = queryPages(MOVED_QUERY, "issues").mapNotNull { node ->
+        val number = node["iid"].text().toLongOrNull() ?: return@mapNotNull null
+        node["movedTo"]["webUrl"].text().takeIf { it.isNotEmpty() }?.let { number to it }
+    }.toMap()
+
     override suspend fun recentComments(): Map<Long, RecentComments> = queryPages(LAST_COMMENTS_QUERY, "issues").mapNotNull { node ->
         val number = node["iid"].text().toLongOrNull() ?: return@mapNotNull null
         val notes = node["notes"]["nodes"].list()
@@ -541,6 +546,18 @@ class GitLabTracker(
                     iid
                     notes(last: $LAST_NOTES) { nodes { system body createdAt author { name username } } }
                   }
+                }
+              }
+            }
+        """.trimIndent()
+
+        // Alone in its query (R54): a tracker without the field refuses this read and no other.
+        internal val MOVED_QUERY = """
+            query MovedItems(${'$'}fullPath: ID!, ${'$'}after: String) {
+              project(fullPath: ${'$'}fullPath) {
+                issues(first: 100, after: ${'$'}after) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes { iid movedTo { webUrl } }
                 }
               }
             }

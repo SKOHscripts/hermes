@@ -282,7 +282,7 @@ private fun Route.writeRoutes(of: Reached, names: List<String>, store: LocalStor
             }
             if (planning != null) return say(planning.projectNotice())
             // The work items of the cache bear the labels as the tracker now has them.
-            if (written > 0) refreshCache(of.tracker, store, of.profile.deliveryTracker, of.tracking(), of.record)
+            if (written > 0) refreshCache(of.tracker, store, of.profile.deliveryTracker, of.tracking(), of.record, of.moved)
         } catch (e: TrackerException) {
             failures += e.message.orEmpty()
         }
