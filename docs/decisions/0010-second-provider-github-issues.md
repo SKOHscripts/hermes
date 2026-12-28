@@ -38,6 +38,22 @@ Owner's decision of 2026-12-17.
 - A usage scenario, S13, joins the [scenarios](../plan/scenarios.md). It is replayed at the end of Phase 7, not at
   cutover: the reference implementation cannot play it, so it does not define parity.
 
+## What had to change in the core
+
+Counted on 2026-12-28, once HERMES had steered the three repositories (`docs/spec/product.md` A1). The target was
+nothing; the core changed in these places, none of which names GitHub:
+
+- **Four capabilities**: "start dates" and "related links", which GitHub lacks; "writes", as a tracker may be only read;
+  "moved items", which GitLab alone tells.
+- **Two reads for all the work items at once**: their native parent and blockers, in the project or elsewhere, and what
+  each moved one became.
+- **Three facts of a tracker**: a work item closed without being done, one that is closed or reopened by a write, and
+  what is left of the limit of requests.
+- **Words of the profile that may be left out**: every word of `dependencies` (#349), and the queue of a work item
+  without state (`workQueues.withoutState`).
+
+A product of several trackers (0019) is an addition of its own, that one tracker of GitHub does not need.
+
 ## Deferred
 
 - What an agent may write inside the sandbox, and how its runs are reported: in the spec of #46.

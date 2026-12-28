@@ -10,7 +10,7 @@ Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/P
 ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`; § Success criteria names the planned
 ones._
 
-Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented. Lot 1 is, but for its acceptance step A1:
+Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented. Lot 1 is, with its acceptance step A1:
 on 2026-12-26 (#257), the two forms of the profile (R1), the names (the last sentence of R3), the context of a tracker
 for `dependencies`, `workQueues` and `categorisation.criteria` (R5), what HERMES does with a tracker it only reads, in
 the application and in WALL-E (R7), the work items closed without being done (R12), which the learning base still takes
@@ -866,7 +866,12 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 Acceptance, by the owner:
 
 - **A1.** The suite profile is opened on the three repositories, read-only. The page "Product" gives the same open
-  issues, epics and blockers as the Gantt of wip on the same day, and scenario S13 is replayed.
+  issues, epics and blockers as the Gantt of wip on the same day, and scenario S13 is replayed. Done on 2026-12-28, with
+  HERMES behind a local program that passes on the reads of these three repositories and nothing else: 34 open issues on
+  GitHub, in the Gantt and in HERMES (wip 4, hermes 24, Kairos 6), and the same 14 open blockers, the three that cross
+  two repositories on the page "Product". The two epics have their open sub-issues under them, those of the other
+  repositories included, and "Themes" gives the progress of each step by repository. The first reading took 31 requests
+  and less than 10 seconds.
 - **A2.** On the texts of the public projects used for the measures, kept out of the repository, the proposals of R21
   are read one by one.
 - **A3.** On the same projects, the replay of R33 finds the figures of decision 0019 again, within 3 points.
