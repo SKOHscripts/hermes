@@ -2,8 +2,8 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.product.parseProduct
-import com.skohscripts.hermes.core.product.productOf
 import com.skohscripts.hermes.core.product.trackerBoxes
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.InsightSettings
 import com.skohscripts.hermes.core.profile.PROFILE_RULES
@@ -45,6 +45,7 @@ import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
 import kotlinx.html.h3
+import kotlinx.html.hiddenInput
 import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
@@ -162,10 +163,16 @@ internal fun withParts(json: JsonObject, fields: Parameters): JsonObject {
     return JsonObject(json + ("product" to JsonObject(product + ("trackers" to JsonArray(trackers)))))
 }
 
-/** A secret of a profile (settings R5): the [field] of the form, its [account] in the keyring and the [variable] that gives it. */
-internal class Secret(val field: String, val account: String, val variable: String)
+/**
+ * A secret of a profile (settings R5): the [field] of the form, its [account] in the keyring and the [variable] that gives it;
+ * with several delivery trackers, the token of one says which, [of] (R16).
+ */
+internal class Secret(val field: String, val account: String, val variable: String, val of: DeliveryTrackerSettings? = null) {
+    val name: String get() = if (of == null) message("settings.secret.${this.field}") else message("settings.secret.tokenOf", of.name)
 
-internal fun secretsOf(profile: Profile): List<Secret> = secretsOf(productOf(profile))
+    /** What the page shows of the tracker that the token is for, and sends back with it (R16). */
+    val place: String? get() = of?.run { "$project ($apiUrl)" }
+}
 
 /** The secrets of [product]: the token of each delivery tracker, in their order, then the key of the request tracker. */
 internal fun secretsOf(product: Product): List<Secret> = product.trackers.map { tokenOf(product, it.deliveryTracker.name) } +
@@ -174,10 +181,13 @@ internal fun secretsOf(product: Product): List<Secret> = product.trackers.map { 
 /** The field of the key of the request tracker. */
 internal const val REQUEST_KEY = "requestKey"
 
-/** What the secret of [field] opens: one that was stored serves at once only where the file still names the same (settings R9). */
-// shortcut: the only tracker of the product; compare each by its name once HERMES runs several (product R43), or a token would leave for a former address.
-private fun Profile.opened(field: String): Any? =
-    if (field == REQUEST_KEY) requestTracker?.apiUrl else deliveryTracker.let { Triple(it.provider, it.apiUrl, it.project) }
+/**
+ * What the secret of [field] opens, `null` when this product has no such secret: one that was stored serves at once only where the file
+ * still gives the same (settings R9). A field names its tracker (R16): neither another place in the list nor another tracker counts.
+ */
+private fun Product.opened(field: String): Any? =
+    if (field == REQUEST_KEY) requestTrackers.firstOrNull()?.apiUrl
+    else trackers.map { it.deliveryTracker }.find { tokenOf(this, it.name).field == field }?.let { Triple(it.provider, it.apiUrl, it.project) }
 
 /**
  * Where the token of the delivery tracker [name] of [product] is (product R6). The only one keeps the place of
@@ -185,7 +195,7 @@ private fun Profile.opened(field: String): Any? =
  */
 internal fun tokenOf(product: Product, name: String): Secret =
     if (product.trackers.size == 1) Secret("token", tokenAccount(product.name), TOKEN_VARIABLE)
-    else Secret("token:$name", "${product.name}/trackers/$name", "HERMES_TOKEN_${name.uppercase().replace('-', '_')}")
+    else Secret("token:$name", "${product.name}/trackers/$name", "HERMES_TOKEN_${name.uppercase().replace('-', '_')}", product.trackers.map { it.deliveryTracker }.find { it.name == name })
 
 /**
  * Copies the secrets [before] a change of the profile to their accounts [after] it, when its name changed (settings
@@ -357,7 +367,11 @@ private const val PROFILE_FORM = "profile"
 private fun FlowContent.partsForm(json: JsonObject, problems: Map<String, List<String>>) {
     form(action = "/settings/parts", method = FormMethod.post) {
         id = "parts"
-        p { +message("settings.parts.intro") }
+        p {
+            // Where the list of what was refused leads for what is of no tracker in particular.
+            if ("product" in problems) id = fieldOf("product")
+            +message("settings.parts.intro")
+        }
         ul {
             for (part in Part.entries) {
                 li {
@@ -427,9 +441,9 @@ private fun FlowContent.secretFields(states: List<Pair<Secret, SecretState>>) {
             label {
                 // The name, and under it where the secret comes from, which a long variable name would break.
                 span {
-                    +message("settings.secret.${secret.field}")
+                    +secret.name
                     br
-                    span("qualifier") { +state }
+                    span("qualifier") { +listOfNotNull(secret.place, state).joinToString(" · ") }
                 }
                 +" "
                 // Without "new-password" a browser may fill in the password of the sign-in page, which a save would store.
@@ -443,17 +457,19 @@ private fun FlowContent.secretFields(states: List<Pair<Secret, SecretState>>) {
                 input(type = InputType.checkBox, name = "clear:${secret.field}")
                 +" ${message("settings.secret.clear")}"
             }
+            // Last: the style aligns the box with the field by the label just before it.
+            secret.place?.let { hiddenInput(name = "for:${secret.field}") { value = it } }
         }
     }
 }
 
 /**
- * The settings page (settings R1 to R5, R9): the profile of [file] and the secrets of [profile] in [keyring] as one form.
- * HERMES runs with [profile] and with the secrets that are [live], by their field; it [restarts] from its window
+ * The settings page (settings R1 to R5, R9, R16): the profile of [file] and the secrets of [product] in [keyring] as one form.
+ * HERMES runs with [product] and with the secrets that are [live], by their field; it [restarts] from its window
  * (desktop R13). A demo has no [file]: it shows no form.
  */
 internal fun Application.settingsPage(
-    profile: Profile,
+    product: Product,
     file: Path?,
     dataFolder: Path?,
     env: Map<String, String>,
@@ -464,14 +480,16 @@ internal fun Application.settingsPage(
     live: Map<String, LiveSecret> = emptyMap(),
     restarts: Boolean = false,
 ) {
-    /** The profile of the file, which the next start reads; `null` when it cannot be. */
-    fun saved(): Profile? = file?.let { runCatching { parseProduct(Files.readString(it)).single().copy(example = profile.example) }.getOrNull() }
+    /** The product of the file, which the next start reads; `null` when it cannot be. */
+    fun saved(): Product? = file?.let {
+        runCatching { parseProduct(Files.readString(it)).served() }.getOrNull()?.let { read -> read.copy(trackers = read.trackers.map { one -> one.copy(example = product.trackers.first().example) }) }
+    }
 
     /** Whether HERMES runs with something else than what was [saved], until it restarts (R4). */
-    fun late(saved: Profile?) = saved != profile || live.values.any(LiveSecret::waits)
+    fun late(saved: Product?) = saved != product || live.values.any(LiveSecret::waits)
 
     /** The secrets under the name that the file gives, where the next start looks for them (R5). */
-    fun secrets(): List<Secret> = secretsOf(saved() ?: profile)
+    fun secrets(): List<Secret> = secretsOf(saved() ?: product)
     val sections = listOf("" to PROFILE_RULES.filter { '.' !in it.key && it.type != ValueType.OBJECT }) +
         PROFILE_RULES.filter { '.' !in it.key && it.type == ValueType.OBJECT }.map { top -> top.key to PROFILE_RULES.filter { it.key == top.key || it.key.startsWith("${top.key}.") } }
 
@@ -602,6 +620,8 @@ internal fun Application.settingsPage(
     fun Keyring.save(fields: Parameters, before: List<Secret>, written: Boolean = false, refusal: ((Boolean) -> String)? = null): Said {
         var refused = 0
         var answer = ""
+        // The trackers whose address changed since the page was shown: their token was typed for the former one (R16).
+        val moved = mutableListOf<String>()
         // The variables that give the secrets typed and refused (R12).
         val variables = mutableListOf<String>()
         fun done(action: () -> Unit): Int = try {
@@ -622,6 +642,7 @@ internal fun Application.settingsPage(
             val typed = fields[secret.field].asSecret()
             // The key of a tracker that the same form takes out of the profile keeps its place.
             if (typed == null) return@sumOf 0
+            if (secret.of != null && fields["for:${secret.field}"] != secret.place) return@sumOf 0.also { moved += secret.of.name }
             done {
                 set((after.find { it.field == secret.field } ?: secret).account, typed)
                 running(secret)?.store(typed)
@@ -630,9 +651,9 @@ internal fun Application.settingsPage(
         // A secret goes to the tracker it was typed for and to no other (R9): never to the one that runs when the file names
         // another, nor when what came with it was refused.
         val saved = saved()
-        if (refusal == null && saved != null) for ((field, secret) in live) if (saved.opened(field) == profile.opened(field)) secret.use()
+        if (refusal == null && saved != null) for ((field, secret) in live) if (saved.opened(field) == product.opened(field)) secret.use()
         val changed = stored + cleared > 0
-        val failures = listOfNotNull(refusal?.invoke(changed), message("settings.secrets.refused", refused, answer).takeIf { refused > 0 }, message("settings.secrets.variable", variables.size, variables.joinToString()).takeIf { variables.isNotEmpty() })
+        val failures = listOfNotNull(refusal?.invoke(changed), message("settings.secrets.moved", moved.joinToString()).takeIf { moved.isNotEmpty() }, message("settings.secrets.refused", refused, answer).takeIf { refused > 0 }, message("settings.secrets.variable", variables.size, variables.joinToString()).takeIf { variables.isNotEmpty() })
         val successes = listOfNotNull(
             message(if (late(saved)) "settings.saved" else "settings.saved.inUse").takeIf { refusal == null && (written || changed) },
             message("settings.secrets.done", stored, cleared).takeIf { changed },
@@ -652,7 +673,7 @@ internal fun Application.settingsPage(
      */
     suspend fun Keyring.saves(
         call: ApplicationCall, fields: Parameters, sent: JsonObject, text: String, check: () -> Unit,
-        advice: () -> List<Advice> = { emptyList() }, warning: () -> String? = { null }, ticked: (String) -> Boolean,
+        advice: () -> List<Advice> = { emptyList() }, ticked: (String) -> Boolean,
     ) {
         val target = file!!
         var problems = emptyMap<String, List<String>>()
@@ -677,10 +698,7 @@ internal fun Application.settingsPage(
             } catch (e: java.io.IOException) {
                 refusal = { message("settings.notWritten", "$target", e.message ?: e::class.java.simpleName) }
             }
-            save(fields, before, written, refusal).let { saved ->
-                val more = warning.takeIf { written }?.invoke() ?: return@let saved
-                Said("${saved.text} $more", true)
-            }
+            save(fields, before, written, refusal)
         }
         if (refusal == null) {
             notice.set(Said(said.text, said.failed, advice()))
@@ -719,14 +737,8 @@ internal fun Application.settingsPage(
             if (was == null || listedIn(was).map { trackerBoxes(it).name } != fields.getAll("tracker")) return@post call.respond(HttpStatusCode.Conflict)
             val sent = withParts(was, fields)
             val text = written(sent)
-            // Saved all the same: this version does not start yet with every profile that reads (product R48).
-            fun unstartable() = try {
-                parseProduct(text).single()
-                null
-            } catch (e: ProfileException) {
-                message("settings.parts.notStarted", e.problems.joinToString("; "))
-            }
-            keyring.saves(call, fields, sent, text, { parseProduct(text) }, warning = ::unstartable) { false }
+            // As a start reads it (product R50): HERMES would not come back from the restart that follows.
+            keyring.saves(call, fields, sent, text, { parseProduct(text).served() }) { false }
         }
         post("/settings/secrets") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)

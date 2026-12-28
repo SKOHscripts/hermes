@@ -480,6 +480,12 @@
             }
           }
         },
+        "withoutState": {
+          "type": "string",
+          "enum": [
+            "nextToStart"
+          ]
+        },
         "solvableState": {
           "type": "string",
           "minLength": 1

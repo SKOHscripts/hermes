@@ -53,6 +53,7 @@ import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.withContext
 import kotlinx.html.div
 import kotlinx.html.stream.createHTML
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -140,7 +141,7 @@ class ProductPagesTest {
             insightsPage(Insights(trackers, store), store, notice, product.without(Part.BACKLOG))
             refreshRoute(trackers, store, notice, err::add)
             dryRunPages(trackers, store, notice)
-            val first = trackers.first()
+            val first = trackers.linked
             val links = LinkSync(first.profile, store, first.dryRun, requests.takeIf { first.profile.requestTracker != null }, err::add, first.tracker, Journal(store, first.profile), tracking = first::tracking)
             syncPage(trackers, store, notice, links, err::add, patience = Duration.INFINITE, ticks = ticks, now = { clock.also { clock = it.plusSeconds(60) } })
             historyPage(trackers, store)
@@ -1553,6 +1554,56 @@ class ProductPagesTest {
         }
     }
 
+    /**
+     * product R49: the links are those of the first tracker that takes part in them. The synchronisation reads their requests for it and records them in its history, and what it writes in the
+     * requests follows its dry run; a tracker that the page "Links" covered before keeps, for its own run, the links recorded then.
+     */
+    @Test
+    fun synchronisesTheLinksOfTheirTracker() {
+        holdTheSameBlockers()
+        setting("lib", "links", """[{"request": 101, "workItems": [13]}]""")
+        fun without(access: String) = tracker("app", """, "access": "$access", "parts": ["backlog", "queues", "releases", "report"]""")
+        val tickets = """{"name": "tickets", "provider": "redmine", "apiUrl": "https://requests.example.org", "project": "example", "role": "requests"}"""
+        val product = productOf(example, without("write"), tracker("lib", """, "access": "write""""), tracker("site"), tickets)
+        val trackers = reached(product)
+        pages(product, trackers) { client ->
+            client.synchronise()
+            val said = noticeOf(client.get("/sync").bodyAsText()).orEmpty()
+            assertTrue("lib: Synchronised: 1 request read" in said && "app: Synchronised" !in said, said)
+            assertEquals(listOf(false, true, false), names.map { "OK First synchronisation: status New." in history(it) })
+            // Each has the request that its own links name, and not that of the same number elsewhere.
+            fun named(name: String) = listOf(12L, 13L).filter { "| [#101]" in fakes.getValue(name).workItem("group/$name", it).description && "**blocking** |" in fakes.getValue(name).workItem("group/$name", it).description }
+            assertEquals(listOf(listOf(12L), listOf(13L), emptyList()), names.map(::named))
+        }
+
+        // Neither app nor lib is written to: the requests are, for lib.
+        requests.writable = true
+        val read = reached(productOf(example, without("read"), tracker("lib"), tracker("site"), tickets))
+        assertEquals(listOf("lib"), read.writtenTo(requests).map { it.name })
+        val held = runBlocking { dryRuns[1].turn(true).let { read.held(requests) } }
+        assertEquals(listOf("lib"), held.map { it.name })
+    }
+
+    /** product R52: while HERMES reads by itself, "To do" says so in the block of each tracker that it is reading and no other, and "Work items", which has nothing yet, while it is reading one of those that it covers. */
+    @Test
+    fun saysWhichTrackerIsBeingRead() = LocalStore.open(createTempDirectory("unread").resolve("local.db")).use { unread ->
+        val trackers = reached(productOf(example, tracker("app"), tracker("lib"), tracker("site", """, "parts": ["links"]""")))
+        for ((name, first) in listOf("lib" to true, "site" to false)) testApplication {
+            application {
+                install(RoleGate) {
+                    roles = RoleStore(unread, rounds = 1)
+                    reading = { it == null || it.name == name }
+                }
+                toDoPage(trackers, unread, Notice(), listOf("site"))
+                backlogPage(trackers, unread, Notice(), listOf("site"))
+            }
+            val reads = "HERMES is reading the project for the first time"
+            val said = Regex("<p>(app|lib): ([^<]*)</p>").findAll(client.get("/to-do").bodyAsText()).associate { it.groupValues[1] to (reads in it.groupValues[2]) }
+            assertEquals(mapOf("app" to false, "lib" to first), said, name)
+            assertEquals(first, reads in client.get("/work-items").bodyAsText(), name)
+        }
+    }
+
     /** product R8: a tracker that is not read, that refuses its writes, whose run cannot be planned or that is not read again is said by its name, on the standard error too, and stops no other. */
     @Test
     fun goesOnWithoutTheTrackerThatFails() {
@@ -1779,7 +1830,7 @@ class ProductPagesTest {
         val forced = trackers.map { Reached(it.profile, it.tracker, DryRun(store, it.profile.deliveryTracker, forced = true), name = it.name) }
         pages(product, forced) { client ->
             val page = client.get("/sync").bodyAsText()
-            assertEquals(listOf("dry-run: Dry run on HERMES was started with --dry-run: the dry run stays on until HERMES is started without it."), cards(page))
+            assertEquals(listOf("dry-run-app: Dry run on HERMES was started with --dry-run: the dry run stays on until HERMES is started without it."), cards(page))
             assertTrue("/sync/dry-run" !in page && "site: $reads" in page, page)
             client.form("/sync/dry-run/lib", "state" to "off")
             assertTrue(notice.take()!!.text.startsWith("lib: HERMES was started with --dry-run"))
@@ -1850,7 +1901,7 @@ class ProductPagesTest {
         }
         // The scale is that of app, whose work items bear it, and still that of the example for lib.
         hold("app", listOf(WorkItem(12, "Twelve of app", WorkItemState.OPEN, "", labels = listOf("priority::1"))))
-        pages(product, first { DryRun(store, it.profile.deliveryTracker, forced = true) }) { client -> assertEquals(mapOf("dry-run" to others + scale), cards(client.get("/sync").bodyAsText())) }
+        pages(product, first { DryRun(store, it.profile.deliveryTracker, forced = true) }) { client -> assertEquals(mapOf("dry-run-app" to others + scale), cards(client.get("/sync").bodyAsText())) }
     }
 
     /** dry-run R8: in a product, the block of a tracker counts and marks the labels that its own project does not have, whatever another one has. */

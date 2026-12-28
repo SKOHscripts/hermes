@@ -76,9 +76,9 @@ internal class ToDoModel(
 
 /**
  * The "To do" page of [today]: the trackers [shown], those of its [names] that the filter has [kept] (product R43), the names of those
- * that are [notHere] (product R48), the [notice] of the last action, and whether HERMES was [reading] by itself (storage R29).
+ * that are [notHere] (product R48), the [notice] of the last action, and the trackers that HERMES was [reading] by itself (storage R29).
  */
-internal class ToDo(val shown: List<ToDoModel>, val names: List<String>, val kept: List<String>, val notHere: List<String>, val notice: Said?, val reading: Boolean, val today: String)
+internal class ToDo(val shown: List<ToDoModel>, val names: List<String>, val kept: List<String>, val notHere: List<String>, val notice: Said?, val reading: List<Reached>, val today: String)
 
 /** The rows of the initiatives form in the order of their ranks; a rank that is no whole number counts as its position (work-queues R31). */
 internal fun orderedRows(ranks: List<String>, names: List<String>, themes: List<String>, weights: List<String>): List<InitiativeRow> =
@@ -133,7 +133,7 @@ internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, no
     routing {
         get("/to-do") {
             // Asked before the cache is read: a reading that ends in between is in the page (storage R29).
-            val reading = call.viewer?.reading?.invoke() == true
+            val reading = covered.filter { call.viewer?.reading?.invoke(it) == true }
             val oneOff = call.request.queryParameters["limit"]?.toIntOrNull()?.takeIf { it >= 0 }
             val kept = call.keptTrackers(names)
             val day = today().toString()

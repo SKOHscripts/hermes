@@ -39,15 +39,28 @@ data class Product(val name: String, val trackers: List<Profile>, val requestTra
     fun without(part: Part): List<String> = if (trackers.size == 1 && chosen.isEmpty()) emptyList() else
         trackers.map { it.deliveryTracker }.filter { part !in it.parts }.map { it.name } + requestTrackers.filter { part !in it.parts }.map { it.name }
 
-    /** The profile of the one tracker of the product, with its request tracker if any. */
-    // shortcut: the pages read one tracker, in all its parts; every caller goes with the reading of several (product R8, R43, R48, #257).
-    fun single(): Profile {
-        val problems = listOfNotNull("product: this version reads one delivery tracker and at most one request tracker".takeIf { trackers.size != 1 || requestTrackers.size > 1 }) +
-            chosen.map { "product: this version gives a tracker the parts of its role: take parts out of $it" }
-        if (problems.isNotEmpty()) throw ProfileException(problems)
-        return trackers.single()
+    /**
+     * This product, once a start may serve it (product R50): what no page can do yet is refused, rather than left out in silence or
+     * written to the wrong tracker.
+     */
+    fun served(): Product {
+        val requests = requestTrackers.map { it.name }
+        val problem = when {
+            requests.size > 1 -> "HERMES reads one request tracker for now: keep one, and take out ${requests.drop(1).joinToString()}"
+            requests.isNotEmpty() && trackers.none { Part.LINKS in it.deliveryTracker.parts } ->
+                "no delivery tracker takes part in the links, which the requests of ${requests.single()} need: add links to the parts of one, or take ${requests.single()} out"
+            else -> return this
+        }
+        throw ProfileException(listOf("product: $problem"))
     }
+
+    /** The profile of the one delivery tracker, for a command that works on one project (product R50). */
+    fun single(): Profile = trackers.singleOrNull()
+        ?: throw ProfileException(listOf("product: this command works on one delivery tracker, and this profile lists ${trackers.size}: give it a profile that lists one"))
 }
+
+/** The place, among these delivery trackers, of the one that the page "Links" covers (product R49): the first that takes part in the links. */
+fun List<Profile>.linked(): Int = indexOfFirst { Part.LINKS in it.deliveryTracker.parts }.coerceAtLeast(0)
 
 /** The work item [number] of the [tracker] of that name (product R3, R4), `null` when the product has one: `lib#12`, or `#12`. */
 data class ItemRef(val tracker: String?, val number: Long) {

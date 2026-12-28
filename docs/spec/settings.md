@@ -9,10 +9,11 @@ Status: the settings page, the secrets and the diagnostic implemented on 2026-12
 setting on 2026-12-22 (#203), the key no longer used on 2026-12-27 (#288), one press that saves all on 2026-12-27
 (#346), what was refused at the top of the page on 2026-12-27 (#347), a secret that serves at once on 2026-12-27 (#348),
 the link of a page to the setting that it lacks (R10) on 2026-12-27 (#349), what a token must be (a part of R5) on
-2026-12-27 (#353), the boxes of the parts of each tracker (R14) on 2026-12-28 (#284).
+2026-12-27 (#353), the boxes of the parts of each tracker (R14, #284) and the tokens of several trackers (R16, #257) on
+2026-12-28.
 The home page is `skeleton.md` R11. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it
 names; the roles are in `roles-permissions.md`.
-Tickets: #23, #155, #203, #288, #346, #347, #348, #349, #353.
+Tickets: #23, #155, #203, #257, #288, #346, #347, #348, #349, #353.
 
 ## 1. Business need
 
@@ -122,12 +123,11 @@ changes without opening a specification.
     spacing of the file is that of a save of R3). A tracker whose boxes are those of its role gets no `parts` key; one
     whose boxes say what it already says, and are not those of its role, keeps what it wrote. A key `parts` that writes
     the parts of the role is taken out by the next press of the button.
-  - The result is checked as a profile is read (`product.md` R48), so a greyed part sent all the same and a tracker
-    without any box are refused: the file stays, and the page answers 400 as in R3, with the boxes as sent, each problem
-    under its tracker and a link to it at the top.
-  - The file before is kept, the notice and the restart are those of R3 and R4. While this version does not start with
-    every profile that it reads (`product.md`, status), a save whose result it would not start with says so after the
-    notice, as a failure: "But this version of HERMES does not start with this profile: &lt;why&gt;".
+  - The result is checked as a start reads the profile (`product.md` R48, R50), so a greyed part sent all the same, a
+    tracker without any box, and the part `links` left to no delivery tracker of a product with a request tracker are
+    refused: the file stays, and the page answers 400 as in R3, with the boxes as sent, each problem under its tracker and
+    a link to it at the top. What is of no tracker in particular is said at the top alone.
+  - The file before is kept, the notice and the restart are those of R3 and R4.
   - A form sent from another site is refused. A file that no longer lists trackers, or lists other names or another order
     than the form, or that no longer reads as a profile, answers 409 and stays as it is. A form that changes nothing in
     the file writes nothing.
@@ -170,6 +170,19 @@ changes without opening a specification.
 - **R13.** When a secret follows a change of name (R3), HERMES deletes the entry under the former name once it reads
   the same secret back under the new name. When the new account holds another secret, or cannot be written or read,
   the former entry stays.
+
+- **R16.** With several delivery trackers (`product.md` R6), the page asks for the token of each, in the order of the
+  profile: "Token of <name>", then, under it, "<project> (<address>)" and where the secret comes from (R5). A token typed
+  goes to the account of this name. It serves at once the tracker that has this name while HERMES runs, if the file still
+  gives it the same provider, address and project, and no other one (R9). So, whatever the file changes meanwhile, an
+  address, a name or the order of the list, a token reaches neither the former address of its tracker nor another tracker.
+  - The form sends the project and the address back with each token. When the file gives others by then, the token was
+    typed for a tracker that the page no longer shows: it is not stored, and the notice, one of failure, says "The profile
+    gives another address since this page was shown, so the token typed was not stored: <names>. Check the address, then
+    give the token again."
+  - A token is stored under a name, without its address. The next start gives it to the address that the file has for this
+    name: whoever changes the address of a tracker, or gives its name to another, gives the token again before HERMES
+    restarts (`docs/about/use.md`).
 
 #### The diagnostic
 
@@ -236,10 +249,10 @@ changes without opening a specification.
   kept in the copy (`SettingsPageTest.kt::leavesOutAKeyNoLongerUsed`).
 - R14: the boxes of each tracker, ticked, greyed with the reason, the sentence under them
   (`SettingsPageTest.kt::showsTheBoxesOfTheParts`); only the parts changed, the order kept, the file read again with the
-  same trackers, nothing written for the same boxes (`SettingsPageTest.kt::savesTheParts`); a greyed part and no box
-  refused (`SettingsPageTest.kt::refusesParts`); another site, a file changed meanwhile
-  (`SettingsPageTest.kt::keepsThePartsForItsFile`); the start that would refuse, said
-  (`SettingsPageTest.kt::saysThatTheStartRefusesTheParts`); nothing of it for a role without "settings and roles"
+  same trackers, nothing written for the same boxes (`SettingsPageTest.kt::savesTheParts`); a greyed part, no box and
+  what a start would refuse, refused (`SettingsPageTest.kt::refusesParts`); another site, a file changed meanwhile
+  (`SettingsPageTest.kt::keepsThePartsForItsFile`); HERMES restarted with what the boxes saved
+  (`product.md` R50, `ProductLaunchTest.kt`); nothing of it for a role without "settings and roles"
   (`RolesPagesTest.kt::keepsThePartsFromOwnSettings`).
 - R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals counted at the top of the
   page, each with a link to its field, the file untouched; a file that cannot be written
@@ -274,6 +287,9 @@ changes without opening a specification.
   each request is `providers.md` R3 and R19.
 - R3, R5: the secrets of a profile saved under another name, one typed afterwards, and an account that holds another
   (`SettingsPageTest.kt::keepsTheSecretsOfARenamedProfile`).
+- R16: the fields, the accounts and what serves at once (`SettingsPageTest.kt::asksForTheTokenOfEachTracker`); another
+  order, address and name, two names exchanged, one tracker instead of several and back, a file that cannot be read and a
+  page shown before the change (`SettingsPageTest.kt::sendsNoTokenToAnotherTracker`).
 - R12: the variable named for the delivery token, for the request key and for both; none for a refused "Clear"
   (`SettingsPageTest.kt::namesTheVariableWhenTheKeyringRefuses`).
 - R13: the former entry gone once its copy is read back, and kept when the new account holds another secret or
@@ -331,12 +347,13 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 | Requirement | Code | Tests |
 |---|---|---|
 | R1 to R5 | `SettingsPage.kt`, `Token.kt` | `SettingsPageTest.kt`, `RolesPagesTest.kt` |
-| R14 | `SettingsPage.kt` (`partsForm`, `withParts`), `core/product/Product.kt` (`trackerBoxes`), `Features.kt` | `SettingsPageTest.kt`, `RolesPagesTest.kt`, `FeaturesTest.kt` |
+| R14 | `SettingsPage.kt` (`partsForm`, `withParts`), `core/product/Product.kt` (`trackerBoxes`), `Features.kt` | `SettingsPageTest.kt`, `ProductLaunchTest.kt`, `RolesPagesTest.kt`, `FeaturesTest.kt` |
 | R12, R13 | `SettingsPage.kt` (`Keyring.save`, `carry`), `messages.properties`, `messages_fr.properties` | `SettingsPageTest.kt` |
 | R9 | `Token.kt::LiveSecret`, `SettingsPage.kt`, `Main.kt`, `HomePage.kt`, `LinksPage.kt`, `SyncPage.kt` | `SettingsPageTest.kt`, `LaunchTest.kt`, `HomePageTest.kt`, `LinksPageTest.kt` |
 | R8 | `Profile.kt` (`ForecastSettings`, `BacklogSettings`, `WorkQueueSettings`), `ReleasePages.kt`, `BacklogPage.kt`, `ToDoPage.kt` | `ProfileTest.kt`, `BacklogPageTest.kt`, `MilestonesPageTest.kt`, `ToDoPageTest.kt` |
 | R10 | `SettingsPage.kt` (`settingLink`), `ToDoView.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `LinksPage.kt`, `Features.kt` | `ToDoPageTest.kt`, `CategorisationPageTest.kt`, `ThemesPageTest.kt`, `LinksPageTest.kt`, `FeaturesTest.kt` |
 | R7 | `SettingsPage.kt::settingHelp`, `messages.properties`, `messages_fr.properties`, `app.css` | `SettingsPageTest.kt::saysWhatEachSettingIsFor` |
+| R16 | `SettingsPage.kt` (`Secret`, `tokenOf`) | `SettingsPageTest.kt`, `ProductLaunchTest.kt` |
 | R6 | `SettingsPage.kt`, `Main.kt` | `LaunchTest.kt` |
 
 ### Decisions and pitfalls
@@ -418,8 +435,8 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 - **The boxes of a product change its JSON, not a model of it** (2026-12-28, #284): the file is read, `parts` set or
   removed tracker by tracker, and written back, so no key that HERMES does not know of is lost. Rejected: writing the
   profile from what was read, which would drop the shared keys and the context as written.
-- **A profile that this version does not start with is saved, and said so** (2026-12-28, #284): until the refusal of
-  `product.md` is lifted, refusing to save it would leave the boxes without any use.
+- **Boxes that a start would refuse are not saved** (2026-12-28, #257): the restart that the page offers would end
+  HERMES with its window (`desktop.md` R13), and the reason would be read on a terminal only.
 - **The copy ".bak" is the one before the last save**: one level, enough to undo a mistake seen at the next
   start.
 

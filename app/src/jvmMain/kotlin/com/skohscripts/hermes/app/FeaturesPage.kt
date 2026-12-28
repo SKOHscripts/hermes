@@ -100,7 +100,7 @@ internal fun Application.featuresPage(notice: Notice? = null, tips: Tips? = null
                             id = headingAnchor(heading)
                             +message(PAGE_NAMES[heading] ?: "features.$heading")
                         }
-                        dl("card features") { for (feature in features) line(feature, installation.refuses(feature, viewer)) }
+                        dl("card features") { for (feature in features) line(feature, installation.placeOf(feature), installation.refuses(feature, viewer), installation.notFor(feature)) }
                     }
                 }
             }
@@ -108,12 +108,11 @@ internal fun Application.featuresPage(notice: Notice? = null, tips: Tips? = null
     }
 }
 
-/** The line of a [feature] (feature-guide R1 to R3): its name, a link to its place unless a [reason] keeps it away, the version that brought it, then what it serves. */
-private fun DL.line(feature: Feature, reason: Reason?) {
+/** The line of a [feature] (feature-guide R1 to R3): its name, a link to its [place] unless a [reason] keeps it away, the version that brought it, then what it serves, and the trackers it is [notFor] (product R51). */
+private fun DL.line(feature: Feature, place: String?, reason: Reason?, notFor: List<String>) {
     val lines = this
     div {
         lines.dt {
-            val place = feature.place
             if (reason != null) span(SECONDARY) { +feature.name } else if (place != null) a(href = place) { +feature.name } else +feature.name
             feature.since?.let {
                 +" "
@@ -123,7 +122,7 @@ private fun DL.line(feature: Feature, reason: Reason?) {
         lines.dd {
             +feature.what
             (feature.command ?: feature.key)?.let { under { code { +it } } }
-            reason?.let { under { because(it) } }
+            if (reason != null) under { because(reason) } else for (others in notFor) under { +others }
         }
     }
 }
@@ -139,17 +138,19 @@ internal fun FlowOrPhrasingContent.because(reason: Reason) {
 
 /**
  * What fills the pages, while nothing does (feature-guide R8): the token, for whoever may give one (skeleton R8), then the
- * button of the first refresh, for whoever may press it, unless HERMES is reading by itself (storage R28).
+ * button of the first refresh, for whoever may press it, unless HERMES is reading by itself (storage R28). A tracker without a token
+ * is named while the others are read (product R51).
  */
 internal fun FlowContent.whatFillsThePages(here: Here, viewer: Viewer?) {
     fun may(right: Permission) = viewer == null || (!viewer.shared && right in viewer.permissions)
     val (text, place) = when {
-        here.noToken -> if (may(Permission.OWN_SETTINGS)) (if (here.tokenWaits) "home.tokenWaits" else "home.noToken") to "/settings" else return
-        here.neverRead && may(Permission.DELIVERY_READ) && viewer?.reading?.invoke() != true -> "features.neverRead" to "/work-items#refresh"
+        here.withoutToken.isNotEmpty() && may(Permission.OWN_SETTINGS) -> message("home.noToken.several", here.withoutToken.joinToString(", ")) to "/settings"
+        here.noToken -> if (may(Permission.OWN_SETTINGS)) message(if (here.tokenWaits) "home.tokenWaits" else "home.noToken") to "/settings" else return
+        here.neverRead && may(Permission.DELIVERY_READ) && viewer?.reading?.invoke(null) != true -> message("features.neverRead") to "/work-items#refresh"
         else -> return
     }
     p {
-        +message(text)
+        +text
         +" "
         a(href = place) { +message(PAGE_NAMES.getValue(place.substringBefore('#'))) }
     }

@@ -125,8 +125,8 @@ internal class DryRun(private val store: LocalStore, private val delivery: Deliv
     }
 }
 
-/** Those of the trackers that HERMES may write to (product R7); what the links write on the [requests] follows the dry run of the first (links R28). */
-internal fun List<Reached>.writtenTo(requests: RequestTracker?): List<Reached> = filterIndexed { index, one -> one.tracker.writes || (index == 0 && requests?.writes == true) }
+/** Those of the trackers of the product that HERMES may write to (product R7); what the links write on the [requests] follows the dry run of the tracker of the page "Links" (links R28, product R49). */
+internal fun List<Reached>.writtenTo(requests: RequestTracker?): List<Reached> = filter { one -> one.tracker.writes || (requests?.writes == true && one === linked) }
 
 /** Those of the trackers whose writes the mode holds back now (dry-run R1, product R4). */
 internal suspend fun List<Reached>.held(requests: RequestTracker?): List<Reached> = writtenTo(requests).filter { it.dryRun.isOn() }
@@ -190,7 +190,7 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
             }
             if (one.dryRun.forced) {
                 notice.set(one.said(message("dryRun.forced")), failed = true)
-            } else if (!on && form["confirm"] == null && one.wordsWritten(store, links = one === trackers.first()).isNotEmpty()) {
+            } else if (!on && form["confirm"] == null && one.wordsWritten(store, links = one === trackers.linked).isNotEmpty()) {
                 notice.set(one.said(message("dryRun.unconfirmed")), failed = true)
             } else {
                 one.dryRun.turn(on)
@@ -255,7 +255,7 @@ internal fun FlowContent.dryRunState(of: Reached, on: Boolean, words: List<Examp
     val delivery = of.profile.deliveryTracker
     // The option of the command line holds every tracker: its card names none (dry-run R3).
     val name = of.name.takeUnless { forced }
-    id = listOfNotNull("dry-run", name).joinToString("-")
+    id = of.place("dry-run")
     h2 {
         +message("dryRun.name")
         ofTracker(name)

@@ -10,26 +10,25 @@ Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/P
 ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`; § Success criteria names the planned
 ones._
 
-Status: approved by the owner on 2026-12-26; not implemented, except, on 2026-12-26 (#257): the two forms of the
-profile (R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
-`categorisation.criteria` (R5), what HERMES does with a tracker it only reads, in the application and in WALL-E (R7),
-the work items closed without being done (R12), which the learning base still takes as closed, and the reading of
-several trackers by a refresh (R8, R9), which skips one without its secret, the place of each token (R6), the
-connectors and the records that the start gives each tracker (R6, R8), the edits of the work items (R4), the key
-`parts` with its defaults and its refusals (R48), and the page of the work items (R2, R43, R48); on 2026-12-27, the
-pages "Categorise", "Milestones" and "Themes" with their writes, and the report of a theme (R2, R4, R43, R48), the
-reading of the history of every tracker (R8), "Synchronise everything" with its preview, the dry run of each tracker
-and the page "History" (R4, R7, R8, R43), the links of the work items with those of other projects (R18 to R20), "To
-do" with its settings (R2, R4, R43, R48), "Release notes" (R62, R63) and the page "Product" with its trackers, what
-waits for another tracker and what a provider lacks (R26, R47, R44 as far as these); on 2026-12-28,
-the weekly report with a block for each tracker (R43) and the sentence on a tracker read
-long before the others (R10), the work items moved from a tracker to another (R11, R18), and the boxes of the parts on
-the settings page (R48, `settings.md` R14, #284). Until every page reads several trackers (R43), a product of
-more than one delivery tracker, or of more than one request tracker, is refused at start: "product: this version reads
-one delivery tracker and at most one request tracker". So is a tracker whose `parts` are not those of its role, until
-every page reads them: "product: this version gives a tracker the parts of its role: take parts out of <name>". Tickets:
+Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented. Lot 1 is, but for its acceptance step A1:
+on 2026-12-26 (#257), the two forms of the profile (R1), the names (the last sentence of R3), the context of a tracker
+for `dependencies`, `workQueues` and `categorisation.criteria` (R5), what HERMES does with a tracker it only reads, in
+the application and in WALL-E (R7), the work items closed without being done (R12), which the learning base still takes
+as closed, and the reading of several trackers by a refresh (R8, R9), which skips one without its secret, the place of
+each token (R6), the connectors and the records that the start gives each tracker (R6, R8), the edits of the work items
+(R4), the key `parts` with its defaults and its refusals (R48), and the page of the work items (R2, R43, R48); on
+2026-12-27, the pages "Categorise", "Milestones" and "Themes" with their writes, and the report of a theme (R2, R4, R43,
+R48), the reading of the history of every tracker (R8), "Synchronise everything" with its preview, the dry run of each
+tracker and the page "History" (R4, R7, R8, R43), the links of the work items with those of other projects (R18 to R20),
+"To do" with its settings (R2, R4, R43, R48), "Release notes" (R62, R63) and the page "Product" with its trackers, what
+waits for another tracker and what a provider lacks (R26, R47, R44 as far as these); on 2026-12-28, the weekly report
+with a block for each tracker (R43), the sentence on a tracker read long before the others (R10), the work items moved
+from a tracker to another (R11, R18), the boxes of the parts on the settings page (R48, `settings.md` R14, #284), the
+tracker of the page "Links" (R49), the start of a product of several delivery trackers whatever their parts (R50), the
+guide over the trackers (R51), the trackers being read (R52), the state of an item without label (the last sentence of
+R14) and the profile of the suite (R59). A product of more than one request tracker is refused at start (R50). Tickets:
 #255, #257, #284, #345.
-WALL-E does not refuse such a product: it works on the tracker of its pipeline (`ci-robot.md` R18 to R20).
+WALL-E works on the tracker of its pipeline (`ci-robot.md` R18 to R20).
 
 Decisions: [0019](../decisions/0019-one-product-several-trackers.md),
 [0010](../decisions/0010-second-provider-github-issues.md) (GitHub Issues, the suite as an instance, the bounds of the
@@ -178,6 +177,40 @@ taken alone.
   - A part that the connector of the tracker cannot feed is refused: "product.trackers[2].parts: the redmine connector
     does not give queues". The settings page shows one box for each part, that one greyed with its reason. The boxes have a
     form of their own, which changes the `parts` of the trackers and nothing else in the profile (`settings.md` R14).
+- **R49.** (lot 1) When the product has several delivery trackers, the page "Links" (`links.md`) covers one of them: the
+  first, in the order of the profile, that has the part `links`. The links, their ratings, their exports, their
+  workbook and its tip, the requests that a synchronisation reads, what it writes in them (`links.md` R28) and the dry
+  run that holds it are those of this tracker. Putting another tracker first moves the page to it, and each tracker
+  keeps the links recorded for it.
+  - The dependency run of a tracker that the page does not cover takes the links recorded for it while the page did, and
+    never those of the page, whose numbers are of another tracker (R8).
+- **R50.** (lot 1) When HERMES starts with a product, it takes up to 20 delivery trackers, whatever their `parts`. It
+  refuses what no page can do yet with one line, as any problem of the profile (`skeleton.md` R6):
+  - several request trackers: "product: HERMES reads one request tracker for now: keep one, and take out <names>";
+  - a request tracker while no delivery tracker has the part `links`: "product: no delivery tracker takes part in the
+    links, which the requests of <name> need: add links to the parts of one, or take <name> out".
+  - `hermes import` and `hermes shadow` (`cutover-import.md`) work on one project. They refuse a product of several
+    delivery trackers: "product: this command works on one delivery tracker, and this profile lists <n>: give it
+    a profile that lists one".
+- **R51.** (lot 1) When the product has several trackers, the guide (`feature-guide.md`) answers for them all. A feature
+  is available when one of them gives it. Its line then has one sentence for each reason that keeps it from others: "Not
+  for <names>: <reason>.", where the reason is that of `feature-guide.md` R3 or, for a page that the profile leaves
+  them out of (R48), "the profile leaves this tracker out of the page". When none gives it, these sentences are the
+  reason. What the whole product lacks, a request tracker for example, comes before them.
+  - Where a page has one for each tracker (the panels "New theme", "Roadmap" and "New milestone", the card "Dry run"), the
+    name of the feature leads to that of the first tracker that gives it, and the tip of the dry run to that of the tracker
+    that it names.
+  - Where `feature-guide.md` R8 asks for a token, the home page and the table of the features name each tracker without
+    one, but for a tracker whose token waits for a restart (`settings.md` R9): "No token, so not read: <names>. On the
+    page "Settings", give each its own." "Nothing was read yet" stands while none was read.
+  - The tip of the initiatives reads the trackers that have the part `queues`, one after the other. It names the first
+    where its sign holds, and is over once one of them has initiatives.
+- **R52.** (lot 1) While HERMES reads by itself (`storage.md` R28, R29), "To do" says so in the block of each tracker that
+  it is reading for the first time, and not in the others. "Work items" says it, and loads itself again, while HERMES
+  reads one of the trackers that the page covers. The chip of the header is one for the product.
+- **R59.** (lot 1) The repository holds the profile of the suite, `profiles/suite.json` (§ Business rules and data):
+  three public repositories, all read only. It starts as it is, with a token for each, and gives no key whose default
+  says the same. The application image carries it beside the example (`build.md` R6).
 
 #### Reading the trackers (lot 1)
 
@@ -209,11 +242,11 @@ taken alone.
     "sync: ", a note and a run that cannot be planned start with "<name>: ", and a work item that a run could not write
     is named as in R3. The page that follows a synchronisation (`dependencies.md` R42) says "Reading the projects" while
     it reads several, and names the tracker when a step is about one: "Sending the writes · <name>".
-  - The links between requests and work items (`links.md` R1) are those of the first delivery tracker, until the page
-    "Links" covers several (§ Impacts): a synchronisation reads their requests, and writes what they change to that
-    tracker and, under its dry run, to the requests. The run of another tracker gets no link; what it knows of the
-    requests that the descriptions of its work items name comes from the same reading (`dependencies.md` R29). Until
-    then too, a work item of the links that could not be read or written keeps its number alone on the standard error.
+  - The links between requests and work items (`links.md` R1) are those of the tracker of the page "Links" (R49): a
+    synchronisation reads their requests, and writes what they change to that tracker and, under its dry run, to the
+    requests. The run of another tracker gets none of them; what it knows of the requests that the descriptions of its
+    work items name comes from the same reading (`dependencies.md` R29). A work item of the links that could not be read
+    or written keeps its number alone on the standard error.
   - How long a synchronisation lasts (`dependencies.md` R43) is kept for the product when it has several trackers
     (§ Data model), once every one of them was read. It is of the kind "planned" when writes were held back and none was
     sent.
@@ -271,6 +304,10 @@ taken alone.
   that the profile maps to no queue takes the queue of its category when the tracker has categories: "next to start"
   for to do, "development" for in progress. An open item without state goes to "to qualify", as today, or to "next to
   start" when the key `workQueues.withoutState` of the context of its tracker says `nextToStart` (lot 1).
+  - With that key, no page asks for a state: such an item is "open" in the list and in its form (`backlog.md` R4) and
+    misses none (`backlog.md` R5), is no inconsistency of "To do" (`work-queues.md` R10), and is not counted "without
+    state" in the themes (`themes.md` R2). "To do" keeps the button of its short copy, even when no state feeds "next to
+    start" nor "to specify" (`work-queues.md` R23).
 - **R15.** When HERMES compares the **priorities** of two trackers, it compares their rank in the scale of their
   tracker, 1 for the highest. A tracker whose scale is longer or shorter may give the rank of each of its priorities
   in the key `priorityRanks`; an item without priority comes after every other, as today.
@@ -625,19 +662,21 @@ says "none" is hidden (R47).
 **Bounds and defaults.** 20 trackers; 4 read at once; 60 s of waiting (R9); 24 hours (R10); 30 days and 0.55
 (R21); 3 items (R22); 2 closings (R34); 30 examples and 5 releases (R37); 50 cases and 15 releases (R39).
 
-**The suite, as the example.** Its profile is committed (0010), as `profiles/suite.json`:
+**The suite, as the example.** Its profile is committed (0010), as `profiles/suite.json` (R59):
 
 | | wip | hermes | kairos |
 |---|---|---|---|
 | Provider, role, access | GitHub, delivery, read | GitHub, delivery, read | GitHub, delivery, read |
-| Type (R16) | the labels `enhancement`, `bug`, `documentation`, `infrastructure`, `decision`, the same in the three | the same | the same |
+| Type (R16, lot 2) | the labels `enhancement`, `bug`, `documentation`, `infrastructure`, `decision`, the same in the three | the same | the same |
 | State (R14) | `needs-decision`, `needs-spec` and `deferred`: "to specify"; no label: "next to start", by `workQueues.withoutState` | the same | the same |
-| Themes (R27) | `suite:`, the step of the suite | the same, and `domain:` as a criterion | the same, and its own labels as a criterion |
+| Put off (`insights.md` R17) | `deferred` | the same | the same |
+| Themes (R27) | `suite:`, the step of the suite | the same, and `domain:` as a criterion | the same, and its own labels as a criterion (lot 2) |
 | Releases | the versions of wip | the phases | the versions of Kairos |
 | Priority, weight, assignee | none: hidden (R47) | none | none |
 
 Its product releases are the steps of the suite: each is an epic of wip with its sub-issues in the three repositories
-(R29, by the parent). The sandbox repository of the agents, SKOHscripts/sandbox-hermes, is not in it: it is steered by a
+(R29, by the parent). In lot 1, a criterion is the beginning of a label (`categorisation.md` R1), and neither the types nor
+the labels of Kairos have one: they come with the list of labels of R16. The sandbox repository of the agents, SKOHscripts/sandbox-hermes, is not in it: it is steered by a
 profile of its own, the only one that gives the access "write" (§ Decisions, "The bounds of an agent").
 
 ### Errors and edge cases
@@ -709,13 +748,15 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   themes differs and one that HERMES only reads (`ProductPagesTest.kt::keepsTheSettingsOfItsTracker`).
 - R6, R7: a missing token; no request reaches a read-only tracker, from any page or from WALL-E
   (`ProductRefreshTest.kt::skipsATrackerWithoutToken`, `ProductRefreshTest.kt::reachesEachTrackerWithItsToken`,
-  `TokenTest.kt::keepsOneTokenForEachTracker`,
+  `TokenTest.kt::keepsOneTokenForEachTracker`, `ProductLaunchTest.kt::startsWithAGitLabAndAGitHub`,
+  `ProductLaunchTest.kt::readsTheOtherTrackers`,
   `ProductAccessTest.kt::sendsNoWriteToAReadOnlyTracker`, `ProductAccessTest.kt::hidesTheFormsThatWrite`,
   `DryRunTest.kt::synchronisesByReading`, `ProductPagesTest.kt::turnsTheDryRunOfOneTracker`,
   `GitHubPagesTest.kt::writesToARepositoryGivenAsWritable`; for WALL-E, the test of `ci-robot.md` R6).
 - R8, R9, R10: one tracker down, one that asks to wait (`ProductRefreshTest.kt::keepsTheLastReadingOfAFailedTracker`,
   `ProductRefreshTest.kt::readsFourTrackersAtOnce`, `ProductRefreshTest.kt::reachesEachTrackerWithItsToken`,
-  `ProductRefreshTest.kt::waitsAsTheTrackerAsks`, `ProductPagesTest.kt::saysAnOldReading`); the history of every tracker, with one that
+  `ProductRefreshTest.kt::waitsAsTheTrackerAsks`, `ProductPagesTest.kt::saysAnOldReading`,
+  `ProductLaunchTest.kt::readsTheOtherTrackers`); the history of every tracker, with one that
   has none, two that fail and one cut by its limit (`ProductRefreshTest.kt::readsTheHistoryOfEveryTracker`); what a
   write reads again and what the histories give, recorded for their tracker alone
   (`ProductPagesTest.kt::recordsEachTrackerApart`); a synchronisation of trackers that hold the same numbers, with words
@@ -800,6 +841,25 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R44: the page, its trackers and who it opens to (`ProductPagesTest.kt::showsTheProduct`,
   `ProductPagesTest.kt::hasNoProductPageWithOneTracker`, `ProductPagesTest.kt::opensTheProductToWhoReadsTheWorkItems`).
 - R47: the lacks of the providers (`ProductPagesTest.kt::saysWhatAProviderLacks`).
+- R14: in lot 1, an item without state, in the queues, in their inconsistencies, in the list and in the themes
+  (`WorkQueuesTest.kt::takesAnItemWithoutStateForAReadyOne`, `BacklogPageTest.kt::missesNoStateWhereNoneMeansReady`,
+  `ThemesTest.kt::asksForNoState`).
+- R49: the tracker of the links, by the order and by the parts (`ProductProfileTest.kt::saysWhichTrackerTheLinksCover`);
+  a synchronisation when it is not the first of the profile, the links recorded for another one, and the dry run that
+  holds what is written in the requests (`ProductPagesTest.kt::synchronisesTheLinksOfTheirTracker`); the links kept
+  when the order changes (`ProductLaunchTest.kt::losesNothingFromOneToSeveralAndBack`).
+- R50: what a start and a command of one project take and refuse (`ProductProfileTest.kt::saysWhatAStartRefuses`); a
+  product of a GitLab project and a GitHub repository started, read and written to
+  (`ProductLaunchTest.kt::startsWithAGitLabAndAGitHub`), protected, shared and in dry run
+  (`ProductLaunchTest.kt::startsLockedSharedAndInDryRun`), restarted with a tracker or a part more
+  (`ProductLaunchTest.kt::restartsWithATrackerMore`), and one tracker made several and back
+  (`ProductLaunchTest.kt::losesNothingFromOneToSeveralAndBack`).
+- R51: the reasons of each tracker (`FeaturesTest.kt::saysWhichTrackersGiveAFeature`), the panel that each name leads to
+  (`ProductLaunchTest.kt::startsWithAGitLabAndAGitHub`), the missing tokens
+  (`HomePageTest.kt::namesTheTrackersWithoutToken`, `ProductLaunchTest.kt::readsTheOtherTrackers`), the tips (`TipsTest.kt::readsTheQueuesOfEachTracker`,
+  `TipsTest.kt::leadsToTheDryRunOfItsTracker`).
+- R52: `AutoRefreshTest.kt::saysWhichTrackerItReads`, `ProductPagesTest.kt::saysWhichTrackerIsBeingRead`.
+- R59: `ProfileFilesTest.kt::suiteProfileIsValid`.
 - R45, R46: `ProductPagesTest.kt::ordersTheQueuesOverTheTrackers`, `ProductPagesTest.kt::reportsTheProduct`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
 
@@ -832,7 +892,9 @@ Acceptance, by the owner:
   - `Product.kt`: `parseProduct(text)` reads both forms of a profile as `Product(name, trackers, requestTrackers)`: each
     of its delivery `trackers` is a whole `Profile`, the shared conventions with its context over them, key by key (R5),
     so that what works for a profile works for a tracker of a product; its `deliveryTracker` holds the name and the
-    access. `Product.single()` is the profile of a product of one tracker. `ItemRef(tracker, number)` is a work item as
+    access. `Product.served()` is what a start may serve (R50), `Product.single()` the profile
+    of a product of one tracker, for a command of one project, and `linked()` the place of the tracker of the page
+    "Links" (R49). `ItemRef(tracker, number)` is a work item as
     the pages name it, the name of its tracker `null` in a product of one: it is for what a person reads and sends, and
     nothing is stored under it, as a name may change. `TrackerId(apiUrl, project)` comes with the engines that read
     several trackers;
@@ -990,6 +1052,9 @@ repeated for several.
 | R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ToDoPage.kt`, `app/ToDoView.kt`, `app/ReportPage.kt`, `app/SyncPage.kt`, `app/HistoryPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `app/Insights.kt`, `app/InsightsPage.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt`, `InsightsPageTest.kt` |
 | R25, R26, R44 to R47 | `core/product/Waiting.kt`, `app/ProductPage.kt` and the current pages | `WaitingTest.kt`, `ProductPagesTest.kt` |
 | R62, R63 | `app/ReleaseNotesPage.kt` | `ProductPagesTest.kt` |
+| R14 (lot 1), R59 | `core/profile/Profile.kt` (`asksForState`), `core/queues/WorkQueues.kt`, `core/queues/PlanItems.kt`, `core/themes/Themes.kt`, `app/BacklogPage.kt`, `profiles/suite.json` | `WorkQueuesTest.kt`, `ThemesTest.kt`, `BacklogPageTest.kt`, `ProfileFilesTest.kt` |
+| R49, R50 | `core/product/Product.kt` (`linked`, `served`, `single`), `app/Main.kt`, `app/ProductReader.kt`, `app/SyncPage.kt`, `app/DryRun.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `ProductLaunchTest.kt` |
+| R51, R52 | `app/Features.kt` (`Here`), `app/FeaturesPage.kt`, `app/Tips.kt`, `app/AutoRefresh.kt`, `app/RoleGate.kt`, `app/ToDoPage.kt`, `app/BacklogPage.kt` | `FeaturesTest.kt`, `HomePageTest.kt`, `TipsTest.kt`, `AutoRefreshTest.kt`, `ProductPagesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
 
 ### Decisions and pitfalls
@@ -1097,7 +1162,7 @@ repeated for several.
   do not know.
 - **How long a synchronisation lasts belongs to the product** (2026-12-27, #257, R8): it reads and writes them all.
   Rejected: keeping it with the first tracker, whose durations alone would then follow the number of the others.
-- **Only the run of the first tracker gets the links** (2026-12-27, #257, R8). Pitfall: the request tracker belongs to
+- **Only the run of the tracker of the page "Links" gets its links** (2026-12-27, #257, R8). Pitfall: the request tracker belongs to
   the shared conventions, so that the profile of every tracker has it, and a link names its work items by their number
   alone. Given to each run, the request of `app#12` would also block `lib#12`.
 - **"Dry run" alone in the header means that nothing is written at all** (2026-12-27, #257, R4), as with one tracker.
@@ -1144,10 +1209,21 @@ repeated for several.
   0022): the owner's request tracker is another team's work and only followed, but this is their case. The role gives
   the default. What a model learns from is chosen elsewhere (`machine-learning.md` R67). The owner approved the six parts
   and their defaults the same day (#284).
-- **A part that no page reads yet is refused at start** (2026-12-26, #284): accepted and ignored, it would show the work
-  items of a tracker that the profile leaves out, without a word. The boxes of the settings page come with the pages: before,
-  they could only save a profile that the next start refuses. Their form leaves the rest of the file as it is, so it does not
-  reopen "The settings form does not edit a product".
+- **What no page can do is refused at start** (2026-12-28, #257, R50; replaces "A part that no page reads yet is refused at
+  start", of 2026-12-26, #284): accepted and ignored, a second request tracker would look like one that nobody asks
+  anything of. The sentence says what to take out, since the settings form does not edit a product.
+- **The page "Links" covers one tracker in lot 1, the first that has the part** (2026-12-28, #257, R49): the order of
+  the profile is there already, and the part `links` lets a tracker give way. Rejected: a key that names the tracker, a
+  second way to say it; and the links of every tracker on the page, which its imports, its exports and its workbook,
+  whose lines name a work item by its number alone, do not tell apart.
+- **A tracker that lacks what a feature needs is named under it** (2026-12-28, #257, R51), and the feature stays: "Edit a
+  work item" is true of the trackers that HERMES writes to. Rejected: the reason of the first tracker, which hides the
+  feature of the others.
+- **The image carries the profile of the suite** (2026-12-28, #257, R59): the task copies the folder `profiles`
+  (`build.md` R6), and it is the one example of a product that starts as it is. It names public repositories only, read
+  only. Rejected: leaving it out, an exception to write for one file of 1 kB.
+- **The keys of the suite's profile are those that change something** (2026-12-28, #257, R59): whoever copies it sees
+  what a product needs, and nothing else.
 - **The place of the lots** (2026-12-26, the owner's choice): lot 1 in Phase 7 with #46; lots 2 and 3 in Phase 8, the
   second before the waves of 0018.
 - **A blocker without a common native link is written where the team reads it** (2026-12-26, the owner's choice): in the
@@ -1198,8 +1274,7 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
 
 ### Impacts on existing specs
 
-- [`skeleton.md`](skeleton.md) and `profiles/profile.schema.json`: the `product` object, `context`, the two forms; a
-  second example, `profiles/suite.json`.
+- [`skeleton.md`](skeleton.md) and `profiles/profile.schema.json`: the `product` object, `context`, the two forms.
 - [`providers.md`](providers.md): R1 (GitHub), R9 (two capabilities), R50 (the links of a whole project), R11 (links
   to another project, no longer "of the project"), R24 (several request trackers), R30 (the network by tracker).
 - [`storage.md`](storage.md): R9 and R16 (a refresh by tracker), R19 (the workflow state by the context of the tracker),
@@ -1207,8 +1282,9 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
 - [`dependencies.md`](dependencies.md): R2 and R3 (a full address in the section), R5 (links to another project kept
   apart instead of ignored), R6 and R7 (the state of a blocker of another tracker), R17 (the mirror stays inside a
   tracker), R33 to R39 (the panels over the product).
-- [`links.md`](links.md): R1 and R2 (a request of one of several request trackers, items of several delivery trackers).
-- [`work-queues.md`](work-queues.md): R2 (the key `workQueues.withoutState`), R4, R12, R20, R22, R31, R38 (the plan, the
+- [`links.md`](links.md): R1 and R2 (a request of one of several request trackers, items of several delivery trackers),
+  which replace R49.
+- [`work-queues.md`](work-queues.md): R4, R12, R20, R22, R31, R38 (the plan, the
   initiatives and the capacity over the product).
 - [`backlog.md`](backlog.md): R1, R2, R4, R7, R8, R12, R15, R20 (tracker in the filter, the lists, the exports and the
   addresses; children across trackers).
@@ -1218,7 +1294,7 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
 - [`machine-learning.md`](machine-learning.md): R7 (a source on another tracker of the product), R10 (replaced by R37),
   R21, R35, R61, R64, R67 (the reach "product") and the keys `minimumExamples`, `minimumReleases`, `textsReach`, R33.
 - [`exports-and-sharing.md`](exports-and-sharing.md): the product, with the part of each tracker.
-- [`settings.md`](settings.md): one secret by tracker, the list of trackers in the form.
+- [`settings.md`](settings.md): the list of trackers in the form.
 - [`guards.md`](guards.md), [`dry-run.md`](dry-run.md): the access of the tracker before the other locks; the dry run by
   tracker.
-- [`user-pages.md`](user-pages.md): the pages "What HERMES does" and "Use".
+- [`user-pages.md`](user-pages.md): the pages "What HERMES does" and "Use", for lots 2 and 3.

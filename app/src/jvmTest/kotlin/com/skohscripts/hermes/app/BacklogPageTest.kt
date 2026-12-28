@@ -13,6 +13,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.BacklogSettings
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.ForecastSettings
+import com.skohscripts.hermes.core.profile.NEXT_TO_START
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.storage.LocalStore
@@ -593,6 +594,15 @@ class BacklogPageTest {
         // Without theme labels a theme is not expected either; the state still is.
         pages(example.copy(dependencies = example.dependencies!!.copy(themes = null))) { client ->
             assertEquals(listOf("missing", "–", "missing", "missing", "–"), rows(client.get("/work-items").bodyAsText())[1].subList(3, 8))
+        }
+    }
+
+    /** product R14: where the profile takes an item without state for one that is ready, the list and the form say that it is open, and miss nothing. */
+    @Test
+    fun missesNoStateWhereNoneMeansReady() {
+        cache(item(1), item(2, "state::doing"))
+        pages(example.copy(workQueues = example.workQueues!!.copy(withoutState = NEXT_TO_START))) { client ->
+            assertEquals(listOf("open", "doing"), rows(client.get("/work-items").bodyAsText()).drop(1).map { it[3] })
         }
     }
 

@@ -60,7 +60,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   near-final, and it goes to "almost finished", whatever queue the profile maps that state to (`plan-order.md` R1); it
   has another workflow state, and it goes to the queue to which the profile maps that state, compared in any case, the
   first queue of R3's order when the profile lists a state under several, and "other states" when the profile maps it to
-  none (QUE-19); it has no state, and it goes to "to qualify". An item of a profile that names no acceptance prefix has
+  none (QUE-19); it has no state, and it goes to "to qualify", or to "next to start" when the key
+  `workQueues.withoutState` says so (`product.md` R14). An item of a profile that names no acceptance prefix has
   no acceptance value.
 - **R3.** When HERMES gives the queues, it gives them from the step closest to delivery to the step furthest from it
   (QUE-01): almost finished, acceptance validated, acceptance in progress, acceptance to assign, acceptance to launch,
@@ -191,7 +192,7 @@ the plan, where the product owner sets the initiatives and copies the list for t
   "The profile names no workflow states: the queues need them." without `dependencies.workflowStates`, or "The profile
   does not say which workflow state feeds which queue." when `workQueues.stateQueues` names none. The button "Copy next
   developments and analyses" is left out when no state feeds "next to start" nor "to specify", since it copies these two
-  queues (R33).
+  queues (R33), unless an item without state goes to "next to start" (`product.md` R14).
 - **R24.** When the cache holds no open work item of the project, the page shows, in place of the list, "The cache
   holds no open work item: refresh the backlog." (QUE-29) until the project was read once, or, while HERMES reads it by
   itself, the sentence of `storage.md` R29; and after that "The project has no open work item: those you create in the
@@ -647,6 +648,7 @@ least one character, and every list holds strings of at least one character:
 | Key | Type | Rule |
 |---|---|---|
 | `stateQueues.integrated`, `stateQueues.toIntegrate`, `stateQueues.controlAndMonitoring`, `stateQueues.development`, `stateQueues.nextToStart`, `stateQueues.toSpecify`, `stateQueues.toDraftRequirements` | list; the object optional | the workflow states that feed each queue (R2); a state is written as in `dependencies.workflowStates` |
+| `withoutState` | string, `nextToStart` | the queue of an open item without state (`product.md` R14); "to qualify" without the key |
 | `solvableState` | string | the state that the solvable column marks (R8, R19) |
 | `dueSoonDays` | whole number of 0 or more | the due-soon window of R5, 30 without it; 0 switches its rule off (`settings.md` R8) |
 | `acceptance.prefix`, `acceptance.validated`, `acceptance.inProgress`, `acceptance.toAssign` | string, the four required; the object optional | the prefix of the acceptance labels and the three values that have a queue (R2); absent, no acceptance queue |

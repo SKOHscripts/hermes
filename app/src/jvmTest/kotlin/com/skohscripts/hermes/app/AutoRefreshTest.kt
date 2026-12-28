@@ -16,6 +16,7 @@ import com.skohscripts.hermes.storage.Encrypting
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.ProtectionFile
 import com.skohscripts.hermes.storage.StoreFiles
+import com.skohscripts.hermes.core.product.productOf
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
@@ -132,7 +133,7 @@ class AutoRefreshTest {
             install(RoleGate) {
                 roles = this@AutoRefreshTest.roles
                 share = this@AutoRefreshTest.share
-                reading = { auto.reading }
+                reading = auto::reading
                 unread = { auto.tell() }
                 this.tour = tour
             }
@@ -144,7 +145,7 @@ class AutoRefreshTest {
             refreshRoute(trackers.toList(), store, notice, err::add, refreshing, auto)
             backlogPage(trackers.toList(), store, notice)
             historyPage(trackers.first().profile, store)
-            settingsPage(trackers.first().profile, null, null, emptyMap(), null, notice)
+            settingsPage(productOf(trackers.first().profile), null, null, emptyMap(), null, notice)
             autoRefresh(auto, HistoryReading(trackers.toList(), store, err::add))
         }
         startApplication()
@@ -157,7 +158,7 @@ class AutoRefreshTest {
     }
 
     /** Waits until HERMES no longer reads by itself, and holds nothing. */
-    private suspend fun ended(auto: AutoRefresh) = until("the end of the reading") { !auto.reading && !refreshing.isLocked && !syncing.isLocked }
+    private suspend fun ended(auto: AutoRefresh) = until("the end of the reading") { !auto.reading() && !refreshing.isLocked && !syncing.isLocked }
 
     /** What the page [html] says at its top that HERMES could not read by itself (storage R29). */
     private fun unreadOf(html: String) = Regex("<main id=\"content\"[^>]*>\\s*$FAILED_NOTICE([^<]*)<").find(html)?.groupValues?.get(1)
@@ -198,14 +199,32 @@ class AutoRefreshTest {
         assertEquals(listOf(0, 1, 0), trackers.map { it.first.times })
     }
 
+    /** product R52: HERMES says which of the trackers it is reading by itself: those that are due, until all of them are read. */
+    @Test
+    fun saysWhichTrackerItReads() = runBlocking {
+        val answered = CompletableDeferred<Unit>()
+        val app = reached(Asked(), "app")
+        val lib = reached(Asked { answered.await() }, "lib")
+        store.replaceProjectCache(address, "group/app", emptyList(), emptyList())
+        val auto = auto(app, lib)
+        fun read() = listOf(null, app, lib).map { auto.reading(it) }
+        assertEquals(listOf(false, false, false), read())
+        val started = auto.start()!!
+        assertEquals(listOf(true, false, true), read())
+        answered.complete(Unit)
+        started.join()
+        assertEquals(listOf(false, false, false), read())
+    }
+
     /** storage R29: the page "Work items" that fills does not load itself again while it shows the card of the guided tour, whose buttons would lose the focus. */
     @Test
     fun doesNotLoadAgainOverTheTour() = runBlocking {
         val answered = CompletableDeferred<Unit>()
         val tracker = Asked { answered.await() }
-        val auto = auto(reached(tracker))
+        val one = reached(tracker)
+        val auto = auto(one)
         store.saveSetting("", "", "guide:", """{"step":"work-items","day":"${java.time.LocalDate.now()}"}""")
-        pages(auto, reached(tracker), tour = Tour(store, { installation() })) { client ->
+        pages(auto, one, tour = Tour(store, { installation() })) { client ->
             auto.start()
             val html = client.get("/work-items").bodyAsText()
             assertTrue("Guided tour, step 1 of 7" in html && FIRST in html, html)
@@ -251,11 +270,11 @@ class AutoRefreshTest {
             val shared = "$SHARED_COOKIE=${share.cookie()}"
             // The pages open on data of this morning: nothing is due yet.
             assertEquals(HttpStatusCode.OK, open("/work-items", admin).status)
-            assertEquals(false to 0, auto.reading to tracker.times)
+            assertEquals(false to 0, auto.reading() to tracker.times)
             time += 1.days
             val refused = listOf("/work-items" to null, "/work-items" to shared, "/" to shared, "/history" to past, "/work-items" to past, "/assets/tokens.css" to admin)
             assertEquals(listOf(303, 200, 200, 200, 403, 200), refused.map { (path, cookie) -> open(path, cookie).status.value })
-            assertEquals(false to 0, auto.reading to tracker.times)
+            assertEquals(false to 0, auto.reading() to tracker.times)
 
             assertTrue(CHIP in open(FEATURES_PAGE, admin).bodyAsText())
             assertFalse(CHIP in open("/work-items", shared).bodyAsText())
@@ -318,7 +337,7 @@ class AutoRefreshTest {
         auto.start()
         until("the reading of the next page") { tracker.times == 2 }
         assertNull(restart.ask())
-        assertFalse(auto.reading)
+        assertFalse(auto.reading())
         assertNull(auto.start())
         assertNull(store.refreshedAt(address, "group/app"))
     }
@@ -590,7 +609,7 @@ class AutoRefreshTest {
             time += 1.days
             coroutineScope {
                 open("/history")
-                assertTrue(auto.reading)
+                assertTrue(auto.reading())
                 val refresh = async { client.post("/refresh?back=/work-items") { header(HttpHeaders.Cookie, admin) } }
                 posted.await()
                 delay(300.milliseconds)

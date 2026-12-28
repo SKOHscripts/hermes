@@ -3,6 +3,7 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.hermes.core.product.productOf
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
@@ -110,7 +111,7 @@ class MenuEntryTest {
             install(RoleGate) { roles = this@MenuEntryTest.roles }
             menuEntryRoute(offer, notice)
             homePage(notice, menu = offer)
-            settingsPage(parseProfile(text), folder.resolve("profile.json").also { Files.writeString(it, text) }, folder, emptyMap(), MemoryKeyring(), notice, menu = offer)
+            settingsPage(productOf(parseProfile(text)), folder.resolve("profile.json").also { Files.writeString(it, text) }, folder, emptyMap(), MemoryKeyring(), notice, menu = offer)
         }
         val client = createClient { followRedirects = false }
         suspend fun home() = client.get("/").bodyAsText()

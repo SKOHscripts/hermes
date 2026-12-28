@@ -154,14 +154,85 @@ HERMES only reads a repository of GitHub named in `deliveryTracker`. To let it w
 You then change this profile in its file, except for what each tracker takes part in. For a profile with `product`, the
 page "Settings" has one box for each part (work items, "To do", releases, weekly report, load by person, links) and for
 each tracker, and "Save the parts" writes the key `parts` of the trackers without touching the rest of the file. A part
-that HERMES cannot feed from a tracker is greyed. This version still starts only with one delivery tracker that takes
-part in all of them: when what you save is not that, the page says so, and the file as it was is next to it, with ".bak"
-after its name.
+that HERMES cannot feed from a tracker is greyed. The file as it was is next to it, with ".bak" after its name.
 
 HERMES does on GitHub what it does on GitLab, with these differences. A milestone has no start date there. HERMES reads
 the "relates to" links of an issue but cannot add nor remove one, as GitHub offers no way to: a "blocked by" link goes
 beside it. An issue that you close from HERMES is closed as "completed"; to say "not planned", close it on GitHub. The
 CI robot works with GitLab only.
+
+## Steer several trackers
+
+From version 1.2.0, one HERMES steers up to 20 projects at once, on GitLab, on GitHub or on both. "To do", "Work items",
+"Categorise", "Themes", "Milestones", "Release notes", "Report" and "History" then cover them all, with a filter
+"Tracker". A work item has the name of its tracker before its number, `app#12`, and each change goes to the tracker of
+its work item. The page "Product", beside "Report", puts the trackers side by side and lists the work items that wait for
+another tracker. "What HERMES sees" names the one that holds work up in several of them.
+
+1. Write the trackers in the file of your profile. Each has a name of its own, up to 16 lowercase letters, digits or
+   hyphens, and is read only until you give it the access `write`. A request tracker is in the list too, with its role:
+
+   ```json
+   {
+     "name": "team",
+     "product": {
+       "trackers": [
+         {
+           "name": "app",
+           "provider": "gitlab",
+           "apiUrl": "https://gitlab.example.org/api/v4",
+           "project": "group/app",
+           "access": "write"
+         },
+         {
+           "name": "site",
+           "provider": "github",
+           "apiUrl": "https://api.github.com",
+           "project": "owner/site",
+           "context": {"notDelivered": ["duplicate"]}
+         },
+         {
+           "name": "tickets",
+           "provider": "redmine",
+           "apiUrl": "https://requests.example.org",
+           "project": "tickets",
+           "role": "requests"
+         }
+       ]
+     }
+   }
+   ```
+
+   The other keys of the profile (the states, the priorities, the themes) hold for every tracker. What one of them says
+   in its own words goes in its `context`. The archive of HERMES has a real example, `profiles/suite.json`: the three
+   public repositories of the [wip] suite, all read only.
+2. Give each tracker its token: on the page "Settings", which has one field for each, or with
+   `hermes token set --tracker app`, or in a variable, `HERMES_TOKEN_APP` for `app` (capitals, and "_" for "-"). The token
+   that you gave when the profile had one tracker stays for the day you go back to one: type it again for this tracker. A
+   tracker without token is not read, the pages name it, and the others are read.
+3. Start HERMES again. The dry run is on for a tracker that is new to it, and has one card on the page "Synchronise" for
+   each tracker that HERMES may write to.
+
+A token is kept under the name of its tracker. When you change the address of a tracker, or give its name to another one,
+store its new token, or clear the old one, before you start HERMES again: it would send the old one to the new address.
+
+A work item waits for one of another tracker when its "blocked by" section gives the web address of that one, or when
+their server links the two. When you move a work item from a GitLab project to another of the product, HERMES
+counts it once, where it is now.
+
+When you add a tracker, take one out or change their order, HERMES keeps what it read, your links, your drafts and your
+settings, tracker by tracker: they are there again when the tracker comes back.
+
+What this version does not do with several trackers:
+
+- the page "Links" and its requests are those of one tracker, the first of the list that takes part in the links, and
+  the profile has one request tracker at most;
+- "To do" and the report have one block for each tracker, and no order nor total over all of them;
+- HERMES does not say when two work items of two trackers are the same work;
+- a release is that of one tracker: no date is computed for a delivery that takes several;
+- the CI robot works on the tracker of its pipeline.
+
+The rules are in the [product specification](../spec/product.md).
 
 ## What each page does
 
@@ -610,9 +681,10 @@ What HERMES wrote in your trackers stays there. What it put on your machine goes
    ```
 
 4. Open the application of your system that shows the keyring (on GNOME, "Passwords and Keys") and delete every entry
-   "HERMES" that is left: the token of a second tracker, or what a name that your profile had before still holds. If
-   you encrypted your data, one of them is the passphrase, account "passphrase/" followed by the data folder, which
-   HERMES never deletes. A copy that you kept opens with this passphrase only: write it down first.
+   "HERMES" that is left: the token of a tracker that your profile no longer lists, the one that you gave when it had
+   one tracker, or what a name that your profile had before still holds. If you encrypted your data, one of them is the
+   passphrase, account "passphrase/" followed by the data folder, which HERMES never deletes. A copy that you kept opens
+   with this passphrase only: write it down first.
 5. Revoke the tokens, and the key of the request tracker, in the settings of your account on each tracker. Deleted from
    your machine, they still work: a token of GitLab with the scope `api` can write wherever you can. If WALL-E runs in a
    pipeline, remove its job and revoke its token too.

@@ -35,8 +35,9 @@ section to the site, in English, content first: its look follows the current sit
   - **Roadmap** (`/about/roadmap/`): the phases of the plan in plain words, what each one delivers to a user, and where
     the work stands, with a link to the plan and to the [wip] progress page.
   - **Using HERMES** (`/about/use/`): how to install a version, update it, start it for the first time and leave it
-    (R5), what each page does, WALL-E, the use on a company network, from a terminal and from the applications menu, the
-    encryption of the data (`encryption.md`), the move from the Python version, and how to follow the work.
+    (R5), how to steer several trackers (`product.md`), what each page does, WALL-E, the use on a company network, from
+    a terminal and from the applications menu, the encryption of the data (`encryption.md`), the move from the Python
+    version, and how to follow the work.
 - **R2.** The home page links to the five pages under its description.
 - **R3.** The README keeps its header, its warning, its two-paragraph description and its licence; its user sections
   become a heading, one sentence and a link each ("What HERMES does", "Features", "Story", "Roadmap", "Using HERMES");
@@ -57,9 +58,9 @@ section to the site, in English, content first: its look follows the current sit
   - "Leave HERMES", in this order: the secrets to clear and the menu entry to remove, on the settings page, under the
     names of their buttons; the quit, or the service to stop; what is nowhere else than in the folders of HERMES, to
     copy first, then a line that deletes these folders and the link of the command; every entry of HERMES to delete from
-    the keyring, since the settings page shows neither the token of a second tracker nor the secrets of a former name of
-    the profile (`settings.md` R3, R5), and HERMES never deletes the passphrase (`encryption.md` R10); the tokens to
-    revoke in the trackers, that of WALL-E too.
+    the keyring, since the settings page shows neither the token of a tracker that the profile no longer lists, nor the
+    one given when it had one tracker, nor the secrets of a former name of the profile (`settings.md` R3, R5), and
+    HERMES never deletes the passphrase (`encryption.md` R10); the tokens to revoke in the trackers, that of WALL-E too.
 
 ### Business rules and data
 

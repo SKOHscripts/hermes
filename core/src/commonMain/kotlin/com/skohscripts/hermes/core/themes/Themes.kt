@@ -53,8 +53,8 @@ data class ThemeReport(
     val openBlockers: Map<Long, List<Long>>,
 )
 
-/** What the themes read of a profile: the [separator] of the levels of a theme, the workflow, and the label of the blocked state. */
-data class ThemeRules(val separator: String, val workflowStates: List<String>, val nearFinalStates: List<String>, val blockedLabel: String? = null) {
+/** What the themes read of a profile: the [separator] of the levels of a theme, the workflow, the label of the blocked state, and whether an open item must have a state (product R14). */
+data class ThemeRules(val separator: String, val workflowStates: List<String>, val nearFinalStates: List<String>, val blockedLabel: String? = null, val asksForState: Boolean = true) {
     fun rank(state: String?): Int = if (state == null) -1 else workflowStates.indexOfFirst { it.equals(state, ignoreCase = true) }
     fun nearFinal(state: String?): Boolean = state != null && nearFinalStates.any { it.equals(state, ignoreCase = true) }
     fun blockedState(state: String?): Boolean = state != null && state.equals(blockedLabel, ignoreCase = true)
@@ -83,8 +83,8 @@ private fun figures(items: List<PlanItem>, rules: ThemeRules): ThemeFigures {
     )
 }
 
-/** Whether an open item lacks a workflow state (themes R2): never when the profile names none. */
-private fun stateless(item: PlanItem, rules: ThemeRules) = rules.workflowStates.isNotEmpty() && rules.rank(item.workflowState) < 0 && !item.blocked
+/** Whether an open item lacks a workflow state (themes R2): never when the profile names none, nor when an item without state is ready (product R14). */
+private fun stateless(item: PlanItem, rules: ThemeRules) = rules.asksForState && rules.workflowStates.isNotEmpty() && rules.rank(item.workflowState) < 0 && !item.blocked
 
 private fun importanceRank(item: PlanItem) = when (item.importance) {
     Importance.MUST_HAVE -> 0

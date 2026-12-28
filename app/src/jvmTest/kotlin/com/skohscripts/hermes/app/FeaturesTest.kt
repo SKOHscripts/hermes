@@ -3,10 +3,14 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.conformance.DemoData
 import com.skohscripts.hermes.conformance.FakeGitLabServer
 import com.skohscripts.hermes.conformance.FakeRedmineServer
+import com.skohscripts.hermes.conformance.InMemoryRequestTracker
 import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HermesBuild
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.PROFILE_RULES
+import com.skohscripts.hermes.core.profile.Part
+import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import io.ktor.client.HttpClient
@@ -82,6 +86,30 @@ class FeaturesTest {
         assertEquals(message("settings.product") to null, reason("holidays", installation(listed)))
         assertEquals(null, reason("tracker-parts", installation(listed)))
         assertEquals("The profile names no request tracker" to null, reason("links", installation(listed)))
+    }
+
+    /** product R51: with several trackers, a feature is available when one of them gives it, and the trackers that do not are named with the reason; when none does, these are the reason. What the product lacks as a whole comes first. */
+    @Test
+    fun saysWhichTrackersGiveAFeature() {
+        fun one(name: String, of: Profile = example, tracker: DeliveryTracker = giving(Capability.entries.toSet()), parts: Set<Part> = Part.entries.toSet()) =
+            TrackerHere(of.copy(deliveryTracker = of.deliveryTracker.copy(name = name, parts = parts)), tracker)
+        fun feature(id: String) = FEATURES.single { it.id == id }
+        val readOnly = "HERMES only reads this tracker, as the profile gives it no access \"write\""
+        val here = Here(listOf(one("app"), one("lib", tracker = reading), one("site", example.copy(dependencies = null), reading, setOf(Part.BACKLOG)), one("desk", parts = setOf(Part.LINKS))), InMemoryRequestTracker(emptyList()))
+        for ((id, others) in mapOf(
+            "edit-item" to listOf("Not for lib, site: $readOnly.", "Not for desk: the profile leaves this tracker out of the page."),
+            "themes" to listOf("Not for site: the profile has no dependencies.themes.", "Not for desk: the profile leaves this tracker out of the page."),
+            "queues" to listOf("Not for site, desk: the profile leaves this tracker out of the page."),
+            // They read every tracker, wherever their button stands.
+            "refresh" to emptyList(), "read-history" to emptyList(),
+        )) assertEquals(null to others, here.refuses(feature(id), null)?.text to here.notFor(feature(id)), id)
+        // The right is asked once a tracker gives the feature.
+        assertEquals("Needs the right: Work items: write", here.refuses(feature("edit-item"), reader)?.text)
+
+        val read = Here(listOf(one("app", tracker = reading), one("lib", tracker = reading)))
+        assertEquals("Not for app, lib: $readOnly.", read.refuses(feature("edit-item"), null)?.text)
+        assertEquals("No key for the request tracker", read.refuses(feature("sync-requests"), null)?.text)
+        assertEquals(emptyList(), installation(tracker = reading).notFor(feature("edit-item")))
     }
 
     /** What HERMES serves and that is no feature, with the reason (feature-guide, "What a feature is"). */

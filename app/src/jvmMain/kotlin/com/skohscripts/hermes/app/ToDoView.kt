@@ -204,7 +204,7 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
                     }
                 }
                 // The states of the installation, each a chip that says its whole sentence (application-theme R4).
-                val reading = viewer?.reading?.invoke() == true
+                val reading = viewer?.reading?.invoke(null) == true
                 if (viewer != null && (viewer.demo || viewer.dryRun != null || viewer.open || reading)) {
                     p("app-state") {
                         viewer.dryRun?.let { (chip, sentence) -> stateOfHeader(chip, "watch", sentence, "/sync".takeIf { viewer.mayRead(it) }) }
@@ -275,7 +275,7 @@ internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null, insights: (FlowCo
         lastNotice(toDo.notice, viewer)
         if (shown.isEmpty()) return@page
         trackerForm("/to-do", toDo.names, toDo.kept)
-        for (model in shown) lacking(model, toDo.reading, viewer)
+        for (model in shown) lacking(model, model.of in toDo.reading, viewer)
         insights?.invoke(this)
         if (listed.isNotEmpty()) {
             figures(listed)
@@ -292,11 +292,10 @@ internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null, insights: (FlowCo
 private val ToDoModel.stateQueues: Map<Queue, List<String>> get() = queueRules(dependencies, queues).stateQueues
 
 /** Whether the short copy, which holds two queues, has something to take of the tracker: a state that feeds one of them (work-queues R23). */
-private val ToDoModel.inBrief: Boolean get() = BRIEF.any { !stateQueues[it].isNullOrEmpty() }
+private val ToDoModel.inBrief: Boolean get() = BRIEF.any { !stateQueues[it].isNullOrEmpty() || (it == Queue.NEXT_TO_START && queues.withoutState != null) }
 
-/** That the tracker of [model] has no open work item to show (work-queues R24), or what its queues lack to sort them, outside what a copy takes (R23). */
+/** That the tracker of [model] has no open work item to show (work-queues R24), or what its queues lack to sort them, outside what a copy takes (R23); HERMES may be [reading] it by itself (product R52). */
 private fun FlowContent.lacking(model: ToDoModel, reading: Boolean, viewer: Viewer?) {
-    // shortcut: HERMES may be reading another tracker than this one; name those it reads once a product of several starts (storage R29, #257).
     val (said, setting) = when {
         model.plan.total == 0 -> (if (model.refreshedAt != null) "toDo.none" else if (reading) "refresh.first" else "toDo.empty") to null
         model.dependencies.workflowStates.isEmpty() -> "toDo.noStates" to "dependencies.workflowStates"
