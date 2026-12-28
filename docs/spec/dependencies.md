@@ -218,7 +218,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   top priority" (DEP-12). Each change becomes R12's write, the milestone by the ID of the milestone of that title read
   by R15; a release without one is not set and the run notes "milestone "<title>" not found: not set on #<n>"
   (DEP-08, BOT-03, BOT-14), unless R44 creates it. The write is journaled "propagation: " then "milestone "<title>"
-  (<cause>)" and "priority <label> (<cause>)", joined by "; ", the causes being "one level above #<a>, #<b> that it
+  (<cause>)", or "milestone "<title>" instead of "<old title>" (<cause>)" for an item that had a milestone, and
+  "priority <label> (<cause>)", joined by "; ", the causes being "one level above #<a>, #<b> that it
   blocks", "default priority of an item in a dependency", "release of its blocker #<b>", "release required by a
   request blocker" and "version prefix added" (DEP-07, DEP-09, DEP-25).
 - **R19.** When HERMES normalises the sections, for every item read, open or closed, it writes the section (R13) with
@@ -550,7 +551,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   another project's link and the item itself left alone, unreadable links noted, the section rewritten with its marker,
   the mirror switched off
   (`DependencyRunTest.kt::mirrorsTheNativeLinks`).
-- R18: priorities and releases with their causes, a cycle and a tie noted, a missing milestone noted
+- R18: priorities and releases with their causes and the milestone an item leaves, a cycle and a tie noted, a missing
+  milestone noted
   (`DependencyRunTest.kt::propagatesPrioritiesAndReleases`).
 - R44: two releases created once each with their due date and set on three items, a creation refused, the option off, no
   day given (`DependencyRunTest.kt::createsTheMissingReleases`); the preview, the creation and the history of a
@@ -801,6 +803,9 @@ after the dot are required:
 
 ### Decisions and pitfalls
 
+- **The journal says the milestone left** (2026-12-28, #264, R18): one moved blocker can empty a release, and the
+  preview and the history are where to read how to put it back. "instead of" rather than "(was …)", as the cause
+  follows in brackets.
 - **A synchronisation runs apart from its request, and is not stopped from its page** (2026-12-25, #113, owner's
   decision to keep the progress page): the reference streamed its page from the request that ran the sync, so
   leaving the page, or its cancel link, stopped the run between two steps, some writes sent and others not. Here the

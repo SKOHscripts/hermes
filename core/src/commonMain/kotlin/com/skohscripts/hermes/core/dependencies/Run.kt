@@ -47,6 +47,7 @@ enum class RunTextKind(val english: String) {
 
     // What a write is composed of: its values, two of them, and the cause of one.
     MILESTONE("milestone \"{0}\""),
+    MILESTONE_MOVED("milestone \"{0}\" instead of \"{1}\""),
     PRIORITY("priority {0}"),
     BOTH("{0}; {1}"),
     CAUSED("{0} ({1})"),
@@ -306,7 +307,7 @@ class DependencyRun(
             val write = change.copy(priority = change.priority.takeIf { labels }, release = release)
                 .toWorkItemChange(current, scale, milestoneIds) ?: continue
             val says = both(
-                release?.takeIf { write.milestoneId != null }?.let { caused(RunText(RunTextKind.MILESTONE, it), change.releaseCause) },
+                release?.takeIf { write.milestoneId != null }?.let { caused(moved(it, copy.milestone), change.releaseCause) },
                 write.addLabels.firstOrNull()?.let { caused(RunText(RunTextKind.PRIORITY, it), change.priorityCause) },
             )
             writes += RunWrite(copy.number, RunStep.PROPAGATION, RunText(RunTextKind.PROPAGATION, says), write)
@@ -444,6 +445,10 @@ internal fun ancestors(labels: List<String>, themes: ThemeSettings): List<String
 
 /** [one] and [other] in one text, or the only one there is: a write is planned for one of them at least. */
 private fun both(one: RunText?, other: RunText?): RunText = if (one != null && other != null) RunText(RunTextKind.BOTH, one, other) else (one ?: other)!!
+
+/** The [milestone] an item is put on, with the one it had [before], which nothing else says (R18). */
+private fun moved(milestone: String, before: String?): RunText =
+    if (before.isNullOrEmpty()) RunText(RunTextKind.MILESTONE, milestone) else RunText(RunTextKind.MILESTONE_MOVED, milestone, before)
 
 /** [text] followed by its [cause], when it has one. */
 private fun caused(text: RunText, cause: Cause?): RunText = when (cause?.kind) {
