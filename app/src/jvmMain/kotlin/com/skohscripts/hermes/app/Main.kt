@@ -577,7 +577,9 @@ private suspend fun serve(
             this.tour = tour
         }
         menu?.let { menuEntryRoute(it, notice) }
-        homePage(here, notice, menu, tour, tips, other::get)
+        val insights = Insights(ready.trackers, store)
+        val figures = Today(ready.trackers, store, linkSync, insights, err)
+        homePage(here, notice, menu, tour, tips, figures, other::get)
         featuresPage(notice, tips, here)
         tourRoute(tour, notice)
         tipsRoute(tips, notice)
@@ -589,11 +591,10 @@ private suspend fun serve(
         labelWordsPage(ready.trackers, product, profileFile, store, notice, restarts = desktop.window)
         val history = HistoryReading(ready.trackers, store, err)
         refreshRoute(ready.trackers, store, notice, err, refreshing, auto, history)
-        val insights = Insights(ready.trackers, store)
         backlogPage(ready.trackers, store, notice, product.without(Part.BACKLOG))
         backlogEdit(ready.trackers, store, notice, err)
         insightsPage(insights, store, notice, product.without(Part.BACKLOG))
-        followInsights(insights, err)
+        followInsights(insights, err) { figures.count() }
         categorisationPage(ready.trackers, store, notice, err, product.without(Part.BACKLOG))
         milestonesPage(ready.trackers, store, notice, err, product.without(Part.RELEASES), history, insights)
         linksPage(profile, store, notice, linkSync, share = link, of = ready.trackers.firstOrNull())

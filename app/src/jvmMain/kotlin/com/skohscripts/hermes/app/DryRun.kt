@@ -131,6 +131,13 @@ internal fun List<Reached>.writtenTo(requests: RequestTracker?): List<Reached> =
 /** Those of the trackers whose writes the mode holds back now (dry-run R1, product R4). */
 internal suspend fun List<Reached>.held(requests: RequestTracker?): List<Reached> = writtenTo(requests).filter { it.dryRun.isOn() }
 
+/** The last operation held back, with its part for each tracker that it reached (dry-run R8); none since the start gives an empty list. */
+internal fun List<Reached>.heldBack(): List<Pair<Reached, HeldBack>> {
+    val kept = mapNotNull { one -> one.dryRun.last?.let { one to it } }
+    val held = kept.maxByOrNull { (_, last) -> last.at }?.second
+    return kept.filter { (_, last) -> last.operation === held?.operation }
+}
+
 /** What a start says of the trackers that the mode holds (dry-run R3), by their names in a product of several (product R4); `null` when there are none. */
 internal fun List<Reached>.saidAtStart(): String? = if (isEmpty()) null else "Dry run: nothing is written to ${mapNotNull { it.name }.joinToString(", ").ifEmpty { "the tracker" }}."
 
@@ -199,9 +206,9 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
             call.seeOther("/sync")
         }
         get(HELD_PAGE) {
-            val kept = trackers.mapNotNull { one -> one.dryRun.last?.let { one to it } }
+            val kept = trackers.heldBack()
             val held = kept.maxByOrNull { (_, last) -> last.at }?.second
-            val blocks = kept.filter { (_, last) -> last.operation === held?.operation }.map { (one, last) -> one.cached(store).let { Triple(one, last.checked(one.tracker, it), it) } }
+            val blocks = kept.map { (one, last) -> one.cached(store).let { Triple(one, last.checked(one.tracker, it), it) } }
             // What the operation wrote to the trackers whose dry run is off, and what it could not read (dry-run R7).
             val said = notice.take()
             call.respondHtml {

@@ -112,6 +112,12 @@ private fun triage(of: Reached, criteria: List<Criterion>, items: List<WorkItem>
     return Triage(of, criteria, items, view, if (chosen != null && rank == null) emptyList() else view.rows)
 }
 
+/** Those of these trackers whose profile has criteria: an empty list, which the page of the labels may leave, is a profile without. */
+internal fun List<Reached>.withCriteria(): Map<Reached, List<Criterion>> = mapNotNull { one -> one.profile.categorisation?.criteria()?.takeIf { it.isNotEmpty() }?.let { one to it } }.toMap()
+
+/** How many of the [items] of the tracker [of] the page lists as it opens on [today] (skeleton R36). */
+internal fun toCategorise(of: Reached, criteria: List<Criterion>, items: List<WorkItem>, today: String): Int = triage(of, criteria, items, null, TriageQuery(), today).rows.size
+
 /**
  * The page of the categorisation and the fix of one row (categorisation R10, R11): the view of the cache in [store] of
  * the [trackers] whose parts hold it (product R43, R48), the names of the others being [notHere], and one label change
@@ -126,8 +132,7 @@ internal fun Application.categorisationPage(
     today: () -> String = { LocalDate.now().toString() },
 ) {
     val covered = trackers.filter { Part.BACKLOG in it.profile.deliveryTracker.parts }
-    // An empty list, which the page of the labels may leave, is a profile without criteria.
-    val criteria = covered.mapNotNull { one -> one.profile.categorisation?.criteria()?.takeIf { it.isNotEmpty() }?.let { one to it } }.toMap()
+    val criteria = covered.withCriteria()
     val without = (covered - criteria.keys).mapNotNull { it.name }
     val names = criteria.keys.mapNotNull { it.name }
     val joined = criteria.joined()

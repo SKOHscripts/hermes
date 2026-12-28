@@ -315,15 +315,17 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
         return
     }
     val filter = model.filter
-    filterForm(model)
-    // The state is a filter to drop when it widens the list: the page opens on the open items (backlog R2).
-    val active = listOfNotNull(
-        if (filter.state == WorkItemState.OPEN) null else Triple("filter.state", message(if (filter.state == null) "filter.all" else "state.closed"), filter.copy(state = WorkItemState.OPEN)),
+    val fields = listOfNotNull(
         filter.milestone?.let { Triple("filter.milestone", it, filter.copy(milestone = null)) },
         filter.label?.let { Triple("filter.label", it, filter.copy(label = null)) },
         filter.type?.let { Triple("filter.type", message("type.${it.word()}"), filter.copy(type = null)) },
         filter.search?.let { Triple("filter.search", it, filter.copy(search = null)) },
     ) + filter.trackers.map { Triple("filter.tracker", it, filter.copy(trackers = filter.trackers - it)) }
+    filterForm(model, fields.size)
+    // The state is a filter to drop when it widens the list: the page opens on the open items (backlog R2).
+    val active = listOfNotNull(
+        if (filter.state == WorkItemState.OPEN) null else Triple("filter.state", message(if (filter.state == null) "filter.all" else "state.closed"), filter.copy(state = WorkItemState.OPEN)),
+    ) + fields
     if (active.isNotEmpty()) {
         p {
             for ((name, value, without) in active) {
@@ -472,6 +474,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
                 span(SECONDARY) {
                     id = "selected-count"
                     attributes["data-text"] = message("bulk.count")
+                    attributes["data-pending"] = message("bulk.pending")
                     +message("bulk.count", 0)
                 }
             }
@@ -524,7 +527,8 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
     script { unsafe { +BULK_SCRIPT } }
 }
 
-private fun FlowContent.filterForm(model: Inventory) = form(action = "/work-items", method = FormMethod.get) {
+/** The filters of the list (backlog R2), [on] of them beside the state: on a phone their fields are folded under a box that says so (application-theme R30). */
+private fun FlowContent.filterForm(model: Inventory, on: Int) = form(action = "/work-items", method = FormMethod.get) {
     fun choice(name: String, current: String?, values: List<Pair<String, String>>) = label {
         +message("filter.$name")
         +" "
@@ -565,6 +569,16 @@ private fun FlowContent.filterForm(model: Inventory) = form(action = "/work-item
                 +" "
                 span(MONO) { +"$count" }
             }
+        }
+    }
+    // Without a name, the box is no field of the form: the address does not say that it is ticked.
+    input(type = InputType.checkBox, classes = "filters-box") { id = "filters-box" }
+    label("filters-name") {
+        htmlFor = "filters-box"
+        +message("filter.fold")
+        if (on > 0) {
+            +" "
+            chip(message("filter.fold.on", on))
         }
     }
     run {

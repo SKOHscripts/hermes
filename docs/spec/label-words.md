@@ -108,7 +108,8 @@ Doing  proposed            12  ○ None
   says under its title "None of the 49 open work items bears a state of the profile.", followed by the link "Say what
   your labels mean", to this page, unless the profile takes an item without state for one that is ready.
   Whoever may not open the page, or whose profile lists its trackers (R12), reads the
-  sentence alone; a view shared by a link says neither. "Settings" has the same link at the top of "Profile", whatever
+  sentence alone; a view shared by a link says neither. The home page says the same to whoever may open the page, when it
+  asks for nothing else (`skeleton.md` R37). "Settings" has the same link at the top of "Profile", whatever
   the work items bear.
 
 #### What it lists

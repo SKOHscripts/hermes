@@ -401,9 +401,10 @@ Each lot is useful alone.
 | 3. The tour | a newcomer led from page to page | R10 to R15, R21 | lot 1 |
 | 4. The tips | a feature, or a new version, pointed out to whoever uses HERMES already | R16 to R20 | lot 3, for its card and what it remembers |
 
-No lot waits for another issue, and none blocks one. #246 may fold the tiles of the home page: the lists of R5 and the
-card of R15 follow them. #257 and #284 bring several trackers: § When a feature is available says what changes. #273
-brings the insights, which speak of the work: on a home page that has both, an insight goes before a tip.
+No lot waits for another issue, and none blocks one. #246 folded the tiles of the home page, with the lists of R5; the
+card of R15 stands above the figures of the day (`skeleton.md` R11). #257 and #284 bring several trackers: § When a feature is available says what changes. #273
+brings the insights, which speak of the work: the home page says the fact of the first one under its figures
+(`skeleton.md` R36), whether it has a tip or not.
 
 ### Data model and migrations
 
@@ -572,5 +573,4 @@ R10, R17 and R28, [`roles-permissions.md`](roles-permissions.md) R5 and R10, [`s
 [`weekly-report.md`](weekly-report.md) R1. Lot 4 changed [`roles-permissions.md`](roles-permissions.md) R10, [`desktop.md`](desktop.md) R5 and
 [`dry-run.md`](dry-run.md) R7. Still to come:
 
-- [`insights.md`](insights.md): R3, once the home page shows insights.
 - [`product.md`](product.md): R47 and R48 (the table and the page "Product" say the same reasons).

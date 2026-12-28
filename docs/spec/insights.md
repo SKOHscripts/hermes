@@ -93,6 +93,8 @@ changes, what to do, and how often it was right. The person reads five lines, an
     The choice of the period and the filter "Tracker" keep it. What is removed is not on the page, which is what a person
     passes on.
   - A view opened by a share link (`exports-and-sharing.md` R11) shows no insight.
+  - The home page has no block: it says how many insights "What HERMES sees" shows, with the link to it, and the fact of
+    the first (`skeleton.md` R36).
 - **R4.** When no insight is in force, the page says "Nothing to point out. <n> kinds checked on <day>." HERMES never
   lowers a threshold to fill the page. When no kind could be checked (R17), it says "HERMES could not check anything."
   instead; when all those in force are put aside (R11) or rarely followed (R12), "Nothing else to point out." and the

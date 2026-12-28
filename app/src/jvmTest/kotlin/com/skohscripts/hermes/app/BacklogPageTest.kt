@@ -236,6 +236,23 @@ class BacklogPageTest {
         for (part in listOf("<a href=\"/work-items.csv\" class=", "<form action=\"/work-items/bulk\" method=\"post\" id=\"work-items\">", "<a href=\"/work-items/1/edit\" ")) assertTrue(part in open, part)
     }
 
+    /** application-theme R30: the fields of the filters stand after a box and its name, which says how many are on beside the state; the box has no name, so the form does not send it. */
+    @Test
+    fun foldsTheFiltersOnAPhone() = pages { client ->
+        cache(item(1, "bug", milestone = "1.0"))
+        suspend fun name(address: String): String {
+            val html = client.get(address).bodyAsText()
+            val form = html.substringAfter("class=\"filters\"").substringBefore("</form>")
+            assertTrue("<input type=\"checkbox\" class=\"filters-box\" id=\"filters-box\">" in form, form)
+            assertTrue(form.indexOf("class=\"segmented\"") < form.indexOf("class=\"filters-box\"") && form.indexOf("class=\"filters-name\"") < form.indexOf("<select"), form)
+            return visible(Regex("<label class=\"filters-name\" for=\"filters-box\">(.*?)</label>", RegexOption.DOT_MATCHES_ALL).find(form)!!.groupValues[1])
+        }
+        assertEquals("Filters", name("/work-items"))
+        assertEquals("Filters", name("/work-items?state=closed"))
+        assertEquals("Filters 1 on", name("/work-items?state=all&label=bug"))
+        assertEquals("Filters 2 on", name("/work-items?milestone=1.0&search=a"))
+    }
+
     /** backlog R2, R3: the address filters by state, milestone, label and type, together, each segment of the state counting what it would list; the form lists what the cache carries, and each active filter can be removed. */
     @Test
     fun filtersByTheAddress() = pages { client ->

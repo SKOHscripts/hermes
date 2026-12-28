@@ -12,6 +12,8 @@ project, the application lists them on a page, and native WALL-E reads the same 
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/FakeGitLabServer.kt`,
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/DemoData.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/HomePage.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Today.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Token.kt`,
 `profiles/profile.schema.json`,
 `profiles/example.json`, `app/src/jvmMain/resources/simplelogger.properties`. Tests: `ProfileTest.kt`,
@@ -22,7 +24,8 @@ Status: implemented on 2026-12-18; acceptance step A5 passed on 2026-12-18, and 
 (#28); step A3 withdrawn; step A1 waits for a pipeline that runs WALL-E
 ([decision 0016](../decisions/0016-pipeline-script-may-stay.md)). The words of the example (R25) implemented on
 2026-12-27 (#345). The first profile in French (a part of R24) and `--help` (R26) implemented on 2026-12-27 (#353).
-Tickets: #27, #345, #353.
+The home page "Today" (R11, R35 to R38) implemented on 2026-12-28 (#246).
+Tickets: #27, #246, #345, #353.
 
 ## 1. Business need
 
@@ -125,17 +128,60 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   says so (`dry-run.md` R2, R3). A second launch on the same data folder starts nothing (`desktop.md` R3). An
   installation that is encrypted, or that has not said how it is protected, listens before it opens its store, and
   prints the line of `encryption.md` R1 or R9 in place of this one, which it prints when its store opens.
-- **R11.** When `GET /` is requested, HERMES answers the home page "HERMES": one tile per page of the navigation, in
+- **R11.** When `GET /` is requested, HERMES answers the home page "Today": the cards that say what waits (R35), then,
+  in a folded panel "All the pages", one tile per page of the navigation, in
   its order and under the headings of the navigation (`application-theme.md` R4), with the name of the page, which
   links to it, one sentence that says what the page is for, and the first features of the page that the role can use
   as the installation stands, or why there is none (`feature-guide.md` R5); then a link
-  "Documentation" to the documentation site. The tile of a page that the role
+  "Documentation" to the documentation site. The panel is open when the page has no card, and opens without script. The
+  tile of a page that the role
   may not read is not a link and names the right it needs (`roles-permissions.md` R11); a shared view has the tiles
-  of its pages only (`exports-and-sharing.md` R11). Beside the title stands a link to the table of all the features
-  (`feature-guide.md` R1), and above the tiles the banner of `desktop.md` R5, when it applies, then the card of the
-  guided tour, when it is offered or waits (`feature-guide.md` R15).
-  The navigation of every page starts with "Home". Any path or
+  of its pages only (`exports-and-sharing.md` R11). Under the title, who may read the work items reads the project, its
+  tracker and the last refresh (`application-theme.md` R10), one line for each tracker of a product, then those read long
+  before the others (`product.md` R10). Beside the title stands a link to the table of all the features
+  (`feature-guide.md` R1), and above the cards the banner of `desktop.md` R5, when it applies, then the card of the
+  guided tour, when it is offered or waits, or a tip (`feature-guide.md` R15).
+  The navigation of every page starts with "Today". Any path or
   method that no page answers gets 404 (CFG-12, CFG-33). The version stands at the foot of the page (R28).
+- **R35.** The home page has a card for each heading of the navigation that has something to say, in the order of the
+  navigation and named as it is, with the figures of R36, four at most. Each figure is a link to the place that shows the
+  items it counts, and that place counts as many. A figure of zero is said in words under the figures of its card: "Nothing
+  is late or at risk.". What the profile or the project cannot tell is neither a figure nor a sentence, and a heading that
+  has neither has no card: "Report" and "Settings" have none.
+- **R36.** The figures are, by card:
+
+  | Card | Figure | It is there when | It leads to |
+  |---|---|---|---|
+  | Work items | "to start" | the profile says which states feed the queue "Next to start", or that an item without state is ready, and an open work item bears a state of the profile | that queue of "To do" (`work-queues.md` R40) |
+  | | "open work items" | in place of "to start", when it is not there | "Work items" |
+  | | "blocked" | the profile has `dependencies`, or an item is in the waiting list | the waiting list of "To do" |
+  | | "to categorise" | the profile has criteria (`categorisation.md` R10) | "Categorise" |
+  | | "without a state" | in place of "to categorise", when the profile names states and asks for one, and an open work item bears one | the queue "To qualify" of "To do" |
+  | | "not updated for <n> days" | in place of the two before, when neither is there | the panel "Backlog hygiene" of "Work items" (`backlog.md` R6) |
+  | | "seen by HERMES" | the work items were read | "What HERMES sees" (`insights.md` R1) |
+  | Releases | "late" and "at risk" | an open release that has work left has a due date | the page of the release (`forecast.md` R17) when it is alone, else "Milestones" |
+  | | the next due date, with the name of its release | an open release that has work left is due today or later | the page of that release |
+  | Links | "writes held back" | an operation of this start was held back or waits to be confirmed, and no synchronisation started since | the page of what was held back (`dry-run.md` R8) |
+  | | "requests without my rating" | a request of "Links" has a rating of the owner | "Links", on the requests that remain and that the owner did not rate |
+  | | "last synchronisation" | the project was synchronised | "History" |
+
+  - Under the figures of "Work items", the fact of the first insight is said in one sentence, as "What HERMES sees" says
+    it. Who may not read the work items has neither this figure nor this fact (`insights.md` R14).
+  - "late" and "at risk" say the names of their releases, three at most, and leave out a closed release.
+  - The next due date says the projected end, with its slip, and the chance to be done by the due date, as the page of the
+    release does; without a pace, that the end is not determined, and without a trial, no chance.
+  - "last synchronisation" says when the last one started and, in red, how many of its lines failed.
+- **R37.** A figure whose page the viewer may not read, or that a shared view does not have, is not there, nor is its
+  sentence. In a product of several trackers, a figure adds up those of the trackers that its page covers
+  (`product.md` R43, R48); it leads to the block of a tracker when it counts items of this one only, and to the page
+  otherwise. When no open work item bears a state of the profile and nothing else on the page asks for something (the
+  sentence of a missing token or of a project never read, a failure, the banner of the applications menu, the tour, a tip),
+  the sentence of "To do" that says so stands above the cards, with its link to the page of the labels
+  (`label-words.md` R2).
+- **R38.** The home page reads no tracker. What its figures count in the work items is kept in memory until the cache,
+  the settings of "To do" (`work-queues.md` R17: what waits depends on its limit) or the day changes, and is counted again in the background within 10 seconds of a change, as the insights are
+  (`insights.md` R6). A card that cannot be counted is left out, the reason goes to the error output, and the rest of
+  the page is there.
 - **R28.** Every page ends with "HERMES <version>", the version in the monospace (`application-theme.md` R12), and
   a link "All releases" to the releases of HERMES on GitHub, which only a press follows. It is the same in a demo and
   in a shared view, and names neither a profile nor a folder.
@@ -299,7 +345,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   header is ever logged.
 - **Network.** The application listens on 127.0.0.1 only. Tests reach no host other than 127.0.0.1 (`build.md`).
 - **Performance.** With the synthetic tracker on loopback, `/work-items` for the demo project answers in under 1 s,
-  and WALL-E's dry run on the demo project finishes in under 2 s, process start included.
+  and WALL-E's dry run on the demo project finishes in under 2 s, process start included. With 10,000 work items in the
+  cache, the home page answers in under 3 s when nothing has counted its figures yet, and in under 200 ms afterwards.
+  Measured on 2026-12-28: 1.0 s in a program that has just started, 0.4 s in one that has run, then 8 ms.
 - **Accessibility.** The page is plain HTML with `lang="en"`, a `<caption>` on the table and header cells with
   `scope="col"`, and a viewport line. Its look is the suite's theme (`application-theme.md`).
 
@@ -332,9 +380,24 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R28: the foot of a page with its header, of one without, and of a shared view, in both languages
   (`HomePageTest.kt::saysTheVersionAtTheFootOfEveryPage`).
 - R11: the tiles in the order of the navigation, under its headings, with the first features of their page, the tile
-  of a page that a role may not read, the tiles of a shared view, the links to the features and to the documentation
-  (`HomePageTest.kt::showsTheHomePage`); the unknown paths
+  of a page that a role may not read, the tiles of a shared view, the links to the features and to the documentation,
+  in a panel that is open without a card
+  (`HomePageTest.kt::showsTheHomePage`) and closed under the cards, with the line under the title
+  (`TodayTest.kt::everyFigureIsTheOneOfItsPage`); the unknown paths
   (`BacklogPageTest.kt::othersAreNotFound`).
+- R35, R36: the link of every figure is followed, and the place it names counts as many: on a profile that says
+  everything (`TodayTest.kt::everyFigureIsTheOneOfItsPage`) and on one of a name and a tracker
+  (`TodayTest.kt::aShortProfileHasItsFigures`); zero in words, and what is not said without a due date or before the
+  first refresh (`TodayTest.kt::saysInWordsThatNothingWaits`); several releases late or at risk, a closed one aside
+  (`TodayTest.kt::severalReleasesLeadToTheirList`).
+- R37: the same for a product of two trackers (`TodayTest.kt::severalTrackersAreAddedUp`), and for a role of each right
+  and a shared view, which has nothing of what HERMES sees (`TodayTest.kt::aViewerHasTheFiguresOfTheirPages`); the
+  sentence about the labels, for who may change them (`TodayTest.kt::asksForTheLabelsWhenNothingElseIsAsked`) and after
+  each other thing that asks (`TodayTest.kt::theLabelsWaitForWhatElseIsAsked`).
+- R38: a change of the cache and of the links, and links that cannot be read
+  (`TodayTest.kt::followsTheCacheAndLeavesOutWhatFails`); a setting of "To do" (`TodayTest.kt::followsTheSettingsOfToDo`);
+  the time on 10,000 work items
+  (`TodayTest.kt::opensWithinItsBudgetOnTenThousandWorkItems`).
 - R14: `DemoTest.kt::demoServesTheDemoProjectOverHttp`.
 - R15 to R17: moved to `ci-robot.md`; Ktor's CIO server serves no TLS on linuxX64, so a real handshake is still
   proven by acceptance step A1.
@@ -442,7 +505,9 @@ withdrawn in the index.
   plain line otherwise. `Token.kt` resolves and stores the token through a `Keyring` interface (get, set), implemented
   with java-keyring (`SystemKeyring`) in the application and in memory in `TokenTest.kt`, since CI has no Secret
   Service (R8, R9); `HomePage.kt` holds the home page, and `HEADINGS` of `ToDoView.kt` the headings and the pages
-  of the navigation (R11). `--demo` reads the example profile from the image's resources, copied from
+  of the navigation (R11). `Today.kt` counts the figures of its cards with the functions of the pages that they lead to
+  (R35 to R38): `toDoModel`, `toCategorise`, `backlogHygiene`, `releases`, `heldBack` and `Insights.seen`; the loop
+  that computes the insights again counts them too (`followInsights`). `--demo` reads the example profile from the image's resources, copied from
   `profiles/example.json` at build time. SLF4J
   simple, configured at WARN in `simplelogger.properties`. A free port is found by binding a socket to it first.
   `KnownHosts`, a Ktor plugin of `Main.kt` installed before the pages, refuses the other hosts (R21) and adds to
@@ -474,7 +539,7 @@ None: nothing is stored.
 | Route | Answer |
 |---|---|
 | `GET /work-items` | The page of work items (`backlog.md` R1). |
-| `GET /` | The home page (R11). |
+| `GET /` | The home page (R11, R35 to R38). |
 | Anything else | 404. |
 | Any route, `Host` not loopback | 403 (R21). |
 
@@ -499,7 +564,10 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R8, R9 | `Token.kt`, `HomePage.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`token set`) | `TokenTest.kt`, `HomePageTest.kt`, `LaunchTest.kt` |
 | R10, R14, R24, R26 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
 | R28 | `Theme.kt` (`versionFoot`), `app.css`, `messages.properties`, `messages_fr.properties` | `HomePageTest.kt` |
-| R11 | `HomePage.kt`, `ToDoView.kt`, `Features.kt` | `HomePageTest.kt`, `BacklogPageTest.kt` |
+| R11 | `HomePage.kt`, `ToDoView.kt`, `Features.kt` | `HomePageTest.kt`, `TodayTest.kt`, `BacklogPageTest.kt` |
+| R35, R36 | `Today.kt`, `ToDoPage.kt`, `ToDoView.kt`, `CategorisationPage.kt`, `ReleasePages.kt`, `InsightsPage.kt`, `LinksPage.kt` | `TodayTest.kt` |
+| R37 | `Today.kt`, `HomePage.kt` | `TodayTest.kt` |
+| R38 | `Today.kt`, `Insights.kt` (`followInsights`) | `TodayTest.kt` |
 | R21, R23 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`KnownHosts`) | `LaunchTest.kt` |
 | R15 to R17 | moved to `ci-robot.md` | |
 | R18 to R20 | `FakeGitLab.kt`, `FakeGitLabServer.kt`, `DemoData.kt` | `FakeGitLabTest.kt`, `DemoTest.kt`, `WallETest.kt` |
@@ -664,6 +732,20 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   SKOHscripts/wip), and the README keeps one sentence and a link per section, so there is nothing to render.
 - **One tile per page of the navigation**, thirteen where the reference had eight: a page that the navigation shows
   and the home page forgets would be a page nobody explains.
+- **The home page says what waits, and keeps its tiles folded** (owner, 2026-12-25 and 2026-12-28, #246): it opens after
+  each unlock, and fourteen tiles said every day what one reads once. Rejected: a page "Today" beside the home page,
+  one more address for the same moment.
+- **A figure is the one of the page it leads to**, computed by the function of that page: two counts of the same thing
+  would differ one day. So "without a priority" has no figure of its own: no place shows those items alone, unless the
+  priority is a criterion of the profile, which "to categorise" counts.
+- **Zero is said in words, and what the profile cannot tell is not said**: a card of zeros says nothing, and "no states
+  in your profile" every morning is a reproach. "Nothing is late" asks for a release that has work left and a due date.
+- **The sentence about the labels gives way to a tip**: a tip is answered once, the sentence stays until the labels are
+  dealt with. It is one of the things of which only one is asked at a time.
+- **The figures of the links are counted at each opening**: a link, a rating, a synchronisation and what was held back
+  do not change the cache, whose count of changes tells when to count again.
+- **Pitfall**: a class of the application must not have the name of a private class of its tests in the same package,
+  `Line` for example: both compile, and the tests fail on a constructor that does not exist.
 
 ### Open questions
 

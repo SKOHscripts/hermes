@@ -256,7 +256,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   milestones; the labels to add and the labels to remove, two texts; and, when the profile has themes, the theme
   to add and the theme to remove, two lists of the themes of the cached items after "none" (BKL-05). In a browser
   that runs scripts, a box in the header selects or clears every row, and the closed line of the panel says "<n>
-  selected" as the boxes change (BKL-30); the page is written with "0 selected", what it holds when it opens.
+  selected" as the boxes change (BKL-30), then "change pending" while a field of the closed panel asks for something; the
+  page is written with "0 selected", what it holds when it opens.
 - **R12.** When `POST /work-items/bulk` is requested, HERMES plans for each selected cached item, open or closed, the
   change of R9 that the form gives (BKL-29): the milestone set, or removed when the form says so, an unknown title
   changing nothing; the labels added and removed; the theme added with its ancestors; the theme removed, that label
@@ -495,7 +496,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
 - R23: the line of a release that a work item names, and none without a release in the filter or for an unknown title
   (`BacklogPageTest.kt::leadsToThePageOfTheRelease`).
 - R11: the box of each row, the folded panel and its fields with their lists, a profile without themes, the script
-  and its hidden header box (`BacklogEditTest.kt::showsTheBulkForm`); the panel in view at the bottom of the window
+  and its hidden header box (`BacklogEditTest.kt::showsTheBulkForm`); "change pending" once a field is set, in a
+  browser (`tools/layout_check.mjs`, pass "phone"); the panel in view at the bottom of the window
   (`application-theme.md` R28).
 - R12: the removal of a milestone, alone among the edits (`BacklogTest.kt::plansAnEdit`); one write per item that
   changes, the items already as asked, a failure that does not stop the others, the notice, nothing selected,
@@ -533,7 +535,8 @@ Each feature of the inventory that this part does not cover goes to the part or 
 
 - **The theme labels**, created, renamed and deleted (BKL-07, BKL-34, BKL-35, BKL-36): the reference does it from
   its page of themes and returns there; they are `themes.md` R11 to R14.
-- **The home page of the morning, a page for a version and the words of the navigation** (#246, deferred).
+- **The words of the navigation** (#246, deferred). The home page of the morning is `skeleton.md` R35, the page of a
+  version `forecast.md` R17.
 - **Closing several work items at once**: a slip on a selection would notify as many people as it has rows, and each
   would be reopened one by one.
 - **The reason of a closing** (not planned, a duplicate): GitLab keeps none, and the labels of the profile that say it
@@ -544,7 +547,7 @@ Each feature of the inventory that this part does not cover goes to the part or 
   the title, where a touch screen and a screen reader find it.
 - **The questions of the steering page** (BKL-02), one block per question: each is answered on the page that holds its
   figures, the dates and the risks on "Milestones" (`forecast.md` R16), what blocks in "Team flow" (`forecast.md` R24),
-  the health of the backlog in R6. A page that gathers them is the home page above.
+  the health of the backlog in R6. The home page gathers them (`skeleton.md` R36).
 - **The freshness of the history** (the rest of BKL-18): on the page "Milestones", `storage.md` R26.
 - **The workflow states typed in a field** (BKL-44, fixture `labelList`) and cleaned when saved (a part of
   BKL-10): dropped. The states are a list of the profile, which refuses a blank or a duplicate instead of removing

@@ -246,7 +246,7 @@ items nobody has touched for a month, and an export of the list as CSV. The type
 a "tracked request", from a "development": an item is a tracked request as soon as a request is linked to it on the
 links page. The page opens on its list. Under the title, the filters stand on one line: the state as three buttons
 that say how many items each would list, then the milestone, the label and the type, then a search by number or by a
-part of the title. The panels "Team flow", "Dependencies" and "Backlog hygiene" come next, side by side and folded
+part of the title; on a phone these are folded under "Filters", which says how many are on. The panels "Team flow", "Dependencies" and "Backlog hygiene" come next, side by side and folded
 until you open them, each with a line that says what it holds; then the count of the list, and the list. A row gives
 the number of the item, its title with the day of its last update and its other labels, then its state, its
 priority, its theme, its milestone and its assignee, each in a column of its own: the state and the priority show
@@ -555,16 +555,22 @@ with their labels and their description, the refresh, and every write of the dep
 what HERMES read by itself. The entries are grouped by run, the last one open; a failure stays there after its
 notice is gone. The rules are in the [history specification](../spec/history.md).
 
-HERMES opens on its home page: one tile per page, with what the page is for and the first things that you can do there,
-as your project and your role allow, and a link to this documentation. "Home", first in the navigation of every page,
-brings you back to it. "All the features", beside its title, opens the page "Features": everything HERMES can do, page
+HERMES opens on "Today", its home page. Each heading of the navigation that has something to say has a card there: how
+many work items you can start, how many are blocked or not categorised, and the first thing that HERMES sees; the releases
+that are late or at risk, and the next due date with the end that HERMES projects; what a synchronisation in dry run would
+write, the requests that you have not rated, and the last synchronisation. Press a figure to open the page that shows
+these very items. When nothing waits, the card says it in words, and what your profile does not name is not there.
+
+Under the cards, "All the pages" unfolds one tile per page, with what the page is for and the first things that you can
+do there, as your project and your role allow. A link to this documentation follows. "Today", first in the navigation of
+every page, brings you back. "All the features", beside its title, opens the page "Features": everything HERMES can do, page
 by page. The name of a feature leads to its place; when the feature is not available, its line says what it needs, a
 key of your profile or a right for example. You can search the table, or keep what the last version brought.
 
-The navigation has two rows. The first holds "Home" and five headings: "Work items" (To do, What HERMES sees, Work
+The navigation has two rows. The first holds "Today" and five headings: "Work items" (To do, What HERMES sees, Work
 items, Categorise, Themes), "Releases" (Milestones, Release notes), "Links" (Links, Synchronise, History), "Report" and
 "Settings" (Settings, Roles, Learning). A heading opens the first of its pages, and the second row shows the pages of
-the heading you are in. The tiles of the home page stand under the same headings.
+the heading you are in. The cards and the tiles of "Today" stand under the same headings.
 
 ## The CI robot
 

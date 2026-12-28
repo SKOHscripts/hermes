@@ -84,13 +84,16 @@ internal class Insights(private val product: List<Reached>, private val store: L
     }
 }
 
-/** Computes the [insights] again in the background, soon after the cache or the day has changed (insights R6), until the application stops. */
+/** Computes the [insights], and what is counted [with] them (skeleton R38), again in the background, soon after the cache or the day has changed (insights R6), until the application stops. */
 // shortcut: it looks at a counter every [pause]; have the store tell its changes once more than the insights follow them.
-internal fun Application.followInsights(insights: Insights, err: (String) -> Unit, pause: Duration = 10.seconds) {
+internal fun Application.followInsights(insights: Insights, err: (String) -> Unit, pause: Duration = 10.seconds, with: suspend () -> Unit = {}) {
     val following = launch(Dispatchers.Default) {
         var said: String? = null
         while (true) {
-            val failure = runCatching { insights.current() }.exceptionOrNull()
+            val failure = runCatching {
+                insights.current()
+                with()
+            }.exceptionOrNull()
             if (failure is CancellationException) throw failure
             // The page computes them too, and what stops both is said once.
             val text = failure?.let { it.message ?: "$it" }
