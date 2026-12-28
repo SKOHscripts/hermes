@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.app
 
 import kotlinx.html.stream.createHTML
+import kotlinx.html.div
 import kotlinx.html.p
 import kotlinx.html.html
 import com.skohscripts.hermes.core.HermesBuild
@@ -259,6 +260,21 @@ class HomePageTest {
     fun saysThatTheTokenWaits() = testApplication {
         application { homePage({ installation(noToken = true, neverRead = true, tokenWaits = true) }) }
         client.get("/").bodyAsText().let { html -> assertTrue("<p>The token of the delivery tracker is stored, and HERMES uses it once it restarts. <a href=\"/settings\">Settings</a></p>" in html && "has no token" !in html, html) }
+    }
+
+    /** settings R17: whoever may give a token again reads for which address it was given, beside the trackers that have none; the others and a shared view read nothing of it. */
+    @Test
+    fun saysForWhichAddressATokenWasGiven() {
+        val example = parseProfile(File("../profiles/example.json").readText())
+        val here = Here(listOf("app" to "Token of app: given for A, while the profile says B.", "lib" to null, "site" to null).map { (name, elsewhere) ->
+            TrackerHere(example.copy(deliveryTracker = example.deliveryTracker.copy(name = name)), giving(emptySet()), noToken = name != "site", elsewhere = elsewhere)
+        })
+        fun shown(vararg rights: Permission, shared: Boolean = false) = createHTML(prettyPrint = false).div { whatFillsThePages(here, Viewer("Somebody", rights.toSet(), open = false, shared = shared)) }
+        assertEquals(
+            "<div><p>Token of app: given for A, while the profile says B. No token, so not read: lib. On the page &quot;Settings&quot;, give each its own. <a href=\"/settings#secrets\">Settings</a></p></div>",
+            shown(Permission.OWN_SETTINGS),
+        )
+        assertEquals(listOf("<div></div>", "<div></div>"), listOf(shown(), shown(Permission.OWN_SETTINGS, shared = true)))
     }
 
     /** skeleton R11: the home page has one tile per page of the navigation, in its order and under its heading, each with what the page is for and what can be done there, and a link to the documentation; the tile of a page that the role may not read names the right it needs, and a shared view has the tiles of its pages only. */

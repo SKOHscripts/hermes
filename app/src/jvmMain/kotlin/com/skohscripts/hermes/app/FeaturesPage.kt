@@ -139,11 +139,13 @@ internal fun FlowOrPhrasingContent.because(reason: Reason) {
 /**
  * What fills the pages, while nothing does (feature-guide R8): the token, for whoever may give one (skeleton R8), then the
  * button of the first refresh, for whoever may press it, unless HERMES is reading by itself (storage R28). A tracker without a token
- * is named while the others are read (product R51).
+ * is named while the others are read (product R51), and a token that was given for another address says which (settings R17).
  */
 internal fun FlowContent.whatFillsThePages(here: Here, viewer: Viewer?) {
     fun may(right: Permission) = viewer == null || (!viewer.shared && right in viewer.permissions)
     val (text, place) = when {
+        here.elsewhere.isNotEmpty() && may(Permission.OWN_SETTINGS) ->
+            (here.elsewhere + listOfNotNull(message("home.noToken.several", here.withoutToken.joinToString(", ")).takeIf { here.withoutToken.isNotEmpty() })).joinToString(" ") to "/settings#secrets"
         here.withoutToken.isNotEmpty() && may(Permission.OWN_SETTINGS) -> message("home.noToken.several", here.withoutToken.joinToString(", ")) to "/settings"
         here.noToken -> if (may(Permission.OWN_SETTINGS)) message(if (here.tokenWaits) "home.tokenWaits" else "home.noToken") to "/settings" else return
         here.neverRead && may(Permission.DELIVERY_READ) && viewer?.reading?.invoke(null) != true -> message("features.neverRead") to "/work-items#refresh"

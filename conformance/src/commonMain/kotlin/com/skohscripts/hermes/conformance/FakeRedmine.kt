@@ -19,6 +19,10 @@ class FakeRedmine(private val apiKey: String) {
     /** Set by a test to make every request fail one way; null answers normally. */
     var fault: Fault? = null
 
+    /** Every request, whatever its method and its key: a tracker that must be asked nothing has 0 (settings R17). */
+    var received: Int = 0
+        private set
+
     // shortcut: not atomic, enough for tests that send one request at a time; make it atomic if a test reads concurrently.
     /** Requests with a method other than GET, accepted or not: a connector that only reads must never send one. */
     var writeAttempts: Int = 0
@@ -35,6 +39,7 @@ class FakeRedmine(private val apiKey: String) {
 
     /** Answers a request: [query] holds its decoded parameters, [key] its `X-Redmine-API-Key` header, [body] its text. */
     fun handle(method: String, path: String, query: Map<String, String>, key: String?, body: String? = null): FakeResponse {
+        received++
         if (method != "GET") writeAttempts++
         if (key != apiKey) return FakeResponse(401)
         when (val fault = fault) {

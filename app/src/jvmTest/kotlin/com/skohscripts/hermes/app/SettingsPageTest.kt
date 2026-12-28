@@ -543,6 +543,115 @@ class SettingsPageTest {
         }
     }
 
+    /** The profile of the example, whose delivery tracker is on [host]. */
+    private fun on(host: String) = text.replace("https://gitlab.example.org/api/v4", "https://$host/api/v4")
+
+    /** settings R17: a secret that was given for another address than that of the profile says both beside its field, in the form of a product too; given again, it says nothing more. */
+    @Test
+    fun saysForWhichAddressASecretWasGiven() {
+        fun alert(name: String, given: String, now: String) = "<p role=\"alert\">$name: given for $given, while the profile says $now. HERMES sends it nowhere. Check the address, then give it again.</p>"
+        Files.writeString(file, on("b.example.com"))
+        keyring.secrets += mapOf(
+            "example/delivery-tracker" to "token-1", "example/delivery-tracker/address" to "https://a.example.com/api/v4 (gitlab)",
+            "example/request-tracker" to "key-1", "example/request-tracker/address" to "https://requests.example.com (redmine)",
+        )
+        val token = alert("Token of the delivery tracker", "https://a.example.com/api/v4 (gitlab)", "https://b.example.com/api/v4 (gitlab)")
+        val key = alert("Key of the request tracker", "https://requests.example.com (redmine)", "https://requests.example.org (redmine)")
+        pages { client ->
+            suspend fun shown() = client.get("/settings").bodyAsText().replace(Regex(">\\s+<"), "><")
+            assertParts(shown(), token, key)
+            // The page of a form that is refused shows its own values: there the token is at its address again.
+            val refused = client.form("/settings/profile", edited(stored(), "v:deliveryTracker.apiUrl" to "https://A.example.com/api/v4/", "v:requestTracker.apiUrl" to "nowhere")).bodyAsText()
+            assertFalse("Token of the delivery tracker: given for" in refused, refused)
+            assertTrue("Key of the request tracker: given for https://requests.example.com (redmine), while the profile says nowhere (redmine)." in refused, refused)
+
+            client.form("/settings/secrets", listOf("token" to "token-2"))
+            val html = shown()
+            assertFalse("Token of the delivery tracker: given for" in html, html)
+            assertParts(html, key)
+        }
+        Files.writeString(file, several("app" to "group/app", "lib" to "group/lib"))
+        keyring.secrets += mapOf("team/trackers/lib" to "lib-1", "team/trackers/lib/address" to "https://a.example.com/api/v4 (gitlab)", "team/trackers/app" to "app-1")
+        pages(product = parseProduct(Files.readString(file))) { client ->
+            val html = client.get("/settings").bodyAsText()
+            assertParts(html, alert("Token of lib", "https://a.example.com/api/v4 (gitlab)", "https://gitlab.example.org/api/v4 (gitlab)"))
+            assertFalse("Token of app: given for" in html, html)
+        }
+    }
+
+    /**
+     * settings R18: a secret typed is kept with the address of the form that it came in, whatever the file says by then; it follows the profile that takes another name, and leaves with its secret.
+     * A keyring that refuses the address alone is told, and the secret serves.
+     */
+    @Test
+    fun keepsTheAddressOfASecret() {
+        fun entries(name: String = "example") = listOf("", "/address").map { keyring.secrets["$name/delivery-tracker$it"] }
+        fun at(host: String) = "https://$host/api/v4 (gitlab)"
+        // As the keyring of the system, which throws for an entry that it does not have.
+        var refuses = false
+        val system = object : Keyring by keyring {
+            override fun get(account: String) = keyring.get(account) ?: throw KeyringException("no secret of $account")
+            override fun set(account: String, secret: String) = if (refuses && account.endsWith("/address")) throw KeyringException("read only") else keyring.set(account, secret)
+            override fun delete(account: String) = if (account in keyring.secrets) keyring.delete(account) else throw KeyringException("no secret of $account")
+        }
+        Files.writeString(file, on("a.example.com"))
+        val runs = parseProduct(on("a.example.com"))
+        val live = LiveSecret()
+        pages(keyring = system, live = mapOf("token" to live), product = runs) { client ->
+            suspend fun press(vararg changes: Pair<String, String?>) = client.form("/settings/profile", edited(stored(), *changes)).status
+            client.type("token" to "token-1")
+            assertEquals(listOf<String?>("token-1", at("a.example.com")) to "token-1", entries() to live.value)
+            press("v:deliveryTracker.apiUrl" to "https://b.example.com/api/v4", "token" to "token-2")
+            assertEquals(listOf<String?>("token-2", at("b.example.com")) to "token-1", entries() to live.value)
+            press("v:deliveryTracker.apiUrl" to "https://a.example.com/api/v4", "v:name" to "renamed", "token" to "token-4")
+            assertEquals(listOf<String?>("token-4", at("a.example.com")) to "token-4", entries("renamed") to live.value)
+            press("v:name" to "again")
+            assertEquals(listOf(listOf(null, null), listOf<String?>("token-4", at("a.example.com"))), listOf(entries("renamed"), entries("again")))
+            // Of an address that was refused there is none to keep; the profile saved next gives it.
+            assertEquals(HttpStatusCode.BadRequest, press("v:deliveryTracker.apiUrl" to "a.example.com", "token" to "token-5"))
+            assertEquals(listOf<String?>("token-5", null), entries("again"))
+            press()
+            assertEquals(listOf<String?>("token-5", at("a.example.com")) to "token-5", entries("again") to live.value)
+            // Once it has that of another tracker, it is not for the one that runs.
+            press("v:deliveryTracker.apiUrl" to "b.example.com", "token" to "token-6")
+            press("v:deliveryTracker.apiUrl" to "https://b.example.com/api/v4")
+            press("v:deliveryTracker.apiUrl" to "https://a.example.com/api/v4")
+            assertEquals(listOf<String?>("token-6", at("b.example.com")) to "token-5", entries("again") to live.value)
+
+            press("clear:token" to "on")
+            assertEquals(listOf(null, null), entries("again"))
+            assertEquals("Settings saved: restart HERMES to apply them. Secrets: 0 stored, 1 cleared.", client.notice())
+
+            refuses = true
+            assertEquals(
+                "failed: 1 secret was stored without the address that it is for, the keyring refused: read only. After a change of address, give it again. Settings saved: restart HERMES to apply them. Secrets: 1 stored, 0 cleared.",
+                client.type("token" to "token-7"),
+            )
+            assertEquals(listOf<String?>("token-7", null) to "token-7", entries("again") to live.value)
+        }
+
+        // The example is nobody's, and web pages answer no request: there is no address to keep yet.
+        for ((apiUrl, address) in mapOf("https://gitlab.example.org/api/v4/" to null, "https://gitlab.com/group/app" to null, "https://gitlab.com/api/v4" to "https://gitlab.com/api/v4 (gitlab)")) {
+            assertEquals(address, tokenOf(productOf(example.copy(deliveryTracker = example.deliveryTracker.copy(apiUrl = apiUrl))), "").kept, apiUrl)
+        }
+
+        // The form of the secrets alone, shown before the file gave another address: the token is for the one that was shown.
+        refuses = false
+        fun product(host: String) = """{"name": "team", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "https://$host/api/v4", "project": "group/app"}]}}"""
+        Files.writeString(file, product("a.example.com"))
+        val alone = LiveSecret()
+        pages(keyring = system, live = mapOf("token" to alone), product = parseProduct(product("a.example.com"))) { client ->
+            val shown = client.get("/settings").bodyAsText()
+            Files.writeString(file, product("b.example.com"))
+            client.type("token" to "token-8", page = shown)
+            assertEquals(listOf<String?>("token-8", at("a.example.com")) to "", entries("team") to alone.value)
+            assertParts(client.get("/settings").bodyAsText(), "Token of the delivery tracker: given for ${at("a.example.com")}, while the profile says ${at("b.example.com")}.")
+            Files.writeString(file, product("a.example.com"))
+            client.type("token" to "token-9")
+            assertEquals(listOf<String?>("token-9", at("a.example.com")) to "token-9", entries("team") to alone.value)
+        }
+    }
+
     /** settings R12: a secret that the keyring refuses names the variable that gives it. */
     @Test
     fun namesTheVariableWhenTheKeyringRefuses() = pages { client ->
@@ -615,8 +724,9 @@ class SettingsPageTest {
             assertEquals(HttpStatusCode.BadRequest, press("v:deliveryTracker.apiUrl" to "other.example.org", "token" to "token-3"))
             assertEquals(listOf<String?>(waiting, "key-1"), given())
             // The file names the trackers that run again: what waits is for them, although this form holds no secret.
+            // The key that waits was given for the other address (R17): the one that runs stays.
             press("v:deliveryTracker.apiUrl" to address, "v:requestTracker.apiUrl" to example.requestTracker!!.apiUrl)
-            assertEquals(listOf<String?>("token-3", "key-2"), given())
+            assertEquals(listOf<String?>("token-3", "key-1"), given())
             assertEquals("Settings saved, and in use.", client.notice())
             // Another key of the profile keeps nothing back.
             press("v:language" to "fr", "token" to "token-4", "clear:requestKey" to "on")
@@ -656,7 +766,7 @@ class SettingsPageTest {
     /** What the page asks of the tokens and what it says of each, and the form that a browser sends with these [typed]. */
     private suspend fun HttpClient.type(vararg typed: Pair<String, String>, page: String? = null): String? {
         val shown = page ?: get("/settings").bodyAsText()
-        val hidden = Regex("<input type=\"hidden\" name=\"(for:[^\"]*)\" value=\"([^\"]*)\">").findAll(shown).map { it.groupValues[1] to it.groupValues[2] }.toList()
+        val hidden = Regex("<input type=\"hidden\" name=\"((?:for|v):[^\"]*)\" value=\"([^\"]*)\">").findAll(shown).map { it.groupValues[1] to it.groupValues[2] }.toList()
         assertEquals(HttpStatusCode.SeeOther, form("/settings/secrets", hidden + typed).status)
         return notice()
     }

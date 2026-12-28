@@ -9,8 +9,8 @@ Status: the settings page, the secrets and the diagnostic implemented on 2026-12
 setting on 2026-12-22 (#203), the key no longer used on 2026-12-27 (#288), one press that saves all on 2026-12-27
 (#346), what was refused at the top of the page on 2026-12-27 (#347), a secret that serves at once on 2026-12-27 (#348),
 the link of a page to the setting that it lacks (R10) on 2026-12-27 (#349), what a token must be (a part of R5) on
-2026-12-27 (#353), the boxes of the parts of each tracker (R14, #284) and the tokens of several trackers (R16, #257) on
-2026-12-28.
+2026-12-27 (#353), the boxes of the parts of each tracker (R14, #284), the tokens of several trackers (R16, #257) and
+the address that a secret was given for (R17, R18, #257) on 2026-12-28.
 The home page is `skeleton.md` R11. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it
 names; the roles are in `roles-permissions.md`.
 Tickets: #23, #155, #203, #257, #288, #346, #347, #348, #349, #353.
@@ -76,7 +76,7 @@ changes without opening a specification.
   - *When the name of the profile changes*, the secrets that the keyring holds under the former name are copied under
     the new one, where the next start looks for them; an account that already holds a secret keeps it. A secret typed
     in the same form goes under the new name, whatever is there, and a box "Clear" clears the one of the former name.
-    The former entry then leaves the keyring (R13).
+    The former entry then leaves the keyring (R13), and the address of each secret follows it (R18).
 - **R4.** A profile saved applies once HERMES restarts, a secret at once (R9). The page says so under its heading: "What
   you save here applies once HERMES restarts. A token or a key serves at once." The notice of a save says "Settings
   saved: restart HERMES to apply them." while the file differs from the profile that runs or a secret waits (R9), and
@@ -137,7 +137,8 @@ changes without opening a specification.
 - **R5.** The page lists the secrets of the profile: the token of the delivery tracker, and the key of the request
   tracker when the profile names one. For each it says, under its name, "defined in the keyring", "given by the
   variable <name>" when the environment gives it, or "not defined", with what the keyring answered when it gave no
-  secret; then a field that never shows the secret, and a box "Clear". Above them, a sentence that a token field reads
+  secret; then a field that never shows the secret, a box "Clear", and, for a secret given for another address, the
+  sentence of R17. Above them, a sentence that a token field reads
   as its description says what to create: "The token is a personal access token: one of GitLab with the scope "api", or
   a fine-grained one of GitHub with the permission "Issues" on the repository, to read, or to read and write if HERMES
   is to write there.". A save stores in the keyring each secret typed,
@@ -155,7 +156,7 @@ changes without opening a specification.
   - *a secret typed for another tracker waits*: while the file names another one than HERMES runs with (another
     provider, address or project for the token, another address for the key), and when the profile that came with the
     secret was refused. It serves once HERMES restarts, or from the save after which the file names the tracker that
-    runs;
+    runs, but never at another address than the one that it was typed for (R17);
   - *a secret that a variable gives* stays the one that serves (`skeleton.md` R8), whatever the page stores.
 
   While a secret waits and no other serves, HERMES does not ask for it again. The home page says "The token of the
@@ -168,8 +169,8 @@ changes without opening a specification.
   delivery tracker (`skeleton.md` R8), that of the request tracker (`links.md` R7), or both. A box "Clear" that is
   refused names none.
 - **R13.** When a secret follows a change of name (R3), HERMES deletes the entry under the former name once it reads
-  the same secret back under the new name. When the new account holds another secret, or cannot be written or read,
-  the former entry stays.
+  the same secret back under the new name, with the same address (R18). When the new account holds another secret, or
+  cannot be written or read, the former entry stays.
 
 - **R16.** With several delivery trackers (`product.md` R6), the page asks for the token of each, in the order of the
   profile: "Token of <name>", then, under it, "<project> (<address>)" and where the secret comes from (R5). A token typed
@@ -180,9 +181,47 @@ changes without opening a specification.
     typed for a tracker that the page no longer shows: it is not stored, and the notice, one of failure, says "The profile
     gives another address since this page was shown, so the token typed was not stored: <names>. Check the address, then
     give the token again."
-  - A token is stored under a name, without its address. The next start gives it to the address that the file has for this
-    name: whoever changes the address of a tracker, or gives its name to another, gives the token again before HERMES
-    restarts (`docs/about/use.md`).
+  - A token is stored under a name, with the address that it was given for. When the file gives this name another address,
+    or gives two trackers the name of each other, the next start sends the token nowhere (R17).
+- **R17.** A stored secret goes only to the address that it was given for. HERMES keeps this address beside the secret, in
+  an entry of the keyring of its own, whose account is that of the secret followed by "/address": the address of the API
+  and the provider, as "https://gitlab.example.com/api/v4 (gitlab)". Another provider, scheme, host, port or path is
+  another address. The case of the host, the port that the scheme implies and the slashes at the end change nothing, and
+  neither does another project. When the profile gives another address, HERMES makes no request with
+  this secret, whatever asks for one: a page, a reading that HERMES starts by itself, a synchronisation, a learning
+  source. It reads the other trackers. It says so, and what repairs it:
+  - the page "Settings", under the secret, and the home page and the page "Features", for whoever has "own settings" and
+    never in a shared view, with a link to the secrets: "Token of the delivery tracker: given for <address>, while the
+    profile says <address>. HERMES sends it nowhere. Check the address, then give it again.", or "Token of <name>: …", or
+    "Key of the request tracker: …", which the pages of the links and of the synchronisation say too;
+  - for the others, these two pages say "The key of the request tracker was given for another address: HERMES reads none
+    of its requests.", without the addresses. The message of a refresh, which any role may read, does not hold them either
+    (`providers.md` R5, R46);
+  - a start, on the error output: "the token for the delivery tracker of profile <name> was given for <address>, and the
+    profile says <address>: HERMES sends it nowhere. Check the address, then give it on the page "Settings", run
+    `hermes token set` or set HERMES_DELIVERY_TRACKER_TOKEN", with the name, the command and the variable of the secret
+    (`product.md` R6, `links.md` R7). `hermes shadow` says it and stops (`providers.md` R33);
+  - the diagnostic (R6), at the end of the line of the secret: ", given for <address>, while the profile says <address>:
+    not sent".
+
+  A secret given again on the page serves at once, as any other (R9). Once the profile gives the former address again,
+  the secret serves at the next start, without being given again. A secret that a variable gives is given at each start:
+  it has no address, and nothing of this applies to it.
+- **R18.** The address kept with a secret is the one that the person had in front of them: that of the form sent, saved or
+  refused, or that of the profile for `hermes token set`. The form of the secrets alone (R5) sends back the address that
+  the page was shown with.
+  - *There is none to keep* while the address is not that of the API of a tracker: that of the example, one that is
+    refused, or one of web pages (R3). The secret then takes the address of the profile at the first save or the first
+    start that finds one, and nobody types it twice.
+  - *A secret of an older version* has no address either. The first start that takes it from the keyring keeps the address
+    that the profile has then, and sends it as before. An older HERMES still finds each secret: its entry keeps its account
+    and its value.
+  - *A keyring that refuses the address* loses no secret: this one is stored, and serves. The notice of the page, one of
+    failure, says "1 secret was stored without the address that it is for, the keyring refused: <its answer>. After a
+    change of address, give it again.", `hermes token set` says on the error output "the keyring did not keep the address
+    that it is for: <its answer>", and so does a start, after the name of the secret, before it tries again at the next one.
+  - The address leaves the keyring with its secret (a box "Clear"), and follows it under another name of the profile (R3,
+    R13).
 
 #### The diagnostic
 
@@ -204,7 +243,8 @@ changes without opening a specification.
   copies are kept. The sentence of each (R7) says what is recorded and what its absence means; the learning page
   shows what the base holds (`machine-learning.md` R35).
 - **The file written** is JSON, indented, its keys in the order of the rule table.
-- **The accounts of the keyring** are those of `skeleton.md` R8 and `links.md` R7.
+- **The accounts of the keyring** are those of `skeleton.md` R8, `product.md` R6 and `links.md` R7, each with that of its
+  address (R17).
 
 ### Errors and edge cases
 
@@ -217,6 +257,8 @@ changes without opening a specification.
   without a keyring. A secret that the keyring refuses names its variable (R12).
 - **A secret changed while HERMES reads a tracker**: the requests that are left take the new one. Without any, the read
   stops and says so (`providers.md` R5, R20).
+- **The entry of the address cannot be read while the secret can**: it counts as absent, since the keyring of the system
+  answers the same for both (§ Decisions).
 - **A secret stored from a terminal while HERMES runs** (`skeleton.md` R9): it serves at the next start, the only moment
   when HERMES reads the keyring to use it.
 - **The profile file changed by hand into one that cannot be read**: the page says why (R1) and has no button to restart
@@ -225,7 +267,9 @@ changes without opening a specification.
 
 ### Non-functional requirements
 
-- **Security.** No page, no message and no line of the diagnostic shows a secret or its beginning; a secret
+- **Security.** The address that a secret was given for is shown on the page "Settings", to whoever has "own settings"
+  and on the terminal, never in a shared view, a notice or the history (R17). No page, no message and no line of the
+  diagnostic shows a secret or its beginning; a secret
   typed travels in the body of a form only, and its field asks the browser not to fill in a password it knows
   (`autocomplete="new-password"`), such as the one of the sign-in page. The profile file that a save writes is for its
   owner alone to read (rights 600).
@@ -289,7 +333,24 @@ changes without opening a specification.
   (`SettingsPageTest.kt::keepsTheSecretsOfARenamedProfile`).
 - R16: the fields, the accounts and what serves at once (`SettingsPageTest.kt::asksForTheTokenOfEachTracker`); another
   order, address and name, two names exchanged, one tracker instead of several and back, a file that cannot be read and a
-  page shown before the change (`SettingsPageTest.kt::sendsNoTokenToAnotherTracker`).
+  page shown before the change (`SettingsPageTest.kt::sendsNoTokenToAnotherTracker`); a start after the names of two
+  trackers were exchanged (`AddressTest.kt::sendsNoTokenToTheTrackerThatTookItsName`).
+- R17: what is one address and what is another (`TokenTest.kt::tellsAnAddressFromAnother`); no request received by a
+  tracker that has another port than the one that the token was given for, with the start, the readings of HERMES itself,
+  a refresh, a reading of the history, a synchronisation and `hermes shadow`, then its requests once the token is given
+  again, without a restart, and what a role without "own settings" and a shared view read
+  (`AddressTest.kt::sendsNothingToAnotherAddress`); the same for the key of the request tracker
+  (`AddressTest.kt::sendsNoKeyToAnotherAddress`); two trackers whose names are exchanged, one alone whose address changed
+  (`AddressTest.kt::sendsNoTokenToTheTrackerThatTookItsName`); the home page for several trackers
+  (`HomePageTest.kt::saysForWhichAddressATokenWasGiven`); the page and the diagnostic
+  (`SettingsPageTest.kt::saysForWhichAddressASecretWasGiven`, `LaunchTest.kt::checksTheKeyring`); the key of the request
+  tracker on its page (`LinksPageTest.kt::saysThatTheKeyIsForAnotherAddress`).
+- R18: a token of an older version, which the first start sends as before, then only there
+  (`AddressTest.kt::sendsNothingToAnotherAddress`), with a keyring that throws for an entry that it does not have, and one that refuses the
+  address (`TokenTest.kt::keepsTheAddressOfATokenOfAnOlderVersion`); `hermes token set`
+  (`TokenTest.kt::storesTheAddressWithTheToken`); the address of the form, of the example, refused, of web pages and of a
+  page shown before the change, the change of name, "Clear" and the refusal of the keyring
+  (`SettingsPageTest.kt::keepsTheAddressOfASecret`).
 - R12: the variable named for the delivery token, for the request key and for both; none for a refused "Clear"
   (`SettingsPageTest.kt::namesTheVariableWhenTheKeyringRefuses`).
 - R13: the former entry gone once its copy is read back, and kept when the new account holds another secret or
@@ -324,13 +385,16 @@ with the words of the notice, for the two routes; `checkKeyring`, the lines of R
 `PROFILE_RULES`, so they cannot differ on a key. `Keyring` (`Token.kt`) gains `delete`. `LiveSecret` (`Token.kt`) is a
 secret while HERMES runs: the connectors, built once, are given its `give` and ask for it at each request.
 `Keyring.save` keeps in it what it stored in the keyring, and lets it serve when the file names the tracker that runs
-(R9). `settingHelp` gives the sentence of a key, `settings.help.<key>` in the two catalogues (R7); the names that a
+(R9) at the address that the secret was given for (R17). `Given` (`Token.kt`) is a secret read from the keyring with its
+address, which `Secret.address` compares with that of the profile and `Secret.kept` gives for a new one (R18): both are
+read with the parser of URL of the connectors, so that no text means one host here and another there. `settingHelp` gives the sentence of a key, `settings.help.<key>` in the two catalogues (R7); the names that a
 value holds between braces, such as `{id}`, are arguments of the sentence, as braces mean something in a pattern. A key
 no longer used has its own, `settings.retired.<key>` (R2).
 
 ### Data model and migrations
 
-None: the profile file, its copy ".bak" next to it, and the keyring.
+None: the profile file, its copy ".bak" next to it, and the keyring, where each secret has a second entry for its address
+(R17). There is nothing to migrate: a secret without this entry gets it at the next start (R18).
 
 ### Interfaces
 
@@ -339,7 +403,7 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 | `GET /settings` | The page (R1, R2, R5). |
 | `POST /settings/profile` | Fields `v:<key>`, the value of a key, `has:<key>`, the box of an optional object, and those of `POST /settings/secrets` (R3, R5). |
 | `POST /settings/parts` | Fields `tracker`, one for each tracker of the form, and `parts:<name>`, one for each box ticked (R14). |
-| `POST /settings/secrets` | Fields `token`, `requestKey`, and the boxes `clear:token`, `clear:requestKey` (R5). |
+| `POST /settings/secrets` | Fields `token`, `requestKey`, and the boxes `clear:token`, `clear:requestKey` (R5); with several trackers `token:<name>`, `clear:token:<name>` and `for:token:<name>` (R16); `v:deliveryTracker.provider`, `v:deliveryTracker.apiUrl` and those of `requestTracker`, the addresses that the page was shown with (R18). |
 | `hermes --check-keyring [--profile PATH]` | The diagnostic (R6). |
 
 ### Traceability
@@ -354,6 +418,7 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 | R10 | `SettingsPage.kt` (`settingLink`), `ToDoView.kt`, `CategorisationPage.kt`, `ThemesPage.kt`, `LinksPage.kt`, `Features.kt` | `ToDoPageTest.kt`, `CategorisationPageTest.kt`, `ThemesPageTest.kt`, `LinksPageTest.kt`, `FeaturesTest.kt` |
 | R7 | `SettingsPage.kt::settingHelp`, `messages.properties`, `messages_fr.properties`, `app.css` | `SettingsPageTest.kt::saysWhatEachSettingIsFor` |
 | R16 | `SettingsPage.kt` (`Secret`, `tokenOf`) | `SettingsPageTest.kt`, `ProductLaunchTest.kt` |
+| R17, R18 | `Token.kt` (`Given`, `LiveSecret`, `resolveToken`, `resolveRequestKey`), `SettingsPage.kt` (`Secret`, `Keyring.save`, `carry`), `Main.kt`, `Features.kt`, `FeaturesPage.kt`, `LinksPage.kt`, `Advice.kt` | `TokenTest.kt`, `AddressTest.kt`, `SettingsPageTest.kt`, `HomePageTest.kt`, `LinksPageTest.kt`, `LaunchTest.kt` |
 | R6 | `SettingsPage.kt`, `Main.kt` | `LaunchTest.kt` |
 
 ### Decisions and pitfalls
@@ -421,6 +486,23 @@ None: the profile file, its copy ".bak" next to it, and the keyring.
 - **One sentence says the scope for both trackers** (2026-12-27, #353): the token is typed on the form that also says
   which tracker it opens, and the first profile says GitLab. Rejected: the sentence of the provider in the profile,
   which would tell whoever is about to write "github" to create a token of GitLab.
+- **The address is an entry of the keyring of its own** (owner, 2026-12-28, #257): a token stored under a name alone went
+  to whatever address the file gave this name at the next start, by hand or with a profile received from somebody else.
+  Rejected: the address in the value of the secret, which an older HERMES would send as a token; a table of the local
+  database, which another data folder or a deleted one does not have, while the keyring still has the token.
+- **The secret is stored before its address, and copied after it** (2026-12-28, #257): a keyring that stops in between
+  then leaves a new token with a former address, which is asked for again, and never a former token with a new address.
+  Under a new name, where there is no secret yet, the address goes first, since a token copied alone would take the
+  address of the next start.
+- **An address that cannot be read counts as none** (2026-12-28, #257): the library answers with one exception for an
+  entry that is missing and for a keyring that fails, and every token of an older version lacks this entry. The token was
+  read from the same keyring just before. Rejected: refusing the token, which every update would have to type again.
+- **No address is kept for the one of the example, a refused one or one of web pages** (2026-12-28, #257): whoever saves
+  the token first and the address next, or corrects an address that HERMES says is wrong, would have to type again a
+  token that GitLab shows once. Nothing real is reached at such an address. An address that is only mistyped is one, and
+  the token is asked for again.
+- **"own settings" sees the two addresses** (2026-12-28, #257): it is the right that opens the page "Settings" and gives
+  the token again, and the page shows it the address of each tracker already (R16).
 - **The keyring library answers the same for no secret and for no keyring**: the page and the diagnostic print
   its answer instead of guessing.
 - **True, false or default**, three choices for a key that is true or false: a box could not tell "false" from

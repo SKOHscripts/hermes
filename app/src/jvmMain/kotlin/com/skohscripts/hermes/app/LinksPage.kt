@@ -123,8 +123,10 @@ internal class SyncEnd(val text: String, val held: Boolean, val failed: Boolean 
 
 /** Why the requests of a profile that names their tracker are not read, then the way to their key for whoever may open "Settings" (links R7). */
 internal fun FlowOrPhrasingContent.keyless(sync: LinkSync, viewer: Viewer?) {
-    +message(if (sync.keyWaits) "links.keyWaits" else "links.noKey")
-    if (!viewer.mayRead("/settings")) return
+    val settings = viewer.mayRead("/settings")
+    // The addresses are for who may give the key again (settings R17).
+    +(sync.keyElsewhere?.let { if (settings) it else message("links.keyElsewhere") } ?: message(if (sync.keyWaits) "links.keyWaits" else "links.noKey"))
+    if (!settings) return
     +" "
     // The button that restarts HERMES, for a key that waits, is at the top of the page.
     a(href = if (sync.keyWaits) "/settings" else "/settings#secrets") { +message("nav.settings") }
@@ -154,6 +156,9 @@ internal class LinkSync(
 
     /** Whether the key is stored, and serves once HERMES restarts (settings R9). */
     val keyWaits: Boolean get() = key?.waits == true
+
+    /** That the key was given for another address, for who may give it again (settings R17). */
+    val keyElsewhere: String? get() = key?.elsewhere
     val links = LinkStore(store, profile.deliveryTracker)
     val failed = { message: String -> err("sync: $message") }
 

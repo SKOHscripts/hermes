@@ -96,7 +96,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   only), then starts. Without a token, it asks nothing of the tracker (`providers.md` R5), and the home page says to
   whoever has "own settings" "The delivery tracker has no token, so HERMES reads nothing. On the page "Settings", check
   its address and its project and give its token.", with a link to that page: a token given there serves at once, or
-  once HERMES restarts (`settings.md` R9). `hermes shadow` stops instead (`providers.md` R33). With a token, HERMES
+  once HERMES restarts (`settings.md` R9). A token of the keyring that was given for another address than that of the
+  profile is sent nowhere, and the start says so instead (`settings.md` R17). `hermes shadow` stops instead (`providers.md` R33). With a token, HERMES
   reads the project by itself once its pages answer (`storage.md` R28), and the home page says when the first refresh is
   still to be made (`feature-guide.md` R8). The guided tour waits for the token (`feature-guide.md` R15). The same
   service keeps, under the
@@ -104,7 +105,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   R10), which no start reads to open anything.
 - **R9.** When the owner runs `hermes token set [--tracker NAME] [--profile PATH]`, HERMES reads one line from the
   standard input without echoing it when it is a terminal, stores it, without the white space around it, in the keyring
-  under the account of R8, replacing any previous one, and prints "Token stored in the keyring for profile <name>."
+  under the account of R8, replacing any previous one, keeps the address of the tracker beside it (`settings.md` R18), and
+  prints "Token stored in the keyring for profile <name>."
   `--tracker` names a tracker of a product that lists several (`product.md` R6). A line that is empty, or of white space
   only, stores nothing and stops with "empty token: nothing
   stored" (CFG-03, keyring write only).
@@ -427,7 +429,8 @@ withdrawn in the index.
 - **`providers`** (commonMain): `GitLabTracker`, in `providers.md`. The page builds it with the `HttpClient` of CIO,
   without a logging plugin and without managed regions: it only reads. WALL-E's is in `ci-robot.md`.
 - **`conformance`** (commonMain): `FakeGitLab(token: String)`, a pure request handler over an in-memory state
-  (projects, work items, milestones, links, write-attempt counter, writes applied, fault switches), whose
+  (projects, work items, milestones, links, counters of the requests and of the write attempts, writes applied, fault
+  switches), whose
   `handle(method, path, query, privateToken, body)` the server calls with the body of a write; `FakeGitLabServer.start(fake, port = 0)` serves it with
   Ktor's CIO server on 127.0.0.1 and returns its address; `DemoData` fills the demo project (R19). Tests in memory wrap
   the handler in Ktor's `MockEngine`.

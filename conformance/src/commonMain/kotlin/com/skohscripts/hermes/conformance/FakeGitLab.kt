@@ -88,6 +88,10 @@ class FakeGitLab(private val token: String) {
     /** Set by a test to make every request fail one way; null answers normally. */
     var fault: Fault? = null
 
+    /** Every request, whatever its method and its token: a tracker that must be asked nothing has 0 (settings R17). */
+    var received: Int = 0
+        private set
+
     // shortcut: not atomic, enough for tests that send one request at a time; make it atomic if a test writes concurrently.
     /** Requests with a method other than GET, answered or not (skeleton R20 expects 0 from a dry run). */
     var writeAttempts: Int = 0
@@ -315,6 +319,7 @@ class FakeGitLab(private val token: String) {
      * `PRIVATE-TOKEN` header, [body] the JSON body of a write.
      */
     fun handle(method: String, path: String, query: Map<String, String>, privateToken: String?, body: String? = null): FakeResponse {
+        received++
         // The query endpoint reads when its document is a query: only another one is a write attempt.
         val asked = if (path.endsWith("/api/graphql") && method == "POST") runCatching { Json.parseToJsonElement(body.orEmpty()).jsonObject } .getOrNull() else null
         val document = (asked?.get("query") as? JsonPrimitive)?.content.orEmpty().trimStart()
