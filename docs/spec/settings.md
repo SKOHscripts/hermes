@@ -105,7 +105,7 @@ changes without opening a specification.
 - **R10.** When a page lacks a setting for what it shows, it says so, followed by "Settings", a link to the field of
   that setting for whoever may change it; the link leads to the box of the object around it when the profile leaves this
   object out, since the keys of a box that is not ticked are not written (R2). For a profile that lists its trackers,
-  which has no field for them (R2), the sentence stands alone. These pages are "To do" (`work-queues.md` R23), "Categorise"
+  which has no field for them (R2), and in a demo, which has no setting, the sentence stands alone. These pages are "To do" (`work-queues.md` R23), "Categorise"
   (`categorisation.md` R10), "Themes" (`themes.md` R4), "Links" (`links.md` R3) and "What HERMES sees"
   (`insights.md` R17); the table of the features and the
   home page lead to the same place (`feature-guide.md` R3).
@@ -266,7 +266,7 @@ changes without opening a specification.
   two examples of an address of the API; the text that applies to each blank word of the steering block and of the
   blocked-by section is the code's own (`SettingsPageTest.kt::saysWhatEachSettingIsFor`).
 - R10: the sentence of each page with its link, to the field or to the box around it, and without it for a role that may
-  not change the settings and for a profile that lists its trackers
+  not change the settings, for a profile that lists its trackers and for a demo
   (`CategorisationPageTest.kt::leadsToTheSettingItLacks`, `ThemesPageTest.kt::leadsToTheSettingItLacks`,
   `LinksPageTest.kt::leadsToTheSettingItLacks`; those of "To do" in `work-queues.md` R23).
 - R8: the value of each key, its default and its refusal (`ProfileTest.kt::readsTheWindowsOfThePages`); the pages that

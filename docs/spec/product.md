@@ -10,7 +10,7 @@ Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/P
 ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`; § Success criteria names the planned
 ones._
 
-Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented. Lot 1 is, but for its acceptance step A1:
+Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented. Lot 1 is, with its acceptance step A1:
 on 2026-12-26 (#257), the two forms of the profile (R1), the names (the last sentence of R3), the context of a tracker
 for `dependencies`, `workQueues` and `categorisation.criteria` (R5), what HERMES does with a tracker it only reads, in
 the application and in WALL-E (R7), the work items closed without being done (R12), which the learning base still takes
@@ -594,14 +594,14 @@ taken alone.
 - **R47.** (lot 1) When a provider lacks what a column, an action or a page needs, this is hidden for its items only,
   and the page "Product" says what is absent and why (0005).
   - In lot 1, under "What a provider does not give", one line by tracker and by lack that hides something on a page,
-    "&lt;name&gt;: " then:
-    - no start date of a milestone, for a tracker with the part `releases`: "The &lt;provider&gt; connector gives milestones no
+    "<name>: " then:
+    - no start date of a milestone, for a tracker with the part `releases`: "The <provider> connector gives milestones no
       start date: their form has none, and the roadmap has no declared start for them.";
-    - no attached files, for a tracker with the part `releases`: "The &lt;provider&gt; connector cannot read the files attached
+    - no attached files, for a tracker with the part `releases`: "The <provider> connector cannot read the files attached
       to an issue: release notes embed none of their images.";
-    - no "relates to" links, for a tracker that HERMES writes to and has the part `links`: "The &lt;provider&gt; connector
+    - no "relates to" links, for a tracker that HERMES writes to and has the part `links`: "The <provider> connector
       reads “relates to” links and writes none: HERMES adds and removes none.";
-    - no moved items, for a tracker with the part `links`: "The &lt;provider&gt; connector does not say where a moved work
+    - no moved items, for a tracker with the part `links`: "The <provider> connector does not say where a moved work
       item went: a blocker that names its old number stays unread."
   - What a tracker that HERMES only reads cannot do comes from its access, shown in the list of the trackers, and is no
     lack of its provider. Without a line, the section is absent.
@@ -866,7 +866,12 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 Acceptance, by the owner:
 
 - **A1.** The suite profile is opened on the three repositories, read-only. The page "Product" gives the same open
-  issues, epics and blockers as the Gantt of wip on the same day, and scenario S13 is replayed.
+  issues, epics and blockers as the Gantt of wip on the same day, and scenario S13 is replayed. Done on 2026-12-28, with
+  HERMES behind a local program that passes on the reads of these three repositories and nothing else: 34 open issues on
+  GitHub, in the Gantt and in HERMES (wip 4, hermes 24, Kairos 6), and the same 14 open blockers, the three that cross
+  two repositories on the page "Product". The two epics have their open sub-issues under them, those of the other
+  repositories included, and "Themes" gives the progress of each step by repository. The first reading took 31 requests
+  and less than 10 seconds.
 - **A2.** On the texts of the public projects used for the measures, kept out of the repository, the proposals of R21
   are read one by one.
 - **A3.** On the same projects, the replay of R33 finds the figures of decision 0019 again, within 3 points.

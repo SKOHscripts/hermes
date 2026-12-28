@@ -186,9 +186,11 @@ class ToDoPageTest {
             assertTrue("id=\"copy-brief\"" in html && states !in html && queues !in html, html)
         }
         // A role that may not change the settings reads the sentence alone.
-        fun linked(vararg rights: Permission) = createHTML(prettyPrint = false).p { settingLink(example, "workQueues", Viewer("Somebody", rights.toSet(), open = false)) }
+        fun linked(vararg rights: Permission, demo: Boolean = false) = createHTML(prettyPrint = false).p { settingLink(example, "workQueues", Viewer("Somebody", rights.toSet(), open = false, demo = demo)) }
         assertEquals("<p></p>", linked(Permission.DELIVERY_READ))
         assertEquals("<p>${link("has:workQueues")}</p>", linked(Permission.ADMIN_SETTINGS))
+        // The page "Settings" of a demo has no field to lead to.
+        assertEquals("<p></p>", linked(Permission.ADMIN_SETTINGS, demo = true))
     }
 
     /** work-queues R24: without an open item, the page asks for a refresh until the project was read, says after that that the project has none, and keeps the refresh line, its button and the settings. */

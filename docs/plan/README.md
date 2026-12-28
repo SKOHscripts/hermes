@@ -212,29 +212,31 @@ then shadow run with zero difference, then done.
 - What a new user meets first (#345 to #356). Version 1.0.0 was played as a new user would, from the archive to the first
   useful figure, with eleven failures provoked. Done on 2026-12-27: HERMES does by itself what it can (the first reading
   #356, the restart #348, one press for all that was typed #346, the history #238), says what to do when the tracker
-  cannot be read (#350), keeps the words of the example profile out of a real tracker (#345), and gives "To do" to a
-  project without the conventions of the profile (#349). Left: the sentences that send the wrong way (#353), a machine
-  without a keyring (#351), the version and the profile that run (#352), and the words chosen among the labels of the
-  project (#354).
+  cannot be read (#350), keeps the words of the example profile out of a real tracker (#345), gives "To do" to a
+  project without the conventions of the profile (#349), says the version and the profile that run (#352), names the way
+  out of a machine without a keyring (#351), and has corrected the sentences that sent the wrong way (#353). Left: the
+  words chosen among the labels of the project (#354, `label-words.md` proposed on 2026-12-27).
 - The feature guide ([`feature-guide.md`](../spec/feature-guide.md), #336 to #339). Done on 2026-12-27: the page of
-  everything that HERMES can do (#336), the same table on the site (#337), the tour (#338) and the tips (#339). The home
-  page changes after it (#246).
+  everything that HERMES can do (#336), the same table on the site (#337), the tour (#338), the tips (#339), and the
+  demo with its requests and their links, opened from the pages (#344). The home page changes after it (#246).
 - [The second provider is GitHub Issues](../decisions/0010-second-provider-github-issues.md) (accepted): steer wip,
   HERMES and Kairos from HERMES, write the suite profile, and list what had to change in the core (#46). The target
-  is nothing.
+  is nothing. Done on 2026-12-28, the list in the decision; the run of the agents is left.
 - Autonomous agents exercise the application on this use case, within bounds specified first (#46). Done on 2026-12-27:
   the GitHub connector also writes, to a repository given the access `write` (#264), proven on a repository made for it;
   the run of an agent there is left.
 - The foundations of a product of several trackers, by
   [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): one profile that lists them, their
   access, their reading, and the links from one to another; lot 1 of [`product.md`](../spec/product.md) (#257). Done on
-  2026-12-27: one refresh, one synchronisation, the dry run and "History" for all of them. Next: "To do" and the weekly
-  report, then the release notes.
+  2026-12-28: one refresh, one synchronisation, the dry run and "History" for all of them; the links from one tracker to
+  another; "To do", the weekly report and the release notes by tracker; the page "Product"; WALL-E, which finds its
+  tracker among them; and the start with several trackers, opened the same day on the three repositories of the suite
+  with `profiles/suite.json` (scenario S13).
 - Each tracker of that product says which parts of the steering it takes part in, so that one may be planned and another
   only followed through its links ([decision 0022](../decisions/0022-each-tracker-chooses-its-parts.md)).
 - Right after, the first insights, by
   [decision 0020](../decisions/0020-show-what-the-person-does-not-see.md) (#273): the facts that the links and the
-  plan already hold; lot 1 of [`insights.md`](../spec/insights.md).
+  plan already hold; lot 1 of [`insights.md`](../spec/insights.md). Done on 2026-12-28.
 - Done on 2026-12-27: the forecasting code to share with Kairos was chosen (SKOHscripts/wip#26), and HERMES compiles it
   from the shared material (#277), which the first wave of Phase 8 waited for.
 
