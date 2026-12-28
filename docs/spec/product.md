@@ -17,9 +17,9 @@ the application and in WALL-E (R7), the work items closed without being done (R1
 as closed, and the reading of several trackers by a refresh (R8, R9), which skips one without its secret, the place of
 each token (R6), the connectors and the records that the start gives each tracker (R6, R8), the edits of the work items
 (R4), the key `parts` with its defaults and its refusals (R48), and the page of the work items (R2, R43, R48); on
-2026-12-27, the pages "Categorise", "Milestones" and "Themes" with their writes, and the report of a theme (R2, R4, R43,
+2026-12-27, the pages "Categorise", "Releases" and "Themes" with their writes, and the report of a theme (R2, R4, R43,
 R48), the reading of the history of every tracker (R8), "Synchronise everything" with its preview, the dry run of each
-tracker and the page "History" (R4, R7, R8, R43), the links of the work items with those of other projects (R18 to R20),
+tracker and the page "Sync log" (R4, R7, R8, R43), the links of the work items with those of other projects (R18 to R20),
 "To do" with its settings (R2, R4, R43, R48), "Release notes" (R62, R63) and the page "Product" with its trackers, what
 waits for another tracker and what a provider lacks (R26, R47, R44 as far as these); on 2026-12-28, the weekly report
 with a block for each tracker (R43), the sentence on a tracker read long before the others (R10), the work items moved
@@ -99,7 +99,7 @@ taken alone.
     a row holds the name of the tracker, so that the lists of a row are sent with that row only. A number without a
     name, a name that is not in the product and a tracker that the page does not cover (R43, R48) answer 404. The
     notice names the work item as in R3.
-  - With several trackers, the forms of "Milestones" (`backlog.md` R16, R17) are sent to `/milestones/<name>`, which
+  - With several trackers, the forms of "Releases" (`backlog.md` R16, R17) are sent to `/milestones/<name>`, which
     creates, and to `/milestones/<name>/<id>`, which changes. Each writes to that tracker only, under its dry run and
     its access, then refreshes the cache of that tracker. An ID without a name, a name that is not in the product and
     a tracker that the page does not cover answer 404. The notice starts with "<name>: ", and so does the line on the
@@ -267,7 +267,7 @@ taken alone.
   <day>". A page that counts over several trackers together says it once, under its title: the page of the work items,
   "Categorise", "Themes" and "What HERMES sees". "The others" are the most recently read of the trackers that the page
   counts: one that the filter or its parts leave out is not compared, and one that was never read has no day and
-  is not compared. "To do", "Milestones" and the weekly report add nothing up, and each tracker has its line of
+  is not compared. "To do", "Releases" and the weekly report add nothing up, and each tracker has its line of
   the last refresh there. A product of one tracker never has the sentence (R2).
 - **R11.** When a work item was moved from a tracker of the product to another, HERMES keeps the one it became, and
   counts it once: with the day the first was created, and never as closed on the day it was moved. The move is known
@@ -283,7 +283,7 @@ taken alone.
     project that the profile names by its number is recognised after its first reading.
   - One still open, or whose destination is outside the product or hidden from the token, stays, counted as before.
   - A tracker that refuses the question stops nothing: what it said last stands. The reading that follows a write from
-    "Milestones" or "Themes" leaves out the same ones, without asking.
+    "Releases" or "Themes" leaves out the same ones, without asking.
   - WALL-E reads its tracker alone and still sees the old one, closed; a request linked to the old number is not followed
     to the new one. A move that GitHub makes is not told: the issue leaves its repository, and the cache with it.
 - **R12.** When a work item was closed without being done, HERMES counts it closed, but never as delivered: not in the
@@ -519,7 +519,7 @@ taken alone.
     is the rank in that list, the same whatever the filter "Tracker" keeps. A criterion that a tracker has not is
     missing on none of its work items. The rows are one list, in the order asked (`categorisation.md` R6), with the
     column "Tracker" after "Work item". The sentences under the table are those of each tracker, after "<name>: ".
-  - "Milestones" (`backlog.md` R15 to R17, `forecast.md` R16, R28) covers the trackers whose parts hold `releases`.
+  - "Releases" (`backlog.md` R15 to R17, `forecast.md` R16, R28) covers the trackers whose parts hold `releases`.
     Under its heading, each tracker shown has the line that it has on the page of the work items, and the filter
     "Tracker" is a form above the figures. "Read the history" stands beside the title when a tracker shown has a
     history, and reads that of every tracker (R8). The table is one list, in the order of `backlog.md` R15, with the
@@ -544,7 +544,7 @@ taken alone.
     or R9. "New theme" is a panel for each tracker that HERMES writes to (R7), whose title ends with " · <name>".
   - The report of a theme holds the work items of its tracker only, written as in R3, in the block to copy too. Its
     title and that of the block name the theme "<label> · <name>".
-  - The title of a release, in the table of "Milestones", in "Roadmap" and in the weekly report, and "Its work items" on
+  - The title of a release, in the table of "Releases", in "Roadmap" and in the weekly report, and "Its work items" on
     the report of a theme lead to the work items of their tracker only: the address says `tracker=<name>`. The title is
     a plain text when the page of the work items does not cover that tracker (R48), whose name would filter nothing
     there.
@@ -565,7 +565,7 @@ taken alone.
     is not in that copy.
   - The preview of a synchronisation (`dependencies.md` R31) has a block for each tracker, as the page of what was held
     back (R4).
-  - "History" (`history.md` R5) has the runs of every tracker in one list, the last first, and the filter "Tracker" as a
+  - "Sync log" (`history.md` R5) has the runs of every tracker in one list, the last first, and the filter "Tracker" as a
     form above them. One synchronisation is a run for each tracker, in the order of the profile, with what was read of
     it and written to it, and so is a refresh that HERMES made by itself (`storage.md` R28), for each tracker it read.
     The line of a run ends its source with " · <name>", and its work items are written as in R3. The 2,000 newest
@@ -820,7 +820,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   only has (`ProductPagesTest.kt::listsTheItemsOfEveryTracker`), its filter and its export
   (`ProductPagesTest.kt::filtersByTracker`), its counts (`BacklogTest.kt::addsUpTheCounters`); the trackers that a
   refresh returns to (`ProductPagesTest.kt::returnsToTheTrackersShown`); "Categorise", with criteria that differ, one
-  that a tracker lacks and a tracker without any (`ProductPagesTest.kt::categorisesOverTheTrackers`); "Milestones", with
+  that a tracker lacks and a tracker without any (`ProductPagesTest.kt::categorisesOverTheTrackers`); "Releases", with
   the same titles in each tracker, an overlap that one only has, and a tracker that the page of the work items does not
   cover (`ProductPagesTest.kt::listsTheMilestonesOfEveryTracker`); "Themes", with trees of the same names, a tracker
   whose labels cannot be read and one without theme labels (`ProductPagesTest.kt::listsTheThemesOfEveryTracker`); the
@@ -1119,10 +1119,10 @@ repeated for several.
 - **The identifier of the form of a row holds the name of its tracker** (2026-12-27, #257, R4): the lists of a row of
   "Categorise" name the form they are sent with. With the number alone, a browser sends the lists of `lib#12` with the
   first form 12 of the page, that of `app#12`: the write would reach the wrong project.
-- **The releases of "Milestones" are one table over the trackers** (2026-12-27, #257, R43): due dates compare from one
+- **The releases of "Releases" are one table over the trackers** (2026-12-27, #257, R43): due dates compare from one
   tracker to another, and the next one is what a person looks for. Rejected: a table for each tracker, which hides
   which release comes first.
-- **The figures of "Milestones" are folded with several trackers** (2026-12-27, #257, R43): a pace is that of the team
+- **The figures of "Releases" are folded with several trackers** (2026-12-27, #257, R43): a pace is that of the team
   of one tracker, and two are never added up. Rejected: a card for each tracker, which would push the table down.
 - **One panel "New milestone" for each tracker** (2026-12-27, #257, R4): the panel names the tracker, and its address
   says where the milestone goes. Rejected: a list of the trackers in one form, where the choice left as it was writes
@@ -1140,7 +1140,7 @@ repeated for several.
   the work of the whole product, or that of one tracker once the filter keeps it alone, and the places that the table
   of the features leads to stay the same (`feature-guide.md` R2). Rejected: the whole page once for each tracker, each
   with its own main button (`application-theme.md` R9), or two buttons to copy for each.
-- **The figures of "To do" stay in view with several trackers** (2026-12-27, #257, R43), where those of "Milestones" are
+- **The figures of "To do" stay in view with several trackers** (2026-12-27, #257, R43), where those of "Releases" are
   folded: their names lead to the queues, and the list of the second tracker starts several screens down.
 - **"Refresh" returns to the trackers shown by their names** (2026-12-27, #257, R43), read as those of any address are.
   Rejected: the whole address of the page in `back`, which a form could then send anywhere (`work-queues.md` R25).

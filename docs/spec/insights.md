@@ -70,7 +70,7 @@ changes, what to do, and how often it was right. The person reads five lines, an
   - "Where this comes from" is a folded panel. Each work item has its title, its release, and what it waits for among
     those of the insight.
 - **R3.** When a page of HERMES holds the subject of an insight, it shows it above its list, 2 at most by page (key
-  `insights.perPage`), with a link to the others. "To do", "Milestones", the page of a release, "Themes" and "Product"
+  `insights.perPage`), with a link to the others. "To do", "Releases", the page of a release, "Themes" and "Product"
   do so. The weekly report proposes the 3 heaviest, which the person keeps or removes before sending.
   - § Where an insight is shown says which facts each page holds. The block, under the title "What HERMES sees", has
     the heaviest of them, then "<n> more" with the link to that page, <n> being those that the page holds beyond its
@@ -84,7 +84,7 @@ changes, what to do, and how often it was right. The person reads five lines, an
   - An insight put aside (R11) or of a kind rarely followed (R12) is on no other page. A person who may not read the
     work items (R14) has no block.
   - In a product of several trackers, "To do" holds the insights about a work item of a tracker that its filter keeps,
-    "Milestones", the page of a release and the weekly report likewise, a release of the same name in two trackers
+    "Releases", the page of a release and the weekly report likewise, a release of the same name in two trackers
     having on its page the insights of each one shown; the report of a theme is that of one tracker.
   - The weekly report proposes the 3 heaviest of the insights that it holds, whatever `insights.perPage` says, under
     the title "What HERMES sees", above its figures and, in a product of several trackers, once, above the blocks of the
@@ -286,7 +286,7 @@ the panel and leads to the first work item that waits.
 | Page | The facts it holds |
 |---|---|
 | "To do" | K1, K2 except a release that ends before, K3 |
-| "Milestones" | K2, a release that ends before |
+| "Releases" | K2, a release that ends before |
 | the page of a release (`forecast.md` R17) | those that are about a work item of this release, or concern one |
 | the report of a theme (`themes.md` R8) | those that are about a work item of this theme, or concern one |
 | "Themes" | none in lot 1: it holds the themes, which K7 and K8 are about |
@@ -501,7 +501,7 @@ what it fills in, `fill-` before the name of the field: `fill-state`, `fill-mile
 - **A look every 10 seconds rather than a word from each route** (2026-12-27, #273). Refreshes, edits, bulk edits,
   synchronisations and what HERMES reads by itself all change the cache: one that forgot to say so would leave a stale
   insight. The look reads a counter, and the page computes at once when it is opened first.
-- **The page opens for every role** (R14), so the heading "Work items" of a role that may not read the work items is a
+- **The page opens for every role** (R14), so the heading "Steer" of a role that may not read the work items is a
   link to it, no longer greyed (`application-theme.md` R4).
 - **The demo holds an insight** (2026-12-27, #273): its work item 8 holds three others. A page that says "Nothing to
   point out" shows nobody what it is for.
