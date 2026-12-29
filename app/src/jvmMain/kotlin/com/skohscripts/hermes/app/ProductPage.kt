@@ -59,8 +59,9 @@ internal class WaitingRow(val wait: Waiting, val blocker: WorkItem?, val state: 
 internal fun Application.productPage(trackers: List<Reached>, store: LocalStore, notice: Notice, insights: Insights? = null, today: () -> LocalDate = LocalDate::now) {
     routing {
         val same = insights?.same ?: SameWorks(trackers, store, today)
+        val written = ConfirmedLinks(trackers, store)
         productReleasePages(trackers, store, notice, today)
-        sameWorkPages(trackers, store, notice, same, today)
+        sameWorkPages(trackers, store, notice, same, written, today)
         peoplePages(trackers, store, notice, today)
         get("/product") {
             if (trackers.size < 2) return@get call.respond(HttpStatusCode.NotFound)
@@ -72,6 +73,7 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
             val proposals = same.proposals(items, links)
             val answers = withContext(Dispatchers.IO) { store.answersOf(trackers.map { it.profile }) }
             val who = if (call.saysWhoIsWho) withContext(Dispatchers.IO) { store.whoIsWho(items) } else null
+            val held = withContext(Dispatchers.IO) { written.held(answers, items.flatMap { (one, all) -> all.map { one.ref(it.number) to it } }.toMap()) }
             val lacks = trackers.flatMap { one ->
                 LACKS.filter { (capability, lack) -> capability !in one.tracker.capabilities && lack.second(one) }
                     .map { one.said(message(it.value.first, one.profile.deliveryTracker.provider)) }
@@ -88,7 +90,7 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
                     trackerTable(rows)
                     waitingTable(waits, (trackers - listed(trackers).toSet()).mapNotNull { it.name })
                     productReleases(book, releases, call.writes)
-                    sameWorks(proposals, answers, items, call.writes)
+                    sameWorks(proposals, answers, held, items, written.takeIf { call.writes })
                     who?.let { whoIsWho(it) }
                     if (lacks.isNotEmpty()) {
                         h2 { +message("product.lacks") }

@@ -254,7 +254,7 @@ still asks first.
   (`DryRunTest.kt::showsTheLinesThatDiffer`).
 - R11: the notice for labels, milestone, assignees, blockers, a closing, a reopening and a categorisation, the cache
   unchanged, nothing to change (`DryRunTest.kt::anEditSaysWhatItWouldWrite`); a link between two trackers
-  (`LinkWritesTest.kt::holdsTheLinkBack`).
+  is tested with `product.md` R24.
 - R12: the rows and the count of the others (`DryRunTest.kt::aBulkEditListsItsRows`).
 - R13: the notices of a milestone and of a theme, 21 labels, the checks of the forms
   (`DryRunTest.kt::milestonesAndThemesSayWhatTheyWouldWrite`); the planned milestones and labels

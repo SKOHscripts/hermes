@@ -738,6 +738,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `workItems`, `milestones` | `tracker`, `project` | the cached lists, sorted |
 | `itemLinks` | `tracker`, `project` | `List<ItemLink>`, by number (R34) |
 | `replaceItemLinks` | `tracker`, `project`, `links: List<ItemLink>` | nothing; one transaction (R34) |
+| `saveItemLink` | `tracker`, `project`, `link: ItemLink` | nothing: added to those of the project, or in place of the same one (R34) |
 | `workItemAddress` | `tracker`, `project` | the web address of a cached work item, or `null` (R34) |
 | `refreshedAt` | `tracker`, `project` | `Instant?` |
 | `setting` | `tracker`, `project`, `key` | `String?` |

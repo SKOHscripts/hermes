@@ -247,9 +247,19 @@ class LocalStore private constructor(
     fun replaceItemLinks(tracker: String, project: String, links: List<ItemLink>) {
         database.transaction {
             database.linkQueries.deleteItemLinks(tracker, project)
-            for (link in links) database.linkQueries.insertItemLink(tracker, project, link.number, link.kind.name, link.other, link.title, link.state?.name)
+            for (link in links) insertItemLink(tracker, project, link)
         }
         changed.incrementAndGet()
+    }
+
+    /** Adds [link], which HERMES has just written in the tracker, to those of the project (storage R34); the next refresh reads them all again. */
+    fun saveItemLink(tracker: String, project: String, link: ItemLink) {
+        insertItemLink(tracker, project, link)
+        changed.incrementAndGet()
+    }
+
+    private fun insertItemLink(tracker: String, project: String, link: ItemLink) {
+        database.linkQueries.insertItemLink(tracker, project, link.number, link.kind.name, link.other, link.title, link.state?.name)
     }
 
     /** The cached milestones of a project, by identifier (storage R9, R13). */

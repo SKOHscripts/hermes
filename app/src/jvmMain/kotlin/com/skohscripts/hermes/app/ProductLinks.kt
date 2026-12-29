@@ -182,6 +182,24 @@ internal fun LocalStore.linksOf(product: List<Reached>, read: Map<Reached, List<
     return product.associateWith { links.getValue(it.profile.deliveryTracker.name) }
 }
 
+/** The native links that the last readings gave between the work items of the [product], each as what the first is for the second: it blocks it, or is related to it, which both are (product R24). */
+internal fun LocalStore.nativeTies(product: List<Profile>): Set<Triple<ItemRef, LinkKind, ItemRef>> {
+    val references = references(product)
+    return product.flatMap { one ->
+        itemLinks(one.deliveryTracker.apiUrl, one.deliveryTracker.project).flatMap { link ->
+            val here = ItemRef(one.deliveryTracker.name, link.number)
+            val there = references.at(references.follow(link.other))
+            when {
+                there == null -> emptyList()
+                link.kind == LinkKind.BLOCKS -> listOf(Triple(here, LinkKind.BLOCKS, there))
+                link.kind == LinkKind.BLOCKED_BY -> listOf(Triple(there, LinkKind.BLOCKS, here))
+                link.kind == LinkKind.RELATED -> listOf(Triple(here, LinkKind.RELATED, there), Triple(there, LinkKind.RELATED, here))
+                else -> emptyList()
+            }
+        }
+    }.toSet()
+}
+
 /** A work item of another project (product R18, R19): its name in the product, or its address and its title outside, linked in the [linkStyle] that a copy keeps. */
 internal fun FlowOrPhrasingContent.far(item: FarItem, titled: Boolean = item.ref == null, linkStyle: String? = null) {
     if (item.name.isEmpty()) {

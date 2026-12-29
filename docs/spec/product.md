@@ -479,8 +479,11 @@ taken alone.
   - The dry run of one of the two trackers holds a native link back, and that of the blocked one holds a line; the notice
     says what would have been written (`dry-run.md` R11), and the answer is kept.
   - When a write fails, the answer stays, the notice says why, and the answer has the button of the next point. When the
-    tracker refused a native "blocks" (HTTP 400 to 499) or holds a link of another kind, that answer offers the
-    description too, by its name, when it may be written. HERMES never takes another place than the one the page said.
+    tracker refused a native "blocks" (HTTP 400 to 499, but neither a refused token nor a limit of requests) or holds a
+    link of another kind, that answer offers the description too, by its name, when it may be written. HERMES never takes
+    another place than the one the page said.
+  - The form sends the place that it showed. When the place is no longer that one at the click, as the profile changed
+    since, nothing is kept nor written, and the notice says to choose again. A form without a place showed HERMES only.
   - An answer that no tracker holds, given before this version, held back or refused, has the button "Write it in …" in
     "Answers given", for who may write. HERMES writes nothing without a click on "Confirm" or on that button.
   - The answers are written one after the other: two clicks write once.
@@ -526,8 +529,8 @@ taken alone.
     (`dependencies.md` R14).
 
   HERMES writes the text only when it reads in it the blockers that it read before and that one, and when the line is not
-  inside a block of code. Otherwise nothing is written, and the notice says which line to add by hand. The rest is as for
-  any write of a description: the guard and the backup (`providers.md` R12, R13).
+  inside a block of code or a comment. Otherwise nothing is written, and the notice says which line to add by hand. The
+  rest is as for any write of a description: the guard and the backup (`providers.md` R12, R13).
 - **R26.** (lot 1) When an open work item waits for a blocker in another tracker, the page "Product" lists it under
   "Waiting for another tracker", the longest wait first: the item, the blocker, its state, its assignee, its release
   with its due date, and the days waited.
@@ -1237,7 +1240,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`ProductProfileTest.kt::readsEquivalentsAndWeightUnit`); the line of the report is tested with R46.
 - R18, R19, R20: a blocker, a parent and a mention across trackers and outside the product
   (`CrossLinksTest.kt::blocksAcrossTrackers`, `CrossLinksTest.kt::placesAChildUnderItsParent`,
-  `CrossLinksTest.kt::showsALinkOutsideTheProduct`, `CrossLinksTest.kt::readsTheMentions`), the rows of the section
+  `CrossLinksTest.kt::showsALinkOutsideTheProduct`, `CrossLinksTest.kt::readsTheMentions`), what is related in the
+  trackers shown as a mention (`CrossLinksTest.kt::showsWhatIsRelated`), the rows of the section
   and the writes of a run (`CrossLinksTest.kt::keepsTheRowsOfOtherProjects`,
   `DependencyRunTest.kt::countsTheBlockersOfOtherProjects`); the old number of a moved work item, in a section, a link
   and the writes of a run (`CrossLinksTest.kt::followsTheMovedItems`,
@@ -1271,23 +1275,27 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   `SameWorkPagesTest.kt::writesNothingOfAMoveThatAPersonSays`).
 - R25: the grouped lines (`SameWorkPagesTest.kt::groupsTheSameWork`), one left out of "To do"
   (`SameWorkPagesTest.kt::bringsBackNothingLeftOut`), and what a person confirmed taken as one
-  (`SameWorkTest.kt::joinsWhatIsConfirmed`).
+  (`SameWorkTest.kt::joinsWhatIsConfirmed`), whose native link is no mention beside it
+  (`CrossLinksTest.kt::showsWhatIsRelated`).
 - R24: the place of each answer, by provider, address, access and settings (`CrossLinksTest.kt::writesTheLinkWhereItCan`);
   on the pages, over the synthetic trackers: each answer written in the trackers, read back after a refresh, a dependency
-  run and the form of the work item that add nothing (`LinkWritesTest.kt::writesTheAnswerInTheTrackers`), a group
-  (`LinkWritesTest.kt::writesEachPairOfAGroup`), two addresses, two providers and a tracker only read, in the description or in HERMES
-  (`LinkWritesTest.kt::writesTheLineInTheDescription`, `LinkWritesTest.kt::staysInHermes`), two repositories of GitHub
-  (`LinkWritesTest.kt::writesBetweenTwoRepositories`), a link already there, one of another kind, one the other way and
-  two clicks (`LinkWritesTest.kt::writesOnce`), a refusal, an answer lost, then the other place
-  (`LinkWritesTest.kt::saysWhyItIsNotWritten`), the dry run of either tracker
-  (`LinkWritesTest.kt::holdsTheLinkBack`), an answer given before (`LinkWritesTest.kt::writesAnAnswerGivenBefore`).
+  run and the form of the work item that add nothing (`ConfirmedLinksTest.kt::writesTheAnswerInTheTrackers`), a group
+  (`ConfirmedLinksTest.kt::writesEachPairOfAGroup`), two addresses, two providers and a tracker only read, in the description or in HERMES
+  (`ConfirmedLinksTest.kt::writesTheLineInTheDescription`, `ConfirmedLinksTest.kt::staysInHermes`), two repositories of GitHub
+  (`ConfirmedLinksTest.kt::writesBetweenTwoRepositories`), a link already there, one of another kind, one the other way and
+  two clicks (`ConfirmedLinksTest.kt::writesOnce`), a blocker of the same number in another project
+  (`ConfirmedLinksTest.kt::tellsTwoWorkItemsOfOneNumber`), an old page whose place has changed
+  (`ConfirmedLinksTest.kt::writesWhereThePageSaid`), a refusal, an answer lost, then the other place
+  (`ConfirmedLinksTest.kt::saysWhyItIsNotWritten`), the dry run of either tracker
+  (`ConfirmedLinksTest.kt::holdsTheLinkBack`), an answer given before (`ConfirmedLinksTest.kt::writesAnAnswerGivenBefore`).
 - R26: the waiting list (`ProductPagesTest.kt::listsWhatWaitsForAnotherTracker`).
-- R70: what a tracker holds stays when the answer is taken back (`LinkWritesTest.kt::leavesWhatItWrote`).
-- R72: the forms, a work item named, one already answered, a reader and what is refused (`LinkWritesTest.kt::saysALinkByHand`).
+- R70: what a tracker holds stays when the answer is taken back (`ConfirmedLinksTest.kt::leavesWhatItWrote`).
+- R72: the forms, a work item named, one already answered, a reader and what is refused (`ConfirmedLinksTest.kt::saysALinkByHand`).
 - R73: whole texts compared: the table, its row of dashes, Windows line ends, a section written by hand with each kind of
   list, no section, a steering block, a heading or an end inside a block of code
-  (`DependenciesTest.kt::addsOneLineForABlocker`, `DependenciesTest.kt::writesNoLineThatItCannotRead`), and the same text left by the next
-  run (`DependenciesTest.kt::writesTheRowOfTheRun`).
+  (`DependenciesTest.kt::addsOneLineForABlocker`, `DependenciesTest.kt::writesNoLineThatItCannotRead`), the same text left by the next
+  run (`DependenciesTest.kt::writesTheRowOfTheRun`), and the text sent by the page, for each pair of providers
+  (`ConfirmedLinksTest.kt::writesTheLineInTheDescription`).
 - R27: themes of one name written in other ways, a theme that one tracker alone has, a label added, one taken out, a
   label that no work item bears, two labels of one tracker (`ProductGroupsTest.kt::joinsTheThemesOfOneName`,
   `ProductGroupsTest.kt::keepsWhatAPersonSays`); its row in "Themes" (`ProductPagesTest.kt::listsTheSubjectsFirst`).
@@ -1652,9 +1660,11 @@ trackers share the name <name>", and so is a product without a delivery tracker,
 role delivery".
 
 Routes: `GET /product`; `POST /product/same-work`, with the fields `item`, once for each work item, `answer`, "confirm",
-"refuse", "back" or "write", `as`, "same", "moved", "moved-back", "related", "blocks" or "blocked", what the first is for the
-second (R23, R70), `by`, "hand" for what HERMES did not propose (R72), and with "write" the place that the button names,
-`in`, "tracker" or "description" (R24); `GET /product/closest`, with `item` (R22) and `with` (R72);
+"refuse", "back", or the place that the button of an answer names, "tracker" or "description" (R24), `as`, "same",
+"moved", "moved-back", "related", "blocks" or "blocked", what the first is for the second (R23, R70), then the place shown,
+"blocks tracker", when it is not HERMES only (R24), `place`, "<item> <item> tracker", for each pair of a group that the
+page says is written (R24), and `by`, "hand" for what HERMES did not propose (R72); `GET /product/closest`, with `item`
+(R22) and `with` (R72);
 `GET /product/subjects/<name>`, with `tracker=<name>` for the filter; `POST /product/subjects/<name>` with the fields
 `label`, "<name of the tracker> <label>", and `in`, "yes" or "no" (R65); `POST /product/people`, with the field `account`
 twice, "<name of the tracker> <username>", and `answer`, "same", "apart" or "back" (R74); `GET /product/releases/<id>`; `POST /product/releases` and `/product/releases/<id>`, with the
@@ -1681,8 +1691,8 @@ repeated for several.
 | R16, R17 | `core/product/CommonCriteria.kt`, `core/product/Product.kt`, `core/categorisation/Categorisation.kt` | `CommonCriteriaTest.kt`, `ProductProfileTest.kt`, `CategorisationTest.kt` |
 | R46 | `app/ReportPage.kt`, `core/report/WeeklyReport.kt`, `app/ProductPage.kt` | `ProductPagesTest.kt`, `ReportPageTest.kt` |
 | R18 to R20 | `core/product/CrossLinks.kt`, `core/dependencies/Section.kt`, `core/dependencies/Run.kt`, `core/dependencies/Panels.kt`, `core/queues/WorkQueues.kt`, `core/backlog/Hierarchy.kt`, `core/forecast/VersionDashboard.kt`, `core/themes/Themes.kt`, `core/insights/Insight.kt`, `core/backlog/EntryDays.kt`, `core/learning/Record.kt`, `app/ProductLinks.kt`, `app/ProductReader.kt`, `app/Record.kt`, `app/Store.kt`, `app/Insights.kt`, the current pages, the connectors | `CrossLinksTest.kt`, `DependencyRunTest.kt`, `EntryDaysTest.kt`, `RecordRulesTest.kt`, `InsightsTest.kt`, `ProductPagesTest.kt`, `ProductRefreshTest.kt`, `InsightsPageTest.kt` |
-| R24, R72 | `core/product/CrossLinks.kt` (`linkPlaces`), `app/LinkWrites.kt`, `app/SameWorkPages.kt`, `app/ProductLinks.kt`, the connectors | `CrossLinksTest.kt`, `LinkWritesTest.kt`, `TrackerContractTest.kt` |
-| R73 | `core/dependencies/Section.kt` (`withBlockerLine`), `app/LinkWrites.kt` | `DependenciesTest.kt`, `LinkWritesTest.kt` |
+| R24, R72 | `core/product/CrossLinks.kt` (`linkPlaces`), `app/ConfirmedLinks.kt`, `app/SameWorkPages.kt`, `app/ProductLinks.kt`, the connectors | `CrossLinksTest.kt`, `ConfirmedLinksTest.kt`, `TrackerContractTest.kt` |
+| R73 | `core/dependencies/Section.kt` (`withBlockerLine`), `app/ConfirmedLinks.kt` | `DependenciesTest.kt`, `ConfirmedLinksTest.kt` |
 | R21 to R23, R70, R71 | `core/product/SameWork.kt`, `core/learning/Resemblance.kt`, `app/SameWorkPages.kt`, `app/ProductLinks.kt`, `app/ProductPage.kt`, `app/BacklogEdit.kt`, `app/Insights.kt`, `storage/LocalStore.kt`, `Proposal.sq`, `13.sqm` | `SameWorkTest.kt`, `ResemblanceTest.kt`, `SameWorkPagesTest.kt`, `InsightKindsTest.kt`, `StorageTest.kt`, `MigrationTest.kt` |
 | R25 | `core/product/CrossLinks.kt`, `app/BacklogPage.kt`, `app/ToDoView.kt` | `SameWorkPagesTest.kt` |
 | R27, R64, R65 | `core/product/Groups.kt`, `core/themes/Themes.kt` (`subjectReport`), `app/SubjectPage.kt`, `app/ThemesPage.kt`, `app/SharePages.kt` (`sharedOpens`), `storage/LocalStore.kt`, `Subject.sq`, `11.sqm` | `ProductGroupsTest.kt`, `ThemesTest.kt`, `ProductPagesTest.kt`, `InsightsPageTest.kt`, `StorageTest.kt`, `MigrationTest.kt` |

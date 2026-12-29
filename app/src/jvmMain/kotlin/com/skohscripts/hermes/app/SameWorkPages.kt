@@ -10,6 +10,7 @@ import com.skohscripts.hermes.core.product.Close
 import com.skohscripts.hermes.core.product.FarItem
 import com.skohscripts.hermes.core.product.ItemAddress
 import com.skohscripts.hermes.core.product.ItemRef
+import com.skohscripts.hermes.core.product.LinkPlace
 import com.skohscripts.hermes.core.product.Said
 import com.skohscripts.hermes.core.product.SameWork
 import com.skohscripts.hermes.core.product.TrackerLinks
@@ -34,6 +35,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.html.ButtonType
+import kotlinx.html.FORM
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
@@ -147,12 +149,16 @@ internal class SameWorks(private val product: List<Reached>, private val store: 
         }
     }
 
-    /** The closest work items of each other tracker to that one (product R22), in the order of the profile; `null` while HERMES compares them for the first time. */
-    suspend fun closest(ref: ItemRef): List<Close>? {
+    /** The closest work items of each other tracker to that one (product R22), in the order of the profile, after the one that a person [named], however far (product R72); `null` while HERMES compares them for the first time. */
+    suspend fun closest(ref: ItemRef, named: ItemRef? = null): List<Close>? {
         val compared = now() ?: return null
         if (ref !in compared.written) return emptyList()
-        val near = withContext(Dispatchers.Default) { closest(ref, compared.written, compared.resemblance) }
-        return trackers.flatMap { near[it.name].orEmpty() }
+        return withContext(Dispatchers.Default) {
+            fun among(written: Map<ItemRef, String>) = closest(ref, written, compared.resemblance)
+            val near = among(compared.written)
+            val asked = named?.let { among(compared.written.filterKeys { key -> key == ref || key == it })[it.tracker]?.firstOrNull() ?: Close(it, 0.0, emptyList()) }
+            listOfNotNull(asked) + trackers.flatMap { near[it.name].orEmpty() }.filter { it.ref != named }
+        }
     }
 
     /** The labels of the tracker [of], among [labelled], whose last work items have the closest words to those of the [subject] (product R28); none before the first comparison. */
@@ -167,25 +173,54 @@ internal class SameWorks(private val product: List<Reached>, private val store: 
     }
 }
 
-/** The answers to the proposals and the page of the closest work items (product R22, R23, R70), over the [trackers] of a product; none is there with one tracker (R2). */
-internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, notice: Notice, same: SameWorks, today: () -> LocalDate) {
+/** What the notice says of an answer, and whether it is an alert. */
+private class Told(val text: String, val failed: Boolean = false)
+
+/** The answers to the proposals and the page of the closest work items (product R22 to R24, R70, R72), over the [trackers] of a product; none is there with one tracker (R2). */
+internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, notice: Notice, same: SameWorks, links: ConfirmedLinks, today: () -> LocalDate) {
     // Two clicks at once would both find the proposal.
     val answering = Mutex()
     val profiles = trackers.map { it.profile }
 
-    /** Keeps what the [form] says of a proposal, or takes an answer back; the sentence of the notice, `null` when it is about nothing that is proposed or answered any more. */
-    suspend fun answer(form: Parameters): String? {
+    /** Every cached work item of the product, by its name. */
+    fun cached(items: Map<Reached, List<WorkItem>>) = items.flatMap { (one, all) -> all.map { one.ref(it.number) to it } }.toMap()
+
+    /**
+     * Keeps what the [form] says of a proposal, or of two work items by hand, and writes it where the page said (product R24); or takes an answer
+     * back, or writes one given before. What the notice says, `null` when it is about nothing that is proposed or answered any more.
+     */
+    suspend fun answer(form: Parameters): Told? {
         val refs = form.getAll("item").orEmpty().mapNotNull(ItemRef::parse).distinct()
+        val named = refs.joinToString(", ")
         val answers = store.answersOf(profiles)
-        if (form["answer"] == "back") {
-            val answer = answers.firstOrNull { it.pair == refs.toSet() } ?: return null
-            answer.forget(store)
-            return "back"
-        }
+        val given = answers.firstOrNull { it.pair == refs.toSet() }
         val items = trackers.associateWith { store.workItemsOf(it) }
-        val proposed = same.proposals(items, store.linksOf(trackers, items)).orEmpty()
-        if (refs.size < 2 || proposed.none { it.work.items.containsAll(refs) }) return null
-        val what = if (form["answer"] == "refuse") "refused" else form["as"]
+        fun told(key: String, sent: List<LinkOutcome>, words: String): Told {
+            val text = message(key, named, words)
+            // A dry run says that nothing was sent: so it must be.
+            return Told(if (sent.any { it.held } && sent.none { it.sent }) message("held.notice", text) else text, sent.any { it.failed })
+        }
+        if (form["answer"] == "back") {
+            if (given == null) return null
+            val place = links.held(listOf(given), cached(items))[given]
+            given.forget(store)
+            val stays = place?.let { message("link.stays.$it", placeName(it, given.one, given.other)) }
+            return Told(listOfNotNull(message("sameWork.done.back", named), stays).joinToString(" "))
+        }
+        LinkPlace.entries.firstOrNull { it.name.lowercase() == form["answer"] }?.let { place ->
+            if (given == null) return null
+            if (place !in links.places(given.said, given.one, given.other)) return Told(message("sameWork.done.written", named, message("link.notHere")), failed = true)
+            val outcome = links.write(given.said, given.one, given.other, place)
+            return told("sameWork.done.written", listOf(outcome), outcome.words)
+        }
+        if (refs.size < 2) return null
+        if (form["by"] == "hand") {
+            val known = cached(items.filterKeys { it in listed(trackers) })
+            if (refs.size > 2 || given != null || refs.any { it !in known } || refs[0].tracker == refs[1].tracker) return null
+        } else if (same.proposals(items, store.linksOf(trackers, items)).orEmpty().none { it.work.items.containsAll(refs) }) return null
+        // A choice carries its place, "blocks tracker"; a group has it by pair, in the field "place".
+        val chosen = form["as"].orEmpty().split(' ')
+        val what = if (form["answer"] == "refuse") "refused" else chosen[0]
         // Several are the same work or are not: what else two may be is asked of two.
         val (said, turned) = when (what) {
             "refused" -> Said.REFUSED to false
@@ -199,8 +234,17 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
         fun address(ref: ItemRef) = trackers.first { it.name == ref.tracker }.profile.deliveryTracker.let { ItemAddress(it.apiUrl, it.project, ref.number) }
         val answered = answers.map { it.pair }.toSet()
         val pairs = refs.flatMapIndexed { place, one -> refs.drop(place + 1).map { one to it } }.filter { (one, other) -> setOf(one, other) !in answered }
-        store.answerProposals(pairs.map { (one, other) -> AnsweredPair(address(if (turned) other else one), address(if (turned) one else other), said, "${today()}") })
-        return if (said == Said.REFUSED) "refused" else "kept"
+            .map { (one, other) -> if (turned) other to one else one to other }
+        val places = pairs.map { (one, other) -> links.places(said, one, other).firstOrNull() }
+        val shown = pairs.map { (one, other) -> chosen.getOrNull(1) ?: form.getAll("place").orEmpty().firstOrNull { it.startsWith("$one $other ") }?.substringAfterLast(' ') }
+        // The profile may have changed since: nothing is written where the person did not read it.
+        if (said != Said.REFUSED && shown != places.map { it?.name?.lowercase() }) return Told(message("sameWork.done.changed", named), failed = true)
+        // Kept before it is written: a write that fails loses nothing of what the person said.
+        store.answerProposals(pairs.map { (one, other) -> AnsweredPair(address(one), address(other), said, "${today()}") })
+        if (said == Said.REFUSED) return Told(message("sameWork.done.refused", named))
+        val outcomes = pairs.zip(places) { (one, other), place -> links.write(said, one, other, place) }
+        val words = if (pairs.size == 1) outcomes.single().words else pairs.zip(outcomes).joinToString("; ") { (pair, outcome) -> "${pair.first}, ${pair.second}${colon()}${outcome.words}" }
+        return told("sameWork.done.kept", outcomes, words)
     }
 
     post(SAME_WORK_PAGE) {
@@ -208,8 +252,7 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
         if (trackers.size < 2) return@post call.respond(HttpStatusCode.NotFound)
         val form = call.receiveParameters()
         val done = answering.withLock { withContext(Dispatchers.IO) { answer(form) } }
-        if (done == null) notice.set(message("productRelease.answered"), failed = true)
-        else notice.set(message("sameWork.done.$done", form.getAll("item").orEmpty().joinToString(", ")))
+        if (done == null) notice.set(message("productRelease.answered"), failed = true) else notice.set(done.text, done.failed)
         call.seeOther("/product#$PROPOSALS")
     }
 
@@ -217,9 +260,14 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
         if (trackers.size < 2) return@get call.respond(HttpStatusCode.NotFound)
         val asked = call.request.queryParameters["item"].orEmpty().trim()
         val ref = ItemRef.parse(asked)
-        val cached = withContext(Dispatchers.IO) { trackers.flatMap { one -> store.workItemsOf(one).map { one.ref(it.number) to it } }.toMap() }
-        val item = cached[ref]?.takeIf { listed(trackers).any { one -> one.name == ref!!.tracker } }
-        val near = item?.let { same.closest(ref!!) }
+        val cached = withContext(Dispatchers.IO) { cached(trackers.associateWith { store.workItemsOf(it) }) }
+        fun known(one: ItemRef?) = cached[one]?.takeIf { listed(trackers).any { it.name == one!!.tracker } }
+        val item = known(ref)
+        val with = call.request.queryParameters["with"].orEmpty().trim()
+        val named = ItemRef.parse(with)?.takeIf { known(it) != null && it.tracker != ref?.tracker }
+        val near = item?.let { same.closest(ref!!, named) }
+        val answers = if (item == null) emptyList() else withContext(Dispatchers.IO) { store.answersOf(profiles) }.filter { ref in it.pair }
+        val held = withContext(Dispatchers.IO) { links.held(answers, cached) }
         call.respondHtml {
             pageHead(message("closest.pageTitle"))
             page("/product", call.viewer, WIDE) {
@@ -229,8 +277,10 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
                     asked.isEmpty() -> return@page
                     item == null -> empty(message("closest.unknown", asked))
                     near == null -> empty(message("sameWork.comparing"))
-                    near.isEmpty() -> empty(message("closest.none", asked))
-                    else -> closestTable(ref!!, item, near, cached)
+                    else -> {
+                        if (near.isEmpty()) empty(message("closest.none", asked)) else closestTable(ref!!, item, near, cached, answers, held, links.takeIf { call.writes })
+                        if (call.writes) otherForm(ref!!, with, message(if (known(ItemRef.parse(with)) == null) "closest.unknown" else "closest.sameTracker", with).takeIf { with.isNotEmpty() && named == null })
+                    }
                 }
             }
         }
@@ -258,24 +308,51 @@ private fun FlowContent.closestForm(asked: String, example: String = "") = form(
     button(type = ButtonType.submit) { +message("closest.find") }
 }
 
-private fun FlowContent.closestTable(ref: ItemRef, item: WorkItem, near: List<Close>, cached: Map<ItemRef, WorkItem>) {
+/** The field that adds a work item to those that are close to [ref], to say by hand what the two are (product R72); [wrong] is what is wrong with the one [asked]. */
+private fun FlowContent.otherForm(ref: ItemRef, asked: String, wrong: String?) {
+    form(action = CLOSEST_PAGE, method = FormMethod.get, classes = "controls") {
+        hiddenInput(name = "item") { value = "$ref" }
+        label {
+            +"${message("closest.with")} "
+            input(type = InputType.text, name = "with") {
+                value = asked
+                required = true
+            }
+        }
+        button(type = ButtonType.submit) { +message("closest.add") }
+    }
+    if (wrong != null) empty(wrong)
+}
+
+/** The work items [near] to [ref], each with the form that says what the two are, or with what was said of them (product R72); without form when [links] is `null`, for who may not write. */
+private fun FlowContent.closestTable(ref: ItemRef, item: WorkItem, near: List<Close>, cached: Map<ItemRef, WorkItem>, answers: List<Answer>, held: Map<Answer, LinkPlace>, links: ConfirmedLinks?) {
     p { far(far(ref, item), titled = true) }
-    val columns = listOf(
+    val columns = listOfNotNull(
         Column<Close>(message("product.column.item"), Kind.MAIN) { far(far(it.ref, cached.getValue(it.ref)), titled = true) },
         Column(message("closest.column.words"), Kind.TEXT, 2) { +it.words.joinToString(", ") },
         Column(message("closest.column.closeness"), Kind.NUMBER) { +closenessText(it.closeness) },
+        links?.let {
+            Column<Close>(message("productRelease.column.answer"), Kind.CONTROLS) { one ->
+                val given = answers.firstOrNull { one.ref in it.pair }
+                if (given != null) +"${given.one} ${message("sameWork.said.${given.said}")} ${given.other}${where(given, held[given])}"
+                else form(action = SAME_WORK_PAGE, method = FormMethod.post, classes = "controls") {
+                    hiddenInput(name = "by") { value = "hand" }
+                    pairAnswer(ref, one.ref, "same", links)
+                }
+            }
+        },
     )
     dataTable(columns, near.filter { it.ref in cached }, name = message("closest.heading"), id = "closest-items")
     note { +message("closest.note") }
 }
 
-/** What "Product" shows of the same work in several trackers (product R44): the [proposals], `null` while HERMES compares the texts, the field of R22, and the [answers] given, with the forms to who [writes]. */
-internal fun FlowContent.sameWorks(proposals: List<Proposed>?, answers: List<Answer>, items: Map<Reached, List<WorkItem>>, writes: Boolean) {
+/** What "Product" shows of the same work in several trackers (product R44): the [proposals], `null` while HERMES compares the texts, the field of R22, and the [answers] given, where the trackers [hold][held] them, with the forms to who may write, for whom [links] says where. */
+internal fun FlowContent.sameWorks(proposals: List<Proposed>?, answers: List<Answer>, held: Map<Answer, LinkPlace>, items: Map<Reached, List<WorkItem>>, links: ConfirmedLinks?) {
     if (proposals.isNullOrEmpty()) {
         h2 { +message("sameWork.table") }
         empty(message(if (proposals == null) "sameWork.comparing" else "sameWork.none"), id = PROPOSALS)
     } else {
-        proposalTable(proposals, writes)
+        proposalTable(proposals, links)
     }
     closestForm("", example = items.entries.firstOrNull { it.value.isNotEmpty() }?.let { (one, all) -> "${one.ref(all.first().number)}" }.orEmpty())
     if (answers.isEmpty()) return
@@ -290,15 +367,20 @@ internal fun FlowContent.sameWorks(proposals: List<Proposed>?, answers: List<Ans
                     if (item != null) far(far(ref, item), titled = true) else span(MONO) { +"$ref" }
                     if (item == null && answer.said != Said.MOVED) +" ${message("sameWork.unreadable")}"
                 }
-                +" · ${answer.day} "
-                if (writes) form(action = SAME_WORK_PAGE, method = FormMethod.post) {
-                    for (ref in listOf(answer.one, answer.other)) hiddenInput(name = "item") { value = "$ref" }
-                    answerButton("back", message("productRelease.takeBack"), listOf(answer.one, answer.other))
+                +" · ${answer.day}${where(answer, held[answer])} "
+                if (links != null) form(action = SAME_WORK_PAGE, method = FormMethod.post, classes = "controls") {
+                    val refs = listOf(answer.one, answer.other)
+                    for (ref in refs) hiddenInput(name = "item") { value = "$ref" }
+                    if (answer !in held && refs.all { it in cached }) for (place in links.offered(answer)) answerButton(place.name.lowercase(), message("link.write.$place", placeName(place, answer.one, answer.other)), refs)
+                    answerButton("back", message("productRelease.takeBack"), refs)
                 }
             }
         }
     }
 }
+
+/** Where an [answer] is written, after what was said; nothing of a refusal, which there is nothing to write of. */
+private fun where(answer: Answer, place: LinkPlace?): String = if (answer.said == Said.REFUSED) "" else " · ${placeWords(place, answer.one, answer.other)}"
 
 private fun FlowContent.answerButton(value: String, text: String, refs: List<ItemRef>) = button(type = ButtonType.submit, name = "answer") {
     this.value = value
@@ -306,7 +388,8 @@ private fun FlowContent.answerButton(value: String, text: String, refs: List<Ite
     +text
 }
 
-private fun FlowContent.proposalTable(proposals: List<Proposed>, writes: Boolean) {
+private fun FlowContent.proposalTable(proposals: List<Proposed>, links: ConfirmedLinks?) {
+    val writes = links != null
     val shown = proposals.take(PROPOSALS_SHOWN)
     val rows = shown.withIndex().associate { (index, one) -> one to "$PROPOSALS-${index + 1}" }
     val columns = listOfNotNull(
@@ -323,37 +406,55 @@ private fun FlowContent.proposalTable(proposals: List<Proposed>, writes: Boolean
             }
         },
         Column(message("sameWork.column.why"), Kind.TEXT, 2) { +message(if (it.work.sameTitle) "sameWork.why.title" else "sameWork.why.texts", closenessText(it.work.closeness)) },
-        Column<Proposed>(message("productRelease.column.answer"), Kind.CONTROLS) { answerForm(it, rows.getValue(it)) }.takeIf { writes },
+        Column<Proposed>(message("productRelease.column.answer"), Kind.CONTROLS) { answerForm(it, rows.getValue(it), links!!) }.takeIf { writes },
     )
     dataTable(columns, shown, caption = message("sameWork.table"), id = PROPOSALS)
-    note { +listOfNotNull(message("sameWork.more", proposals.size, shown.size).takeIf { proposals.size > shown.size }, message("sameWork.note")).joinToString(" ") }
+    note { +listOfNotNull(message("sameWork.more", proposals.size, shown.size).takeIf { proposals.size > shown.size }, message("sameWork.note"), message("sameWork.note.writes").takeIf { writes }).joinToString(" ") }
 }
 
-/** The answer to a proposal (product R23): what the two work items are, or, of three or more, whether those ticked are the same work. */
-private fun FlowContent.answerForm(one: Proposed, name: String) = form(action = SAME_WORK_PAGE, method = FormMethod.post, classes = "controls") {
+/** The answer to a proposal (product R23): what the two work items are, or, of three or more, whether those ticked are the same work; each with where the [links] write it (R24). */
+private fun FlowContent.answerForm(one: Proposed, name: String, links: ConfirmedLinks) = form(action = SAME_WORK_PAGE, method = FormMethod.post, classes = "controls") {
     id = name
     val refs = one.items.map { it.first }
     if (refs.size > 2) {
         hiddenInput(name = "as") { value = "same" }
-        answerButton("confirm", message("sameWork.same"), refs)
-    } else {
-        for (ref in refs) hiddenInput(name = "item") { value = "$ref" }
-        val (first, second) = refs
-        val chosen = if (one.moved == null) "same" else if (one.moved == first) "moved" else "moved-back"
-        val choices = listOf(
-            "same" to message("sameWork.as.same"), "moved" to message("sameWork.as.moved", "$first", "$second"), "moved-back" to message("sameWork.as.moved", "$second", "$first"),
-            "related" to message("sameWork.as.related"), "blocks" to message("sameWork.as.blocks", "$first", "$second"), "blocked" to message("sameWork.as.blocks", "$second", "$first"),
-        )
-        select {
-            this.name = "as"
-            attributes["aria-label"] = "${message("sameWork.as")}${colon()}${refs.joinToString(", ")}"
-            for ((value, text) in choices) option {
-                this.value = value
-                if (value == chosen) selected = true
-                +text
+        val pairs = refs.flatMapIndexed { place, ref -> refs.drop(place + 1).map { ref to it } }
+        val written = pairs.mapNotNull { (ref, other) ->
+            links.places(Said.SAME_WORK, ref, other).firstOrNull()?.let {
+                hiddenInput(name = "place") { value = "$ref $other ${it.name.lowercase()}" }
+                "$ref, $other${colon()}${placeWords(it, ref, other)}"
             }
         }
-        answerButton("confirm", message("sameWork.confirm"), refs)
+        val rest = message(if (written.isEmpty()) "link.hermes" else "link.others").takeIf { written.size < pairs.size }
+        span(SECONDARY) { +(written + listOfNotNull(rest)).joinToString("; ") }
+        answerButton("confirm", message("sameWork.same"), refs)
+    } else {
+        pairAnswer(refs[0], refs[1], if (one.moved == null) "same" else if (one.moved == refs[0]) "moved" else "moved-back", links)
     }
     answerButton("refuse", message("sameWork.refuse"), refs)
+}
+
+/** What the work item [first] is for the [second], one to choose, each with where the [links] write it (product R23, R24). */
+private fun FORM.pairAnswer(first: ItemRef, second: ItemRef, chosen: String, links: ConfirmedLinks) {
+    val refs = listOf(first, second)
+    for (ref in refs) hiddenInput(name = "item") { value = "$ref" }
+    fun choice(value: String, said: Said, one: ItemRef, other: ItemRef): Pair<String, String> {
+        val text = message("sameWork.as.${said.name.lowercase().substringBefore('_')}", "$one", "$other")
+        val place = links.places(said, one, other).firstOrNull()
+        return listOfNotNull(value, place?.name?.lowercase()).joinToString(" ") to "$text${colon()}${placeWords(place, one, other)}"
+    }
+    val choices = listOf(
+        choice("same", Said.SAME_WORK, first, second), choice("moved", Said.MOVED, first, second), choice("moved-back", Said.MOVED, second, first),
+        choice("related", Said.RELATED, first, second), choice("blocks", Said.BLOCKS, first, second), choice("blocked", Said.BLOCKS, second, first),
+    )
+    select {
+        name = "as"
+        attributes["aria-label"] = "${message("sameWork.as")}${colon()}${refs.joinToString(", ")}"
+        for ((value, text) in choices) option {
+            this.value = value
+            if (value.substringBefore(' ') == chosen) selected = true
+            +text
+        }
+    }
+    answerButton("confirm", message("sameWork.confirm"), refs)
 }

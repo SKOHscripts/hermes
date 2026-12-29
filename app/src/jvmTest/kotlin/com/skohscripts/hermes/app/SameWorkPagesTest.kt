@@ -117,9 +117,9 @@ class SameWorkPagesTest {
     private fun table(html: String, id: String = "same-work") = if ("<p class=\"empty\" id=\"$id\">" in html) emptyList() else rows(html.substringAfter("id=\"$id\"").substringBefore("</table>")).drop(1)
     private val pair = arrayOf("item" to "lib#7", "item" to "app#12")
 
-    /** product R21, R23, R44: "Product" proposes the same work with its reason, the first one opened first; each answer is kept as it is said, from which to which, in HERMES alone; one already linked, mentioned or answered is not proposed. */
+    /** product R21, R23, R44: "Product" proposes the same work with its reason, the first one opened first; each answer is kept as it is said, from which to which, in HERMES alone where it writes to neither tracker; one already linked, mentioned or answered is not proposed. */
     @Test
-    fun proposesTheSameWork() = pages { client ->
+    fun proposesTheSameWork() = pages(reached(productOf(tracker("app"), tracker("lib"), tracker("site")))) { client ->
         holdTheSameWork()
         val html = client.page()
         val row = table(html).single()
@@ -171,7 +171,7 @@ class SameWorkPagesTest {
         val all = arrayOf("item" to "lib#7", "item" to "app#12", "item" to "site#3")
         client.answer(*all, "answer" to "confirm", "as" to "blocks")
         assertEquals(emptyList(), answers())
-        client.answer(*pair, "answer" to "confirm", "as" to "same")
+        client.answer(*pair, "answer" to "confirm", "as" to "same", "place" to "lib#7 app#12 tracker")
         assertEquals("lib#7 $TITLE app#12 $TITLE site#3 $TITLE", table(client.page()).single()[0])
         client.answer(*all, "answer" to "refuse")
         assertEquals(listOf("lib#7 SAME_WORK app#12", "lib#7 REFUSED site#3", "app#12 REFUSED site#3").map { "$it 2026-03-18" }, answers())
@@ -220,7 +220,7 @@ class SameWorkPagesTest {
         say(address("app", 99), Said.SAME_WORK, address("lib", 8))
         say(address("other", 1), Said.SAME_WORK, address("lib", 8))
         val html = visible(client.page())
-        assertTrue("Answers given (2)" in html && "app#99 (no longer readable) is the same work as lib#8 Draw the stations on a map · 2026-03-17 Take back" in html, html)
+        assertTrue("Answers given (2)" in html && "app#99 (no longer readable) is the same work as lib#8 Draw the stations on a map · 2026-03-17 · known to HERMES only Take back" in html, html)
         client.answer(*pair, "answer" to "back")
         assertEquals(listOf("app#99 SAME_WORK lib#8 2026-03-17", "other#1 SAME_WORK lib#8 2026-03-17"), answers())
         val after = client.page()
