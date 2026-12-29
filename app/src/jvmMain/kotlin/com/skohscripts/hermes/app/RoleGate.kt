@@ -166,6 +166,8 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
         under("/release-notes") -> if (read) Permission.RELEASE_NOTES_READ else Permission.RELEASE_NOTES_WRITE
         (path == "/refresh" || path == "/refresh/history") && !read -> Permission.DELIVERY_READ
         under("/milestones", "/themes", "/sync") -> if (read) Permission.DELIVERY_READ else Permission.PROJECT_MANAGE
+        // What is said of people changes the report of everyone (product R74).
+        path == "/product/people" -> Permission.ADMIN_SETTINGS
         under("/work-items", "/categorisation", "/to-do", "/report", INSIGHTS_PAGE, "/product") || path == "/work-items.csv" -> if (read) Permission.DELIVERY_READ else Permission.WORK_ITEMS_WRITE
         path == "/settings" || path == "/settings/secrets" || path == "/settings/menu-entry" -> Permission.OWN_SETTINGS
         path == "/history" && read -> Permission.HISTORY_READ

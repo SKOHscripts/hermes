@@ -70,10 +70,13 @@ configured address.
 - **R1.** When HERMES reads the work items of a project, it gets every work item of the project, open and closed, by
   following the tracker's pages until the last one; two items with the same number keep the one read last, and the list
   is sorted by number, ascending. Each work item has its number, title, state ("open" or "closed") and web address, and
-  also its description, labels, milestone title and milestone due date, assignees' usernames, author's username,
+  also its description, labels, milestone title and milestone due date, assignees' usernames, with the displayed name of
+  each when the tracker gives one, author's username,
   creation, update and closing dates, due date, weight, number of comments and the ID of its project (which its links
   name, `dependencies.md` R17); a field the tracker leaves out is empty (no description, no label, no assignee, no
-  comment) or absent (the others) (PRV-01, reads of work items; GRD-08: the weight is read).
+  comment) or absent (the others) (PRV-01, reads of work items; GRD-08: the weight is read). HERMES neither asks for the
+  e-mail address of a person nor reads one that comes with an answer: a displayed name that holds "@" is left out
+  (`product.md` R32).
 - **R2.** When a read is paginated, it asks for 100 entries per page and follows only the tracker's next-page header;
   it stops with an error, rather than return a truncated list or loop, when the tracker still names a next page at the
   bound, or names a next page that is not greater than the current one. The bounds are 100 pages of work items
@@ -530,8 +533,9 @@ configured address.
 - **Work item**, the neutral model ([decision 0004](../decisions/0004-domain-glossary.md)): a number, unique in its
   project (≥ 1); a title (any text, possibly empty); a state, open or closed (GitLab's "opened" and "closed"); a web
   address; a description (empty when none); labels (names, in the tracker's order); a milestone title and its due date
-  (both absent without a milestone); assignees' and author's usernames; creation, update and closing dates and a due
-  date, as the tracker writes them (ISO 8601), absent when the tracker gives none; a weight (an integer, absent on a
+  (both absent without a milestone); assignees' and author's usernames; the displayed names of the assignees by
+  username, which the cache does not keep with the work item (`storage.md` R34); creation, update and closing dates and a
+  due date, as the tracker writes them (ISO 8601), absent when the tracker gives none; a weight (an integer, absent on a
   tracker edition without weights); a number of comments (0 or more).
 - **Request**, the neutral model (decision 0004: a request of a stakeholder, in a request tracker; its project there
   is its **batch**): an ID (≥ 1); a subject, a status, a batch and a description, as text, empty when the tracker gives
@@ -615,7 +619,9 @@ configured address.
 
 ### Success criteria
 
-- R1: every page, sorted, duplicates, every field (`GitLabTrackerTest.kt::readsAllPagesSortedByNumber`,
+- R1: the displayed names of the assignees, and no e-mail address (`GitLabTrackerTest.kt::readsTheNamesOfTheAssignees`,
+  `GitHubTrackerTest.kt::readsTheNamesOfTheAssignees`); every page, sorted, duplicates, every field
+  (`GitLabTrackerTest.kt::readsAllPagesSortedByNumber`,
   `GitLabTrackerTest.kt::keepsTheLastOfTwoDuplicates`, `GitLabTrackerTest.kt::readsEveryFieldOfAWorkItem`,
   `TrackerContractTest.kt::readsWorkItemsSortedByNumber`).
 - R2: 10,000 items read and one more refused, a next page going back, and the bounds of labels, histories, milestones
@@ -1016,7 +1022,7 @@ read `repository(owner, name)`:
 
 | Operation | Query | What it reads |
 |---|---|---|
-| `workItems`, `workItem` | `Items`, `Item` | `issues(first: 100, after)` or `issue(number)`: number, title, state, address, body, the three dates, author, 20 assignees, 100 labels, milestone, number of comments |
+| `workItems`, `workItem` | `Items`, `Item` | `issues(first: 100, after)` or `issue(number)`: number, title, state, address, body, the three dates, author, 20 assignees with their names, 100 labels, milestone, number of comments |
 | `labels`, `milestones`, `members` | `Labels`, `Milestones`, `Members` | `labels`, `milestones`, `assignableUsers`, 100 at a time |
 | `links` | `Links` | `blockedBy`, `blocking` and `relatesTo` of the issue, 100 each |
 | `labelEvents`, `milestoneEvents` | `LabelEvents`, `MilestoneEvents` | `timelineItems` of the issue, of the two types asked, 100 at a time |

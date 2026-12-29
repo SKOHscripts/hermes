@@ -319,7 +319,8 @@ class FakeGitHub(private val token: String) {
     /** The issue [item] of [project]; [deep] gives its links, its parent and its sub-issues too, which name other issues. */
     private fun issue(project: String, item: WorkItem, deep: Boolean = false): JsonObject {
         val self = GitHubIssue(project, item.number)
-        fun login(name: String) = buildJsonObject { put("__typename", "User"); put("login", name) }
+        // The address is what a connector must leave alone (product R32).
+        fun login(name: String) = buildJsonObject { put("__typename", "User"); put("login", name); put("name", item.assigneeNames[name]); put("email", "$name@people.example.org") }
         return buildJsonObject {
             put("number", item.number)
             put("fullDatabaseId", "${databaseId(self)}") // a big number, which GitHub writes as a text

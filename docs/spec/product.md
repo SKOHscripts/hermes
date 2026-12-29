@@ -9,14 +9,17 @@ Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/P
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CommonScale.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CommonCriteria.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/SameWork.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/People.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Resemblance.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SameWorkPages.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/PeoplePages.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ProductPage.kt`; § Design names the planned
 ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`,
 `CommonScaleTest.kt`, `CommonCriteriaTest.kt`; § Success criteria names the planned ones._
 
-Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented, but for the first five slices of lot 2.
-The fifth, on 2026-12-29 (#258): the same work in several trackers, proposed, confirmed or refused, known to HERMES only
+Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented, but for slices one to five and seven of lot 2.
+The seventh, on 2026-12-29 (#258): the people of the product, one person for several accounts (R32, R74, R75, and what R44
+and R46 say of them). The fifth, on 2026-12-29 (#258): the same work in several trackers, proposed, confirmed or refused, known to HERMES only
 (R21 to R23, R25, R28, R70, R71, what R11 and R44 say of them, and A2). R24, which writes a link in the trackers, is the
 next one. The fourth, on 2026-12-29 (#258): the releases of the product (R29 to R31, R67 to R69, and what R43, R44 and R46 say of
 them), without any end date, which comes with lot 3. The third, on 2026-12-29 (#258): the subjects of the product (R27,
@@ -622,6 +625,43 @@ taken alone.
 - **R32.** When the same person has an account in several trackers, HERMES makes them one: at once for the same username
   at the same address; otherwise when the administrator confirms it. HERMES proposes the accounts that have the same
   username or the same displayed name, and never reads, asks for or keeps an e-mail address.
+  - An **account** is a username at the address of a tracker, as the profile writes this address, whatever the project.
+    The accounts are those of the assignees of the cached work items, in the trackers whose parts hold `report` (R48).
+  - Two usernames at two addresses, or two displayed names, at one address too, are the same when they are equal as the
+    names of R16 are compared, and hold a letter or a digit. A proposal joins nothing and counts nowhere.
+  - The account of a robot is neither proposed nor offered: its username ends with "[bot]", or starts with
+    `project_<n>_bot` or `group_<n>_bot`.
+  - Two people have one proposal at most, by the username first, whatever the number of their accounts. Nothing is
+    proposed between two accounts that have an answer (R74), nor between two people when an account of one and an
+    account of the other are said to be two people.
+  - The displayed names come with the assignees of the work items, in the same requests (`providers.md` R1). HERMES keeps
+    them for these proposals only, as the setting `people.names` of the project (`storage.md` R34), which each refresh
+    replaces, in a product of several trackers and for a tracker whose parts hold `report`; otherwise a refresh empties
+    it. A displayed name that holds "@" may be an e-mail address: HERMES drops it as it reads the answer.
+- **R74.** When a person who has the right `settings.admin` says that two accounts are one person, or two, HERMES keeps the
+  answer in its own base, with its day, writes nothing in a tracker, and returns (303) to its place on "Product" with a
+  notice.
+  - A proposal has two buttons, "The same person" and "Two people". "Join two accounts by hand", folded, has two lists of
+    the accounts and the button "The same person": it joins what no name shows, and two accounts of one tracker.
+  - Confirmations add up: when A is B, and B is C, the three accounts are one person. HERMES does not keep a confirmation
+    that would make one person of two accounts said to be two people: the notice says so, and to take that answer back
+    first. When the answers kept contradict each other all the same, as when a tracker comes back in the profile, none
+    of the accounts that they tie together is joined.
+  - "Answers given about people (<n>)", folded, lists the answers, the last given first: the two accounts, what was said,
+    its day and "Take back", which forgets this answer and no other. Those about an address that the profile no longer
+    lists are kept, not shown, and count nowhere.
+  - An account renamed in its tracker is a new one. The answer about the old name stays, and does nothing.
+  - An answer to what is not proposed any more, as a second click, changes nothing and says so. With one tracker, the
+    address answers 404.
+- **R75.** When the report covers several trackers (R46), its distribution by assignee counts a person once for each work
+  item assigned to one of their accounts or to several, with the part of each tracker beside.
+  - A person is written with the username of their first account, in the order of the trackers shown then of the
+    alphabet, followed in brackets by the other usernames of their accounts there: "ana (ana-m)". A username that two
+    people have in the report is followed by the trackers of its address: "ana · app".
+  - Nothing else counts by person: the lists, "To do", what waits for another tracker (R26), the exports, the insights
+    and the learning base keep the account of each tracker, and a write names the account of the tracker it goes to.
+  - A shared view joins what has the same username at the same address, and nothing else: that two accounts are one
+    person stays between those who sign in.
 
 - **R67.** When `GET /product/releases/<id>` is requested in a product of several trackers, HERMES answers the page
   "<name> · HERMES", headed "Product release <name>", with the line of each tracker that has a part or a work item in it
@@ -817,10 +857,14 @@ taken alone.
   the administrator, R32), each with its reason. A product of one tracker has no such page, and its address answers
   404.
   - First comes the block of the insights about two trackers or more (`insights.md` R3); what the providers lack (R47)
-    is last. "To confirm" has the proposals of R29 and those of R21, until the other slices of lot 2.
+    is last. "To confirm" has the proposals of R29, those of R21 and those of R32.
   - The proposals of R21 are a table of their own: the work items, each with its title and "(closed)" when it is; the reason,
     "the same title" or "close texts", with the closeness; the answer (R23). The 20 closest are shown, the same titles
     first, and the page says how many there are in all. The field of R22 and the answers given (R70) follow.
+  - The proposals of R32 are a table of their own, only for who has the right `settings.admin` and never in a shared view:
+    the two people, one under the other, each with their accounts, "ana · app", and the displayed name of each account; the
+    reason, "the same username" or "the same displayed name"; the answer (R74). The 20 first are shown, the same usernames
+    first, and the page says how many there are in all. "Join two accounts by hand" and the answers given (R74) follow.
   - "Releases of the product" is a table of the product releases that are not set aside and have a part in a tracker of
     the profile: the name, which leads to the page of R67; the trackers of its parts and of its work items; its state
     (R67); the progress, with what is done; what remains; the scope growth (R69); the due date. The open ones come first, by due date, those without one last,
@@ -916,8 +960,7 @@ taken alone.
     release "<title> · <name>": two releases of the same title are two until a person joins them (R29). A milestone that
     is in a product release is written by the name of that one, the first made when it is in several, so its work items
     are one line; a work item that is in it by its parent only stays under its milestone. The
-    distribution by assignee counts together the accounts of one username at one address; a username found at two
-    addresses is written "<username> · <names of the trackers there>", until the people of R32 are there. Each table
+    distribution by assignee counts a person once, whatever their accounts (R75). Each table
     keeps the 8 largest groups of the product, then gives their parts.
   - After them, one table "By <criterion>" for each criterion that a tracker read has (R16): value, count, share and
     parts, over the active work items of the trackers that have it. A work item with several values counts for each;
@@ -1049,6 +1092,11 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - *A message that a robot writes in each repository*: its texts are close and the work is not the same. It is proposed until a
   person refuses it (§ Decisions and pitfalls, "What the first rule got wrong").
 - *A person with two accounts in one tracker*: two people, until the administrator joins them.
+- *Two people of one name, or a username that is a common word* ("admin"): each pair is proposed with its accounts and
+  displayed names, and refused in one click; none is joined by itself.
+- *The same tracker whose address is written in two ways* in the profile: two addresses, so the accounts are proposed.
+- *A username given up, then taken by another person* in the same tracker: HERMES cannot see it, and an answer about this
+  username counts until it is taken back.
 - *A tracker in another language*: the closeness by words is low between two languages, so few pairs are proposed; the
   names, the links and the mentions are not affected.
 
@@ -1195,8 +1243,22 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   upgrade, by the encryption and by a file of an earlier version (`StorageTest.kt::keepsWhatAPersonSaysOfTheSubjects`,
   `::losesNothingWhenTheSubjectsCome`, `MigrationTest.kt::encryptsAnInstallationInClear`).
 - R28: `SameWorkPagesTest.kt::ordersTheLabelsByTheirTexts`.
-- R32: `ProductGroupsTest.kt::joinsTheAccountsOfOnePerson`,
-  `::readsNoEmail`.
+- R32: what is proposed and in which order, robots, empty names, a name that several bear, one proposal for two people
+  (`PeopleTest.kt::proposesTheAccountsOfOneName`); a displayed name that may be an e-mail address dropped
+  (`PeopleTest.kt::keepsNoAddress`); no e-mail address in what the connectors ask nor in what they give
+  (`GitLabTrackerTest.kt::readsTheNamesOfTheAssignees`, `GitHubTrackerTest.kt::readsTheNamesOfTheAssignees`); what a
+  refresh keeps, with several trackers and with one, no e-mail address in any table of the base, and no name in the
+  learning base (`PeoplePagesTest.kt::keepsTheNamesAndNoAddress`).
+- R74: the proposals answered, joined by hand, taken back, what is refused, nothing sent to a tracker
+  (`PeoplePagesTest.kt::answersAProposal`, `PeoplePagesTest.kt::joinsByHand`); a chain that holds a refused pair, and
+  answers that contradict each other (`PeopleTest.kt::joinsNoRefusedPair`); the right, another site, one tracker, a tracker
+  out of the profile (`PeoplePagesTest.kt::opensToTheAdministrator`); kept by the upgrade and by the encryption
+  (`StorageTest.kt::keepsTheAnswersOnThePeople`, `StorageTest.kt::losesNothingWhenThePeopleCome`,
+  `MigrationTest.kt::encryptsAnInstallationInClear`).
+- R75: a person of three accounts, two people of one username of whom one is joined with another, two accounts of one person
+  on one work item (`PeopleTest.kt::namesThePeopleOfAReport`, `PeoplePagesTest.kt::countsAPersonOnce`); a shared view, one
+  tracker shown (`PeoplePagesTest.kt::countsAPersonOnce`); with one tracker, the page byte for byte
+  (`ReportPageTest.kt::keepsThePageOfOneTracker`).
 - R29: the titles that hold a version number and those that hold none
   (`ProductReleasesTest.kt::readsAVersionNumber`); the proposals by title and by version, none of closed milestones
   alone, of one tracker, or of what a person answered, and one to add to a release
@@ -1271,8 +1333,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   distribution by release (`ProductReleasesPageTest.kt::listsTheReleasesOfTheProduct`,
   `ProductReleasesPageTest.kt::joinsTheReleasesInTheReport`).
 - R44: the page, its trackers, what it proposes and who it opens to (`ProductPagesTest.kt::showsTheProduct`,
-  `SameWorkPagesTest.kt::proposesTheSameWork`,
-  `ProductPagesTest.kt::hasNoProductPageWithOneTracker`, `ProductPagesTest.kt::opensTheProductToWhoReadsTheWorkItems`).
+  `SameWorkPagesTest.kt::proposesTheSameWork`, `PeoplePagesTest.kt::answersAProposal`,
+  `PeoplePagesTest.kt::opensToTheAdministrator`, `ProductPagesTest.kt::hasNoProductPageWithOneTracker`, `ProductPagesTest.kt::opensTheProductToWhoReadsTheWorkItems`).
 - R47: the lacks of the providers (`ProductPagesTest.kt::saysWhatAProviderLacks`).
 - R14: in lot 1, an item without state, in the queues, in their inconsistencies, in the list and in the themes
   (`WorkQueuesTest.kt::takesAnItemWithoutStateForAReadyOne`, `BacklogPageTest.kt::missesNoStateWhereNoneMeansReady`,
@@ -1375,8 +1437,10 @@ Acceptance, by the owner:
     (`AnsweredPair`), `closest` gives those of R22; `learning/Resemblance.kt` compares two texts;
   - `Groups.kt` (R27, R65): `subjectsOf` makes the subjects from what each tracker gives (`SubjectSource`: its cached
     work items, its theme labels and what a person said of its labels), `subjectsBorne` tells the subjects that a work
-    item takes part in for an initiative, and `afterRename` what a person said once labels are renamed. The
-    people (R32) come there;
+    item takes part in for an initiative, and `afterRename` what a person said once labels are renamed;
+  - `People.kt` (R32, R74, R75): `People` makes the people from the answers (`AnsweredAccounts`), says whether two may be
+    joined, gives the proposals from the displayed names, and writes the people of a report; `displayedNames` is what the
+    connectors keep of an answer;
   - `ProductReleases.kt` (R29 to R31, R69): `versionNumber` reads that of a title; `releaseProposals` and
     `sharedMilestones` make the groups from the `TrackerRelease` of each tracker; `ReleaseCounter` counts a
     `ProductRelease` over the `ReleaseSource` of each tracker: its cached work items, its milestones, its rules, its
@@ -1418,6 +1482,8 @@ Acceptance, by the owner:
   count (`recordReleases`, which `refreshProduct` calls), and serves the page of R67, the forms of R68 and the table and
   the proposals that `ProductPage.kt` and `MilestonesPage.kt` show. `ReleasePages.kt` draws its burn-up (`burnup`), as
   that of a release of one tracker.
+- `PeoplePages.kt` in `app` keeps the displayed names that a refresh read (`keepNames`), gives the answers of the trackers of
+  the profile (`peopleOf`), and serves the proposals and the answers that `ProductPage.kt` shows.
 - `ProductLinks.kt` in `app` keeps what a refresh read of the links (`keepLinks`), says whether it read them
   (`linksRead`), gives the pages those of the product (`linksOf`), writes a work item of another project (`far`), and
   gives the entry days (`storage.md` R19) and the learning base (`machine-learning.md` R5) what reads them in a section
@@ -1442,7 +1508,7 @@ The cache, the settings, the backups, the links and the learning base are alread
 | `product_subject_label` | what a person said of a label: its tracker, its project, the label, and the name of the subject that it is in, empty when it is not in the subject of its own name (R27, R65; `storage.md`, version 12) |
 | `product_release`, `product_release_part` | the product releases, set aside or not, and their milestones and parents by tracker (R29, R68; `storage.md`, version 13) |
 | `product_release_day`, `product_release_item` | what each one counted on a day, and the day each work item was first seen in it (R69) |
-| `person`, `person_account` | the people made of several accounts |
+| `person_answer` | what the administrator said of two accounts: the address and the username of each, whether they are one person, and the day (R74; `storage.md`, version 15) |
 
 What belongs to the product is kept under the `name` of the profile: how long its synchronisations last (R8) is the
 setting `sync.durations` of the project of that name, whose address is empty. The learning base gains nothing: the
@@ -1528,8 +1594,8 @@ Routes: `GET /product`; `POST /product/same-work`, with the fields `item`, once 
 "refuse" or "back", and `as`, "same", "moved", "moved-back", "related", "blocks" or "blocked", what the first is for the
 second (R23, R70); `GET /product/closest`, with `item` (R22);
 `GET /product/subjects/<name>`, with `tracker=<name>` for the filter; `POST /product/subjects/<name>` with the fields
-`label`, "<name of the tracker> <label>", and `in`, "yes" or "no" (R65); `POST /product/people` and the same with
-`/<id>` and `/<id>/delete`; `GET /product/releases/<id>`; `POST /product/releases` and `/product/releases/<id>`, with the
+`label`, "<name of the tracker> <label>", and `in`, "yes" or "no" (R65); `POST /product/people`, with the field `account`
+twice, "<name of the tracker> <username>", and `answer`, "same", "apart" or "back" (R74); `GET /product/releases/<id>`; `POST /product/releases` and `/product/releases/<id>`, with the
 fields `name`, `dueDate`, `part` for each part ticked and `parents`; the first takes the answer to a proposal too, with
 its `part`s and `answer`, "together" or "apart"; `POST /product/releases/<id>/aside`, with `aside`, "yes" or "no" (R68).
 The address of a work item takes the name of its tracker,
@@ -1558,7 +1624,7 @@ repeated for several.
 | R25 | `core/product/CrossLinks.kt`, `app/BacklogPage.kt`, `app/ToDoView.kt` | `SameWorkPagesTest.kt` |
 | R27, R64, R65 | `core/product/Groups.kt`, `core/themes/Themes.kt` (`subjectReport`), `app/SubjectPage.kt`, `app/ThemesPage.kt`, `app/SharePages.kt` (`sharedOpens`), `storage/LocalStore.kt`, `Subject.sq`, `11.sqm` | `ProductGroupsTest.kt`, `ThemesTest.kt`, `ProductPagesTest.kt`, `InsightsPageTest.kt`, `StorageTest.kt`, `MigrationTest.kt` |
 | R28 | `core/learning/Resemblance.kt`, `app/SubjectPage.kt` | `SameWorkPagesTest.kt` |
-| R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
+| R32, R74, R75 | `core/product/People.kt`, `app/PeoplePages.kt`, `app/ProductPage.kt`, `app/ReportPage.kt`, `app/RoleGate.kt`, `app/ProductReader.kt`, the connectors, `storage/LocalStore.kt`, `Person.sq`, `14.sqm` | `PeopleTest.kt`, `PeoplePagesTest.kt`, `GitLabTrackerTest.kt`, `GitHubTrackerTest.kt`, `StorageTest.kt`, `MigrationTest.kt` |
 | R29 to R31, R67 to R69 | `core/product/ProductReleases.kt`, `app/ProductReleasesPage.kt`, `app/ProductPage.kt`, `app/MilestonesPage.kt`, `app/ReportPage.kt`, `app/ProductReader.kt` (`refreshProduct`), `app/ReleasePages.kt` (`burnup`), `app/SharePages.kt` (`sharedOpens`), `storage/LocalStore.kt`, `ProductRelease.sq`, `12.sqm` | `ProductReleasesTest.kt`, `ProductReleasesPageTest.kt`, `ReleasePageTest.kt`, `StorageTest.kt`, `MigrationTest.kt` |
 | R33 to R36 | `core/product/ProductForecast.kt` | `ProductForecastTest.kt` |
 | R37 to R42 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt`, `OriginTest.kt` |
@@ -1932,6 +1998,29 @@ repeated for several.
 - **No projected date, and no risk that rests on one** (2026-12-29, #258, R67): the end of the whole is that of the last
   tracker, which lot 3 computes (R33). Set aside: the latest of the projected ends of its milestones, which is wrong as
   soon as a parent is in it, and which a reader would take for the date of the whole.
+- **An address is what the profile writes** (2026-12-29, #258, R32): two spellings of one server are two addresses, and
+  their accounts are proposed. Set aside: comparing the hosts, which would join by itself what a proxy, or two servers
+  behind one name, tell apart. Two people taken for one is worse than one counted twice.
+- **A name that several people bear is proposed all the same** (2026-12-29, #258, R32): a proposal joins nothing, and the
+  accounts and the displayed names beside it tell the two people apart. Set aside: a list of common words, which no
+  language ends.
+- **The displayed names come with the work items** (2026-12-29, #258, R32), so a refresh sends no more request. Set
+  aside: the members of the project, one request or more by tracker at each refresh, which also reads people who have no
+  work item. HERMES keeps no name of who is assigned to nothing, and the next refresh forgets that of who is gone.
+- **The displayed name is never the name of a person in a report** (2026-12-29, #258, R75): it is kept to propose, and the
+  report shows usernames, as it does with one tracker.
+- **What is said of people is said of two accounts** (2026-12-29, #258, R74), in one table, `person_answer`, as for two work
+  items (R23). Set aside: the tables `person` and `person_account` of the approved spec: a refusal has no person to be
+  kept with, and taking one answer back must undo that answer alone, which a list of accounts does not remember.
+- **Contradictory answers join nobody** (2026-12-29, #258, R74). Set aside: the first answers win, which would leave a
+  person made of accounts that the administrator said are two.
+- **"The administrator" is the right `settings.admin`** (2026-12-29, #258, R74), which exists: what is said there changes
+  the report of everyone. Who has it not sees neither the proposals nor the displayed names.
+- **One place counts by person** (2026-12-29, #258, R75): the distribution by assignee of the report, the only count by
+  assignee over several trackers. Set aside: the person beside the account in what waits for another tracker, where the
+  reader looks for the account to write to in that tracker.
+- **A shared view does not join** (2026-12-29, #258, R75): who receives a link sees what it showed before, and not who is
+  behind an account.
 
 ### Open questions
 
@@ -1953,7 +2042,7 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
   initiatives and the capacity over the product).
 - [`insights.md`](insights.md): K3 follows R21 and its answers.
 - [`backlog.md`](backlog.md): R1, R2, R4, R7, R8, R12, R15, R20 (tracker in the filter, the lists, the exports and the
-  addresses; children across trackers).
+  addresses; children across trackers). It has no filter by assignee, so the people (R32) change nothing there.
 - [`themes.md`](themes.md): R4, R7, R8, R13 (subjects of the product, done on 2026-12-29); the writes of R12 to R14
   stay by tracker.
 - [`categorisation.md`](categorisation.md): R1 (criteria as a list of labels), R4 to R7 (each tracker its criteria).

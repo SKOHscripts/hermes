@@ -125,6 +125,23 @@ class GitHubTrackerTest {
         assertEquals("more than 10,000 work items: not supported by this version", failure { tracker().workItems() }.message)
     }
 
+    /** providers R1: the assignees come with their displayed names (product R32), in the same query; one that may be an e-mail address is left out, and no query asks for an address, nor does what is read hold the one that comes with an answer. */
+    @Test
+    fun readsTheNamesOfTheAssignees() = runTest {
+        val item = item(1).copy(assignees = listOf("ana", "sam", "kim"), author = "zoe", assigneeNames = mapOf("ana" to "Ana Martin", "sam" to "sam@example.org"))
+        fake.addRepository(PROJECT, 7, listOf(item), members = listOf(Member(3, "ana", "Ana Martin")))
+        val read = tracker().workItems().single()
+        assertEquals(item.copy(assigneeNames = mapOf("ana" to "Ana Martin")), read)
+        assertEquals(listOf("Items"), fake.queries)
+        assertTrue("@" !in "$read", "$read")
+        tracker().members()
+        tracker().recentComments()
+        tracker().hierarchy()
+        val asked = requests.map { (it.body as TextContent).text }
+        assertTrue("assignees(first: 20) { nodes { login name } }" in asked.first())
+        assertEquals(emptyList(), asked.filter { "mail" in it })
+    }
+
     /** providers R34: a link names a work item when it is that of an issue of the repository, or of a followed one for the mentions; never a pull request, another repository or a request. */
     @Test
     fun readsTheLinksOfItsRepository() {

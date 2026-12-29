@@ -1,0 +1,10 @@
+answers:
+SELECT tracker, username, other_tracker, other_username, same, day FROM person_answer ORDER BY id;
+
+answer:
+INSERT INTO person_answer (tracker, username, other_tracker, other_username, same, day) VALUES (?, ?, ?, ?, ?, ?);
+
+forget:
+DELETE FROM person_answer
+WHERE (tracker = :one AND username = :name AND other_tracker = :other AND other_username = :otherName)
+OR (tracker = :other AND username = :otherName AND other_tracker = :one AND other_username = :name);

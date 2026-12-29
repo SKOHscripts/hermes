@@ -30,6 +30,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.guardDescription
 import com.skohscripts.hermes.core.guards.DescriptionRules
+import com.skohscripts.hermes.core.product.displayedNames
 import com.skohscripts.hermes.providers.allowance
 import com.skohscripts.hermes.providers.decoded
 import com.skohscripts.hermes.providers.forTracker
@@ -401,7 +402,7 @@ class GitLabTracker(
         return WorkItem(
             iid, title, state, webUrl, description.orEmpty(), labels, milestone?.title, milestone?.dueDate,
             assignees.mapNotNull { it.username?.takeIf(String::isNotEmpty) }, author?.username, createdAt, updatedAt, closedAt,
-            dueDate, weight, commentCount, projectId,
+            dueDate, weight, commentCount, projectId, assigneeNames = displayedNames(assignees.map { it.username to it.name }),
         )
     }
 
@@ -429,7 +430,7 @@ class GitLabTracker(
     )
 
     @Serializable
-    private class GitLabUser(val username: String? = null)
+    private class GitLabUser(val username: String? = null, val name: String? = null)
 
     @Serializable
     private class GitLabNote(val body: String? = null, val system: Boolean = false)

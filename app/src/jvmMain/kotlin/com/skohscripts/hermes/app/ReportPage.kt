@@ -8,8 +8,10 @@ import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.WorkQueueSettings
 import com.skohscripts.hermes.core.categorisation.criteria
+import com.skohscripts.hermes.core.product.Account
 import com.skohscripts.hermes.core.product.CriteriaTracker
 import com.skohscripts.hermes.core.product.CriterionTable
+import com.skohscripts.hermes.core.product.People
 import com.skohscripts.hermes.core.product.ProductRelease
 import com.skohscripts.hermes.core.product.WeightTotals
 import com.skohscripts.hermes.core.product.criterionShares
@@ -139,8 +141,8 @@ private class ProductReport(
     val weights: WeightTotals,
 )
 
-/** The report of the product over the trackers [read], whose items and times are those of each (product R46), the product releases that have a milestone being [joined] by its tracker and its title. */
-private fun productReport(read: List<TrackerReport>, days: String?, since: String?, until: String?, joined: Map<Pair<String?, String>, List<ProductRelease>>): ProductReport {
+/** The report of the product over the trackers [read], whose items and times are those of each (product R46), the product releases that have a milestone being [joined] by its tracker and its title, and the accounts being those of [people]. */
+private fun productReport(read: List<TrackerReport>, days: String?, since: String?, until: String?, joined: Map<Pair<String?, String>, List<ProductRelease>>, people: People): ProductReport {
     val trackers = read.map { it.of }
     val parts = read.map { it.report }
     val items = read.flatMapIndexed { place, one -> one.items.map { it.copy(number = planKey(place, it.number)) } }
@@ -156,14 +158,11 @@ private fun productReport(read: List<TrackerReport>, days: String?, since: Strin
     val stateOf: (WorkItem) -> String? = { queues[it.number] }
     // Two releases of one title are two until a person joins them (product R29); then they have one name.
     val releaseOf: (WorkItem) -> String? = { item -> item.milestone?.let { title -> trackers[placeOf(item.number)].let { joined[it.name to title]?.first()?.name ?: it.named(title) } } }
-    // One username at two addresses may be two people until someone says they are one (product R32): each names its trackers.
-    fun address(item: WorkItem) = trackers[placeOf(item.number)].profile.deliveryTracker.apiUrl
-    val addresses = items.flatMap { item -> item.assignees.map { it to address(item) } }.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
-    val assigneesOf: (WorkItem) -> List<String?> = { item ->
-        item.assignees.map { name ->
-            if (addresses.getValue(name).size < 2) name else "$name · ${trackers.filter { it.profile.deliveryTracker.apiUrl == address(item) }.joinToString { it.name.orEmpty() }}"
-        }.ifEmpty { listOf(null) }
-    }
+    fun account(of: Reached, username: String) = Account(of.profile.deliveryTracker.apiUrl, username)
+    val accounts = read.flatMap { one -> one.items.flatMap { it.assignees }.distinct().sorted().map { account(one.of, it) } }.distinct()
+    val written = people.written(accounts) { it.places(trackers) }
+    // A work item assigned to two accounts of one person counts once for them (product R75).
+    val assigneesOf: (WorkItem) -> List<String?> = { item -> item.assignees.map { written.getValue(account(trackers[placeOf(item.number)], it)) }.distinct().ifEmpty { listOf(null) } }
     val first = parts.first()
     val window = window(items, first.today, days, since, until, parts.map { it.window.known.single() })
     val delivery = deliveryTime(read.flatMap { flowItems(it.items, it.of.profile.dependencies?.workflowStates.orEmpty()) })
@@ -246,7 +245,9 @@ internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, 
             val several = shown.size > 1
             val read = shown.filter { it.refreshedAt != null }
             val joined = if (several) withContext(Dispatchers.IO) { store.keptReleases(trackers)?.joined } else null
-            val product = if (several && read.isNotEmpty()) withContext(Dispatchers.Default) { productReport(read, query["days"], query["since"], query["until"], joined.orEmpty()) } else null
+            // A shared view does not say who is behind an account (product R75).
+            val people = People(if (several && call.viewer?.shared != true) withContext(Dispatchers.IO) { store.answersOnPeople(trackers) } else emptyList())
+            val product = if (several && read.isNotEmpty()) withContext(Dispatchers.Default) { productReport(read, query["days"], query["since"], query["until"], joined.orEmpty(), people) } else null
             val old = if (several) withContext(Dispatchers.IO) { store.oldReadings(shown.map { it.of }) } else emptyList()
             val waits = if (product == null) emptyList() else withContext(Dispatchers.IO) {
                 val names = shown.map { it.of.name }.toSet()

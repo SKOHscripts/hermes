@@ -40,6 +40,8 @@ data class WorkItem(
     val blockedSince: String? = null,
     /** Closed without being done (product R12): said by the connector, or by a label when the cache settles it. */
     val notDelivered: Boolean = false,
+    /** The displayed names of the assignees by username, as a reading gives them (product R32); the cache keeps none with the item. */
+    val assigneeNames: Map<String, String> = emptyMap(),
 )
 
 enum class WorkItemState { OPEN, CLOSED }

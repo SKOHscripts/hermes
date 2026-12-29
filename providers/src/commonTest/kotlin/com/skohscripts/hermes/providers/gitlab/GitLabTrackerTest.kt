@@ -106,6 +106,18 @@ class GitLabTrackerTest {
         assertEquals(0, fake.writeAttempts)
     }
 
+    /** providers R1: the assignees come with their displayed names (product R32), in the same request; one that may be an e-mail address and an empty one are left out, and no request asks for an address, nor does what is read hold the one that comes with an answer. */
+    @Test
+    fun readsTheNamesOfTheAssignees() = runTest {
+        val item = items(listOf(1L)).single().copy(assignees = listOf("ana", "sam", "lee", "kim"), author = "zoe", assigneeNames = mapOf("ana" to "Ana Martin", "sam" to "sam@example.org", "lee" to " "))
+        fake.addProject(PROJECT, listOf(item))
+        val read = tracker().workItems().single()
+        assertEquals(item.copy(assigneeNames = mapOf("ana" to "Ana Martin")), read)
+        assertEquals(1, requests.size)
+        assertFalse("@" in "$read", "$read")
+        assertFalse("mail" in "${requests.single().url}")
+    }
+
     /** providers R1: two items with the same number keep the one read last. */
     @Test
     fun keepsTheLastOfTwoDuplicates() = runTest {

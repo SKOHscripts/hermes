@@ -129,7 +129,7 @@ fun sameWorks(found: List<Alike>, items: Map<ItemRef, WorkItem>, refused: Set<It
 }
 
 /** The groups that the [pairs] make, each work item in one. */
-fun groupsOf(pairs: Collection<ItemPair>): List<Set<ItemRef>> = pairs.fold(emptyList()) { groups, pair ->
+fun <T> groupsOf(pairs: Collection<Set<T>>): List<Set<T>> = pairs.fold(emptyList()) { groups, pair ->
     val (met, others) = groups.partition { group -> pair.any { it in group } }
     others + listOf(met.flatten().toSet() + pair)
 }

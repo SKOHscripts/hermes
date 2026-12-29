@@ -17,6 +17,8 @@ import com.skohscripts.hermes.core.history.Outcome
 import com.skohscripts.hermes.core.insights.Answered
 import com.skohscripts.hermes.core.insights.InsightAnswer
 import com.skohscripts.hermes.core.insights.InsightKind
+import com.skohscripts.hermes.core.product.Account
+import com.skohscripts.hermes.core.product.AnsweredAccounts
 import com.skohscripts.hermes.core.product.AnsweredPair
 import com.skohscripts.hermes.core.product.ItemAddress
 import com.skohscripts.hermes.core.product.ItemLink
@@ -404,6 +406,22 @@ class LocalStore private constructor(
 
     private fun forget(one: ItemAddress, other: ItemAddress) {
         for ((a, b) in listOf(one to other, other to one)) database.proposalQueries.forget(a.tracker, a.project, a.number, b.tracker, b.project, b.number)
+    }
+
+    /** What was said of two accounts (product R74), the last answer last. */
+    fun personAnswers(): List<AnsweredAccounts> = database.personQueries.answers { tracker, username, otherTracker, otherUsername, same, day ->
+        AnsweredAccounts(Account(tracker, username), Account(otherTracker, otherUsername), same != 0L, day)
+    }.executeAsList()
+
+    /** Keeps the [answer] in the place of what was said of the same two accounts, in either order (product R74). */
+    fun answerPerson(answer: AnsweredAccounts) = transaction {
+        forgetPerson(answer.one, answer.other)
+        database.personQueries.answer(answer.one.tracker, answer.one.username, answer.other.tracker, answer.other.username, if (answer.same) 1 else 0, answer.day)
+    }
+
+    /** Forgets what was said of [one] and [other], in either order (product R74). */
+    fun forgetPerson(one: Account, other: Account) {
+        database.personQueries.forget(one = one.tracker, name = one.username, other = other.tracker, otherName = other.username)
     }
 
     /** The last answer to each insight, in the order they were given (insights R11, R12). */
