@@ -174,7 +174,9 @@ configured address.
   weight (PRV-01, writes of description, labels, milestone and assignee).
 - **R11.** When HERMES links two work items of the project, the connector sends the link with its type ("relates to",
   "blocks" or "is blocked by"); when HERMES removes a link, it names the link by its ID and only the link goes (PRV-01,
-  writes of links; GRD-01).
+  writes of links; GRD-01). When it links one to a work item of another project of the same address (`product.md` R24),
+  the connector sends the link from its own project, with the name of the other one: "is blocked by" or "relates to". It
+  writes under the address of its own project only.
 - **R12.** When a change holds a description, the connector first re-reads the work item live, then checks the change
   with the description guard (`guards.md` R1 to R5) against that live text, with its own attachment references (the
   upload path of `guards.md` § Business rules for GitLab) and the managed regions its caller gives (the steering
@@ -269,7 +271,7 @@ configured address.
   that has some, its parent, the work items that block it and those that it blocks, each with its web address, its title
   and whether it is closed, whatever the project that holds them. It asks for them in one query by pages of 100 work
   items: a GitLab, for the parent and the links of each, with the word of their kind; a GitHub, for `parent`, `blockedBy`
-  and `blocking`. A link "relates to" is left out. An end that the answer leaves empty, as GitHub does for an issue that
+  and `blocking`. A GitLab gives the links "relates to" too, in the same answer; a GitHub is not asked for them. An end that the answer leaves empty, as GitHub does for an issue that
   the token may not see, is a link without address, title nor state; GitLab does not list such a link. More than 100
   links of a work item fail with "more than 100 links of work item #<n>: not supported by this version". The bounds, the
   errors and the nature of the request are those of R31. The in-memory connector refuses with "the tracker does not
@@ -386,7 +388,8 @@ configured address.
 - **R44.** When HERMES links two work items of GitHub, the connector reads GitHub's own identifier of the one that
   blocks, and asks for the link from the one that is blocked, whichever side HERMES names. When it removes a link, it is
   the one by which the work item is blocked: the ID of a link names the other issue (R36) and not the type, and HERMES
-  removes no other type of link there. The due date of a milestone is sent as noon of that day in UTC, which GitHub
+  removes no other type of link there. The one that blocks may be in another repository (R11): its identifier is read there, and
+  the link is still asked under the repository of the connector. The due date of a milestone is sent as noon of that day in UTC, which GitHub
   gives back as the same day; a label is sent with its colour without "#". The rest is as in R25 to R27.
 - **R45.** When GitHub answers a write with its limit of requests (R35), the connector sends no other write until the
   end that GitHub gave, one minute when it gave none: each one fails at once, before the read it needs, with the same
@@ -657,7 +660,9 @@ configured address.
 - R10: `GitLabTrackerTest.kt::sendsAChangeInOneRequest`, `TrackerContractTest.kt::appliesAChange`; a closing alone
   and with a description, a reopening (`GitLabTrackerTest.kt::closesAndReopensAWorkItem`), and both connectors giving
   back a work item closed then reopened as it was (`TrackerContractTest.kt::appliesAChange`).
-- R11: `GitLabTrackerTest.kt::addsAndRemovesLinks`.
+- R11: `GitLabTrackerTest.kt::addsAndRemovesLinks`; between two projects, by each connector, on the two synthetic
+  trackers, which say it from both sides, with a work item that is not there, a link already there and what a provider
+  lacks (`TrackerContractTest.kt::linksToAnotherProject`).
 - R25: `GitLabTrackerTest.kt::writesMilestones` (the requests and their bodies, the missing milestone),
   `TrackerContractTest.kt::createsAndChangesAMilestone` (both connectors).
 - R28: the request, its document and its variables, the comments kept and left out, the author's fallbacks, a
@@ -943,11 +948,12 @@ None: nothing is stored.
 | `milestones()`, `milestoneEvents(number)` | milestones; milestone events (R8) | milestones; milestones and history |
 | `members()` | members (R8) | assignees |
 | `links(number)`, `addLink(number, target, type)`, `removeLink(number, linkId)` | links; nothing (R11) | links |
+| `linkTo(number, project, target, blocks)` | nothing: `number` linked to `target` of another `project`, which blocks it or is related to it (R11) | links; related links unless it blocks |
 | `createMilestone(change)`, `updateMilestone(id, change)`, with `MilestoneChange(title, startDate, dueDate, description, open)`, `null` leaving a part out | the milestone (R25) | milestones |
 | `createLabel(name, color)`, `renameLabel(name, newName)`, `deleteLabel(name)` | the label created; nothing (R27) | labels |
 | `family(number)`, with `WorkItemFamily(parent, children)`, `FamilyItem(number, title, description, state, comments)` and `HumanComment(author, body, createdAt)` | the work item and its children (R28) | hierarchy |
 | `hierarchy()`, with `HierarchyItem(number, parent, title, state, webUrl)` | every work item of the project with its parent (R31) | hierarchy |
-| `nativeLinks()`, with `NativeLinks(number, parent, blockedBy, blocks)` and `LinkedItem(url, title, state)` | the parent and the blocking links of each work item that has some (R50) | links |
+| `nativeLinks()`, with `NativeLinks(number, parent, blockedBy, blocks, relatesTo)` and `LinkedItem(url, title, state)` | the parent and the blocking links of each work item that has some (R50) | links |
 | `histories(numbers, comments)`, by number, with `ReadHistory(milestoneEvents, labelEvents, comments)` | the history of several work items in one call, their comments when asked; one not given is read alone, as all are by a connector that gives none this way (R55, R57) | history |
 | `movedItems()`, by number | the web address of what each moved work item became (R54) | moved items |
 | `recentComments()` | the comments people wrote among the last notes of each work item, and the time these notes start at, by work item (R32) | comments |

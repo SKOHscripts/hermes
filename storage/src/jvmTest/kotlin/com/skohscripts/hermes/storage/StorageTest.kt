@@ -434,6 +434,9 @@ class StorageTest {
             store.replaceItemLinks(tracker, "group/app", links.drop(4))
             assertEquals(links.drop(4), store.itemLinks(tracker, "group/app"))
             assertEquals(links.take(1), store.itemLinks(tracker, "group/other"))
+            val written = ItemLink(4, LinkKind.RELATED, "$lib/9", "Nine", WorkItemState.OPEN)
+            repeat(2) { store.saveItemLink(tracker, "group/app", written) }
+            assertEquals(listOf(written) + links.drop(4), store.itemLinks(tracker, "group/app"))
         }
         assertEquals(HermesDatabase.Schema.version, userVersion(old))
     }

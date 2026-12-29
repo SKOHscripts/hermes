@@ -71,6 +71,9 @@ class FakeGitLab(private val token: String) {
     private val tasks = mutableMapOf<String, MutableList<HierarchyItem>>()
     private val notes = mutableMapOf<Pair<String, Long>, List<Pair<HumanComment, Boolean>>>()
     private val native = mutableMapOf<Pair<String, Long>, NativeLinks>()
+
+    /** The links between two projects that were asked for, which the paged query gives beside [native]. */
+    private val posted = mutableListOf<Triple<Pair<String, WorkItem>, LinkType, Pair<String, WorkItem>>>()
     private val moved = mutableMapOf<Pair<String, Long>, String>()
 
     /** Whether a scoped label added by a PUT replaces the labels of its scope, as on a tracker that has the rule (dependencies R40). */
@@ -228,7 +231,11 @@ class FakeGitLab(private val token: String) {
         } else if (name == "NativeLinks") {
             items.keys.sorted().map { number ->
                 val links = native[project to number]
-                val linked = links?.blockedBy.orEmpty().map { "is_blocked_by" to it } + links?.blocks.orEmpty().map { "blocks" to it }
+                val between = posted.flatMap { (one, type, other) -> listOf(Triple(one, type, other), Triple(other, REVERSE.getValue(type), one)) }
+                    .filter { (here) -> here.first == project && here.second.number == number }
+                    .map { (_, type, there) -> LINK_TYPES.entries.first { it.value == type }.key to there.second.let { LinkedItem(it.webUrl, it.title, it.state) } }
+                val linked = links?.blockedBy.orEmpty().map { "is_blocked_by" to it } + links?.blocks.orEmpty().map { "blocks" to it } +
+                    links?.relatesTo.orEmpty().map { "relates_to" to it } + between
                 buildJsonObject {
                     put("iid", "$number")
                     putJsonArray("widgets") {
@@ -441,17 +448,23 @@ class FakeGitLab(private val token: String) {
                 FakeResponse(200, body = JsonArray(links(project, number).map(::link)).toString())
             } else {
                 val target = json!!["target_issue_iid"]!!.jsonPrimitive.long
-                if (target !in items) return error(404, "404 Not found")
+                val elsewhere = json["target_project_id"]!!.jsonPrimitive.content
+                val other = projects[elsewhere]?.get(target) ?: return error(404, "404 Not found")
+                // GitLab holds one link between two work items, whatever its type.
+                if (links(project, number).any { it.number == target && it.projectId == other.projectId }) return error(409, "Issue(s) already assigned")
                 val type = LINK_TYPES.getValue(json["link_type"]!!.jsonPrimitive.content)
                 val id = ++lastLinkId
-                addLink(project, number, Link(id, target, items.getValue(target).projectId, type))
+                addLink(project, number, Link(id, target, other.projectId, type))
                 // GitLab answers the link from the other side too.
-                addLink(project, target, Link(id, number, item.projectId, REVERSE.getValue(type)))
+                addLink(elsewhere, target, Link(id, number, item.projectId, REVERSE.getValue(type)))
+                if (elsewhere != project) posted += Triple(project to item, type, elsewhere to other)
                 FakeResponse(201, body = "{}")
             }
             else -> {
                 val id = route.second[3].toLong()
                 if (links(project, number).none { it.linkId == id }) return error(404, "404 Not found")
+                val gone = links(project, number).first { it.linkId == id }
+                posted.removeAll { (one, _, other) -> listOf(one to other, other to one).any { (here, there) -> here.first == project && here.second.number == number && there.second.number == gone.number && there.second.projectId == gone.projectId } }
                 links.values.forEach { list -> list.removeAll { it.linkId == id } }
                 FakeResponse(200, body = "{}")
             }

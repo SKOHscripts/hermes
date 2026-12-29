@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.providers
 
 import com.skohscripts.hermes.conformance.FakeGitHub
+import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.GitHubIssue
 import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.Allowance
@@ -38,9 +39,12 @@ import com.skohscripts.hermes.providers.gitlab.GitLabStub
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.client.engine.mock.respondOk
+import io.ktor.http.Headers
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
@@ -160,12 +164,13 @@ class TrackerContractTest {
                 assertEquals("the tracker does not support labels", failure { tracker.update(1, change) }, name)
             }
             if (Capability.LINKS in missing) {
-                for (operation in listOf<suspend () -> Unit>({ tracker.links(1) }, { tracker.nativeLinks() }, { tracker.addLink(1, 2, LinkType.RELATES_TO) }, { tracker.removeLink(1, 21) })) {
+                for (operation in listOf<suspend () -> Unit>({ tracker.links(1) }, { tracker.nativeLinks() }, { tracker.addLink(1, 2, LinkType.RELATES_TO) }, { tracker.linkTo(1, "group/other", 2, blocks = true) }, { tracker.removeLink(1, 21) })) {
                     assertEquals("the tracker does not support links", failure(operation), name)
                 }
             }
             if (Capability.RELATED_LINKS in missing && Capability.LINKS in tracker.capabilities) {
                 assertEquals("the tracker does not support related links", failure { tracker.addLink(1, 3, LinkType.RELATES_TO) }, name)
+                assertEquals("the tracker does not support related links", failure { tracker.linkTo(1, "group/other", 3, blocks = false) }, name)
             }
             if (Capability.START_DATES in missing) {
                 assertEquals("the tracker does not support start dates", failure { tracker.createMilestone(MilestoneChange("v2", "2026-03-01")) }, name)
@@ -191,7 +196,7 @@ class TrackerContractTest {
             val held = HeldTracker(tracker) { on }
             val writes = listOf<suspend () -> Unit>(
                 { held.update(1, WorkItemChange(description = "x", milestoneId = 4)) }, { held.update(1, WorkItemChange(open = false)) },
-                { held.addLink(1, 2, LinkType.RELATES_TO) }, { held.removeLink(1, 21) },
+                { held.addLink(1, 2, LinkType.RELATES_TO) }, { held.linkTo(1, "group/other", 2, blocks = true) }, { held.removeLink(1, 21) },
                 { held.createMilestone(MilestoneChange(title = "v2")) }, { held.updateMilestone(4, MilestoneChange(title = "v2")) },
                 { held.createLabel("a", "#000000") }, { held.renameLabel("shared", "b") }, { held.deleteLabel("shared") }, { held.addComment(1, "x") },
             )
@@ -396,5 +401,48 @@ class TrackerContractTest {
             author = author, createdAt = "2026-03-0${number}T09:00:00.000Z", closedAt = closedAt, weight = number.toInt(),
             commentCount = 2,
         )
+    }
+
+    /**
+     * providers R11: a work item is linked to one of another project, by the connector of its own: what blocks it, whose number is that of another
+     * of its project, or what it is related to where the provider lets it. Both projects read the link, the write goes to the one, a plan refuses it,
+     * and the errors name what the tracker does not find, or a link that is there already.
+     */
+    @Test
+    fun linksToAnotherProject() = runTest {
+        fun items(project: String, id: Long, address: String) = (1L..3L).map { WorkItem(it, "Item $it", WorkItemState.OPEN, "$address/$it", projectId = id) }
+        val gitLab = FakeGitLab("token").apply { for ((project, id) in listOf("group/app" to 5L, "group/lib" to 6L)) addProject(project, items(project, id, "https://gitlab.example.org/$project/-/issues"), emptyList()) }
+        val gitHub = FakeGitHub("token").apply { for ((project, id) in listOf("group/app" to 5L, "group/lib" to 6L)) addRepository(project, id, items(project, id, "https://github.com/$project/issues")) }
+        val client = HttpClient(MockEngine { request ->
+            val answer = gitLab.handle(request.method.value, request.url.encodedPath, request.url.parameters.names().associateWith { request.url.parameters[it]!! }, request.headers["PRIVATE-TOKEN"], (request.body as? TextContent)?.text)
+            respond(answer.body, HttpStatusCode.fromValue(answer.status), Headers.build { answer.headers.forEach { (name, value) -> append(name, value) } })
+        })
+        val connectors = listOf<Triple<String, (String) -> DeliveryTracker, () -> List<String>>>(
+            Triple("gitlab", { GitLabTracker("https://gitlab.example.org/api/v4", it, "token", client) }, { gitLab.writes.map { it.path } }),
+            Triple("github", { GitHubTracker("https://api.github.com", it, "token", gitHubClient(gitHub)) }, { gitHub.writes.map { it.path } }),
+        )
+        for ((name, tracker, writes) in connectors) {
+            val app = tracker("group/app")
+            val lib = tracker("group/lib")
+            app.linkTo(1, "group/lib", 2, blocks = true)
+            fun List<Link>.said() = map { Triple(it.type, it.projectId, it.number) }
+            assertEquals(listOf(Triple(LinkType.IS_BLOCKED_BY, lib.workItem(2).projectId, 2L)), app.links(1).said(), name)
+            assertEquals(listOf(Triple(LinkType.BLOCKS, app.workItem(1).projectId, 1L)), lib.links(2).said(), name)
+            assertEquals(listOf(emptyList(), emptyList()), listOf(app.links(2), lib.links(1)), name)
+            assertEquals(listOf(NativeLinks(1, blockedBy = listOf(LinkedItem(lib.workItem(2).webUrl, "Item 2", WorkItemState.OPEN)))), app.nativeLinks(), name)
+            assertEquals(listOf(NativeLinks(2, blocks = listOf(LinkedItem(app.workItem(1).webUrl, "Item 1", WorkItemState.OPEN)))), lib.nativeLinks(), name)
+            if (Capability.RELATED_LINKS in app.capabilities) {
+                app.linkTo(3, "group/lib", 3, blocks = false)
+                assertEquals(listOf(Triple(LinkType.RELATES_TO, lib.workItem(3).projectId, 3L)), app.links(3).said(), name)
+                assertEquals(listOf(app.workItem(3).webUrl), lib.nativeLinks().single { it.number == 3L }.relatesTo.map { it.url }, name)
+            }
+            assertTrue(writes().isNotEmpty() && writes().none { "lib" in it }, "$name ${writes()}")
+            val sent = writes().size
+            assertEquals("the tracker answered HTTP ${if (name == "github") 422 else 409}", failure { app.linkTo(1, "group/lib", 2, blocks = true) }, name)
+            assertTrue("was not found (HTTP 404)" in failure { app.linkTo(1, "group/lib", 99, blocks = true) }, name)
+            assertEquals("project group/none was not found (HTTP 404)", failure { app.linkTo(1, "group/none", 1, blocks = true) }, name)
+            assertFailsWith<UnsupportedOperationException>(name) { PlanningTracker(app).linkTo(2, "group/lib", 1, blocks = true) }
+            assertEquals(sent, writes().size, name)
+        }
     }
 }

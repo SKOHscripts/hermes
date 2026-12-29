@@ -305,9 +305,25 @@ From version 1.3.0, HERMES finds the same work opened in two trackers or more. O
 several trackers, to confirm", it proposes the work items created within 30 days of each other whose texts are close, with
 the reason. On public projects, 9 proposals in 10 were right, and it does not see every pair. Say what they are, then
 "Confirm": the same work, one moved to the other, related, or one that blocks the other. "Not the same work" refuses for
-good. The answer counts at once, and in HERMES only: "Work items" then shows the same work together, each work item still
-counted, and one that you said is blocked waits in "To do". "Answers given" lists what you said, and "Take back" returns
-to before. For any work item, "Closest items in the other trackers" gives the three closest of each, to help you search.
+good. The answer counts at once: "Work items" then shows the same work together, each work item still counted, and one
+that you said is blocked waits in "To do".
+
+HERMES writes the link where the teams of the two trackers read it, and each choice says where before you confirm:
+
+- **"written in lib, app"**: as a link of the trackers themselves, when both are on the same GitLab and HERMES writes to
+  both. Between two repositories of GitHub, only "blocks" is written.
+- **"written in the description of app#12"**: when one blocks the other and the trackers cannot hold that link, as one line
+  among the blockers of the blocked work item. The line gives the path and the address of the other work item: whoever
+  reads the description sees them.
+- **"known to HERMES only"**: for the rest, such as a work item that moved, or a tracker that HERMES only reads.
+
+Nothing is written without your click. "Answers given" lists what you said and where it is written; for an answer that no
+tracker holds, "Write it in …" writes it, also after a dry run or a refusal of the tracker. "Take back" returns to before
+in HERMES, and leaves in the tracker what is written there: the page says where to take it away.
+
+For any work item, "Closest items in the other trackers" gives the three closest of each, to help you search. From there
+you can also say what two work items are when HERMES did not propose them: choose, then "Confirm". "Another work item" adds
+the one that you name, such as lib#7.
 
 From version 1.3.0, someone who works in several trackers counts once in "By assignee" of the report. The same username on
 the same server is one person without asking. For the rest, "Product" shows whoever has the right "settings and roles" the

@@ -175,7 +175,7 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
             // The links first: a blocker removed from the section alone would come back at the next run (dependencies R5).
             // A "relates to" link that the tracker cannot remove stays beside the new one.
             // A link to a moved work item is not the form's to remove (product R18): the sync marker still records it.
-            val (moved, tied) = to.links(item.number).partition { it.number in across?.moved.orEmpty() }
+            val (moved, tied) = to.links(item.number).partition { it.projectId == live.projectId && it.number in across?.moved.orEmpty() }
             val links = blockerLinks(live, tied.filter { it.type != LinkType.RELATES_TO || Capability.RELATED_LINKS in tracker.capabilities }, wanted)
             val present = (links.present + moved.filter { it.type == LinkType.IS_BLOCKED_BY }.map { it.number }).toMutableList()
             for (blocker in links.mutual) err("edit: " + message("edit.mutual", "${of.ref(item.number)}", "$blocker"))

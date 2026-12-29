@@ -116,11 +116,12 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   read as delivered until the next refresh.
 - **R34.** When a refresh of a tracker of a product of several reads the links of its work items (`product.md` R18),
   HERMES keeps them after the cache (R16), in place of those of the project: for each, the number of the work item,
-  whether the other end is its parent, blocks it, is blocked by it or is mentioned (`product.md` R20), the web address
+  whether the other end is its parent, blocks it, is blocked by it, is related to it by a native link or is mentioned (`product.md` R20), the web address
   of the other end, empty when the tracker hides it, and its title and state when the tracker gave them. The links of
   a work item that the cache does not hold are left out. When the tracker refuses them, the last ones stay, beside the
   mentions of what was read, and what it said is the setting `links.failure` (R17), empty after a reading that went
-  well. A refresh that does not ask for them, such as the one after a write, changes none. A file older than version
+  well. A refresh that does not ask for them, such as the one after a write, changes none, and a native link that HERMES
+  writes is added to them (`product.md` R24). A file older than version
   10 has none. The store gives them back by number, and the web address of one cached work item, which says where the
   project stands. A refresh of a product of several also keeps, as the setting `links.moved` (R17), by number, the web
   address of what each work item that it left out became (`product.md` R11), whether or not it reads the links; the
@@ -737,6 +738,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `workItems`, `milestones` | `tracker`, `project` | the cached lists, sorted |
 | `itemLinks` | `tracker`, `project` | `List<ItemLink>`, by number (R34) |
 | `replaceItemLinks` | `tracker`, `project`, `links: List<ItemLink>` | nothing; one transaction (R34) |
+| `saveItemLink` | `tracker`, `project`, `link: ItemLink` | nothing: added to those of the project, or in place of the same one (R34) |
 | `workItemAddress` | `tracker`, `project` | the web address of a cached work item, or `null` (R34) |
 | `refreshedAt` | `tracker`, `project` | `Instant?` |
 | `setting` | `tracker`, `project`, `key` | `String?` |

@@ -255,7 +255,9 @@ then shadow run with zero difference, then done.
   people of the product (#258), then the estimates over it with the waves below (#259); lots 2 and 3 of
   [`product.md`](../spec/product.md). The connectors that follow, Jira and Redmine as a delivery tracker, come after
   (#260). Done on 2026-12-29, of #258: one list in "To do" (#416), one weekly report (#417), the subjects that trackers
-  share (#419) and the releases that they deliver together, without an end date before #259 (#420).
+  share (#419), the releases that they deliver together, without an end date before #259 (#420), the same work opened in
+  several of them, proposed and confirmed in HERMES (#422), one person for several accounts (#423), and the links that a
+  person confirms, written in the trackers (#424).
 - The insights that predict, with the corrected dates, by
   [decision 0020](../decisions/0020-show-what-the-person-does-not-see.md) (#256); lot 2 of
   [`insights.md`](../spec/insights.md).

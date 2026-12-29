@@ -115,6 +115,9 @@ class PlanningTracker(private val inner: DeliveryTracker) : DeliveryTracker {
         added[target] = added[target].orEmpty() + Link(id, number, null, back)
     }
 
+    // A person links two projects by one click, outside any plan (product R24): what no plan holds is refused, never sent.
+    override suspend fun linkTo(number: Long, project: String, target: Long, blocks: Boolean): Unit = throw UnsupportedOperationException("a plan holds no link to another project")
+
     override suspend fun removeLink(number: Long, linkId: Long) {
         writes += PlannedChange.RemoveLink(number, linkId, links(number).firstOrNull { it.linkId == linkId }?.number)
         removed += linkId

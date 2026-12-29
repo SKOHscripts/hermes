@@ -697,7 +697,7 @@ class GitLabTrackerTest {
     /**
      * providers R50: the parent of each work item, in the project, in another or in a group, what blocks it and what it blocks, each with its
      * title and its state, read page after page through the query endpoint; one that the token may not read has no address, a link "relates to"
-     * is left out, and more than 100 links of a work item are refused.
+     * is given apart, and more than 100 links of a work item are refused.
      */
     @Test
     fun readsTheNativeLinksThroughTheQueryEndpoint() = runTest {
@@ -718,8 +718,9 @@ class GitLabTrackerTest {
         val plan = mutableListOf<PlannedWrite>()
         val tracker = GitLabTracker(API, PROJECT, TOKEN, queries, retries = 0, plan = plan)
         val blocked = listOf(LinkedItem("$lib/7", "Item 7", WorkItemState.CLOSED), LinkedItem())
+        val related = listOf(LinkedItem("$lib/9", "Item 9", WorkItemState.OPEN))
         assertEquals(
-            listOf(NativeLinks(1, LinkedItem(epic, "Epic", WorkItemState.OPEN), blocked, listOf(LinkedItem("$lib/8", "Item 8", WorkItemState.OPEN)))),
+            listOf(NativeLinks(1, LinkedItem(epic, "Epic", WorkItemState.OPEN), blocked, listOf(LinkedItem("$lib/8", "Item 8", WorkItemState.OPEN)), related), NativeLinks(2, relatesTo = related)),
             withContext(CurrentRole(emptySet())) { tracker.nativeLinks() },
         )
         assertEquals(emptyList(), plan)

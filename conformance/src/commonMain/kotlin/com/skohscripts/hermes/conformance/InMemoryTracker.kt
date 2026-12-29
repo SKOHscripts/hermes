@@ -137,6 +137,8 @@ class InMemoryTracker(
 
     override suspend fun addLink(number: Long, target: Long, type: LinkType): Unit = unsupported(Capability.LINKS)
 
+    override suspend fun linkTo(number: Long, project: String, target: Long, blocks: Boolean): Unit = unsupported(Capability.LINKS)
+
     override suspend fun removeLink(number: Long, linkId: Long): Unit = unsupported(Capability.LINKS)
 
     override suspend fun comments(number: Long): List<Comment> = unsupported(Capability.COMMENTS)

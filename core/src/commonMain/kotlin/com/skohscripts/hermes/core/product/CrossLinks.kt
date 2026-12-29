@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.core.product
 
+import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.LinkedItem
 import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.WorkItem
@@ -16,8 +18,38 @@ import com.skohscripts.hermes.core.profile.GITHUB
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 
-/** What a link says of its work item (product R18 to R20); a [MENTION] blocks nothing. */
-enum class LinkKind { PARENT, BLOCKED_BY, BLOCKS, MENTION }
+/** What a link says of its work item (product R18 to R20); one that is [RELATED], by a native link, or a [MENTION] blocks nothing. */
+enum class LinkKind { PARENT, BLOCKED_BY, BLOCKS, RELATED, MENTION }
+
+/** Where the link that a person confirmed is written (product R24): as the native link of both work items, or as a line in the description of the blocked one. */
+enum class LinkPlace { TRACKER, DESCRIPTION }
+
+/** The tracker of one end of a link (product R24): its [profile], and what HERMES [can] do there. */
+class LinkEnd(val profile: Profile, val can: Set<Capability>) {
+    /** Whether the two trackers are of one provider, at one address: a native link may join their work items. */
+    infix fun joins(other: LinkEnd): Boolean {
+        val (here, there) = profile.deliveryTracker to other.profile.deliveryTracker
+        return here.provider == there.provider && here.apiUrl.trimEnd('/').equals(there.apiUrl.trimEnd('/'), ignoreCase = true) && Capability.LINKS in can && Capability.LINKS in other.can
+    }
+}
+
+/** Where what was [said] of a work item of [one] to one of [other] can be written, the first choice first (product R24); nowhere when HERMES alone keeps it. */
+fun linkPlaces(said: Said, one: LinkEnd, other: LinkEnd): List<LinkPlace> {
+    fun both(what: Capability) = what in one.can && what in other.can
+    val native = one joins other && both(Capability.WRITES)
+    return when (said) {
+        Said.SAME_WORK, Said.RELATED -> listOf(LinkPlace.TRACKER).filter { native && both(Capability.RELATED_LINKS) }
+        Said.BLOCKS -> {
+            // Without a section of blockers, nothing says what blocks a work item there (dependencies R47).
+            val blocked = other.profile.dependencies?.takeIf { it.headings.isNotEmpty() } ?: return emptyList()
+            listOfNotNull(
+                LinkPlace.TRACKER.takeIf { native && blocked.nativeLinks },
+                LinkPlace.DESCRIPTION.takeIf { Capability.WRITES in other.can && Capability.DESCRIPTION_WRITES in other.can },
+            )
+        }
+        Said.MOVED, Said.REFUSED -> emptyList()
+    }
+}
 
 /**
  * A link of the work item [number] of a tracker, as a refresh keeps it (storage R34): the web address of the [other] end, empty when
@@ -168,8 +200,11 @@ fun movedAway(items: List<WorkItem>, moves: Map<Long, String>, references: Refer
 fun itemLinks(native: List<NativeLinks>, items: List<WorkItem>, comments: Map<Long, RecentComments>, profile: Profile, references: References): List<ItemLink> {
     val cached = items.map { it.number }.toSet()
     val given = native.filter { it.number in cached }.flatMap { links ->
-        val parent = links.parent?.takeIf { references.at(references.follow(it.url))?.tracker != profile.deliveryTracker.name }
-        listOf(LinkKind.PARENT to listOfNotNull(parent), LinkKind.BLOCKED_BY to links.blockedBy, LinkKind.BLOCKS to links.blocks)
+        fun tracker(other: LinkedItem) = references.at(references.follow(other.url))?.tracker
+        val parent = links.parent?.takeIf { tracker(it) != profile.deliveryTracker.name }
+        // Shown as a mention is: between two trackers of the product only (product R20).
+        val related = links.relatesTo.filter { other -> tracker(other).let { it != null && it != profile.deliveryTracker.name } }
+        listOf(LinkKind.PARENT to listOfNotNull(parent), LinkKind.BLOCKED_BY to links.blockedBy, LinkKind.BLOCKS to links.blocks, LinkKind.RELATED to related)
             .flatMap { (kind, others) -> others.map { ItemLink(links.number, kind, it.url, it.title, it.state) } }
     }
     val mentions = items.flatMap { item ->
@@ -281,12 +316,14 @@ fun crossLinks(trackers: List<LinkedTracker>, same: List<Set<ItemRef>> = emptyLi
             if (item.state == WorkItemState.OPEN && blocker.ref != null && !blocker.status.lifted) blocks.getOrPut(blocker.ref, ::mutableListOf) += items.getValue(here)
         }
     }
+    // The same work says more than a mention (product R25).
+    for (work in same) for (one in work) for (other in work) tie(one, other)
     val mentions = mutableMapOf<ItemRef, MutableSet<FarItem>>()
     val takingPart = trackers.filter { it.takesPart }.map { it.name }
-    for (one in trackers) for (link in one.links.filter { it.kind == LinkKind.MENTION }) {
+    for (one in trackers) for (link in one.links.filter { it.kind == LinkKind.MENTION || it.kind == LinkKind.RELATED }) {
         val here = items[ItemRef(one.name, link.number)] ?: continue
         // The cache tells a work item from what else its tracker numbers, such as a pull request.
-        val there = items[references.at(link.other)]?.takeIf { it.ref!!.tracker != one.name && it.ref.tracker in takingPart && (here.ref!! to it.ref) !in tied } ?: continue
+        val there = items[references.at(references.follow(link.other))]?.takeIf { it.ref!!.tracker != one.name && it.ref.tracker in takingPart && (here.ref!! to it.ref) !in tied } ?: continue
         mentions.getOrPut(here.ref!!, ::mutableSetOf) += there
         mentions.getOrPut(there.ref!!, ::mutableSetOf) += here
     }

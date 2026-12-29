@@ -55,6 +55,12 @@ interface DeliveryTracker {
 
     suspend fun addLink(number: Long, target: Long, type: LinkType)
 
+    /**
+     * Links work item [number] to the work item [target] of another [project] of the same address (R11): the target blocks it when it [blocks],
+     * else the two are related. The write goes to this project only.
+     */
+    suspend fun linkTo(number: Long, project: String, target: Long, blocks: Boolean)
+
     /** Removes the link only: both work items stay (R11, GRD-01). */
     suspend fun removeLink(number: Long, linkId: Long)
 

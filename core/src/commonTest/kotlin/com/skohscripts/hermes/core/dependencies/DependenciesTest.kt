@@ -3,6 +3,8 @@ package com.skohscripts.hermes.core.dependencies
 import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.guards.blockedBySection
+import com.skohscripts.hermes.core.product.FarItem
+import com.skohscripts.hermes.core.product.ItemRef
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -501,5 +503,81 @@ class DependenciesTest {
         assertEquals("$block\n", write(null))
         assertEquals("Goal\n", write("Goal\n", blockers = emptyList(), synced = emptyList()))
         assertEquals(" ", write(" ", blockers = emptyList()))
+    }
+
+    /** Reads the work items of the projects `group/<name>`, by their address, with the link that leads there, or by their path. */
+    private val between = format.copy(elsewhere = { text ->
+        Regex("(?:\\[[^\\]]*\\]\\()?https://tracker\\.example\\.org/group/(\\w+)/-/issues/(\\d+)\\)?|group/(\\w+)#(\\d+)").findAll(text).map { match ->
+            val (name, number, path, short) = match.destructured
+            match.range to far(name + path, (number + short).toLong())
+        }.toList()
+    })
+
+    private fun far(name: String, number: Long, status: BlockerStatus = BlockerStatus.OPEN) =
+        FarItem("https://tracker.example.org/group/$name/-/issues/$number", "Item $number", status, ItemRef(name, number))
+
+    private val lib7 = "[group/lib#7](https://tracker.example.org/group/lib/-/issues/7)"
+    private val titles = "| Blocker | Origin | Version | State | Blocking |"
+
+    /** product R73: one line more and the same text around it, whatever its line ends, in the table of HERMES, in a section written by hand with any kind of list, and without a section. */
+    @Test
+    fun addsOneLineForABlocker() {
+        val row = "| $lib7 | Board | - | open | **blocking** |"
+        val head = "## Waiting on\n\n<!-- WAIT:START -->\n<!-- WAIT:LINKS 12 -->\n$titles\n| --- | --- | --- | --- | --- |\n"
+        val own = "| [#12](https://tracker.example.org/board/items/12) | Board | - | open | **blocking** |"
+        val tail = "\n\n<!-- WAIT:CONTEXT 101 -->\n| Field | Value |\n<!-- WAIT:CONTEXT:END -->\n<!-- WAIT:END -->\n\n${format.help}\n\n\n## Notes  \n\n```\n# not a heading\n```\n"
+        val block = "${steering.start}\n## Steering\n\nText\n${steering.end}"
+        // The text before the line, the line, the text after it.
+        val cases = listOf(
+            Triple("Goal  \n\n\n$head$own", "\n$row", tail),
+            Triple("Goal\n\n### Waits on :\n", "- $lib7\n", "- #12\n- #13\n\nWe wait.\n\n## Notes\n"),
+            Triple("## Waiting on\n\n\n", "* $lib7\n", "* #12\n* #13"),
+            Triple("## Waiting on\n\n", " +  $lib7\n", " +  [ ] #12\n"),
+            Triple("## Waiting on\n", "- $lib7\n\n", "We wait for #12.\n"),
+            // A line that starts with "#" in a block of code looks like the next heading.
+            Triple("## Waiting on\n\n", "- $lib7\n\n", "```\n#12\n# a comment\n```\n"),
+            Triple("## Waiting on\n", "\n- $lib7\n", "\n## Notes"),
+            Triple("Goal\n\n## Waiting on", "\n\n- $lib7\n", ""),
+            Triple("", "## Waiting on\n\n- $lib7\n", ""),
+            Triple("Goal, see group/site#3", "\n\n## Waiting on\n\n- $lib7\n", ""),
+            Triple("Goal\n", "\n## Waiting on\n\n- $lib7\n", ""),
+            Triple("Goal\n\n\n", "## Waiting on\n\n- $lib7\n", ""),
+            Triple("Goal\n\n", "## Waiting on\n\n- $lib7\n\n", "$block\n\nMore\n"),
+            Triple("```\nmake\n```\n", "\n## Waiting on\n\n- $lib7\n\n", block),
+        )
+        for ((before, line, after) in cases) for (end in listOf("\n", "\r\n")) {
+            val (start, added, rest) = listOf(before, line, after).map { it.replace("\n", end) }
+            // Without any line end, a text says nothing of its own.
+            if ("\n" !in before + after && end != "\n") continue
+            assertEquals(start + added + rest, withBlockerLine(start + rest, far("lib", 7), between, steering))
+            assertEquals(start + added + rest, withBlockerLine(start + added + rest, far("lib", 7), between, steering), "a second time")
+        }
+        // The row of dashes is the only thing ever replaced.
+        val empty = "${head}| - | - | - | - | - |$tail"
+        assertEquals("$head| $lib7 | Board | - | done | cleared |$tail", withBlockerLine(empty, far("lib", 7, BlockerStatus.CLOSED), between, steering))
+    }
+
+    /** product R73: nothing is written where nobody would read it, in a block of code or a comment, nor what HERMES would not read as that blocker. */
+    @Test
+    fun writesNoLineThatItCannotRead() {
+        for (text in listOf(
+            "```\n## Waiting on\n\n- #12\n```\n", "~~~~ md\n~~~\n## Waiting on\n~~~~\n", "<!--\n## Waiting on\n-->\n", "Goal\n\n```\nmake", "Goal <!-- to do",
+        )) assertNull(withBlockerLine(text, far("lib", 7), between, steering), text)
+        // An address that its reader does not know.
+        assertNull(withBlockerLine("Goal", FarItem("https://elsewhere.example.org/items/7", ref = ItemRef("lib", 7)), between, steering))
+        // A steering block without heading, whose request the new section would take for a blocker.
+        assertNull(withBlockerLine("Goal\n\n${steering.start}\nhttps://requests.example.org/desk/101\n${steering.end}", far("lib", 7), between, steering))
+    }
+
+    /** product R73: the row is the one that a dependency run writes: the section that HERMES writes again is the same text; that of a line under a heading becomes one row of the table. */
+    @Test
+    fun writesTheRowOfTheRun() {
+        fun run(text: String) = withBlockedBySection(text, declaredBlockers(text, between).workItems, emptyMap(), null, between, steering)
+        val written = run("Goal\n\n## Waiting on\n\n#12 group/app#3")
+        val added = withBlockerLine(written, far("lib", 7), between, steering)!!
+        assertEquals(added, run(added))
+        val byHand = run(withBlockerLine("Goal", far("lib", 7), between, steering)!!)
+        assertEquals(1, byHand.split("group/lib#7").size - 1, byHand)
+        assertEquals(listOf("lib#7"), declaredBlockers(byHand, between).elsewhere.map { it.name })
     }
 }

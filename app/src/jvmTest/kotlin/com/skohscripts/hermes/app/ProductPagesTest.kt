@@ -417,13 +417,14 @@ class ProductPagesTest {
         }
     }
 
-    /** product R18: a blocker added in the form leaves the native link to a moved work item, and the row is written on the one it became. */
+    /** product R18: a blocker added in the form leaves the native link to a moved work item, and the row is written on the one it became; a link to a work item of another project that has its number is not taken for it. */
     @Test
     fun keepsTheLinkToAMovedItemInTheForm() {
         fun item(number: Long, description: String = "", state: WorkItemState = WorkItemState.OPEN) = WorkItem(number, "Item $number", state, "", description, projectId = 1)
         fakes.getValue("app").apply {
-            addProject("group/app", listOf(item(12, state = WorkItemState.CLOSED), item(13, "## Blocked by\n\n#12"), item(14)), emptyList())
+            addProject("group/app", listOf(item(12, state = WorkItemState.CLOSED), item(13, "## Blocked by\n\n#12"), item(14), item(15)), emptyList())
             addLink("group/app", 13, Link(101, 12, 1, LinkType.IS_BLOCKED_BY))
+            addLink("group/app", 15, Link(102, 12, 99, LinkType.IS_BLOCKED_BY))
             setMoved("group/app", 12, at("lib", 12))
         }
         pages { client ->
@@ -433,6 +434,9 @@ class ProductPagesTest {
             assertEquals(listOf(12L, 14L), fake.links("group/app", 13).map { it.number }.sorted())
             val description = fake.workItem("group/app", 13).description
             assertTrue("[group/lib#12](${at("lib", 12)})" in description && "| #12 |" !in description, description)
+            client.form("/work-items/app/15", "manageBlockers" to "1", "addBlockers" to "14")
+            val marker = fake.workItem("group/app", 15).description.lines().first { it.startsWith("<!--") && "14" in it }
+            assertEquals(listOf("14"), Regex("\\d+").findAll(marker).map { it.value }.toList(), marker)
         }
     }
 
