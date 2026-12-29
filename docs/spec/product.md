@@ -373,7 +373,7 @@ taken alone.
     moves, a move back included. Its state is that of the new one, never that of the old one, which is closed, and its
     row is written again on the new one without the status that the old row said. A number in the text of a link is the
     link's, and stays. A run does not mirror the native link to the old one, and neither a run nor the form of a work
-    item removes it.
+    item removes it. A native link to a work item of another project that bears the same number is not that one.
   - A web address names a work item of the product when its project is that of a tracker, in any case: the project of
     the web addresses of the work items in the cache or, before the first reading, that of the profile, under the path
     of a server that has one. Until HERMES knows the project of a tracker that the profile names by a number, its
