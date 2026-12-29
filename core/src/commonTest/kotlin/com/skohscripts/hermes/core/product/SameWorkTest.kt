@@ -63,6 +63,8 @@ class SameWorkTest {
         assertEquals(emptyList(), shown(sameWork(found(*weekly, work("lib#2", "Weekly review", "Read the list.")))))
         assertEquals(1, sameWork(found(*weekly.drop(1).toTypedArray(), work("lib#2", "Weekly review", "Read the list."))).size)
         assertEquals(emptyList(), shown(sameWork(found(work("app#1", "Release", "Of the month."), work("lib#2", "Release", "Of spring, with its notes.")))))
+        // Without a description, their texts are the same word, which says nothing.
+        assertEquals(emptyList(), shown(sameWork(found(work("app#1", "Release"), work("lib#2", "Release")))))
     }
 
     /** product R21, R23: a pair refused, linked or mentioned is not proposed, and no proposal of three holds a pair refused, even through one confirmed. */
