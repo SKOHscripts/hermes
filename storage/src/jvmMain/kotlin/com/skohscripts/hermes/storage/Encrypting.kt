@@ -21,7 +21,7 @@ object StoreFiles {
     /** The learning base. */
     const val LEARNING = "learning.db"
 
-    /** The directory of the automatic copies of the learning base. */
+    /** The directory of the automatic copies of the learning base, and of those of the cache kept before an upgrade (storage R36). */
     const val COPIES = "backups"
 
     /** The start of the name a damaged learning base is set aside under. */
@@ -87,13 +87,13 @@ class Encrypting(private val directory: Path) {
 
     private fun sweep() {
         for (file in files(directory) + files(copies)) {
-            if (file.name.endsWith(TEMPORARY) || BESIDE_TEMPORARY.any { file.name.endsWith(it) } || UNZIPPED.matches(file.name)) Files.delete(file)
+            if (file.name.endsWith(TEMPORARY) || BESIDE_TEMPORARY.any { file.name.endsWith(it) } || UNZIPPED.matches(file.name) || UpgradeCopies.isUnfinished(file)) Files.delete(file)
         }
     }
 
     /**
-     * Encrypts the installation with [key], whose key file is [protection] (encryption R8): the cache and the
-     * learning base, page by page; the automatic copies, as an encrypted installation writes them; a base set aside,
+     * Encrypts the installation with [key], whose key file is [protection] (encryption R8): the cache, the copies of
+     * it kept before an upgrade and the learning base, page by page; the automatic copies, as an encrypted installation writes them; a base set aside,
      * as it is. Throws [EncryptingException], with nothing replaced and no key file, when a file cannot be read,
      * encrypted, or read back as it was.
      */
@@ -112,6 +112,8 @@ class Encrypting(private val directory: Path) {
             for (file in files(copies)) {
                 current = file
                 CLEAR_COPY.matchEntire(file.name)?.let { copy(file, it.groupValues[1], key.of(KeyUse.COPIES)) }
+                // With the key of the cache, whose place it takes (storage R37).
+                if (UpgradeCopies.isCopy(file)) store(file, key.of(KeyUse.CACHE))
             }
             for (file in files(directory)) {
                 current = file

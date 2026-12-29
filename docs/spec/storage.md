@@ -6,18 +6,21 @@ milestones of a project that a refresh replaces, with the days each work item en
 state and its blocked state; the release note drafts of a project; with where the application keeps the file, how it
 opens it when it starts, the refresh run that fills the cache, and the refreshes and the readings of the history that
 HERMES starts by itself. Files covered:
-`storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LocalStore.kt`, `storage/build.gradle.kts`,
+`storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LocalStore.kt`,
+`storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/UpgradeCopies.kt`, `storage/build.gradle.kts`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/EntryDays.kt`, the
 migrations and queries of `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Store.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/AutoRefresh.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/HistoryReading.kt`. Tests: `StorageTest.kt`, `StoreTest.kt`,
-`AutoRefreshTest.kt`, `HistoryReadingTest.kt`, `EntryDaysTest.kt`, `ConformanceReplayTest.kt`._
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/HistoryReading.kt`. Tests: `StorageTest.kt`,
+`UpgradeCopiesTest.kt`, `StoreTest.kt`, `LockTest.kt`, `AutoRefreshTest.kt`, `HistoryReadingTest.kt`, `EntryDaysTest.kt`,
+`ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18 (#67); the application opens the store and refreshes the cache since 2026-12-19
 (#83), keeps the settings of a project since #86, and the entry days of the work items since 2026-12-19 (#133); it
 refreshes by itself since 2026-12-27 (#356), and since the same day reads the history of the tracker by itself, leaving
-a part of its limit to the other tools (#238). Tickets: #67, #83, #86, #133, #356, #238.
+a part of its limit to the other tools (#238); it keeps a copy of the file before it upgrades it (R36, R37) since
+2026-12-29 (#258). Tickets: #67, #83, #86, #133, #356, #238, #258.
 
 ## 1. Business need
 
@@ -52,13 +55,32 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   opens it as it is, with its data.
 - **R2.** When the file holds an older version of the schema, HERMES upgrades it to the current version in one
   transaction, keeping every row; if a step fails, the file keeps its old version and its data, and the opening fails
-  with the error of the step.
+  with the error of the step. A copy of the file is kept first (R36).
 - **R3.** When the file holds a version newer than the one HERMES knows (it was written by a newer HERMES), HERMES
   refuses to open it, with "The local database <file> has schema version <n>, newer than version <m> that this HERMES
   knows: open it with a newer HERMES.", and changes nothing in the file.
 - **R4.** When the file is a SQLite database that holds tables but no schema version (another application's
   database), HERMES refuses to open it, with "The file <file> is not a HERMES database: it holds tables but no schema
   version.", and changes nothing in the file.
+- **R36.** When HERMES is about to upgrade a file (R2), it first keeps a copy of it in `backups/` of the data directory,
+  named by the version that the file holds and the day of the machine, `hermes-v<version>-<day>.db`, then `-2`, `-3`
+  before `.db` when that name is taken: it replaces no copy. The copy is the whole file as it was, with the last rows
+  that a journal beside a file not closed properly still holds. HERMES checks the copy with SQLite, compares its version
+  and each of its rows with those of the file, and puts it on the disk before it changes anything.
+  - When a copy of that version already holds what the file holds, as after an upgrade that failed, no other is made. A
+    new file, and one at the current version, give none.
+  - When the copy cannot be written, or does not hold what the file holds, HERMES does not upgrade: the file stays as it
+    is, nothing is left of the copy, and the opening fails with "The local database <file> was not upgraded, as no
+    checked copy of it could be kept in <directory> first: <what failed>. Nothing was changed in it, and the HERMES
+    before this one still opens it. Free some space on the disk or make that folder writable, then start HERMES again."
+  - The copy of an encrypted file is encrypted with the same key, with nothing in clear on the way (`encryption.md` R7),
+    and one in clear is encrypted with the installation (`encryption.md` R8).
+- **R37.** Once a file is upgraded, HERMES keeps the 3 newest of these copies and deletes the older ones. It counts them
+  apart from the automatic copies of the learning base (`machine-learning.md` R42): neither ever takes the place of the
+  other. When a file is refused because a newer HERMES wrote it (R3) and `backups/` has a copy of a version that this
+  HERMES knows, HERMES names the newest: on the standard error after the message of R14, "To go back to this HERMES,
+  put the copy <copy> in the place of that file: what was done since that copy is lost.", and on the unlock page
+  (`encryption.md` R10). HERMES never puts a copy back by itself.
 
 #### Description backups
 
@@ -373,7 +395,13 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 
 - **A file that is not SQLite**, a directory that does not exist, a file that cannot be read or written: the opening
   fails with SQLite's error, and HERMES does not write to the file.
-- **A file written by a newer HERMES**: R3; the user keeps it for the newer version or moves it aside.
+- **A file written by a newer HERMES**: R3; the user keeps it for the newer version, or goes back to the copy that the
+  upgrade kept (R37).
+- **A journal left beside the file that a copy replaces**: SQLite would play it into the copy. HERMES leaves none when it
+  stops; after a stop that was not one, the user deletes it with the file, as the documentation says.
+- **HERMES stops while it writes a copy** (R36): the file is as it was, and the part of a copy,
+  `hermes-v<version>-<day>.db.partial`, is deleted at the next start.
+- **An older copy cannot be deleted** (R37): it stays, and the store opens.
 - **Two saves in the same millisecond**: kept in the order they were saved (R5).
 - **A refresh that reads nothing**: the cache of the project becomes empty, and every item that was cached counts as
   pruned (R10); deciding that an empty answer is an error is the connector's.
@@ -388,7 +416,10 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   already exists keeps its permissions.
 - **No write to the tracker**: a refresh sends `GET` requests only (R16).
 - **Compatibility**: a file is upgraded in place by every later HERMES (R2), and refused by every earlier one whose
-  schema version is lower (R3).
+  schema version is lower (R3), which opens the copy that the upgrade kept (R36, R37).
+- **Cost of a copy** (R36): once for each upgrade, the size of the file on the disk, and the time to read it three times.
+  A cache of 82 MB (20,000 work items) opens after 1.0 s in clear and 3.2 s encrypted, on the development machine on
+  2026-12-29; one of three real projects weighs 1.3 MB.
 
 ### Success criteria
 
@@ -404,6 +435,19 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   a file at version 10, one at version 11 and one at version 12, with rows in each of their tables, open at the current
   version with every row as it was (`StorageTest.kt::losesNothingWhenTheSubjectsCome`,
   `StorageTest.kt::losesNothingWhenTheReleasesCome`).
+- R36: a file in clear and an encrypted one, each with rows in every table, give one copy that holds them and opens with
+  the key of the file only, a second start, a new file and a current one none
+  (`UpgradeCopiesTest.kt::keepsACopyBeforeAnUpgrade`); each version from the first gives its copy
+  (`UpgradeCopiesTest.kt::keepsACopyOfEachVersion`); a file not closed properly, with a write-ahead log or a rollback
+  journal beside it, gives its last rows (`UpgradeCopiesTest.kt::missesNoRowOfAFileNotClosed`); a folder that cannot be
+  written and a damaged file leave the file byte for byte (`UpgradeCopiesTest.kt::leavesTheFileWhenNoCopyCanBeKept`); an
+  upgrade that fails twice has one copy (`UpgradeCopiesTest.kt::makesNoSecondCopyOfTheSameFile`), and a file that holds
+  something else a second one (`UpgradeCopiesTest.kt::keepsTheThreeNewestApartFromThoseOfTheBase`); the copy follows the
+  encryption of the installation (criteria of `encryption.md` R7, R8 and R11).
+- R37: a second copy of one day beside the first, the 3 newest kept, whatever the clock says, and the copies of the
+  learning base left alone, as they leave these (`UpgradeCopiesTest.kt::keepsTheThreeNewestApartFromThoseOfTheBase`); the
+  newest copy that this HERMES knows (`UpgradeCopiesTest.kt::findsTheCopyToGoBackTo`), named on the standard error
+  (`StoreTest.kt::stopsWhenTheStoreDoesNotOpen`) and on the unlock page, then put back (criteria of `encryption.md` R10).
 - R22: the entries of two runs stored and read newest first, limited, counted, kept apart by project; a file at
   version 6 with a setting opens at the current version with it and without entry (`StorageTest.kt::keepsTheHistory`).
 - R23: the snapshot of a refresh by release, the items without release left out, a second refresh of the day that
@@ -564,7 +608,11 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   - `LocalStore.open(file, clock)` (R1 to R4): opens the file with SQLDelight's JDBC SQLite driver, reads
     `PRAGMA user_version`, and in one transaction refuses a newer version (R3) or a version-0 file with tables (R4),
     else runs the missing migrations of the generated schema from that version and writes the new version (R1, R2).
-    On any failure it closes the driver before raising. `clock` is a `java.time.Clock`, UTC by default.
+    On any failure it closes the driver before raising. `clock` is a `java.time.Clock`, UTC by default. Between the
+    reading of the version and the transaction, `UpgradeCopies.keep` keeps the copy of a file to upgrade (R36), and
+    `UpgradeCopies.prune` deletes the older ones once the transaction is written (R37).
+  - `copyBefore(file, key)` (R37): the newest copy whose version this HERMES knows, for a file that a newer one wrote;
+    `openStore` prints it, and the door of an encrypted installation gives it to the unlock page.
   - `saveDescriptionBackup(tracker, project, item, previous)` (R5, R6, R8): in one transaction, inserts the backup
     and deletes the item's backups beyond the 20 newest (`BACKUPS_KEPT`).
   - `descriptionBackups(tracker, project, item)` (R7): the item's backups, newest first, as `DescriptionBackup(text,
@@ -581,6 +629,12 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     R12).
   - `close()`: closes the driver. `StoreOpenException` carries the messages of R3 and R4; `NewerStoreException`,
     one of them, is what the learning base throws for a file of a newer HERMES (`machine-learning.md` R43).
+- `UpgradeCopies.kt`, same package (R36, R37): `keep` reads the content of the file through a connection of its own, which
+  has SQLite deal with a journal left there, writes the copy with `VACUUM INTO` under `<name>.partial`, encrypted as the
+  file is, and compares both by a digest of the version, the tables, the columns and every row (`Rows.write`), after
+  `PRAGMA quick_check`; the copy is put on the disk, then takes its name in one step, and only then the upgrade starts.
+  `Encrypting` encrypts each copy with the key of the cache, in whose place it goes, and deletes the unfinished ones at
+  each start.
 - The SQL is in `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`: the migrations, one file for each
   version (§ Data model and migrations), and the queries, one file for each group of tables; SQLDelight generates the
   database class `HermesDatabase` and its queries into `storage/build/`, and derives the schema from the migrations.
@@ -646,7 +700,8 @@ The version is SQLite's `PRAGMA user_version`.
 
 | Function | Parameters | Result |
 |---|---|---|
-| `LocalStore.open` | `file: Path`, `clock: Clock = Clock.systemUTC()` | the open store; throws `StoreOpenException` (R3, R4) or SQLite's error |
+| `LocalStore.open` | `file: Path`, `clock: Clock = Clock.systemUTC()` | the open store; throws `StoreOpenException` (R3, R4), `NotUpgradedException`, one of them (R36), or SQLite's error |
+| `LocalStore.copyBefore` | `file: Path`, `key`, none in clear | the copy to go back to, or `null` (R37) |
 | `saveDescriptionBackup` | `tracker`, `project`, `item`, `previous`: texts; `savedAt: Instant`, now without it (R27) | nothing; throws on failure (R8) |
 | `transaction` | `block: () -> T` | what `block` returns; every write of `block` is kept, or none when it throws (R27) |
 | `setEntryDays` | `tracker`, `project`, `days: Map<Long, EntryDays>` | nothing (R25, R27) |
@@ -690,6 +745,7 @@ The version is SQLite's `PRAGMA user_version`.
 | Constant | Value |
 |---|---|
 | `LocalStore.BACKUPS_KEPT` | 20 |
+| copies kept before an upgrade (`UpgradeCopies.KEPT`) | 3 |
 | schema version | the last one of § Data model and migrations (`HermesDatabase.Schema.version`, generated) |
 | data directory | `$XDG_DATA_HOME/hermes`, else `~/.local/share/hermes`; file `hermes.db` |
 
@@ -698,6 +754,8 @@ The version is SQLite's `PRAGMA user_version`.
 | Req. | Code | Tests |
 |------|------|-------|
 | R1 to R4 | `LocalStore.kt` (`open`), `0.sqm`, `1.sqm`, `2.sqm`, `11.sqm`, `12.sqm` | `StorageTest.kt` |
+| R36 | `UpgradeCopies.kt`, `LocalStore.kt` (`open`), `Encrypting.kt` | `UpgradeCopiesTest.kt` |
+| R37 | `UpgradeCopies.kt` (`prune`), `LocalStore.kt` (`copyBefore`), `Store.kt` (`openStore`), `Lock.kt` (`lockPages`) | `UpgradeCopiesTest.kt`, `StoreTest.kt`, `LockTest.kt` |
 | R5 to R8 | `LocalStore.kt`, `DescriptionBackup.sq` | `StorageTest.kt` |
 | R9 to R13 | `LocalStore.kt`, `Cache.sq`, `2.sqm` | `StorageTest.kt` |
 | R17 | `LocalStore.kt`, `Setting.sq`, `3.sqm` | `StorageTest.kt` |
@@ -720,6 +778,20 @@ The version is SQLite's `PRAGMA user_version`.
 
 ### Decisions and pitfalls
 
+- **HERMES copies the file before it changes its format** (2026-12-29, #258, R36). The documentation asked the user to
+  copy the folder first; whoever forgot had no way back, as an older HERMES refuses the upgraded file. Set aside: a copy of
+  the bytes, which misses what a journal holds; the compressed copy of the learning base, which only a restore opens,
+  while this one is put back by its name; and an upgrade without a copy when the disk is full, which would be the one
+  time the copy is missed.
+- **3 copies** (2026-12-29, #258, R37): the one that goes back from the version just installed, and two more, as a fault
+  may be seen after the next upgrade, and whoever goes back and upgrades again makes another one. Each is as large as the
+  cache. No key of the profile: nobody asked for one, and an upgrade that changes the format is rare.
+- **A copy replaces none** (2026-12-29, #258, R36): somebody who starts again with an empty file on the day of an upgrade
+  would otherwise replace the only copy of their data by a copy of nothing.
+- **`learning.db` has no such copy** (2026-12-29, #258, R36): its upgrade goes through the same function as the snapshots,
+  the restores and the copies being encrypted, and a base that does not open is set aside as damaged, which a full disk
+  must not cause. It has its copy of the day (`machine-learning.md` R42): what an older HERMES lacks when it restores it is
+  what was recorded since that copy.
 - **A link is kept as its tracker writes it** (2026-12-27, #257, R34): the web address, not the tracker and the number it
   leads to. Which tracker of the product an address names depends on the profile, which changes without a refresh: a
   tracker added to the product turns a link outside it into one inside. The pages resolve the address each time.

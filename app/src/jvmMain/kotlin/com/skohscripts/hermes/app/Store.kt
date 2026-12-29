@@ -58,7 +58,7 @@ internal fun createDataDirectory(directory: Path) {
 
 /**
  * Opens the store of the data directory, created for the user only, with the [key] of the cache on an encrypted
- * installation (encryption R7); `null` after printing why it did not open (storage R14).
+ * installation (encryption R7); `null` after printing why it did not open (storage R14), and the copy to go back to when a newer HERMES upgraded it (storage R37).
  */
 internal fun openStore(env: Map<String, String>, err: (String) -> Unit, clock: java.time.Clock = java.time.Clock.systemUTC(), key: ByteArray? = null): LocalStore? {
     val directory = dataDirectory(env)
@@ -68,6 +68,7 @@ internal fun openStore(env: Map<String, String>, err: (String) -> Unit, clock: j
         LocalStore.open(file, clock, key)
     } catch (e: Exception) {
         err("local database $file: ${e.message}")
+        LocalStore.copyBefore(file, key)?.let { err("To go back to this HERMES, put the copy $it in the place of that file: what was done since that copy is lost.") }
         null
     }
 }

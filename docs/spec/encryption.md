@@ -80,9 +80,9 @@ which HERMES never needs to work.
 
 - **R7.** When an installation is encrypted, every file of the data directory that holds what a tracker gave is
   written encrypted, and only so: the cache `hermes.db`, the learning base `learning.db`, a base set aside
-  (`machine-learning.md` R43), the automatic copies (R12), and whatever HERMES writes beside them while it works
-  (journals, snapshots, files being compressed). An encrypted file that was changed outside HERMES is refused when
-  it is read, not read wrong.
+  (`machine-learning.md` R43), the automatic copies (R12), the copies of the cache kept before an upgrade
+  (`storage.md` R36), and whatever HERMES writes beside them while it works (journals, snapshots, files being
+  compressed). An encrypted file that was changed outside HERMES is refused when it is read, not read wrong.
 - **R8.** When the owner chooses the passphrase of an installation whose data directory holds files in clear,
   HERMES encrypts each of them, checks that each encrypted file opens with the key and holds what the clear one
   held, and only then replaces the clear files; if one step fails, nothing is replaced, no passphrase is kept, and
@@ -110,12 +110,15 @@ which HERMES never needs to work.
   shown after the unlock: "The system keyring is not available (<its answer>): the passphrase is kept nowhere,
   and a forgotten one cannot be recovered." When neither the person nor the keyring has the passphrase, nothing
   recovers the data: "To start over, stop HERMES and move the directory <data directory> away: the cache is read
-  again from the tracker, and the recorded history is lost." HERMES deletes nothing itself while it is locked.
+  again from the tracker, and the recorded history is lost." HERMES deletes nothing itself while it is locked. When the
+  right passphrase was typed and the cache did not open because a newer HERMES upgraded it, the unlock page says in the
+  place of that sentence which copy goes back, when there is one (`storage.md` R37): "To go back to this HERMES, stop it
+  and put the copy <copy> in the place of <file>: what was done since that copy is lost."
 - **R11.** When the owner gives the current passphrase and a new one twice on the settings page ("Change the
   passphrase"), HERMES makes the new one the passphrase of the installation at once, without writing the stores
-  again, and replaces the copy of the keyring (R10); the automatic copies made before stay readable. A wrong
-  current passphrase changes nothing. The settings page says whether the keyring holds the passphrase, and never
-  shows it.
+  again, and replaces the copy of the keyring (R10); the copies made before, automatic or before an
+  upgrade, stay readable. A wrong current passphrase changes nothing. The settings page says whether the keyring holds the
+  passphrase, and never shows it.
 - **R17.** On an encrypted installation, `hermes --check-keyring` (`settings.md` R6) adds the line "passphrase of
   <data directory>: present in the keyring", or "not in the keyring" with what the keyring answered, without
   the passphrase nor its length.
@@ -337,10 +340,12 @@ which HERMES never needs to work.
   temporary files included; a byte changed in an encrypted file is refused; a store opens with its key and only so
   (`EncryptedStoreTest.kt::noTextIsReadableInAnyFile`, `EncryptedStoreTest.kt::refusesAFileChangedOutside`,
   `EncryptedStoreTest.kt::opensOnlyWithItsKey`); the same holds of a running HERMES, its copy of the day and a
-  base it sets aside included (`LockTest.kt::writesNothingReadableWhileItWorks`); a page and a refresh of 500 work
+  base it sets aside included (`LockTest.kt::writesNothingReadableWhileItWorks`), and of the copy of an encrypted cache kept
+  before an upgrade (`UpgradeCopiesTest.kt::followsTheEncryptionOfTheInstallation`); a page and a refresh of 500 work
   items take at most 50 ms more than in clear (`EncryptionBudgetTest.kt::aPageAndARefreshCostLittleMore`).
 - R8: an installation in clear is encrypted file by file, each checked; a failure replaces nothing; a stop on the way
-  leaves an installation in clear, or is finished at the next start (`MigrationTest.kt::encryptsAnInstallationInClear`,
+  leaves an installation in clear, or is finished at the next start; a copy of the cache kept before an upgrade follows it
+  (`UpgradeCopiesTest.kt::followsTheEncryptionOfTheInstallation`, `MigrationTest.kt::encryptsAnInstallationInClear`,
   `MigrationTest.kt::aFailureReplacesNothing`, `MigrationTest.kt::aStopOnTheWayIsDealtWithAtTheNextStart`); the page
   of R9 encrypts what the directory holds (`LockTest.kt::asksOnceHowToProtectAnInstallation`); an encryption that
   stops once its key is written is finished at the next start, never done again under another passphrase
@@ -358,7 +363,8 @@ which HERMES never needs to work.
   a keyring that refuses stops nothing and is said; no page shows the passphrase; no route deletes or resets
   anything while locked (`LockTest.kt::keepsACopyInTheKeyring`, `LockTest.kt::worksWithoutAKeyring`,
   `LockTest.kt::deletesNothingWhileLocked`); a keyring that answers a copy it does not hold with an error is
-  written all the same (`LockTest.kt::writesTheCopyAKeyringDoesNotHold`).
+  written all the same (`LockTest.kt::writesTheCopyAKeyringDoesNotHold`); a cache that a newer HERMES upgraded names the copy
+  to go back to in place of moving the directory away (`LockTest.kt::aNewerCacheNamesTheCopyToGoBackTo`).
 - R18: without a keyring the page of the choice says that no copy would be kept, also when it comes back on a
   refused passphrase; with one, its sentence is unchanged and the probe leaves nothing
   (`LockTest.kt::saysBeforeTheChoiceThatNoCopyCanBeKept`).
@@ -366,7 +372,8 @@ which HERMES never needs to work.
   copy when the entry is missing or the keyring does not answer
   (`LockTest.kt::namesTheKeyringOnlyWhenItHoldsThePassphrase`).
 - R11: the passphrase changes without rewriting the stores, the older copies still open, and the keyring holds
-  the new one (`KeyFileTest.kt::changesThePassphraseAlone`, `LockTest.kt::changingThePassphraseUpdatesTheKeyring`).
+  the new one (`KeyFileTest.kt::changesThePassphraseAlone`, `LockTest.kt::changingThePassphraseUpdatesTheKeyring`); a copy
+  kept before an upgrade opens too (`UpgradeCopiesTest.kt::followsTheEncryptionOfTheInstallation`).
 - R17: the line of the diagnostic in its two states, without the passphrase nor its length
   (`LaunchTest.kt::checksTheKeyringForThePassphrase`).
 - R12: an encrypted copy reads back, has the size of a compressed one, and opens on another machine with the
@@ -440,7 +447,8 @@ Approved with decision 0015, whose trial of 2026-12-25 ran what follows on the l
   also leaves out the pages that hold what was deleted), the copy encrypted in place with the library's own re-keying
   (`PRAGMA rekey`, which takes the raw key), opened with the key and compared with the clear one by its schema
   version and the rows of each table; an automatic copy is read and written again as an encrypted installation
-  writes them; a base set aside, which may not open at all, is sealed as it is, with what SQLite left beside it.
+  writes them; a copy of the cache kept before an upgrade (`storage.md` R36) is encrypted as the cache is, with its key; a
+  base set aside, which may not open at all, is sealed as it is, with what SQLite left beside it.
   Only then the key file is written, under a name of its own, the encrypted files take the names of those in
   clear, the files in clear that have no encrypted namesake are deleted, and the key file takes its name, last.
   `Encrypting.recover`, called at each start, deletes what a stop left before the key file was written, so that the
@@ -561,8 +569,8 @@ the installation was encrypted.
 | R4 | `Lock.kt` (`lockPages`), `SharePages.kt` (`fromAnotherMachine`) | `LockTest.kt` |
 | R5 | `ImportCommand.kt`, `Desktop.kt` (`Machine.readPassphrase`) | `ImportCommandTest.kt` |
 | R6 | `Protection.kt`, `Driver.kt`, `Lock.kt` (`secretForm`, `formFields`) | `KeyFileTest.kt`, `EncryptedStoreTest.kt`, `LockTest.kt` |
-| R7 | `Driver.kt`, `LocalStore.kt`, `LearningStore.kt`, `Sealed.kt`, `Record.kt` (`setAside`) | `EncryptedStoreTest.kt`, `LockTest.kt`, `EncryptionBudgetTest.kt` |
-| R8 | `Encrypting.kt` (`Encrypting`, `Durable`), `Protection.kt` (`ProtectionFile.write`), `Lock.kt` (`Door.protect`) | `MigrationTest.kt`, `LockTest.kt` |
+| R7 | `Driver.kt`, `LocalStore.kt`, `UpgradeCopies.kt`, `LearningStore.kt`, `Sealed.kt`, `Record.kt` (`setAside`) | `EncryptedStoreTest.kt`, `UpgradeCopiesTest.kt`, `LockTest.kt`, `EncryptionBudgetTest.kt` |
+| R8 | `Encrypting.kt` (`Encrypting`, `Durable`), `Protection.kt` (`ProtectionFile.write`), `Lock.kt` (`Door.protect`) | `MigrationTest.kt`, `UpgradeCopiesTest.kt`, `LockTest.kt` |
 | R9 | `Protection.kt`, `Passphrase.kt`, `Lock.kt` (`doorState`, `Door.protect`, `Door.stayInClear`, `Door.askAgain`), `SettingsPage.kt` | `KeyFileTest.kt`, `PassphraseTest.kt`, `LockTest.kt`, `ImportCommandTest.kt` |
 | R10 | `Lock.kt` (`Door.keepCopy`, `passphraseAccount`), `Token.kt` (`Keyring`), `HomePage.kt` | `LockTest.kt` |
 | R18, R19 | `Lock.kt` (`Door.keyringRefusal`, `Door.holdsCopy`, `lockPages`), `messages.properties`, `messages_fr.properties` | `LockTest.kt` |

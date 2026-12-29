@@ -85,7 +85,7 @@ class StoreTest {
         assertEquals("rwxr-xr-x", permissions(shared))
     }
 
-    /** storage R14: a directory that cannot be created, or a file of a newer HERMES, stops the start with the message and code 2; --version opens nothing. */
+    /** storage R14, R37: a directory that cannot be created, or a file of a newer HERMES, stops the start with the message, the copy to go back to and code 2; --version opens nothing. */
     @Test
     fun stopsWhenTheStoreDoesNotOpen() = runTest {
         val blocked = dir.resolve("blocked").apply { writeText("a file where the data directory should be") }
@@ -101,6 +101,14 @@ class StoreTest {
             // Which version it knows is for StorageTest to say.
             err.single().replace(Regex("(?<=newer than version )\\d+"), "<known>"),
         )
+
+        // The copy that the upgrade kept is named, the newest that this HERMES knows (storage R37).
+        err.clear()
+        val copy = Files.createDirectories(newer.resolveSibling("backups")).resolve("hermes-v11-2026-12-29.db").apply { writeText("a copy") }
+        copy.resolveSibling("hermes-v98-2026-12-30.db").writeText("another")
+        assertEquals(Launch.Exit(2), run("--profile", exampleProfile(), env = inClear(mapOf("XDG_DATA_HOME" to "$dir/newer"))))
+        assertEquals("To go back to this HERMES, put the copy $copy in the place of that file: what was done since that copy is lost.", err.last())
+        assertEquals(2, err.size)
 
         assertEquals(Launch.Exit(0), run("--version", env = mapOf("XDG_DATA_HOME" to "$dir/unused")))
         assertTrue(!dir.resolve("unused").exists())

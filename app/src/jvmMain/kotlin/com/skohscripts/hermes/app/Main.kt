@@ -618,7 +618,7 @@ private suspend fun serve(
     if (standing != null && dataFolder != null && keyring != null) {
         door = Door(dataFolder, standing, keyring, desktop.machine.wait, if (network) ::fromAnotherMachine else { _ -> false }) { key ->
             var failure: String? = null
-            val now = withContext(Dispatchers.IO) { openStores(product.recorded().first(), env, dataFolder, key) { failure = it; err(it) } } ?: return@Door failure ?: "the local database did not open"
+            val now = withContext(Dispatchers.IO) { openStores(product.recorded().first(), env, dataFolder, key) { failure = failure ?: it; err(it) } } ?: return@Door failure ?: "the local database did not open"
             val ready = ready(now)
             // The roles file is read, and the pages are added to the server that runs.
             withContext(Dispatchers.IO) { application.pages(ready) }

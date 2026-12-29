@@ -25,6 +25,7 @@ import com.skohscripts.hermes.core.product.ReleasePart
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.storage.db.HermesDatabase
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
@@ -399,8 +400,8 @@ class LocalStore private constructor(
         private const val HISTORY_DATA_AT = "historyDataAt"
 
         /**
-         * Opens [file], creating it or upgrading its schema in one transaction (storage R1, R2), or refuses it
-         * without writing (R3, R4). The version is read here, not by the driver's schema constructor, which would
+         * Opens [file], creating it or upgrading its schema in one transaction (storage R1, R2), once a copy of what it
+         * held is kept (R36), or refuses it without writing (R3, R4). The version is read here, not by the driver's schema constructor, which would
          * open a newer file silently (storage § Decisions). With a [key], 32 bytes, the file is encrypted with it, and
          * only so (encryption R7): a file in clear, or one of another key, is refused with SQLite's error.
          */
@@ -409,6 +410,9 @@ class LocalStore private constructor(
             try {
                 val database = HermesDatabase(driver)
                 val schema = HermesDatabase.Schema
+                // Before the transaction, in which SQLite copies nothing (R36).
+                val held = driver.long("PRAGMA user_version")
+                val copy = if (held in 1 until schema.version) UpgradeCopies.keep(file, held, key, LocalDate.now(clock.withZone(ZoneId.systemDefault()))) else null
                 database.transaction {
                     val version = driver.long("PRAGMA user_version")
                     when {
@@ -425,11 +429,20 @@ class LocalStore private constructor(
                         }
                     }
                 }
+                if (copy != null) UpgradeCopies.prune(file, copy)
                 return LocalStore(driver, database, clock)
             } catch (e: Throwable) {
                 driver.close()
                 throw e
             }
+        }
+
+        /** The copy that this HERMES can go back to when a newer one upgraded [file] (storage R37); `null` when none did, or no copy is left. */
+        fun copyBefore(file: Path, key: ByteArray? = null): Path? {
+            if (!Files.isRegularFile(file)) return null
+            val known = HermesDatabase.Schema.version
+            val newer = runCatching { storeDriver(file, key).use { it.long("PRAGMA user_version") } > known }.getOrDefault(false)
+            return if (newer) UpgradeCopies.list(file).lastOrNull { it.version <= known }?.file else null
         }
 
         private fun JdbcSqliteDriver.long(sql: String): Long =

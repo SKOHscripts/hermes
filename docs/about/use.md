@@ -53,10 +53,24 @@ need no administrator right.
    ([The CI robot](#the-ci-robot)).
 
 Your profile (`~/.config/hermes`), your data (`~/.local/share/hermes`) and the entry of your applications menu are
-elsewhere, and stay. An older HERMES refuses the data that a newer one has upgraded: to be able to go back, copy
-`~/.local/share/hermes` before you start the new version. Until version 0.7.0, a second command, `hermes-desktop`,
+elsewhere, and stay. Until version 0.7.0, a second command, `hermes-desktop`,
 opened the window: `hermes` now does it, so start it once from its folder and press "Update" on the home page, for your
 applications menu to open it, and add `--no-window` where you started `hermes` as a service.
+
+**To go back to the version before.** An older HERMES refuses the data that a newer one has upgraded, so from version
+1.3.0 HERMES keeps a checked copy of `hermes.db` before each change of its format, in `~/.local/share/hermes/backups`:
+`hermes-v11-<day>.db` is the one that version 1.2.0 opens, encrypted as your data is, and the 3 newest stay. Quit HERMES,
+delete `hermes.db` and any file whose name starts with `hermes.db-`, move the copy to `~/.local/share/hermes/hermes.db`,
+then install the version before: the lines of the installation, with `releases/download/v1.2.0` in place of
+`releases/latest/download`. What you did in HERMES since the update is lost, your settings and your links among it; what
+it wrote in your trackers stays there.
+
+- **The history** recorded in `learning.db` changes of format too: move that file away as well, start the version before,
+  then press "Restore the copy of <day>" on the page "Learning", for the last day before the update, or the day of the
+  update when it is the last one. What was recorded since that copy is missing.
+- **Your profile**: the version before refuses a key that it does not know, and names it when it starts; take it out.
+- When HERMES cannot keep that copy, because the disk is full for example, it changes nothing, says why, and does not
+  start: free some space, then start it again, or go on with the version before.
 
 ## First start
 

@@ -1050,6 +1050,39 @@ class LockTest {
     }
 
     /**
+     * encryption R10: a cache that a newer HERMES upgraded keeps HERMES locked, and the unlock page names the copy that the
+     * upgrade kept (storage R37) in place of moving the data away, which would lose the recorded history; put back, the copy
+     * opens.
+     */
+    @Test
+    fun aNewerCacheNamesTheCopyToGoBackTo() = runBlocking {
+        createDataDirectory(folder)
+        val cache = folder.resolve("hermes.db")
+        LocalStore.open(cache).close()
+        val copy = Files.createDirectories(folder.resolve("backups")).resolve("hermes-v11-2026-12-29.db")
+        Files.copy(cache, copy)
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$cache").use { c -> c.createStatement().use { it.execute("PRAGMA user_version = 99") } }
+        val (protection, key) = ProtectionFile.choose(passphrase.toCharArray(), 1_000)
+        Encrypting(folder).encrypt(protection, key)
+        val hermes = start()
+        val browser = browser(hermes)
+        val startOver = "To start over, stop HERMES and move the directory $folder away"
+        assertTrue(startOver in browser.get("/unlock").bodyAsText())
+        val answer = browser.unlock()
+        assertEquals(HttpStatusCode.InternalServerError, answer.status)
+        for (page in listOf(answer.bodyAsText(), browser.get("/unlock").bodyAsText())) {
+            assertTrue("To go back to this HERMES, stop it and put the copy $copy in the place of $cache: what was done since that copy is lost." in page, page)
+            assertFalse(startOver in page, page)
+        }
+        assertTrue("<p role=\"alert\">HERMES stays locked: local database $cache: The local database $cache has schema version 99, newer than" in answer.bodyAsText())
+        assertEquals(listOf("local database $cache: ", "To go back to "), listOf(err[0].take("local database $cache: ".length), err[1].take("To go back to ".length)))
+        hermes.quitNow()
+
+        Files.move(copy, cache, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        assertEquals(HttpStatusCode.SeeOther, browser(start()).unlock().status)
+    }
+
+    /**
      * encryption R7: while an unlocked installation works, what a refresh writes is encrypted, and only so: the
      * cache, the learning base, the copy of the day, and a base found in clear, which is set aside sealed; no file
      * of the data directory holds a text of the tracker.
