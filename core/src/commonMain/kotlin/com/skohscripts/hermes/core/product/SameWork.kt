@@ -4,6 +4,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.guards.fold
 import com.skohscripts.hermes.core.learning.Resemblance
+import com.skohscripts.hermes.core.learning.TermVector
 import com.skohscripts.hermes.core.learning.closeness
 import com.skohscripts.hermes.core.learning.comparedText
 import com.skohscripts.hermes.core.queues.epochDay
@@ -56,15 +57,17 @@ fun alike(items: Map<ItemRef, WorkItem>, live: Set<ItemRef>, written: Map<ItemRe
     val withLive = { one: ItemRef, other: ItemRef -> one in live || other in live }
     val compared = HashSet<ItemRef>()
     near(withLive) { one, other -> compared += one.ref; compared += other.ref }
-    val texts = compared.associateWith { resemblance.read(written.getValue(it)) }
+    val words = compared.associateWith { resemblance.words(written.getValue(it)) }
+    val characters = HashMap<ItemRef, TermVector>()
+    fun charactersOf(ref: ItemRef) = characters.getOrPut(ref) { resemblance.characters(written.getValue(ref)) }
     val found = mutableListOf<Alike>()
     val compare = { one: One, other: One ->
         val sameTitle = one.title != null && one.title == other.title
-        val (a, b) = texts.getValue(one.ref) to texts.getValue(other.ref)
         val bar = if (sameTitle) SAME_TITLE_CLOSENESS else SAME_WORK_CLOSENESS
-        // Their characters alone cannot make the rest: most pairs stop here.
-        if ((a.words cosine b.words) >= 2 * bar - 1) {
-            val close = closeness(a, b)
+        val byWords = words.getValue(one.ref) cosine words.getValue(other.ref)
+        // Their characters, longer to read, cannot make the rest alone: most pairs stop here.
+        if (byWords >= 2 * bar - 1) {
+            val close = (byWords + (charactersOf(one.ref) cosine charactersOf(other.ref))) / 2
             if (close >= bar) found += Alike(one.ref, other.ref, sameTitle, close)
         }
     }

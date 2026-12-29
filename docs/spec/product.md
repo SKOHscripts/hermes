@@ -432,7 +432,7 @@ taken alone.
   - The work items are those of the trackers whose parts hold both `backlog` and `links` (R48).
   - Work items of three trackers or more make one proposal when each looks like each of the others. A proposal holds one
     work item of each tracker at most, and a work item is in one proposal at most: the same titles are joined first,
-    then the closest texts.
+    then the closest texts, and of those as close, the pairs with an open work item.
   - The work items that a person confirmed as the same work count as one: another that looks like all that are not yet
     answered with it is proposed with them. No proposal holds two work items that a person said not to be the same work.
   - HERMES compares the texts in memory, outside any request, within 10 seconds of a change of the cache, and keeps the
@@ -1041,6 +1041,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - *A proposal on an item that is closed since*: it is withdrawn when both are closed for more than 30 days.
 - *Hundreds of same titles* ("test", "update"): a title of one word, and a title that more than 5 items of a tracker
   bear, are not the same title; their texts are still compared, at 0.75.
+- *A title of one word without description* ("Release"): it says nothing by itself, and nothing is proposed of it.
 - *A message that a robot writes in each repository*: its texts are close and the work is not the same. It is proposed until a
   person refuses it (§ Decisions and pitfalls, "What the first rule got wrong").
 - *A person with two accounts in one tracker*: two people, until the administrator joins them.
@@ -1053,7 +1054,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   the same figure learned on this tracker alone (R39).
 - **Performance**, on the JVM with 4 cores and 8 GB of memory, for 10 trackers and 50,000 work items of which 5,000
   open: any page in under 1 s from the cache; the proposals of R21 recomputed in under 10 s, in the background, after
-  a refresh; the forecast of a product release over 10 trackers, 10,000 trials, in under 1 s.
+  a refresh (held for 3 trackers of 5,000: 5 s on 2026-12-29, on public texts; not yet for 50,000, of which 8,200 open or
+  just closed: 17 to 19 s); the forecast of a product release over 10 trackers, 10,000 trials, in under 1 s.
 - **Reading**: a refresh asks for the links in pages of 100 work items, never by one request for each, and a product
   of one tracker does not ask for them. On GitHub, a refresh of the suite when nothing changed costs fewer than 20
   requests. Not held yet: 23 on 2026-12-27, 18 of them before the links (§ Decisions and pitfalls).

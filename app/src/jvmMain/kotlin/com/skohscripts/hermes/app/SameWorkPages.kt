@@ -28,6 +28,8 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -118,7 +120,8 @@ internal class SameWorks(private val product: List<Reached>, private val store: 
             last = withContext(Dispatchers.Default) {
                 val since = "${asked.second.minusDays(LIVE_DAYS)}"
                 val live = items.filterValues { it.state == WorkItemState.OPEN || it.closedAt.orEmpty().take(since.length) >= since }.keys
-                val written = ownTexts(items)
+                // Their habits are those of each tracker: each is prepared on its own.
+                val written = items.entries.groupBy({ it.key.tracker }) { it.toPair() }.values.map { all -> async { ownTexts(all.toMap()) } }.awaitAll().fold(emptyMap<ItemRef, String>()) { sum, one -> sum + one }
                 val resemblance = Resemblance(written.values.asSequence())
                 Compared(alike(items, live, written, resemblance), written, resemblance)
             }

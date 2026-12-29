@@ -50,10 +50,12 @@ class Resemblance(texts: Sequence<String>) {
         characterRarity = Rarity(characters)
     }
 
-    fun read(text: String): ComparedText = wordsOf(text).let { ComparedText(wordRarity.weigh(wordTerms(it)), characterRarity.weigh(characterTerms(it))) }
+    fun read(text: String) = ComparedText(words(text), characters(text))
 
-    /** The words of a [text] alone, ten times faster to read. */
+    /** The words of a [text], ten times faster to read than its characters. */
     fun words(text: String): TermVector = wordRarity.weigh(wordTerms(wordsOf(text)))
+
+    fun characters(text: String): TermVector = characterRarity.weigh(characterTerms(wordsOf(text)))
 
     /** The [count] words of both texts that weigh most in what makes them close, as [one] writes them. */
     fun shared(one: String, other: String, count: Int): List<String> {
