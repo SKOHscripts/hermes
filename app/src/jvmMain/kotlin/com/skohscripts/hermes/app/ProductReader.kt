@@ -185,6 +185,8 @@ internal suspend fun refreshProduct(trackers: List<Reached>, store: LocalStore, 
     read.firstOrNull()?.record?.backUp()
     read.firstOrNull()?.record?.replay()
     for (one in read) one.record?.catchUp(one.tracker, store)
+    // Once all are read: a product release counts the work items of several (product R69).
+    if (read.isNotEmpty()) withContext(Dispatchers.IO) { store.followReleases(product) }
 }
 
 private suspend fun readProduct(trackers: List<Reached>, store: LocalStore, product: List<Reached>): List<Refreshed> = coroutineScope {

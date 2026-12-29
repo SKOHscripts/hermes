@@ -1,0 +1,604 @@
+ id="content">
+      <div class="title-row">
+        <div>
+          <h1>Releases</h1>
+          <p class="muted">example-group/example-project on gitlab.example.org · last refresh <span class="mono">TIME</span></p>
+        </div>
+        <div class="actions">
+          <form action="/refresh?back=%2Fmilestones" method="post" id="refresh"><button type="submit" class="button-text">Refresh</button></form>
+        </div>
+      </div>
+      <section class="card" aria-label="Figures">
+        <dl class="figures">
+          <div>
+            <dt>work items a week, over the last 12 weeks</dt>
+            <dd><span class="figure">0.67</span></dd>
+          </div>
+          <div>
+            <dt>units of remaining effort</dt>
+            <dd><span class="figure">≈ 3.8</span></dd>
+          </div>
+          <div>
+            <dt>open releases</dt>
+            <dd><span class="figure">2</span></dd>
+          </div>
+          <div>
+            <dt>with a due date</dt>
+            <dd><span class="figure">2</span></dd>
+          </div>
+        </dl>
+        <div class="method muted">
+          <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
+          <p>Cautious dates: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>
+        </div>
+      </section>
+      <div class="table-card" id="releases" role="region" tabIndex="0" aria-label="Releases of example-group/example-project">
+        <table>
+          <caption>Releases of example-group/example-project</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="col-main">Title</th>
+              <th scope="col" class="col-text fold-2">Risk</th>
+              <th scope="col" class="col-progress">Progress</th>
+              <th scope="col" class="col-key fold-4">Remaining</th>
+              <th scope="col" class="col-date fold-3">Due date</th>
+              <th scope="col" class="col-date fold-2">Projected end</th>
+              <th scope="col" class="col-date fold-4">Cautious date (P85)</th>
+              <th scope="col" class="col-actions">Edit</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="col-main"><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span><br><span class="sub">Second release</span>
+                <div class="folded"><span class="folded-2"><span class="folded-name">Risk</span> <span class="chip">ok</span></span><span class="folded-4"><span class="folded-name">Remaining</span> 1 (≈ 0.8 units)</span><span class="folded-3"><span class="folded-name">Due date</span> <span class="mono">2026-04-15</span> (in 28 days)<br><span class="sub">from 2026-03-02</span></span><span class="folded-2"><span class="folded-name">Projected end</span> <span class="mono">2026-03-26</span> (on time)</span><span class="folded-4"><span class="folded-name">Cautious date (P85)</span> <span class="mono">2026-09-18</span> (+156 d)</span></div>
+              </td>
+              <td class="col-text fold-2"><span class="chip">ok</span></td>
+              <td class="col-progress"><span class="bar"><progress max="100" value="50" aria-label="Progress"></progress><span class="bar-value">50 %</span></span><span class="bar-note muted">1 of 2 done</span></td>
+              <td class="col-key fold-4">1 (≈ 0.8 units)</td>
+              <td class="col-date fold-3"><span class="mono">2026-04-15</span> (in 28 days)<br><span class="sub">from 2026-03-02</span></td>
+              <td class="col-date fold-2"><span class="mono">2026-03-26</span> (on time)</td>
+              <td class="col-date fold-4"><span class="mono">2026-09-18</span> (+156 d)</td>
+              <td class="col-actions">
+                <details class="menu menu-end" name="menu"><summary aria-label="Edit 0.2">Edit</summary>
+                  <div>
+                    <form action="/milestones/2" method="post">
+                      <p><label>Title <input type="text" name="title" value="0.2"></label></p>
+                      <p><label>Start date <input type="date" name="startDate" value="2026-03-02" placeholder="YYYY-MM-DD"></label></p>
+                      <p><label>Due date <input type="date" name="dueDate" value="2026-04-15" placeholder="YYYY-MM-DD"></label></p>
+                      <p><label>Description <textarea rows="3" name="description">**Second** release</textarea></label></p>
+                      <p><label>State <select name="state"><option value="">unchanged</option><option value="close">close</option></select></label></p>
+                      <p><button type="submit">Save</button></p>
+                    </form>
+                  </div>
+                </details>
+              </td>
+            </tr>
+            <tr>
+              <td class="col-main"><span class="mono"><a href="/milestones/0.3" data-local="true">0.3</a></span>
+                <div class="folded"><span class="folded-2"><span class="folded-name">Risk</span> <span class="chip chip-watch">at risk</span></span><span class="folded-4"><span class="folded-name">Remaining</span> 2</span><span class="folded-3"><span class="folded-name">Due date</span> <span class="mono">2026-04-20</span> (in 33 days)<br><span class="sub">from 2026-04-01</span></span><span class="folded-2"><span class="folded-name">Projected end</span> <span class="mono">2026-04-23</span> (+3 d), from 2026-04-01</span><span class="folded-4"><span class="folded-name">Cautious date (P85)</span> <span class="mono">2026-10-02</span> (+165 d)</span></div>
+              </td>
+              <td class="col-text fold-2"><span class="chip chip-watch">at risk</span></td>
+              <td class="col-progress"><span class="bar"><progress class="watch" max="100" value="10" aria-label="Progress"></progress><span class="bar-value">10 %</span></span><span class="bar-note muted">0 of 2 done</span></td>
+              <td class="col-key fold-4">2</td>
+              <td class="col-date fold-3"><span class="mono">2026-04-20</span> (in 33 days)<br><span class="sub">from 2026-04-01</span></td>
+              <td class="col-date fold-2"><span class="mono">2026-04-23</span> (+3 d), from 2026-04-01</td>
+              <td class="col-date fold-4"><span class="mono">2026-10-02</span> (+165 d)</td>
+              <td class="col-actions">
+                <details class="menu menu-end" name="menu"><summary aria-label="Edit 0.3">Edit</summary>
+                  <div>
+                    <form action="/milestones/3" method="post">
+                      <p><label>Title <input type="text" name="title" value="0.3"></label></p>
+                      <p><label>Start date <input type="date" name="startDate" value="2026-04-01" placeholder="YYYY-MM-DD"></label></p>
+                      <p><label>Due date <input type="date" name="dueDate" value="2026-04-20" placeholder="YYYY-MM-DD"></label></p>
+                      <p><label>Description <textarea rows="3" name="description"></textarea></label></p>
+                      <p><label>State <select name="state"><option value="">unchanged</option><option value="close">close</option></select></label></p>
+                      <p><button type="submit">Save</button></p>
+                    </form>
+                  </div>
+                </details>
+              </td>
+            </tr>
+            <tr>
+              <td class="col-main"><span class="mono"><a href="/milestones/Later" data-local="true">Later</a></span>
+                <div class="folded"><span class="folded-2"><span class="folded-name">Risk</span> <span class="chip">ok</span></span><span class="folded-4"><span class="folded-name">Remaining</span> 1</span><span class="folded-2"><span class="folded-name">Projected end</span> <span class="mono">2026-03-30</span></span><span class="folded-4"><span class="folded-name">Cautious date (P85)</span> <span class="mono">2026-09-18</span></span></div>
+              </td>
+              <td class="col-text fold-2"><span class="chip">ok</span></td>
+              <td class="col-progress"><span class="bar zero"><progress max="100" value="0" aria-label="Progress"></progress><span class="bar-value">0 %</span></span><span class="bar-note muted">0 of 1 done</span></td>
+              <td class="col-key fold-4">1</td>
+              <td class="col-date fold-3"></td>
+              <td class="col-date fold-2"><span class="mono">2026-03-30</span></td>
+              <td class="col-date fold-4"><span class="mono">2026-09-18</span></td>
+              <td class="col-actions"></td>
+            </tr>
+            <tr>
+              <td class="col-main"><span class="mono"><a href="/milestones/0.1" data-local="true">0.1</a></span><br><span class="sub">First</span>
+                <div class="folded"><span class="folded-2"><span class="folded-name">Risk</span> <span class="chip chip-done">closed</span> <span class="chip chip-done">done</span></span><span class="folded-4"><span class="folded-name">Remaining</span> 0</span><span class="folded-3"><span class="folded-name">Due date</span> <span class="mono">2026-03-10</span> (8 days ago)<br><span class="sub">from 2026-01-01</span></span></div>
+              </td>
+              <td class="col-text fold-2"><span class="chip chip-done">closed</span> <span class="chip chip-done">done</span></td>
+              <td class="col-progress"><span class="bar"><progress class="done" max="100" value="100" aria-label="Progress"></progress><span class="bar-value">100 %</span></span><span class="bar-note muted">8 of 8 done</span></td>
+              <td class="col-key fold-4">0</td>
+              <td class="col-date fold-3"><span class="mono">2026-03-10</span> (8 days ago)<br><span class="sub">from 2026-01-01</span></td>
+              <td class="col-date fold-2"></td>
+              <td class="col-date fold-4"></td>
+              <td class="col-actions">
+                <details class="menu menu-end" name="menu"><summary aria-label="Edit 0.1">Edit</summary>
+                  <div>
+                    <form action="/milestones/1" method="post">
+                      <p><label>Title <input type="text" name="title" value="0.1"></label></p>
+                      <p><label>Start date <input type="date" name="startDate" value="2026-01-01" placeholder="YYYY-MM-DD"></label></p>
+                      <p><label>Due date <input type="date" name="dueDate" value="2026-03-10" placeholder="YYYY-MM-DD"></label></p>
+                      <p><label>Description <textarea rows="3" name="description">First</textarea></label></p>
+                      <p><label>State <select name="state"><option value="">unchanged</option><option value="reopen">reopen</option></select></label></p>
+                      <p><button type="submit">Save</button></p>
+                    </form>
+                  </div>
+                </details>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <details class="fold" id="origin"><summary>Where this comes from <span class="muted">the method, the data, how often it was right here, and what it does not know</span></summary>
+        <h3>Projected end</h3>
+        <dl class="origin">
+          <div>
+            <dt>Method</dt>
+            <dd>
+              <p>The remaining effort divided by the throughput of the team, in working days.</p>
+              <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
+            </dd>
+          </div>
+          <div>
+            <dt>Data</dt>
+            <dd>
+              <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
+            </dd>
+          </div>
+          <div>
+            <dt>How often it was right here</dt>
+            <dd>
+              <p>Not measured: HERMES does not record the work items of this project.</p>
+            </dd>
+          </div>
+          <div>
+            <dt>What it does not know</dt>
+            <dd>
+              <p>It knows the past of this project, not a change in the team or in the way of working.</p>
+            </dd>
+          </div>
+        </dl>
+        <h3>Cautious date and chances by date (P50, P85, P95)</h3>
+        <dl class="origin">
+          <div>
+            <dt>Method</dt>
+            <dd>
+              <p>10000 trials with the seed 1234, each drawing past weeks until the remaining effort is done. 85 % of them end by the cautious date.</p>
+            </dd>
+          </div>
+          <div>
+            <dt>Data</dt>
+            <dd>
+              <p>The last 26 weeks, 2 of them with work done.</p>
+              <p>Under 4 such weeks, they are not to be trusted.</p>
+            </dd>
+          </div>
+          <div>
+            <dt>How often it was right here</dt>
+            <dd>
+              <p>Not measured: HERMES does not record the work items of this project.</p>
+            </dd>
+          </div>
+          <div>
+            <dt>What it does not know</dt>
+            <dd>
+              <p>It knows the past of this project, not a change in the team or in the way of working.</p>
+            </dd>
+          </div>
+        </dl>
+      </details>
+      <details class="fold" id="roadmap"><summary>Roadmap <span class="muted">3 releases, from 2026-01-01 to 2026-04-23 · 1 late</span></summary>
+        <p>From 2026-01-01 to 2026-04-23. In each bar, the box is the plan of the release, filled as far as its progress; a dashed line runs from its due date to a later projected end; the vertical line is the current day, 2026-03-18.</p>
+        <div class="table-card" role="region" tabIndex="0" aria-label="Roadmap of example-group/example-project">
+          <table>
+            <caption>Roadmap of example-group/example-project</caption>
+            <thead>
+              <tr>
+                <th scope="col">Release</th>
+                <th scope="col">Start</th>
+                <th scope="col">End</th>
+                <th scope="col">Timeline</th>
+                <th scope="col">Progress</th>
+                <th scope="col">Load</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><a href="/milestones/0.1" data-local="true">0.1</a></td>
+                <td>2026-01-01</td>
+                <td>2026-03-10</td>
+                <td>
+                  <svg xmlns="http://www.w3.org/2000/svg" class="bar-done" role="img" aria-label="0.1: from 2026-01-01 to 2026-03-10, 100 % done" viewBox="0 0 100 6" preserveAspectRatio="none"><line x1="0.0" y1="0" x2="0.0" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><line x1="27.68" y1="0" x2="27.68" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><line x1="52.68" y1="0" x2="52.68" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><line x1="80.36" y1="0" x2="80.36" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><rect x="0.0" y="1" width="60.71" height="4" fill="currentColor" opacity="0.5"/><rect x="0.0" y="1" width="60.71" height="4" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke"/><line x1="67.86" y1="0" x2="67.86" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="2"/></svg>
+                </td>
+                <td>100 %</td>
+                <td>remaining 0, window capacity 6</td>
+              </tr>
+              <tr>
+                <td><a href="/milestones/0.2" data-local="true">0.2</a></td>
+                <td>2026-03-02</td>
+                <td>2026-04-15</td>
+                <td>
+                  <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="0.2: from 2026-03-02 to 2026-04-15, 50 % done" viewBox="0 0 100 6" preserveAspectRatio="none"><line x1="0.0" y1="0" x2="0.0" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><line x1="27.68" y1="0" x2="27.68" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><line x1="52.68" y1="0" x2="52.68" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><line x1="80.36" y1="0" x2="80.36" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><rect x="53.57" y="1" width="19.65" height="4" fill="currentColor" opacity="0.5"/><rect x="53.57" y="1" width="39.29" height="4" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke"/><line x1="67.86" y1="0" x2="67.86" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="2"/></svg>
+                </td>
+                <td>50 %</td>
+                <td>remaining 1, window capacity 4</td>
+              </tr>
+              <tr>
+                <td><a href="/milestones/0.3" data-local="true">0.3</a></td>
+                <td>2026-04-01</td>
+                <td>2026-04-20</td>
+                <td>
+                  <svg xmlns="http://www.w3.org/2000/svg" class="bar-error" role="img" aria-label="0.3: from 2026-04-01 to 2026-04-20, 10 % done, projected end 2026-04-23" viewBox="0 0 100 6" preserveAspectRatio="none"><line x1="0.0" y1="0" x2="0.0" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><line x1="27.68" y1="0" x2="27.68" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><line x1="52.68" y1="0" x2="52.68" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><line x1="80.36" y1="0" x2="80.36" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><rect x="80.36" y="1" width="1.70" height="4" fill="currentColor" opacity="0.5"/><rect x="80.36" y="1" width="16.96" height="4" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke"/><line x1="97.32" y1="3" x2="100.0" y2="3" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="2" stroke-dasharray="6 4"/><line x1="67.86" y1="0" x2="67.86" y2="6" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="2"/></svg>
+                </td>
+                <td>10 %</td>
+                <td><span class="chip chip-error">spills to 2026-04-23</span> remaining 2, window capacity 2</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Overlaps</h3>
+        <p class="empty">By the projected ends, no release is still running at the start of the next one.</p>
+        <h3>Gaps</h3>
+        <p class="empty">No gap.</p>
+        <h3>Rebalancing</h3>
+        <p>A release is overloaded when what remains exceeds what the team delivers in its window: the throughput × the working days from its start to its due date ÷ 5.</p>
+        <p class="empty">No release is overloaded.</p>
+      </details>
+      <details class="fold" id="new-milestone"><summary>New release <span class="muted">its title, its dates and its description</span></summary>
+        <form action="/milestones" method="post">
+          <p><label>Title <input type="text" name="title" required="required"></label></p>
+          <p><label>Start date <input type="date" name="startDate" placeholder="YYYY-MM-DD"></label></p>
+          <p><label>Due date <input type="date" name="dueDate" placeholder="YYYY-MM-DD"></label></p>
+          <p><label>Description <textarea rows="3" name="description"></textarea></label></p>
+          <p><button type="submit">Create the release</button></p>
+        </form>
+      </details>
+    
+==
+ id="content">
+      <div class="title-row">
+        <div>
+          <h1>Release 0.1</h1>
+          <p class="muted">example-group/example-project on gitlab.example.org · last refresh <span class="mono">TIME</span></p>
+        </div>
+        <div class="actions">
+          <form action="/refresh?back=%2Fmilestones%2F0.1" method="post" id="refresh"><button type="submit" class="button-text">Refresh</button></form>
+<a href="/milestones" class="button button-secondary">All releases</a><a href="/work-items?state=all&amp;milestone=0.1" class="button button-secondary">Its work items</a></div>
+      </div>
+      <section class="dashboard">
+        <p class="muted"><span class="chip chip-done">done</span> · starts on <span class="mono">2026-01-01</span> · due on <span class="mono">2026-03-10</span> (8 days ago)</p>
+        <p>First</p>
+        <section class="card" aria-label="Figures of 0.1">
+          <dl class="figures">
+            <div>
+              <dt>progress</dt>
+              <dd><span class="figure">100 %</span><span class="muted">8 of 8 done</span></dd>
+            </div>
+            <div>
+              <dt>work items remaining</dt>
+              <dd><span class="figure zero">0</span></dd>
+            </div>
+            <div>
+              <dt>projected end</dt>
+              <dd><span class="figure zero">–</span></dd>
+            </div>
+            <div>
+              <dt>cautious date (P85)</dt>
+              <dd><span class="figure zero">–</span></dd>
+            </div>
+          </dl>
+          <div class="method muted">
+            <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
+            <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
+          </div>
+        </section>
+        <h2>Open work items by state</h2>
+        <p class="empty">No open work item has a workflow state.</p>
+        <h2>Burn-up</h2>
+        <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Burn-up of 0.1: scope 8, delivered 8 on 2026-03-18" viewBox="0 0 100 36" preserveAspectRatio="none"><polyline points="3.8,0.0 3.8,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="12.1,0.0 12.1,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="20.5,0.0 20.5,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="28.8,0.0 28.8,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="37.3,0.0 37.3,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="45.8,0.0 45.8,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="54.0,0.0 54.0,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="62.5,0.0 62.5,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="70.7,0.0 70.7,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="79.2,0.0 79.2,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="87.7,0.0 87.7,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="95.3,0.0 95.3,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="97.8,0.0 97.8,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" stroke-dasharray="8 3 2 3"/><polyline points="80.3,0.0 80.5,0.0 80.8,0.0 81.1,0.0 81.4,0.0 81.6,0.0 81.9,0.0 82.2,0.0 82.5,0.0 82.7,0.0 83.0,0.0 83.3,0.0 83.6,0.0 83.8,0.0 84.1,0.0 84.4,0.0 84.7,0.0 84.9,0.0 85.2,0.0 85.5,0.0 85.8,0.0 86.0,0.0 86.3,0.0 86.6,0.0 86.8,0.0 87.1,0.0 87.4,0.0 87.7,0.0 87.9,0.0 88.2,0.0 88.5,0.0 88.8,0.0 89.0,0.0 89.3,0.0 89.6,0.0 89.9,0.0 90.1,0.0 90.4,0.0 90.7,0.0 91.0,0.0 91.2,0.0 91.5,0.0 91.8,0.0 92.1,0.0 92.3,0.0 92.6,0.0 92.9,0.0 93.2,0.0 93.4,0.0 93.7,0.0 94.0,0.0 94.2,0.0 94.5,0.0 94.8,0.0 95.1,0.0 95.3,0.0 95.6,0.0 95.9,0.0 96.2,0.0 96.4,0.0 96.7,0.0 97.0,0.0 97.3,0.0 97.5,0.0 97.8,0.0 98.1,0.0 98.4,0.0 98.6,0.0 98.9,0.0 99.2,0.0 99.5,0.0 99.7,0.0 100.0,0.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1"/><polyline points="80.3,36.0 80.5,36.0 80.8,36.0 81.1,36.0 81.4,36.0 81.6,36.0 81.9,36.0 82.2,36.0 82.5,36.0 82.7,36.0 83.0,36.0 83.3,36.0 83.6,36.0 83.8,36.0 84.1,36.0 84.4,36.0 84.7,36.0 84.9,36.0 85.2,36.0 85.5,36.0 85.8,36.0 86.0,36.0 86.3,36.0 86.6,36.0 86.8,36.0 87.1,36.0 87.4,36.0 87.7,36.0 87.9,36.0 88.2,36.0 88.5,36.0 88.8,36.0 89.0,36.0 89.3,36.0 89.6,36.0 89.9,36.0 90.1,36.0 90.4,36.0 90.7,36.0 91.0,36.0 91.2,36.0 91.5,36.0 91.8,36.0 92.1,36.0 92.3,36.0 92.6,36.0 92.9,36.0 93.2,36.0 93.4,36.0 93.7,36.0 94.0,36.0 94.2,36.0 94.5,36.0 94.8,36.0 95.1,36.0 95.3,31.5 95.6,27.0 95.9,22.5 96.2,18.0 96.4,13.5 96.7,9.0 97.0,4.5 97.3,0.0 97.5,0.0 97.8,0.0 98.1,0.0 98.4,0.0 98.6,0.0 98.9,0.0 99.2,0.0 99.5,0.0 99.7,0.0 100.0,0.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="3"/></svg>
+        <p>From 2025-03-18 to 2026-03-18. Thin line: the scope, 8 on 2026-03-18. Thick line: what is delivered, 8. Vertical dashed line: the due date, 2026-03-10.</p>
+        <h2>Go / no-go</h2>
+        <p><span class="chip chip-done">GO</span></p>
+        <ul>
+          <li>ok: every work item of the release is closed</li>
+          <li>ok: every must-have work item is closed</li>
+          <li>ok: no open work item is blocked</li>
+          <li>ok: the open work items are in a near-final state</li>
+          <li>ok: the release has a due date (2026-03-10)</li>
+          <li>ok: no projected slip</li>
+        </ul>
+      </section>
+    
+==
+ id="content">
+      <div class="title-row">
+        <div>
+          <h1>Release 0.2</h1>
+          <p class="muted">example-group/example-project on gitlab.example.org · last refresh <span class="mono">TIME</span></p>
+        </div>
+        <div class="actions">
+          <form action="/refresh?back=%2Fmilestones%2F0.2" method="post" id="refresh"><button type="submit" class="button-text">Refresh</button></form>
+<a href="/milestones" class="button button-secondary">All releases</a><a href="/work-items?state=all&amp;milestone=0.2" class="button button-secondary">Its work items</a></div>
+      </div>
+      <section class="dashboard">
+        <p class="muted"><span class="chip">ok</span> · starts on <span class="mono">2026-03-02</span> · due on <span class="mono">2026-04-15</span> (in 28 days) · <a href="https://gitlab.example.org/example-group/example-project/-/milestones/2">Open in the tracker</a></p>
+        <p>Second release</p>
+        <section class="card" aria-label="Figures of 0.2">
+          <dl class="figures">
+            <div>
+              <dt>progress</dt>
+              <dd><span class="figure">50 %</span><span class="muted">1 of 2 done</span></dd>
+            </div>
+            <div>
+              <dt>work item remaining</dt>
+              <dd><span class="figure">1</span><span class="muted">≈ 0.8 units</span></dd>
+            </div>
+            <div>
+              <dt>projected end</dt>
+              <dd><span class="figure figure-day">2026-03-26</span><span class="muted">on time</span></dd>
+            </div>
+            <div>
+              <dt>cautious date (P85)</dt>
+              <dd><span class="figure figure-day">2026-09-18</span><span class="chip chip-watch">+156 d</span></dd>
+            </div>
+            <div>
+              <dt>chance to be done by 2026-04-15</dt>
+              <dd><span class="figure">21 %</span></dd>
+            </div>
+          </dl>
+          <div class="method muted">
+            <p>Chance to be done by a date: 50 % <span class="mono">2026-05-28</span> · 85 % <span class="mono">2026-09-18</span> · 95 % <span class="mono">2026-12-21</span></p>
+            <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
+            <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
+            <p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>
+          </div>
+        </section>
+        <details class="fold" id="origin"><summary>Where this comes from <span class="muted">the method, the data, how often it was right here, and what it does not know</span></summary>
+          <h3>Projected end</h3>
+          <dl class="origin">
+            <div>
+              <dt>Method</dt>
+              <dd>
+                <p>The remaining effort divided by the throughput of the team, in working days.</p>
+                <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>Data</dt>
+              <dd>
+                <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>How often it was right here</dt>
+              <dd>
+                <p>Not measured: HERMES does not record the work items of this project.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>What it does not know</dt>
+              <dd>
+                <p>It knows the past of this project, not a change in the team or in the way of working.</p>
+              </dd>
+            </div>
+          </dl>
+          <h3>Cautious date and chances by date (P50, P85, P95)</h3>
+          <dl class="origin">
+            <div>
+              <dt>Method</dt>
+              <dd>
+                <p>10000 trials with the seed 1234, each drawing past weeks until the remaining effort is done. 85 % of them end by the cautious date.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>Data</dt>
+              <dd>
+                <p>The last 26 weeks, 2 of them with work done.</p>
+                <p>Under 4 such weeks, they are not to be trusted.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>How often it was right here</dt>
+              <dd>
+                <p>Not measured: HERMES does not record the work items of this project.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>What it does not know</dt>
+              <dd>
+                <p>It knows the past of this project, not a change in the team or in the way of working.</p>
+              </dd>
+            </div>
+          </dl>
+          <h3>Chance to be done by the due date</h3>
+          <dl class="origin">
+            <div>
+              <dt>Method</dt>
+              <dd>
+                <p>The share of the same trials that end by the due date.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>Data</dt>
+              <dd>
+                <p>The last 26 weeks, 2 of them with work done.</p>
+                <p>Under 4 such weeks, they are not to be trusted.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>How often it was right here</dt>
+              <dd>
+                <p>Not measured: HERMES does not record the work items of this project.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>What it does not know</dt>
+              <dd>
+                <p>It knows the past of this project, not a change in the team or in the way of working.</p>
+              </dd>
+            </div>
+          </dl>
+        </details>
+        <h2>Open work items by state</h2>
+        <div class="table-card" role="region" tabIndex="0" aria-label="Open work items by state">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">State</th>
+                <th scope="col">Open</th>
+                <th scope="col">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>state::doing</td>
+                <td>1</td>
+                <td><progress max="2" value="1" aria-label="Share"></progress> 50 %</td>
+              </tr>
+              <tr>
+                <td>state::review (near-final)</td>
+                <td>1</td>
+                <td><progress max="2" value="1" aria-label="Share"></progress> 50 %</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2>Burn-up</h2>
+        <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Burn-up of 0.2: scope 2, delivered 0 on 2026-03-18" viewBox="0 0 100 36" preserveAspectRatio="none"><polyline points="3.6,0.0 3.6,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="12.1,0.0 12.1,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="20.3,0.0 20.3,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="28.8,0.0 28.8,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="37.3,0.0 37.3,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="44.9,0.0 44.9,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="53.4,0.0 53.4,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="61.6,0.0 61.6,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="70.1,0.0 70.1,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="78.4,0.0 78.4,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="86.8,0.0 86.8,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="95.3,0.0 95.3,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="57.3,0.0 57.3,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" stroke-dasharray="8 3 2 3"/><polyline points="37.5,0.0 37.8,0.0 38.1,0.0 38.4,0.0 38.6,0.0 38.9,0.0 39.2,0.0 39.5,0.0 39.7,0.0 40.0,0.0 40.3,0.0 40.5,0.0 40.8,0.0 41.1,0.0 41.4,0.0 41.6,0.0 41.9,0.0 42.2,0.0 42.5,0.0 42.7,0.0 43.0,0.0 43.3,0.0 43.6,0.0 43.8,0.0 44.1,0.0 44.4,0.0 44.7,0.0 44.9,0.0 45.2,0.0 45.5,0.0 45.8,0.0 46.0,0.0 46.3,0.0 46.6,0.0 46.8,0.0 47.1,0.0 47.4,0.0 47.7,0.0 47.9,0.0 48.2,0.0 48.5,0.0 48.8,0.0 49.0,0.0 49.3,0.0 49.6,0.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1"/><polyline points="37.5,36.0 37.8,36.0 38.1,36.0 38.4,36.0 38.6,36.0 38.9,36.0 39.2,36.0 39.5,36.0 39.7,36.0 40.0,36.0 40.3,36.0 40.5,36.0 40.8,36.0 41.1,36.0 41.4,36.0 41.6,36.0 41.9,36.0 42.2,36.0 42.5,36.0 42.7,36.0 43.0,36.0 43.3,36.0 43.6,36.0 43.8,36.0 44.1,36.0 44.4,36.0 44.7,36.0 44.9,36.0 45.2,36.0 45.5,36.0 45.8,36.0 46.0,36.0 46.3,36.0 46.6,36.0 46.8,36.0 47.1,36.0 47.4,36.0 47.7,36.0 47.9,36.0 48.2,36.0 48.5,36.0 48.8,36.0 49.0,36.0 49.3,36.0 49.6,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="3"/><polyline points="49.6,36.0 51.8,0.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="2" stroke-dasharray="6 4"/><polyline points="49.6,36.0 69.0,0.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" stroke-dasharray="2 3"/><polyline points="49.6,36.0 100.0,0.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" stroke-dasharray="2 3"/></svg>
+        <p>From 2025-09-18 to 2026-09-18. Thin line: the scope, 2 on 2026-03-18. Thick line: what is delivered, 0. Dashed line: the projection, to 2026-03-26. Dotted lines: P50 2026-05-28, P85 2026-09-18. Vertical dashed line: the due date, 2026-04-15.</p>
+        <h2>Go / no-go</h2>
+        <p><span class="chip chip-error">NO GO</span></p>
+        <ul>
+          <li>no: every work item of the release is closed (2 still open)</li>
+          <li>no: every must-have work item is closed (#12)</li>
+          <li>no: no open work item is blocked (#12)</li>
+          <li>no: the open work items are in a near-final state (1 upstream)</li>
+          <li>ok: the release has a due date (2026-04-15)</li>
+          <li>ok: no projected slip</li>
+        </ul>
+      </section>
+    
+==
+ id="content">
+      <div class="title-row">
+        <div>
+          <h1>Release Later</h1>
+          <p class="muted">example-group/example-project on gitlab.example.org · last refresh <span class="mono">TIME</span></p>
+        </div>
+        <div class="actions">
+          <form action="/refresh?back=%2Fmilestones%2FLater" method="post" id="refresh"><button type="submit" class="button-text">Refresh</button></form>
+<a href="/milestones" class="button button-secondary">All releases</a><a href="/work-items?state=all&amp;milestone=Later" class="button button-secondary">Its work items</a></div>
+      </div>
+      <section class="dashboard">
+        <p class="muted"><span class="chip">ok</span> · no due date</p>
+        <section class="card" aria-label="Figures of Later">
+          <dl class="figures">
+            <div>
+              <dt>progress</dt>
+              <dd><span class="figure zero">0 %</span><span class="muted">0 of 1 done</span></dd>
+            </div>
+            <div>
+              <dt>work item remaining</dt>
+              <dd><span class="figure">1</span></dd>
+            </div>
+            <div>
+              <dt>projected end</dt>
+              <dd><span class="figure figure-day">2026-03-30</span></dd>
+            </div>
+            <div>
+              <dt>cautious date (P85)</dt>
+              <dd><span class="figure figure-day">2026-09-18</span></dd>
+            </div>
+          </dl>
+          <div class="method muted">
+            <p>Chance to be done by a date: 50 % <span class="mono">2026-05-28</span> · 85 % <span class="mono">2026-09-18</span> · 95 % <span class="mono">2026-12-21</span></p>
+            <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
+            <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
+            <p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>
+          </div>
+        </section>
+        <details class="fold" id="origin"><summary>Where this comes from <span class="muted">the method, the data, how often it was right here, and what it does not know</span></summary>
+          <h3>Projected end</h3>
+          <dl class="origin">
+            <div>
+              <dt>Method</dt>
+              <dd>
+                <p>The remaining effort divided by the throughput of the team, in working days.</p>
+                <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>Data</dt>
+              <dd>
+                <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>How often it was right here</dt>
+              <dd>
+                <p>Not measured: HERMES does not record the work items of this project.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>What it does not know</dt>
+              <dd>
+                <p>It knows the past of this project, not a change in the team or in the way of working.</p>
+              </dd>
+            </div>
+          </dl>
+          <h3>Cautious date and chances by date (P50, P85, P95)</h3>
+          <dl class="origin">
+            <div>
+              <dt>Method</dt>
+              <dd>
+                <p>10000 trials with the seed 1234, each drawing past weeks until the remaining effort is done. 85 % of them end by the cautious date.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>Data</dt>
+              <dd>
+                <p>The last 26 weeks, 2 of them with work done.</p>
+                <p>Under 4 such weeks, they are not to be trusted.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>How often it was right here</dt>
+              <dd>
+                <p>Not measured: HERMES does not record the work items of this project.</p>
+              </dd>
+            </div>
+            <div>
+              <dt>What it does not know</dt>
+              <dd>
+                <p>It knows the past of this project, not a change in the team or in the way of working.</p>
+              </dd>
+            </div>
+          </dl>
+        </details>
+        <h2>Open work items by state</h2>
+        <p class="empty">No open work item has a workflow state.</p>
+        <h2>Burn-up</h2>
+        <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Burn-up of Later: scope 1, delivered 0 on 2026-03-18" viewBox="0 0 100 36" preserveAspectRatio="none"><polyline points="3.6,0.0 3.6,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="12.1,0.0 12.1,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="20.3,0.0 20.3,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="28.8,0.0 28.8,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="37.3,0.0 37.3,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="44.9,0.0 44.9,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="53.4,0.0 53.4,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="61.6,0.0 61.6,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="70.1,0.0 70.1,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="78.4,0.0 78.4,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="86.8,0.0 86.8,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="95.3,0.0 95.3,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" opacity="0.2"/><polyline points="49.0,0.0 49.3,0.0 49.6,0.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1"/><polyline points="49.0,36.0 49.3,36.0 49.6,36.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="3"/><polyline points="49.6,36.0 52.9,0.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="2" stroke-dasharray="6 4"/><polyline points="49.6,36.0 69.0,0.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" stroke-dasharray="2 3"/><polyline points="49.6,36.0 100.0,0.0" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1" stroke-dasharray="2 3"/></svg>
+        <p>From 2025-09-18 to 2026-09-18. Thin line: the scope, 1 on 2026-03-18. Thick line: what is delivered, 0. Dashed line: the projection, to 2026-03-30. Dotted lines: P50 2026-05-28, P85 2026-09-18.</p>
+        <h2>Go / no-go</h2>
+        <p><span class="chip chip-error">NO GO</span></p>
+        <ul>
+          <li>no: every work item of the release is closed (1 still open)</li>
+          <li>ok: every must-have work item is closed</li>
+          <li>ok: no open work item is blocked</li>
+          <li>no: the open work items are in a near-final state (1 upstream)</li>
+          <li>no: the release has a due date</li>
+          <li>ok: no projected slip</li>
+        </ul>
+      </section>
+    
+==

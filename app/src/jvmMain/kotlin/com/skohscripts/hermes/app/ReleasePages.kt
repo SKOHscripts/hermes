@@ -173,7 +173,7 @@ internal fun projectedWithMargin(row: Readiness, today: LocalDate): String =
 internal fun cautiousText(row: Readiness): String = row.forecastP85?.let { "$it${slipText(row.slip(it))}" }.orEmpty()
 
 /** The tone of a risk (application-theme R8): green for done, red for overdue, an outline for at risk. */
-private fun tone(risk: Risk): String? = when (risk) {
+internal fun tone(risk: Risk): String? = when (risk) {
     Risk.DONE -> "done"
     Risk.OVERDUE -> "error"
     Risk.AT_RISK -> "watch"
@@ -326,16 +326,38 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
         }
     }
 
+    burnup(row.release, dashboard.chart, dashboard.last, row.dueDate)
+
+    dashboard.gate?.let { gate ->
+        h2 { +message("dashboard.gate") }
+        p { if (gate.go) chip(message("dashboard.go"), "done") else chip(message("dashboard.noGo"), "error") }
+        ul {
+            for (check in gate.checks) {
+                li {
+                    val name = message("gate.${check.check.name.lowercase()}")
+                    val detail = when {
+                        check.ok -> row.dueDate?.toString().takeIf { check.check == GateCheck.DUE_DATE_SET }
+                        check.items.isNotEmpty() -> check.items.joinToString(", ") { "${ItemRef(dashboard.tracker, it)}" }
+                        check.count != null -> message("gate.${check.check.name.lowercase()}.failed", check.count!!)
+                        else -> null
+                    }
+                    +"${message(if (check.ok) "gate.ok" else "gate.no")}${colon()}$name${detail?.let { " ($it)" }.orEmpty()}"
+                }
+            }
+        }
+    }
+}
+
+/** The burn-up of the [release] (forecast R19), as its [chart] draws it to its [last] point, with its [dueDate]. */
+internal fun FlowContent.burnup(release: String, chart: BurnupChart?, last: BurnPoint?, dueDate: LocalDate?) {
     h2 { +message("dashboard.burnup") }
-    val chart = dashboard.chart
-    val last = dashboard.last
     if (chart == null || last == null) {
         empty(message("dashboard.burnup.none"))
     } else {
         // Lines told apart by their stroke, not by a colour: thin for the scope, thick for what is delivered, dashes for the dates to come.
         svg {
             role = "img"
-            attributes["aria-label"] = message("dashboard.burnup.label", row.release, "${last.scope}", "${last.delivered}", "${last.date}")
+            attributes["aria-label"] = message("dashboard.burnup.label", release, "${last.scope}", "${last.delivered}", "${last.date}")
             attributes["viewBox"] = "0 0 100 36"
             attributes["preserveAspectRatio"] = "none"
             unsafe {
@@ -356,27 +378,8 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
                 message("dashboard.burnup.window", "${chart.windowStart}", "${chart.windowEnd}", "${last.scope}", "${last.delivered}", "${last.date}"),
                 chart.projectionDate?.let { message("dashboard.burnup.projection", "$it") },
                 chart.forecastLines.takeIf { it.isNotEmpty() }?.let { lines -> message("dashboard.burnup.forecast", lines.joinToString(", ") { "${it.percentile.uppercase()} ${it.date}" }) },
-                row.dueDate?.let { message("dashboard.burnup.due", "$it") },
+                dueDate?.let { message("dashboard.burnup.due", "$it") },
             ).joinToString(" ")
-        }
-    }
-
-    dashboard.gate?.let { gate ->
-        h2 { +message("dashboard.gate") }
-        p { if (gate.go) chip(message("dashboard.go"), "done") else chip(message("dashboard.noGo"), "error") }
-        ul {
-            for (check in gate.checks) {
-                li {
-                    val name = message("gate.${check.check.name.lowercase()}")
-                    val detail = when {
-                        check.ok -> row.dueDate?.toString().takeIf { check.check == GateCheck.DUE_DATE_SET }
-                        check.items.isNotEmpty() -> check.items.joinToString(", ") { "${ItemRef(dashboard.tracker, it)}" }
-                        check.count != null -> message("gate.${check.check.name.lowercase()}.failed", check.count!!)
-                        else -> null
-                    }
-                    +"${message(if (check.ok) "gate.ok" else "gate.no")}${colon()}$name${detail?.let { " ($it)" }.orEmpty()}"
-                }
-            }
         }
     }
 }

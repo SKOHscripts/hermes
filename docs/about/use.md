@@ -260,7 +260,9 @@ What this version does not do with several trackers:
   the profile has one request tracker at most;
 - HERMES does not say which themes of two trackers are the same subject under two names: you say it;
 - HERMES does not say when two work items of two trackers are the same work;
-- a release is that of one tracker: no date is computed for a delivery that takes several;
+- a release of the product has no projected end, no chance to be on time and no place in a roadmap: the dates of
+  "Releases" are each those of one tracker;
+- an open milestone is proposed with others by its title or its version number only: any other group is made by hand;
 - the CI robot works on the tracker of its pipeline.
 
 "Report" is one report for the product: each figure has the part of each tracker beside it, medians and delivery times
@@ -273,6 +275,14 @@ name in one of them, open the page of the subject, then "Add a label"; "Take out
 of a label, does the opposite, for two themes that have one name and are two things. HERMES keeps your choice and
 changes no label in your trackers. An initiative of "To do" covers the themes of its own tracker, and in all of them
 the subjects that you write in its column "Subjects of the product".
+
+From version 1.3.0, milestones of several trackers that deliver together are one release of the product. On "Product",
+HERMES proposes the open milestones that have the same title or the same version number, "2.0" and "v2.0.0": "Make one
+release" confirms, "Not together" refuses for good. A milestone that a GitLab group shares between its projects is one
+release without asking. You may also make a release by hand, from milestones, from parent work items with their
+descendants in every tracker, or both. Its page gives the progress, the burn-up and the scope growth, each work item
+counted once, and says what is missing when a tracker could not be read. "Set aside" takes a release out of the pages
+and keeps it; "Take back" returns it. HERMES writes nothing of it to the trackers.
 
 The rules are in the [product specification](../spec/product.md).
 

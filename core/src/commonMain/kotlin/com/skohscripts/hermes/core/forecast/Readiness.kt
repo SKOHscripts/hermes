@@ -60,7 +60,11 @@ class Readiness(
 internal fun day(text: String?): LocalDate? = text?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
 
 /** [part] of [total] in whole percent, a half going to the even number; 0 of nothing. */
-private fun percent(part: Double, total: Int): Int = if (total == 0) 0 else round(100 * part / total).toInt()
+internal fun percent(part: Double, total: Int): Int = if (total == 0) 0 else round(100 * part / total).toInt()
+
+/** What is done of [item] (forecast R10): 1 when it is closed, else its place in the workflow, short of 1, and 0 without a state. */
+internal fun progressOf(item: FlowItem, workflowStates: List<String>): Double =
+    if (!item.open) 1.0 else (workflowStates.indexOfFirst { it.equals(item.workflowState, ignoreCase = true) } + 1.0) / (workflowStates.size + 1)
 
 /**
  * The cached [items] as the forecast reads them (forecast R1, R10), with the day the cache saw them enter their state
@@ -169,8 +173,7 @@ fun releaseReadiness(
             closed = own.size - opened.size,
             done = own.size - left.size,
             remainingEffort = effort,
-            // A closed item weighs 1, an open one its place in the workflow, short of 1, and 0 without a state.
-            progressPercent = percent(own.sumOf { if (!it.open) 1.0 else (rank(it) + 1.0) / (workflowStates.size + 1) }, own.size),
+            progressPercent = percent(own.sumOf { progressOf(it, workflowStates) }, own.size),
             breakdown = opened.filter { rank(it) >= 0 }.groupBy(::rank).toList().sortedBy { it.first }.map { (rank, same) ->
                 StateCount(workflowStates[rank], same.size, nearFinalStates.any { it.equals(workflowStates[rank], ignoreCase = true) })
             },

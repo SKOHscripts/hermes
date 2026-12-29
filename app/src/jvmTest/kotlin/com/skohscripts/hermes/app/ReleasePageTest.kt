@@ -296,4 +296,27 @@ class ReleasePageTest {
         }
     }
 
+    /** product R2: with one tracker, "Releases" with its roadmap and the page of a release are those of before the releases of a product, byte for byte. */
+    @Test
+    fun keepsThePagesOfOneTracker() {
+        fun dated(number: Long, release: String?, created: String, closed: String? = null, vararg labels: String) =
+            item(number, *labels, open = closed == null, milestone = release).copy(createdAt = "${created}T09:00:00Z", closedAt = closed?.let { "${it}T17:00:00Z" })
+        val items = (1L..8L).map { dated(it, "0.1", "2026-01-05", "2026-03-0$it") } + listOf(
+            dated(11, "0.2", "2026-02-02", null, "state::review"), dated(12, "0.2", "2026-02-02", null, "state::doing", "scope::must-have").copy(description = "## Blocked by\n\n#13\n"),
+            dated(13, "0.3", "2026-03-16"), dated(14, "0.3", "2026-03-16", null, "state::ready"), dated(15, "Later", "2026-03-16"), dated(16, null, "2026-03-16"),
+        )
+        val milestones = listOf(
+            Milestone(1, "0.1", false, "2026-01-01", "2026-03-10", "First"), Milestone(2, "0.2", true, "2026-03-02", "2026-04-15", "**Second** release", "https://gitlab.example.org/$PROJECT/-/milestones/2"),
+            Milestone(3, "0.3", true, "2026-04-01", "2026-04-20"),
+        )
+        store.replaceProjectCache(API, PROJECT, items, milestones)
+        val now = StringBuilder()
+        pages { client ->
+            for (address in listOf("/milestones", "/milestones/0.1", "/milestones/0.2", "/milestones/Later")) {
+                now.append(client.get(address).bodyAsText().substringAfter("<main").substringBefore("</main>").replace(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}"), "TIME")).append("\n==\n")
+            }
+        }
+        val left = File("build/releases-one-tracker.html").apply { writeText("$now") }
+        assertEquals(ReleasePageTest::class.java.getResource("/releases-one-tracker.html")!!.readText(), "$now", "the page of now is in ${left.absolutePath}")
+    }
 }

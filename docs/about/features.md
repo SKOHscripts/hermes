@@ -122,6 +122,8 @@ passwords, a role also needs the right that goes with a feature.
 
 - **See the product across its trackers** (since 1.2.0): Its trackers side by side, and each work item that waits for another tracker, the longest wait first.\
   Needs: several delivery trackers in the profile.
+- **Follow one release over several trackers** (since 1.3.0): Releases and parent work items of several trackers as one release, each work item counted once, with its burn-up and scope growth.\
+  Needs: several delivery trackers in the profile.
 
 ## Settings
 

@@ -12,8 +12,10 @@ Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/P
 ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`,
 `CommonScaleTest.kt`, `CommonCriteriaTest.kt`; § Success criteria names the planned ones._
 
-Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented, but for the first three slices of lot 2.
-The third, on 2026-12-29 (#258): the subjects of the product (R27, R64, R65, and what R43 and R45 say of them). The
+Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented, but for the first four slices of lot 2.
+The fourth, on 2026-12-29 (#258): the releases of the product (R29 to R31, R67 to R69, and what R43, R44 and R46 say of
+them), without any end date, which comes with lot 3. The third, on 2026-12-29 (#258): the subjects of the product (R27,
+R64, R65, and what R43 and R45 say of them). The
 second, on 2026-12-29 (#258): the weekly report of the product (R46, with R16 and R17, and `weightUnit` and
 `equivalents`). The first, on
 2026-12-29 (#258): one list in "To do" for all the trackers (R45 but for the subjects, with R13 to R15 as far as it
@@ -533,14 +535,104 @@ taken alone.
   milestones that have the same title or the same version number. A person may also make a product release by hand,
   from milestones, from parent work items with all their descendants, or both, and give it a name and a due date.
   HERMES writes nothing of it to the trackers.
+  - A product release has a name, a due date when a person gives one, and its **parts**: milestones and parent work
+    items, of the trackers whose parts of the steering hold `releases` (R48). A milestone is one that the tracker lists,
+    or a title that its work items bear and its list has not, as a milestone of a GitLab group.
+  - HERMES proposes the milestones of two trackers or more that have the same version number or, without one, the same
+    title, compared as in R16. One at least is open: one that the tracker lists says it, any other is open while a work
+    item that bears it is.
+  - A **version number** is two numbers or more joined by dots, "2.0", or one number after a "v", "v2". The zeros at its
+    end do not count: "v2", "2.0" and "2.0.0" are one. "alpha", "beta", "rc" or "pre" after it, with its number, is
+    part of it: "2.0-rc1" is not "2.0". A number alone ("Phase 8", "Sprint 8") is none, and a title that holds two
+    different ones has none.
+  - A proposal counts nowhere, in no figure, no report and no other page, until a person confirms it (R68). HERMES makes
+    none for milestones that are all in one product release, one set aside included, nor for milestones that are already
+    in two. When some are in one product release, the proposal is to add the others to it.
+  - The provider shares one milestone between projects when two GitLab projects of the same address and the same group
+    have work items that bear one title that neither lists: GitLab gives a title once in a group and its projects. After
+    each refresh, HERMES makes a product release of each such milestone that is open and in none yet, set aside or not.
 - **R30.** When HERMES counts a product release, it counts each work item once, even when it is in it by its milestone
   and by its parent. A parent whose children are counted is not counted itself. The due date is the one given by hand,
   else the latest of its milestones.
+  - A milestone brings the work items that bear it. A parent brings itself and its descendants, at any depth, in the
+    hierarchy of its tracker (`backlog.md` R19) and in every other tracker that takes part in the releases (R18); one
+    whose parts have no `links` (R48) brings those of its own hierarchy only.
+  - A work item closed without being done (R12) counts nowhere: neither in the total, nor in the progress, nor in the
+    burn-up. Its children count all the same.
+  - Then a work item leaves the count when one of its descendants, at any depth, is counted. A parent whose children are
+    all left out, or tasks that the cache does not hold (`backlog.md` R19), counts for itself. Parents that lead back to
+    themselves are not parents of each other: each counts.
+  - What is done, what remains and the progress are those of `forecast.md` R1 and R10, each work item read in the
+    workflow of its tracker: the progress is that of all the work items, neither the sum nor the mean of the trackers'.
+  - A milestone or a parent may be in several product releases. Each counts it, no page adds product releases up, and
+    each page names the others.
+  - A milestone renamed in its tracker stays, under its new title, and one that is closed stays with its work items. One
+    that the tracker no longer lists, a parent that the cache no longer holds, and a part of a tracker that the profile
+    no longer lists or keeps out of the releases bring nothing: the page names them and says why, and they stay in the
+    product release until a person takes them out. A parent moved to another tracker of the product is followed (R11).
+  - A milestone that only its work items name has no identifier: renamed, it is another one.
 - **R31.** When a product release changes, by a milestone or an item added or taken away, the change is in its burn-up
-  and in its scope growth (`forecast.md` R30 and R31), like that of a release.
+  and in its scope growth (`forecast.md` R30 and R31), like that of a release (R69).
 - **R32.** When the same person has an account in several trackers, HERMES makes them one: at once for the same username
   at the same address; otherwise when the administrator confirms it. HERMES proposes the accounts that have the same
   username or the same displayed name, and never reads, asks for or keeps an e-mail address.
+
+- **R67.** When `GET /product/releases/<id>` is requested in a product of several trackers, HERMES answers the page
+  "<name> · HERMES", headed "Product release <name>", with the line of each tracker that has a part or a work item in it
+  (R43), the button "Refresh" and the link "All product releases". It reads the cache alone, and a shared view shows it.
+  An id that no product release has, and any id with one tracker, answers 404.
+  - Under the title stand the sentence of R10 over these trackers, then what the count lacks, each with the names: a
+    tracker never read; when the release has a parent, a tracker of the product whose last refresh could not read the
+    hierarchy or the links; and a part of a tracker that the profile no longer lists or keeps out of the releases. The
+    count is then said to be "incomplete".
+  - A line gives its state, "empty" without a work item, "done" once nothing is open, "overdue" when its due date is
+    past, else "in progress", or "set aside", then its due date with where it comes from: "given by hand", or "the
+    latest of its trackers, that of <title · name>", and the milestones without due date. The page calls a milestone a
+    release of its tracker (`application-theme.md` R32).
+  - One sentence says that HERMES gives no end date for a release of several trackers yet, and that the projected ends
+    on the page "Releases" are each those of one tracker. The page shows no projected date, no chance and no risk that
+    rests on one.
+  - A card of figures gives the progress, what remains, each with the part of each tracker beside it ("app 3 of 5 done ·
+    lib 0 of 2 done"), and the scope growth (R69).
+  - "What it is made of" is a table of its parts: the title, which leads to the page of the release of its tracker or to
+    the work item; the tracker; what it brings by itself, done and in all; its due date. Under a title stand the other
+    product releases that have it, and what keeps a part from being counted (R30). When the parts bring more than the
+    release counts, a line under the table says how many work items several parts bring, and how many parents give way
+    to their children.
+  - "Burn-up" is the chart of `forecast.md` R19 without any date to come but the due date, from the series of R69.
+  - "Open work items (<n>)", folded, lists those counted, tracker after tracker, each with its state, its milestone and
+    its assignees.
+- **R68.** When a person who has the right `workItems.write` answers a proposal, makes a product release or changes one,
+  HERMES keeps it, and returns (303) to its page, or to "Product" for one set aside, with a notice. It writes in HERMES
+  only: no milestone is created or changed, a tracker that HERMES only reads (R7) is offered too, and the dry run holds
+  nothing back.
+  - Each proposal of "To confirm" (R44) has two buttons: "Make one release", or "Add to <name>", and "Not together",
+    which keeps the same milestones as a product release **set aside**. The first gives it the title of its milestones
+    when they have one title, else the version number. An answer to what is not proposed any more, as a second click,
+    changes nothing and says so. The forms are answered one after the other.
+  - "New product release", folded on "Product", and "Change this release", folded on its page, ask for the name, the due
+    date, the milestones, each with its tracker, the open ones first and the closed ones folded, and the parents, as
+    "wip#73, app#12". The form of a change has a box ticked for each part, those that bring nothing included: what is
+    left unticked is taken out, and nothing else is.
+  - "Set aside", on its page, takes a product release out of every list and figure. It deletes nothing: "Set aside
+    (<n>)", folded on "Product", lists them, each with "Take back", which gives it back with its parts and its burn-up.
+  - A name that is empty, no part, a date that is not one, a parent that the cache does not hold and a part that is no
+    longer offered change nothing: the notice says which. A form from another site answers 403, an unknown id 404.
+- **R69.** When a refresh ends, and when a product release is made, changed or taken back, HERMES records for each one
+  that is not set aside what it counts that day: the work items open and closed, which take the place of those of the
+  same day, and the day it first saw each work item in it. Nothing is recorded while the count is incomplete (R67).
+  - The burn-up is the series of `forecast.md` R31: rebuilt from the creation and closing days of the work items that
+    were there on the first day recorded, or of those it counts now without one, up to that day, then what was recorded.
+    So on the day a part is added, the scope goes up by the work items that it brings and that were not counted, those
+    already closed are delivered that day, and the days before do not change. Taken out, they go down the same way.
+  - The scope growth is the work items that entered after its start over those there at its start (`forecast.md` R30). It
+    starts on the earliest start date of its milestones, else on the first day recorded. A work item there on that first
+    day entered on the day it entered its milestone (`storage.md` R19), when a milestone brings it, else on the day it was
+    created; any other, on the day HERMES first saw it there. The entry in its milestone counts when it is not after that
+    first day: one that left the milestone and came back was there all the same.
+  - The figure is "+25 %", with "3 added since 2026-10-01, to the 12 there". It is "–" before the first day recorded, when
+    nothing was there at the start, and when it starts before the first day recorded and the history of a tracker that
+    has one was never read (`forecast.md` R32), which it names.
 
 #### Estimates over the product (lot 3)
 
@@ -603,7 +695,8 @@ taken alone.
   - The counts of the segments, of the line above the table and of "Backlog hygiene" are added up; its stale work items
     follow the order of the list, and are cut once at the length of the profile. The rest is given for each tracker, under
     its name, and never added up: the dashboard of a release, the releases out of order, "Team flow", "Dependencies" and
-    the line of the hierarchy. Two milestones of the same title are two releases until a person joins them (R29).
+    the line of the hierarchy. Two milestones of the same title are two releases there, each of its tracker, even in one
+    product release (R29).
   - The export has the column `tracker` first, and the numbers of its other columns are those of that tracker.
   - "Categorise" (`categorisation.md` R4 to R11) covers the trackers whose parts hold `backlog` and that have
     criteria; a line names the others of that part, "No categorisation criteria in the profile for: <names>.". Under
@@ -623,7 +716,9 @@ taken alone.
     figures, what was read of its history and what its dates rest on; with one, they are the card of `backlog.md` R15.
     "Roadmap" is a panel for each tracker that has a release, and "New milestone" one for each that HERMES writes to
     (R7); their titles end with " · <name>". Without any release, the page says what was read of the history of each
-    tracker, after "<name>: ".
+    tracker, after "<name>: ". When a product release has a part in a tracker shown, the table "Releases of the
+    product" of R44 stands above the figures with those that have one, and the row of a milestone that is in one says
+    under its title "in <name>", which leads to the page of R67.
   - "Themes" (`themes.md` R4, R5, R10, R11) covers the trackers whose parts hold `backlog` and that have theme labels; a
     line names the others of that part, "No theme labels in the profile for: <names>.", and a product where none has any
     says what `themes.md` R4 says. Under its heading, each tracker shown has the line that it has on the page of the
@@ -675,8 +770,16 @@ taken alone.
   for another tracker" (R26); the product releases with their dates (R29, R33); "To confirm" (R21, R27, R29 and, for
   the administrator, R32), each with its reason. A product of one tracker has no such page, and its address answers
   404.
-  - In lot 1, the page has the block of the insights about two trackers or more (`insights.md` R3), the trackers,
-    then "Waiting for another tracker", then what the providers lack (R47).
+  - First comes the block of the insights about two trackers or more (`insights.md` R3); what the providers lack (R47)
+    is last. "To confirm" has the proposals of R29 only, until the other slices of lot 2.
+  - "Releases of the product" is a table of the product releases that are not set aside and have a part in a tracker of
+    the profile: the name, which leads to the page of R67; the trackers of its parts and of its work items; its state
+    (R67); the progress, with what is done; what remains; the scope growth (R69); the due date. The open ones come first, by due date, those without one last,
+    then by name. Under it stands the sentence of R67 on the end dates; without any, "No release of the product yet.",
+    and that HERMES proposes the releases of one title or one number.
+  - "To confirm" lists each proposal: the milestones with their trackers, those that are closed saying so, and its
+    reason, "the same title" or "the same number"; for who may answer, the two buttons of R68. Without a
+    proposal, the section is absent. "New product release" and "Set aside" (R68) follow.
   - The trackers are the delivery trackers, in the order of the profile. "Open" counts the open work items of the
     cache. "Closed, 4 weeks" counts those closed in the last 28 days, today included, whether they were delivered or not
     (R12). "Next release" is the open milestone that comes first by due date, an overdue one included, those without a
@@ -757,7 +860,9 @@ taken alone.
   - The distribution by state is by queue ("By queue"), as states of two trackers compare by their queues (R14): a closed
     work item is "closed", an open one in the blocked state is "waiting", any other is named by its queue
     (`work-queues.md` R2). The links with other trackers are not read for this. The distribution by release writes a
-    release "<title> · <name>": two releases of the same title are two until a person joins them (R29). The
+    release "<title> · <name>": two releases of the same title are two until a person joins them (R29). A milestone that
+    is in a product release is written by the name of that one, the first made when it is in several, so its work items
+    are one line; a work item that is in it by its parent only stays under its milestone. The
     distribution by assignee counts together the accounts of one username at one address; a username found at two
     addresses is written "<username> · <names of the trackers there>", until the people of R32 are there. Each table
     keeps the 8 largest groups of the product, then gives their parts.
@@ -911,7 +1016,9 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`ProductPagesTest.kt::changesNothingForOneTracker`, `ProductPagesTest.kt::hasNoProductPageWithOneTracker`); "To do",
   with its list, its settings and its panels, against the page written before the list of several trackers (R45)
   (`ToDoPageTest.kt::keepsThePageOfOneTracker`); "Themes" and the report of a theme, against the pages written before
-  the subjects (R27) (`ThemesPageTest.kt::keepsThePagesOfOneTracker`); and its plan on 500 products
+  the subjects (R27) (`ThemesPageTest.kt::keepsThePagesOfOneTracker`); "Releases", its roadmap and the page of a release,
+  against the pages written before the product releases (R67) (`ReleasePageTest.kt::keepsThePagesOfOneTracker`), and no
+  product release (`ProductReleasesPageTest.kt::hasNoReleaseWithOneTracker`); and its plan on 500 products
   (`CommonScaleTest.kt::holdsEveryWorkItemOnce`).
 - R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`,
   `ProductStoreTest.kt::keepsEqualNumbersApart`); the edits, with a tracker whose words, milestones and dry run differ
@@ -1006,9 +1113,39 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`ProductGroupsTest.kt::followsTheLabelsRenamed`, `ProductPagesTest.kt::keepsTheSubjectOfAThemeRenamed`); kept by the
   upgrade, by the encryption and by a file of an earlier version (`StorageTest.kt::keepsWhatAPersonSaysOfTheSubjects`,
   `::losesNothingWhenTheSubjectsCome`, `MigrationTest.kt::encryptsAnInstallationInClear`).
-- R28 to R32: `ProductGroupsTest.kt::ordersTheLabelsByTheirTexts`,
-  `::proposesTheReleasesOfOneName`, `::countsAnItemOnce`, `::recordsTheScopeOfAProductRelease`,
+- R28, R32: `ProductGroupsTest.kt::ordersTheLabelsByTheirTexts`,
   `::joinsTheAccountsOfOnePerson`, `::readsNoEmail`.
+- R29: the titles that hold a version number and those that hold none
+  (`ProductReleasesTest.kt::readsAVersionNumber`); the proposals by title and by version, none of closed milestones
+  alone, of one tracker, or of what a person answered, and one to add to a release
+  (`ProductReleasesTest.kt::proposesTheReleasesOfOneName`, `ProductReleasesPageTest.kt::answersAProposal`); the milestone
+  of a group
+  (`ProductReleasesTest.kt::makesOneReleaseOfASharedMilestone`, `ProductReleasesPageTest.kt::makesTheReleaseOfAGroup`).
+- R30: on 300 products drawn at random, with the same numbers in every tracker, parents of other trackers, circles of
+  parents and work items closed without being done, the total is that of a count made in another way, no counted work
+  item is an ancestor of another, and the parts of the trackers add up to the total
+  (`ProductReleasesTest.kt::countsAnItemOnce`); the workflow of each tracker
+  (`ProductReleasesTest.kt::readsEachItemInItsTracker`); a part renamed, closed, gone, moved, or of a tracker out of the profile
+  (`ProductReleasesTest.kt::saysWhatAPartBecame`, `ProductReleasesPageTest.kt::saysWhatTheCountLacks`); the due date and where it comes from
+  (`ProductReleasesTest.kt::takesTheLatestDueDate`).
+- R31, R69: the day a part is added and the day it is taken out, on the burn-up and in the scope growth, nothing recorded
+  while a tracker or the hierarchy is not read (`ProductReleasesPageTest.kt::recordsWhatAReleaseCounts`); the start, the
+  entry of a work item, no figure without a start (`ProductReleasesTest.kt::measuresTheScopeGrowth`); at the end of a
+  refresh (`ProductReleasesPageTest.kt::makesTheReleaseOfAGroup`); kept with the release
+  (`StorageTest.kt::keepsTheReleasesOfAProduct`).
+- R67: the page, its figures and their parts, its table, what it says of the dates, a tracker never read, a milestone in
+  two product releases (`ProductReleasesPageTest.kt::showsAReleaseOfTheProduct`,
+  `ProductReleasesPageTest.kt::saysWhatTheCountLacks`); 404 with one tracker
+  (`ProductReleasesPageTest.kt::hasNoReleaseWithOneTracker`); "Releases", its roadmap and the page of a release of one
+  tracker, byte for byte (`ReleasePageTest.kt::keepsThePagesOfOneTracker`).
+- R68: a proposal confirmed, refused, taken back, and one added to a release
+  (`ProductReleasesPageTest.kt::answersAProposal`), and two answers at the same time that make one
+  (`ProductReleasesPageTest.kt::takesOneAnswerOfTwoClicks`); a release made by hand and changed, what is refused, a part that
+  brings nothing kept by the form, nothing sent to a tracker (`ProductReleasesPageTest.kt::makesAReleaseByHand`); the
+  right to write, a shared view, another site (`ProductReleasesPageTest.kt::opensToWhoMayWrite`); kept by the upgrade
+  of a file of an earlier version, by the encryption and by a transaction that stops
+  (`StorageTest.kt::keepsTheReleasesOfAProduct`, `StorageTest.kt::losesNothingWhenTheReleasesCome`,
+  `MigrationTest.kt::encryptsAnInstallationInClear`).
 - R33, R34, R36: the last tracker gives the end, the same seed the same dates, a tracker without sample, a blocker
   planned later (`ProductForecastTest.kt::endsWithTheLastTracker`, `::drawsTheSameWeeks`,
   `::givesNoWholeDateWithoutATracker`, `::saysTheDateThatDoesNotHold`).
@@ -1048,6 +1185,9 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`ProductPagesTest.kt::refusesWhatTheRoleMayNotWrite`).
 - R26: the waits (`WaitingTest.kt::ordersTheLongestWaitFirst`, `WaitingTest.kt::leavesOutWhatIsLifted`,
   `ProductPagesTest.kt::listsWhatWaitsForAnotherTracker`).
+- R43, R44, R46: for the product releases, the table on "Product" and on "Releases", the row of a milestone, the
+  distribution by release (`ProductReleasesPageTest.kt::listsTheReleasesOfTheProduct`,
+  `ProductReleasesPageTest.kt::joinsTheReleasesInTheReport`).
 - R44: the page, its trackers and who it opens to (`ProductPagesTest.kt::showsTheProduct`,
   `ProductPagesTest.kt::hasNoProductPageWithOneTracker`, `ProductPagesTest.kt::opensTheProductToWhoReadsTheWorkItems`).
 - R47: the lacks of the providers (`ProductPagesTest.kt::saysWhatAProviderLacks`).
@@ -1147,8 +1287,12 @@ Acceptance, by the owner:
   - `SameWork.kt`: titles, closeness, proposals (R21, R22);
   - `Groups.kt` (R27, R65): `subjectsOf` makes the subjects from what each tracker gives (`SubjectSource`: its cached
     work items, its theme labels and what a person said of its labels), `subjectsBorne` tells the subjects that a work
-    item takes part in for an initiative, and `afterRename` what a person said once labels are renamed. The product
-    releases and the people (R28 to R32) come there;
+    item takes part in for an initiative, and `afterRename` what a person said once labels are renamed. The
+    people (R28, R32) come there;
+  - `ProductReleases.kt` (R29 to R31, R69): `versionNumber` reads that of a title; `releaseProposals` and
+    `sharedMilestones` make the groups from the `TrackerRelease` of each tracker; `ReleaseCounter` counts a
+    `ProductRelease` over the `ReleaseSource` of each tracker: its cached work items, its milestones, its rules, its
+    parents and what it could not read; `releaseGrowth` measures the scope growth;
   - `ProductForecast.kt`: the trials by tracker over the same weeks, and the dates that do not hold (R33 to R36).
 - `HeldTracker.kt`: `behindAccess(settings, tracker)` puts a tracker whose access is "read" behind a lock that refuses
   every write (R7), in front of the lock of the dry run, and that does not declare "writes" nor "description writes" any
@@ -1179,6 +1323,10 @@ Acceptance, by the owner:
 - The engines that work inside a tracker (blocked-by section, propagation, native mirror, guards, reminders of WALL-E)
   keep their numbers and run once by tracker. They receive the blockers of other trackers as `FarItem`, each with its
   status, as they receive the requests today (`dependencies.md` R26).
+- `ProductReleasesPage.kt` in `app` reads the sources of the releases from the store (`releaseBook`), records what they
+  count (`recordReleases`, which `refreshProduct` calls), and serves the page of R67, the forms of R68 and the table and
+  the proposals that `ProductPage.kt` and `MilestonesPage.kt` show. `ReleasePages.kt` draws its burn-up (`burnup`), as
+  that of a release of one tracker.
 - `ProductLinks.kt` in `app` keeps what a refresh read of the links (`keepLinks`), says whether it read them
   (`linksRead`), gives the pages those of the product (`linksOf`), writes a work item of another project (`far`), and
   gives the entry days (`storage.md` R19) and the learning base (`machine-learning.md` R5) what reads them in a section
@@ -1201,7 +1349,8 @@ The cache, the settings, the backups, the links and the learning base are alread
 | `item_link` | what the last refresh read of the links with other projects: the work item, the kind (parent, blocked by, blocks, mention), the web address of the other end, its title and its state (`storage.md` R34); R23 adds the links confirmed by a person, with their day and where they are written |
 | `proposal_answer` | the proposals answered: the kind, the two sides, confirmed or refused, the day |
 | `product_subject_label` | what a person said of a label: its tracker, its project, the label, and the name of the subject that it is in, empty when it is not in the subject of its own name (R27, R65; `storage.md`, version 12) |
-| `product_release`, `product_release_part` | the product releases, their milestones and parents by tracker |
+| `product_release`, `product_release_part` | the product releases, set aside or not, and their milestones and parents by tracker (R29, R68; `storage.md`, version 13) |
+| `product_release_day`, `product_release_item` | what each one counted on a day, and the day each work item was first seen in it (R69) |
 | `person`, `person_account` | the people made of several accounts |
 
 What belongs to the product is kept under the `name` of the profile: how long its synchronisations last (R8) is the
@@ -1286,8 +1435,11 @@ role delivery".
 
 Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, or refuse);
 `GET /product/subjects/<name>`, with `tracker=<name>` for the filter; `POST /product/subjects/<name>` with the fields
-`label`, "<name of the tracker> <label>", and `in`, "yes" or "no" (R65); `POST /product/releases`, `/product/people`
-and the same with `/<id>` and `/<id>/delete`. The address of a work item takes the name of its tracker,
+`label`, "<name of the tracker> <label>", and `in`, "yes" or "no" (R65); `POST /product/people` and the same with
+`/<id>` and `/<id>/delete`; `GET /product/releases/<id>`; `POST /product/releases` and `/product/releases/<id>`, with the
+fields `name`, `dueDate`, `part` for each part ticked and `parents`; the first takes the answer to a proposal too, with
+its `part`s and `answer`, "together" or "apart"; `POST /product/releases/<id>/aside`, with `aside`, "yes" or "no" (R68).
+The address of a work item takes the name of its tracker,
 `/work-items/<name>/<number>/edit` and `/categorisation/<name>/<number>`, and that of a milestone too,
 `/milestones/<name>/<id>`, as does the address of a creation, `/milestones/<name>`, and those of a theme,
 `/themes/<name>/<theme>`, `/themes/<name>`, `/themes/<name>/rename` and `/themes/<name>/delete`, that of the switch of
@@ -1311,7 +1463,8 @@ repeated for several.
 | R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |
 | R21 to R23 | `core/product/SameWork.kt` | `SameWorkTest.kt` |
 | R27, R64, R65 | `core/product/Groups.kt`, `core/themes/Themes.kt` (`subjectReport`), `app/SubjectPage.kt`, `app/ThemesPage.kt`, `app/SharePages.kt` (`sharedOpens`), `storage/LocalStore.kt`, `Subject.sq`, `11.sqm` | `ProductGroupsTest.kt`, `ThemesTest.kt`, `ProductPagesTest.kt`, `InsightsPageTest.kt`, `StorageTest.kt`, `MigrationTest.kt` |
-| R28 to R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
+| R28, R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
+| R29 to R31, R67 to R69 | `core/product/ProductReleases.kt`, `app/ProductReleasesPage.kt`, `app/ProductPage.kt`, `app/MilestonesPage.kt`, `app/ReportPage.kt`, `app/ProductReader.kt` (`refreshProduct`), `app/ReleasePages.kt` (`burnup`), `app/SharePages.kt` (`sharedOpens`), `storage/LocalStore.kt`, `ProductRelease.sq`, `12.sqm` | `ProductReleasesTest.kt`, `ProductReleasesPageTest.kt`, `ReleasePageTest.kt`, `StorageTest.kt`, `MigrationTest.kt` |
 | R33 to R36 | `core/product/ProductForecast.kt` | `ProductForecastTest.kt` |
 | R37 to R42 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt`, `OriginTest.kt` |
 | R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ToDoPage.kt`, `app/ToDoView.kt`, `app/ReportPage.kt`, `app/SyncPage.kt`, `app/HistoryPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `app/Insights.kt`, `app/InsightsPage.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt`, `InsightsPageTest.kt` |
@@ -1603,7 +1756,7 @@ repeated for several.
 - **States are compared by queue, not by name** (2026-12-29, #258, R14, R46): two trackers that write "ready" may mean
   two steps; the queues are the only scale the profile states. Rejected: the links between trackers for the waiting
   state, which would change the figure of a tracker read alone.
-- **Releases of one title stay two** (2026-12-29, #258, R29, R46): joining them is the fourth slice.
+- **Releases of one title stay two until a person joins them** (2026-12-29, #258, R29, R46).
 - **A listed criterion is a text with commas** (2026-12-29, #258, R16): the settings page keeps one criterion by line, so
   nothing else changes; a prefix holds no comma, and one label alone stays refused, as it is more likely a colon
   forgotten. Rejected: a second key for the lists, and an object in place of the text.
@@ -1612,6 +1765,45 @@ repeated for several.
 - **Weights are shown by the report only, never in another unit** (2026-12-29, #258, R17): no other page totals the
   weights of work items. Rejected: converting hours to points, which no tracker states.
 - **A tracker never read is named, not counted** (2026-12-29, #258, R46).
+- **A version number has a dot or a "v"** (2026-12-29, #258, R29): on the 39 milestones of the suite, a number alone would
+  join "Phase 4" of one repository with any "4", and the dots join nothing wrong. Set aside: the order of the versions of
+  `forecast.md` R7, which reads every number of a title; and the closeness of two titles, which "2.0" and "2.1" have.
+- **A proposal needs one open milestone** (2026-12-29, #258, R29): without it, the first day lists every version that
+  two trackers ever delivered. An old release of the product is made by hand.
+- **To refuse and to undo are one act, "set aside", and nothing is deleted** (2026-12-29, #258, R68): the same row keeps
+  the milestones, so they are not proposed again, whatever their titles become, and taking it back gives back its
+  burn-up, which HERMES cannot rebuild. Set aside: a table of the answers beside the releases, which would say twice
+  which milestones go together; the refusal of a title or of a version number, which would also hide the next tracker
+  that uses it; and a button that deletes, for a list that costs a folded line.
+- **A milestone that joins a group refused is a new proposal** (2026-12-29, #258, R29): the person said no to the others,
+  not to it. So is a milestone taken out of a product release: "Not together" ends it.
+- **A milestone may be in two product releases** (2026-12-29, #258, R30): a library delivers for two applications. Nothing
+  adds product releases up, so nothing counts twice. Set aside: one at most, which would force a choice the work does
+  not have.
+- **A milestone of a GitLab group is told by what the lists lack** (2026-12-29, #258, R29): the connector reads the list
+  of a project, which leaves those of its groups out. Asking for them would change the pages of one tracker (R2). Only
+  two projects of one group are joined so: elsewhere, two titles that no list has may be two milestones, and are
+  proposed. It is made once: a person who takes a part out is not contradicted by the next refresh.
+- **A parent is followed down each time, never copied** (2026-12-29, #258, R30): a child added in the tracker is in the
+  release at the next refresh. Set aside: the list of its descendants kept with the release, which would be old the
+  same evening.
+- **A parent gives way to a descendant at any depth, not to a child only** (2026-12-29, #258, R30): with an epic and a
+  task of its story counted, the epic would count the task's work again. A parent whose children were all left out
+  counts for itself, as nothing else says that its work remains.
+- **What HERMES could not read stops the recording, not the page** (2026-12-29, #258, R69): a hierarchy refused leaves an
+  epic alone, and a day recorded then would show a scope that falls and comes back. The page says what is missing.
+- **What a release counts is recorded, not added up from its trackers** (2026-12-29, #258, R69): the snapshots of the
+  milestones (`storage.md` R23) hold counts, so a work item in two parts would count twice, and they know no parent.
+- **The day of entry is kept for each work item** (2026-12-29, #258, R69): no tracker says when a work item went under a
+  parent, and a day not kept cannot be found later. Set aside: the growth read from the burn-up, where one that enters
+  and one that leaves the same day are nothing.
+- **The past of a burn-up is that of the first day recorded** (2026-12-29, #258, R69): rebuilt from what the release
+  counts now, a part added later filled the days before the first record, and the scope fell on that day.
+- **Without a start date, the growth starts on the first day recorded** (2026-12-29, #258, R69): the first entry of a work
+  item, as in `forecast.md` R30, is often one item, and fourteen more are "+1400 %". GitHub gives no start date.
+- **No projected date, and no risk that rests on one** (2026-12-29, #258, R67): the end of the whole is that of the last
+  tracker, which lot 3 computes (R33). Set aside: the latest of the projected ends of its milestones, which is wrong as
+  soon as a parent is in it, and which a reader would take for the date of the whole.
 
 ### Open questions
 
@@ -1636,7 +1828,8 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
 - [`themes.md`](themes.md): R4, R7, R8, R13 (subjects of the product, done on 2026-12-29); the writes of R12 to R14
   stay by tracker.
 - [`categorisation.md`](categorisation.md): R1 (criteria as a list of labels), R4 to R7 (each tracker its criteria).
-- [`forecast.md`](forecast.md): R1 to R3 (closed without being done), R10 to R13, R16, R25 to R28 (product releases).
+- [`forecast.md`](forecast.md): R1 to R3 (closed without being done), R10 to R13, R16, R25 to R28 (product releases: the
+  counts and the burn-up are done on 2026-12-29, in R67 to R69; the dates and the roadmap come with lot 3).
 - [`machine-learning.md`](machine-learning.md): R7 (a source on another tracker of the product), R10 (replaced by R37),
   R21, R35, R61, R64, R67 (the reach "product") and the keys `minimumExamples`, `textsReach`, R33. Its R64, built on
   2026-12-29, corrects the releases of each tracker with its own past, and with that of every other project of the base,
