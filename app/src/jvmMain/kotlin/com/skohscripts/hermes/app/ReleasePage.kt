@@ -42,7 +42,7 @@ internal fun Application.releasePages(
                 val refreshedAt = store.refreshTime(delivery)
                 // The forecast is computed off the request thread (forecast § Non-functional requirements).
                 withContext(Dispatchers.Default) {
-                    versionDashboard(one.profile, title, items, milestones, LocalDate.parse(today()), durations, historyRead, snapshots, one.name, links)
+                    versionDashboard(one.profile, title, items, milestones, LocalDate.parse(today()), durations, historyRead, snapshots, one.name, links, learned(one.record, call.viewer))
                 } to refreshedAt
             }
         }

@@ -1,0 +1,136 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.core.forecast.FORECAST_SEED
+import com.skohscripts.hermes.core.forecast.FORECAST_TRIALS
+import com.skohscripts.hermes.core.forecast.MIN_ACTIVE_WEEKS
+import com.skohscripts.hermes.core.forecast.MIN_COST_SAMPLES
+import com.skohscripts.hermes.core.forecast.Readiness
+import com.skohscripts.hermes.core.learning.BaseProject
+import com.skohscripts.hermes.core.learning.ChanceWorth
+import com.skohscripts.hermes.core.learning.CorrectedDates
+import com.skohscripts.hermes.core.learning.Correction
+import com.skohscripts.hermes.core.learning.FEW_RELEASES
+import com.skohscripts.hermes.core.learning.OTHERS_WEIGHT
+import com.skohscripts.hermes.core.learning.OWN_RELEASES
+import com.skohscripts.hermes.core.learning.Origin
+import com.skohscripts.hermes.core.learning.Past
+import com.skohscripts.hermes.core.learning.ReleaseFigure
+import com.skohscripts.hermes.core.learning.chanceWorth
+import com.skohscripts.hermes.core.learning.origins
+import java.util.Locale
+import kotlinx.datetime.LocalDate
+import kotlinx.html.FlowContent
+import kotlinx.html.dd
+import kotlinx.html.div
+import kotlinx.html.dl
+import kotlinx.html.dt
+import kotlinx.html.h3
+import kotlinx.html.p
+
+/**
+ * What a page knows of the past of the releases of a project (machine-learning R64 to R66): the [project] in the base,
+ * `null` when nothing records it, and what the replay of the base gave, `null` while the first one runs.
+ */
+internal class Learned(val project: BaseProject?, val replayed: Replayed?) {
+    /** The corrected dates of the release of [row] among [releases]; `null` without a record, a replay or a forecast. */
+    fun corrected(releases: Releases, row: Readiness): CorrectedDates? = if (project == null || replayed == null) null else releases.corrected(row, replayed.past, project)
+
+    /** What the page says of the corrected dates: what their [correction] rests on, or that they are still to come when it has a [forecast]. */
+    fun sentence(correction: Correction?, forecast: Boolean): String? = when {
+        correction != null -> correctionText(correction)
+        project != null && replayed == null && forecast -> message("corrected.reading")
+        else -> null
+    }
+}
+
+/** What a page of [viewer] shows of what the [record] learned: nothing on a shared page (machine-learning R64, R66). */
+internal fun learned(record: Record?, viewer: Viewer?): Learned? = if (viewer?.shared == true) null else Learned(record?.project, record?.past)
+
+/** What a correction rests on: the releases of the project and of the others, counted and never named, or the public projects (machine-learning R64). */
+private fun correctionText(correction: Correction): String = when {
+    correction.shipped -> message("corrected.shipped", correction.own, "$OWN_RELEASES")
+    correction.others == 0 -> message("corrected.own", correction.own)
+    else -> message("corrected.base", correction.own, correction.others, correction.projects, correction.trackers)
+}
+
+/** A corrected [date], or that it is beyond the horizon of the forecasts (machine-learning R64). */
+internal fun correctedDate(date: LocalDate?): String = date?.toString() ?: message("corrected.far")
+
+/** The [corrected] figures of the release of [row], in a row of their own under the current ones (machine-learning R64), with what the [past] says of the chance (R65). */
+internal fun FlowContent.correctedFigures(row: Readiness, corrected: CorrectedDates, past: Past) = dl("figures") {
+    dateFigure("corrected.figure.half", row, corrected.p50, message("corrected.far"))
+    dateFigure("corrected.figure.cautious", row, corrected.p85, message("corrected.far"))
+    corrected.chance?.let { chance ->
+        val worth = chanceWorth(row, corrected, past)
+        val note = worth?.let { if (it.releases < OWN_RELEASES) message("corrected.chance.few") else message("corrected.chance.worth", it.held, it.releases) }
+        figure(message("corrected.figure.chance", "${row.dueDate}"), message("readiness.percent", "$chance"), note)
+    }
+}
+
+private fun factor(value: Double) = "%.1f".format(Locale.ROOT, value)
+
+/** How often a figure was right here, a sentence for each of its dates or for its chance (machine-learning R45, R65, R66). */
+private fun rightText(origin: Origin, learned: Learned): List<String> {
+    origin.chance?.let { worth -> return listOf(chanceText(worth)) }
+    if (origin.dates.isEmpty()) return listOf(message(if (learned.project == null) "origin.right.off" else if (learned.replayed == null) "corrected.reading" else "origin.right.none"))
+    val held = origin.dates.mapIndexed { index, worth -> message("origin.right.${origin.figure.name.lowercase()}.$index", worth.held, worth.releases) }
+    // The error is that of the date that half should hold: a cautious one is far on purpose, and a chance has none (R45).
+    val error = origin.dates.first().takeIf { origin.figure != ReleaseFigure.CHANCE }?.let { message("origin.right.error", "${it.error}", "${it.errorP85}") }
+    return listOf(listOfNotNull(held.first(), error).joinToString(" ")) + held.drop(1)
+}
+
+private fun chanceText(worth: ChanceWorth) =
+    if (worth.releases < OWN_RELEASES) message("origin.right.worth.few", worth.releases) else message("origin.right.worth", worth.releases, message("origin.third.${worth.third}"), worth.held)
+
+/**
+ * The panel "Where this comes from" (machine-learning R66), closed when the page opens: for each of the [figures] of the
+ * page, its method, its data, how often it was right here and what it does not know. [one] is the only release of the
+ * page with its corrected dates: the panel then says how many days they start from. [tracker] names that of the panel.
+ */
+internal fun FlowContent.originPanel(
+    releases: Releases, learned: Learned, figures: List<ReleaseFigure>, correction: Correction?, one: Pair<Readiness, CorrectedDates>? = null, tracker: String? = null,
+) {
+    if (figures.isEmpty()) return
+    val replayed = learned.replayed
+    val chance = one?.let { (row, corrected) -> replayed?.let { chanceWorth(row, corrected, it.past) } }
+    val origins = origins(figures, replayed?.past, learned.project ?: BaseProject("", ""), correction?.shipped == true, waiting = replayed != null && learned.project in replayed.waits, chance)
+    val weeks = listOfNotNull(
+        message("origin.data.weeks", "${releases.sampleWeeks}", "${releases.activeWeeks}"),
+        message("readiness.unreliable", "$MIN_ACTIVE_WEEKS").takeIf { releases.activeWeeks < MIN_ACTIVE_WEEKS },
+    )
+    fold("origin", message("origin.heading"), message("origin.holds"), tracker = tracker) {
+        for (origin in origins) {
+            h3 { +message("origin.figure.${origin.figure.name.lowercase()}") }
+            dl("origin") {
+                fun line(name: String, sentences: List<String>) = div {
+                    this@dl.dt { +message("origin.$name") }
+                    this@dl.dd { for (sentence in sentences) p { +sentence } }
+                }
+                line(
+                    "method",
+                    when (origin.figure) {
+                        ReleaseFigure.PROJECTED_END -> listOfNotNull(
+                            message("origin.method.projected_end"), releases.costs?.let { message("readiness.costs.${it.source.name.lowercase()}", "$MIN_COST_SAMPLES") },
+                        )
+                        ReleaseFigure.FORECAST -> listOf(message("origin.method.forecast", "$FORECAST_TRIALS", "$FORECAST_SEED"))
+                        ReleaseFigure.CORRECTED_DATES -> listOfNotNull(
+                            message("origin.method.corrected_dates", factor(correction!!.half), factor(correction.cautious)), one?.let { message("origin.method.corrected_dates.days", "${it.second.median}") },
+                        )
+                        ReleaseFigure.CHANCE, ReleaseFigure.CORRECTED_CHANCE -> listOf(message("origin.method.${origin.figure.name.lowercase()}"))
+                    },
+                )
+                line(
+                    "data",
+                    when (origin.figure) {
+                        ReleaseFigure.PROJECTED_END -> listOf(throughputText(releases.throughput))
+                        ReleaseFigure.FORECAST, ReleaseFigure.CHANCE -> weeks
+                        ReleaseFigure.CORRECTED_DATES, ReleaseFigure.CORRECTED_CHANCE ->
+                            listOfNotNull(correctionText(correction!!), message("origin.data.others", "${OTHERS_WEIGHT.toInt()}").takeIf { correction.others > OTHERS_WEIGHT })
+                    },
+                )
+                line("right", rightText(origin, learned))
+                line("unknown", listOf(message("origin.unknown.${origin.notKnown.name.lowercase()}", "$FEW_RELEASES")))
+            }
+        }
+    }
+}

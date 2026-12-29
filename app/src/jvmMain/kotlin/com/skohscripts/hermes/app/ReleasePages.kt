@@ -42,6 +42,7 @@ import com.skohscripts.hermes.core.learning.CorrectedDates
 import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.correctedDates
 import com.skohscripts.hermes.core.learning.correction
+import com.skohscripts.hermes.core.learning.figuresOf
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.ExampleWord
@@ -197,13 +198,22 @@ internal fun barState(risk: Risk) = when (risk) {
     Risk.EMPTY, Risk.OK -> null
 }
 
-/** The dashboard of one version (forecast R17): its readiness, its burn-up and its go/no-go, `null` when the profile does not say what a state and a blocked-by section are; its [tracker] is named when the product has several (product R43). */
-internal class VersionDashboard(val releases: Releases, val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?, val tracker: String? = null)
+/**
+ * The dashboard of one version (forecast R17): its readiness, its burn-up and its go/no-go, `null` when the profile does not say what a
+ * state and a blocked-by section are; its [tracker] is named when the product has several (product R43). With what the page [learned] of
+ * the past, `null` on a shared page (machine-learning R64).
+ */
+internal class VersionDashboard(
+    val releases: Releases, val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?, val tracker: String? = null, val learned: Learned? = null,
+) {
+    // Computed with the dashboard, off the request thread.
+    val corrected: CorrectedDates? = learned?.corrected(releases, row)
+}
 
 /** The dashboard of [release] on [today]; `null` when no milestone and no work item bears that title (forecast R17). */
 internal fun versionDashboard(
     profile: Profile, release: String, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate, durations: List<StateDuration>, historyRead: Boolean, snapshots: List<BurnPoint>,
-    tracker: String? = null, links: TrackerLinks? = null,
+    tracker: String? = null, links: TrackerLinks? = null, learned: Learned? = null,
 ): VersionDashboard? {
     val releases = releases(profile, items, milestones, today, durations, historyRead)
     val row = releases.rows.firstOrNull { it.release == release } ?: return null
@@ -214,13 +224,13 @@ internal fun versionDashboard(
         val numbers = own.map { it.number }.toSet()
         goNoGo(all.filter { it.id in numbers }, all, dependencies.nearFinalStates, row.dueDate, row.slip(row.projectedEnd))
     }
-    return VersionDashboard(releases, row, series.lastOrNull(), burnupChart(series, today, row.dueDate, row.projectedEnd, row.forecastP50, row.forecastP85), gate, tracker)
+    return VersionDashboard(releases, row, series.lastOrNull(), burnupChart(series, today, row.dueDate, row.projectedEnd, row.forecastP50, row.forecastP85), gate, tracker, learned)
 }
 
 private fun points(line: List<ChartPoint>) = line.joinToString(" ") { "${it.x},${it.y}" }
 
 /** A date of the readiness as a figure: the day, or a dash, and its slip, in a chip when it is late (application-theme R8). */
-private fun DL.dateFigure(name: String, row: Readiness, date: LocalDate?, none: String? = null) {
+internal fun DL.dateFigure(name: String, row: Readiness, date: LocalDate?, none: String? = null) {
     val slip = row.slip(date)
     when {
         date == null -> figure(message(name), NO_VALUE, none)
@@ -230,7 +240,7 @@ private fun DL.dateFigure(name: String, row: Readiness, date: LocalDate?, none: 
     }
 }
 
-/** The figures of the version of [dashboard], and what they rest on under them (forecast R17, R32). */
+/** The figures of the version of [dashboard], then the corrected ones (machine-learning R64), and what they rest on under them (forecast R17, R32). */
 private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section("card") {
     val row = dashboard.row
     val releases = dashboard.releases
@@ -243,7 +253,9 @@ private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section(
         dateFigure("dashboard.figure.cautious", row, row.forecastP85)
         row.onTimeChance?.let { figure(message("dashboard.figure.chance", "${row.dueDate}"), message("readiness.percent", "$it")) }
     }
+    dashboard.corrected?.let { correctedFigures(row, it, dashboard.learned!!.replayed!!.past) }
     div("method $SECONDARY") {
+        dashboard.learned?.sentence(dashboard.corrected?.correction, row.forecastP50 != null)?.let { p { +it } }
         val percentiles = listOf(50 to row.forecastP50, 85 to row.forecastP85, 95 to row.forecastP95).filter { it.second != null }
         if (percentiles.isNotEmpty()) {
             p {
@@ -285,6 +297,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
     }
     milestone?.description?.let(::plainText)?.takeIf { it.isNotEmpty() }?.let { p { +it } }
     dashboardFigures(dashboard)
+    dashboard.learned?.let { originPanel(dashboard.releases, it, figuresOf(row, dashboard.corrected), dashboard.corrected?.correction, dashboard.corrected?.let { dates -> row to dates }) }
 
     h2 { +message("dashboard.states") }
     if (row.breakdown.isEmpty()) {
