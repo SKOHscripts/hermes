@@ -4,6 +4,8 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.forecast.BurnPoint
 import com.skohscripts.hermes.core.learning.RecordedItem
+import com.skohscripts.hermes.core.product.Account
+import com.skohscripts.hermes.core.product.AnsweredAccounts
 import com.skohscripts.hermes.core.product.AnsweredPair
 import com.skohscripts.hermes.core.product.ItemAddress
 import com.skohscripts.hermes.core.product.PartKind
@@ -30,6 +32,7 @@ class MigrationTest {
     private val mark = "Zanzibar-7731"
     private val release = ProductRelease(1, "$mark 2.0", listOf(ReleasePart(tracker, project, PartKind.MILESTONE, 11, "$mark 2.0")), "2026-04-01")
     private val answer = AnsweredPair(ItemAddress(tracker, project, 7), ItemAddress(tracker, "group/lib", 3), Said.REFUSED, "2026-03-17")
+    private val person = AnsweredAccounts(Account(tracker, "$mark-ana"), Account("https://other.example.org/api/v4", "ana"), same = true, "2026-03-17")
     private val counted = BurnPoint(LocalDate(2026, 3, 17), 1, 0)
 
     /**
@@ -45,6 +48,7 @@ class MigrationTest {
             val id = store.saveProductRelease(release.copy(id = 0))
             store.recordRelease(id, counted, mapOf((tracker to project) to listOf(7L)))
             store.answerProposals(listOf(answer))
+            store.answerPerson(person)
         }
         val copies = LearningCopies(dir.resolve("backups"))
         LearningStore.open(dir.resolve("learning.db")).use { base ->
@@ -78,6 +82,7 @@ class MigrationTest {
             assertEquals(mapOf("theme:$mark" to "search", "theme:docs" to ""), store.subjectLabels(tracker, project))
             assertEquals(listOf(release), store.productReleases())
             assertEquals(listOf(answer), store.proposalAnswers())
+            assertEquals(listOf(person), store.personAnswers())
             assertEquals(listOf(counted), store.releaseDays(release.id))
             assertEquals(mapOf(7L to counted.date), store.releaseEntries(release.id, tracker, project))
         }

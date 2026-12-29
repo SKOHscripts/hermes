@@ -1,0 +1,12 @@
+-- What the administrator said of two accounts (docs/spec/product.md R74): whether they are one person, one row for a pair, in either
+-- order. An account is a username at the address of a tracker, whatever its project and whatever name the profile gives it.
+CREATE TABLE person_answer (
+    id INTEGER NOT NULL PRIMARY KEY,
+    tracker TEXT NOT NULL,
+    username TEXT NOT NULL,
+    other_tracker TEXT NOT NULL,
+    other_username TEXT NOT NULL,
+    same INTEGER NOT NULL,
+    day TEXT NOT NULL,
+    UNIQUE (tracker, username, other_tracker, other_username)
+);

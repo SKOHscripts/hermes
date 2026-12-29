@@ -18,6 +18,8 @@ import com.skohscripts.hermes.core.history.HistoryEntry
 import com.skohscripts.hermes.core.history.Outcome
 import com.skohscripts.hermes.core.product.ItemLink
 import com.skohscripts.hermes.core.product.LinkKind
+import com.skohscripts.hermes.core.product.Account
+import com.skohscripts.hermes.core.product.AnsweredAccounts
 import com.skohscripts.hermes.core.product.AnsweredPair
 import com.skohscripts.hermes.core.product.ItemAddress
 import com.skohscripts.hermes.core.product.PartKind
@@ -774,6 +776,33 @@ class StorageTest {
     /** storage R2: a file of version 12, and one of version 13, with rows in each of their tables, open with every row as it was, twice, and without an answer to a proposal. */
     @Test
     fun losesNothingWhenTheAnswersCome() = losesNothing(mapOf(12L to 13, 13L to 17)) { store -> assertEquals(emptyList(), store.proposalAnswers()) }
+
+    /** storage R2: a file of version 13, and one of version 14, with rows in each of their tables, open with every row as it was, twice, and without an answer about people. */
+    @Test
+    fun losesNothingWhenThePeopleCome() = losesNothing(mapOf(13L to 17, 14L to 18)) { store -> assertEquals(emptyList(), store.personAnswers()) }
+
+    /** product R74: an answer about two accounts is kept with its day, in the order given, whatever is refreshed; another about the same two, in either order, takes its place; one is forgotten in either order, and no other with it. */
+    @Test
+    fun keepsTheAnswersOnThePeople() {
+        val kept = file()
+        val (ana, anaM, sam) = listOf(Account(tracker, "ana"), Account("https://other.example.org/api/v4", "ana-m"), Account("https://other.example.org/api/v4", "ana"))
+        val same = AnsweredAccounts(ana, anaM, same = true, "2026-03-17")
+        val apart = AnsweredAccounts(ana, sam, same = false, "2026-03-18")
+        LocalStore.open(kept).use { store ->
+            store.answerPerson(same)
+            store.answerPerson(apart)
+            assertEquals(listOf(same, apart), store.personAnswers())
+            store.answerPerson(AnsweredAccounts(anaM, ana, same = false, "2026-03-19"))
+            assertEquals(listOf(apart, AnsweredAccounts(anaM, ana, same = false, "2026-03-19")), store.personAnswers())
+            store.answerPerson(same)
+        }
+        LocalStore.open(kept).use { store ->
+            store.replaceProjectCache(tracker, "group/app", emptyList(), emptyList())
+            assertEquals(listOf(apart, same), store.personAnswers(), "a refresh forgets nothing")
+            store.forgetPerson(sam, ana)
+            assertEquals(listOf(same), store.personAnswers())
+        }
+    }
 
     /** product R23, R70: an answer about two work items is kept with its day, in the order given; another about the same two, in either order, takes its place; all of a group or none; one is forgotten in either order; and each of these is told as a change. */
     @Test
