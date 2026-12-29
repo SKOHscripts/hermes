@@ -136,6 +136,9 @@ lets HERMES read and write what blocks what. Write only what your team changes: 
 default, and what rests on a key that you leave out writes nothing to your tracker. A page that lacks a setting says so,
 with a link to it.
 
+A work item that nobody starts, such as an epic, need not stand in "To do": give its labels in `workQueues.leftOut`, for
+example `["epic"]`. The page then says how many work items it leaves out, with a link to them; they stay everywhere else.
+
 `hermes token set` asks for the token and stores it in the keyring. On a machine without keyring, set the variable
 `HERMES_DELIVERY_TRACKER_TOKEN` instead. The page "Settings" names it too when the keyring refuses a token.
 `hermes --help` lists the commands.

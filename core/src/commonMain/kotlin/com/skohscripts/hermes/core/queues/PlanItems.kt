@@ -74,6 +74,7 @@ fun planItems(items: List<WorkItem>, dependencies: DependencySettings, queues: W
             notDelivered = item.notDelivered,
             blockedElsewhere = declared.elsewhere.filterNot { it.status.lifted },
             unblocksElsewhere = links?.blocks?.get(item.number).orEmpty(),
+            leftOut = item.labels.filter { label -> queues.leftOut.any { it.equals(label, ignoreCase = true) } },
         )
     }
 }

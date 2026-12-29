@@ -43,6 +43,7 @@
   },
   "workQueues": {
     "withoutState": "nextToStart",
+    "leftOut": ["epic"],
     "stateQueues": {
       "toSpecify": ["deferred", "needs-decision", "needs-spec"]
     }

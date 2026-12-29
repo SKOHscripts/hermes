@@ -26,7 +26,8 @@ rewritten) implemented on 2026-12-25 (#245); the explanation before the queues a
 a short profile (R23 as rewritten, R41) on 2026-12-27 (#349). The project that holds nothing (R24 as rewritten) and
 the profile without blocked label (a part of R41) on 2026-12-27 (#353). The page of a product of several trackers
 (`product.md` R43), and what it says during a first reading (a part of R24), on 2026-12-27 (#257, #356). One list for
-several trackers (`product.md` R45), then the subjects that an initiative takes, on 2026-12-29 (#258).
+several trackers (`product.md` R45), then the subjects that an initiative takes, then the labels left out (R42), on
+2026-12-29 (#258).
 Tickets: #80, #86, #178, #198, #245, #257, #258, #317, #349, #353, #356.
 
 ## 1. Business need
@@ -119,6 +120,21 @@ the plan, where the product owner sets the initiatives and copies the list for t
   draft requirements, other states, to qualify, after unblocking) and at most that many groups of the waiting list, the
   first ones in their order, with the full count of the queue and the number of lines or groups left out; the queues in
   progress, "almost finished" among them, are always whole (QUE-22).
+- **R42.** When an open work item bears a label that `workQueues.leftOut` of its tracker names, compared in any case,
+  "To do" leaves it out: it is in no queue, in no group of the waiting list as an item that waits, in no inconsistency,
+  and neither in the view by release nor in the capacity (R36, R37). Without the key, no work item is left out.
+  - The rest of the plan is the one that it would have with it. What waits for it still does: such an item stays in the
+    waiting list, which names the work item left out as its blocker (R9, R28), as no line of the page has it (R17). The
+    lines still say that they unblock it (R8), and take its urgency (R6) and its initiative (R14).
+  - Only "To do" and what rests on its plan, the figures of the home page (`skeleton.md` R36) and the tip on the limit of
+    the queues, leave it out: it stays in the work items, the report, the releases, the themes and the insights.
+  - The total of R1 counts it, and the plan gives the number of work items left out: the total is the items of the
+    queues, those of the waiting list and those left out.
+  - Under the figures of R40, the page says, for each tracker that has some, "<n> open work items are left out of this
+    page by a label: " ("1 open work item is" for one), then each label with the number of its work items, "epic (2)",
+    the label leading to their list on the page "Work items" (`backlog.md` R2), a plain text when that page does not cover
+    the tracker (`product.md` R48), then the link to the setting (`settings.md` R10). A work item with two of these labels
+    counts for each. No copy takes this line.
 - **R12.** When HERMES cleans the initiatives that a user typed, it trims each name and each theme; removes from a
   theme the prefix of the theme labels when it starts with it, in any case, and trims it again; drops the empty themes
   and the themes already listed in the row, keeping the first; cleans the subjects of the product of the row
@@ -216,7 +232,7 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - **R26.** When the plan has open items, the list starts with the title "Work to do, by step and by priority: as of
   <today>" and the summary line (the display of QUE-17): "<n> open work items" ("1 open work item" for one), then ", <k>
   of them optional" when some are, then ": " and, for each queue given, its count and its name in lower case, separated
-  by " · ", then "<w> waiting".
+  by " · ", then "<w> waiting", then, when a label leaves work items out (R42), "<n> left out (<labels>)".
 - **R27.** When the page shows a queue, it gives its name, its count, ", <k> of them optional" when some are, and, when
   initiatives are kept and the queue holds items of several, the count of each (R19); then a table with one column per
   datum (QUE-14): "Initiative", only when initiatives are kept, the name of the line's initiative or "Other themes",
@@ -283,9 +299,9 @@ the plan, where the product owner sets the initiatives and copies the list for t
 
 #### The plan by release
 
-- **R36.** When HERMES gives the plan by release, it takes the open work items in the order to handle them
-  (`themes.md` R7) and groups them by release, the releases in the order of their first item and the items without
-  release as one group among them (QUE-07). In a release, the items that bear the same leaf themes form a group, the
+- **R36.** When HERMES gives the plan by release, it takes the open work items, but those that a label leaves out (R42),
+  in the order to handle them (`themes.md` R7) and groups them by release, the releases in the order of their first item
+  and the items without release as one group among them (QUE-07). In a release, the items that bear the same leaf themes form a group, the
   groups in the order of their first item and the items of a group in the order of the plan; the leaf themes of an
   item are those of its themes that none of its other themes continues after the separator, by name, so that
   "core:api" hides "core" (the groups of QUE-28). HERMES gives with the plan the work items each open item still
@@ -325,8 +341,10 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - **R40.** When the plan has open items, the page shows above the list a card of figures
   (`application-theme.md` R11): the count of open work items, named "open work items" ("open work item" for one)
   and followed by "<k> optional" when some are; the count of each queue given, under its name in lower case; and
-  the count of the waiting items, named "waiting". The name of a queue's figure and "waiting" are links to that
-  queue and to the waiting list lower on the page; "waiting" is a link only when the page has a waiting list. A
+  the count of the waiting items, named "waiting"; then, when there are some, the count of those that a label leaves out
+  (R42), named "left out", which leads to the line that names the labels. The name of a queue's figure and "waiting" are
+  links to that queue and to the waiting list lower on the page; "waiting" is a link only when the page has a waiting
+  list. A
   copy leaves out the places these links lead to, as it leaves out the one of the list itself. They are the counts
   of the summary line of R26, and no copy takes them. Between the card and the list, a line in the secondary colour says 'What "Copy for the team" takes,
   as a mail shows it:'.
@@ -464,6 +482,11 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - R41: a profile without workflow states, one without scale and one without blocked label, each losing its kind and no
   other (`WorkQueuesTest.kt::leavesOutWhatTheProfileCannotTell`), and the page of one that has neither
   (`ToDoPageTest.kt::plansWithAShortProfile`).
+- R42: a label in another case, in no queue, waiting group nor inconsistency, the total and the count, the blocker named
+  by the waiting list, the place that the graph gives to the others, the view by release and the loads
+  (`WorkQueuesTest.kt::leavesOutTheLabelsOfTheProfile`); the line with its labels, their links and their numbers, the
+  figure, the summary line, what each copy holds, and nothing without the key (`ToDoPageTest.kt::saysWhatALabelLeavesOut`);
+  several trackers, each by its own key (`ProductPagesTest.kt::leavesOutTheLabelsOfEachTracker`).
 - R11: not-started queues and groups cut, queues in progress whole, the counts, 0 for no limit, a negative limit
   refused (`WorkQueuesTest.kt::limitsTheQueuesNotStarted`).
 - R5 to R11: the fixture `work-queues/workQueues.json` replays.
@@ -634,8 +657,8 @@ its migration `3.sqm` (`storage.md` R17).
 | `workQueues` | the items, `QueueRules`, today, queue limit (10), due-soon window in days (30) | `QueuePlan(total, queues, waiting, waitingCount, waitingHidden, anomalies)` |
 | `normalizeInitiatives` | the rows typed, the prefix of the theme labels | the `Initiative` list |
 | `interleave` | the lists, their weights | one list |
-| `initiativePlan` | the items, `QueueRules`, the initiatives, today, the theme separator, the weight of the other themes (1), queue limit (10), due-soon window (30) | `InitiativePlan(total, initiatives, otherWeight, shares, queues, optionalCount, waiting, waitingCount, waitingHidden, anomalies)` |
-| `releasePlan` | the items, `ThemeRules`, the team throughput in work items a week, today | `ReleasePlan(total, releases, openBlockers)`, each `ReleaseLoad(release, dueDate, count, remaining, weeksLeft, overdue, neededRate, aboveThroughput, groups)` with its `ThemeGroup(themes, items)` |
+| `initiativePlan` | the items, `QueueRules`, the initiatives, today, the theme separator, the weight of the other themes (1), queue limit (10), due-soon window (30) | `InitiativePlan(total, initiatives, otherWeight, shares, queues, optionalCount, waiting, waitingCount, waitingHidden, anomalies, leftOut)`, where `leftOut` is a count (R42) |
+| `releasePlan` | the items, `ThemeRules`, the team throughput in work items a week, today | `ReleasePlan(total, releases, openBlockers)`, whose `total` counts the work items of its releases (R36), each `ReleaseLoad(release, dueDate, count, remaining, weeksLeft, overdue, neededRate, aboveThroughput, groups)` with its `ThemeGroup(themes, items)` |
 | `queueRules` | `DependencySettings`, `WorkQueueSettings` | `QueueRules` |
 | `planItems` | the work items, `DependencySettings`, `WorkQueueSettings`, the work-item link, the request link (`dependencies.md` R45) | the `PlanItem` list |
 
@@ -658,6 +681,7 @@ least one character, and every list holds strings of at least one character:
 |---|---|---|
 | `stateQueues.integrated`, `stateQueues.toIntegrate`, `stateQueues.controlAndMonitoring`, `stateQueues.development`, `stateQueues.nextToStart`, `stateQueues.toSpecify`, `stateQueues.toDraftRequirements` | list; the object optional | the workflow states that feed each queue (R2); a state is written as in `dependencies.workflowStates` |
 | `withoutState` | string, `nextToStart` | the queue of an open item without state (`product.md` R14); "to qualify" without the key |
+| `leftOut` | list of strings | the labels that leave an open work item out of "To do" (R42); none without the key |
 | `solvableState` | string | the state that the solvable column marks (R8, R19) |
 | `dueSoonDays` | whole number of 0 or more | the due-soon window of R5, 30 without it; 0 switches its rule off (`settings.md` R8) |
 | `acceptance.prefix`, `acceptance.validated`, `acceptance.inProgress`, `acceptance.toAssign` | string, the four required; the object optional | the prefix of the acceptance labels and the three values that have a queue (R2); absent, no acceptance queue |
@@ -669,6 +693,7 @@ least one character, and every list holds strings of at least one character:
 |------|------|-------|
 | R1 to R11 | `WorkQueues.kt` | `WorkQueuesTest.kt`, `PlanOrderTest.kt`, `ConformanceReplayTest.kt` |
 | R41 | `WorkQueues.kt` (`QueueRules.untold`), `PlanItems.kt` (`queueRules`) | `WorkQueuesTest.kt` |
+| R42 | `PlanItems.kt` (`planItems`), `WorkQueues.kt` (`Ordering`), `Initiatives.kt`, `ReleasePlan.kt`, `Profile.kt` (`WorkQueueSettings.leftOut`), `ToDoView.kt` (`leftOut`) | `WorkQueuesTest.kt`, `ToDoPageTest.kt`, `ProductPagesTest.kt` |
 | R12 to R19 | `Initiatives.kt` | `WorkQueuesTest.kt`, `PlanOrderTest.kt`, `ConformanceReplayTest.kt` |
 | R20 | `PlanItems.kt` | `WorkQueuesTest.kt` |
 | R21 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
@@ -681,6 +706,16 @@ least one character, and every list holds strings of at least one character:
 
 ### Decisions and pitfalls
 
+- **A label may leave a work item out of "To do"** (2026-12-29, #258, R42): a parent work item, such as an epic, moves
+  with its children, and nobody starts it; two of them stood fourth and fifth of what to start next in the suite. A key
+  of the profile and no rule on the parents, as another team starts its parents, and a tracker may have none.
+- **It is left out of the page, not of the plan** (2026-12-29, #258, R42): without it, what waits for it would look free,
+  and what it waits for would lose its urgency. Set aside: a queue of its own, which would keep it in the list.
+- **The total counts it, and the summary line says so** (2026-12-29, #258, R42): the count of open work items is then that
+  of the page "Work items", and whoever receives the copy sees why the queues do not add up to it. The short copy, which
+  gives no total, says nothing of it.
+- **`profiles/example.json` does not name the key** (2026-12-29, #258, R42), as for `refreshAfterHours`
+  (`storage.md` § Decisions): a WALL-E published before would refuse it in a CI.
 - **The page needs no key of the profile** (2026-12-27, #349): reopens R23 of 2026-12-19 (#86), two sentences in place
   of the page for whoever had not described their workflow in some twenty keys. Titles, due dates and assignees are
   enough for a first list, and the page says what would sort it further. Rejected: another name than "to qualify" for

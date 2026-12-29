@@ -480,6 +480,14 @@
             }
           }
         },
+        "leftOut": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
         "withoutState": {
           "type": "string",
           "enum": [

@@ -57,6 +57,8 @@ data class PlanItem(
     val unblocksElsewhere: List<FarItem> = emptyList(),
     /** The keys of the subjects of the product that it takes part in, when an initiative names one (product R45). */
     val subjects: List<String> = emptyList(),
+    /** Those of its labels that leave it out of "To do" (work-queues R42). */
+    val leftOut: List<String> = emptyList(),
 )
 
 /**
@@ -213,10 +215,13 @@ internal class Ordering(items: List<PlanItem>, today: String, queueLimit: Int, p
     /** The rank of each open item in [sorted]. */
     val rank: Map<Long, Int>
 
-    /** The queue of each open item outside the waiting list (R2). */
+    /** The open items that a label leaves out of every list (R42): they stay in the graph and in [sorted]. */
+    val leftOut: Set<Long> = open.filterValues { it.leftOut.isNotEmpty() }.keys
+
+    /** The queue of each open item outside the waiting list, none for one left out (R2). */
     val steps: Map<Long, Queue>
 
-    /** The items of the blocked state, in the order of R7. */
+    /** The items of the blocked state that are not left out, in the order of R7. */
     val waiting: List<Long>
 
     init {
@@ -248,8 +253,8 @@ internal class Ordering(items: List<PlanItem>, today: String, queueLimit: Int, p
                 .thenBy { it },
         )
         rank = sorted.withIndex().associate { (index, id) -> id to index }
-        steps = buildMap { for ((id, item) in open) planStep(item, rulesOf(item))?.let { put(id, it) } }
-        waiting = sorted.filter { it !in steps }
+        steps = buildMap { for ((id, item) in open - leftOut) planStep(item, rulesOf(item))?.let { put(id, it) } }
+        waiting = sorted.filter { it !in steps && it !in leftOut }
     }
 
     fun urgencyOf(id: Long): Urgency = urgency.getValue(id)
@@ -355,7 +360,7 @@ internal class Ordering(items: List<PlanItem>, today: String, queueLimit: Int, p
             AnomalyKind.CITES_OPEN_BLOCKER_WITHOUT_BLOCKED_STATE to active.filter(::waits),
             AnomalyKind.BLOCKED_STATE_WITHOUT_BLOCKER to waiting.filterNot(::waits),
             AnomalyKind.NO_STATE to active.filter { steps.getValue(it) == Queue.TO_QUALIFY },
-            AnomalyKind.NO_PRIORITY to sorted.filter { open.getValue(it).priority == null },
+            AnomalyKind.NO_PRIORITY to sorted.filter { it !in leftOut && open.getValue(it).priority == null },
         ).map { (kind, found) -> Anomaly(kind, found.filter { kind !in rulesOf(open.getValue(it)).untold }.sorted()) }.filter { it.items.isNotEmpty() }
     }
 }

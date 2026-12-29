@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.NEXT_TO_START
 import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.core.themes.ThemeRules
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -116,6 +117,44 @@ class WorkQueuesTest {
         fun unstated(rules: QueueRules) = workQueues(listOf(item(1, state = null)), rules, TODAY, 0, 30).let { plan -> plan.queues.map { it.queue } to plan.anomalies.map { it.kind } }
         assertEquals(listOf(Queue.NEXT_TO_START) to emptyList(), unstated(ready))
         assertEquals(listOf(Queue.TO_QUALIFY) to listOf(AnomalyKind.NO_STATE), unstated(queueRules(settings.dependencies!!, settings.workQueues!!)))
+    }
+
+    /** work-queues R42: an open item with a label left out is on no line of the plan, which counts it, and stays in the graph: what waits for it still does, and what it waits for keeps its place. */
+    @Test
+    fun leavesOutTheLabelsOfTheProfile() {
+        val queues = settings.workQueues!!.copy(leftOut = listOf("Epic", "umbrella"))
+        fun read(vararg labels: String) = planItems(listOf(workItem(1, labels = labels.toList())), settings.dependencies!!, queues, LINK, REQUEST_LINK).single().leftOut
+        assertEquals(listOf(listOf("epic", "umbrella"), emptyList()), listOf(read("epic", "state::doing", "umbrella"), read("epics", "state::doing")))
+
+        val epic = listOf("epic")
+        val items = listOf(
+            // It waits for 2, which takes its urgency, and holds 3, which waits for nothing else.
+            item(1, priority = 1, blockedBy = listOf(2)).copy(leftOut = epic, release = "1.0", releaseDue = "2026-04-15"),
+            item(2, priority = 4).copy(release = "1.0", releaseDue = "2026-04-15"),
+            item(3, blocked = true, blockedBy = listOf(1)),
+            item(4, priority = 3),
+            // Blocked, without assignee, state nor priority: in no group and no inconsistency.
+            item(5, state = "doing", blocked = true, requests = listOf(101)).copy(leftOut = epic),
+            item(6, state = null, priority = null).copy(leftOut = epic),
+            item(7, open = false).copy(leftOut = epic),
+        )
+        val plan = shared(items, initiatives = emptyList())
+        assertEquals(listOf(Queue.TO_SPECIFY), plan.queues.map { it.queue })
+        assertEquals(listOf(2L, 4L), plan.order(Queue.TO_SPECIFY))
+        assertEquals(1L to listOf(1L), plan.line(2).line.let { it.inheritsFrom to it.unblocks })
+        assertEquals(listOf(WaitingGroup(WaitingKind.WORK_ITEM, 1, listOf(3))), plan.waiting.map { it.group })
+        assertEquals(listOf(6, 3, 1), listOf(plan.total, plan.leftOut, plan.waitingCount))
+        assertEquals(plan.total, plan.queues.sumOf { it.count } + plan.waitingCount + plan.leftOut)
+        assertEquals(listOf(AnomalyKind.CITES_OPEN_BLOCKER_WITHOUT_BLOCKED_STATE to listOf(1L)), shared(items.map { it.copy(leftOut = emptyList()) }).anomalies.map { it.kind to it.items }.filter { 1L in it.second })
+        assertEquals(emptyList(), plan.anomalies)
+        // The plan by step says the same, and the view by release has neither the items nor their load.
+        val steps = plan(items)
+        assertEquals(listOf(2L, 4L) to 1, steps.order(Queue.TO_SPECIFY) to steps.waitingCount)
+        val releases = releasePlan(items, ThemeRules(":", listOf("analysis", "doing"), emptyList(), null), 1.0, TODAY)
+        assertEquals(3, releases.total)
+        assertEquals(setOf(2L, 3L, 4L), releases.releases.flatMap { it.groups }.flatMap { it.items }.toSet())
+        assertEquals(1 to 1, releases.releases.single { it.release == "1.0" }.let { it.count to it.remaining })
+        assertEquals(listOf(1L), releases.openBlockers[3])
     }
 
     /** work-queues R3: the queues come from the step closest to delivery to the furthest, then what comes after unblocking, and an empty queue is left out. */

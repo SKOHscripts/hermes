@@ -1280,6 +1280,26 @@ class ProductPagesTest {
         }
     }
 
+    /** work-queues R42: in a product, each tracker leaves out the labels of its own profile, says it under its name, and leads to its own work items. */
+    @Test
+    fun leavesOutTheLabelsOfEachTracker() {
+        for (name in names) hold(name, listOf(1L, 2L).map { WorkItem(it, "Item $it of $name", WorkItemState.OPEN, "", labels = listOf("state::ready", "epic").take(it.toInt())) })
+        val product = productOf(example, tracker("app", """, "context": {"workQueues": {"leftOut": ["epic"]}}"""), tracker("lib"), tracker("site", """, "parts": ["queues"], "context": {"workQueues": {"leftOut": ["EPIC"]}}"""))
+        pages(product, reached(product)) { client ->
+            val html = client.get("/to-do").bodyAsText()
+            val said = html.substringAfter("<div id=\"left-out\">").substringBefore("</div>")
+            assertEquals("app: 1 open work item is left out of this page by a label: epic (1). site: 1 open work item is left out of this page by a label: epic (1).", visible(said))
+            assertEquals(listOf("/work-items?label=epic&amp;tracker=app"), Regex("href=\"([^\"]+)\"").findAll(said).map { it.groupValues[1] }.toList())
+            val list = visible(planCopy(html))
+            assertTrue("6 open work items: 4 next to start · 0 waiting · 2 left out (epic)" in list, list)
+            assertEquals(listOf(false, true, false), names.map { "Item 2 of $it" in list })
+            // With the filter, the list, its count and the line are those of the tracker shown.
+            val alone = client.get("/to-do?tracker=app").bodyAsText()
+            assertTrue("2 open work items: 1 next to start · 0 waiting · 1 left out (epic)" in visible(planCopy(alone)) && "app: 1 open work item is left out" in visible(alone) && "site: 1" !in visible(alone), visible(alone))
+            assertFalse("left out" in visible(client.get("/to-do?tracker=lib").bodyAsText()))
+        }
+    }
+
     /** product R43, R45: "To do" has one card of figures and one list for its trackers, and in its folded panels a block for each, from its own work items, words and settings, with its name and its numbers; the figures lead to the queues, and what one tracker lacks takes nothing from the others. */
     @Test
     fun plansEachTracker() {

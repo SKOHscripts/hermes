@@ -57,6 +57,7 @@ class ProfileFilesTest {
             assertEquals(Queue.NEXT_TO_START, planStep(planned("enhancement"), rules))
             for (state in listOf("needs-decision", "needs-spec", "deferred")) assertEquals(Queue.TO_SPECIFY, planStep(planned("enhancement", state), rules), state)
             assertEquals(listOf("2 shared tooling"), planned("suite: 2 shared tooling").themes)
+            assertEquals(listOf(listOf("epic"), emptyList()), listOf(planned("enhancement", "epic"), planned("enhancement")).map { it.leftOut })
         }
         val criteria = suite.trackers.map { it.categorisation?.criteria().orEmpty() }
         assertEquals(listOf(1, 2, 2), criteria.map { it.size })

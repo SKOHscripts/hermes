@@ -41,8 +41,8 @@ fun releasePlan(items: List<PlanItem>, rules: ThemeRules, throughput: Double, to
     val ordering = Ordering(items, QueueRules(nearFinalStates = rules.nearFinalStates, dueSoonDays = 0), today, 0)
     // The ordering refused a today that is not a day.
     val day = epochDay(today)!!
-    // The releases in the order of their first item: groupBy keeps it.
-    val byRelease = processingOrder(ordering) { rules }.map(ordering.open::getValue).groupBy { it.release }
+    // The releases in the order of their first item: groupBy keeps it. What a label leaves out of "To do" is in none (work-queues R42).
+    val byRelease = processingOrder(ordering) { rules }.filter { it !in ordering.leftOut }.map(ordering.open::getValue).groupBy { it.release }
     val due = byRelease.mapValues { (release, own) -> own.first().releaseDue?.take(10)?.takeIf { release != null && epochDay(it) != null } }
     val remaining = byRelease.mapValues { (_, own) -> own.count { !rules.nearFinal(it.workflowState) } }
     // The rate accumulates in the order of the due dates; the sort is stable, so the plan orders the releases of one day.
@@ -63,5 +63,5 @@ fun releasePlan(items: List<PlanItem>, rules: ThemeRules, throughput: Double, to
             groups = own.groupBy { leafThemes(it.themes, rules.separator) }.map { (themes, group) -> ThemeGroup(themes, group.map { it.id }) },
         )
     }
-    return ReleasePlan(ordering.open.size, releases, ordering.open.keys.associateWith(ordering::openBlockers))
+    return ReleasePlan(byRelease.values.sumOf { it.size }, releases, ordering.open.keys.associateWith(ordering::openBlockers))
 }

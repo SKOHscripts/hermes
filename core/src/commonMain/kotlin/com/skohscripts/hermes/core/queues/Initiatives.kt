@@ -77,6 +77,8 @@ data class InitiativePlan(
     val waitingCount: Int,
     val waitingHidden: Int,
     val anomalies: List<Anomaly>,
+    /** How many of the [total] a label leaves out of the queues and of the waiting list (work-queues R42). */
+    val leftOut: Int = 0,
 )
 
 /** The initiatives of the [rows] typed, cleaned (work-queues R12); [themePrefix] is the prefix of the theme labels. */
@@ -211,6 +213,7 @@ fun initiativePlan(sources: List<PlanSource>, today: String): InitiativePlan {
         waitingCount = waiting.flatMap { it.group.items }.distinct().size,
         waitingHidden = if (queueLimit > 0) maxOf(0, waiting.size - queueLimit) else 0,
         anomalies = ordering.anomalies(),
+        leftOut = ordering.leftOut.size,
     )
 }
 

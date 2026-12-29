@@ -961,6 +961,7 @@ says "none" is hidden (R47).
 | Provider, role, access | GitHub, delivery, read | GitHub, delivery, read | GitHub, delivery, read |
 | Type (R16) | the listed criterion "Type": `enhancement`, `bug`, `documentation`, `infrastructure`, `decision`, the same in the three | the same | the same |
 | State (R14) | `needs-decision`, `needs-spec` and `deferred`: "to specify"; no label: "next to start", by `workQueues.withoutState` | the same | the same |
+| Left out of "To do" (`work-queues.md` R42) | `epic` | the same | the same |
 | Put off (`insights.md` R17) | `deferred` | the same | the same |
 | Themes (R27) | `suite:`, the step of the suite | the same, and `domain:` as the criterion "Domain" | the same, and its own labels as the listed criterion "Domain" |
 | Releases | the versions of wip | the phases | the versions of Kairos |
