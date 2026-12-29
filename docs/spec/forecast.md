@@ -27,8 +27,9 @@ module `forecast` on 2026-12-27 (#277). One definition of an overlap for the tab
 2026-12-27 (#343). The days off of the example (a part of R16 and R17, #345) implemented on 2026-12-27, as are the
 dashboard and the team flow of a profile that does not describe its workflow (parts of R17 and R24, #349) and the words
 of the description of a milestone (a part of R17, #353), as are the releases that nothing compares (parts of R26 and
-R28, #353, then #246), and the page of a release (R17, R35, R36, #246). Tickets: #18, #38, #103, #123, #126, #129, #131, #204, #245, #246,
-#277, #343, #345, #349, #353.
+R28, #353, then #246), and the page of a release (R17, R35, R36, #246). The corrected dates beside these forecasts, and
+where their figures come from (parts of R16 and R17), on 2026-12-29 (#220). Tickets: #18, #38, #103, #123, #126, #129,
+#131, #204, #220, #245, #246, #277, #343, #345, #349, #353.
 
 ## 1. Business need
 
@@ -195,7 +196,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   of them with work done.", followed under 4 such weeks by "Under 4 such weeks, they are not to be trusted." (R6). When
   an end is projected and days off of the profile come from the example (`skeleton.md` R25), a last sentence names them:
   "The projected ends skip days off that come from the example profile: the public holidays of FR, 2026-05-15. Write
-  yours on the page "Settings".". The title of a release leads to its page (R36). A date of the table starts with its day in the monospace (`application-theme.md` R12). The
+  yours on the page "Settings".". Under the cautious date stands
+  "corrected: <day>", between the figures and the table what the correction rests on and, under the table, the folded
+  panel "Where this comes from", as `machine-learning.md` R64 and R66 say. The title of a release leads to its page (R36). A date of
+  the table starts with its day in the monospace (`application-theme.md` R12). The
   remaining count, the projected end and the sentences are completed as R32 says.
 - **R32.** When the pages of R16 and R17 are shown, the readiness is computed with the costs of R29, from the
   durations the store recorded, and with the scope growth of R30, both over the whole cache. The scope growth is 0
@@ -253,7 +257,9 @@ random computation owes its reader: the number of trials, the seed, the history 
   remaining" for one), with "≈ N units" when the effort is not the count (R32); "projected end", the day of R11, or
   a dash, with "undetermined" when items remain; "cautious date (P85)", the day of R12, or a dash; and, when the
   release has one, "chance to be done by <due date>", the percentage of R34. A day that has a slip is followed by
-  "+N d" in an amber chip when it is late, by "on time" otherwise. Under the figures, after a separator and in
+  "+N d" in an amber chip when it is late, by "on time" otherwise. A second row gives the corrected dates and chance, the
+  first line under the figures says what the correction rests on, and the folded panel "Where this comes from" stands
+  under the card (`machine-learning.md` R64 to R66). Under the figures, after a separator and in
   the secondary colour: "Chance to be done by a date:" followed by "50 %", "85 %" and "95 %" each with its date of
   R12, those that have one; "The projection starts on <date>, the start date of the milestone." when the start point
   of R11 is after the day; the sentence of R32 on the scope margin; the sentence of the team throughput (R16) and
@@ -515,7 +521,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   a filter of another page; a release without work item, with its dashes (`ReleasePageTest.kt::showsTheDashboardOfAVersion`); a profile without `dependencies`, with empty
   ones, without workflow states or without heading, and the projected end that nothing gives
   (`ReleasePageTest.kt::showsTheDashboardWithoutWorkflow`); the days off of the example
-  (`MilestonesPageTest.kt::saysThatTheDaysOffComeFromTheExample`).
+  (`MilestonesPageTest.kt::saysThatTheDaysOffComeFromTheExample`). The corrected figures of R16 and R17 have their
+  tests in `machine-learning.md` (R64 to R66).
 - R18: a point a day, an item without creation date, a long history sampled, a release born on the day, no
   series (`VersionDashboardTest.kt::rebuildsTheBurnUp`).
 - R19: a forecast years away, with today, the last weeks and fewer months
@@ -610,8 +617,9 @@ Each feature of the inventory that this part does not cover goes to the part or 
   release with the costs and the scope growth, from the durations the page read in the store (R32), the
   sentences on the throughput, the effort and the growth, and the texts of a row, `remainingText` and
   `projectedWithMargin` among them (R16, R32); and the dashboard, `versionDashboard`,
-  which computes it and renders its section, the chart as an inline SVG without script (R17). `BacklogPage.kt`
-  calls it when its filter names a release.
+  which computes it and renders its section, the chart as an inline SVG without script (R17). `ReleasePage.kt` calls it.
+  `Releases.corrected` gives the corrected dates of a row from the same samples and holidays, and `OriginPanel.kt` writes
+  them (`machine-learning.md` § The corrected dates, as built).
 - **`core`** (commonMain, `forecast/TeamFlow.kt`): `deliveryTime` (R21), `stateBottlenecks` (R22), `stuckItems`
   (R23), pure functions.
 - **`app`** (`TeamFlowPanel.kt`): `teamFlow`, which computes the panel, the bottlenecks over the listed items and

@@ -13,8 +13,8 @@ ones._
 Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented. Lot 1 is, with its acceptance step A1:
 on 2026-12-26 (#257), the two forms of the profile (R1), the names (the last sentence of R3), the context of a tracker
 for `dependencies`, `workQueues` and `categorisation.criteria` (R5), what HERMES does with a tracker it only reads, in
-the application and in WALL-E (R7), the work items closed without being done (R12), which the learning base still takes
-as closed, and the reading of several trackers by a refresh (R8, R9), which skips one without its secret, the place of
+the application and in WALL-E (R7), the work items closed without being done (R12), which the learning base
+tells apart since 2026-12-29 (`machine-learning.md` R64, #220), and the reading of several trackers by a refresh (R8, R9), which skips one without its secret, the place of
 each token (R6), the connectors and the records that the start gives each tracker (R6, R8), the edits of the work items
 (R4), the key `parts` with its defaults and its refusals (R48), and the page of the work items (R2, R43, R48); on
 2026-12-27, the pages "Categorise", "Releases" and "Themes" with their writes, and the report of a theme (R2, R4, R43,
@@ -1301,7 +1301,10 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
 - [`categorisation.md`](categorisation.md): R1 (criteria as a list of labels), R4 to R7 (each tracker its criteria).
 - [`forecast.md`](forecast.md): R1 to R3 (closed without being done), R10 to R13, R16, R25 to R28 (product releases).
 - [`machine-learning.md`](machine-learning.md): R7 (a source on another tracker of the product), R10 (replaced by R37),
-  R21, R35, R61, R64, R67 (the reach "product") and the keys `minimumExamples`, `minimumReleases`, `textsReach`, R33.
+  R21, R35, R61, R64, R67 (the reach "product") and the keys `minimumExamples`, `textsReach`, R33. Its R64, built on
+  2026-12-29, corrects the releases of each tracker with its own past, and with that of every other project of the base,
+  of the product or not, 5 releases in all at most (the bound of R37); the level of the product comes with R37, and the
+  release of a product with R35.
 - [`exports-and-sharing.md`](exports-and-sharing.md): the product, with the part of each tracker.
 - [`settings.md`](settings.md): the list of trackers in the form.
 - [`guards.md`](guards.md), [`dry-run.md`](dry-run.md): the access of the tracker before the other locks; the dry run by

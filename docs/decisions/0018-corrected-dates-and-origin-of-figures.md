@@ -102,6 +102,8 @@ forecasts, which public trackers do not give. Only the base of an installation c
    the current ones, which stay visible. The correction shows **with learning off** too (owner, 2026-12-26): it reads
    days and counts, and no text. Under 5 delivered releases of the project and 20 in all, it uses the factors
    measured here, 1.8 for the P50 and 5.0 for the P85, both applied to the current P50, and says so.
+   _Changed on 2026-12-29: 2.3 and 10, chosen by the owner after a second measure
+   ([`machine-learning.md`](../spec/machine-learning.md) R64 and its "Decisions and pitfalls")._
 2. **The end of a release is learned on releases, not item by item** (ML2): from the current forecast, the items open
    and known, the age of the release and its due date. The trials by work item stay for what they alone can say,
    which item a release waits for, and never give a date.
