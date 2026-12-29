@@ -463,7 +463,8 @@ taken alone.
   work as", with the others, whether the filter shows them or not. The panels, the counts, the filters and the export stay
   as they are: each still counts as one work item, for the work is done in each tracker.
   - "To do" keeps its order, its figures and its limit: each work item stays at the place that its own tracker gives it, and
-    the same line says, under its title, where the same work is.
+    the same line says, under its title, where the same work is. One that its label leaves out (`work-queues.md` R42)
+    stays out, and the line of the other still names it.
 - **R70.** When a person who has the right `workItems.write` takes an answer back, HERMES forgets it, and the two work items
   may be proposed again. The page "Product" lists the answers in a folded list, the last given first: the two work items,
   what was said, its day and "Take back". A work item that no cache holds is named with "no longer readable", but for one
@@ -1173,7 +1174,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   not in the dependency run (`SameWorkPagesTest.kt::blocksInThePagesOnly`), a move, taken
   back, of which nothing that a synchronisation writes depends (`SameWorkPagesTest.kt::dropsWhatAPersonSaysMoved`,
   `SameWorkPagesTest.kt::writesNothingOfAMoveThatAPersonSays`).
-- R25: the grouped lines (`SameWorkPagesTest.kt::groupsTheSameWork`), and what a person confirmed taken as one
+- R25: the grouped lines (`SameWorkPagesTest.kt::groupsTheSameWork`), one left out of "To do"
+  (`SameWorkPagesTest.kt::bringsBackNothingLeftOut`), and what a person confirmed taken as one
   (`SameWorkTest.kt::joinsWhatIsConfirmed`).
 - R24, R26: the three places a link is written, the waiting list (`CrossLinksTest.kt::writesTheLinkWhereItCan`,
   `::listsWhatWaitsForAnotherTracker`).

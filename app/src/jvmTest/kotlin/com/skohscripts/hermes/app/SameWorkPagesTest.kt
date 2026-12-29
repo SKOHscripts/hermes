@@ -314,6 +314,22 @@ class SameWorkPagesTest {
         assertTrue("Same work as lib#7" in visible(client.page("/to-do")))
     }
 
+    /** product R25: a work item that its label leaves out of "To do" (work-queues R42) is not brought back by the same work, whose line still names it. */
+    @Test
+    fun bringsBackNothingLeftOut() {
+        val product = productOf(tracker("app", """, "access": "write""""), tracker("lib", """, "access": "write", "context": {"workQueues": {"leftOut": ["epic"]}}"""), tracker("site"))
+        pages(reached(product)) { client ->
+            holdTheSameWork()
+            hold("lib", gitLab.workItem("group/lib", 7).copy(labels = listOf("epic")), gitLab.workItem("group/lib", 8))
+            suspend fun listed() = Regex("(app|lib|site)#\\d+ (?:$TITLE|Print|Draw|Send)").findAll(visible(client.page("/to-do"))).map { it.value }.toList()
+            val before = listed()
+            assertTrue(before.isNotEmpty() && before.none { it.startsWith("lib#7 ") }, "$before")
+            say(address("lib", 7), Said.SAME_WORK, address("app", 12))
+            assertEquals(before, listed())
+            assertTrue("Same work as lib#7" in visible(client.page("/to-do")))
+        }
+    }
+
     /** product R22: the closest work items of each other tracker, with the words that count most and nothing that says they are linked; an unknown name says so. */
     @Test
     fun givesTheClosestItems() = pages { client ->
