@@ -1300,10 +1300,11 @@ class ProductPagesTest {
             for ((name, view) in names zip releases) assertTrue("$name#13 Thirteen of $name" in view, view)
             for (name in names) for (form in listOf("limit", "initiatives")) assertTrue("<form action=\"/to-do/$form/$name\" method=\"post\">" in html, "$form $name")
             for (name in names) for (button in listOf("Save", "Save the initiatives")) assertTrue("aria-label=\"$button · $name\">$button</button>" in html, "$button $name")
-            assertEquals(names.map { "known-themes-$it" }, Regex("<datalist id=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toList())
-            assertEquals(names.map { "known-themes-$it" }, Regex(" list=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.distinct().toList())
+            val lists = names.flatMap { listOf("known-themes-$it", "known-subjects-$it") }
+            assertEquals(lists, Regex("<datalist id=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toList())
+            assertEquals(lists, Regex(" list=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.distinct().toList())
             // What the list makes of the settings of the three is said once, above their forms.
-            val said = "Queues not started and the waiting list are limited to 12 lines. The list takes the largest number of lines of these trackers. An initiative covers the themes of its own tracker only, and the weights of the other themes add up: 3 in this list."
+            val said = "Queues not started and the waiting list are limited to 12 lines. The list takes the largest number of lines of these trackers. An initiative covers the themes of its own tracker, and its subjects in all of them. The weights of the other themes add up: 3 in this list."
             assertTrue("$said app" in seen, seen)
             assertEquals(1, seen.split("limited to").size - 1, seen)
 
@@ -1620,6 +1621,39 @@ class ProductPagesTest {
             assertEquals(listOf("Everything is shown") to false, limits(seen) to ("more, in the same order." in seen))
             val alone = visible(client.get("/to-do?tracker=lib").bodyAsText())
             assertEquals(listOf("limited to 1 lines") to true, limits(alone) to ("+ 1 more, in the same order." in alone))
+        }
+    }
+
+    /** product R45: an initiative takes a subject that its field names, in every tracker of the list, and the explanation says so; the field is kept by a product that goes back to one tracker, and absent there otherwise; a save without subject writes what HERMES 1.2.0 wrote. */
+    @Test
+    fun takesASubjectInAnInitiative() {
+        holdASubject()
+        said("lib", "topic/find" to "Search")
+        val product = shared()
+        fun covered(html: String) = rows(planCopy(html)).filter { it.size > 2 && it[1].contains('#') }.filter { it[0].startsWith("Finding") }.map { it[1] }.distinct().sorted()
+        fun kept(name: String) = store.setting("https://$name.example.org/api/v4", "group/$name", "toDo.initiatives")
+        pages(product, reached(product)) { client ->
+            fun row(themes: String, subjects: String) = arrayOf("rank" to "1", "name" to "Finding", "themes" to themes, "subjects" to subjects, "weight" to "3", "otherWeight" to "1")
+            client.form("/to-do/initiatives/app", *row("Search", ""))
+            assertEquals("""[{"name":"Finding","themes":["Search"],"weight":3}]""", kept("app"))
+            // lib#2 blocks app#1: the initiative that needs it takes it (work-queues R14).
+            assertEquals(listOf("app#1", "app#3", "lib#2"), covered(client.get("/to-do?limit=0").bodyAsText()))
+            client.form("/to-do/initiatives/app", *row("", " se-arch, "))
+            assertEquals("""[{"name":"Finding","themes":[],"weight":3,"subjects":["se-arch"]}]""", kept("app"))
+            val html = client.get("/to-do?limit=0").bodyAsText()
+            assertEquals(listOf("app#1", "app#3", "lib#1", "lib#2"), covered(html))
+            assertTrue("Finding · app (subject se-arch)" in visible(html), visible(html))
+            assertTrue("<option value=\"Search\"" in html.substringAfter("id=\"known-subjects-app\"").substringBefore("</datalist>") && "Subjects of the product: Search." in visible(html), html)
+            assertEquals(3, html.split("<th scope=\"col\">Subjects of the product (separated by commas)</th>").size - 1)
+        }
+        // Back to one tracker: the subject covers what this one has of it, and saving the form keeps it.
+        val alone = productOf(example, tracker("app", """, "access": "write""""))
+        pages(alone, reached(alone)) { client ->
+            val html = client.get("/to-do?limit=0").bodyAsText()
+            assertEquals(listOf("#1", "#3"), covered(html))
+            assertTrue("name=\"subjects\" aria-label" in html || Regex("<input type=\"text\" name=\"subjects\"[^>]*value=\"se-arch\"").containsMatchIn(html), html)
+            setting("app", "toDo.initiatives", """[{"name":"Finding","themes":["Search"],"weight":3}]""")
+            assertFalse("name=\"subjects\"" in client.get("/to-do").bodyAsText())
         }
     }
 

@@ -3,7 +3,9 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.profile.asksForState
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.product.numberOf
+import com.skohscripts.hermes.core.product.subjectsOf
 import com.skohscripts.hermes.core.queues.Importance
+import com.skohscripts.hermes.core.queues.Initiative
 import com.skohscripts.hermes.core.queues.InitiativeLine
 import com.skohscripts.hermes.core.queues.InitiativePlan
 import com.skohscripts.hermes.core.queues.InitiativeQueue
@@ -361,10 +363,11 @@ private fun FlowContent.figures(plan: InitiativePlan) = section("card") {
 private fun FlowContent.settingsPanel(shown: List<ToDoModel>, kept: List<String>, list: OneList?) = fold("to-do-settings", message("toDo.settings"), message("toDo.settings.holds")) {
     val several = list?.takeIf { it.several }
     if (several != null) p { +"${limited(several.plan.queueLimit)} ${message("toDo.settings.several", several.plan.otherWeight)}" }
+    val subjects = if (shown.size > 1) subjectsOf(shown.map { it.subjects }).filter { it.shared }.map { it.name } else emptyList()
     for (model in shown) {
         trackerHeading(model.of.name)
         limitForm(model, kept, said = several == null)
-        initiativesForm(model, kept)
+        initiativesForm(model, kept, subjects)
     }
 }
 
@@ -535,8 +538,11 @@ private fun FlowContent.limitForm(model: ToDoModel, kept: List<String>, said: Bo
     if (said) p { +limited(model.limit) }
 }
 
-private fun FlowContent.initiativesForm(model: ToDoModel, kept: List<String>) {
+/** The form of the initiatives of a tracker (work-queues R31), with a column for the [subjects] of the product when there are several trackers, or when an initiative names one: a form without it would lose them (product R45). */
+private fun FlowContent.initiativesForm(model: ToDoModel, kept: List<String>, subjects: List<String>) {
     val knownThemes = model.of.place("known-themes")
+    val knownSubjects = model.of.place("known-subjects")
+    val takesSubjects = model.of.name != null || model.initiatives.any { it.subjects.isNotEmpty() }
     p {
         strong { +message("initiatives.heading") }
         +colon()
@@ -551,18 +557,19 @@ private fun FlowContent.initiativesForm(model: ToDoModel, kept: List<String>) {
         cardTable(model.of.named(message("initiatives.caption"))) {
             thead {
                 tr {
-                    for (column in listOf("rank", "name", "themes", "weight")) th(ThScope.col) { +message("initiatives.$column") }
+                    for (column in listOfNotNull("rank", "name", "themes", "subjects".takeIf { takesSubjects }, "weight")) th(ThScope.col) { +message("initiatives.$column") }
                 }
             }
             tbody {
                 // Three blank rows to add initiatives, of weight 1.
-                val rows = model.initiatives.map { Triple(it.name, it.themes.joinToString(", "), "${it.weight}") } + List(3) { Triple("", "", "1") }
-                rows.forEachIndexed { index, (name, themes, weight) ->
+                val rows = model.initiatives + List(3) { Initiative("", emptyList(), 1) }
+                rows.forEachIndexed { index, row ->
                     tr {
                         td { field(InputType.number, "rank", "${index + 1}", "1") }
-                        td { field(InputType.text, "name", name) }
-                        td { field(InputType.text, "themes", themes) { list = knownThemes } }
-                        td { field(InputType.number, "weight", weight, "0") }
+                        td { field(InputType.text, "name", row.name) }
+                        td { field(InputType.text, "themes", row.themes.joinToString(", ")) { list = knownThemes } }
+                        if (takesSubjects) td { field(InputType.text, "subjects", row.subjects.joinToString(", ")) { list = knownSubjects } }
+                        td { field(InputType.number, "weight", "${row.weight}", "0") }
                     }
                 }
             }
@@ -570,6 +577,10 @@ private fun FlowContent.initiativesForm(model: ToDoModel, kept: List<String>) {
         dataList {
             id = knownThemes
             for (theme in model.knownThemes) option { value = theme }
+        }
+        if (takesSubjects) dataList {
+            id = knownSubjects
+            for (subject in subjects) option { value = subject }
         }
         p {
             label {
@@ -584,6 +595,7 @@ private fun FlowContent.initiativesForm(model: ToDoModel, kept: List<String>) {
             save(model.of, message("initiatives.save"))
         }
         if (model.knownThemes.isNotEmpty()) p { +message("initiatives.known", model.knownThemes.joinToString(", ")) }
+        if (subjects.isNotEmpty()) p { +message("initiatives.knownSubjects", subjects.joinToString(", ")) }
     }
 }
 
@@ -672,7 +684,7 @@ private fun FlowContent.plan(list: OneList) {
                 li {
                     style = BULLET
                     strong { +initiative(index) }
-                    if (index != null) +" (${plan.initiatives[index].themes.joinToString(", ")})"
+                    if (index != null) +" (${plan.initiatives[index].let { it.themes + it.subjects.map { subject -> message("how.subject", subject) } }.joinToString(", ")})"
                     +colon()
                     +(plan.shares.firstOrNull { it.initiative == index }?.let { message("how.share", it.percent) } ?: message("how.after"))
                 }
