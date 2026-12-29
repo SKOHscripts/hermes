@@ -5,6 +5,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.learning.DESCRIPTION
 import com.skohscripts.hermes.core.learning.EventKind
 import com.skohscripts.hermes.core.learning.Mention
@@ -103,15 +104,16 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
             val assignees = Json.encodeToString(TEXTS, item.assignees)
             val blockers = Json.encodeToString(TEXTS, item.blockers)
             val blocked = if (item.blocked) 1L else 0L
+            val undone = if (item.notDelivered) 1L else 0L
             if (known == null) {
                 q.insertItem(
                     tracker, project, item.number, item.title, item.description, item.state.name, labels, assignees, item.weight?.toLong(),
-                    item.author, item.release, item.parent, item.createdAt, item.closedAt, item.dueDate, item.workflowState, blocked, blockers, day, at,
+                    item.author, item.release, item.parent, item.createdAt, item.closedAt, item.dueDate, item.workflowState, blocked, blockers, undone, day, at,
                 )
             } else if (known != item) {
                 q.updateItem(
                     item.title, item.description, item.state.name, labels, assignees, item.weight?.toLong(), item.author, item.release, item.parent,
-                    item.createdAt, item.closedAt, item.dueDate, item.workflowState, blocked, blockers, tracker, project, item.number,
+                    item.createdAt, item.closedAt, item.dueDate, item.workflowState, blocked, blockers, undone, tracker, project, item.number,
                 )
             }
             if (mentions != null && (again || known == null || known.description != item.description)) {
@@ -251,16 +253,22 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
 
     /** The work items the base holds for a project, by number (machine-learning R5). */
     fun items(tracker: String, project: String): List<RecordedItem> =
-        database.learningQueries.itemsOfProject(tracker, project) { number, title, description, state, labels, assignees, weight, author, release, parent, createdAt, closedAt, dueDate, workflowState, blocked, blockers ->
+        database.learningQueries.itemsOfProject(tracker, project) { number, title, description, state, labels, assignees, weight, author, release, parent, createdAt, closedAt, dueDate, workflowState, blocked, blockers, notDelivered ->
             RecordedItem(
                 number, title, description, WorkItemState.valueOf(state), Json.decodeFromString(TEXTS, labels), Json.decodeFromString(TEXTS, assignees),
-                weight?.toInt(), author, release, parent, createdAt, closedAt, dueDate, workflowState, blocked != 0L, Json.decodeFromString(TEXTS, blockers),
+                weight?.toInt(), author, release, parent, createdAt, closedAt, dueDate, workflowState, blocked != 0L, Json.decodeFromString(TEXTS, blockers), notDelivered != 0L,
             )
         }.executeAsList()
 
-    /** The events of a project, in the order they were recorded (machine-learning R5). */
-    fun events(tracker: String, project: String): List<RecordedEvent> =
-        database.learningQueries.eventsOfProject(tracker, project) { number, day, kind, value, fromTracker ->
+    /** The work items of a project as the forecasts read them, without those closed without being done nor those that left the tracker (machine-learning R64). */
+    fun flow(tracker: String, project: String): List<FlowItem> =
+        database.learningQueries.flowOfProject(tracker, project) { number, state, closedAt, workflowState, release, createdAt ->
+            FlowItem(number, WorkItemState.valueOf(state) == WorkItemState.OPEN, closedAt, workflowState, release = release, createdAt = createdAt)
+        }.executeAsList()
+
+    /** The events of a project of these [kinds], in the order they were recorded (machine-learning R5). */
+    fun events(tracker: String, project: String, kinds: Collection<EventKind> = EventKind.entries): List<RecordedEvent> =
+        database.learningQueries.eventsOfProject(tracker, project, kinds.map { it.name }) { number, day, kind, value, fromTracker ->
             RecordedEvent(number, day, EventKind.valueOf(kind), value, fromTracker != 0L)
         }.executeAsList()
 
@@ -309,14 +317,14 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
      * forecast of a release replaces the one the base held for the same day.
      */
     fun recordForecasts(tracker: String, project: String, forecasts: List<RecordedForecast>) = database.transaction {
-        for (f in forecasts) database.learningQueries.saveForecast(tracker, project, f.release, f.day, f.p50, f.p85, f.p95, f.scope.toLong(), f.done.toLong(), f.dueDate)
+        for (f in forecasts) database.learningQueries.saveForecast(tracker, project, f.release, f.day, f.p50, f.p85, f.p95, f.scope.toLong(), f.done.toLong(), f.dueDate, f.correctedP50, f.correctedP85)
         if (forecasts.isNotEmpty()) changed()
     }
 
     /** The forecasts recorded for a project, by release then by day. */
     fun forecasts(tracker: String, project: String): List<RecordedForecast> =
-        database.learningQueries.forecastsOfProject(tracker, project) { release, day, p50, p85, p95, scope, done, dueDate ->
-            RecordedForecast(release, day, p50, p85, p95, scope.toInt(), done.toInt(), dueDate)
+        database.learningQueries.forecastsOfProject(tracker, project) { release, day, p50, p85, p95, scope, done, dueDate, correctedP50, correctedP85 ->
+            RecordedForecast(release, day, p50, p85, p95, scope.toInt(), done.toInt(), dueDate, correctedP50, correctedP85)
         }.executeAsList()
 
     /** What the base holds, for the learning page (machine-learning R35). */

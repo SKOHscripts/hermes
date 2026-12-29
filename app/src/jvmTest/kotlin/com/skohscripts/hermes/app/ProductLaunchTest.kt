@@ -268,7 +268,8 @@ class ProductLaunchTest {
             send("/links", "request" to "205", "workItems" to "1")
             pages.map { page(it) }
         }
-        product(trackers.site, trackers.app, trackers.requests)
+        // Never read by itself: the first page would start that reading, which may end before the page is written.
+        product(trackers.site.replace("}", ", \"refreshAfterHours\": 0}"), trackers.app, trackers.requests)
         running(env = env + mapOf("HERMES_TOKEN_APP" to "token-app", "HERMES_TOKEN_SITE" to "token-site")) {
             assertEquals(listOf("app#1", "app#2"), items())
             send("/refresh")

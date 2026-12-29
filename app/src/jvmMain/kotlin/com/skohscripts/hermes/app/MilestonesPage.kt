@@ -9,6 +9,9 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.BacklogFilter
 import com.skohscripts.hermes.core.forecast.Readiness
 import com.skohscripts.hermes.core.forecast.ThroughputBasis
+import com.skohscripts.hermes.core.learning.CorrectedDates
+import com.skohscripts.hermes.core.learning.ReleaseFigure
+import com.skohscripts.hermes.core.learning.figuresOf
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.reports.plainText
@@ -65,21 +68,31 @@ import kotlinx.html.tr
 
 private val DATE = Regex("""\d{4}-\d{2}-\d{2}""")
 
-/** What the page shows of the tracker [of] (product R43): its [releases], forecast from its own work items, pace and history, and what was read of that [history], `null` when it has none (storage R26). */
-private class TrackerReleases(val of: Reached, val refreshedAt: String?, val releases: Releases, val history: String?)
+/**
+ * What the page shows of the tracker [of] (product R43): its [releases], forecast from its own work items, pace and history, and what was
+ * read of that [history], `null` when it has none (storage R26); with what the page [learned] of the past, `null` on a shared page, and the
+ * [corrected] dates of its releases, by their titles (machine-learning R64).
+ */
+private class TrackerReleases(
+    val of: Reached, val refreshedAt: String?, val releases: Releases, val history: String?, val learned: Learned?, val corrected: Map<String, CorrectedDates>,
+)
 
 /** A row of the table: a release [of] its tracker. */
 private data class ReleaseRow(val of: TrackerReleases, val row: Readiness)
 
-/** What the page shows of the tracker [of] on [today]; the reading of its history [stands] there, said in full to who [mayRefresh] (storage R26). */
-private suspend fun trackerReleases(of: Reached, store: LocalStore, today: LocalDate, stands: Standing?, mayRefresh: Boolean): TrackerReleases {
+/** What the page shows of the tracker [of] on [today] to a [viewer]; the reading of its history [stands] there, said in full to who may refresh (storage R26). */
+private suspend fun trackerReleases(of: Reached, store: LocalStore, today: LocalDate, stands: Standing?, viewer: Viewer?): TrackerReleases {
     val delivery = of.profile.deliveryTracker
     val (cached, refreshedAt) = withContext(Dispatchers.IO) { (store.workItemsOf(of) to store.milestones(delivery.apiUrl, delivery.project)) to store.refreshTime(delivery) }
     val (durations, historyReadAt, cut) = withContext(Dispatchers.IO) { Triple(store.stateDurations(delivery.apiUrl, delivery.project), store.historyReadAt(delivery.apiUrl, delivery.project), store.cutReading(delivery)) }
-    val releases = withContext(Dispatchers.Default) { releases(of.profile, cached.first, cached.second, today, durations, historyRead = historyReadAt != null) }
+    val learned = learned(of.record, viewer)
+    val (releases, corrected) = withContext(Dispatchers.Default) {
+        val releases = releases(of.profile, cached.first, cached.second, today, durations, historyRead = historyReadAt != null)
+        releases to releases.rows.mapNotNull { row -> learned?.corrected(releases, row)?.let { row.release to it } }.toMap()
+    }
     // What the page says of the history of the tracker, when the tracker has one (storage R26).
-    val history = if (Capability.HISTORY in of.tracker.capabilities) historySentence(historyReadAt, cut, stands, mayRefresh, java.time.LocalDate.parse("$today")) else null
-    return TrackerReleases(of, refreshedAt, releases, history)
+    val history = if (Capability.HISTORY in of.tracker.capabilities) historySentence(historyReadAt, cut, stands, viewer?.mayRefresh != false, java.time.LocalDate.parse("$today")) else null
+    return TrackerReleases(of, refreshedAt, releases, history, learned, corrected)
 }
 
 /** [path] with the names of the trackers [kept] by the filter of its page, none when it keeps them all (product R43). */
@@ -107,7 +120,7 @@ internal fun Application.milestonesPage(
         get("/milestones") {
             val kept = call.keptTrackers(names)
             val day = LocalDate.parse(today())
-            val shown = covered.filter { it.keptBy(kept) }.map { trackerReleases(it, store, day, history?.of(it), call.viewer?.mayRefresh != false) }
+            val shown = covered.filter { it.keptBy(kept) }.map { trackerReleases(it, store, day, history?.of(it), call.viewer) }
             val said = notice.take()
             val rows = shown.map { it.of.name }.toSet()
             val block = insights.block(call, store) { insight -> insight.fact == Fact.RELEASE_ENDS_BEFORE && insight.about.any { it.ref.tracker in rows } }
@@ -129,7 +142,9 @@ internal fun Application.milestonesPage(
                         for (one in shown) if (one.releases.throughput.basis != ThroughputBasis.NONE) p(SECONDARY) { +one.of.said(throughputText(one.releases.throughput)) }
                     } else {
                         figures(shown)
+                        for (one in shown) one.learned?.sentence(one.correction, one.releases.rows.any { it.forecastP50 != null })?.let { p(SECONDARY) { +one.of.said(it) } }
                         releaseTable(shown, kept)
+                        for (one in shown) if (one.releases.rows.isNotEmpty()) origins(one)
                         for (one in shown) if (one.releases.rows.isNotEmpty()) roadmap(one.releases, one.of)
                     }
                     for (one in shown) if (one.of.tracker.writes) {
@@ -252,6 +267,17 @@ private fun FlowContent.figures(releases: Releases, history: String?) {
     }
 }
 
+/** The correction of the dates that the table gives of a tracker; one release may count one past release less than another, itself: it is that of the first one. */
+private val TrackerReleases.correction get() = corrected.values.firstOrNull()?.correction
+
+/** Where the dates that the table gives of the tracker of [shown] come from (machine-learning R66). */
+private fun FlowContent.origins(shown: TrackerReleases) {
+    val learned = shown.learned ?: return
+    val figures = shown.releases.rows.flatMap { figuresOf(it, shown.corrected[it.release]) }.toSet() - setOf(ReleaseFigure.CHANCE, ReleaseFigure.CORRECTED_CHANCE)
+    if (figures.isEmpty()) fold("origin", message("origin.heading"), message("origin.holds"), tracker = shown.of.name) { p { +message("origin.none") } }
+    else originPanel(shown.releases, learned, figures.sorted(), shown.correction, tracker = shown.of.name)
+}
+
 /** The releases of the trackers [shown] in one table (backlog R15, product R43); a form returns to the trackers [kept]. */
 private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<String>) {
     fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(ReleaseRow) -> Unit) = Column(message(name), kind, rank, cell = cell)
@@ -286,7 +312,10 @@ private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<St
             if (start != null) if (due.isEmpty()) span(SECONDARY) { +start } else under { +start }
         },
         column("readiness.projectedEnd", Kind.DATE, 2) { (one, row) -> dated(projectedWithMargin(row, one.releases.today)) },
-        column("readiness.cautiousDate", Kind.DATE, 4) { (_, row) -> dated(cautiousText(row)) },
+        column("readiness.cautiousDate", Kind.DATE, 4) { (one, row) ->
+            dated(cautiousText(row))
+            one.corrected[row.release]?.let { under { +message("corrected.under", correctedDate(it.p85)) } }
+        },
         column("milestones.edit", Kind.ACTIONS) { (one, row) ->
             row.milestone?.takeIf { one.of.tracker.writes }?.let { milestone ->
                 // Two trackers may have a milestone of that title: who does not see the row hears which one this is.

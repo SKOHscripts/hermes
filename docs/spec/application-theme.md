@@ -156,6 +156,7 @@ no value of its own and nothing fetched from elsewhere.
   "Sync log" and the sections of "Settings", an identifier by which an address leads to it (`feature-guide.md` R2). The
   folded panels come after the content ("To do", `work-queues.md` R22, R38 to R40; "Releases", `backlog.md` R15,
   `forecast.md` R28), or
+  under the figures it explains ("Where this comes from" on the page of a release, `machine-learning.md` R66), or
   above the list when the content is a list without an end in sight: between the filters and the list on "Work
   items" (`backlog.md` R1, R6), above the table on "Themes" (`dependencies.md` R37). Panels that follow one
   another above a list stand side by side on one row, each as wide as the others and never narrower than

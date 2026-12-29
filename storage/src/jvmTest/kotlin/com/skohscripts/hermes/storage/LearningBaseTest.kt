@@ -1,8 +1,10 @@
 package com.skohscripts.hermes.storage
 
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.learning.DESCRIPTION
 import com.skohscripts.hermes.core.learning.EventKind
 import com.skohscripts.hermes.core.learning.Mention
@@ -11,9 +13,12 @@ import com.skohscripts.hermes.core.learning.RecordedComment
 import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.RecordedForecast
 import com.skohscripts.hermes.core.learning.RecordedItem
+import com.skohscripts.hermes.core.learning.REPLAYED_KINDS
 import com.skohscripts.hermes.core.learning.RecordedMention
 import com.skohscripts.hermes.core.learning.TrackerHistory
 import com.skohscripts.hermes.core.learning.mentionRules
+import com.skohscripts.hermes.storage.learning.LearningDatabase
+import java.io.ByteArrayOutputStream
 import java.nio.file.Path
 import java.sql.DriverManager
 import kotlin.io.path.createTempDirectory
@@ -152,13 +157,13 @@ class LearningBaseTest {
         val version = DriverManager.getConnection("jdbc:sqlite:${file()}").use { c ->
             c.createStatement().use { s -> s.executeQuery("PRAGMA user_version").use { it.next(); it.getLong(1) } }
         }
-        assertEquals(2, version)
+        assertEquals(3, version)
 
         val newer = file("newer.db")
         sql(newer, "CREATE TABLE learning_item (number INTEGER)", "PRAGMA user_version = 99")
         val bytes = newer.readBytes()
         val refused = assertFailsWith<StoreOpenException> { LearningStore.open(newer) }
-        assertTrue("schema version 99, newer than version 2" in refused.message!!, refused.message)
+        assertTrue("schema version 99, newer than version 3" in refused.message!!, refused.message)
         assertContentEquals(bytes, newer.readBytes())
 
         val foreign = file("foreign.db")
@@ -248,8 +253,9 @@ class LearningBaseTest {
     }
 
     /**
-     * machine-learning R19: the forecasts of a release are kept day after day; a second record on a day replaces
-     * the forecast of that day, and a project that leaves the base takes its forecasts with it.
+     * machine-learning R19: the forecasts of a release are kept day after day, with its corrected dates when it has
+     * any; a second record on a day replaces the forecast of that day, and a project that leaves the base takes its
+     * forecasts with it.
      */
     @Test
     fun recordsTheForecastsOfARelease() {
@@ -262,7 +268,7 @@ class LearningBaseTest {
             // The same day again, after a work item was done: the forecast of the day is the last one.
             val second = first.copy(p50 = "2026-05-04", done = 5)
             base.recordForecasts(tracker, project, listOf(second))
-            val next = second.copy(day = "2026-03-11", p85 = "2026-06-08", dueDate = "2026-07-15")
+            val next = second.copy(day = "2026-03-11", p85 = "2026-06-08", dueDate = "2026-07-15", correctedP50 = "2026-06-15", correctedP85 = "2026-09-28")
             base.recordForecasts(tracker, project, listOf(next))
             assertEquals(listOf(second, next, later), base.forecasts(tracker, project))
         }
@@ -339,6 +345,34 @@ class LearningBaseTest {
         }
     }
 
+    /**
+     * machine-learning R64: the replay of the past reads the work items of a project without their texts, nor those
+     * closed without being done, and the events of the kinds it asks; a refresh that says a work item was refused after
+     * all takes it out, and so does one that no longer lists it.
+     */
+    @Test
+    fun givesWhatTheReplayReads() {
+        val done = item(2, WorkItemState.CLOSED, "state::review").copy(closedAt = "2026-03-01T10:00:00Z", release = "0.3", workflowState = "state::review")
+        LearningStore.open(file()).use { base ->
+            base.refresh(tracker, project, listOf(item(1), done, item(3, WorkItemState.CLOSED).copy(notDelivered = true)), "2026-03-10")
+            base.refresh(tracker, "group/other", listOf(item(1)), "2026-03-10")
+            assertEquals(listOf(true), base.items(tracker, project).filter { it.number == 3L }.map { it.notDelivered })
+            val created = "2026-01-05T09:00:00Z"
+            assertEquals(
+                listOf(FlowItem(1, createdAt = created), FlowItem(2, open = false, closedAt = "2026-03-01T10:00:00Z", workflowState = "state::review", release = "0.3", createdAt = created)),
+                base.flow(tracker, project),
+            )
+            base.refresh(tracker, project, listOf(item(1, WorkItemState.OPEN, "a").copy(release = "0.4"), done.copy(notDelivered = true)), "2026-03-11")
+            assertEquals(listOf(1L), base.flow(tracker, project).map { it.id })
+            assertEquals(listOf(EventKind.CLOSED, EventKind.RELEASE_ENTERED), base.events(tracker, project, REPLAYED_KINDS).map { it.kind })
+            assertEquals(3, base.events(tracker, project).size)
+            // One that the tracker no longer lists stays in the base, and is in no forecast.
+            base.refresh(tracker, project, listOf(done), "2026-03-12")
+            assertEquals(listOf(2L), base.flow(tracker, project).map { it.id })
+            assertEquals(3, base.items(tracker, project).size)
+        }
+    }
+
     private fun version(file: Path) = DriverManager.getConnection("jdbc:sqlite:$file").use { c ->
         c.createStatement().use { s -> s.executeQuery("PRAGMA user_version").use { it.next(); it.getLong(1) } }
     }
@@ -350,13 +384,71 @@ class LearningBaseTest {
     @Test
     fun upgradesABaseOfTheFirstVersion() {
         LearningStore.open(file()).use { it.refresh(tracker, project, listOf(item(1)), "2026-03-10") }
-        sql(file(), "DROP TABLE learning_comment", "DROP TABLE learning_mention", "PRAGMA user_version = 1")
+        sql(
+            file(), "DROP TABLE learning_comment", "DROP TABLE learning_mention", "ALTER TABLE learning_item DROP COLUMN not_delivered",
+            "ALTER TABLE learning_forecast DROP COLUMN corrected_p50", "ALTER TABLE learning_forecast DROP COLUMN corrected_p85", "PRAGMA user_version = 1",
+        )
         LearningStore.open(file()).use { base ->
             assertEquals(listOf(item(1)), base.items(tracker, project))
             assertEquals(1, base.recordComments(tracker, project, mapOf(1L to RecentComments(listOf(HumanComment("Ana Example", "Seen", "2026-03-10T09:00:00Z")))), "2026-03-11"))
             assertEquals(1, base.counts().comments)
         }
-        assertEquals(2, version(file()))
+        assertEquals(3, version(file()))
+    }
+
+    /** The rows of each of [tables], each column by its name, as SQLite holds them. */
+    private fun rows(file: Path, tables: Collection<String>): Map<String, List<Map<String, Any?>>> = DriverManager.getConnection("jdbc:sqlite:$file").use { c ->
+        tables.associateWith { table ->
+            c.createStatement().use { s ->
+                s.executeQuery("SELECT * FROM $table ORDER BY rowid").use { r ->
+                    buildList { while (r.next()) add((1..r.metaData.columnCount).associate { r.metaData.getColumnName(it) to r.getObject(it) }) }
+                }
+            }
+        }
+    }
+
+    /**
+     * machine-learning R41: a base of the second version, made with its own schema and with rows in each of its tables,
+     * loses none of them, whether its file is opened or its rows are restored: every column has the value it had. It knew
+     * neither the work items closed without being done nor the corrected dates: the next refresh says which ones were not
+     * done.
+     */
+    @Test
+    fun upgradesABaseOfTheSecondVersion() {
+        val driver = JdbcSqliteDriver("jdbc:sqlite:${file()}")
+        LearningDatabase.Schema.migrate(driver, 0, 2)
+        driver.close()
+        val item = "'$tracker', '$project'"
+        sql(
+            file(), "PRAGMA user_version = 2",
+            "INSERT INTO learning_item VALUES ($item, 1, 'Item 1', 'Text of 1', 'OPEN', '[\"a\"]', '[\"ana\"]', 3, 'lee', '1.0', 7, '2026-01-05T09:00:00Z', NULL, '2026-04-01', 'state::to do', 1, '[\"#2\"]', '2026-03-09', '2026-03-10T10:00:00Z', '2026-03-10')",
+            "INSERT INTO learning_item VALUES ($item, 2, 'Item 2', 'Text of 2', 'CLOSED', '[]', '[]', NULL, NULL, NULL, NULL, '2026-01-05T09:00:00Z', '2026-03-01T10:00:00Z', NULL, NULL, 0, '[]', '2026-03-09', '2026-03-10T10:00:00Z', NULL)",
+            "INSERT INTO learning_event (tracker, project, number, day, kind, value, from_tracker) VALUES ($item, 1, '2026-02-01', 'RELEASE_ENTERED', '1.0', 1), ($item, 2, '2026-03-01', 'CLOSED', '', 0)",
+            "INSERT INTO learning_forecast VALUES ($item, '1.0', '2026-03-09', '2026-04-01', '2026-04-08', NULL, 3, 1, '2026-04-30'), ($item, '1.0', '2026-03-10', '2026-04-02', '2026-04-09', '2026-05-01', 4, 1, NULL)",
+            "INSERT INTO learning_meta VALUES ('since', '2026-03-09'), ('revision', '12')",
+            "INSERT INTO learning_comment (tracker, project, number, at, body) VALUES ($item, 1, '2026-03-02T10:00:00Z', 'After #2')",
+            "INSERT INTO learning_mention (tracker, project, number, origin, day, kind, target_project, target, sentence) VALUES ($item, 1, 'description', '2026-03-02', 'WORK_ITEM', '$project', 2, 'After #2')",
+        )
+        val tables = listOf("learning_item", "learning_event", "learning_forecast", "learning_meta", "learning_comment", "learning_mention")
+        val before = rows(file(), tables)
+        assertEquals(listOf(2, 2, 2, 2, 1, 1), before.values.map { it.size })
+        val saved = ByteArrayOutputStream()
+        DriverManager.getConnection("jdbc:sqlite:${file()}").use { Rows.write(it, saved) }
+
+        LearningStore.open(file()).close()
+        LearningStore.fromRows(file("restored.db"), saved.toByteArray().inputStream()).close()
+        for (upgraded in listOf(file(), file("restored.db"))) {
+            assertEquals(3, version(upgraded))
+            val after = rows(upgraded, tables)
+            assertEquals(before, after.mapValues { (table, rows) -> rows.map { row -> row.filterKeys { it in before.getValue(table).first() } } })
+            assertEquals(setOf<Any?>(0), after.getValue("learning_item").map { it["not_delivered"] }.toSet())
+        }
+        LearningStore.open(file()).use { base ->
+            assertEquals(listOf(1L, 2L), base.flow(tracker, project).map { it.id })
+            assertEquals(listOf(null, null), base.forecasts(tracker, project).map { it.correctedP50 })
+            base.refresh(tracker, project, base.items(tracker, project).map { it.copy(notDelivered = it.number == 2L) }, "2026-03-11")
+            assertEquals(listOf(1L), base.flow(tracker, project).map { it.id })
+        }
     }
 
     private fun said(day: Int, text: String) = HumanComment("Ana Example", text, "2026-03-0${day}T10:00:00Z")

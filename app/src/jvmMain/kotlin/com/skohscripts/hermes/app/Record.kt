@@ -6,18 +6,27 @@ import com.skohscripts.hermes.core.HeldTracker
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.backlog.Hierarchy
 import com.skohscripts.hermes.core.backlog.projectHierarchy
+import com.skohscripts.hermes.core.forecast.FlowItem
+import com.skohscripts.hermes.core.learning.BaseProject
+import com.skohscripts.hermes.core.learning.Past
+import com.skohscripts.hermes.core.learning.PastRelease
+import com.skohscripts.hermes.core.learning.REPLAYED_KINDS
+import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.copiesToKeep
 import com.skohscripts.hermes.core.learning.copyIsDue
 import com.skohscripts.hermes.core.learning.forecastsOf
 import com.skohscripts.hermes.core.learning.mentionRules
+import com.skohscripts.hermes.core.learning.pastReleases
 import com.skohscripts.hermes.core.learning.recording
 import com.skohscripts.hermes.core.learning.trackerHistory
 import com.skohscripts.hermes.core.product.FarReader
+import com.skohscripts.hermes.core.profile.ForecastSettings
 import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.requestLink
@@ -54,6 +63,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -156,8 +167,17 @@ internal fun deleteRestoreLeftovers(directory: Path) {
     Files.deleteIfExists(directory.resolve(GIVEN_FILE))
 }
 
-/** What the records of a product share, one for each tracker (product R8): the base, the turn of its writes, its copies and its restore. */
-private class SharedBase(opened: LearningStore, val copies: LearningCopies) {
+/** What the replay of the past of the releases gave (machine-learning R64): their [past], and the projects of the base whose history [waits] to be read in part. */
+internal class Replayed(val past: Past, val waits: Set<BaseProject>)
+
+/** The [releases] that a project of the base gave, replayed [from] the content that this hash names. */
+private class ReplayedProject(val from: Int, val releases: List<PastRelease>)
+
+/**
+ * What the records of a product share, one for each tracker (product R8): the base, the turn of its writes, its copies, its
+ * restore and the replay of its past, which reads the start dates of the releases in the [milestones] of the cache.
+ */
+private class SharedBase(opened: LearningStore, val copies: LearningCopies, val milestones: (apiUrl: String, project: String) -> List<Milestone>) {
     // Replaced by a restore, in its turn (machine-learning R44).
     @Volatile
     var base: LearningStore = opened
@@ -175,13 +195,24 @@ private class SharedBase(opened: LearningStore, val copies: LearningCopies) {
     @Volatile
     var failing = false
 
+    /** The profile that each project of the base is followed or read for: its near-final states and its windows are those of the pages. */
+    val profiles = ConcurrentHashMap<BaseProject, Profile>()
+
+    /** What the last replay gave, `null` until the first one of the run ends, and the one that runs. */
+    @Volatile
+    var past: Replayed? = null
+    var replaying: Job? = null
+
+    // Read and written by the replay alone, one at a time.
+    var replays = emptyMap<BaseProject, ReplayedProject>()
+
     // One restore is prepared at a time.
     val restoring = Mutex()
 
     @Volatile
     var waiting: WaitingRestore? = null
 
-    /** Stops the first readings and the copy that run. */
+    /** Stops the first readings, the copy and the replay that run. */
     suspend fun stop() = background.coroutineContext.job.children.toList().forEach { it.cancelAndJoin() }
 }
 
@@ -199,8 +230,10 @@ internal class Record private constructor(
     /** The keys of an encrypted installation, which its base opens with and its copies are written with (encryption R12). */
     private val keys: CopyKeys?,
 ) : AutoCloseable {
-    constructor(opened: LearningStore, profile: Profile, directory: Path, err: (String) -> Unit, clock: Clock = Clock.systemUTC(), keys: CopyKeys? = null) :
-        this(SharedBase(opened, LearningCopies(directory.resolve(COPIES_DIRECTORY), keys)), profile, directory, err, clock, keys) {
+    constructor(
+        opened: LearningStore, profile: Profile, directory: Path, err: (String) -> Unit, clock: Clock = Clock.systemUTC(), keys: CopyKeys? = null,
+        milestones: (apiUrl: String, project: String) -> List<Milestone> = { _, _ -> emptyList() },
+    ) : this(SharedBase(opened, LearningCopies(directory.resolve(COPIES_DIRECTORY), keys), milestones), profile, directory, err, clock, keys) {
         // What a copy or a file on request left when HERMES stopped: nothing is being written at a start.
         runCatching { copies.tidy() }
     }
@@ -229,6 +262,17 @@ internal class Record private constructor(
      * for the base only. The project of the profile and an excluded one are none.
      */
     val sources: List<String> = profile.learning?.sources.orEmpty().distinct().filter { it != delivery.project && it !in excluded }
+
+    /** The project of the profile in the base; `null` when the profile excludes it, as the base then knows nothing of it (machine-learning R8). */
+    val project: BaseProject? = BaseProject(delivery.apiUrl, delivery.project).takeUnless { delivery.project in excluded }
+
+    init {
+        for (path in sources) shared.profiles.putIfAbsent(BaseProject(delivery.apiUrl, path), profile)
+        project?.let { shared.profiles[it] = profile }
+    }
+
+    /** What the last replay of the past of the releases gave (machine-learning R64); `null` until the first one of the run ends. */
+    val past: Replayed? get() = shared.past
 
     /** Gives the connector of a learning source, which reads and never writes (R7); set once the trackers are known. */
     @Volatile
@@ -282,7 +326,7 @@ internal class Record private constructor(
                 failing = false
                 if (delivery.project in excluded) return@withContext null
                 val parents = hierarchy?.takeIf { it.failure == null }?.parents
-                val kept = items.map(recording(profile.dependencies, delivery.workItemLink, requestLink, parents.orEmpty(), elsewhere(null)))
+                val kept = items.map(recording(profile.dependencies, delivery.workItemLink, requestLink, parents.orEmpty(), profile.notDelivered, elsewhere(null)))
                 val counts = base.recordRefresh(delivery.apiUrl, delivery.project, kept, today(), now().toString(), parentsRead = parents != null, mentions = mentions)
                 if (!wantsComments) {
                     // What left the base leaves its file too, as an excluded project does; the comments of the
@@ -303,24 +347,78 @@ internal class Record private constructor(
 
     /**
      * Records the forecast of each open release as the pages would give it now, from the cache of [store] that the
-     * refresh just replaced (machine-learning R19). The forecast of a day replaces the earlier one of that day; a
-     * failure is said and stops nothing (R41). A refresh that could not be recorded records no forecast either: what
-     * failed is already said.
+     * refresh just replaced, with its corrected dates (machine-learning R19). The forecast of a day replaces the earlier
+     * one of that day; a failure is said and stops nothing (R41). A refresh that could not be recorded records no forecast
+     * either: what failed is already said.
      */
     suspend fun forecasts(store: LocalStore) {
         if (failing || delivery.project in excluded) return
         val day = today()
+        // Without the first replay of the run, the corrected dates that the day may have already would be lost.
+        if (past == null) shared.replaying?.join()
         val rows = try {
             val (items, milestones) = withContext(Dispatchers.IO) { store.workItems(delivery.apiUrl, delivery.project) to store.milestones(delivery.apiUrl, delivery.project) }
             val (durations, historyReadAt) = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) to store.historyReadAt(delivery.apiUrl, delivery.project) }
-            withContext(Dispatchers.Default) { releases(profile, items, milestones, kotlinx.datetime.LocalDate.parse(day), durations, historyRead = historyReadAt != null).rows }
+            withContext(Dispatchers.Default) {
+                val releases = releases(profile, items, milestones, kotlinx.datetime.LocalDate.parse(day), durations, historyRead = historyReadAt != null)
+                val replayed = past
+                forecastsOf(releases.rows, day) { row -> if (replayed == null || project == null) null else releases.corrected(row, replayed.past, project) }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             err("learning base: ${e.message}")
             return
         }
-        writing { base.recordForecasts(delivery.apiUrl, delivery.project, forecastsOf(rows, day)) }
+        writing { base.recordForecasts(delivery.apiUrl, delivery.project, rows) }
+    }
+
+    /**
+     * Starts the replay of the past of the releases in the background (machine-learning R64), once the one that runs has
+     * ended, and answers its job: no page waits for it. A failure is said and leaves what the last one gave (R41).
+     */
+    fun replay(): Job = synchronized(shared) {
+        val before = shared.replaying
+        background.launch {
+            before?.join()
+            try {
+                replayPast()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // What the last refresh failed on is already said.
+                if (!failing) err("learning base: the past of the releases was not replayed: ${e.message}")
+            }
+        }.also { shared.replaying = it }
+    }
+
+    /** Replays each project of the base whose content changed since it was last replayed, with the settings of the pages. */
+    private suspend fun replayPast() {
+        class Held(val project: BaseProject, val waits: Boolean, val items: List<FlowItem>, val events: List<RecordedEvent>, val milestones: List<Milestone>)
+        val held = turn.withLock {
+            io {
+                base.projects().map {
+                    Held(BaseProject(it.tracker, it.project), it.waiting > 0, base.flow(it.tracker, it.project), base.events(it.tracker, it.project, REPLAYED_KINDS), shared.milestones(it.tracker, it.project))
+                }
+            }
+        }
+        shared.replays = held.associate { one ->
+            // A project that no profile follows any more has no near-final state, and the windows of a profile without `forecast`.
+            val followed = shared.profiles[one.project]
+            val nearFinal = followed?.dependencies?.nearFinalStates.orEmpty()
+            val windows = followed?.forecast ?: ForecastSettings()
+            val from = listOf(one.items, one.events, one.milestones.map { it.title to it.startDate }, nearFinal, windows.throughputWeeks, windows.sampleWeeks).hashCode()
+            one.project to (shared.replays[one.project]?.takeIf { it.from == from } ?: ReplayedProject(
+                from,
+                buildList {
+                    for (release in pastReleases(one.project, one.items, one.events, one.milestones, nearFinal, windows.throughputWeeks, windows.sampleWeeks)) {
+                        currentCoroutineContext().ensureActive()
+                        add(release)
+                    }
+                },
+            ))
+        }
+        shared.past = Replayed(Past(shared.replays.values.flatMap { it.releases }), held.filter { it.waits }.map { it.project }.toSet())
     }
 
     /**
@@ -463,7 +561,7 @@ internal class Record private constructor(
         val comments = if (wantsComments && Capability.COMMENTS in tracker.capabilities) beside("comments") { tracker.recentComments() } else null
         val named = rules(source)
         writing {
-            val kept = items.map(recording(profile.dependencies, delivery.workItemLink, requestLink, parents.orEmpty(), elsewhere(source)))
+            val kept = items.map(recording(profile.dependencies, delivery.workItemLink, requestLink, parents.orEmpty(), profile.notDelivered, elsewhere(source)))
             base.recordRefresh(delivery.apiUrl, source, kept, day, now().toString(), parentsRead = parents != null, mentions = named, followed = false)
             if (comments != null) base.recordComments(delivery.apiUrl, source, comments, day, named)
             base.markSource(delivery.apiUrl, delivery.project, source, day)
@@ -487,12 +585,14 @@ internal class Record private constructor(
      * Starts the first reading in the background, unless one is running, and answers its job: no page waits for it
      * (machine-learning R57). The learning sources follow (R7), within what the reading of the project left of
      * its limit. Until the whole history of the project was read once, which [store] knows, that reading gives the
-     * base the same events (storage R30), and this one asks for the sources only.
+     * base the same events (storage R30), and this one asks for the sources only. The past of the releases is then
+     * replayed with what was read (R64).
      */
     fun catchUp(tracker: DeliveryTracker, store: LocalStore): Job = synchronized(this) {
         reading?.takeIf { it.isActive } ?: background.launch {
             val waits = io { store.historyReadAt(delivery.apiUrl, delivery.project) } != null
             readSources(FIRST_READING_LIMIT - if (waits) readWaiting(tracker).read else 0)
+            replay()
         }.also { reading = it }
     }
 
@@ -676,6 +776,8 @@ internal class Record private constructor(
         waiting = null
         failing = false
         copyFailure = null
+        shared.past = null
+        replay()
         Restored(ready.from, content, kept)
     }
 
@@ -696,10 +798,12 @@ internal class Record private constructor(
             }
         }
         copyFailure = null
+        shared.past = null
+        replay()
         return deleted
     }
 
-    /** Stops the first reading and the copy, closes the base, and deletes what a restore that waits wrote. */
+    /** Stops the first reading, the copy and the replay, closes the base, and deletes what a restore that waits wrote. */
     override fun close() {
         runBlocking { background.coroutineContext.job.cancelAndJoin() }
         base.close()
@@ -754,9 +858,12 @@ private fun setAside(file: Path, day: String, seal: ByteArray? = null): Path {
  * and nothing is recorded during the run. A base that does not open otherwise, or that fails its check, is set
  * aside, unchanged, and an empty one records in its place. Each case is said on the error output. On an encrypted
  * installation the base opens with its key, drawn from the [key] of the installation, and a base set aside stays
- * encrypted as it was (encryption R7).
+ * encrypted as it was (encryption R7). The [milestones] of the cache say when the releases of the past started (R64).
  */
-internal fun openRecord(profile: Profile, directory: Path, err: (String) -> Unit, clock: Clock = Clock.systemUTC(), key: InstallationKey? = null): Record? {
+internal fun openRecord(
+    profile: Profile, directory: Path, err: (String) -> Unit, clock: Clock = Clock.systemUTC(), key: InstallationKey? = null,
+    milestones: (apiUrl: String, project: String) -> List<Milestone> = { _, _ -> emptyList() },
+): Record? {
     // What a restore left when HERMES stopped before its confirmation is no base of this run.
     runCatching { deleteRestoreLeftovers(directory) }
     if (profile.learning?.record == false) return null
@@ -783,5 +890,5 @@ internal fun openRecord(profile: Profile, directory: Path, err: (String) -> Unit
             return notRecorded(e)
         }
     }
-    return Record(base, profile, directory, err, clock, key?.let { CopyKeys(it.of(KeyUse.LEARNING), it.of(KeyUse.COPIES)) })
+    return Record(base, profile, directory, err, clock, key?.let { CopyKeys(it.of(KeyUse.LEARNING), it.of(KeyUse.COPIES)) }, milestones)
 }

@@ -191,6 +191,8 @@ internal class HistoryReading(
                 if (asks) one.tracker.sparedUntil(now()) { limit -> maxOf(limit / if (one in wanted) 10 else 5, synchronisation.takeIf { it < limit } ?: 0L) }?.let { throw Spared(it) }
             }
             end(one, rests = null)
+            // The past of the releases is dated by this history (machine-learning R64).
+            one.record?.replay()
             return Ended(counts)
         } catch (e: CancellationException) {
             standings.remove(one)

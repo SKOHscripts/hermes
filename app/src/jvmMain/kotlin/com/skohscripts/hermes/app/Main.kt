@@ -143,7 +143,7 @@ internal fun openStores(profile: Profile, env: Map<String, String>, folder: Path
     // later, at each refresh and from the background, goes to the error output only.
     val starting = AtomicBoolean(true)
     val saidOfTheBase = mutableListOf<String>()
-    val record = openRecord(profile, folder, { if (starting.get()) saidOfTheBase += it; err(it) }, key = key)
+    val record = openRecord(profile, folder, { if (starting.get()) saidOfTheBase += it; err(it) }, key = key, milestones = store::milestones)
     starting.set(false)
     return Stores(store, record, saidOfTheBase.toList())
 }
@@ -523,6 +523,8 @@ private suspend fun serve(
         val dryRuns = product.trackers.map { DryRun(stores.store, it.deliveryTracker, forceDryRun, byDefault = demo == null) }
         val dryRun = dryRuns[ofLinks]
         val trackers = reach(product, tokens, dryRuns, stores) { outbound.client(it, err) }
+        // Once the record of each tracker is known: the corrected dates are there before the first refresh (machine-learning R64).
+        stores.record?.replay()
         val requests = profile.requestTracker?.let { tracker ->
             dryRun.lock(RedmineTracker(tracker.apiUrl, requestKey::give, outbound.client(tracker.apiUrl, err), descriptionWrites = sectionWrites(profile, stores.store)))
         }

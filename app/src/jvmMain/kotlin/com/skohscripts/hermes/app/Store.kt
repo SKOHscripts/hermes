@@ -207,7 +207,7 @@ internal suspend fun backfillHistory(
 /**
  * Reads the project of [settings] from [tracker], by reads only, and replaces its cache in [store], where [track]
  * gives the items their entry days (storage R16, R19); then [record], when there is one, adds what was read to the
- * learning base (machine-learning R6), starts its copy of the day (R42) and its first reading (R57).
+ * learning base (machine-learning R6), starts its copy of the day (R42), the replay of its past (R64) and its first reading (R57).
  */
 internal suspend fun refreshCache(
     tracker: DeliveryTracker, store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?,
@@ -216,6 +216,7 @@ internal suspend fun refreshCache(
     val since = store.reading()
     return readProject(tracker, forRecord = record?.readsComments == true, moved = { _, items -> moved(items) }).keep(store, settings, track, record, since).also {
         record?.backUp()
+        record?.replay()
         record?.catchUp(tracker, store)
     }
 }

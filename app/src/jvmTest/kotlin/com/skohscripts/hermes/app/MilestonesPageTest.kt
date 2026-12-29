@@ -228,7 +228,8 @@ class MilestonesPageTest {
         }.toList()
         assertTrue("<section class=\"card\" aria-label=\"Figures\">" in html, html)
         assertEquals(listOf("work items a week, over the last 12 weeks: 0.50", "units of remaining effort: ≈ 3.8", "open releases: 3", "with a due date: 2"), figures(html))
-        assertFalse("Team throughput:" in html)
+        // The sentence of the throughput is that of the panel "Where this comes from" (machine-learning R66), not of the card.
+        assertFalse("Team throughput:" in html.substringBefore(" id=\"origin\""))
         assertTrue("<p>Cautious dates: 10000 trials with the seed 1234, drawn from the last 26 weeks, 1 of them with work done. Under 4 such weeks, they are not to be trusted.</p>" in html, html)
         assertTrue("<span class=\"bar\"><progress max=\"100\" value=\"40\" aria-label=\"Progress\"></progress><span class=\"bar-value\">40 %</span></span>" in html.replace(Regex(">\\s+<"), "><"), html)
         // No duration is recorded and no item has an entry day: every state costs the same, and no scope growth is said.

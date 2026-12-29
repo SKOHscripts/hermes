@@ -4,6 +4,7 @@ import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.holding
+import com.skohscripts.hermes.core.backlog.notDelivered
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.forecast.Readiness
@@ -35,6 +36,8 @@ data class RecordedItem(
     val blocked: Boolean = false,
     /** The blockers its description declares: `#<number>` for a work item, `<path>#<number>` for one of another project, `request <number>` for a request that is not lifted. */
     val blockers: List<String> = emptyList(),
+    /** Closed without being done, as the tracker or a label of the profile says it (product R12). */
+    val notDelivered: Boolean = false,
 )
 
 /** What happens to a work item (machine-learning R5). */
@@ -53,10 +56,12 @@ data class RecordedEvent(val number: Long, val day: String, val kind: EventKind,
 /**
  * What the base keeps of a work item of a project (machine-learning R5): its state and its blocked state are those
  * the cache follows for the profile (storage R19), its blockers those its description declares, those that [elsewhere]
- * reads in other projects by their path (product R18), its parent the one of [parents].
+ * reads in other projects by their path (product R18), its parent the one of [parents]; the labels [notDelivered] say
+ * that it was closed without being done (product R12).
  */
 fun recording(
-    dependencies: DependencySettings?, workItemLink: Regex, requestLink: Regex, parents: Map<Long, Long> = emptyMap(), elsewhere: FarReader? = null,
+    dependencies: DependencySettings?, workItemLink: Regex, requestLink: Regex, parents: Map<Long, Long> = emptyMap(), notDelivered: List<String> = emptyList(),
+    elsewhere: FarReader? = null,
 ): (WorkItem) -> RecordedItem {
     val held = holding(dependencies, workItemLink, requestLink, elsewhere)
     val format = dependencies?.sectionFormat(workItemLink, requestLink, elsewhere)
@@ -68,6 +73,7 @@ fun recording(
         RecordedItem(
             item.number, item.title, item.description, item.state, item.labels, item.assignees, item.weight, item.author,
             now.release?.ifEmpty { null }, parents[item.number], item.createdAt, item.closedAt, item.dueDate, now.workflowState, now.blocked, blockers,
+            notDelivered(item, notDelivered),
         )
     }
 }
@@ -177,14 +183,22 @@ fun trackerHistory(
 /**
  * The forecast of a release on a [day], as the base keeps it (machine-learning R19): the P50, P85 and P95 ends of
  * the current method (forecast R12), `YYYY-MM-DD`, each `null` without one; its [scope], the work items it holds,
- * and the [done] ones among them; its due date on that day.
+ * and the [done] ones among them; its due date on that day; and its corrected dates (R64), `null` without one.
  */
-data class RecordedForecast(val release: String, val day: String, val p50: String?, val p85: String?, val p95: String?, val scope: Int, val done: Int, val dueDate: String?)
+data class RecordedForecast(
+    val release: String, val day: String, val p50: String?, val p85: String?, val p95: String?, val scope: Int, val done: Int, val dueDate: String?,
+    val correctedP50: String? = null, val correctedP85: String? = null,
+)
 
 /**
  * What the base keeps of the readiness of the releases on [day] (machine-learning R19): one forecast for each open
- * release. A release that only work items name has no milestone to be closed, and counts as open.
+ * release, with the dates that [correct] gives it. A release that only work items name has no milestone to be closed, and
+ * counts as open.
  */
-fun forecastsOf(rows: List<Readiness>, day: String): List<RecordedForecast> = rows.filter { it.milestone?.open != false }.map {
-    RecordedForecast(it.release, day, it.forecastP50?.toString(), it.forecastP85?.toString(), it.forecastP95?.toString(), it.total, it.done, it.dueDate?.toString())
+fun forecastsOf(rows: List<Readiness>, day: String, correct: (Readiness) -> CorrectedDates? = { null }): List<RecordedForecast> = rows.filter { it.milestone?.open != false }.map {
+    val corrected = correct(it)
+    RecordedForecast(
+        it.release, day, it.forecastP50?.toString(), it.forecastP85?.toString(), it.forecastP95?.toString(), it.total, it.done, it.dueDate?.toString(),
+        corrected?.p50?.toString(), corrected?.p85?.toString(),
+    )
 }

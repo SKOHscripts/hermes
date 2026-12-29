@@ -76,7 +76,7 @@ class EncryptedCopiesTest {
         assertTrue(copy.bytes <= clear.bytes * 1.05, "the encrypted copy has ${copy.bytes} bytes, and the compressed one in clear ${clear.bytes}")
 
         val read = copies.rows(copy).use { Rows.read(it) }
-        assertEquals(2L, read.version)
+        assertEquals(3L, read.version)
         assertEquals(
             mapOf("learning_comment" to 1L, "learning_event" to content.events, "learning_forecast" to content.forecasts, "learning_item" to content.items, "learning_mention" to 0L),
             read.rows - "learning_meta",

@@ -156,7 +156,7 @@ class LearningPageTest {
             "Size ${fileSize(Files.size(dir.resolve("learning.db")))}",
             "HERMES copies the base once a day, after the first refresh that changed it, into ${dir.resolve("backups")}",
             "the last 7 days that have a copy and the first copy of each of the last 4 weeks that have one",
-            "Nothing is learned yet",
+            "The dates of the releases are corrected by what the past ones really took", "Nothing else is learned yet",
         )
         val copy = copies().single()
         assertEquals(

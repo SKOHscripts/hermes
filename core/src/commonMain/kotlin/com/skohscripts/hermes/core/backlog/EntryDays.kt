@@ -106,6 +106,10 @@ fun holding(dependencies: DependencySettings?, workItemLink: Regex, requestLink:
     }
 }
 
+/** Whether [item] was closed without being done, as its tracker says it or as one of the [labels] of the profile does (product R12). */
+fun notDelivered(item: WorkItem, labels: List<String>): Boolean =
+    item.notDelivered || item.state == WorkItemState.CLOSED && item.labels.any { label -> labels.any { it.equals(label, ignoreCase = true) } }
+
 /**
  * The tracking of a profile (storage R19): the release is the milestone, the state the workflow state of
  * [dependencies], and an item is blocked when it bears their blocked label or, without one, when its blocked-by
@@ -119,7 +123,7 @@ fun entryTracking(
     val held = holding(dependencies, workItemLink, requestLink, elsewhere)
     return { previous, item, today ->
         val (days, left) = entryDays(held(item), previous?.let(held), EntryDays(previous?.releaseSince, previous?.stateSince, previous?.blockedSince), item.createdAt, item.updatedAt, today)
-        val undone = item.notDelivered || item.state == WorkItemState.CLOSED && item.labels.any { label -> notDelivered.any { it.equals(label, ignoreCase = true) } }
+        val undone = notDelivered(item, notDelivered)
         TrackedItem(item.copy(releaseSince = days.release, stateSince = days.state, blockedSince = days.blocked, notDelivered = undone), left.takeUnless { undone })
     }
 }

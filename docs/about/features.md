@@ -71,6 +71,8 @@ passwords, a role also needs the right that goes with a feature.
 ## Releases
 
 - **See when each release should end**: The day each release should end at the pace of the team, and a later day that is safer to promise.
+- **See the dates corrected by the past** (since 1.3.0): Beside each date, the one that past releases tell you to expect; and, for each figure, where it comes from and how often it was right.\
+  Needs: the record of the history (on by default).
 - **See the releases on a timeline**: The releases that overlap, the gaps between them, and those that hold more than the team can deliver.
 - **Open the page of a release**: One release on one page: what is left, the chance to end on time, and what to check before it goes out.
 - **Create a release, change its dates**: Plan a release or close it without opening the tracker: HERMES writes the change there.\

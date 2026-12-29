@@ -48,7 +48,7 @@ class TipsTest {
 
     /** The tour was answered long ago, on this version. */
     @BeforeTest
-    fun answeredTheTour() = answers("""{"step":"over","day":"2026-01-01","seen":"1.2.0"}""")
+    fun answeredTheTour() = answers("""{"step":"over","day":"2026-01-01","seen":"1.3.0"}""")
 
     @AfterTest
     fun close() = store.close()
@@ -56,7 +56,7 @@ class TipsTest {
     private fun answers(json: String, role: String = "") = store.saveSetting("", "", "guide:$role", json)
 
     private fun guided(
-        version: String = "1.2.0", features: List<Feature> = FEATURES, byDefault: Boolean = true, forced: Boolean = false, profile: Profile = this.profile,
+        version: String = "1.3.0", features: List<Feature> = FEATURES, byDefault: Boolean = true, forced: Boolean = false, profile: Profile = this.profile,
         trackers: List<Reached> = listOf(Reached(profile, InMemoryTracker(emptyList()), DryRun(store, profile.deliveryTracker, forced, byDefault))), test: suspend (HttpClient) -> Unit,
     ) = testApplication {
         application {
@@ -268,7 +268,7 @@ class TipsTest {
     fun waitsBetweenTwoTips() {
         released()
         unrated(5)
-        answers("""{"step":"over","day":"2026-12-21","seen":"1.2.0"}""")
+        answers("""{"step":"over","day":"2026-12-21","seen":"1.3.0"}""")
         guided { client ->
             assertNull(client.tip())
             today = today.plusDays(1)
@@ -305,7 +305,7 @@ class TipsTest {
         }
     }
 
-    private val whole = "New in HERMES 1.2.0 "
+    private val whole = "New in HERMES 1.3.0 "
 
     /** feature-guide R19: what came after the version that the role has seen and that it may use, three names at most; nothing for who never answered the tour, nor for who first answered it on this version. */
     @Test
@@ -323,18 +323,18 @@ class TipsTest {
             assertTrue(read!!.startsWith(whole) && "Edit" !in read && "Close" !in read, read)
         }
         // A skipped version: both, under the latest.
-        val two = FEATURES.filter { it.since != null } + Feature("demo", command = "hermes --demo", since = "1.2.0")
-        guided(features = two) { assertTrue(it.tip(admin)!!.startsWith("New in HERMES 1.2.0 ")) }
-        for (seen in listOf("""{"step":"over","day":"2026-01-01","seen":"1.2.0"}""", """{"step":"over","day":"2026-01-01"}""")) {
+        val two = FEATURES.filter { it.since != null } + Feature("demo", command = "hermes --demo", since = "1.3.0")
+        guided(features = two) { assertTrue(it.tip(admin)!!.startsWith("New in HERMES 1.3.0 ")) }
+        for (seen in listOf("""{"step":"over","day":"2026-01-01","seen":"1.3.0"}""", """{"step":"over","day":"2026-01-01"}""")) {
             answers(seen, "Admin")
             guided(features = two) { assertNull(it.tip(admin), seen) }
         }
-        // Answered on 1.1.0, then 1.2.0 is installed: 7 days later.
+        // Answered on 1.1.0, then 1.3.0 is installed: 7 days later.
         answers("""{"step":"over","day":"2026-12-21","seen":"1.1.0"}""", "Admin")
         guided(features = two) {
             assertNull(it.tip(admin))
             today = today.plusDays(1)
-            assertTrue(it.tip(admin)!!.startsWith("New in HERMES 1.2.0 "))
+            assertTrue(it.tip(admin)!!.startsWith("New in HERMES 1.3.0 "))
         }
     }
 
