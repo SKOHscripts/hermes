@@ -1,0 +1,255 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.conformance.FakeGitLab
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.learning.PastRelease
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
+import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.core.roles.Permission
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.client.plugins.cookies.HttpCookies
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.server.application.install
+import io.ktor.server.testing.testApplication
+import java.io.File
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+
+private const val TODAY = "2026-03-18"
+
+/** The number of the last delivered release, 0.40: another one delivered is one more before the others. */
+private const val LAST = 40
+
+/** The corrected dates of a release and where its figures come from (machine-learning R64 to R66), on the pages of a project whose past is known. */
+class CorrectedDatesPageTest {
+    // The committed example, whose learning is off, without its states: what remains is then the count.
+    private val profile = parseProfile(File("../profiles/example.json").readText()).copy(dependencies = null, workQueues = null, categorisation = null)
+    private val delivery = profile.deliveryTracker
+    private val clock = Clock.fixed(Instant.parse("${TODAY}T09:00:00Z"), ZoneOffset.UTC)
+    private val err = mutableListOf<String>()
+
+    /** The profile of a second tracker of the product. */
+    private val lib = profile.copy(deliveryTracker = delivery.copy(name = "lib", project = "example-group/example-lib"))
+
+    /**
+     * A project that did two work items a week, one of its release and one of none, for as many releases of ten weeks as
+     * [delivered], the last one ended the week before today; and the release 1.0, with eight open work items and its [due] date.
+     */
+    private fun tracker(settings: DeliveryTrackerSettings, delivered: Int, due: String?): GitLabTracker {
+        fun weeksAgo(weeks: Int) = "${LocalDate.parse(TODAY).minusWeeks(weeks.toLong())}"
+        fun done(week: Int, number: Long, release: String?) =
+            WorkItem(number, "Done $number", WorkItemState.CLOSED, "", milestone = release, createdAt = "${weeksAgo(400)}T09:00:00Z", closedAt = "${weeksAgo(week)}T09:00:00Z")
+        val done = (1..10 * maxOf(delivered, 3)).flatMap { week ->
+            val release = ((week - 1) / 10).takeIf { it < delivered }?.let { "0.${LAST - it}" }
+            listOf(done(week, 1000L + week, null), done(week, 2000L + week, release))
+        }
+        val milestones = (0 until delivered).map { Milestone(LAST - it.toLong(), "0.${LAST - it}", false, weeksAgo(10 * (it + 1)), null) } + Milestone(50, "1.0", true, null, due)
+        val open = (1L..8L).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "", milestone = "1.0", createdAt = "${TODAY}T08:00:00Z") }
+        val fake = FakeGitLab(TEST_TOKEN).apply { addProject(settings.project, done + open, milestones) }
+        return GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake), retries = 0)
+    }
+
+    /**
+     * The [path] as it is served once the tracker was read, by a record or [recorded] by none, whose past was [replayed] or not
+     * yet, on a new installation, to a view [shared] by a link or not; [libDelivered] says what a second tracker of the product delivered, when it has one.
+     */
+    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null): String {
+        val dir = createTempDirectory("corrected-dates-test")
+        val store = LocalStore.open(dir.resolve("hermes.db"), clock)
+        val roles = RoleStore(store, rounds = 1000)
+        val share = ShareLink(store, roles)
+        val record = if (recorded) openRecord(profile, dir, err::add, clock, milestones = store::milestones) else null
+        val several = libDelivered != null
+        val trackers = listOfNotNull(
+            Reached(profile, tracker(delivery, delivered, due), writing(profile, store), record, "app".takeIf { several }),
+            libDelivered?.let { Reached(lib, tracker(lib.deliveryTracker, it, due), writing(lib, store), record?.of(lib), "lib") },
+        )
+        lateinit var html: String
+        testApplication {
+            application {
+                install(RoleGate) {
+                    this.roles = roles
+                    this.share = share
+                }
+                sharePages(share, Notice())
+                milestonesPage(trackers, store, Notice(), err::add, today = { TODAY })
+            }
+            for (one in trackers) refreshCache(one.tracker, store, one.profile.deliveryTracker, one.tracking(), if (replayed) one.record else null)
+            if (replayed) record?.replay()?.join()
+            roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password")))
+            share.create()
+            // It keeps the cookie of the shared view.
+            val client = createClient { install(HttpCookies) }
+            if (shared) client.get("/shared/${share.token}")
+            html = client.get(path) { if (!shared) header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie("Admin")}") }.bodyAsText()
+        }
+        record?.close()
+        store.close()
+        assertEquals(emptyList(), err)
+        return html
+    }
+
+    private fun figures(html: String) = Regex("<dl class=\"figures\">.*?</dl>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { visible(it.value) }.toList()
+
+    private fun assertParts(html: String, vararg parts: String) = visible(html).let { text -> parts.forEach { assertTrue(it in text, "missing: $it\n$text") } }
+
+    /** The panel "Where this comes from" of a page, as a reader sees it once it is open; empty without one. */
+    private fun panel(html: String) = visible(html.substringAfter(" id=\"origin\"", "").substringBefore("</details>"))
+
+    /** The cautious date of the release 1.0 in the list. */
+    private fun cautious(list: String) = rows(list).first { it[0] == "1.0" }[6]
+
+    private val own = "Corrected by what the past releases of this project really took: 5 releases."
+
+    /**
+     * machine-learning R64: the page of a release gives its corrected dates in a row of their own, and says what they rest on:
+     * the five releases that the project delivered. What was left of each one took almost twice what its forecast said, as half
+     * of the work of the team was elsewhere: the 28 days of the eight open work items become 50, and 54 for the cautious date.
+     * The list gives the cautious one under the current one.
+     */
+    @Test
+    fun showsTheCorrectedDates() {
+        val html = page("/milestones/1.0", delivered = 5)
+        assertTrue(figures(html)[1].startsWith("median date, corrected 2026-05-07 on time cautious date, corrected 2026-05-11 on time chance to be done by 2026-06-30, corrected 100 %"), figures(html)[1])
+        assertParts(html, own)
+        val list = page("/milestones", delivered = 5)
+        assertTrue(cautious(list).endsWith("corrected: 2026-05-11"), cautious(list))
+        assertParts(list, own)
+    }
+
+    /**
+     * machine-learning R64: a project with too few releases is corrected by public projects, 28 days times 2.3 and times 10, and
+     * one plain sentence says so, and that its own past replaces them; it has no corrected chance (R65).
+     */
+    @Test
+    fun saysThatPublicProjectsCorrectAYoungProject() {
+        for (delivered in listOf(0, 2)) {
+            val html = page("/milestones/1.0", delivered)
+            assertEquals("median date, corrected 2026-05-21 on time cautious date, corrected 2026-12-23 +176 d", figures(html)[1])
+            val sentence = "Corrected by public projects: $delivered of the 5 delivered releases needed here. Once this project has 5, its own past replaces them."
+            assertParts(html, sentence)
+            assertTrue("What it does not know The past of this project: the correction comes from public projects." in panel(html), panel(html))
+            val list = page("/milestones", delivered)
+            assertParts(list, sentence)
+            assertTrue(cautious(list).endsWith("corrected: 2026-12-23"), cautious(list))
+        }
+    }
+
+    /** machine-learning R64: the corrected dates change nothing of the current figures; a page whose project is not recorded has these alone, and one read before the end of the first replay says that the corrected ones come. */
+    @Test
+    fun keepsTheCurrentDates() {
+        val html = page("/milestones/1.0", delivered = 5)
+        val alone = page("/milestones/1.0", delivered = 5, recorded = false)
+        assertTrue("cautious date (P85) 2026-04-16 on time" in figures(alone).single(), figures(alone).single())
+        assertEquals(figures(alone), figures(html).take(1))
+        assertFalse("orrected" in visible(alone.substringBefore(" id=\"origin\"")))
+        assertEquals(cautious(page("/milestones", delivered = 5, recorded = false)), cautious(page("/milestones", delivered = 5)).removeSuffix(" corrected: 2026-05-11"))
+        val before = page("/milestones/1.0", delivered = 5, replayed = false)
+        assertEquals(figures(alone), figures(before))
+        assertParts(before, "HERMES is reading the past releases again: the corrected dates come with the next display of this page.")
+    }
+
+    /** machine-learning R65: the corrected chance says how many of the releases given such a chance to end in as many days did, or that they are too few; it is 0 % once the due date has passed. */
+    @Test
+    fun saysWhatAChanceWasWorth() {
+        fun chance(html: String) = figures(html)[1].substringAfterLast("corrected ")
+        // The first five of the twelve releases had too few before them to be corrected by their project.
+        val html = page("/milestones/1.0", delivered = 12)
+        assertEquals("100 % such chances held for 7 of 7 past releases", chance(html))
+        assertTrue("Of 7 past releases given 67 % or more to end in as many days, 7 did." in panel(html), panel(html))
+        assertEquals("100 % too few past releases to say what it is worth", chance(page("/milestones/1.0", delivered = 5)))
+        assertEquals("0 %", chance(page("/milestones/1.0", delivered = 12, due = "2026-03-10")))
+    }
+
+    /**
+     * machine-learning R66: the panel "Where this comes from" is closed when the page opens, and gives the four lines of each
+     * figure of the page. Without a record, it says that nothing was measured.
+     */
+    @Test
+    fun saysWhereEachFigureComesFrom() {
+        val html = page("/milestones/1.0", delivered = 5)
+        assertFalse(Regex("<details[^>]* id=\"origin\"[^>]* open").containsMatchIn(html))
+        val panel = panel(html)
+        val figures = listOf("Projected end", "Cautious date and chances by date (P50, P85, P95)", "Chance to be done by the due date", "Corrected dates", "Corrected chance")
+        assertEquals(figures, Regex("<h3>([^<]*)</h3>").findAll(html.substringAfter(" id=\"origin\"").substringBefore("</details>")).map { it.groupValues[1] }.toList())
+        for (line in listOf(" Method ", " Data ", " How often it was right here ", " What it does not know ")) assertEquals(5, panel.split(line).size - 1, line)
+        for (part in listOf(
+            "times 1.8 for the median date and times 1.9 for the cautious one", "For this release, those days are 28.", own,
+            "This date held for 1 of the last 5 releases. It was usually within 46 % of the time that the release took (P85: 62 %).",
+            "The median date held for 5 of the last 5 releases.",
+        )) assertTrue(part in panel, "missing: $part\n$panel")
+        val alone = panel(page("/milestones/1.0", delivered = 5, recorded = false))
+        assertEquals(3, alone.split("Not measured: HERMES does not record the work items of this project.").size - 1, alone)
+        try {
+            useLanguage("fr")
+            for ((given, part) in listOf(page("/milestones/1.0", delivered = 5, recorded = false) to "pas un changement dans l’équipe", page("/milestones/1.0", delivered = 12) to "encore lire dans l’outil de suivi")) assertTrue(part in panel(given), panel(given))
+        } finally {
+            useLanguage("en")
+        }
+    }
+
+    /** machine-learning R64, R66: a view shared by a link shows neither the corrected dates nor the panel, on the page of a release as in the list. */
+    @Test
+    fun aSharedPageShowsNeither() {
+        for (path in listOf("/milestones/1.0", "/milestones")) {
+            val html = page(path, delivered = 5, shared = true)
+            assertParts(html, "Read-only view, shared by a link.", "2026-04-16")
+            assertFalse("orrected" in html || "id=\"origin\"" in html, html)
+        }
+    }
+
+    /**
+     * machine-learning R64: each tracker of a product is corrected by its own past, or by public projects while it has too
+     * little; once the base holds 20 releases, those of the other projects correct a project that has none.
+     */
+    @Test
+    fun correctsEachTrackerByItsPast() {
+        val html = page("/milestones", delivered = 0, libDelivered = 5)
+        assertParts(html, "app: Corrected by public projects: 0 of the 5 delivered releases needed here.", "lib: $own", "Where this comes from · app", "Where this comes from · lib")
+        assertParts(
+            page("/milestones", delivered = 0, libDelivered = 20),
+            "app: Corrected by what the past releases really took: 0 of this project, and 20 of 1 other project in 1 tracker.",
+            "lib: Corrected by what the past releases of this project really took: 20 releases.",
+        )
+    }
+
+    /** machine-learning R64: a refresh that changes nothing replays nothing again, one that changes the project replays it, and "Forget what was learned" leaves no past. */
+    @Test
+    fun replaysAProjectOnlyWhenItChanged() = runBlocking {
+        val dir = createTempDirectory("corrected-dates-test")
+        LocalStore.open(dir.resolve("hermes.db"), clock).use { store ->
+            openRecord(profile, dir, err::add, clock, milestones = store::milestones)!!.use { record ->
+                suspend fun read(delivered: Int): List<PastRelease> {
+                    refreshCache(tracker(delivery, delivered, null), store, delivery, profile.tracking(), record)
+                    record.replay().join()
+                    return record.past!!.past.releases
+                }
+                val first = read(5)
+                assertEquals(5, first.size)
+                assertSame(first.first(), read(5).first())
+                val more = read(6)
+                assertEquals(6, more.size)
+                assertTrue(more.none { one -> first.any { it === one } })
+                record.forget()
+                record.replay().join()
+                assertEquals(emptyList(), record.past!!.past.releases)
+            }
+        }
+        assertEquals(emptyList(), err)
+    }
+}

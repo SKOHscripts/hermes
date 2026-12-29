@@ -276,7 +276,17 @@ What remains is weighed: a work item far in the workflow counts for less than on
 the team spends in each state, which HERMES records at each refresh; the weighed figure follows the count when it
 differs, and a sentence under the figures says what it rests on. Once the history of the tracker has been read, and
 when work items entered releases after their start, the projected end is followed by a second one, with a scope margin
-that counts on as much growth again. A refresh only sees what changed since the one before, so HERMES
+that counts on as much growth again.
+Teams often finish later than these forecasts say. HERMES therefore looks at the releases you already delivered, works
+out what their forecasts would have said while they were open, and gives under the cautious date a **corrected** one: the
+days that the forecast gives, times what 85 % of the past releases did not exceed. The current dates stay as they are.
+Until your project has delivered 5 releases, public projects correct the dates, and a sentence says so; as public projects
+often run very late, the cautious date can then land far away, and your own releases replace them as they come. The
+releases of your other projects, and those of your learning sources, help too: together they count for no more than 5 of
+the project's own. Under the table, the folded panel "Where this comes from" says for each figure how it was computed, on
+which data, how often it was right in this project, and what it does not know. The corrected dates need the record of the
+history, which is on unless you turned it off; a page shared by a link shows neither them nor the panel.
+A refresh only sees what changed since the one before, so HERMES
 reads in the background, after the first refresh and then every 30 days, when each work item entered its release and its
 states, and corrects these figures. The page says how far this reading is, then when it was done. When the tracker asks
 to wait, or when you stop HERMES, the reading goes on by itself from where it was. GitHub and GitLab.com count the
@@ -290,7 +300,9 @@ how many are overloaded or late. "New release", folded under it, creates one. Th
 page, as its name does wherever HERMES says it, and the list of work items filtered on a release has a line that leads
 there. The page says its risk and its dates under its title, then its figures: the
 progress, what remains, the projected end, the cautious date and, when the release has a due date, the chance to be
-done by it, counted on the same simulations as the cautious date. Under them come the open items by workflow state, a
+done by it, counted on the same simulations as the cautious date. A second row gives the two corrected dates, the median one, which half
+of the past releases held, and the cautious one, and the chance that they give, with how many past releases that had such a
+chance did end in as many days. Under them, after the panel "Where this comes from", come the open items by workflow state, a
 burn-up chart of the scope and of what is delivered with the projection, drawn from what
 each refresh saw of the release from the first one on, and a go/no-go list of six checks before the release. The panel
 "Team flow" of the page of work items gives the pace of the team, its delivery time (the days within which 85 % of the
@@ -477,8 +489,9 @@ From version 0.4.0, HERMES keeps the **history of your work items**. At each ref
 `learning.db` of your data directory (`~/.local/share/hermes`), every work item of your project, open or closed, and
 what changed since the refresh before: its release, its workflow state, whether it is blocked, its labels, its weight,
 its assignees, its blockers, its closing. It also records the forecast of each open release on that day, so that you can
-later see how a forecast moved. Nothing of it is shown yet, and nothing leaves your machine: this history is what the
-learned forecasts will read when they arrive, and what is not recorded today cannot be learned later. After each
+later see how a forecast moved. Nothing leaves your machine. The corrected dates of the releases rest on this
+history today, and the learned forecasts will read it when they arrive: what is not recorded now cannot be learned later.
+After each
 refresh, HERMES also reads in the background the history that your tracker keeps of the work items it has not read yet,
 500 at most, the closed ones first: reads only, so that the days recorded are the real ones. It records the **comments**
 people wrote on the work items too, with their text and their date and without their author, and the work items and

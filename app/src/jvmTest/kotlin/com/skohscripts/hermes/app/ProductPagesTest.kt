@@ -721,7 +721,7 @@ class ProductPagesTest {
             assertEquals(listOf(true, false, true, true, true, false), releases.drop(1).map { it[8].startsWith("Edit") })
             assertTrue("aria-label=\"Edit 1.0 · lib\"" in html && "aria-label=\"Edit 1.0 · app\"" in html, html)
             assertEquals(listOf("/milestones/lib/1", "/milestones/app/1", "/milestones/app/2", "/milestones/lib/2", "/milestones/app", "/milestones/lib"), actions(html))
-            assertEquals(listOf("Figures", "Roadmap · app", "Roadmap · lib", "Roadmap · site", "New release · app", "New release · lib"), panels(html))
+            assertEquals(listOf("Figures", "Where this comes from · app", "Where this comes from · lib", "Where this comes from · site", "Roadmap · app", "Roadmap · lib", "Roadmap · site", "New release · app", "New release · lib"), panels(html))
 
             // Every link to a release, in the table and in the roadmaps, names the tracker: "1.0" alone is a release of three.
             assertTrue(links(html).isEmpty(), "${links(html)}")
@@ -737,7 +737,7 @@ class ProductPagesTest {
             val lib = client.get("/milestones?tracker=lib").bodyAsText()
             assertEquals(listOf("1.0 lib", "2.0 lib"), table(lib).drop(1).map { "${it[0]} ${it[1]}" })
             assertEquals(listOf("/milestones/lib/1?tracker=lib", "/milestones/lib/2?tracker=lib", "/milestones/lib?tracker=lib"), actions(lib))
-            assertEquals(listOf("Roadmap · lib", "New release · lib"), panels(lib))
+            assertEquals(listOf("Where this comes from · lib", "Roadmap · lib", "New release · lib"), panels(lib))
             assertTrue("<section class=\"card\" aria-label=\"Figures\">" in lib && "Tracker: lib" in visible(lib) && "group/app on" !in visible(lib), lib)
         }
 

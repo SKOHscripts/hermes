@@ -270,6 +270,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("theme-edit", "/themes", "new-theme", WRITES + THEMES, "POST /themes", setOf("POST /themes/rename", "POST /themes/delete"), each = true),
 
     Feature("release-dates", "/milestones"),
+    Feature("corrected-dates", "/milestones", "origin", setOf(Need.RECORD), each = true, since = "1.3.0"),
     Feature("roadmap", "/milestones", "roadmap", each = true),
     Feature("release-dashboard", "/milestones", "releases", action = "GET /milestones/{title}"),
     Feature("release-edit", "/milestones", "new-milestone", WRITES, "POST /milestones", setOf("POST /milestones/{id}"), each = true),
