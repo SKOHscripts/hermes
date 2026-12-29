@@ -1,7 +1,11 @@
 """Tests of tools/wall_e_images.py (docs/spec/continuous-integration.md R10), with a Docker that answers from a table."""
+import base64
+import http.client
 import pathlib
 import re
+import ssl
 import unittest
+import urllib.parse
 
 import wall_e_images as images
 
@@ -30,7 +34,55 @@ class Docker:
         return 2, REFUSED if https else NO_CERTIFICATE
 
 
+class Way:
+    """Stands for WALL-E in its container: it really goes by the fake proxy with the fake authority, then says what
+    WALL-E would; [changes] replaces the output of a way, named by its variables."""
+
+    def __init__(self, changes=None):
+        self.changes = changes or {}
+
+    def __call__(self, command):
+        if command[1] == "pull":
+            return 0, ""
+        env = dict(command[i + 1].split("=", 1) for i, word in enumerate(command) if word == "--env")
+        way = tuple(sorted(set(env) - {"GITLAB_TRIAGE_TOKEN"}))
+        if way in self.changes:
+            return self.changes[way]
+        if "https_proxy" not in env:
+            return 2, "no machine has this name\nset https_proxy"
+        address = urllib.parse.urlsplit(env["https_proxy"])
+        if address.password != images.PASSWORD:
+            return 2, "check the address in https_proxy"
+        if "SSL_CERT_FILE" not in env:
+            return 2, "its certificate is not trusted\ngive its file in SSL_CERT_FILE"
+        authority = next(word for word in command if word.endswith(":/authority.crt:ro")).split(":")[0]
+        connection = http.client.HTTPSConnection("127.0.0.1", address.port, context=ssl.create_default_context(cafile=authority))
+        token = base64.b64encode(f"{address.username}:{address.password}".encode()).decode()
+        connection.set_tunnel(images.TRACKER, 443, headers={"Proxy-Authorization": f"Basic {token}"})
+        connection.request("GET", "/api/v4")
+        status = connection.getresponse().status
+        connection.close()
+        return 2, f"wall-e: the token was refused (HTTP {status})"
+
+
 class WallEImagesTest(unittest.TestCase):
+    def test_the_way_through_a_proxy_is_proven(self):
+        """continuous-integration R11: the four ways end as expected with a real tunnel and authority, and a busy registry only warns."""
+        said = []
+        self.assertEqual(0, images.check_way("wall-e.kexe", run=Way(), say=said.append), said)
+        self.assertEqual(0, images.check_way("wall-e.kexe", run=lambda c: (1, "toomanyrequests"), say=said.append))
+
+    def test_a_wrong_way_fails(self):
+        """continuous-integration R11: a refusal where an answer is due, a password shown and an answer without tunnel fail."""
+        for changes in ({("SSL_CERT_FILE", "https_proxy"): (2, "the connection failed")},
+                        {("https_proxy",): (2, f"is not trusted, give its file in SSL_CERT_FILE, {images.PASSWORD}")},
+                        {("SSL_CERT_FILE",): (0, "no machine has this name, set https_proxy")}):
+            self.assertGreater(images.check_way("wall-e.kexe", run=Way(changes), say=lambda line: None), 0, changes)
+        answered = Way({("SSL_CERT_FILE", "https_proxy"): (2, "the token was refused (HTTP 401)")})
+        said = []
+        images.check_way("wall-e.kexe", run=answered, say=said.append)
+        self.assertIn("no tunnel", "".join(said))
+
     def check(self, changes=None):
         self.said = []
         self.docker = Docker(changes)

@@ -441,7 +441,10 @@ names and item titles of the work environment are never committed or posted.
   variables, and the place of the company CA bundle. The verdict also ticks the native point of decision 0003 and
   records how WALL-E is linked. Each change proves the public part of this step: WALL-E starts in the images of
   pipelines and verifies a public server's certificate (`continuous-integration.md` R10, 2026-12-27); the step itself,
-  on a real project, behind the runners' proxy and with the company authority, is not run. Since [decision 0016](../decisions/0016-pipeline-script-may-stay.md) the cutover does
+  on a real project, behind the runners' proxy and with the company authority, is not run. CI also proves, in the image of
+  the job, that WALL-E goes by a proxy that asks for a password and trusts an authority given in `SSL_CERT_FILE`, both
+  made for the run (`continuous-integration.md` R11, 2026-12-29, #341): the proxy and the authority of a company stay
+  for this step. Since [decision 0016](../decisions/0016-pipeline-script-may-stay.md) the cutover does
   not wait for this step: the owner's project keeps its script, and the first pipeline that runs the binary runs it.
 - **A2. OpenHTMLtoPDF with an embedded `data:` image.** `PdfEarlyCheckTest.kt::rendersEmbeddedDataImage`, in the
   tests of `reports`, renders a synthetic release-note-like HTML page (headings, a table, a PNG in a `data:` URI) to
@@ -626,7 +629,8 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **`SSL_CERT_FILE` for WALL-E** (2026-12-17): the static libcurl of Ktor looks only at
   `/etc/ssl/certs/ca-certificates.crt` (`build.md` § Decisions), which images of the Red Hat family do not have under
   that name; `SSL_CERT_FILE` is the variable OpenSSL tools already use for that. Proxies need no code: libcurl reads
-  the variables when no proxy is configured. A1 checks both.
+  the variables when no proxy is configured. CI checks both with a test proxy and a test authority
+  (`continuous-integration.md` R11); A1 checks them on the runners of a company.
 - **The profile is JSON, validated by its Kotlin class, with a committed JSON Schema kept equal by a test**
   (2026-12-17). Decision 0006 asks that CI validate the example and the application validate every profile "against
   the same schema". The validation is `parseProfile` in `core`, common code that WALL-E will also use when it reads a
