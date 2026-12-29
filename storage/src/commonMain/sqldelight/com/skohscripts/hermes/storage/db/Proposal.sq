@@ -1,0 +1,9 @@
+answers:
+SELECT tracker, project, number, other_tracker, other_project, other_number, answer, day FROM proposal_answer ORDER BY id;
+
+answer:
+INSERT INTO proposal_answer (tracker, project, number, other_tracker, other_project, other_number, answer, day) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+forget:
+DELETE FROM proposal_answer
+WHERE tracker = ? AND project = ? AND number = ? AND other_tracker = ? AND other_project = ? AND other_number = ?;
