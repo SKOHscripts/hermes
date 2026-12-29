@@ -854,6 +854,10 @@ taken alone.
   - **Never added:** the median lead time, its 85th percentile, the average age of the new blockages, the delivery time
     and the percentages are computed over the work items of all these trackers, each closed one read with the states of
     its own tracker. Beside the median and the delivery time stands the value of each tracker that has one.
+  - The new blockages and the release entries are those of the trackers that know their days for the whole period
+    (`weekly-report.md` R12): the part of another is "–", and so is the total when none knows them. A change is given only
+    when the two periods count the same trackers. The sentence of R12 is said for each tracker that has a "–", with its
+    name in place of "this project".
   - The essentials and the lists of `weekly-report.md` R7 and R8 take the 12 first of the whole product.
   - "To raise" is one table of every work item with the label, open first, then by latest update. Each keeps the
     workflow state of its tracker.
@@ -957,6 +961,7 @@ says "none" is hidden (R47).
 | Provider, role, access | GitHub, delivery, read | GitHub, delivery, read | GitHub, delivery, read |
 | Type (R16) | the listed criterion "Type": `enhancement`, `bug`, `documentation`, `infrastructure`, `decision`, the same in the three | the same | the same |
 | State (R14) | `needs-decision`, `needs-spec` and `deferred`: "to specify"; no label: "next to start", by `workQueues.withoutState` | the same | the same |
+| Left out of "To do" (`work-queues.md` R42) | `epic` | the same | the same |
 | Put off (`insights.md` R17) | `deferred` | the same | the same |
 | Themes (R27) | `suite:`, the step of the suite | the same, and `domain:` as the criterion "Domain" | the same, and its own labels as the listed criterion "Domain" |
 | Releases | the versions of wip | the phases | the versions of Kairos |
@@ -1229,7 +1234,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   tracker, a tracker never read and one read long before the others (`ProductPagesTest.kt::reportsTheProduct`, `ProductPagesTest.kt::reportsWhatWaits`); on
   products drawn at random, each total is the sum of its parts, the medians are those of all the work items, and the
   filter on one tracker gives its own report (`ProductPagesTest.kt::addsUpTheReport`); with one tracker the page is
-  unchanged, byte for byte (`ReportPageTest.kt::keepsThePageOfOneTracker`).
+  unchanged, byte for byte (`ReportPageTest.kt::keepsThePageOfOneTracker`); a tracker that does not know its entry days
+  yet, counted in no total of them (`ProductPagesTest.kt::countsNoTrackerThatDoesNotKnowYet`).
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
 
 Acceptance, by the owner:

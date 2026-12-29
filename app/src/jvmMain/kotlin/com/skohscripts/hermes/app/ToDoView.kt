@@ -1,7 +1,9 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.asksForState
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.backlog.BacklogFilter
 import com.skohscripts.hermes.core.product.numberOf
 import com.skohscripts.hermes.core.product.subjectsOf
 import com.skohscripts.hermes.core.queues.Importance
@@ -287,6 +289,7 @@ internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null, insights: (FlowCo
         insights?.invoke(this)
         toDo.list?.let {
             figures(it.plan)
+            leftOut(it.models, viewer)
             p("$SECONDARY sheet-label") { +message("list.sheet", message("copy.full")) }
             list(it, toDo.today)
             releaseView(listed, toDo.today)
@@ -353,6 +356,36 @@ private fun FlowContent.figures(plan: InitiativePlan) = section("card") {
         // The name of a figure leads to its queue lower on the page, and "waiting" to the waiting list when there is one.
         for (queue in plan.queues) figure(message("queue.${queue.queue.name}").lowercase(), "${queue.count}", href = "#${queueAnchor(queue.queue)}")
         figure(message("figures.waiting"), "${plan.waitingCount}", href = "#$WAITING_ANCHOR".takeIf { plan.waiting.isNotEmpty() })
+        if (plan.leftOut > 0) figure(message("figures.leftOut"), "${plan.leftOut}", href = "#$LEFT_OUT_ANCHOR")
+    }
+}
+
+/** The place of the line that names the labels left out (work-queues R42). */
+private const val LEFT_OUT_ANCHOR = "left-out"
+
+/** The labels that leave open work items out of the page, each with their number (work-queues R42). */
+private val ToDoModel.leftOut: Map<String, Int> get() = planned.values.filter { it.open }.flatMap { it.leftOut }.groupingBy { it }.eachCount().toSortedMap()
+
+/** What a label leaves out of the page, tracker by tracker, outside what a copy takes: each label leads to its work items (work-queues R42). */
+private fun FlowContent.leftOut(models: List<ToDoModel>, viewer: Viewer?) {
+    val some = models.filter { it.leftOut.isNotEmpty() }.ifEmpty { return }
+    div {
+        id = LEFT_OUT_ANCHOR
+        for (model in some) p(SECONDARY) {
+            +model.of.said(message("toDo.leftOut", model.planned.values.count { it.open && it.leftOut.isNotEmpty() }))
+            model.leftOut.entries.forEachIndexed { index, (label, count) ->
+                +if (index == 0) " " else ", "
+                // The page of the work items lists the open ones, those of this tracker alone when it covers it (product R43, R48).
+                if (Part.BACKLOG in model.of.profile.deliveryTracker.parts) {
+                    a(href = address(BacklogFilter(WorkItemState.OPEN, label = label, trackers = listOfNotNull(model.of.name)))) { +label }
+                } else {
+                    +label
+                }
+                +" ($count)"
+            }
+            +"."
+            settingLink(model.of.profile, "workQueues.leftOut", viewer)
+        }
     }
 }
 
@@ -664,7 +697,8 @@ private fun FlowContent.plan(list: OneList) {
         fullOnly()
         style = MUTED
         +(message("list.total", plan.total) + optional(plan.optionalCount) + colon())
-        +(plan.queues.map { "${it.count} ${message("queue.${it.queue.name}").lowercase()}" } + message("list.waiting", plan.waitingCount)).joinToString(" · ")
+        val leftOut = if (plan.leftOut > 0) message("list.leftOut", plan.leftOut, list.models.flatMap { it.leftOut.keys }.distinct().joinToString(", ")) else null
+        +(plan.queues.map { "${it.count} ${message("queue.${it.queue.name}").lowercase()}" } + listOfNotNull(message("list.waiting", plan.waitingCount), leftOut)).joinToString(" · ")
     }
 
     // How the list is built comes first, as in the reference (work-queues R32): whoever reads the list, here or in a

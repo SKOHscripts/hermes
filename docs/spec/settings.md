@@ -110,7 +110,8 @@ changes without opening a specification.
   which has no field for them (R2), and in a demo, which has no setting, the sentence stands alone. These pages are "To do" (`work-queues.md` R23), "Categorise"
   (`categorisation.md` R10), "Themes" (`themes.md` R4), "Links" (`links.md` R3) and "What HERMES sees"
   (`insights.md` R17); the table of the features and the
-  home page lead to the same place (`feature-guide.md` R3).
+  home page lead to the same place (`feature-guide.md` R3). The line of "To do" on the work items that a label leaves
+  out ends with this link too (`work-queues.md` R42).
 
 - **R14.** For a profile that lists its trackers in `product`, the page shows under "Profile", for "settings and roles",
   a form of its own: what each of the six parts does, one sentence each, then one group of boxes for each tracker of the

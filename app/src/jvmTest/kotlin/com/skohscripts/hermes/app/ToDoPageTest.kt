@@ -727,6 +727,40 @@ class ToDoPageTest {
         assertFalse("figures" in client.get("/to-do").bodyAsText())
     }
 
+    /** work-queues R42: the page says how many open work items a label leaves out, with a link to their list, and nothing without the key; they are in the total, in no list of the page, and still named by what waits for them; the copy for the team says it in its summary, the short one nothing. */
+    @Test
+    fun saysWhatALabelLeavesOut() {
+        cache(
+            item(1, "state::ready", title = "First"), item(2, "state::ready", "Epic", title = "Whole"), item(3, "state::doing", "epic", assignee = "ana", title = "Other whole"),
+            item(4, "state::blocked", blockedBy = "#2", title = "Second"), item(5, "state::doing", "a & b", "epic", title = "Both"), item(6, "epic", open = false),
+        )
+        pages { client ->
+            val html = client.get("/to-do").bodyAsText()
+            assertFalse("left out" in html || "left-out" in html, html)
+            assertTrue("Whole" in html)
+        }
+        pages(example.copy(workQueues = example.workQueues!!.copy(leftOut = listOf("epic", "A & B")))) { client ->
+            val html = client.get("/to-do").bodyAsText()
+            val line = html.substringAfter("<div id=\"left-out\">").substringBefore("</div>")
+            assertEquals("3 open work items are left out of this page by a label: Epic (1), a & b (1), epic (2). Settings", visible(line))
+            for (link in listOf("/work-items?label=Epic", "/work-items?label=a+%26+b", "/work-items?label=epic")) assertTrue("<a href=\"$link\">" in line, line)
+            assertTrue("Open 1 " in visible(client.get("/work-items?label=Epic").bodyAsText()))
+            // The figures add up to the total, and the last one leads to the line.
+            val card = html.substringAfter("aria-label=\"Figures\">").substringBefore("</section>")
+            assertEquals(listOf("5", "1", "1", "3"), Regex("<span class=\"figure\">(\\d+)</span>").findAll(card).map { it.groupValues[1] }.toList())
+            assertTrue("<a href=\"#left-out\">left out</a>" in card, card)
+            val page = html.substringAfter("</nav>").substringAfter("<main")
+            for (title in listOf("Whole", "Other whole", "Both")) assertFalse(title in page, title)
+            val copy = html.substringAfter("<div id=\"plan-copy\"")
+            assertTrue("5 open work items: 1 next to start · 1 waiting · 3 left out (Epic, a & b, epic)" in visible(copy), visible(copy))
+            // The line is outside the list, and its summary is not in the short copy.
+            assertFalse("of this page by a label" in visible(copy))
+            assertTrue(Regex("<p data-full-only=\"\"[^>]*>5 open work items: ").containsMatchIn(copy), copy)
+            // What waits for it is there, and names it.
+            assertTrue(rows(copy).any { row -> row.first() == "#2" && "Second" in row.last() }, copy)
+        }
+    }
+
     /** work-queues R38: the folded panel gives the team throughput and, by due date, the load of each release with the chips of an overdue one and of one above the throughput. */
     @Test
     fun showsTheCapacityPanel() = pages { client ->

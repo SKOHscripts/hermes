@@ -9,6 +9,8 @@ import com.skohscripts.hermes.core.roles.adminConfigured
 import com.skohscripts.hermes.storage.Encrypting
 import com.skohscripts.hermes.storage.EncryptingException
 import com.skohscripts.hermes.storage.InstallationKey
+import com.skohscripts.hermes.storage.KeyUse
+import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.Protection
 import com.skohscripts.hermes.storage.ProtectionException
 import com.skohscripts.hermes.storage.ProtectionFile
@@ -165,6 +167,11 @@ internal class Door(
     var state: DoorState = initial
         private set
 
+    /** The copy that goes back to this HERMES, once the cache did not open as a newer one upgraded it (storage R37). */
+    @Volatile
+    var copyBefore: Path? = null
+        private set
+
     /** The roles of the cache, once it is open: their sign-in is then the entry (R16). */
     @Volatile
     var roles: RoleStore? = null
@@ -181,6 +188,11 @@ internal class Door(
     // Drawn at each start and kept in memory: the sessions of the browsers end with HERMES (R16).
     private val secret = ByteArray(32).also(random::nextBytes)
     private val account = passphraseAccount(directory)
+
+    /** Opens the stores with [key]; what failed, or `null`. */
+    private suspend fun opened(key: InstallationKey): String? = open(key).also { failed ->
+        copyBefore = if (failed == null) null else withContext(Dispatchers.IO) { LocalStore.copyBefore(directory.resolve(StoreFiles.CACHE), key.of(KeyUse.CACHE)) }
+    }
 
     private fun signed(text: String): String = HEX.formatHex(Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret, "HmacSHA256")) }.doFinal(text.toByteArray()))
 
@@ -260,7 +272,7 @@ internal class Door(
         // The passphrase is the right one whatever the stores then do: the keyring keeps it (R10).
         keepCopy(passphrase)
         if (state is DoorState.Locked) {
-            open(key)?.let { return@inTurn Tried.Failed(it) }
+            opened(key)?.let { return@inTurn Tried.Failed(it) }
             state = DoorState.Unlocked(protection, key)
         }
         Tried.Right
@@ -319,7 +331,7 @@ internal class Door(
         // From here the installation is encrypted, whatever its stores then do: the keyring keeps the passphrase (R10).
         state = DoorState.Locked(protection)
         keepCopy(passphrase)
-        open(key)?.let { return@withLock Chosen.Failed(message("unlock.failed", it)) }
+        opened(key)?.let { return@withLock Chosen.Failed(message("unlock.failed", it)) }
         state = DoorState.Unlocked(protection, key)
         Chosen.Done
     }
@@ -575,7 +587,8 @@ internal fun Application.lockPages(door: Door, notice: Notice, restart: Restart,
                     p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("unlock.submit") } }
                 }
                 note { +if (kept) message("unlock.forgotten", directory) else message("unlock.noCopy") }
-                note { +message("unlock.startOver", directory) }
+                // Moving the data away would lose the recorded history, which the copy still has.
+                note { +(door.copyBefore?.let { message("unlock.goBack", "$it", "${door.directory.resolve(StoreFiles.CACHE)}") } ?: message("unlock.startOver", directory)) }
                 if (window) quitButton()
             } else {
                 p { +message("unlock.elsewhere") }

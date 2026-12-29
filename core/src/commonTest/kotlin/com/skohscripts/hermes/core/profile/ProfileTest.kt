@@ -225,9 +225,10 @@ class ProfileTest {
             withQueues(
                 """"stateQueues": {"development": ["doing", "fixing"], "integrated": []}, "solvableState": "ready",
                 "acceptance": {"prefix": "acceptance::", "validated": "ok", "inProgress": "running", "toAssign": "to assign"},
-                "importance": {"optional": "nice"}""",
+                "importance": {"optional": "nice"}, "leftOut": ["epic", "umbrella"]""",
             ),
         ).workQueues!!
+        assertEquals(listOf("epic", "umbrella"), full.leftOut)
         assertEquals(StateQueueSettings(development = listOf("doing", "fixing")), full.stateQueues)
         assertEquals("ready", full.solvableState)
         assertEquals(AcceptanceSettings("acceptance::", "ok", "running", "to assign"), full.acceptance)
@@ -236,7 +237,7 @@ class ProfileTest {
             parseProfile(
                 withQueues(
                     """"stateQueues": {"development": "doing", "toSpecify": [""], "done": []}, "solvableState": "",
-                    "acceptance": {"prefix": "acceptance::", "validated": 1}, "importance": {"mustHave": [], "other": "x"}, "limit": 10""",
+                    "acceptance": {"prefix": "acceptance::", "validated": 1}, "importance": {"mustHave": [], "other": "x"}, "leftOut": ["epic", ""], "limit": 10""",
                 ),
             )
         }
@@ -246,6 +247,7 @@ class ProfileTest {
                 "workQueues.stateQueues.done: unknown key",
                 "workQueues.stateQueues.development: expected a list of strings",
                 "workQueues.stateQueues.toSpecify[0]: must have at least 1 character(s)",
+                "workQueues.leftOut[1]: must have at least 1 character(s)",
                 "workQueues.solvableState: must have at least 1 character(s)",
                 "workQueues.acceptance.validated: expected a string",
                 "workQueues.acceptance.inProgress: required key missing",

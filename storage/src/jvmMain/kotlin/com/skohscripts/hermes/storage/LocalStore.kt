@@ -25,6 +25,7 @@ import com.skohscripts.hermes.core.product.ReleasePart
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.storage.db.HermesDatabase
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
@@ -115,6 +116,7 @@ class LocalStore private constructor(
             for (m in milestones) {
                 q.insertMilestone(tracker, project, m.id, m.title, if (m.open) 1 else 0, m.startDate, m.dueDate, m.description, m.webUrl)
             }
+            if (refreshedAt(tracker, project) == null) saveSetting(tracker, project, FIRST_READ_ON, today().toString())
             q.setRefreshedAt(tracker, project, clock.instant().toEpochMilli())
             val day = today().toString()
             database.snapshotQueries.deleteDay(tracker, project, day)
@@ -179,6 +181,13 @@ class LocalStore private constructor(
     /** Records what [release] counted on [day], `YYYY-MM-DD`; fails when the store has a snapshot of that release and day (storage R27). */
     fun addSnapshot(tracker: String, project: String, day: String, release: String, open: Int, closed: Int) =
         database.snapshotQueries.insert(tracker, project, day, release, open.toLong(), closed.toLong())
+
+    /**
+     * The day of the first refresh of a project, up to which its entry days may be bounds (storage R19), or that of its oldest snapshot
+     * when it is earlier; `null` when it has neither.
+     */
+    fun firstReadOn(tracker: String, project: String): kotlinx.datetime.LocalDate? =
+        listOfNotNull(setting(tracker, project, FIRST_READ_ON), database.snapshotQueries.firstDay(tracker, project).executeAsOne().day).minOrNull()?.let(kotlinx.datetime.LocalDate::parse)
 
     /** When the history of the tracker was last read for a project, `null` when it never was (storage R25). */
     fun historyReadAt(tracker: String, project: String): Instant? = setting(tracker, project, HISTORY_READ_AT)?.let(Instant::parse)
@@ -392,6 +401,9 @@ class LocalStore private constructor(
         /** Backups kept per item, as in the reference (GRD-07, GRD-14). */
         const val BACKUPS_KEPT = 20
 
+        /** The setting of a project that keeps the day of its first refresh (storage R19). */
+        private const val FIRST_READ_ON = "firstReadOn"
+
         /** The setting of a project that keeps when the history of the tracker was read (storage R25). */
         private const val HISTORY_READ_AT = "historyReadAt"
 
@@ -399,8 +411,8 @@ class LocalStore private constructor(
         private const val HISTORY_DATA_AT = "historyDataAt"
 
         /**
-         * Opens [file], creating it or upgrading its schema in one transaction (storage R1, R2), or refuses it
-         * without writing (R3, R4). The version is read here, not by the driver's schema constructor, which would
+         * Opens [file], creating it or upgrading its schema in one transaction (storage R1, R2), once a copy of what it
+         * held is kept (R36), or refuses it without writing (R3, R4). The version is read here, not by the driver's schema constructor, which would
          * open a newer file silently (storage § Decisions). With a [key], 32 bytes, the file is encrypted with it, and
          * only so (encryption R7): a file in clear, or one of another key, is refused with SQLite's error.
          */
@@ -409,6 +421,9 @@ class LocalStore private constructor(
             try {
                 val database = HermesDatabase(driver)
                 val schema = HermesDatabase.Schema
+                // Before the transaction, in which SQLite copies nothing (R36).
+                val held = driver.long("PRAGMA user_version")
+                val copy = if (held in 1 until schema.version) UpgradeCopies.keep(file, held, key, LocalDate.now(clock.withZone(ZoneId.systemDefault()))) else null
                 database.transaction {
                     val version = driver.long("PRAGMA user_version")
                     when {
@@ -425,11 +440,20 @@ class LocalStore private constructor(
                         }
                     }
                 }
+                if (copy != null) UpgradeCopies.prune(file, copy)
                 return LocalStore(driver, database, clock)
             } catch (e: Throwable) {
                 driver.close()
                 throw e
             }
+        }
+
+        /** The copy that this HERMES can go back to when a newer one upgraded [file] (storage R37); `null` when none did, or no copy is left. */
+        fun copyBefore(file: Path, key: ByteArray? = null): Path? {
+            if (!Files.isRegularFile(file)) return null
+            val known = HermesDatabase.Schema.version
+            val newer = runCatching { storeDriver(file, key).use { it.long("PRAGMA user_version") } > known }.getOrDefault(false)
+            return if (newer) UpgradeCopies.list(file).lastOrNull { it.version <= known }?.file else null
         }
 
         private fun JdbcSqliteDriver.long(sql: String): Long =

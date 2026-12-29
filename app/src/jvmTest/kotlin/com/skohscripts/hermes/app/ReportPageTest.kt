@@ -1,5 +1,8 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.conformance.InMemoryTracker
+import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
@@ -51,13 +54,17 @@ class ReportPageTest {
 
     init {
         store.replaceProjectCache(API, PROJECT, items, milestones)
+        firstReadOn("2024-01-01")
     }
+
+    /** The day of the first refresh of the project (storage R19), long before the periods of the tests unless they say another. */
+    private fun firstReadOn(day: String) = store.saveSetting(API, PROJECT, "firstReadOn", day)
 
     @AfterTest
     fun close() = store.close()
 
-    private fun page(address: String, profile: Profile = this.profile, check: (String) -> Unit) = testApplication {
-        application { reportPage(profile, store) { LocalDate.of(2026, 3, 18) } }
+    private fun page(address: String, profile: Profile = this.profile, tracker: DeliveryTracker = InMemoryTracker(emptyList()), check: (String) -> Unit) = testApplication {
+        application { reportPage(listOf(Reached(profile, tracker, writing(profile, store))), store) { LocalDate.of(2026, 3, 18) } }
         check(createClient { followRedirects = false }.get(address).bodyAsText())
     }
 
@@ -132,6 +139,60 @@ class ReportPageTest {
         }
         val left = File("build/report-one-tracker.html").apply { writeText("$now") }
         assertEquals(ReportPageTest::class.java.getResource("/report-one-tracker.html")!!.readText(), "$now", "the page of now is in ${left.absolutePath}")
+    }
+
+    /** weekly-report R12: just after a first reading the new blockages and the release entries are "–", with one sentence that says why and from which day they are right; the period, then the one before it, come back with the days, or with the history of the tracker. */
+    @Test
+    fun saysWhatItDoesNotKnowYet() {
+        // The snapshots of the refresh of this test are of the day of the machine, long after.
+        val both = Regex("(New blockages|Release entries)")
+        fun entries(html: String) = tableRows(html, "Period statistics").filter { both.matches(it.first()) }
+        fun missing(html: String) = visible(html.substringAfter("days.</p>").substringBefore("</section>"))
+        fun sentence(what: String, day: String, next: String, more: String = "") =
+            "HERMES first read this project on $day and does not know the days of the $what before that: they are right for a period that starts on $next or later$more."
+        val history = ", or once it has read the past of the work items in the tracker"
+        val entriesOnly = " The release entries are right for any period once it has read the past of the work items in the tracker."
+        val example = this.profile
+        val label = example.dependencies!!.copy(blockedLabel = "blocked")
+        val labelled = example.copy(dependencies = label)
+        val declared = example.copy(dependencies = label.copy(blockedLabel = null))
+        val tracker = object : DeliveryTracker by InMemoryTracker(emptyList()) {
+            override val capabilities = setOf(Capability.HISTORY)
+        }
+
+        firstReadOn("2026-03-18")
+        page("/report", labelled, tracker) { html ->
+            assertEquals(listOf("created 1", "closed 2", "new blockages –", "release entries –"), essentials(html).take(4), html)
+            assertEquals(listOf(listOf("New blockages", "–", "–", "–"), listOf("Release entries", "–", "–", "–")), entries(html))
+            assertEquals(sentence("new blockages and release entries", "2026-03-18", "2026-03-19", history), missing(html))
+            for (heading in listOf("New blockages (–)", "Release entries (–)")) assertEquals("Not known for this period.", section(html, heading))
+            assertFalse("days old on average" in html, html)
+        }
+        page("/report", declared, tracker) { html -> assertEquals(sentence("new blockages and release entries", "2026-03-18", "2026-03-19") + entriesOnly, missing(html)) }
+        // A tracker that gives no history: only the days bring the figures back.
+        page("/report", labelled) { html -> assertEquals(sentence("new blockages and release entries", "2026-03-18", "2026-03-19"), missing(html)) }
+        // The period starts on the first day known: its figures are there, those of the period before are not.
+        firstReadOn("2026-03-10")
+        page("/report", labelled, tracker) { html ->
+            assertEquals(listOf(listOf("New blockages", "1", "–", "–"), listOf("Release entries", "1", "–", "–")), entries(html))
+            assertEquals(sentence("new blockages and release entries", "2026-03-10", "2026-03-11", history), missing(html))
+            assertTrue("Release entries (1)" in html && "The new blockages are 2.0 days old on average." in html, html)
+        }
+        firstReadOn("2026-03-02")
+        page("/report", labelled, tracker) { html ->
+            assertEquals(listOf(listOf("New blockages", "1", "1", "="), listOf("Release entries", "1", "1", "=")), entries(html))
+            assertEquals("", missing(html))
+        }
+        // The history of the tracker settles the releases, and the blocked days by a label only.
+        firstReadOn("2026-03-18")
+        store.saveSetting(API, PROJECT, "historyReadAt", "2026-03-18T09:00:00Z")
+        page("/report", labelled, tracker) { html -> assertEquals("" to listOf("1", "1"), missing(html) to entries(html).map { it[1] }) }
+        page("/report", declared, tracker) { html ->
+            assertEquals(listOf(listOf("New blockages", "–", "–", "–"), listOf("Release entries", "1", "1", "=")), entries(html))
+            assertEquals(sentence("new blockages", "2026-03-18", "2026-03-19"), missing(html))
+        }
+        // Without dependencies nothing is ever blocked, and nothing is missing.
+        page("/report", example.copy(dependencies = null)) { html -> assertEquals("", missing(html)) }
     }
 
     /** application-theme R8: a change for the worse is an outlined chip with its word, a change for the better stays a text. */

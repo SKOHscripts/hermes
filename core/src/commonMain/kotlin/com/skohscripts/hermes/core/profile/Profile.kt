@@ -309,6 +309,8 @@ data class WorkQueueSettings(
     val stateQueues: StateQueueSettings = StateQueueSettings(),
     /** The queue of an open item without state: [NEXT_TO_START], or "to qualify" without the key (product R14). */
     val withoutState: String? = null,
+    /** The labels that leave an open work item out of "To do" (work-queues R42). */
+    val leftOut: List<String> = emptyList(),
     val solvableState: String? = null,
     val acceptance: AcceptanceSettings? = null,
     val importance: ImportanceSettings? = null,
@@ -453,6 +455,7 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     texts("workQueues.stateQueues.$it", required = false)
 } + listOf(
     ProfileRule("workQueues.withoutState", ValueType.STRING, required = false, allowed = listOf(NEXT_TO_START)),
+    texts("workQueues.leftOut", required = false),
     text("workQueues.solvableState", required = false),
     ProfileRule("workQueues.acceptance", ValueType.OBJECT, required = false),
     text("workQueues.acceptance.prefix"),
