@@ -1,0 +1,9 @@
+-- What a person said of a label for the subjects of the product (docs/spec/product.md R27, R65): the name of the subject
+-- that it is in, empty when it is not in the subject of its own name.
+CREATE TABLE product_subject_label (
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    label TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    PRIMARY KEY (tracker, project, label)
+);

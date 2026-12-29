@@ -695,6 +695,67 @@ class StorageTest {
         }
     }
 
+    /** Every row of each of the [tables] of [file], or of all of them, column by column. */
+    private fun rowsOf(file: Path, tables: Collection<String>? = null): Map<String, List<List<Any?>>> = DriverManager.getConnection("jdbc:sqlite:$file").use { c ->
+        (tables ?: Rows.tables(c)).associateWith { table ->
+            val columns = Rows.columns(c, table)
+            c.createStatement().use { s -> s.executeQuery("SELECT * FROM $table ORDER BY rowid").use { rows -> buildList { while (rows.next()) add(columns.map { "$it=${rows.getObject(it)}" }) } } }
+        }
+    }
+
+    /** storage R2: a file of version 10, and one of version 11, with rows in each of their tables, open with every row as it was, twice, and with nothing said of a label. */
+    @Test
+    fun losesNothingWhenTheSubjectsCome() {
+        for (version in listOf(10L, 11L)) {
+            val old = file("version-$version.db")
+            JdbcSqliteDriver("jdbc:sqlite:$old").use { driver -> HermesDatabase.Schema.migrate(driver, 0, version) }
+            DriverManager.getConnection("jdbc:sqlite:$old").use { c ->
+                for (table in Rows.tables(c)) for (row in 1..3) {
+                    // A value of its own in each column, by the type that the table declares.
+                    val types = c.createStatement().use { s -> s.executeQuery("PRAGMA table_info($table)").use { found -> buildList { while (found.next()) add(found.getString("name") to found.getString("type")) } } }
+                    val values = types.map { (name, type) -> if (type == "TEXT") "'$table $name $row'" else "$row" }
+                    c.createStatement().use { it.execute("INSERT INTO $table (${types.joinToString { it.first }}) VALUES (${values.joinToString()})") }
+                }
+                c.createStatement().use { it.execute("PRAGMA user_version = $version") }
+            }
+            val before = rowsOf(old)
+            assertEquals(if (version == 10L) 10 else 12, before.size, "${before.keys}")
+            assertTrue(before.values.all { it.size == 3 }, "$before")
+            repeat(2) {
+                LocalStore.open(old).use { store ->
+                    assertEquals("setting value 2", store.setting("setting tracker 2", "setting project 2", "setting key 2"))
+                    assertEquals(emptyMap(), store.subjectLabels("setting tracker 2", "setting project 2"))
+                }
+                assertEquals(before, rowsOf(old, before.keys))
+                assertEquals(HermesDatabase.Schema.version, userVersion(old))
+            }
+        }
+    }
+
+    /** product R65: what a person said of a label is kept by tracker and project, one subject for a label, "none" apart from nothing said, all of it or none. */
+    @Test
+    fun keepsWhatAPersonSaysOfTheSubjects() {
+        val kept = file()
+        LocalStore.open(kept).use { store ->
+            assertEquals(emptyMap(), store.subjectLabels(tracker, "group/app"))
+            store.saveSubjectLabels(tracker, "group/app", mapOf("topic:find" to "search", "topic:search" to ""))
+            store.saveSubjectLabels(tracker, "group/lib", mapOf("topic:find" to "docs"))
+            store.saveSubjectLabels(tracker, "group/app", mapOf("topic:find" to "Look up", "topic:other" to null))
+            assertFailsWith<IllegalStateException> {
+                store.transaction {
+                    store.saveSubjectLabels(tracker, "group/app", mapOf("topic:find" to null))
+                    error("stopped")
+                }
+            }
+        }
+        LocalStore.open(kept).use { store ->
+            assertEquals(mapOf("topic:find" to "Look up", "topic:search" to ""), store.subjectLabels(tracker, "group/app"))
+            assertEquals(mapOf("topic:find" to "docs"), store.subjectLabels(tracker, "group/lib"))
+            store.saveSubjectLabels(tracker, "group/app", mapOf("topic:search" to null))
+            assertEquals(mapOf("topic:find" to "Look up"), store.subjectLabels(tracker, "group/app"))
+        }
+    }
+
     /** insights R6: an insight keeps the day it was first seen as long as it is in force, by kind and subject, and starts again when it comes back; a file of the version before keeps its settings and opens without any. */
     @Test
     fun keepsTheFirstDayOfAnInsight() {

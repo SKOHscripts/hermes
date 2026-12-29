@@ -1002,7 +1002,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   refused, nothing sent to a tracker (`ProductPagesTest.kt::keepsWhatAPersonSaysOfASubject`); a theme renamed
   (`ProductGroupsTest.kt::followsTheLabelsRenamed`, `ProductPagesTest.kt::keepsTheSubjectOfAThemeRenamed`); kept by the
   upgrade, by the encryption and by a file of an earlier version (`StorageTest.kt::keepsWhatAPersonSaysOfTheSubjects`,
-  `::losesNothingWhenTheSubjectsCome`, `MigrationTest.kt::encryptsWhatWasInClear`).
+  `::losesNothingWhenTheSubjectsCome`, `MigrationTest.kt::encryptsAnInstallationInClear`).
 - R28 to R32: `ProductGroupsTest.kt::ordersTheLabelsByTheirTexts`,
   `::proposesTheReleasesOfOneName`, `::countsAnItemOnce`, `::recordsTheScopeOfAProductRelease`,
   `::joinsTheAccountsOfOnePerson`, `::readsNoEmail`.
