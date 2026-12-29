@@ -12,6 +12,7 @@ import com.skohscripts.hermes.core.forecast.ThroughputBasis
 import com.skohscripts.hermes.core.learning.CorrectedDates
 import com.skohscripts.hermes.core.learning.ReleaseFigure
 import com.skohscripts.hermes.core.learning.figuresOf
+import com.skohscripts.hermes.core.product.ProductRelease
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.reports.plainText
@@ -123,6 +124,8 @@ internal fun Application.milestonesPage(
             val shown = covered.filter { it.keptBy(kept) }.map { trackerReleases(it, store, day, history?.of(it), call.viewer) }
             val said = notice.take()
             val rows = shown.map { it.of.name }.toSet()
+            val book = withContext(Dispatchers.IO) { store.keptReleases(trackers) }
+            val lines = withContext(Dispatchers.IO) { book?.counts.orEmpty().filter { one -> one.parts.any { it.source?.name in rows } }.map { book!!.line(it, day) } }
             val block = insights.block(call, store) { insight -> insight.fact == Fact.RELEASE_ENDS_BEFORE && insight.about.any { it.ref.tracker in rows } }
             call.respondHtml {
                 pageHead(message("milestones.pageTitle"))
@@ -141,9 +144,10 @@ internal fun Application.milestonesPage(
                         empty(message(if (shown.any { it.refreshedAt == null }) "milestones.empty" else "milestones.none"), id = "releases")
                         for (one in shown) if (one.releases.throughput.basis != ThroughputBasis.NONE) p(SECONDARY) { +one.of.said(throughputText(one.releases.throughput)) }
                     } else {
+                        if (lines.isNotEmpty()) productReleaseTable(lines)
                         figures(shown)
                         for (one in shown) one.learned?.sentence(one.correction, one.releases.rows.any { it.forecastP50 != null })?.let { p(SECONDARY) { +one.of.said(it) } }
-                        releaseTable(shown, kept)
+                        releaseTable(shown, kept, book?.joined.orEmpty())
                         for (one in shown) if (one.releases.rows.isNotEmpty()) origins(one)
                         for (one in shown) if (one.releases.rows.isNotEmpty()) roadmap(one.releases, one.of)
                     }
@@ -278,8 +282,8 @@ private fun FlowContent.origins(shown: TrackerReleases) {
     else originPanel(shown.releases, learned, figures.sorted(), shown.correction, tracker = shown.of.name)
 }
 
-/** The releases of the trackers [shown] in one table (backlog R15, product R43); a form returns to the trackers [kept]. */
-private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<String>) {
+/** The releases of the trackers [shown] in one table (backlog R15, product R43); a form returns to the trackers [kept], and one that product releases have [joined], by its tracker and its title, names them. */
+private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<String>, joined: Map<Pair<String?, String>, List<ProductRelease>>) {
     fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(ReleaseRow) -> Unit) = Column(message(name), kind, rank, cell = cell)
     // Eight columns (backlog R15): what a milestone is, how it stands, then its dates; a state, a start date and what
     // is done have no column, each stands with the value it goes with.
@@ -288,6 +292,12 @@ private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<St
             // The row counts what is done with what remains: its link lists every state (backlog R2).
             span(MONO) { releaseName(row.release, one.of) }
             row.milestone?.description?.let(::plainText)?.takeIf { it.isNotEmpty() }?.let { under { +it } }
+            joined[one.of.name to row.release]?.let { also ->
+                under {
+                    +"${message("productRelease.in")} "
+                    releaseLinks(also)
+                }
+            }
         },
         Column<ReleaseRow>(message("backlog.column.tracker"), Kind.KEY, 5) { (one) -> span(MONO) { +one.of.name.orEmpty() } }.takeIf { shown.any { it.of.name != null } },
         column("readiness.risk", Kind.TEXT, 2) { (one, row) ->

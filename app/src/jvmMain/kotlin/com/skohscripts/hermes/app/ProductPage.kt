@@ -53,18 +53,18 @@ private class TrackerRow(val of: Reached, val refreshedAt: String?, val open: In
 internal class WaitingRow(val wait: Waiting, val blocker: WorkItem?, val state: String)
 
 /**
- * The page "Product" of a product of several trackers (product R44): its trackers, what waits for another tracker (R26)
- * and what their providers lack (R47), from the cache alone. A product of one tracker has none (R2).
+ * The page "Product" of a product of several trackers (product R44): its trackers, what waits for another tracker (R26),
+ * its releases (R29) and what the providers lack (R47), from the cache alone. A product of one tracker has none (R2).
  */
 internal fun Application.productPage(trackers: List<Reached>, store: LocalStore, notice: Notice, insights: Insights? = null, today: () -> LocalDate = LocalDate::now) {
     routing {
+        productReleasePages(trackers, store, notice, today)
         get("/product") {
             if (trackers.size < 2) return@get call.respond(HttpStatusCode.NotFound)
             val day = today()
-            val (rows, waits) = withContext(Dispatchers.IO) {
-                val items = trackers.associateWith { store.workItemsOf(it) }
-                trackers.map { trackerRow(it, items.getValue(it), store, day) } to waitingRows(trackers, items, store, day)
-            }
+            val items = withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) } }
+            val (rows, waits) = withContext(Dispatchers.IO) { trackers.map { trackerRow(it, items.getValue(it), store, day) } to waitingRows(trackers, items, store, day) }
+            val (book, releases) = withContext(Dispatchers.IO) { store.releaseBook(trackers, items)!!.let { book -> book to book.counts.map { book.line(it, Day.parse("$day")) } } }
             val lacks = trackers.flatMap { one ->
                 LACKS.filter { (capability, lack) -> capability !in one.tracker.capabilities && lack.second(one) }
                     .map { one.said(message(it.value.first, one.profile.deliveryTracker.provider)) }
@@ -80,6 +80,7 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
                     block?.invoke(this)
                     trackerTable(rows)
                     waitingTable(waits, (trackers - listed(trackers).toSet()).mapNotNull { it.name })
+                    productReleases(book, releases, call.writes)
                     if (lacks.isNotEmpty()) {
                         h2 { +message("product.lacks") }
                         ul { for (lack in lacks) li { +lack } }

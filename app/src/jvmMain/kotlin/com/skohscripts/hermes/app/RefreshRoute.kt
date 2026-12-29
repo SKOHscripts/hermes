@@ -43,8 +43,8 @@ private val REFRESH_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-
 /** The pages a refresh returns to (work-queues R25): never an address a form could name. */
 private val REFRESH_PAGES = setOf("/to-do", INSIGHTS_PAGE, "/work-items", "/milestones", "/product")
 
-/** The address of the page of a release (forecast R35), whose title is encoded: one or two parts under "/milestones", nothing else. */
-private val RELEASE_PAGE = Regex("""/milestones(/[^/?#\s]+){1,2}""")
+/** The address of the page of a release (forecast R35), whose title is encoded: one or two parts under "/milestones", nothing else; or that of a product release (product R67). */
+private val RELEASE_PAGE = Regex("""/milestones(/[^/?#\s]+){1,2}|/product/releases/\d+""")
 
 /** What an action left for the next page (application-theme R27): its sentence, whether the action [failed], wholly or for some of what was asked, and what to do about it (providers R46). */
 internal class Said(val text: String, val failed: Boolean, val advice: List<Advice> = emptyList())

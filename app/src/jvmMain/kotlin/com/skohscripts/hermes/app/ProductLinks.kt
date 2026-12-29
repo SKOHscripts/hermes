@@ -65,6 +65,12 @@ internal fun LocalStore.keptMoves(one: Profile, product: List<Profile>): Map<Lon
 private fun LocalStore.kept(settings: DeliveryTrackerSettings): Map<Long, String> =
     setting(settings.apiUrl, settings.project, MOVED)?.let { runCatching { Json.decodeFromString<Map<Long, String>>(it) }.getOrNull() }.orEmpty()
 
+/** Where the work items of the project of [one] that moved to another tracker of the [product] are now, by their old numbers (product R11, R30). */
+internal fun LocalStore.movedTo(one: Profile, product: List<Profile>): Map<Long, ItemRef> {
+    val references = references(product)
+    return kept(one.deliveryTracker).mapNotNull { (number, to) -> references.at(references.follow(to))?.let { number to it } }.toMap()
+}
+
 /** Those of the [items] of the project of [one] that the last moves told take out of it (product R11). */
 internal fun LocalStore.movedAway(items: List<WorkItem>, one: Profile, product: List<Profile>): Map<Long, String> = movedAway(items, keptMoves(one, product), references(product))
 
