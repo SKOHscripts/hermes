@@ -18,7 +18,10 @@ import com.skohscripts.hermes.core.history.HistoryEntry
 import com.skohscripts.hermes.core.history.Outcome
 import com.skohscripts.hermes.core.product.ItemLink
 import com.skohscripts.hermes.core.product.LinkKind
+import com.skohscripts.hermes.core.product.AnsweredPair
+import com.skohscripts.hermes.core.product.ItemAddress
 import com.skohscripts.hermes.core.product.PartKind
+import com.skohscripts.hermes.core.product.Said
 import com.skohscripts.hermes.core.product.ProductRelease
 import com.skohscripts.hermes.core.product.ReleasePart
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
@@ -768,6 +771,42 @@ class StorageTest {
     @Test
     fun losesNothingWhenTheReleasesCome() = losesNothing(mapOf(11L to 12, 12L to 13)) { store -> assertEquals(emptyList(), store.productReleases()) }
 
+    /** storage R2: a file of version 12, and one of version 13, with rows in each of their tables, open with every row as it was, twice, and without an answer to a proposal. */
+    @Test
+    fun losesNothingWhenTheAnswersCome() = losesNothing(mapOf(12L to 13, 13L to 17)) { store -> assertEquals(emptyList(), store.proposalAnswers()) }
+
+    /** product R23, R70: an answer about two work items is kept with its day, in the order given; another about the same two, in either order, takes its place; all of a group or none; one is forgotten in either order; and each of these is told as a change. */
+    @Test
+    fun keepsTheAnswersOnTheSameWork() {
+        val kept = file()
+        val (app, lib, web) = listOf(ItemAddress(tracker, "group/app", 1), ItemAddress(tracker, "group/lib", 2), ItemAddress("https://other.example.org/api/v4", "group/app", 1))
+        val same = AnsweredPair(app, lib, Said.SAME_WORK, "2026-03-17")
+        val blocks = AnsweredPair(web, app, Said.BLOCKS, "2026-03-18")
+        LocalStore.open(kept).use { store ->
+            val before = store.changes
+            store.answerProposals(listOf(same, blocks))
+            assertEquals(before + 1, store.changes)
+            val refused = AnsweredPair(lib, app, Said.REFUSED, "2026-03-19")
+            store.answerProposals(listOf(refused))
+            assertEquals(listOf(blocks, refused), store.proposalAnswers())
+            assertFailsWith<IllegalStateException> {
+                store.transaction {
+                    store.answerProposals(listOf(same))
+                    error("stopped half-way")
+                }
+            }
+            assertEquals(listOf(blocks, refused), store.proposalAnswers())
+        }
+        LocalStore.open(kept).use { store ->
+            assertEquals(2, store.proposalAnswers().size)
+            store.replaceProjectCache(tracker, "group/app", emptyList(), emptyList())
+            store.replaceItemLinks(tracker, "group/app", emptyList())
+            assertEquals(blocks, store.proposalAnswers().first(), "a refresh forgets nothing")
+            store.forgetProposalAnswer(app, web)
+            assertEquals(listOf(Said.REFUSED), store.proposalAnswers().map { it.said })
+        }
+    }
+
     /** product R68, R69: a product release keeps its name, its due date, its parts and whether it is set aside; changed, it keeps its number, its days and the first day of each work item; what stops half-way changes nothing. */
     @Test
     fun keepsTheReleasesOfAProduct() {
@@ -842,6 +881,8 @@ class StorageTest {
             assertEquals(mapOf(one to "2026-12-01", other to "2026-12-08"), store.seeInsights(setOf(one, other), "2026-12-08"))
         }
         LocalStore.open(old).use { store ->
+            // Not known for now is not gone.
+            assertEquals("2026-12-01", store.seeInsights(setOf(other), "2026-12-09", unknown = setOf(one.first))[one])
             assertEquals(mapOf(other to "2026-12-08"), store.seeInsights(setOf(other), "2026-12-09"))
             assertEquals(mapOf(one to "2026-12-10", other to "2026-12-08"), store.seeInsights(setOf(one, other), "2026-12-10"))
         }

@@ -15,8 +15,7 @@ their page, their weight by the number of work items, and their answers (R1 to R
 lot 1, two things wait for another change:
 
 - K3 and the figures by tracker (R15) are on the page, and nobody can see them until HERMES starts with several delivery
-  trackers (`product.md` R43, #257). K3 compares the titles; the closeness of the texts comes with `product.md` R21
-  (#258).
+  trackers (`product.md` R43, #257). Since 2026-12-29, K3 follows the same work of `product.md` R21 and its answers (#258).
 - On a GitHub repository that HERMES only reads, alone in its product, K1 and K2 are not checked: a refresh reads the
   links of the trackers in a product of several only (`product.md` R18). The page says so (R17).
 
@@ -214,7 +213,7 @@ Bounds in brackets are the lowest values accepted; the figures are those of deci
 | K6. Will not be done | predicts | 2 | 10 open work items or more have an age at which 15 % or fewer were closed within 180 days here; one insight for all | "Go through these <n> work items: close, or give them a release." | 94 of 100, 72 |
 | K7. A subject rises | predicts | 2 | A theme or a type has 4 new work items or more in 4 weeks, twice its mean of the 26 weeks before or more, with a probability under 1 % for that mean | "Look for one cause behind these <n> work items." | 71 of 100, 35 |
 | K8. A subject takes longer | predicts | 2 | Over 2 years, a theme or a type with 20 work items or more has a share done within 90 days lower than the others, by 3 standard errors or more | "Cut the work items of <subject> smaller, or plan them earlier." | 92 of 100, 68 |
-| K9. A work comes back | predicts | 2 | 3 work items or more, opened in 3 different fortnights within a year, have close texts (0.55, `product.md` § Business rules) | "Automate <title>, or treat its cause." | 58 of 100, 0.3 |
+| K9. A work comes back | predicts | 2 | 3 work items or more, opened in 3 different fortnights within a year, have close texts (0.55 on the scale of decision 0019, to be measured again on that of `product.md` § Business rules) | "Automate <title>, or treat its cause." | 58 of 100, 0.3 |
 | K10. Unusual | predicts | 2 | A reason of `machine-learning.md` R28 holds, except the criterion that is missing, the blocker suggested and the item that looks finished, which are proposals and stay on their pages | that of the reason | its own gate |
 
 - "In progress" is a workflow state of the queues "development" to "almost finished" (`work-queues.md` R2).
@@ -228,11 +227,14 @@ Bounds in brackets are the lowest values accepted; the figures are those of deci
   releases are compared by the panel of `dependencies.md` R36 only.
 - **One K2 by blocker and by fact**, with all the work items that wait for it directly: their number is its figure. A
   circle is one insight, whose figure is the number of its work items.
-- **The same work**, in lot 1, is the same title in two trackers (compared as in `product.md` R16), both created within
-  30 days of each other. A title of one word, or that more than 5 work items of a tracker bear, says nothing. Two work
-  items with the same description too, created in the same second, are one that was moved (`product.md` R11). The one
-  that is done was closed the day before or earlier, and not without being done. The open work items of a title make one
-  insight, with all those that are done.
+- **The same work** is what `product.md` R21 finds and what a person confirmed (R23 there), linked or mentioned or not. A pair
+  that a person refused, or said to be something else, is not. Two work items with the same title and the same
+  description, created in the same second, are one that was moved (`product.md` R11), unless a person confirmed them the same
+  work. The one that is done was closed the day before or earlier, and not without being done. The open work items of one
+  work make one insight, with all those that are done.
+- The texts are compared in the background: K3 follows a change of the cache a few seconds after the others. After a start,
+  until they are compared for the first time, only what a person confirmed is said, and the day each other K3 was first
+  seen is kept.
 - K5 and K6 are not computed for a project whose oldest work items were not read.
 - K8 warns, in its origin, that the labels are those of today: a label put on because the work dragged on makes its
   subject look slower than it is.
@@ -482,6 +484,9 @@ what it fills in, `fill-` before the name of the field: `fill-state`, `fill-mile
 - **The titles first** (2026-12-27, #273). Among the public issues of the suite, 9 groups are the same work in two
   repositories. One of them has an open work item, and its titles are the same: the closeness of the texts would add
   nothing there, and costs a stemmer and 10 s. It comes with `product.md` R21.
+- **One rule for the same work** (2026-12-29, #258): the insight and the proposal of `product.md` R21 read the same pairs, so
+  HERMES never says in one place what it denies in another, and a refusal silences both. The subject of the insight stays
+  the open work items, so the answers given before stay.
 - **"Nothing to point out" is said of what was checked** (2026-12-27, #273). Without the links, silence would read as
   "nothing holds anything".
 - **The answers are the team's** (2026-12-27, #273): one installation has one list, as it has one profile. An answer by

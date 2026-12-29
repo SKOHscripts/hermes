@@ -17,11 +17,14 @@ import com.skohscripts.hermes.core.history.Outcome
 import com.skohscripts.hermes.core.insights.Answered
 import com.skohscripts.hermes.core.insights.InsightAnswer
 import com.skohscripts.hermes.core.insights.InsightKind
+import com.skohscripts.hermes.core.product.AnsweredPair
+import com.skohscripts.hermes.core.product.ItemAddress
 import com.skohscripts.hermes.core.product.ItemLink
 import com.skohscripts.hermes.core.product.LinkKind
 import com.skohscripts.hermes.core.product.PartKind
 import com.skohscripts.hermes.core.product.ProductRelease
 import com.skohscripts.hermes.core.product.ReleasePart
+import com.skohscripts.hermes.core.product.Said
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.storage.db.HermesDatabase
@@ -311,14 +314,14 @@ class LocalStore private constructor(
     /** How many entries the project has (storage R22). */
     fun historySize(tracker: String, project: String): Long = database.historyQueries.countOfProject(tracker, project).executeAsOne()
 
-    /** How often the cached work items or their links have changed since the store was opened (insights R6): it moves once a change is written. */
+    /** How often the cached work items, their links or what a person said of two of them have changed since the store was opened (insights R6, product R23): it moves once a change is written. */
     val changes: Long get() = changed.get()
 
-    /** The day, `YYYY-MM-DD`, on which HERMES first saw each insight [inForce] on [today], by kind and subject (insights R6): those that left are forgotten. */
-    fun seeInsights(inForce: Set<Pair<InsightKind, String>>, today: String): Map<Pair<InsightKind, String>, String> = transaction {
+    /** The day, `YYYY-MM-DD`, on which HERMES first saw each insight [inForce] on [today], by kind and subject (insights R6): those that left are forgotten, but for the kinds [unknown] for now. */
+    fun seeInsights(inForce: Set<Pair<InsightKind, String>>, today: String, unknown: Set<InsightKind> = emptySet()): Map<Pair<InsightKind, String>, String> = transaction {
         val q = database.insightQueries
         val before = q.seen { kind, subject, firstDay -> (InsightKind.valueOf(kind) to subject) to firstDay }.executeAsList().toMap()
-        val now = inForce.associateWith { before[it] ?: today }
+        val now = before.filterKeys { it.first in unknown } + inForce.associateWith { before[it] ?: today }
         if (now != before) {
             q.forgetSeen()
             for ((one, firstDay) in now) q.see(one.first.name, one.second, firstDay)
@@ -375,6 +378,32 @@ class LocalStore private constructor(
         val q = database.productReleaseQueries
         q.keepDay(id, "${point.date}", point.open.toLong(), point.delivered.toLong())
         for ((place, numbers) in items) for (number in numbers) q.see(id, place.first, place.second, number, "${point.date}")
+    }
+
+    /** What a person said of two work items (product R23), the last answer last. */
+    fun proposalAnswers(): List<AnsweredPair> = database.proposalQueries.answers { tracker, project, number, otherTracker, otherProject, otherNumber, answer, day ->
+        AnsweredPair(ItemAddress(tracker, project, number), ItemAddress(otherTracker, otherProject, otherNumber), Said.valueOf(answer), day)
+    }.executeAsList()
+
+    /** Keeps the [answers], all of them or none, each in the place of what was said of the same two, in either order (product R23). */
+    fun answerProposals(answers: List<AnsweredPair>) {
+        transaction {
+            for (one in answers) {
+                forget(one.one, one.other)
+                database.proposalQueries.answer(one.one.tracker, one.one.project, one.one.number, one.other.tracker, one.other.project, one.other.number, one.said.name, one.day)
+            }
+        }
+        changed.incrementAndGet()
+    }
+
+    /** Forgets what was said of [one] and [other], in either order (product R70). */
+    fun forgetProposalAnswer(one: ItemAddress, other: ItemAddress) {
+        transaction { forget(one, other) }
+        changed.incrementAndGet()
+    }
+
+    private fun forget(one: ItemAddress, other: ItemAddress) {
+        for ((a, b) in listOf(one to other, other to one)) database.proposalQueries.forget(a.tracker, a.project, a.number, b.tracker, b.project, b.number)
     }
 
     /** The last answer to each insight, in the order they were given (insights R11, R12). */

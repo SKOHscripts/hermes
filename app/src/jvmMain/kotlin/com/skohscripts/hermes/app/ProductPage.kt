@@ -58,13 +58,18 @@ internal class WaitingRow(val wait: Waiting, val blocker: WorkItem?, val state: 
  */
 internal fun Application.productPage(trackers: List<Reached>, store: LocalStore, notice: Notice, insights: Insights? = null, today: () -> LocalDate = LocalDate::now) {
     routing {
+        val same = insights?.same ?: SameWorks(trackers, store, today)
         productReleasePages(trackers, store, notice, today)
+        sameWorkPages(trackers, store, notice, same, today)
         get("/product") {
             if (trackers.size < 2) return@get call.respond(HttpStatusCode.NotFound)
             val day = today()
             val items = withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) } }
             val (rows, waits) = withContext(Dispatchers.IO) { trackers.map { trackerRow(it, items.getValue(it), store, day) } to waitingRows(trackers, items, store, day) }
             val (book, releases) = withContext(Dispatchers.IO) { store.releaseBook(trackers, items)!!.let { book -> book to book.counts.map { book.line(it, Day.parse("$day")) } } }
+            val links = withContext(Dispatchers.IO) { store.linksOf(trackers, items) }
+            val proposals = same.proposals(items, links)
+            val answers = withContext(Dispatchers.IO) { store.answersOf(trackers.map { it.profile }) }
             val lacks = trackers.flatMap { one ->
                 LACKS.filter { (capability, lack) -> capability !in one.tracker.capabilities && lack.second(one) }
                     .map { one.said(message(it.value.first, one.profile.deliveryTracker.provider)) }
@@ -81,6 +86,7 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
                     trackerTable(rows)
                     waitingTable(waits, (trackers - listed(trackers).toSet()).mapNotNull { it.name })
                     productReleases(book, releases, call.writes)
+                    sameWorks(proposals, answers, items, call.writes)
                     if (lacks.isNotEmpty()) {
                         h2 { +message("product.lacks") }
                         ul { for (lack in lacks) li { +lack } }

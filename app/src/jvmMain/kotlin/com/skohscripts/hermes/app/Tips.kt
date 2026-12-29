@@ -95,6 +95,8 @@ internal class Tips(
     private val finished = Kept<Pair<Reached, Pair<String, Int>>?>()
     private val leftOut = Kept<Pair<Reached, Int>?>()
 
+    private fun counted(of: DeliveryTrackerSettings): List<WorkItem> = store.workItems(of.apiUrl, of.project).let { all -> trackers.firstOrNull { it.profile.deliveryTracker == of }?.counted?.invoke(all) ?: all }
+
     private fun refreshedAt(of: DeliveryTrackerSettings) = store.refreshedAt(of.apiUrl, of.project)
 
     /** Whether the tips are on for [viewer] (feature-guide R20). */
@@ -116,7 +118,7 @@ internal class Tips(
             if (!on(answers) || (answered != null && today() < answered.plusDays(DAYS_BETWEEN))) return@withContext null
             val kept = answers["answers"] as? JsonObject
             // Read once, by the first sign that needs them.
-            val items = lazy { store.workItems(delivery.apiUrl, delivery.project) }
+            val items = lazy { counted(delivery) }
             // Read in turn: a sign costs nothing while a tip before it shows.
             sequenceOf(NEW to { news(answers, here, viewer) }, "dry-run" to ::dryRun, "release-note" to { releaseNote(items) }, "workbook" to ::workbook, "initiatives" to { initiatives(items) })
                 .filterNot { (id) -> kept?.text(id)?.let { it == ENDED || date(it)?.let { day -> today() < day } == true } == true }
@@ -173,7 +175,7 @@ internal class Tips(
         val closed = store.milestones(of.apiUrl, of.project).filterNot { it.open }.map { it.title }.toSet()
         if (closed.isEmpty()) return null
         val since = today().minusDays(RELEASE_DAYS)
-        return (if (of == delivery) items.value else store.workItems(of.apiUrl, of.project))
+        return (if (of == delivery) items.value else counted(of))
             .filter { it.state == WorkItemState.CLOSED && !it.notDelivered && it.milestone in closed }
             .groupBy { it.milestone!! }
             .mapNotNull { (title, of) -> of.lastClosed()?.takeIf { of.size >= RELEASE_ITEMS && it >= since }?.let { Triple(title, of.size, it) } }
@@ -210,7 +212,7 @@ internal class Tips(
         val of = profile.deliveryTracker
         val dependencies = profile.dependencies ?: return 0
         val queues = profile.workQueues ?: WorkQueueSettings()
-        val cached = if (of == delivery) items.value else store.workItems(of.apiUrl, of.project)
+        val cached = if (of == delivery) items.value else counted(of)
         val planned = planItems(cached, dependencies, queues, of.workItemLink, requestLink = profile.requestLink)
         val open = cached.filter { it.state == WorkItemState.OPEN }.map { it.number }.toSet()
         if (planned.filter { it.id in open }.flatMap { it.themes }.distinct().size < OPEN_THEMES) return 0

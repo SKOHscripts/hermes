@@ -1,0 +1,329 @@
+ id="content">
+      <div class="title-row">
+        <div>
+          <h1>Work items</h1>
+          <p class="muted">example-group/example-project on gitlab.example.org · last refresh <span class="mono">TIME</span></p>
+        </div>
+        <div class="actions">
+          <form action="/refresh?back=%2Fwork-items" method="post" id="refresh"><button type="submit" class="button-text">Refresh</button></form>
+<a href="/work-items.csv" class="button button-secondary" id="export">Export as CSV</a></div>
+      </div>
+      <form action="/work-items" method="get" class="filters"><button name="state" type="submit" hidden="hidden" value="open"></button>
+        <div class="segmented" role="group" aria-label="State"><button name="state" type="submit" value="open" aria-pressed="true">Open <span class="mono">3</span></button><button name="state" type="submit" value="closed" aria-pressed="false">Closed <span class="mono">1</span></button><button name="state" type="submit" value="all" aria-pressed="false">All <span class="mono">4</span></button></div>
+<input type="checkbox" class="filters-box" id="filters-box"><label class="filters-name" for="filters-box">Filters</label><label>Release <select name="milestone"><option value="">all</option><option value="0.1">0.1</option></select> </label><label>Label <select name="label"><option value="">all</option><option value="bug">bug</option><option value="state::ready">state::ready</option><option value="theme:core">theme:core</option><option value="theme:reports">theme:reports</option><option value="theme:reports:kpi">theme:reports:kpi</option></select> </label><label>Type <select name="type"><option value="">all</option><option value="development">development</option><option value="tracked">tracked request</option></select> </label><span class="filters-send"><input type="search" name="search" value="" placeholder="Number or title" aria-label="Search by number or title"><button name="state" type="submit" value="open">Filter</button></span></form>
+      <div class="insights">
+        <details class="fold" id="team-flow"><summary>Team flow <span class="muted">throughput, delivery time, where the work waits</span></summary>
+          <p>Team throughput: undetermined, no work item has a done day yet. No end is projected.</p>
+          <p>Bottlenecks: no open work item listed below has the day it entered its state, tracking has not started yet.</p>
+          <p>Stuck work items: no open work item is in an upstream state.</p>
+        </details>
+        <details class="fold" id="dependencies"><summary>Dependencies <span class="muted">1 blocked item</span></summary>
+          <p>Read from the &quot;Blocked by&quot; section of the open work items. A blocker that is closed, or in a near-final state, no longer blocks.</p>
+          <div class="table-card" role="region" tabIndex="0" aria-label="1 open work item with blockers">
+            <table>
+              <caption>1 open work item with blockers</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Item</th>
+                  <th scope="col">Title</th>
+                  <th scope="col">Themes</th>
+                  <th scope="col">Still blocking</th>
+                  <th scope="col">Lifted</th>
+                  <th scope="col">Blocked since</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></td>
+                  <td>Export the list of the invoices</td>
+                  <td></td>
+                  <td><a href="https://gitlab.example.org/example-group/example-project/-/issues/3">#3</a>, #9 (not in the cache)</td>
+                  <td></td>
+                  <td></td>
+                  <td><span class="chip chip-watch">blocked</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <details class="fold" id="hygiene"><summary>Backlog hygiene <span class="muted">2 without release · 2 without assignee · 1 without label · 0 not updated for 30 days</span></summary>
+          <p>Among the 3 open work items: 2 without release · 2 without assignee · 1 without label · 0 not updated for 30 days or more.</p>
+        </details>
+      </div>
+      <p class="muted">3 of 4 work items</p>
+      <form action="/work-items/bulk" method="post" id="work-items">
+        <div class="table-card" role="region" tabIndex="0" aria-label="Work items of example-group/example-project">
+          <table>
+            <caption>Work items of example-group/example-project</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="col-check"><input type="checkbox" id="select-all" hidden="hidden" aria-label="Select every work item"></th>
+                <th scope="col" class="col-key">Item</th>
+                <th scope="col" class="col-main">Title</th>
+                <th scope="col" class="col-state fold-2">State</th>
+                <th scope="col" class="col-key fold-3">Priority</th>
+                <th scope="col" class="col-text fold-4">Theme</th>
+                <th scope="col" class="col-key fold-3">Release</th>
+                <th scope="col" class="col-text fold-4">Assignee</th>
+                <th scope="col" class="col-labels fold-5">Other labels</th>
+                <th scope="col" class="col-date fold-5">Updated</th>
+                <th scope="col" class="col-actions fold-2">Edit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="col-check"><input type="checkbox" name="item" value="1" aria-label="Select #1"></td>
+                <td class="col-key"><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span></td>
+                <td class="col-main">Title 1
+                  <div class="folded"><span class="folded-2"><span class="folded-name">State</span> <span class="chips"><span class="chip" title="state::ready">ready</span></span></span><span class="folded-4"><span class="folded-name">Theme</span> <span class="line"><span class="kind kind-1">core</span></span></span><span class="folded-3"><span class="folded-name">Release</span> <span class="mono">0.1</span></span><span class="folded-4"><span class="folded-name">Assignee</span> ana</span><span class="folded-2"><a href="/work-items/1/edit" aria-label="Edit #1">Edit</a></span><span class="folded-5 folded-labels"><span class="chips"><span class="chip chip-label" title="bug">bug</span></span></span></div>
+                </td>
+                <td class="col-state fold-2"><span class="chips"><span class="chip" title="state::ready">ready</span></span></td>
+                <td class="col-key fold-3"><span class="zero">–</span></td>
+                <td class="col-text fold-4"><span class="line"><span class="kind kind-1">core</span></span></td>
+                <td class="col-key fold-3"><span class="mono">0.1</span></td>
+                <td class="col-text fold-4">ana</td>
+                <td class="col-labels fold-5"><span class="chips"><span class="chip chip-label" title="bug">bug</span></span></td>
+                <td class="col-date fold-5"></td>
+                <td class="col-actions fold-2"><a href="/work-items/1/edit" aria-label="Edit #1">Edit</a></td>
+              </tr>
+              <tr>
+                <td class="col-check"><input type="checkbox" name="item" value="3" aria-label="Select #3"></td>
+                <td class="col-key"><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/3">#3</a></span></td>
+                <td class="col-main">Export the list of the invoices
+                  <div class="folded"><span class="folded-2"><span class="folded-name">State</span> <span class="chip chip-short">missing</span></span><span class="folded-4"><span class="folded-name">Theme</span> <span class="line"><span class="kind kind-2">reports</span></span><span class="line"><span class="kind kind-2">reports:kpi</span></span></span><span class="folded-3"><span class="folded-name">Release</span> <span class="chip chip-short">missing</span></span><span class="folded-4"><span class="folded-name">Assignee</span> <span class="chip chip-short">missing</span></span><span class="folded-2"><a href="/work-items/3/edit" aria-label="Edit #3">Edit</a></span></div>
+                </td>
+                <td class="col-state fold-2"><span class="chip chip-short">missing</span></td>
+                <td class="col-key fold-3"><span class="zero">–</span></td>
+                <td class="col-text fold-4"><span class="line"><span class="kind kind-2">reports</span></span><span class="line"><span class="kind kind-2">reports:kpi</span></span></td>
+                <td class="col-key fold-3"><span class="chip chip-short">missing</span></td>
+                <td class="col-text fold-4"><span class="chip chip-short">missing</span></td>
+                <td class="col-labels fold-5"><span class="zero">–</span></td>
+                <td class="col-date fold-5"></td>
+                <td class="col-actions fold-2"><a href="/work-items/3/edit" aria-label="Edit #3">Edit</a></td>
+              </tr>
+              <tr>
+                <td class="col-check"><input type="checkbox" name="item" value="5" aria-label="Select #5"></td>
+                <td class="col-key"><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span></td>
+                <td class="col-main">Export the list of the invoices
+                  <div class="folded"><span class="folded-2"><span class="folded-name">State</span> <span class="chip chip-short">missing</span></span><span class="folded-4"><span class="folded-name">Theme</span> <span class="chip chip-short">missing</span></span><span class="folded-3"><span class="folded-name">Release</span> <span class="chip chip-short">missing</span></span><span class="folded-4"><span class="folded-name">Assignee</span> <span class="chip chip-short">missing</span></span><span class="folded-2"><a href="/work-items/5/edit" aria-label="Edit #5">Edit</a></span></div>
+                </td>
+                <td class="col-state fold-2"><span class="chip chip-short">missing</span></td>
+                <td class="col-key fold-3"><span class="zero">–</span></td>
+                <td class="col-text fold-4"><span class="chip chip-short">missing</span></td>
+                <td class="col-key fold-3"><span class="chip chip-short">missing</span></td>
+                <td class="col-text fold-4"><span class="chip chip-short">missing</span></td>
+                <td class="col-labels fold-5"><span class="zero">–</span></td>
+                <td class="col-date fold-5"></td>
+                <td class="col-actions fold-2"><a href="/work-items/5/edit" aria-label="Edit #5">Edit</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <details class="fold stay" id="bulk-edit"><summary>Change the selected work items <span class="muted" id="selected-count" data-text="{0} selected" data-pending="change pending">0 selected</span></summary>
+          <fieldset>
+            <p><label>Release <select name="milestone"><option value="">unchanged</option><option value="-">remove the release</option><option value="0.1">0.1</option><option value="0.2">0.2</option></select> </label><label>Labels to add, separated by commas <input type="text" name="addLabels"> </label><label>Labels to remove, separated by commas <input type="text" name="removeLabels"> </label></p>
+            <p><label>Theme to add <select name="addTheme"><option value="">none</option><option value="core">core</option><option value="reports">reports</option><option value="reports:kpi">reports:kpi</option></select> </label><label>Theme to remove <select name="removeTheme"><option value="">none</option><option value="core">core</option><option value="reports">reports</option><option value="reports:kpi">reports:kpi</option></select> </label></p>
+            <p><button type="submit">Apply to the selected work items</button></p>
+          </fieldset>
+        </details>
+      </form>
+      <script>(function () {
+  var all = document.getElementById('select-all');
+  var count = document.getElementById('selected-count');
+  if (!all || !count) return;
+  function boxes() {
+    return Array.prototype.slice.call(document.querySelectorAll('input[name="item"]'));
+  }
+  // What the closed panel hides: a field that asks for something (application-theme R28).
+  var fields = Array.prototype.slice.call(document.querySelectorAll('#bulk-edit select, #bulk-edit input[type="text"]'));
+  function update() {
+    var checked = boxes().filter(function (box) { return box.checked; }).length;
+    var pending = fields.some(function (field) { return field.value.trim() !== ''; });
+    count.textContent = count.dataset.text.replace('{0}', checked) + (pending ? ' · ' + count.dataset.pending : '');
+    all.checked = checked > 0 && checked === boxes().length;
+  }
+  all.hidden = false;
+  all.addEventListener('change', function () {
+    boxes().forEach(function (box) { box.checked = all.checked; });
+    update();
+  });
+  boxes().forEach(function (box) { box.addEventListener('change', update); });
+  fields.forEach(function (field) { field.addEventListener('input', update); });
+  update();
+})();
+</script>
+    
+==
+ id="content">
+      <div class="title-row">
+        <div>
+          <h1>Work items</h1>
+          <p class="muted">example-group/example-project on gitlab.example.org · last refresh <span class="mono">TIME</span></p>
+        </div>
+        <div class="actions">
+          <form action="/refresh?back=%2Fwork-items" method="post" id="refresh"><button type="submit" class="button-text">Refresh</button></form>
+<a href="/work-items.csv?state=all&amp;search=Export" class="button button-secondary" id="export">Export as CSV</a></div>
+      </div>
+      <form action="/work-items" method="get" class="filters"><button name="state" type="submit" hidden="hidden" value="all"></button>
+        <div class="segmented" role="group" aria-label="State"><button name="state" type="submit" value="open" aria-pressed="false">Open <span class="mono">2</span></button><button name="state" type="submit" value="closed" aria-pressed="false">Closed <span class="mono">0</span></button><button name="state" type="submit" value="all" aria-pressed="true">All <span class="mono">2</span></button></div>
+<input type="checkbox" class="filters-box" id="filters-box"><label class="filters-name" for="filters-box">Filters <span class="chip">1 on</span></label><label>Release <select name="milestone"><option value="">all</option><option value="0.1">0.1</option></select> </label><label>Label <select name="label"><option value="">all</option><option value="bug">bug</option><option value="state::ready">state::ready</option><option value="theme:core">theme:core</option><option value="theme:reports">theme:reports</option><option value="theme:reports:kpi">theme:reports:kpi</option></select> </label><label>Type <select name="type"><option value="">all</option><option value="development">development</option><option value="tracked">tracked request</option></select> </label><span class="filters-send"><input type="search" name="search" value="Export" placeholder="Number or title" aria-label="Search by number or title"><button name="state" type="submit" value="all">Filter</button></span></form>
+      <p><a href="/work-items?search=Export">State: all</a> · <a href="/work-items?state=all">Search: Export</a> · <a href="/work-items">Clear all</a></p>
+      <div class="insights">
+        <details class="fold" id="team-flow"><summary>Team flow <span class="muted">throughput, delivery time, where the work waits</span></summary>
+          <p>Team throughput: undetermined, no work item has a done day yet. No end is projected.</p>
+          <p>Bottlenecks: no open work item listed below has the day it entered its state, tracking has not started yet.</p>
+          <p>Stuck work items: no open work item is in an upstream state.</p>
+        </details>
+        <details class="fold" id="dependencies"><summary>Dependencies <span class="muted">1 blocked item</span></summary>
+          <p>Read from the &quot;Blocked by&quot; section of the open work items. A blocker that is closed, or in a near-final state, no longer blocks.</p>
+          <div class="table-card" role="region" tabIndex="0" aria-label="1 open work item with blockers">
+            <table>
+              <caption>1 open work item with blockers</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Item</th>
+                  <th scope="col">Title</th>
+                  <th scope="col">Themes</th>
+                  <th scope="col">Still blocking</th>
+                  <th scope="col">Lifted</th>
+                  <th scope="col">Blocked since</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></td>
+                  <td>Export the list of the invoices</td>
+                  <td></td>
+                  <td><a href="https://gitlab.example.org/example-group/example-project/-/issues/3">#3</a>, #9 (not in the cache)</td>
+                  <td></td>
+                  <td></td>
+                  <td><span class="chip chip-watch">blocked</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <details class="fold" id="hygiene"><summary>Backlog hygiene <span class="muted">2 without release · 2 without assignee · 1 without label · 0 not updated for 30 days</span></summary>
+          <p>Among the 2 open work items: 2 without release · 2 without assignee · 1 without label · 0 not updated for 30 days or more.</p>
+        </details>
+      </div>
+      <p class="muted">2 of 4 work items</p>
+      <form action="/work-items/bulk?state=all&amp;search=Export" method="post" id="work-items">
+        <div class="table-card" role="region" tabIndex="0" aria-label="Work items of example-group/example-project">
+          <table>
+            <caption>Work items of example-group/example-project</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="col-check"><input type="checkbox" id="select-all" hidden="hidden" aria-label="Select every work item"></th>
+                <th scope="col" class="col-key">Item</th>
+                <th scope="col" class="col-main">Title</th>
+                <th scope="col" class="col-state fold-2">State</th>
+                <th scope="col" class="col-key fold-3">Priority</th>
+                <th scope="col" class="col-text fold-4">Theme</th>
+                <th scope="col" class="col-key fold-3">Release</th>
+                <th scope="col" class="col-text fold-4">Assignee</th>
+                <th scope="col" class="col-labels fold-5">Other labels</th>
+                <th scope="col" class="col-date fold-5">Updated</th>
+                <th scope="col" class="col-actions fold-2">Edit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="col-check"><input type="checkbox" name="item" value="3" aria-label="Select #3"></td>
+                <td class="col-key"><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/3">#3</a></span></td>
+                <td class="col-main">Export the list of the invoices
+                  <div class="folded"><span class="folded-2"><span class="folded-name">State</span> <span class="chip chip-short">missing</span></span><span class="folded-4"><span class="folded-name">Theme</span> <span class="line"><span class="kind kind-2">reports</span></span><span class="line"><span class="kind kind-2">reports:kpi</span></span></span><span class="folded-3"><span class="folded-name">Release</span> <span class="chip chip-short">missing</span></span><span class="folded-4"><span class="folded-name">Assignee</span> <span class="chip chip-short">missing</span></span><span class="folded-2"><a href="/work-items/3/edit?state=all&amp;search=Export" aria-label="Edit #3">Edit</a></span></div>
+                </td>
+                <td class="col-state fold-2"><span class="chip chip-short">missing</span></td>
+                <td class="col-key fold-3"><span class="zero">–</span></td>
+                <td class="col-text fold-4"><span class="line"><span class="kind kind-2">reports</span></span><span class="line"><span class="kind kind-2">reports:kpi</span></span></td>
+                <td class="col-key fold-3"><span class="chip chip-short">missing</span></td>
+                <td class="col-text fold-4"><span class="chip chip-short">missing</span></td>
+                <td class="col-labels fold-5"><span class="zero">–</span></td>
+                <td class="col-date fold-5"></td>
+                <td class="col-actions fold-2"><a href="/work-items/3/edit?state=all&amp;search=Export" aria-label="Edit #3">Edit</a></td>
+              </tr>
+              <tr>
+                <td class="col-check"><input type="checkbox" name="item" value="5" aria-label="Select #5"></td>
+                <td class="col-key"><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span></td>
+                <td class="col-main">Export the list of the invoices
+                  <div class="folded"><span class="folded-2"><span class="folded-name">State</span> <span class="chip chip-short">missing</span></span><span class="folded-4"><span class="folded-name">Theme</span> <span class="chip chip-short">missing</span></span><span class="folded-3"><span class="folded-name">Release</span> <span class="chip chip-short">missing</span></span><span class="folded-4"><span class="folded-name">Assignee</span> <span class="chip chip-short">missing</span></span><span class="folded-2"><a href="/work-items/5/edit?state=all&amp;search=Export" aria-label="Edit #5">Edit</a></span></div>
+                </td>
+                <td class="col-state fold-2"><span class="chip chip-short">missing</span></td>
+                <td class="col-key fold-3"><span class="zero">–</span></td>
+                <td class="col-text fold-4"><span class="chip chip-short">missing</span></td>
+                <td class="col-key fold-3"><span class="chip chip-short">missing</span></td>
+                <td class="col-text fold-4"><span class="chip chip-short">missing</span></td>
+                <td class="col-labels fold-5"><span class="zero">–</span></td>
+                <td class="col-date fold-5"></td>
+                <td class="col-actions fold-2"><a href="/work-items/5/edit?state=all&amp;search=Export" aria-label="Edit #5">Edit</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <details class="fold stay" id="bulk-edit"><summary>Change the selected work items <span class="muted" id="selected-count" data-text="{0} selected" data-pending="change pending">0 selected</span></summary>
+          <fieldset>
+            <p><label>Release <select name="milestone"><option value="">unchanged</option><option value="-">remove the release</option><option value="0.1">0.1</option><option value="0.2">0.2</option></select> </label><label>Labels to add, separated by commas <input type="text" name="addLabels"> </label><label>Labels to remove, separated by commas <input type="text" name="removeLabels"> </label></p>
+            <p><label>Theme to add <select name="addTheme"><option value="">none</option><option value="core">core</option><option value="reports">reports</option><option value="reports:kpi">reports:kpi</option></select> </label><label>Theme to remove <select name="removeTheme"><option value="">none</option><option value="core">core</option><option value="reports">reports</option><option value="reports:kpi">reports:kpi</option></select> </label></p>
+            <p><button type="submit">Apply to the selected work items</button></p>
+          </fieldset>
+        </details>
+      </form>
+      <script>(function () {
+  var all = document.getElementById('select-all');
+  var count = document.getElementById('selected-count');
+  if (!all || !count) return;
+  function boxes() {
+    return Array.prototype.slice.call(document.querySelectorAll('input[name="item"]'));
+  }
+  // What the closed panel hides: a field that asks for something (application-theme R28).
+  var fields = Array.prototype.slice.call(document.querySelectorAll('#bulk-edit select, #bulk-edit input[type="text"]'));
+  function update() {
+    var checked = boxes().filter(function (box) { return box.checked; }).length;
+    var pending = fields.some(function (field) { return field.value.trim() !== ''; });
+    count.textContent = count.dataset.text.replace('{0}', checked) + (pending ? ' · ' + count.dataset.pending : '');
+    all.checked = checked > 0 && checked === boxes().length;
+  }
+  all.hidden = false;
+  all.addEventListener('change', function () {
+    boxes().forEach(function (box) { box.checked = all.checked; });
+    update();
+  });
+  boxes().forEach(function (box) { box.addEventListener('change', update); });
+  fields.forEach(function (field) { field.addEventListener('input', update); });
+  update();
+})();
+</script>
+    
+==
+ id="content">
+      <div class="title-row">
+        <div>
+          <h1>#3 Export the list of the invoices</h1>
+          <p class="muted">example-group/example-project on gitlab.example.org · <span class="chip chip-short">missing</span> · <a href="https://gitlab.example.org/example-group/example-project/-/issues/3">Open in the tracker</a></p>
+        </div>
+        <div class="actions"><a href="/work-items" class="button button-secondary">Back to the work items</a></div>
+      </div>
+      <form action="/work-items/3" method="post">
+        <p><label>Workflow state <select name="state"><option value="">unchanged: none</option><option value="state::ready">state::ready</option><option value="state::doing">state::doing</option><option value="state::review">state::review</option><option value="state::blocked">state::blocked</option></select></label></p>
+        <p><label>Priority <select name="priority"><option value="">unchanged: none</option><option value="priority::1">priority::1</option><option value="priority::2">priority::2</option><option value="priority::3">priority::3</option><option value="priority::4">priority::4</option></select></label></p>
+        <p><label>Release <select name="milestone"><option value="">unchanged: none</option><option value="0.1">0.1</option><option value="0.2">0.2</option></select></label></p>
+        <p><label>Assignee <select name="assignee"><option value="">unchanged: none</option><option value="1">Ana Example (ana)</option><option value="2">Ben Example (ben)</option></select></label></p>
+        <p><label>State <select name="closing"><option value="">unchanged: open</option><option value="close">close</option></select></label></p>
+        <p class="shown"><span>Labels</span><span class="chips"><span class="chip chip-label" title="theme:reports"><span class="scope">theme:</span>reports</span><span class="chip chip-label" title="theme:reports:kpi"><span class="scope">theme:</span>reports:kpi</span></span></p>
+        <p><label>Labels to add, separated by commas <input type="text" name="addLabels"></label></p>
+        <p><label>Labels to remove, separated by commas <input type="text" name="removeLabels"></label></p>
+        <fieldset><legend>Blocked by</legend><input type="hidden" name="manageBlockers" value="1">
+          <p class="muted">none</p>
+          <p><label>Add blockers <input type="text" name="addBlockers" placeholder="numbers, separated by spaces or commas"></label></p>
+        </fieldset>
+        <fieldset><legend>Themes</legend><input type="hidden" name="manageThemes" value="1">
+          <div class="options"><label><input type="checkbox" name="themes" value="core">core</label><label><input type="checkbox" name="themes" value="reports" checked="checked">reports</label><label><input type="checkbox" name="themes" value="reports:kpi" checked="checked">reports:kpi</label></div>
+          <p><label>New themes, separated by commas <input type="text" name="newThemes"></label></p>
+        </fieldset>
+        <p class="stay"><button type="submit" class="button-primary">Save</button></p>
+      </form>
+    
+==

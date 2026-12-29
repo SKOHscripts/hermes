@@ -435,9 +435,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`StorageTest.kt::upgradesAVersionFiveFileKeepingItsCache`); a file at
   version 4 with a cached item opens at the current version with it, without entry days and without durations
   (`StorageTest.kt::upgradesAVersionFourFileKeepingItsCache`);
-  a file at version 10, one at version 11 and one at version 12, with rows in each of their tables, open at the current
-  version with every row as it was (`StorageTest.kt::losesNothingWhenTheSubjectsCome`,
-  `StorageTest.kt::losesNothingWhenTheReleasesCome`).
+  a file at version 10, one at version 11, one at version 12 and one at version 13, with rows in each of their tables,
+  open at the current version with every row as it was (`StorageTest.kt::losesNothingWhenTheSubjectsCome`,
+  `StorageTest.kt::losesNothingWhenTheReleasesCome`, `StorageTest.kt::losesNothingWhenTheAnswersCome`).
 - R36: a file in clear and an encrypted one, each with rows in every table, give one copy that holds them and opens with
   the key of the file only, a second start, a new file and a current one none
   (`UpgradeCopiesTest.kt::keepsACopyBeforeAnUpgrade`); each version from the first gives its copy
@@ -697,6 +697,7 @@ version is the number of migration files.
 | 11 | `10.sqm` | `insight_seen` (`kind`, `subject`, `first_day` texts; key `kind`, `subject`): the insights in force (`insights.md` R6); `insight_answer` (`id` integer, the key, in the order given; `kind`, `subject`, `answer`, `day`, `reason` texts; `figure` integer; one row for a `kind` and a `subject`): the last answer to each (`insights.md` R11) |
 | 12 | `11.sqm` | `product_subject_label` (`tracker`, `project`, `label` texts, the key; `subject` text): what a person said of a label, the name of the subject of the product that it is in, empty when it is not in the subject of its own name (`product.md` R27, R65) |
 | 13 | `12.sqm` | the product releases (`product.md` R29, R68, R69): `product_release` (`id` integer, the key, in the order made; `name` text; `due_date` text or null; `aside` 0 or 1); `product_release_part` (`release` integer, `tracker`, `project` texts, `kind` (`MILESTONE` or `PARENT`), `number` integer, 0 for a milestone without identifier, `title` text; all of them the key); `product_release_day` (`release` integer, `day` text, the key; `open`, `closed` integers); `product_release_item` (`release`, `tracker`, `project`, `number`, the key; `first_day` text) |
+| 14 | `13.sqm` | `proposal_answer` (`id` integer, the key, in the order given; `tracker`, `project` texts, `number` integer; `other_tracker`, `other_project` texts, `other_number` integer; `answer` (`SAME_WORK`, `MOVED`, `RELATED`, `BLOCKS` or `REFUSED`), `day` texts; one row for the two work items, in either order): what a person said of two work items, what the first is for the other (`product.md` R23) |
 
 The version is SQLite's `PRAGMA user_version`.
 
@@ -736,12 +737,15 @@ The version is SQLite's `PRAGMA user_version`.
 | `refreshedAt` | `tracker`, `project` | `Instant?` |
 | `setting` | `tracker`, `project`, `key` | `String?` |
 | `saveSetting` | `tracker`, `project`, `key`, `value` | nothing |
-| `changes` | none | `Long`, one more once the work items of a project were replaced (R9), one was saved (R18), or their links were replaced (R34) |
-| `seeInsights` | `inForce: Set<Pair<InsightKind, String>>`, a kind and a subject, `today` | the day each of them was first seen; those that are not in force any more are forgotten |
+| `changes` | none | `Long`, one more once the work items of a project were replaced (R9), one was saved (R18), their links were replaced (R34), or what a person said of two work items changed (`product.md` R23) |
+| `seeInsights` | `inForce: Set<Pair<InsightKind, String>>`, a kind and a subject, `today`, `unknown`: the kinds that are not known for now | the day each of them was first seen; those that are not in force any more are forgotten, but for the kinds `unknown` |
 | `subjectLabels` | `tracker`, `project` | `Map<String, String>`: the subject that a person gave to a label, empty for none (`product.md` R65) |
 | `saveSubjectLabels` | `tracker`, `project`, `said: Map<String, String?>`: the subject of each label, `null` to forget what was said of it | nothing; one transaction (`product.md` R65) |
 | `productReleases` | none | `List<ProductRelease>`: those of every product and those set aside, in the order made (`product.md` R29) |
 | `saveProductRelease` | `release: ProductRelease`, a new one when its `id` is 0 | its id; the name, the date, the parts and `aside` replaced, what was recorded of it kept; one transaction (`product.md` R68) |
+| `proposalAnswers` | none | `List<AnsweredPair>`: what a person said of two work items, the last answer last (`product.md` R23) |
+| `answerProposals` | `answers: List<AnsweredPair>` | each takes the place of what was said of the same two, in either order; one transaction; `changes` moves (`product.md` R23) |
+| `forgetProposalAnswer` | `one`, `other: ItemAddress` | what was said of the two is forgotten, in either order; `changes` moves (`product.md` R70) |
 | `recordRelease` | `id`, `point: BurnPoint`, `items`: the numbers of its work items by tracker and project | nothing; the day replaces the one it had, and a work item keeps its first day; one transaction (`product.md` R69) |
 | `releaseDays`, `releaseEntries` | `id`; `id`, `tracker`, `project` | `List<BurnPoint>`, oldest first; `Map<Long, LocalDate>`, the first day of each work item (`product.md` R69) |
 | `insightAnswers`, `answerInsight`, `forgetAnswer` | none; an `Answered`; `kind`, `subject` | the answers in the order given; nothing |
@@ -758,7 +762,7 @@ The version is SQLite's `PRAGMA user_version`.
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R4 | `LocalStore.kt` (`open`), `0.sqm`, `1.sqm`, `2.sqm`, `11.sqm`, `12.sqm` | `StorageTest.kt` |
+| R1 to R4 | `LocalStore.kt` (`open`), `0.sqm`, `1.sqm`, `2.sqm`, `11.sqm`, `12.sqm`, `13.sqm` | `StorageTest.kt` |
 | R36 | `UpgradeCopies.kt`, `LocalStore.kt` (`open`), `Encrypting.kt` | `UpgradeCopiesTest.kt` |
 | R37 | `UpgradeCopies.kt` (`prune`), `LocalStore.kt` (`copyBefore`), `Store.kt` (`openStore`), `Lock.kt` (`lockPages`) | `UpgradeCopiesTest.kt`, `StoreTest.kt`, `LockTest.kt` |
 | R5 to R8 | `LocalStore.kt`, `DescriptionBackup.sq` | `StorageTest.kt` |

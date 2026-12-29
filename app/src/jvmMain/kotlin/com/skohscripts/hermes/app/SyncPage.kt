@@ -231,7 +231,8 @@ internal fun Application.syncPage(
         }
         val changes = links.writes.toList()
         val stopped = between(reading)
-        val across = withContext(Dispatchers.IO) { store.linksOf(trackers) }
+        // What a person said of two work items is known to HERMES only: the run writes in the trackers (product R71).
+        val across = withContext(Dispatchers.IO) { store.linksOf(trackers, answers = false) }
         return planning.map { (of, on) ->
             val writes = of.tracker.writes
             val runs = writes && of !in stopped

@@ -236,7 +236,7 @@ internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, 
             val shown = covered.filter { it.keptBy(kept) }.map { of ->
                 val delivery = of.profile.deliveryTracker
                 val (items, milestones, refreshedAt) = withContext(Dispatchers.IO) {
-                    Triple(store.workItems(delivery.apiUrl, delivery.project), store.milestones(delivery.apiUrl, delivery.project), store.refreshTime(delivery))
+                    Triple(store.workItemsOf(of), store.milestones(delivery.apiUrl, delivery.project), store.refreshTime(delivery))
                 }
                 val (durations, known) = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) to store.knownFrom(of.profile) }
                 // The forecast of the releases is computed off the request thread (forecast § Non-functional requirements).

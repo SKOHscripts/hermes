@@ -4,7 +4,10 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.forecast.BurnPoint
 import com.skohscripts.hermes.core.learning.RecordedItem
+import com.skohscripts.hermes.core.product.AnsweredPair
+import com.skohscripts.hermes.core.product.ItemAddress
 import com.skohscripts.hermes.core.product.PartKind
+import com.skohscripts.hermes.core.product.Said
 import com.skohscripts.hermes.core.product.ProductRelease
 import com.skohscripts.hermes.core.product.ReleasePart
 import java.nio.file.Files
@@ -26,6 +29,7 @@ class MigrationTest {
     private val passphrase = "correct horse battery"
     private val mark = "Zanzibar-7731"
     private val release = ProductRelease(1, "$mark 2.0", listOf(ReleasePart(tracker, project, PartKind.MILESTONE, 11, "$mark 2.0")), "2026-04-01")
+    private val answer = AnsweredPair(ItemAddress(tracker, project, 7), ItemAddress(tracker, "group/lib", 3), Said.REFUSED, "2026-03-17")
     private val counted = BurnPoint(LocalDate(2026, 3, 17), 1, 0)
 
     /**
@@ -40,6 +44,7 @@ class MigrationTest {
             store.saveSubjectLabels(tracker, project, mapOf("theme:$mark" to "search", "theme:docs" to ""))
             val id = store.saveProductRelease(release.copy(id = 0))
             store.recordRelease(id, counted, mapOf((tracker to project) to listOf(7L)))
+            store.answerProposals(listOf(answer))
         }
         val copies = LearningCopies(dir.resolve("backups"))
         LearningStore.open(dir.resolve("learning.db")).use { base ->
@@ -72,6 +77,7 @@ class MigrationTest {
             assertEquals("yes", store.setting("", "", "kept"))
             assertEquals(mapOf("theme:$mark" to "search", "theme:docs" to ""), store.subjectLabels(tracker, project))
             assertEquals(listOf(release), store.productReleases())
+            assertEquals(listOf(answer), store.proposalAnswers())
             assertEquals(listOf(counted), store.releaseDays(release.id))
             assertEquals(mapOf(7L to counted.date), store.releaseEntries(release.id, tracker, project))
         }

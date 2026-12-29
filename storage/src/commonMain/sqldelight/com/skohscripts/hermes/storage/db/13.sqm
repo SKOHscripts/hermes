@@ -1,0 +1,14 @@
+-- What a person said of two work items of two trackers (docs/spec/product.md R23): what the first is for the other, one row for
+-- a pair, in either order. A work item is known by the address and the project of its tracker, whatever name the profile gives it.
+CREATE TABLE proposal_answer (
+    id INTEGER NOT NULL PRIMARY KEY,
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    other_tracker TEXT NOT NULL,
+    other_project TEXT NOT NULL,
+    other_number INTEGER NOT NULL,
+    answer TEXT NOT NULL,
+    day TEXT NOT NULL,
+    UNIQUE (tracker, project, number, other_tracker, other_project, other_number)
+);

@@ -63,6 +63,8 @@ internal class Reached(
     private val elsewhere: () -> FarReader? = { null },
     /** Those of its work items that moved, as last told (product R11): what a reading after a write leaves out. */
     val moved: (List<WorkItem>) -> Map<Long, String> = { emptyMap() },
+    /** Those of its cached work items that the pages and the figures read (product R71). */
+    val counted: (List<WorkItem>) -> List<WorkItem> = { it },
 ) {
     /** The address of [path] for this tracker, which a number alone never reaches when the product has several (product R4). */
     fun at(path: String): String = listOfNotNull(path, name).joinToString("/")
@@ -149,12 +151,15 @@ internal fun reach(product: Product, tokens: List<LiveSecret>, dryRuns: List<Dry
         // The connector of a learning source refuses every write, whatever the dry run says (machine-learning R7).
         record?.connect = sourceConnector { source -> deliveryTracker(settings, tokens[index]::give, client(settings.apiUrl), source) }
         record?.elsewhere = { source -> stores.store.farReader(product.trackers, one, source) }
+        val counted = { items: List<WorkItem> -> stores.store.counted(items, one, product.trackers) }
+        record?.counted = counted
         val connector = deliveryTracker(settings, tokens[index]::give, client(settings.apiUrl), descriptionWrites = descriptionWrites(one, stores.store))
         // The access of the profile stands first: a read-only tracker says so, whatever the dry run says (product R7).
         Reached(
             one, behindAccess(settings, dryRuns[index].lock(connector)), dryRuns[index], record, settings.name.takeIf { product.trackers.size > 1 },
             elsewhere = { stores.store.farReader(product.trackers, one) },
             moved = { items -> if (product.trackers.size < 2) emptyMap() else stores.store.movedAway(items, one, product.trackers) },
+            counted = counted,
         )
     }
 }

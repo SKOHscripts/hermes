@@ -33,6 +33,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.testing.testApplication
 import java.io.File
+import java.time.LocalDate
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -579,5 +580,28 @@ class BacklogEditTest {
         fake.fault = null
         assertTrue(Regex("The change of #5 failed: [^<]*500").containsMatchIn(client.get("/work-items").bodyAsText()))
         assertEquals(writes, fake.writeAttempts)
+    }
+
+    /**
+     * product R2: with one tracker, the list of the work items and the form of one are, byte for byte, the pages that they were before HERMES
+     * looked for the same work in two trackers, though two of its work items have the same title.
+     */
+    @Test
+    fun keepsThePagesOfOneTracker() {
+        val same = listOf(3L, 5L).map { number -> items.single { it.number == number }.copy(title = "Export the list of the invoices", createdAt = "2026-03-10T09:00:00Z") }
+        store.replaceProjectCache(API, PROJECT, items.filter { one -> same.none { it.number == one.number } } + same, milestones)
+        val now = StringBuilder()
+        testApplication {
+            application {
+                val notice = Notice()
+                backlogPage(listOf(Reached(example, tracker, writing(example, store))), store, notice, today = { LocalDate.parse("2026-03-18") })
+                backlogEdit(listOf(Reached(example, tracker, writing(example, store))), store, notice, errors::add)
+            }
+            for (address in listOf("/work-items", "/work-items?state=all&search=Export", "/work-items/3/edit")) {
+                now.append(client.get(address).bodyAsText().substringAfter("<main").substringBefore("</main>").replace(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}"), "TIME")).append("\n==\n")
+            }
+        }
+        val left = File("build/work-items-one-tracker.html").apply { writeText("$now") }
+        assertEquals(BacklogEditTest::class.java.getResource("/work-items-one-tracker.html")?.readText(), "$now", "the pages of now are in ${left.absolutePath}")
     }
 }
