@@ -280,8 +280,18 @@ class GitHubTracker(
             LinkType.BLOCKS -> target to number
             LinkType.RELATES_TO -> throw TrackerException(TrackerError.NotSupported(Capability.RELATED_LINKS))
         }
+        block(blocked, project, blocker)
+    }
+
+    override suspend fun linkTo(number: Long, project: String, target: Long, blocks: Boolean) {
+        if (!blocks) throw TrackerException(TrackerError.NotSupported(Capability.RELATED_LINKS))
+        block(number, project, target)
+    }
+
+    /** Asks that the issue [blocker] of [project] block the issue [blocked] of this repository, under whose address the write goes (R42, R44). */
+    private suspend fun block(blocked: Long, project: String, blocker: Long) {
         checkLimit()
-        val id = query(IDENTIFIER, blocker).long("fullDatabaseId")
+        val id = query(IDENTIFIER, blocker, project = project).long("fullDatabaseId")
         send(HttpMethod.Post, "issues/$blocked/dependencies/blocked_by", buildJsonObject { put("issue_id", id) }, TrackerError.WorkItemNotFound(blocked))
     }
 
@@ -417,9 +427,9 @@ class GitHubTracker(
 
     /**
      * The repository as [document] asks it, or its issue [item] when it names one; every failure is an error of R35. The
-     * [lists] must be in the answer, and [whole], without the empty places of what the token may not see.
+     * [lists] must be in the answer, and [whole], without the empty places of what the token may not see. Another [project] is asked for a link to it (R44).
      */
-    private suspend fun query(document: String, item: Long? = null, after: String? = null, lists: List<String> = emptyList(), whole: Boolean = false): JsonObject {
+    private suspend fun query(document: String, item: Long? = null, after: String? = null, lists: List<String> = emptyList(), whole: Boolean = false, project: String = this.project): JsonObject {
         val body = buildJsonObject {
             put("query", document)
             putJsonObject("variables") {

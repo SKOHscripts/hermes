@@ -202,6 +202,90 @@ fun withBlockedBySection(
     return place(text, lines.joinToString("\n"), format.headings, steering)
 }
 
+/**
+ * [description] with one line more, which names the [blocker] of another project, and nothing else of it changed (product R73): a row after the
+ * last one of the table of HERMES, or in place of its row of dashes; else the first line under the heading of the section; else a section of its
+ * own, above the [steering] block or at the end. The text itself when it names that blocker already; `null` when the line would stand in a block
+ * of code or in a comment, or when the result would not read as before with that blocker.
+ */
+fun withBlockerLine(description: String?, blocker: FarItem, format: SectionFormat, steering: Markers): String? {
+    val text = description.orEmpty()
+    val before = declaredBlockers(text, format)
+    if (before.elsewhere.any { it.key == blocker.key }) return text
+    val section = blockedBySection(text, format.headings)
+    val end = if ("\r\n" in text) "\r\n" else "\n"
+    val reference = "[${blocker.path}](${blocker.address})"
+    val status = format.word(blocker.status).orEmpty()
+    val (place, line) = when {
+        section == null -> newSection(text, "- $reference", end, format, steering)
+        else -> tableRow(text, section, row(reference, format.workItemSource, null, status, format.lifts(status), format), end, format)
+            ?: firstLine(text, section, reference, end)
+    }
+    if (hidden(text, place.first)) return null
+    val new = text.replaceRange(place.first, place.last + 1, line)
+    val (added, kept) = declaredBlockers(new, format).let { read -> read.elsewhere.partition { it.key == blocker.key }.let { (one, others) -> one to read.copy(elsewhere = others) } }
+    return new.takeIf { added.size == 1 && kept == before }
+}
+
+/** Where the [row] goes in the table of HERMES that the [section] of [text] holds, and what is written there; `null` without that table. */
+private fun tableRow(text: String, section: IntRange, row: String, end: String, format: SectionFormat): Pair<IntRange, String>? {
+    val table = format.table.region.find(text, section.first)?.takeIf { it.range.last in section } ?: return null
+    var at = table.range.first
+    val rows = mutableListOf<IntRange>()
+    for (line in table.value.split('\n')) {
+        val written = line.removeSuffix("\r")
+        if (written.trimStart().startsWith("|")) rows += at until at + written.length else if (rows.isNotEmpty()) break
+        at += line.length + 1
+    }
+    // The titles and their separator.
+    if (rows.size < 2) return null
+    val last = rows.last()
+    if (text.substring(last).trim() == "| " + format.columns.joinToString(" | ") { "-" } + " |") return last to row
+    return (last.last + 1..last.last) to end + row
+}
+
+/** The [reference] as the first line under the heading of the [section] of [text], with the mark of the list that starts there. */
+private fun firstLine(text: String, section: IntRange, reference: String, end: String): Pair<IntRange, String> {
+    val heading = text.indexOf('\n', section.first).takeIf { it in section } ?: return (text.length until text.length) to "$end$end- $reference$end"
+    var at = heading + 1
+    for (line in text.substring(at, section.last + 1).split('\n')) {
+        if (line.isNotBlank()) {
+            val mark = LIST_MARK.find(line)?.value
+            return (at until at) to "${mark ?: "- "}$reference$end${if (mark == null) end else ""}"
+        }
+        at += line.length + 1
+    }
+    return (heading + 1..heading) to "$end- $reference$end"
+}
+
+/** A section of one [line], where dependencies R14 puts one. */
+private fun newSection(text: String, line: String, end: String, format: SectionFormat, steering: Markers): Pair<IntRange, String> {
+    val at = text.indexOf(steering.start).takeIf { it >= 0 } ?: text.length
+    val before = text.substring(0, at)
+    val gap = when {
+        before.isBlank() || before.endsWith(end + end) -> ""
+        before.endsWith(end) -> end
+        else -> end + end
+    }
+    return (at until at) to "$gap## ${format.headings.first()}$end$end$line$end${if (at < text.length) end else ""}"
+}
+
+/** Whether the place [at] of [text] is in a block of code between fences or in a comment, where nobody reads a link. */
+private fun hidden(text: String, at: Int): Boolean {
+    val before = text.substring(0, at)
+    if (before.lastIndexOf("<!--") > before.lastIndexOf("-->")) return true
+    var open: String? = null
+    for (line in before.lines()) {
+        val (fence, after) = FENCE.find(line)?.destructured ?: continue
+        if (open == null) open = fence.takeUnless { it.startsWith('`') && '`' in after }
+        else if (fence.startsWith(open) && after.isBlank()) open = null
+    }
+    return open != null
+}
+
+private val LIST_MARK = Regex("^ {0,3}[-*+][ \t]+")
+private val FENCE = Regex("^\\s*(`{3,}|~{3,})(.*)$")
+
 private fun contextTable(table: ContextTable, link: String, known: RequestInfo): String = (
     listOf(table.title.replace("{link}", link), "", "| " + table.columns.joinToString(" | ") + " |", "| " + table.columns.joinToString(" | ") { "---" } + " |") +
         table.fields.zip(listOf(known.subject, known.status, known.version, known.batch)) { name, value -> "| $name | ${cell(value)} |" }

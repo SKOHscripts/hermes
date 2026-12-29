@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.core.product
 
+import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.LinkedItem
 import com.skohscripts.hermes.core.NativeLinks
@@ -21,6 +22,7 @@ import com.skohscripts.hermes.core.forecast.goNoGo
 import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.GITHUB
 import com.skohscripts.hermes.core.profile.Part
+import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.WorkQueueSettings
 import com.skohscripts.hermes.core.queues.AnomalyKind
 import com.skohscripts.hermes.core.queues.QueueRules
@@ -322,5 +324,52 @@ class CrossLinksTest {
         assertEquals(mapOf(1L to listOf("lib#9"), 2L to listOf("lib#7")), left.getValue("app").blockers.mapValues { names(it.value.elsewhere) }.filterValues { it.isNotEmpty() })
         assertEquals(emptyMap(), left.getValue("lib").parents)
         assertEquals(mapOf(1L to listOf("site#6"), 3L to listOf("site#6")), left.getValue("app").mentions.mapValues { names(it.value) })
+    }
+
+    /** product R24: the place of each answer, by what the two trackers share, what HERMES may write to each, and what their profiles say of the blockers. */
+    @Test
+    fun writesTheLinkWhereItCan() {
+        val all = Capability.entries.toSet()
+        val read = all - setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES)
+        val gitHub = all - Capability.RELATED_LINKS
+        fun end(name: String, can: Set<Capability> = if (name == "site") gitHub else all, address: String? = null, more: (Profile) -> Profile = { it }) =
+            product.trackers.first { it.deliveryTracker.name == name }.let { one -> LinkEnd(more(one.copy(deliveryTracker = one.deliveryTracker.copy(apiUrl = address ?: one.deliveryTracker.apiUrl))), can) }
+        fun places(one: LinkEnd, other: LinkEnd) = Said.entries.associateWith { linkPlaces(it, one, other) }.filterValues { it.isNotEmpty() }
+        val tracker = LinkPlace.TRACKER
+        val description = LinkPlace.DESCRIPTION
+        val both = mapOf(Said.SAME_WORK to listOf(tracker), Said.RELATED to listOf(tracker), Said.BLOCKS to listOf(tracker, description))
+        val lineOnly = mapOf(Said.BLOCKS to listOf(description))
+        val nowhere = emptyMap<Said, List<LinkPlace>>()
+
+        assertEquals(both, places(end("app"), end("lib")))
+        assertEquals(both, places(end("app"), end("lib", address = "https://GitLab.example.org/api/v4/")))
+        // Two repositories of GitHub: no "relates to" to write.
+        assertEquals(mapOf(Said.BLOCKS to listOf(tracker, description)), places(end("site"), end("site")))
+        // Another address, another provider.
+        assertEquals(lineOnly, places(end("app"), end("lib", address = "https://git.example.net/api/v4")))
+        assertEquals(lineOnly, places(end("app"), end("site")))
+        assertEquals(lineOnly, places(end("site"), end("app")))
+        // The one that blocks is read only: the native link would change it. The one that is blocked is: nothing can be written.
+        assertEquals(lineOnly, places(end("app", read), end("lib")))
+        assertEquals(nowhere, places(end("app"), end("lib", read)))
+        // What the profile of the blocked one says of the blockers.
+        val blockers = product.trackers.first().dependencies!!
+        assertEquals(both + lineOnly, places(end("app"), end("lib") { it.copy(dependencies = blockers.copy(nativeLinks = false)) }))
+        for (without in listOf(null, blockers.copy(headings = emptyList()))) assertEquals(both - Said.BLOCKS, places(end("app"), end("lib") { it.copy(dependencies = without) }))
+    }
+
+    /** product R20, R25: a native link "relates to" between two trackers of the product is shown as a mention, on both and once, not beside the same work, a blocker or a parent; one inside a tracker or outside the product is not kept. */
+    @Test
+    fun showsWhatIsRelated() {
+        fun address(name: String, number: Long) = "$gitLab/group/$name/-/issues/$number"
+        val items = mapOf("app" to listOf(item(1), item(2)), "lib" to listOf(item(7)))
+        val references = References(product.trackers.mapNotNull { placeOf(it.deliveryTracker, null) })
+        val native = listOf(NativeLinks(1, relatesTo = listOf(address("lib", 7), address("app", 2), "$gitLab/other/tool/-/issues/3").map { LinkedItem(it) }))
+        val kept = itemLinks(native, items.getValue("app"), emptyMap(), product.trackers.first(), references)
+        assertEquals(listOf(ItemLink(1, LinkKind.RELATED, address("lib", 7))), kept)
+        fun mentions(links: Map<String, TrackerLinks>) = links.filterKeys { it != "site" }.map { (_, has) -> has.mentions.mapValues { names(it.value) } }
+        assertEquals(listOf(mapOf(1L to listOf("lib#7")), mapOf(7L to listOf("app#1"))), mentions(links(items, mapOf("app" to kept + ItemLink(1, LinkKind.MENTION, address("lib", 7))))))
+        val trackers = product.trackers.map { one -> one.deliveryTracker.name.let { LinkedTracker(one, workItemLink(it), requestLink(it), items[it].orEmpty(), if (it == "app") kept else emptyList()) } }
+        assertEquals(listOf(emptyMap(), emptyMap()), mentions(crossLinks(trackers, listOf(setOf(ItemRef("app", 1), ItemRef("lib", 7))))))
     }
 }

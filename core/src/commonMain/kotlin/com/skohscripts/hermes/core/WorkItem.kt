@@ -106,9 +106,14 @@ data class HierarchyItem(val number: Long, val parent: Long? = null, val title: 
 /** The other end of a native link, as its tracker gives it (providers R50); empty, without a [state], for a work item that the token may not read. */
 data class LinkedItem(val url: String = "", val title: String = "", val state: WorkItemState? = null)
 
-/** The native links of the work item [number] (providers R50): its [parent], the work items it is [blockedBy] and those it [blocks], in the project or elsewhere. */
-data class NativeLinks(val number: Long, val parent: LinkedItem? = null, val blockedBy: List<LinkedItem> = emptyList(), val blocks: List<LinkedItem> = emptyList()) {
-    val isEmpty: Boolean get() = parent == null && blockedBy.isEmpty() && blocks.isEmpty()
+/**
+ * The native links of the work item [number] (providers R50): its [parent], the work items it is [blockedBy], those it [blocks] and those it
+ * [relatesTo], in the project or elsewhere.
+ */
+data class NativeLinks(
+    val number: Long, val parent: LinkedItem? = null, val blockedBy: List<LinkedItem> = emptyList(), val blocks: List<LinkedItem> = emptyList(), val relatesTo: List<LinkedItem> = emptyList(),
+) {
+    val isEmpty: Boolean get() = parent == null && blockedBy.isEmpty() && blocks.isEmpty() && relatesTo.isEmpty()
 }
 
 /** One event of a work item's label or milestone history (providers R8); [name] is empty when the tracker lost it. */

@@ -41,6 +41,7 @@ class HeldTracker(
 
     override suspend fun update(number: Long, change: WorkItemChange): WorkItem = write { inner.update(number, change) }
     override suspend fun addLink(number: Long, target: Long, type: LinkType) = write { inner.addLink(number, target, type) }
+    override suspend fun linkTo(number: Long, project: String, target: Long, blocks: Boolean) = write { inner.linkTo(number, project, target, blocks) }
     override suspend fun removeLink(number: Long, linkId: Long) = write { inner.removeLink(number, linkId) }
     override suspend fun createMilestone(milestone: MilestoneChange): Milestone = write { inner.createMilestone(milestone) }
     override suspend fun updateMilestone(id: Long, change: MilestoneChange): Milestone = write { inner.updateMilestone(id, change) }

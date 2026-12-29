@@ -660,9 +660,9 @@ configured address.
 - R10: `GitLabTrackerTest.kt::sendsAChangeInOneRequest`, `TrackerContractTest.kt::appliesAChange`; a closing alone
   and with a description, a reopening (`GitLabTrackerTest.kt::closesAndReopensAWorkItem`), and both connectors giving
   back a work item closed then reopened as it was (`TrackerContractTest.kt::appliesAChange`).
-- R11: `GitLabTrackerTest.kt::addsAndRemovesLinks`; between two projects, by each connector, on the two synthetic trackers, which say it from
-  both sides, with a work item that is not there, a link already there and what a provider lacks
-  (`TrackerContractTest.kt::linksToAnotherProject`).
+- R11: `GitLabTrackerTest.kt::addsAndRemovesLinks`; between two projects, by each connector, on the two synthetic
+  trackers, which say it from both sides, with a work item that is not there, a link already there and what a provider
+  lacks (`TrackerContractTest.kt::linksToAnotherProject`).
 - R25: `GitLabTrackerTest.kt::writesMilestones` (the requests and their bodies, the missing milestone),
   `TrackerContractTest.kt::createsAndChangesAMilestone` (both connectors).
 - R28: the request, its document and its variables, the comments kept and left out, the author's fallbacks, a

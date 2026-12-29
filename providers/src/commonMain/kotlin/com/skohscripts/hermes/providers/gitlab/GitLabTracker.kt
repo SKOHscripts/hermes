@@ -197,13 +197,19 @@ class GitLabTracker(
         send(HttpMethod.Delete, labelUrl(name), notFound = TrackerError.LabelNotFound(name))
     }
 
-    override suspend fun addLink(number: Long, target: Long, type: LinkType) {
+    override suspend fun addLink(number: Long, target: Long, type: LinkType) = link(number, project, target, type, itemNotFound(number))
+
+    // GitLab answers 404 for a project that the token may not see.
+    override suspend fun linkTo(number: Long, project: String, target: Long, blocks: Boolean) =
+        link(number, project, target, if (blocks) LinkType.IS_BLOCKED_BY else LinkType.RELATES_TO, TrackerError.ProjectNotFound(project))
+
+    private suspend fun link(number: Long, project: String, target: Long, type: LinkType, notFound: TrackerError) {
         val body = buildJsonObject {
             put("target_project_id", project)
             put("target_issue_iid", target)
             put("link_type", LINK_TYPES.entries.first { it.value == type }.key)
         }
-        send(HttpMethod.Post, "${itemUrl(number)}/links", body, itemNotFound(number))
+        send(HttpMethod.Post, "${itemUrl(number)}/links", body, notFound)
     }
 
     override suspend fun removeLink(number: Long, linkId: Long) {
@@ -251,7 +257,7 @@ class GitLabTracker(
         if (widgets.any { it["linkedItems"]["pageInfo"]["hasNextPage"].text() == "true" }) throw TrackerException(TrackerError.TooMany("100 links of work item #$number"))
         val links = widgets.flatMap { it["linkedItems"]["nodes"].list() }.groupBy({ LINK_TYPES[it["linkType"].text()] }, { linked(it["workItem"]) })
         val parent = widgets.firstNotNullOfOrNull { it["parent"] as? JsonObject }?.let(::linked)
-        NativeLinks(number, parent, links[LinkType.IS_BLOCKED_BY].orEmpty(), links[LinkType.BLOCKS].orEmpty()).takeUnless { it.isEmpty }
+        NativeLinks(number, parent, links[LinkType.IS_BLOCKED_BY].orEmpty(), links[LinkType.BLOCKS].orEmpty(), links[LinkType.RELATES_TO].orEmpty()).takeUnless { it.isEmpty }
     }
 
     /** Whether a [node] of the query endpoint is closed: it writes the state in capitals. */
