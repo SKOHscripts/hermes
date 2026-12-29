@@ -148,7 +148,9 @@ still asks first.
 - **R11.** When a form changes one work item while the mode is on (its edit, its closing, its blockers, its
   categorisation), HERMES plans the change as it otherwise would, sends nothing, leaves the cache as it is, and comes
   back to the same page as after a write, with the notice "Dry run, nothing was sent. #<n>: <what would change>.". A
-  form that asks for no change says so as it does with the mode off.
+  form that asks for no change says so as it does with the mode off. A link between two trackers that a person confirms
+  (`product.md` R24) is held back when the mode is on for a tracker that it would change: the answer is kept in HERMES, and the
+  notice is "Dry run, nothing was sent. <items>: answer kept, would be written in <place>.".
 - **R12.** When the form for several work items is sent while the mode is on, HERMES shows the page of R8 with one row
   for each work item that would change, and says "<n> already as asked." for the others.
 - **R13.** When a form creates or changes a milestone, or creates, renames or deletes a theme, while the mode is on,
@@ -251,7 +253,8 @@ still asks first.
 - R10: a block replaced in the middle of a text, a text added at the end, an empty text before
   (`DryRunTest.kt::showsTheLinesThatDiffer`).
 - R11: the notice for labels, milestone, assignees, blockers, a closing, a reopening and a categorisation, the cache
-  unchanged, nothing to change (`DryRunTest.kt::anEditSaysWhatItWouldWrite`).
+  unchanged, nothing to change (`DryRunTest.kt::anEditSaysWhatItWouldWrite`); a link between two trackers
+  (`LinkWritesTest.kt::holdsTheLinkBack`).
 - R12: the rows and the count of the others (`DryRunTest.kt::aBulkEditListsItsRows`).
 - R13: the notices of a milestone and of a theme, 21 labels, the checks of the forms
   (`DryRunTest.kt::milestonesAndThemesSayWhatTheyWouldWrite`); the planned milestones and labels

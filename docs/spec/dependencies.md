@@ -172,7 +172,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   its own result again changes nothing. In a product of several trackers, a row per work item of another project that
   the section declares comes after them (`product.md` R18): its reference is the one its provider writes, on its web
   address, `[group/lib#7](<address>)`; its source is the name of the work items; its status is the one of R6 or, for
-  one that nobody knows, the one its row already said, and an unknown one blocks.
+  one that nobody knows, the one its row already said, and an unknown one blocks. A blocker that a person confirms
+  between two trackers is added as one line, the rest of the text left as it is (`product.md` R73).
 - **R14.** When HERMES puts the section into the description (DEP-21), with a steering block present (its start marker
   found), the section goes just above it: an existing section is removed first, without the steering block when the
   block starts inside it, and the text before, the section and the rest from the block on are joined by a blank line,
