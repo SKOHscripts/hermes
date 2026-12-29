@@ -97,6 +97,20 @@ class ThemesPageTest {
 
     private fun lines(html: String) = Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(html).map { visible(it.groupValues[1]) }.toList()
 
+    /**
+     * product R2: with one tracker, "Themes" and the report of a theme are, byte for byte, the pages that they were before the subjects of a
+     * product. A change wanted for every product replaces the file with what the test leaves in `build/`.
+     */
+    @Test
+    fun keepsThePagesOfOneTracker() {
+        val now = StringBuilder()
+        for (address in listOf("/themes", "/themes/billing", "/themes/billing%3Ainvoices", "/themes/ops", "/themes/unknown")) page(address) { html ->
+            now.append(html.substringAfter("<main").substringBefore("</main>").replace(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}"), "TIME")).append("\n==\n")
+        }
+        val left = File("build/themes-one-tracker.html").apply { writeText("$now") }
+        assertEquals(ThemesPageTest::class.java.getResource("/themes-one-tracker.html")?.readText(), "$now", "the pages of now are in ${left.absolutePath}")
+    }
+
     /** The figures of the page: "name: value", with the note in parentheses. */
     /**
      * application-theme R22, R23: the themes of the first level have their dot in alphabetical order, a theme of a deeper level

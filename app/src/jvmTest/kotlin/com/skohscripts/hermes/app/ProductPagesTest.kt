@@ -1369,6 +1369,25 @@ class ProductPagesTest {
         }
     }
 
+    /**
+     * product R45: initiatives saved before the subjects of the product, as HERMES 1.2.0 wrote them, make the same list, byte for byte, though two
+     * trackers have the theme "core": a theme never widens to the subject of its name by itself.
+     */
+    @Test
+    fun keepsTheListOfTheInitiativesSavedBefore() {
+        holdTheSamePlans()
+        setting("app", "toDo.initiatives", """[{"name":"Heart","themes":["core"],"weight":3},{"name":"Docs","themes":["docs"],"weight":1}]""")
+        setting("lib", "toDo.initiatives", """[{"name":"Rest","themes":["other"],"weight":2}]""")
+        setting("lib", "toDo.otherWeight", "2")
+        val product = planned()
+        val now = StringBuilder()
+        pages(product, reached(product)) { client ->
+            for (address in listOf("/to-do", "/to-do?limit=1", "/to-do?tracker=app", "/to-do?tracker=lib")) now.append(planCopy(client.get(address).bodyAsText())).append("\n==\n")
+        }
+        val left = File("build/to-do-saved-initiatives.html").apply { writeText("$now") }
+        assertEquals(ProductPagesTest::class.java.getResource("/to-do-saved-initiatives.html")?.readText(), "$now", "the lists of now are in ${left.absolutePath}")
+    }
+
     /** product R4, R45: the settings of "To do" are kept for the tracker that the address names alone, its themes read with its own prefix, and nothing is written to a tracker, which one that HERMES only reads does not refuse; an address without a name, or with another one, keeps nothing. The list takes the largest limit of its trackers. */
     @Test
     fun keepsTheSettingsOfItsTracker() {
