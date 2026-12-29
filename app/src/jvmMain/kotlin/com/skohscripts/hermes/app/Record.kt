@@ -282,6 +282,10 @@ internal class Record private constructor(
     @Volatile
     var elsewhere: (source: String?) -> FarReader? = { null }
 
+    /** Gives those of the cached work items that the pages read, and so the forecasts of a release (product R71); set with [connect]. */
+    @Volatile
+    var counted: (List<WorkItem>) -> List<WorkItem> = { it }
+
     /** Why a learning source could not be read during this run, by path, for the learning page (R7, R35). */
     val sourceFailures: MutableMap<String, String> = ConcurrentHashMap()
 
@@ -357,7 +361,7 @@ internal class Record private constructor(
         // Without the first replay of the run, the corrected dates that the day may have already would be lost.
         if (past == null) shared.replaying?.join()
         val rows = try {
-            val (items, milestones) = withContext(Dispatchers.IO) { store.workItems(delivery.apiUrl, delivery.project) to store.milestones(delivery.apiUrl, delivery.project) }
+            val (items, milestones) = withContext(Dispatchers.IO) { counted(store.workItems(delivery.apiUrl, delivery.project)) to store.milestones(delivery.apiUrl, delivery.project) }
             val (durations, historyReadAt) = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) to store.historyReadAt(delivery.apiUrl, delivery.project) }
             withContext(Dispatchers.Default) {
                 val releases = releases(profile, items, milestones, kotlinx.datetime.LocalDate.parse(day), durations, historyRead = historyReadAt != null)

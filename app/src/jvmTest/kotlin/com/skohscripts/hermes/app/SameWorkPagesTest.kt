@@ -247,18 +247,50 @@ class SameWorkPagesTest {
         assertTrue("Mentioned with lib#7" in visible(client.page("/work-items")))
     }
 
-    /** product R11, R71: a closed work item that a person says moved leaves at the next refresh, and comes back at the one after the answer is taken back. */
+    /** product R11, R71: a closed work item that a person says moved leaves the lists and the figures at once, and an answer taken back brings it back as it was, with its days, whatever was refreshed in between; one still open stays. */
     @Test
     fun dropsWhatAPersonSaysMoved() = pages { client ->
         holdTheSameWork(closed = "2026-03-02")
-        fun numbers() = store.workItems(API, "group/lib").map { it.number }.sorted()
-        say(address("lib", 7), Said.MOVED, address("app", 12))
         client.post("/refresh")
-        assertEquals(listOf(8L), numbers())
+        fun cached() = store.workItems(API, "group/lib").single { it.number == 7L }
+        suspend fun shown() = ("lib#7" in visible(client.page("/work-items?state=all"))) to table(client.page(), "trackers").single { it[0] == "lib" }[5]
+        val before = cached()
+        assertEquals(true to "1", shown())
+        say(address("lib", 7), Said.MOVED, address("app", 12))
+        assertEquals(false to "0", shown())
+        client.post("/refresh")
+        assertEquals(false to "0", shown())
+        assertEquals(before, cached())
         assertTrue("lib#7 moved to app#12 $TITLE · 2026-03-17" in visible(client.page()))
         client.answer(*pair, "answer" to "back")
-        client.post("/refresh")
-        assertEquals(listOf(7L, 8L), numbers())
+        assertEquals(true to "1", shown())
+        assertEquals(before, cached())
+        holdTheSameWork()
+        say(address("lib", 7), Said.MOVED, address("app", 12))
+        assertEquals(true to "0", shown())
+    }
+
+    /** product R71: a move that a person says changes nothing of what a synchronisation writes in the work items that name the one that moved, in its tracker or in another. */
+    @Test
+    fun writesNothingOfAMoveThatAPersonSays() = pages { client ->
+        val row = "## Blocked by\n\n| Blocker | Source | Version | Status | Blocking |\n|---|---|---|---|---|\n| [%s](${at("lib", 7)}) | Tracker | - | open | **blocking** |\n"
+        suspend fun written(moved: Boolean): List<Any> {
+            holdTheSameWork(closed = "2026-03-02")
+            hold("app", gitLab.workItem("group/app", 11).copy(description = row.format("group/lib#7"), labels = listOf("state::blocked")), gitLab.workItem("group/app", 12))
+            hold("lib", gitLab.workItem("group/lib", 7), gitLab.workItem("group/lib", 8).copy(description = row.format("#7"), labels = listOf("state::blocked")))
+            if (moved) say(address("lib", 7), Said.MOVED, address("app", 12))
+            client.post("/refresh")
+            assertEquals(moved, "lib#7" !in visible(client.page("/work-items?state=all&tracker=lib")).substringAfter("Work items of"))
+            val before = gitLab.writes.size
+            val planned = visible(client.page("/sync/preview"))
+            client.post("/sync")
+            return listOf(planned, gitLab.writes.drop(before), gitLab.workItem("group/app", 11).description, gitLab.workItem("group/lib", 8).description)
+        }
+        // The fake tracker keeps the native links of a first synchronisation: the two compared both start with them.
+        written(moved = false)
+        val without = written(moved = false)
+        assertTrue("lib#7" in "${without[2]}" && "closed" in "${without[2]}", "${without[2]}")
+        for ((expected, said) in without.zip(written(moved = true))) assertEquals(expected, said)
     }
 
     /** product R25: the work items that are the same work follow the first one opened, and each says where the others are, in "To do" too, which keeps its order; the counts and the filters do not move. */

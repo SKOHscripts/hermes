@@ -232,8 +232,11 @@ internal fun address(filter: BacklogFilter, path: String = "/work-items"): Strin
     return if (query.isEmpty()) path else "$path?$query"
 }
 
-/** The cached work items of the tracker [one]. */
-internal fun LocalStore.workItemsOf(one: Reached): List<WorkItem> = one.profile.deliveryTracker.let { workItems(it.apiUrl, it.project) }
+/** The cached work items of the tracker [one], as the pages and the figures read them. */
+internal fun LocalStore.workItemsOf(one: Reached): List<WorkItem> = one.counted(cachedItems(one))
+
+/** Those that the cache holds, as the tracker says them: what HERMES writes rests on these (product R71). */
+internal fun LocalStore.cachedItems(one: Reached): List<WorkItem> = one.profile.deliveryTracker.let { workItems(it.apiUrl, it.project) }
 
 /** What the page shows of the tracker [of], whose [cached] work items pass or not the [filter], on [today], with their [links] in a product of several. */
 private suspend fun modelOf(of: Reached, cached: List<WorkItem>, links: TrackerLinks?, filter: BacklogFilter, store: LocalStore, today: LocalDate): BacklogModel {

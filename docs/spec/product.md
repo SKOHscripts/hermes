@@ -470,8 +470,11 @@ taken alone.
   confirmed as moved. The answers of a project that the profile no longer lists are kept and not shown.
 - **R71.** What a person confirmed counts in HERMES at once, and the page "Product" says that it is known to HERMES only:
   - *the same work*: R25, and the insight K3 (`insights.md`), whatever the days between the two;
-  - *moved*: R11, as if the tracker had said it. A closed one leaves the figures at the next refresh; one still open stays
-    and counts until it is closed;
+  - *moved*: R11, as if the tracker had said it. A closed one leaves the lists and the figures of the pages at once; one
+    still open stays and counts until it is closed. The cache keeps it as its tracker gives it, with its days
+    (`storage.md` R19): an answer taken back brings it back at once, as it was. What the learning base learns, the
+    days that a refresh follows and what HERMES writes in a tracker rest on what the trackers say, never on this answer;
+    the forecast kept of a release is that of the pages;
   - *related*: the line "Mentioned with" (R20) of both;
   - *blocks*: a link of R18 on every page, so the other is blocked in "To do", in the panels of the dependencies and
     under "Waiting for another tracker" (R26); not in a tracker whose profile names no section of blockers, where nothing
@@ -1167,8 +1170,9 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   proposals are the same work (acceptance step A2).
 - R70, R71: an answer taken back, and who may (`SameWorkPagesTest.kt::takesAnAnswerBack`,
   `SameWorkPagesTest.kt::refusesWhatIsNotProposed`, `StorageTest.kt::keepsTheAnswersOnTheSameWork`); a block known to HERMES only, on the pages and
-  not in the dependency run (`SameWorkPagesTest.kt::blocksInThePagesOnly`), a move
-  (`SameWorkPagesTest.kt::dropsWhatAPersonSaysMoved`).
+  not in the dependency run (`SameWorkPagesTest.kt::blocksInThePagesOnly`), a move, taken
+  back, of which nothing that a synchronisation writes depends (`SameWorkPagesTest.kt::dropsWhatAPersonSaysMoved`,
+  `SameWorkPagesTest.kt::writesNothingOfAMoveThatAPersonSays`).
 - R25: the grouped lines (`SameWorkPagesTest.kt::groupsTheSameWork`), and what a person confirmed taken as one
   (`SameWorkTest.kt::joinsWhatIsConfirmed`).
 - R24, R26: the three places a link is written, the waiting list (`CrossLinksTest.kt::writesTheLinkWhereItCan`,
@@ -1604,6 +1608,10 @@ repeated for several.
 - **The answers have a table of their own** (2026-12-29, #258, R23): each refresh replaces the links of a tracker
   (`item_link`) and its moves (`links.moved`), and an answer must outlive them. The two work items are kept by the address
   of their tracker, their project and their number, so a tracker renamed in the profile keeps them.
+- **What a person says moved is hidden, not dropped** (2026-12-29, #258, R71): the pages leave it out when they read the
+  cache, which keeps it. Rejected: leaving it out of the refresh, as a move that the tracker tells (R11). Its row would go
+  with its days, which an answer taken back could not bring back; and the dependency run, which no longer saw it closed,
+  left `blocked` on the work items that waited for it.
 - **A confirmed block counts at once, and is written nowhere** (2026-12-29, #258, R71): it is a fact that the person gave.
   The dependency run leaves it out, for it would write it in a description before R24 says where a link may go. Rejected:
   waiting for R24, which would let "To do" propose a work item that the person knows to be blocked.

@@ -113,7 +113,7 @@ internal class SameWorks(private val product: List<Reached>, private val store: 
         // Read before the cache: a change that comes in between is seen the next time.
         val asked = store.changes to today()
         if (asked == seen) return last
-        val items = withContext(Dispatchers.IO) { trackers.flatMap { one -> store.workItemsOf(one).map { one.ref(it.number) to it } }.toMap() }
+        val items = withContext(Dispatchers.IO) { trackers.flatMap { one -> store.cachedItems(one).map { one.ref(it.number) to it } }.toMap() }
         val given = asked.second to items.hashCode()
         if (given != read) {
             if (items.size > atMost) return last
