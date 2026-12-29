@@ -9,13 +9,16 @@ import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.learning.ChanceWorth
 import com.skohscripts.hermes.core.learning.CorrectedDates
 import com.skohscripts.hermes.core.learning.Correction
+import com.skohscripts.hermes.core.learning.DAYS_PER_WEEK
 import com.skohscripts.hermes.core.learning.FEW_RELEASES
 import com.skohscripts.hermes.core.learning.OTHERS_WEIGHT
-import com.skohscripts.hermes.core.learning.OWN_RELEASES
 import com.skohscripts.hermes.core.learning.Origin
 import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.ReleaseFigure
+import com.skohscripts.hermes.core.learning.USUAL_DAYS
+import com.skohscripts.hermes.core.learning.WORTH_RELEASES
 import com.skohscripts.hermes.core.learning.chanceWorth
+import com.skohscripts.hermes.core.learning.multiplier
 import com.skohscripts.hermes.core.learning.origins
 import java.util.Locale
 import kotlinx.datetime.LocalDate
@@ -46,11 +49,11 @@ internal class Learned(val project: BaseProject?, val replayed: Replayed?) {
 /** What a page of [viewer] shows of what the [record] learned: nothing on a shared page (machine-learning R64, R66). */
 internal fun learned(record: Record?, viewer: Viewer?): Learned? = if (viewer?.shared == true) null else Learned(record?.project, record?.past)
 
-/** What a correction rests on: the releases of the project and of the others, counted and never named, or the public projects (machine-learning R64). */
-private fun correctionText(correction: Correction): String = when {
-    correction.shipped -> message("corrected.shipped", correction.own, "$OWN_RELEASES")
-    correction.others == 0 -> message("corrected.own", correction.own)
-    else -> message("corrected.base", correction.own, correction.others, correction.projects, correction.trackers)
+/** What a correction rests on: the releases of the project and of the others, counted and never named, and the public projects (machine-learning R64). */
+private fun correctionText(correction: Correction): String {
+    if (correction.shipped) return message("corrected.shipped")
+    val read = if (correction.others == 0) message("corrected.own", correction.own) else message("corrected.base", correction.own, correction.others, correction.projects, correction.trackers)
+    return if (correction.shippedReleases == 0) read else read + " " + message("corrected.public", correction.shippedReleases)
 }
 
 /** A corrected [date], or that it is beyond the horizon of the forecasts (machine-learning R64). */
@@ -62,7 +65,7 @@ internal fun FlowContent.correctedFigures(row: Readiness, corrected: CorrectedDa
     dateFigure("corrected.figure.cautious", row, corrected.p85, message("corrected.far"))
     corrected.chance?.let { chance ->
         val worth = chanceWorth(row, corrected, past)
-        val note = worth?.let { if (it.releases < OWN_RELEASES) message("corrected.chance.few") else message("corrected.chance.worth", it.held, it.releases) }
+        val note = worth?.let { if (it.releases < WORTH_RELEASES) message("corrected.chance.few") else message("corrected.chance.worth", it.held, it.releases) }
         figure(message("corrected.figure.chance", "${row.dueDate}"), message("readiness.percent", "$chance"), note)
     }
 }
@@ -80,7 +83,7 @@ private fun rightText(origin: Origin, learned: Learned): List<String> {
 }
 
 private fun chanceText(worth: ChanceWorth) =
-    if (worth.releases < OWN_RELEASES) message("origin.right.worth.few", worth.releases) else message("origin.right.worth", worth.releases, message("origin.third.${worth.third}"), worth.held)
+    if (worth.releases < WORTH_RELEASES) message("origin.right.worth.few", worth.releases) else message("origin.right.worth", worth.releases, message("origin.third.${worth.third}"), worth.held)
 
 /**
  * The panel "Where this comes from" (machine-learning R66), closed when the page opens: for each of the [figures] of the
@@ -93,7 +96,7 @@ internal fun FlowContent.originPanel(
     if (figures.isEmpty()) return
     val replayed = learned.replayed
     val chance = one?.let { (row, corrected) -> replayed?.let { chanceWorth(row, corrected, it.past) } }
-    val origins = origins(figures, replayed?.past, learned.project ?: BaseProject("", ""), correction?.shipped == true, waiting = replayed != null && learned.project in replayed.waits, chance)
+    val origins = origins(figures, replayed?.past, learned.project ?: BaseProject("", ""), correction?.own == 0, waiting = replayed != null && learned.project in replayed.waits, chance)
     val weeks = listOfNotNull(
         message("origin.data.weeks", "${releases.sampleWeeks}", "${releases.activeWeeks}"),
         message("readiness.unreliable", "$MIN_ACTIVE_WEEKS").takeIf { releases.activeWeeks < MIN_ACTIVE_WEEKS },
@@ -113,9 +116,12 @@ internal fun FlowContent.originPanel(
                             message("origin.method.projected_end"), releases.costs?.let { message("readiness.costs.${it.source.name.lowercase()}", "$MIN_COST_SAMPLES") },
                         )
                         ReleaseFigure.FORECAST -> listOf(message("origin.method.forecast", "$FORECAST_TRIALS", "$FORECAST_SEED"))
-                        ReleaseFigure.CORRECTED_DATES -> listOfNotNull(
-                            message("origin.method.corrected_dates", factor(correction!!.half), factor(correction.cautious)), one?.let { message("origin.method.corrected_dates.days", "${it.second.median}") },
-                        )
+                        ReleaseFigure.CORRECTED_DATES -> {
+                            fun times(days: Int) = listOf(correction!!.half, correction.cautious).map { factor(multiplier(days, it)) }.toTypedArray()
+                            listOfNotNull(
+                                message("origin.method.corrected_dates", *times(USUAL_DAYS), *times(DAYS_PER_WEEK)), one?.let { message("origin.method.corrected_dates.days", "${it.second.median}", *times(it.second.median)) },
+                            )
+                        }
                         ReleaseFigure.CHANCE, ReleaseFigure.CORRECTED_CHANCE -> listOf(message("origin.method.${origin.figure.name.lowercase()}"))
                     },
                 )
@@ -125,7 +131,7 @@ internal fun FlowContent.originPanel(
                         ReleaseFigure.PROJECTED_END -> listOf(throughputText(releases.throughput))
                         ReleaseFigure.FORECAST, ReleaseFigure.CHANCE -> weeks
                         ReleaseFigure.CORRECTED_DATES, ReleaseFigure.CORRECTED_CHANCE ->
-                            listOfNotNull(correctionText(correction!!), message("origin.data.others", "${OTHERS_WEIGHT.toInt()}").takeIf { correction.others > OTHERS_WEIGHT })
+                            listOfNotNull(correctionText(correction!!), message("origin.data.others", "$OTHERS_WEIGHT").takeIf { correction.others > OTHERS_WEIGHT })
                     },
                 )
                 line("right", rightText(origin, learned))

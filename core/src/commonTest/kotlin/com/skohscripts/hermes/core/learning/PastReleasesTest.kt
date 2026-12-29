@@ -107,7 +107,7 @@ class PastReleasesTest {
     /**
      * machine-learning R10: a release weighs 1, shared between its cases, so that a long one
      * counts no more than a short one. Four releases of one case that took what was forecast, and one of twenty cases
-     * that took ten times that: half of the past did not exceed the forecast.
+     * that took ten times that, beside the public ones that weigh five: half of the past did not exceed the forecast.
      */
     @Test
     fun aReleaseWeighsOne() {
@@ -115,12 +115,13 @@ class PastReleasesTest {
         val long = past("1.0", *DoubleArray(20) { 10.0 })
         val correction = correction(short + long, project, LocalDate(2026, 6, 1))
         assertEquals(1.0 to 10.0, correction.half to correction.cautious)
-        assertEquals(80, correction.chance { it <= 1.0 })
+        assertEquals(57, correction.chance { it <= 1.1 })
     }
 
     /**
      * machine-learning R10: the releases of the other projects weigh as much as those of the project, and five of them in
-     * all at most. Six of the project, and a hundred of two others: the median stays that of the project.
+     * all at most. Six of the project, and a hundred of two others: the median stays that of the project. The public ones
+     * weigh what the others leave of these five.
      */
     @Test
     fun theOthersWeighFiveAtMost() {
@@ -128,13 +129,14 @@ class PastReleasesTest {
         val own = (1..6).map { past("0.$it", 2.0) }
         fun others(count: Int) = (1..count).map { past("0.$it", 8.0, project = BaseProject("https://other.example/api/v4", "group/${it % 2}")) }
         val many = correction(own + others(100), project, day)
-        assertEquals(listOf(6, 100, 2, 1), listOf(many.own, many.others, many.projects, many.trackers))
+        assertEquals(listOf(6, 100, 2, 1, 0), listOf(many.own, many.others, many.projects, many.trackers, many.shippedReleases))
         assertEquals(2.0 to 8.0, many.half to many.cautious)
         assertEquals(54, many.chance { it <= 2.0 })
-        // Three of the others weigh three.
-        assertEquals(66, correction(own + others(3), project, day).chance { it <= 2.0 })
+        // Three of the others weigh three, and the public ones two: half of these are under twice their forecast.
+        assertEquals(63, correction(own + others(3), project, day).chance { it <= 2.0 })
+        assertEquals(listOf(5, 2), listOf(own, own + others(3)).map { correction(it, project, day).shippedReleases })
     }
 
     private fun past(title: String, vararg misses: Double, project: BaseProject = this.project, end: LocalDate = LocalDate(2026, 5, 1)) =
-        PastRelease(project, title, end, misses.map { PastCase(LocalDate(2026, 1, 1), 100, 100, 100, (100 * it).toInt()) })
+        PastRelease(project, title, end, misses.map { PastCase(LocalDate(2026, 1, 1), 28, 28, 28, (28 * it).toInt()) })
 }

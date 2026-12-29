@@ -310,11 +310,12 @@ when work items entered releases after their start, the projected end is followe
 that counts on as much growth again.
 Teams often finish later than these forecasts say. HERMES therefore looks at the releases you already delivered, works
 out what their forecasts would have said while they were open, and gives under the cautious date a **corrected** one: the
-days that the forecast gives, times what 85 % of the past releases did not exceed. The current dates stay as they are.
-Until your project has delivered 5 releases, public projects correct the dates, and a sentence says so; as public projects
-often run very late, the cautious date can then land far away, and your own releases replace them as they come. The
-releases of your other projects, and those of your learning sources, help too: together they count for no more than 5 of
-the project's own. Under the table, the folded panel "Where this comes from" says for each figure how it was computed, on
+days that the forecast gives, corrected so that 85 % of the past releases would have held it. A short forecast is moved
+further than a long one, as releases go beyond it far more. The current dates stay as they are.
+Your own releases count from the first one, beside those of public projects, which count as much as 5 of yours in all,
+and a sentence says so. As public projects often run very late, the cautious date can land far away while you have few releases:
+it comes closer as yours add up. The releases of your other projects, and those of your learning sources, help too: they
+take the place of the public ones, and together count for no more than 5 of the project's own. Under the table, the folded panel "Where this comes from" says for each figure how it was computed, on
 which data, how often it was right in this project, and what it does not know. The corrected dates need the record of the
 history, which is on unless you turned it off; a page shared by a link shows neither them nor the panel.
 A refresh only sees what changed since the one before, so HERMES

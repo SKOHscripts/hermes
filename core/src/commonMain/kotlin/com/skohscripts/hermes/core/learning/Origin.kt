@@ -7,7 +7,7 @@ import kotlinx.datetime.daysUntil
 enum class ReleaseFigure { PROJECTED_END, FORECAST, CHANCE, CORRECTED_DATES, CORRECTED_CHANCE }
 
 /** What a figure of a release does not know (machine-learning R66): the first of these that applies. */
-enum class NotKnown { SHIPPED_FACTORS, FEW_RELEASES, HISTORY_WAITS, CHANGES }
+enum class NotKnown { NO_PAST, FEW_RELEASES, HISTORY_WAITS, CHANGES }
 
 /** Under this many past releases, what a figure was worth says little (machine-learning R66). */
 const val FEW_RELEASES = 10
@@ -35,12 +35,12 @@ fun chanceWorth(row: Readiness, corrected: CorrectedDates?, past: Past): ChanceW
 }
 
 /**
- * The origin of each of the [figures] of a page (machine-learning R66), the corrected ones being [shipped] when the past
- * is too short. The [past] is `null` when nothing measures the forecasts of the [project]; [waiting] says that the history
+ * The origin of each of the [figures] of a page (machine-learning R66), the corrected ones resting on
+ * other projects alone when it has [noPast]. The [past] is `null` when nothing measures the forecasts of the [project]; [waiting] says that the history
  * of some of its work items is not read yet; [chance] is what the corrected chance of the page was worth. The current
  * chance is read on the trials of the current dates, and is judged by them.
  */
-fun origins(figures: List<ReleaseFigure>, past: Past?, project: BaseProject, shipped: Boolean, waiting: Boolean = false, chance: ChanceWorth? = null): List<Origin> {
+fun origins(figures: List<ReleaseFigure>, past: Past?, project: BaseProject, noPast: Boolean, waiting: Boolean = false, chance: ChanceWorth? = null): List<Origin> {
     fun dates(vararg gave: (Judged) -> Int?) = gave.mapNotNull { past?.worth(project, it) }
     return figures.map { figure ->
         val worth = when (figure) {
@@ -54,7 +54,7 @@ fun origins(figures: List<ReleaseFigure>, past: Past?, project: BaseProject, shi
         Origin(
             figure, worth, chance.takeIf { figure == ReleaseFigure.CORRECTED_CHANCE },
             when {
-                corrected && shipped -> NotKnown.SHIPPED_FACTORS
+                corrected && noPast -> NotKnown.NO_PAST
                 measured != null && measured < FEW_RELEASES -> NotKnown.FEW_RELEASES
                 waiting -> NotKnown.HISTORY_WAITS
                 else -> NotKnown.CHANGES

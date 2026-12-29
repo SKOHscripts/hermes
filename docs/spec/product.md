@@ -483,8 +483,8 @@ taken alone.
 - **R34.** When a tracker of the release has no usable sample (fewer than 2 closings in the 26 weeks of the
   window), or was never read, HERMES gives no date for the whole. It gives "at the earliest" the dates of the others,
   and "without <name>: <reason>".
-- **R35.** When a product release has a past of its own kind (5 delivered product releases, or 20 releases within
-  reach), its dates are corrected as `machine-learning.md` R64 says, a product release counting as one release.
+- **R35.** When a product release has a past of its own kind, from its first delivered product release, its dates are
+  corrected as `machine-learning.md` R64 says, a product release counting as one release.
 - **R36.** When an open item of a release waits for a blocker in another tracker, and the blocker is planned later than
   the P85 date of the release (by the P85 of the blocker's own release, else by its due date), the page says "This date
   does not hold: <item> waits for <blocker>, planned on <day>". When the blocker has no date, it says "<item> waits for

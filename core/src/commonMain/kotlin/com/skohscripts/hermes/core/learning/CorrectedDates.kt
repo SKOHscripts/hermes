@@ -6,66 +6,82 @@ import com.skohscripts.hermes.core.forecast.monteCarloForecast
 import com.skohscripts.wip.forecast.Percentiles
 import com.skohscripts.wip.holidays.Workdays
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.round
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 
-/** The delivered releases of the project, or those of the base, that replace the factors HERMES ships (machine-learning R64). */
-const val OWN_RELEASES = 5
-const val BASE_RELEASES = 20
+/** Under this many past releases given such a chance, what it was worth is not said (machine-learning R65). */
+const val WORTH_RELEASES = 5
 
 /** What the releases of the other projects weigh in all at most, each release of the project weighing 1 (machine-learning R10). */
-const val OTHERS_WEIGHT = 5.0
-
-/** The factors HERMES ships, measured on public projects (machine-learning R64): what half of the past cases, then 85 % of them, did not exceed. */
-const val SHIPPED_HALF = 2.3
-const val SHIPPED_CAUTIOUS = 10.0
+const val OTHERS_WEIGHT = 5
 
 /**
- * By how much reality exceeded the forecasts of the past (machine-learning R64): the [misses] of the [own] releases of the
- * project and of [others], which come from [projects] other projects in [trackers] trackers; without any, the factors
- * that HERMES ships.
+ * The misses of the releases of 34 public projects (machine-learning § The past of the releases): what 5, 10, … 100 % of
+ * them did not exceed. Measured once, on 2026-12-29: to change them is to measure again (machine-learning § Decisions and pitfalls).
  */
-class Correction(misses: List<Percentiles.Sample>, val own: Int, val others: Int = 0, val projects: Int = 0, val trackers: Int = 0) {
-    // In the order in which their weights are added for the factors: the chance adds them the same way.
-    private val misses = misses.filter { it.weight > 0 }.sortedBy { it.value }
+private val PUBLIC_MISSES = listOf(0.189, 0.283, 0.41, 0.546, 0.707, 0.895, 1.1, 1.32, 1.57, 1.89, 2.26, 2.78, 3.28, 3.98, 4.88, 5.94, 7.68, 10.5, 17.8, 191.0)
 
-    val shipped: Boolean get() = misses.isEmpty()
+/** The forecast that counts for its own days, the longest that counts for less than its share, and how fast one counts (measured with the misses). */
+const val USUAL_DAYS = 28
+private const val LONG_DAYS = 56
+private const val COUNTS = 0.2
 
-    /** What multiplies the time to the P50, for the corrected P50 and for the corrected P85. */
-    val half: Double = Percentiles.weighted(misses, 0.5) ?: SHIPPED_HALF
-    val cautious: Double = Percentiles.weighted(misses, 0.85) ?: SHIPPED_CAUTIOUS
+/** The days that a forecast of [median] days counts for (machine-learning § The past of the releases): a short one is exceeded far more than a long one. */
+internal fun countedDays(median: Int): Double = USUAL_DAYS * (minOf(median, LONG_DAYS).toDouble() / USUAL_DAYS).pow(COUNTS) * maxOf(1.0, median.toDouble() / LONG_DAYS)
+
+/** What multiplies a forecast of [median] days to correct it by a [miss] (machine-learning R66). */
+fun multiplier(median: Int, miss: Double): Double = countedDays(median) * miss / median
+
+/**
+ * By how much reality exceeded the forecasts of the past (machine-learning R64): the [read] misses of the [own] releases of
+ * the project and of [others], which come from [projects] other projects in [trackers] trackers, beside those of the
+ * public releases that HERMES ships.
+ */
+class Correction(read: List<Percentiles.Sample>, val own: Int, val others: Int = 0, val projects: Int = 0, val trackers: Int = 0) {
+    /** The releases that the public ones count for: they complete those of the other projects (machine-learning R10). */
+    val shippedReleases: Int = maxOf(0, OTHERS_WEIGHT - others)
+
+    // In the order in which their weights are added for the dates: the chance adds them the same way.
+    private val misses = (read + PUBLIC_MISSES.map { Percentiles.Sample(it, shippedReleases.toDouble() / PUBLIC_MISSES.size) }).filter { it.weight > 0 }.sortedBy { it.value }
+
+    /** The base holds no delivered release: the public ones are alone. */
+    val shipped: Boolean get() = own + others == 0
+
+    /** The misses that half of the past, then 85 % of it, did not exceed: they multiply what the forecast counts for. */
+    val half: Double = Percentiles.weighted(misses, 0.5)!!
+    val cautious: Double = Percentiles.weighted(misses, 0.85)!!
 
     /**
      * The chance that a release ends in time, when a miss is [inTime] or not: the share of the misses that are, a whole
-     * percentage rounded down (machine-learning R65); `null` with the shipped factors. It is 85 or more exactly when the
-     * corrected P85 is in time, as both add the same weights in the same order.
+     * percentage rounded down (machine-learning R65); `null` for a project without a delivered release. It is 85 or more exactly
+     * when the corrected P85 is in time, as both add the same weights in the same order.
      */
     fun chance(inTime: (Double) -> Boolean): Int? {
-        if (shipped) return null
+        if (own == 0) return null
         val reached = misses.takeWhile { inTime(it.value) }.sumOf { it.weight }
         val total = misses.sumOf { it.weight }
         return (100 downTo 0).first { reached >= it / 100.0 * total }
     }
 }
 
-/** The [median] time to the P50, in calendar days, corrected by [factor]: a day at least. */
-private fun corrected(median: Int, factor: Double): Int = maxOf(1, round(median * factor).toInt())
+/** The [median] time to the P50, in calendar days, corrected by a [miss]: a day at least. */
+private fun corrected(median: Int, miss: Double): Int = maxOf(1, round(countedDays(median) * miss).toInt())
 
 /**
  * The correction of a forecast made on [day] for a release of [project], from the releases of [past] that ended before
  * that day (machine-learning R10, R64). A release of the project weighs 1, those of the other projects as much, and 5 in
- * all at most, whatever the number of days each was replayed on. The [release] to correct never counts for itself: 90 % of
- * its work items may be done already.
+ * all at most, whatever the number of days each was replayed on; the public ones complete these 5. The [release] to
+ * correct never counts for itself: 90 % of its work items may be done already.
  */
 fun correction(past: List<PastRelease>, project: BaseProject, day: LocalDate, release: String? = null): Correction {
     val ended = past.filter { it.end < day && !(it.project == project && it.title == release) }
     val (own, others) = ended.partition { it.project == project }
-    if (own.size < OWN_RELEASES && ended.size < BASE_RELEASES) return Correction(emptyList(), own.size)
-    fun misses(releases: List<PastRelease>, weight: Double) = releases.flatMap { release -> release.cases.map { Percentiles.Sample(it.took.toDouble() / it.p50, weight / release.cases.size) } }
+    fun misses(releases: List<PastRelease>, weight: Double) = releases.flatMap { release -> release.cases.map { Percentiles.Sample(it.took / countedDays(it.p50), weight / release.cases.size) } }
     val projects = others.map { it.project }.distinct()
-    return Correction(misses(own, 1.0) + misses(others, minOf(1.0, OTHERS_WEIGHT / others.size)), own.size, others.size, projects.size, projects.distinctBy { it.tracker }.size)
+    return Correction(misses(own, 1.0) + misses(others, minOf(1.0, OTHERS_WEIGHT.toDouble() / others.size)), own.size, others.size, projects.size, projects.distinctBy { it.tracker }.size)
 }
 
 /**
@@ -76,19 +92,19 @@ data class CorrectedDates(val p50: LocalDate?, val p85: LocalDate?, val chance: 
 
 /**
  * The corrected dates of the release of [row] on [today] (machine-learning R64), `null` when it has no forecast: the time
- * to the P50 when each open work item counts as one, over the weekly [samples] of its project, times the factors of the
- * [correction] of that day. A day off moves to the next working day.
+ * to the P50 when each open work item counts as one, over the weekly [samples] of its project, corrected by the misses of
+ * the [correction] of that day. A day off moves to the next working day.
  */
 fun correctedDates(row: Readiness, samples: List<Int>, correction: Correction, holidays: Set<LocalDate> = emptySet()): CorrectedDates? {
     if (row.forecastP50 == null) return null
     val median = monteCarloForecast(samples, row.remaining.toDouble()).p50?.times(DAYS_PER_WEEK) ?: return null
-    fun after(factor: Double): LocalDate? {
-        val days = corrected(median, factor)
+    fun after(miss: Double): LocalDate? {
+        val days = corrected(median, miss)
         if (days > HORIZON_WEEKS * DAYS_PER_WEEK) return null
         val day = row.projectedFrom.plus(days, DateTimeUnit.DAY)
         return if (Workdays.isWorkday(day, holidays)) day else Workdays.addBusinessDays(day, 1, holidays)
     }
-    return CorrectedDates(after(correction.half), after(correction.cautious), row.dueDate?.let { due -> correction.chance { factor -> after(factor)?.let { it <= due } == true } }, median, correction)
+    return CorrectedDates(after(correction.half), after(correction.cautious), row.dueDate?.let { due -> correction.chance { miss -> after(miss)?.let { it <= due } == true } }, median, correction)
 }
 
 /**
@@ -108,7 +124,7 @@ class Judged(val release: PastRelease, val case: PastCase, val correction: Corre
     val correctedP50: Int get() = corrected(case.p50, correction.half)
     val correctedP85: Int get() = corrected(case.p50, correction.cautious)
 
-    /** The corrected chance that it ended within so many [days]; `null` with the shipped factors. */
+    /** The corrected chance that it ended within so many [days]; `null` when no release of the project had ended. */
     fun chance(days: Int): Int? = correction.chance { corrected(case.p50, it) <= days }
 }
 
