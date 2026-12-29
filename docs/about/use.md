@@ -390,7 +390,9 @@ days, or between two dates. It opens on the figures of the period: what was crea
 joined a release, and the delivery time of the team. Under them, each figure is compared with the previous period,
 then come the releases still ahead. A label named in the profile lists the work items to raise at another meeting.
 HERMES notes, at each refresh, the day a work item entered its release, its workflow state and its blocked state: the
-first refresh starts from the dates of the tracker, and the ages get exact from then on. Give your profile a country,
+first refresh starts from the dates of the tracker, and the ages get exact from then on. Until the report knows these
+days for a period, it writes "–" in place of what got blocked or joined a release, and says from which day the figure
+is right. Give your profile a country,
 and the days your team does not work, for the projections to skip them.
 
 The "Links" page records which work items answer a request of a stakeholder: give the number of the request and

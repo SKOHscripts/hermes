@@ -116,6 +116,7 @@ class LocalStore private constructor(
             for (m in milestones) {
                 q.insertMilestone(tracker, project, m.id, m.title, if (m.open) 1 else 0, m.startDate, m.dueDate, m.description, m.webUrl)
             }
+            if (refreshedAt(tracker, project) == null) saveSetting(tracker, project, FIRST_READ_ON, today().toString())
             q.setRefreshedAt(tracker, project, clock.instant().toEpochMilli())
             val day = today().toString()
             database.snapshotQueries.deleteDay(tracker, project, day)
@@ -180,6 +181,13 @@ class LocalStore private constructor(
     /** Records what [release] counted on [day], `YYYY-MM-DD`; fails when the store has a snapshot of that release and day (storage R27). */
     fun addSnapshot(tracker: String, project: String, day: String, release: String, open: Int, closed: Int) =
         database.snapshotQueries.insert(tracker, project, day, release, open.toLong(), closed.toLong())
+
+    /**
+     * The day of the first refresh of a project, up to which its entry days may be bounds (storage R19), or that of its oldest snapshot
+     * when it is earlier; `null` when it has neither.
+     */
+    fun firstReadOn(tracker: String, project: String): kotlinx.datetime.LocalDate? =
+        listOfNotNull(setting(tracker, project, FIRST_READ_ON), database.snapshotQueries.firstDay(tracker, project).executeAsOne().day).minOrNull()?.let(kotlinx.datetime.LocalDate::parse)
 
     /** When the history of the tracker was last read for a project, `null` when it never was (storage R25). */
     fun historyReadAt(tracker: String, project: String): Instant? = setting(tracker, project, HISTORY_READ_AT)?.let(Instant::parse)
@@ -392,6 +400,9 @@ class LocalStore private constructor(
     companion object {
         /** Backups kept per item, as in the reference (GRD-07, GRD-14). */
         const val BACKUPS_KEPT = 20
+
+        /** The setting of a project that keeps the day of its first refresh (storage R19). */
+        private const val FIRST_READ_ON = "firstReadOn"
 
         /** The setting of a project that keeps when the history of the tracker was read (storage R25). */
         private const val HISTORY_READ_AT = "historyReadAt"

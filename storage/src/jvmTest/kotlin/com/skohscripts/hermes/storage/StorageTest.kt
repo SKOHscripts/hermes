@@ -475,6 +475,32 @@ class StorageTest {
         }
     }
 
+    /** storage R19: the day of the first refresh of a project stays, whatever comes after it; that of an older snapshot stands for it, and a project never read has none. */
+    @Test
+    fun keepsTheDayOfTheFirstRefresh() {
+        val clock = MovingClock(Instant.parse("2026-03-18T09:00:00Z"))
+        val file = file()
+        LocalStore.open(file, clock).use { store ->
+            fun first(project: String = "group/app") = store.firstReadOn(tracker, project)?.toString()
+            store.saveWorkItem(tracker, "group/app", item(1))
+            assertEquals(null, first())
+            store.replaceProjectCache(tracker, "group/app", listOf(item(1)), emptyList())
+            clock.now = clock.now.plusSeconds(3 * 86_400)
+            store.replaceProjectCache(tracker, "group/app", listOf(item(1).copy(milestone = "1.0")), emptyList())
+            store.replaceProjectCache(tracker, "group/other", emptyList(), emptyList())
+            assertEquals(listOf("2026-03-18", "2026-03-21", null), listOf(first(), first("group/other"), first("group/none")))
+            store.addSnapshot(tracker, "group/app", "2026-02-01", "1.0", 1, 0)
+            assertEquals("2026-02-01", first())
+        }
+        // A version before this one kept the snapshots, and not the day.
+        sql(file, "DELETE FROM setting", "DELETE FROM release_snapshot WHERE day = '2026-02-01'")
+        LocalStore.open(file, clock).use { store ->
+            clock.now = clock.now.plusSeconds(86_400)
+            store.replaceProjectCache(tracker, "group/app", emptyList(), emptyList())
+            assertEquals(listOf("2026-03-21", null), listOf("group/app", "group/other").map { store.firstReadOn(tracker, it)?.toString() })
+        }
+    }
+
     /** storage R25, R30: the history of the tracker replaces the entry days of the items named and the durations of the project, within the days kept, and dates the reading and its data. */
     @Test
     fun replacesTheRecordedHistory() {

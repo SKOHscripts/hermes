@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
@@ -34,6 +35,7 @@ import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.core.report.Better
 import com.skohscripts.hermes.core.report.CLOSED_GROUP
 import com.skohscripts.hermes.core.report.Indicator
+import com.skohscripts.hermes.core.report.KnownFrom
 import com.skohscripts.hermes.core.report.PeriodStats
 import com.skohscripts.hermes.core.report.REPORT_DAYS
 import com.skohscripts.hermes.core.report.REPORT_DAYS_RANGE
@@ -50,7 +52,10 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
@@ -104,8 +109,10 @@ internal class Report(
  * The report on [today] for the period the address asks (weekly-report R1): a free range from [since], capped at
  * today, when that day reads; else a sliding window of [days], 7 by default, from 1 to 3650.
  */
-internal fun report(profile: Profile, items: List<WorkItem>, milestones: List<Milestone>, durations: List<StateDuration>, today: LocalDate, days: String?, since: String?, until: String?): Report {
-    val window = window(items, today, days, since, until)
+internal fun report(
+    profile: Profile, items: List<WorkItem>, milestones: List<Milestone>, durations: List<StateDuration>, today: LocalDate, days: String?, since: String?, until: String?, known: KnownFrom = KnownFrom(),
+): Report {
+    val window = window(items, today, days, since, until, listOf(known))
     val free = since?.let { runCatching { LocalDate.parse(it) }.getOrNull() } != null
     val states = profile.dependencies?.workflowStates.orEmpty()
     return Report(
@@ -158,7 +165,7 @@ private fun productReport(read: List<TrackerReport>, days: String?, since: Strin
         }.ifEmpty { listOf(null) }
     }
     val first = parts.first()
-    val window = window(items, first.today, days, since, until)
+    val window = window(items, first.today, days, since, until, parts.map { it.window.known.single() })
     val delivery = deliveryTime(read.flatMap { flowItems(it.items, it.of.profile.dependencies?.workflowStates.orEmpty()) })
     val report = Report(
         first.profile, first.today, first.days, window, reportPeriodStats(items, window, emptyList(), stateOf, releaseOf, assigneesOf), delivery,
@@ -174,10 +181,37 @@ private fun productReport(read: List<TrackerReport>, days: String?, since: Strin
 }
 
 /** The period that the address asks (weekly-report R1). */
-private fun window(items: List<WorkItem>, today: LocalDate, days: String?, since: String?, until: String?): ReportWindow {
+private fun window(items: List<WorkItem>, today: LocalDate, days: String?, since: String?, until: String?, known: List<KnownFrom>): ReportWindow {
     fun date(text: String?) = text?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     val from = date(since)?.let { minOf(it, today) }
-    return if (from == null) reportWindow(items, today, slidingDays(days)) else reportWindow(items, today, since = from, until = minOf(date(until) ?: today, today))
+    return if (from == null) reportWindow(items, today, slidingDays(days), known = known) else reportWindow(items, today, since = from, until = minOf(date(until) ?: today, today), known = known)
+}
+
+/** From which day the entry days of the project of [profile] are known (weekly-report R12): the one after its first refresh, unless the history of the tracker settled them (storage R24). */
+private fun LocalStore.knownFrom(profile: Profile): KnownFrom {
+    val delivery = profile.deliveryTracker
+    val next = firstReadOn(delivery.apiUrl, delivery.project)?.plus(DatePeriod(days = 1))
+    val read = historyReadAt(delivery.apiUrl, delivery.project) != null
+    // Without dependencies nothing is ever blocked (storage R19).
+    return KnownFrom(next.takeUnless { profile.dependencies == null || read && profile.hasBlockedLabel }, next.takeUnless { read })
+}
+
+/** Whether the history of the tracker settles the blocked days (storage R24). */
+private val Profile.hasBlockedLabel get() = !dependencies?.blockedLabel.isNullOrEmpty()
+
+/** Why "–" stands for figures of the [report] of a tracker or of the period before, and from which day they are right (weekly-report R12); `null` when none is missing. */
+private fun notKnown(report: Report, of: Reached): String? {
+    val known = report.window.known.single()
+    val before = report.stats.previousSince
+    val (blockages, entries) = !known.blockages(before) to !known.entries(before)
+    val next = (if (blockages) known.blocked else known.release.takeIf { entries }) ?: return null
+    val history = Capability.HISTORY in of.tracker.capabilities
+    // The history settles the releases, and the blocked days by a label only (storage R24).
+    val all = history && (!blockages || of.profile.hasBlockedLabel)
+    val figures = message(if (!entries) "report.notKnown.blockages" else if (!blockages) "report.notKnown.entries" else "report.notKnown.both")
+    return message(
+        "report.notKnown", of.name ?: message("report.notKnown.project"), "${next.minus(DatePeriod(days = 1))}", figures, "$next", if (all) message("report.notKnown.history") else "",
+    ) + if (history && !all && entries) " " + message("report.notKnown.entriesAlone") else ""
 }
 
 private fun slidingDays(days: String?) = (days?.toIntOrNull() ?: REPORT_DAYS).coerceIn(REPORT_DAYS_RANGE)
@@ -204,9 +238,9 @@ internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, 
                 val (items, milestones, refreshedAt) = withContext(Dispatchers.IO) {
                     Triple(store.workItems(delivery.apiUrl, delivery.project), store.milestones(delivery.apiUrl, delivery.project), store.refreshTime(delivery))
                 }
-                val durations = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) }
+                val (durations, known) = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) to store.knownFrom(of.profile) }
                 // The forecast of the releases is computed off the request thread (forecast § Non-functional requirements).
-                TrackerReport(of, refreshedAt, items, withContext(Dispatchers.Default) { report(of.profile, items, milestones, durations, day, query["days"], query["since"], query["until"]) })
+                TrackerReport(of, refreshedAt, items, withContext(Dispatchers.Default) { report(of.profile, items, milestones, durations, day, query["days"], query["since"], query["until"], known) })
             }
             // Figures that are all 0 would read as a quiet week: a tracker never read is in no total (product R46).
             val several = shown.size > 1
@@ -271,9 +305,10 @@ private fun FlowContent.item(item: WorkItem, of: Reached) {
     +" ${item.title}"
 }
 
-/** A list of work items, [LISTED] at most, each followed by what [detail] says of it; "None." when empty (weekly-report R7, R8). */
-private fun FlowContent.itemList(name: String?, of: (WorkItem) -> Reached, heading: String, items: List<WorkItem>, detail: (WorkItem) -> List<String?>) {
-    blockHeading(name, message(heading, "${items.size}"))
+/** A list of work items, [LISTED] at most, each followed by what [detail] says of it; "None." when empty (weekly-report R7, R8), and nothing when it is not [known] (R12). */
+private fun FlowContent.itemList(name: String?, of: (WorkItem) -> Reached, heading: String, items: List<WorkItem>, known: Boolean = true, detail: (WorkItem) -> List<String?>) {
+    blockHeading(name, message(heading, if (known) "${items.size}" else NO_VALUE))
+    if (!known) return empty(message("report.notKnown.list"))
     if (items.isEmpty()) return empty(message("report.none"))
     ul {
         for (item in items.take(LISTED)) {
@@ -289,15 +324,18 @@ private fun FlowContent.itemList(name: String?, of: (WorkItem) -> Reached, headi
     }
 }
 
+/** What stands for a missing figure: a lead time that no work item gives is not one that HERMES does not know yet (weekly-report R3, R12). */
+private fun missing(indicator: Indicator) = if (indicator.key == "lead") message("report.unknown") else NO_VALUE
+
 private fun figure(indicator: Indicator, value: Double?): String = when {
-    value == null -> message("report.unknown")
+    value == null -> missing(indicator)
     indicator.key == "lead" -> "%.1f".format(Locale.ROOT, value)
     else -> "${value.toInt()}"
 }
 
 /** The change of an indicator: its direction, its signed difference, and whether that is better or worse (weekly-report R3). */
 private fun change(indicator: Indicator): String {
-    val delta = indicator.delta ?: return message("report.unknown")
+    val delta = indicator.delta ?: return missing(indicator)
     if (delta == 0.0) return message("report.change.equal")
     val judged = when (indicator.better) {
         Better.NEUTRAL -> ""
@@ -383,6 +421,8 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
     fun at(item: WorkItem) = product?.trackers?.get(placeOf(item.number)) ?: of
     fun split(part: (Int) -> String?): String? = product?.let { all -> all.trackers.indices.mapNotNull { place -> part(place)?.let { "${all.trackers[place].name} $it" } }.joinToString(" · ").ifEmpty { null } }
     fun count(of: (Report) -> Int) = split { place -> "${of(product!!.parts[place])}" }
+    fun ReportWindow.blockages() = if (true in blockagesKnown) "${newBlockages.size}" else NO_VALUE
+    fun ReportWindow.entries() = if (true in entriesKnown) "${releaseEntries.size}" else NO_VALUE
     val toRaise = if (product == null) of.place("to-raise") else "to-raise"
     val window = report.window
     val stats = report.stats
@@ -393,14 +433,18 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
         dl("figures") {
             figure(message("report.figure.created"), "${window.created.size}", count { it.window.created.size })
             figure(message("report.figure.closed"), "${window.closed.size}", count { it.window.closed.size })
-            figure(message("report.figure.blockages", window.newBlockages.size), "${window.newBlockages.size}", count { it.window.newBlockages.size })
-            figure(message("report.figure.entries", window.releaseEntries.size), "${window.releaseEntries.size}", count { it.window.releaseEntries.size })
+            figure(message("report.figure.blockages", window.newBlockages.size), window.blockages(), split { place -> product!!.parts[place].window.blockages() })
+            figure(message("report.figure.entries", window.releaseEntries.size), window.entries(), split { place -> product!!.parts[place].window.entries() })
             val delivery = report.delivery
             val each = split { place -> product!!.parts[place].delivery.let { if (it.sampleSize > 0) "${it.days}" else null } }
             if (delivery.sampleSize > 0) figure(message("report.figure.delivery"), "${delivery.days}", listOfNotNull(message("readiness.percent", "${delivery.targetPercent}"), each).joinToString(" · "))
             report.flagged?.let { flagged -> figure(message("report.figure.toRaise"), "${flagged.size}", count { it.flagged?.size ?: 0 }, href = "#$toRaise") }
         }
-        div("method") { p(SECONDARY) { +message("report.period", "${window.since}", "${window.until}", window.days) } }
+        div("method") {
+            p(SECONDARY) { +message("report.period", "${window.since}", "${window.until}", window.days) }
+            val each = product?.let { it.parts.zip(it.trackers) } ?: listOf(report to of)
+            for (said in each.mapNotNull { (one, tracker) -> notKnown(one, tracker) }) p(SECONDARY) { dated(said) }
+        }
     }
 
     report.flagged?.let { flagged ->
@@ -438,7 +482,7 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
                         td {
                             span(MONO) { +figure(indicator, of(indicator)) }
                             // A tracker without lead time has no part in the median.
-                            parts(split { place -> product!!.parts[place].stats.indicators[index].let { part -> of(part)?.let { figure(part, it) } } })
+                            parts(split { place -> product!!.parts[place].stats.indicators[index].let { part -> figure(part, of(part)).takeUnless { of(part) == null && part.key == "lead" } } })
                         }
                     }
                     // A change for the worse is the one to look at (application-theme R8).
@@ -508,8 +552,8 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
 
     itemList(tracker, ::at, "report.created", window.created) { listOf(it.createdAt?.take(10), it.milestone) }
     itemList(tracker, ::at, "report.closed", window.closed) { listOf(it.closedAt?.take(10), it.milestone) }
-    itemList(tracker, ::at, "report.newBlockages", window.newBlockages) { listOf(message("report.blockedSince", it.blockedSince.orEmpty())) }
-    itemList(tracker, ::at, "report.releaseEntries", window.releaseEntries) { listOf(message("report.entered", it.milestone.orEmpty(), it.releaseSince.orEmpty())) }
+    itemList(tracker, ::at, "report.newBlockages", window.newBlockages, true in window.blockagesKnown) { listOf(message("report.blockedSince", it.blockedSince.orEmpty())) }
+    itemList(tracker, ::at, "report.releaseEntries", window.releaseEntries, true in window.entriesKnown) { listOf(message("report.entered", it.milestone.orEmpty(), it.releaseSince.orEmpty())) }
 
     // The releases of the product follow what waits for another tracker (product R46).
     if (product == null) releases(of, ongoing(report).map { of to it }, report.today, report.releases.exampleDays)

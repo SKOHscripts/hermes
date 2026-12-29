@@ -2,7 +2,10 @@ package com.skohscripts.hermes.core.report
 
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.product.planKey
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -139,5 +142,38 @@ class WeeklyReportTest {
         )
         assertEquals(listOf(3L, 1L, 2L, 5L), numbers(flaggedItems(flagged, "to-raise")))
         assertEquals(emptyList(), flaggedItems(flagged, null) + flaggedItems(flagged, "") + flaggedItems(flagged, "absent"))
+    }
+
+    /** weekly-report R12: the entries of a period that starts before their days are known are missing, not 0, and a change lacks them; of two trackers, the one that knows is counted alone, and compared with itself alone. */
+    @Test
+    fun countsNoEntryOfTheDaysNotKnown() {
+        fun entries(items: List<WorkItem>, known: List<KnownFrom>): Pair<ReportWindow, PeriodStats> {
+            val window = reportWindow(items, today, known = known)
+            return window to reportPeriodStats(items, window, states)
+        }
+        fun PeriodStats.of(key: String) = indicators.single { it.key == key }
+        val day = LocalDate(2026, 3, 11)
+        // The period starts on the first day known, the one before it does not.
+        val (window, stats) = entries(items, listOf(KnownFrom(blocked = day.plus(DatePeriod(days = 1)), release = day)))
+        assertEquals(emptyList<Long>() to listOf(1L, 7L), numbers(window.newBlockages) to numbers(window.releaseEntries))
+        assertEquals(listOf(false) to listOf(true), window.blockagesKnown to window.entriesKnown)
+        assertEquals(Indicator("blocked", null, null, Better.DOWN), stats.of("blocked"))
+        assertEquals(Indicator("milestone", 2.0, null, Better.NEUTRAL), stats.of("milestone"))
+        assertEquals(listOf(null, null, null), listOf(stats.newBlockageAverageAge, stats.of("blocked").delta, stats.of("milestone").delta))
+        // What the tracker dates by itself stays, and the day the period before starts on is enough for both.
+        assertEquals(listOf(1.0, 2.0, -1.0), stats.indicators.take(3).map { it.delta })
+        val before = LocalDate(2026, 3, 3)
+        assertEquals(reportPeriodStats(items, reportWindow(items, today), states).indicators, entries(items, listOf(KnownFrom(before, before))).second.indicators)
+
+        // The second tracker holds the same work items, and does not know the period before.
+        val two = items + items.map { it.copy(number = planKey(1, it.number)) }
+        val (both, halves) = entries(two, listOf(KnownFrom(), KnownFrom(day, day)))
+        assertEquals(4 to 4, both.newBlockages.size to both.releaseEntries.size)
+        assertEquals(Indicator("milestone", 4.0, 1.0, Better.NEUTRAL, comparable = false), halves.of("milestone"))
+        assertNull(halves.of("milestone").delta)
+        val (one, alone) = entries(two, listOf(KnownFrom(), KnownFrom(today, today)))
+        assertEquals(listOf(1L, 5L) to listOf(1L, 7L), numbers(one.newBlockages) to numbers(one.releaseEntries))
+        assertEquals(listOf(1.0, 1.0), listOf(alone.of("blocked").delta, alone.of("milestone").delta))
+        assertEquals(4.5, alone.newBlockageAverageAge)
     }
 }

@@ -221,7 +221,10 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   update for the state and for the blocked state (PRV-23). An item the cache held keeps a day while what it dates
   is the same as at the last refresh, gets the current day when it changed or when the day was missing, and loses
   the day of what it holds no more (PRV-04). Without the `dependencies` of the profile only the release is
-  followed. The days are local: nothing of them is read from the tracker or written to it.
+  followed. The days are local: nothing of them is read from the tracker or written to it. HERMES keeps the day of the
+  first refresh of a project, up to which these bounds may stand for a day it does not know (`weekly-report.md` R12); the
+  day of the oldest snapshot of the project (R23) stands for it when it is earlier, or when an earlier version read the
+  project first.
 - **R20.** When a work item the cache held leaves a workflow state, for another or for none, HERMES records the
   whole days from the day it entered it to the current day, with the state and the day of the record, for its
   project; nothing when the entry day is missing, unreadable or after the current day, or when the work item was closed
@@ -565,7 +568,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   blocked label, a declared blocker, one of another project, a lifted request, and without dependencies
   (`EntryDaysTest.kt::readsWhatAnItemHolds`); the previous item and the day the store hands to the tracking at a
   refresh and at a save, and the item it keeps (`StorageTest.kt::keepsTheEntryDaysTheTrackingGives`);
-  `StoreTest.kt::refreshFollowsTheEntryDays`.
+  `StoreTest.kt::refreshFollowsTheEntryDays`; the day of the first refresh, which no later one changes, that of an older
+  snapshot, and none (`StorageTest.kt::keepsTheDayOfTheFirstRefresh`).
 - R20: the days in the state left, and the cases that give none (`EntryDaysTest.kt::measuresTheStateLeft`); the
   durations recorded per project, kept 550 days, deleted by the next recording
   (`StorageTest.kt::recordsTheDurationsOfTheStatesLeft`).
@@ -716,6 +720,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `itemHistory` (core) | `now: Held`, `milestoneEvents`, `labelEvents`, `workflowStates`, `blockedLabel` | an `ItemHistory(release, state, blocked, stays)`, each `Stay(state, days, leftOn)` (R24) |
 | `holding` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex`, `requestLink: Regex`, `elsewhere: FarReader?` | what a work item holds, `(WorkItem) -> Held`, shared with `entryTracking` |
 | `replaceHistory` | `tracker`, `project`, `days: Map<Long, EntryDays>`, `stays: List<Stay>` | nothing; one transaction (R25) |
+| `firstReadOn` | `tracker`, `project` | `LocalDate?`, the day of the first refresh, kept as the setting `firstReadOn` of the project, or that of its oldest snapshot when it is earlier (R19) |
 | `historyReadAt` | `tracker`, `project` | `Instant?`, kept as the setting `historyReadAt` of the project (R25) |
 | `historyDataAt` | `tracker`, `project` | `Instant?`, the time of the refresh whose data that reading looked at, kept as the setting `historyDataAt` of the project; `historyReadAt` when an earlier version made the reading, without keeping it (R30) |
 | `backfillHistory` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings` and `DependencySettings?`, the link to a request (`dependencies.md` R45), the record of the learning base or `null`, and what hears how far it is, `(read, items)` | `BackfillCounts(items, releases, stays, skipped)`; throws the `TrackerException` that stopped it (R25) |

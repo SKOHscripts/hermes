@@ -6,6 +6,7 @@ import com.skohscripts.hermes.core.forecast.day
 import com.skohscripts.hermes.core.forecast.leadDays
 import com.skohscripts.hermes.core.forecast.oneDecimal
 import com.skohscripts.hermes.core.forecast.percentile
+import com.skohscripts.hermes.core.product.placeOf
 import com.skohscripts.hermes.core.queues.workflowState
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -29,7 +30,19 @@ const val SHARES_KEPT = 8
 /** The group of the closed work items in the distribution by state (weekly-report R6). */
 const val CLOSED_GROUP = "closed"
 
-/** The period of a report, both days included, and what happened in it (weekly-report R1, R2). */
+/**
+ * From which day the blocked days and the release days of a tracker are known (weekly-report R12): those of before its first
+ * refresh are bounds (storage R19). `null` when they all are.
+ */
+data class KnownFrom(val blocked: LocalDate? = null, val release: LocalDate? = null) {
+    /** Whether the blocked days of a period that starts on [since] are known. */
+    fun blockages(since: LocalDate) = blocked == null || blocked <= since
+
+    /** Whether its release days are. */
+    fun entries(since: LocalDate) = release == null || release <= since
+}
+
+/** The period of a report, both days included, and what happened in it (weekly-report R1, R2), from trackers that each know their days from [known] (R12). */
 class ReportWindow(
     val since: LocalDate,
     val until: LocalDate,
@@ -37,16 +50,26 @@ class ReportWindow(
     val closed: List<WorkItem>,
     val newBlockages: List<WorkItem>,
     val releaseEntries: List<WorkItem>,
+    val known: List<KnownFrom> = listOf(KnownFrom()),
 ) {
+    /** Whether each tracker knows the blocked days of the whole period (weekly-report R12). */
+    val blockagesKnown: List<Boolean> get() = known.map { it.blockages(since) }
+
+    /** Whether each tracker knows the release days of the whole period (weekly-report R12). */
+    val entriesKnown: List<Boolean> get() = known.map { it.entries(since) }
+
     /** The calendar days the period covers. */
     val days: Int get() = since.daysUntil(until) + 1
 }
 
 /**
  * The period of a report on [today] (weekly-report R1): from [since] to [until], today without it, the two swapped
- * when reversed; without [since], the [days] before [until] and that day. With what happened in it (weekly-report R2).
+ * when reversed; without [since], the [days] before [until] and that day. With what happened in it (weekly-report R2). Of
+ * several trackers, [known] has one element each, in the place that the number of a work item holds (`planKey`).
  */
-fun reportWindow(items: List<WorkItem>, today: LocalDate, days: Int = REPORT_DAYS, since: LocalDate? = null, until: LocalDate? = null): ReportWindow {
+fun reportWindow(
+    items: List<WorkItem>, today: LocalDate, days: Int = REPORT_DAYS, since: LocalDate? = null, until: LocalDate? = null, known: List<KnownFrom> = listOf(KnownFrom()),
+): ReportWindow {
     val end = until ?: today
     val start = since ?: end.minus(DatePeriod(days = days))
     val (from, to) = if (start > end) end to start else start to end
@@ -55,17 +78,18 @@ fun reportWindow(items: List<WorkItem>, today: LocalDate, days: Int = REPORT_DAY
         from, to,
         items.filter { inside(it.createdAt) }.sortedByDescending { it.createdAt },
         items.filter { inside(it.closedAt) }.sortedByDescending { it.closedAt },
-        items.filter { it.state == WorkItemState.OPEN && inside(it.blockedSince) },
-        items.filter { it.state == WorkItemState.OPEN && it.milestone != null && inside(it.releaseSince) },
+        items.filter { it.state == WorkItemState.OPEN && inside(it.blockedSince) && known[placeOf(it.number)].blockages(from) },
+        items.filter { it.state == WorkItemState.OPEN && it.milestone != null && inside(it.releaseSince) && known[placeOf(it.number)].entries(from) },
+        known,
     )
 }
 
 /** Which way an indicator gets better (weekly-report R3). */
 enum class Better { UP, DOWN, NEUTRAL }
 
-/** A figure of the period against the previous one (weekly-report R3); [delta] is `null` when one of the two is missing. */
-data class Indicator(val key: String, val value: Double?, val previous: Double?, val better: Better) {
-    val delta: Double? get() = if (value == null || previous == null) null else oneDecimal(value - previous)
+/** A figure of the period against the previous one (weekly-report R3); [delta] is `null` when one of the two is missing, or when they do not count the same trackers (R12). */
+data class Indicator(val key: String, val value: Double?, val previous: Double?, val better: Better, val comparable: Boolean = true) {
+    val delta: Double? get() = if (value == null || previous == null || !comparable) null else oneDecimal(value - previous)
 }
 
 /** The work items created and closed in seven days of the period, or fewer at its end (weekly-report R5). */
@@ -104,17 +128,20 @@ fun reportPeriodStats(
 ): PeriodStats {
     val previousUntil = window.since.minus(DatePeriod(days = 1))
     val previousSince = previousUntil.minus(DatePeriod(days = window.days - 1))
-    val previous = reportWindow(items, previousUntil, since = previousSince, until = previousUntil)
+    val previous = reportWindow(items, previousUntil, since = previousSince, until = previousUntil, known = window.known)
     fun leads(of: ReportWindow) = of.closed.filterNot { it.notDelivered }.mapNotNull { leadDays(it.createdAt, it.closedAt) }.sorted()
     fun median(leads: List<Double>) = if (leads.isEmpty()) null else oneDecimal(percentile(leads, 0.5))
     val leads = leads(window)
-    fun count(key: String, better: Better, of: (ReportWindow) -> Int) = Indicator(key, of(window).toDouble(), of(previous).toDouble(), better)
+    fun count(key: String, better: Better, knows: (ReportWindow) -> List<Boolean> = { listOf(true) }, of: (ReportWindow) -> Int): Indicator {
+        val (value, before) = listOf(window, previous).map { period -> of(period).toDouble().takeIf { true in knows(period) } }
+        return Indicator(key, value, before, better, comparable = value == null || before == null || knows(window) == knows(previous))
+    }
     val indicators = listOf(
         count("created", Better.NEUTRAL) { it.created.size },
         count("closed", Better.UP) { it.closed.size },
         count("net", Better.DOWN) { it.created.size - it.closed.size },
-        count("blocked", Better.DOWN) { it.newBlockages.size },
-        count("milestone", Better.NEUTRAL) { it.releaseEntries.size },
+        count("blocked", Better.DOWN, { it.blockagesKnown }) { it.newBlockages.size },
+        count("milestone", Better.NEUTRAL, { it.entriesKnown }) { it.releaseEntries.size },
         Indicator("lead", median(leads), median(leads(previous)), Better.DOWN),
     )
     val slices = generateSequence(window.since) { it.plus(DatePeriod(days = SLICE_DAYS)) }.takeWhile { it <= window.until }.map { start ->

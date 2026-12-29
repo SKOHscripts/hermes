@@ -4,6 +4,10 @@ DELETE FROM release_snapshot WHERE tracker = ? AND project = ? AND day = ?;
 insert:
 INSERT INTO release_snapshot (tracker, project, day, release, open, closed) VALUES (?, ?, ?, ?, ?, ?);
 
+-- The day of the oldest snapshot of a project (storage R19).
+firstDay:
+SELECT min(day) AS day FROM release_snapshot WHERE tracker = ? AND project = ?;
+
 -- The snapshots of a release, oldest day first (storage R23).
 ofRelease:
 SELECT day, open, closed FROM release_snapshot

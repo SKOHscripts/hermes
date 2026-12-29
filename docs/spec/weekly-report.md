@@ -9,7 +9,7 @@ and the ongoing releases, on the page "Report". Files covered:
 
 Status: implemented on 2026-12-19 (#135); the days off of the example (the end of R10) on 2026-12-27 (#345); a block for each
 tracker of a product (R11) on 2026-12-28 (#257), replaced on 2026-12-29 by one report of the product (#258, `product.md`
-R46). Tickets: #19, #135, #257, #258, #345.
+R46); no figure for the days that HERMES does not know (R12) on 2026-12-29 (#258). Tickets: #19, #135, #257, #258, #345.
 
 ## 1. Business need
 
@@ -126,6 +126,24 @@ look back at an old period. The reference is the report of the Python HERMES, in
   blocks. A shared view (`exports-and-sharing.md` R11) has the same page. With one delivery tracker, the page is that
   of R1 to R10 (`product.md` R2).
 
+#### What HERMES does not know yet
+
+- **R12.** When the period, or the one before it, starts before the day from which HERMES knows the entry days of a
+  project, the new blockages and the release entries of that period are "–", not a number: the days of the work items
+  that a first reading finds are bounds (`storage.md` R19), and would count old blockages and entries as new. That day
+  is the one after the first refresh of the project. It is none for the release entries once HERMES has read the history
+  of the tracker (`storage.md` R25), nor then for the new blockages when the profile has a blocked label, the only
+  blocked days that the history gives (`storage.md` R24).
+  - "–" takes the place of the figure in the essentials (R7), in the statistics (R3), in the headings of the two lists
+    (R8), which then say "Not known for this period.", and of a change that lacks one of its two figures. The average
+    age of the new blockages (R4) is not said.
+  - Under the period, in the card of the essentials, one sentence says why and from which day: "HERMES first read this
+    project on <day> and does not know the days of the <figures> before that: they are right for a period that starts
+    on <next day> or later", followed by ", or once it has read the past of the work items in the tracker" when the
+    tracker gives it (`providers.md` R8) and it settles them. When it settles the release entries alone, a second sentence says so:
+    "The release entries are right for any period once it has read the past of the work items in the tracker."
+  - The other figures of the page come from days that the tracker gives, the creation and the closing, and stay.
+
 ### Business rules and data
 
 - **Days.** A period is two days, both included; its length is the days it covers. A sliding window of N days
@@ -150,8 +168,9 @@ look back at an old period. The reference is the report of the Python HERMES, in
   period and gives no lead time.
 - **A profile without `dependencies`**: no workflow state, so every open active item is in "no state", and the
   cache records no blocked day, so the new blockages stay empty.
-- **First refresh**: the blocked and release days of an item the cache sees for the first time are bounds
-  (`storage.md` R19), so the first report after it may count old blockages and entries as new.
+- **First refresh**: the figures that rest on the entry days are "–" until HERMES knows them (R12).
+- **A project first read by an earlier version**: the day of its oldest snapshot (`storage.md` R23) stands for the day of
+  its first refresh. Without any snapshot, no release entered the cache, and its days count as known.
 
 ### Non-functional requirements
 
@@ -199,6 +218,11 @@ look back at an old period. The reference is the report of the Python HERMES, in
   several trackers are `product.md` R46; the page of one tracker is unchanged, byte for byte
   (`ReportPageTest.kt::keepsThePageOfOneTracker`); the trackers left out and the releases are tested with the other
   pages (`product.md` R2, R43 and R48).
+- R12: the lists without the work items of the days not known, the figures missing, the change that lacks one, over one
+  tracker and over two that do not know from the same day (`WeeklyReportTest.kt::countsNoEntryOfTheDaysNotKnown`); the page
+  just after a first reading, on the next days, when the period before starts too early, once the history is read, with
+  and without a blocked label, and for a tracker that gives no history (`ReportPageTest.kt::saysWhatItDoesNotKnowYet`);
+  the page of a project that it knows is unchanged (the criterion of R11).
 - R2 to R6, R9: the fixtures `reportWindow`, `reportPeriodStats` and `flaggedItems`, replayed (the replay of
   `conformance.md`).
 
@@ -231,15 +255,15 @@ look back at an old period. The reference is the report of the Python HERMES, in
 
 ### Data model and migrations
 
-None: the report reads the cache of `storage.md`, with the entry days of its R19.
+None: the report reads the cache of `storage.md`, with the entry days and the day of the first refresh of its R19.
 
 ### Interfaces
 
 | Interface | Input | Output |
 |-----------|-------|--------|
 | `GET /report` | `days`: whole number, 7 by default, 1 to 3,650; `since`, `until`: `YYYY-MM-DD`; `tracker`: a name, repeated (R11); `remove`, repeated (`insights.md` R3) | the page (R1) |
-| `reportWindow` | `items`, `today`, `days = 7`, `since`, `until`: `LocalDate?` | `ReportWindow(since, until, created, closed, newBlockages, releaseEntries)`, `days` the days covered |
-| `reportPeriodStats` | `items`, `window`, `workflowStates` | `PeriodStats`: `previousSince`, `previousUntil`, `indicators` (`Indicator(key, value, previous, better)`, `delta`), `leadTimeCount`, `leadTimeP85`, `newBlockageAverageAge`, `slices` (`Slice(start, end, created, closed)`), `slicePeak`, `activeCount`, `byState`, `byRelease`, `byAssignee` (`Share(value, count, percent)`) |
+| `reportWindow` | `items`, `today`, `days = 7`, `since`, `until`: `LocalDate?`, `known`: one `KnownFrom(blocked, release)` for each tracker, by default one that knows every day | `ReportWindow(since, until, created, closed, newBlockages, releaseEntries, known)`, `days` the days covered, `blockagesKnown` and `entriesKnown` whether each tracker knows them (R12) |
+| `reportPeriodStats` | `items`, `window`, `workflowStates` | `PeriodStats`: `previousSince`, `previousUntil`, `indicators` (`Indicator(key, value, previous, better, comparable)`, `delta`), `leadTimeCount`, `leadTimeP85`, `newBlockageAverageAge`, `slices` (`Slice(start, end, created, closed)`), `slicePeak`, `activeCount`, `byState`, `byRelease`, `byAssignee` (`Share(value, count, percent)`) |
 | `flaggedItems` | `items`, `label: String?` | the work items to raise, ordered (R9) |
 | profile `weeklyReport.flagLabel` | text, optional, at least 1 character | the label of R9 |
 
@@ -253,6 +277,7 @@ None: the report reads the cache of `storage.md`, with the entry days of its R19
 | R7, R8 | `ReportPage.kt` | `ReportPageTest.kt` |
 | R9 | `WeeklyReport.kt` (`flaggedItems`), `ReportPage.kt`, `Profile.kt` | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt` |
 | R10 | `ReportPage.kt`, `ReleasePages.kt` (`releases`), `UnknownWords.kt` (`exampleDaysOff`) | `ReportPageTest.kt` |
+| R12 | `WeeklyReport.kt` (`KnownFrom`, `reportWindow`, `reportPeriodStats`), `ReportPage.kt` (`knownFrom`, `notKnown`), `LocalStore.kt` (`firstReadOn`) | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ProductPagesTest.kt` |
 | R11 | `ReportPage.kt`, `Theme.kt` (`trackerForm`, `projectLines`, `notInThisPage`) | `ProductPagesTest.kt`, `ReportPageTest.kt` |
 
 ### Decisions and pitfalls
@@ -287,6 +312,13 @@ None: the report reads the cache of `storage.md`, with the entry days of its R19
 - **A tracker never read has no figure** (2026-12-28, #257, R11): every count would be 0, which reads as a quiet week.
 - **No button to copy** (2026-12-28, #257, R11): the report never had one. What is passed on is the shared view, which
   is the same page, without the insights (`insights.md` R3).
+
+- **No figure in place of a false one** (2026-12-29, #258, R12): just after a first reading, the report of a real product
+  said 26 release entries against 0 the week before. The day of its creation stood for the day a work item entered its
+  release. Set aside: a note beside the number, as a number is read first and told aloud; and leaving out the work items
+  whose day is a bound, which gives 0, as false as 26.
+- **The first good day is the one after the first refresh** (2026-12-29, #258, R12): a work item changed earlier on the day
+  of the first refresh has a bound on that same day.
 
 ### Open questions
 

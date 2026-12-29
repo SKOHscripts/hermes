@@ -101,6 +101,8 @@ class ProductPagesTest {
         val items = listOf(WorkItem(12, "Twelve of $name", WorkItemState.OPEN, ""), WorkItem(13, "Thirteen of $name", WorkItemState.OPEN, ""))
         val milestones = if (name == "app") listOf(Milestone(1, "0.1", true)) else listOf(Milestone(1, "2.0", true))
         store.replaceProjectCache("https://$name.example.org/api/v4", "group/$name", items, milestones)
+        // First read long before the days of the tests: the report knows the days of its entries (weekly-report R12).
+        store.saveSetting("https://$name.example.org/api/v4", "group/$name", "firstReadOn", "2024-01-01")
         FakeGitLab("token-$name").apply { addProject("group/$name", items, milestones) }
     }
     private val dryRuns = product.trackers.map { DryRun(store, it.deliveryTracker, byDefault = false) }
@@ -1154,6 +1156,34 @@ class ProductPagesTest {
         assertEquals(table(client.get("/product").bodyAsText(), "Waiting for another tracker"), table(whole, "Waiting for another tracker"))
         val two = table(client.get("/report?tracker=app&tracker=site").bodyAsText(), "Waiting for another tracker")
         assertEquals(listOf("app#13 Item 13 of app"), two.map { it.first() })
+    }
+
+    /** product R46: a tracker that does not know the days of its entries yet has "–" as its part of them, is in no total of them, and makes no change; it counts in the rest, and one sentence names it. */
+    @Test
+    fun countsNoTrackerThatDoesNotKnowYet() = pages { client ->
+        fun entered(number: Long, since: String) =
+            WorkItem(number, "Item $number", WorkItemState.OPEN, "", milestone = "1.0", createdAt = "${since}T08:00:00Z", releaseSince = since, blockedSince = since)
+        hold("app", listOf(entered(1, "2026-03-12"), entered(2, "2026-03-13"), entered(3, "2026-03-05")))
+        hold("lib", listOf(entered(1, "2026-03-14"), entered(2, "2026-03-15")))
+        fun entries(html: String) = table(html, "Against the previous period").filter { it.first() in listOf("Created", "New blockages", "Release entries") }.map { it.drop(1) }
+        suspend fun report() = client.get("/report?tracker=app&tracker=lib").bodyAsText()
+        assertEquals(List(3) { listOf("4 app 2 · lib 2", "1 app 1 · lib 0", "↑ +3" + if (it == 1) ", worse" else "") }, entries(report()))
+
+        setting("lib", "firstReadOn", "2026-03-17")
+        val html = report()
+        val alone = listOf("2 app 2 · lib –", "1 app 1 · lib –")
+        assertEquals(listOf(listOf("4 app 2 · lib 2", "1 app 1 · lib 0", "↑ +3"), alone + "↑ +1, worse", alone + "↑ +1"), entries(html))
+        val said = "HERMES first read lib on 2026-03-17 and does not know the days of the new blockages and release entries before that: they are right for a period that starts on 2026-03-18 or later"
+        assertTrue(said in visible(html) && "HERMES first read app" !in visible(html), visible(html))
+        assertTrue("Release entries (2)" in html && "Item 2 · entered 1.0 on 2026-03-15" !in visible(html), visible(html))
+        // The period is known of both, the one before it of app alone: nothing to compare.
+        setting("lib", "firstReadOn", "2026-03-10")
+        assertEquals(listOf("4 app 2 · lib 2", "1 app 1 · lib –", "–"), entries(report()).last())
+        // None knows them: there is no total.
+        for (name in listOf("app", "lib")) setting(name, "firstReadOn", "2026-03-17")
+        val none = report()
+        assertEquals(listOf("– app – · lib –", "– app – · lib –", "–"), entries(none).last())
+        assertTrue("Release entries (–)" in none && "HERMES first read app" in visible(none), visible(none))
     }
 
     /** product R46: on products drawn at random, each total is the sum of its parts, the part of a tracker is what its own report says, and the medians are those of all the work items. */
