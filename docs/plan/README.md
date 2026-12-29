@@ -246,9 +246,10 @@ then shadow run with zero difference, then done.
 
 ### Phase 8: Kairos integration and ML forecasting
 
-- First, the dates of a release corrected by what past releases really took, the first slice of #220: they are the
-  largest error HERMES shows, and they need neither training nor a second tracker (owner, 2026-12-29; before, the
-  product came first). WALL-E behind a proxy and a company authority goes beside it (#341).
+- Done on 2026-12-29: the dates of a release corrected by what past releases really took, the first slice of #220. They
+  were the largest error HERMES showed, and they need neither training nor a second tracker (owner, 2026-12-29; before,
+  the product came first). WALL-E behind a proxy and a company authority went beside it (#341): only a real pipeline of
+  a company is left to say.
 - Then the steering of a product over all its trackers, by
   [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): the linked subjects, the releases and the
   people of the product (#258), then the estimates over it with the waves below (#259); lots 2 and 3 of
