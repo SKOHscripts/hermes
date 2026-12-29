@@ -1233,7 +1233,8 @@ repeated for several.
 - **The keys of the suite's profile are those that change something** (2026-12-28, #257, R59): whoever copies it sees
   what a product needs, and nothing else.
 - **The place of the lots** (2026-12-26, the owner's choice): lot 1 in Phase 7 with #46; lots 2 and 3 in Phase 8, the
-  second before the waves of 0018.
+  second before the waves of 0018. Changed by the owner on 2026-12-29: the first slice of these waves, the corrected
+  dates of a release (#220), goes before lot 2, as it needs one tracker only and corrects the largest error.
 - **A blocker without a common native link is written where the team reads it** (2026-12-26, the owner's choice): in the
   blocked-by section of the blocked item when it may be written (R24). Rejected: HERMES only, which the team of that
   tracker would never see.

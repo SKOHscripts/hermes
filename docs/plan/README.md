@@ -68,9 +68,9 @@ reason in the issue (owner, 2026-12-22). The release 1.0.0 ends Phase 6.
 | 3. Specifications | `docs/spec/<domain>.md`, requirement IDs | Inventory ↔ spec ↔ test bijection enforced in CI | done |
 | 4. Walking skeleton | Gradle KMP project, CI, packaging | GitLab issues read and shown by the app and by native WALL-E | done; the checks on the owner's machine are in #28 |
 | 5. Vertical slices | One domain at a time | Conformance tests green and shadow run with zero difference | done; the owner accepted the differences left (#28) |
-| 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | done: the Python version was retired and version 1.0.0 released on 2026-12-27; one check is left to the owner, the import of their data (#28) |
+| 6. Cutover | Data import, daily use, retirement of the Python version | All usage scenarios replayed on the new application | done: the Python version was retired and version 1.0.0 released on 2026-12-27; the owner's data is in the new application since 2026-12-29 (#28) |
 | 7. Second provider | GitHub Issues connector and the profile of the [wip] suite | wip, HERMES and Kairos steered from HERMES without changing the core | done on 2026-12-28: the connector reads and writes, one profile holds several trackers, and what had to change in the core is listed in decision 0010; one check is left to the owner, the tips after four weeks of use (#339) |
-| 8. Kairos integration and ML forecasting | Optional connector on both sides, versioned contract; ML forecasts on top of the baseline | Both tools work together and each still works alone; ML used only where it beats the baseline | started: the forecasting code shared with Kairos is there |
+| 8. Kairos integration and ML forecasting | Optional connector on both sides, versioned contract; ML forecasts on top of the baseline | Both tools work together and each still works alone; ML used only where it beats the baseline | started on 2026-12-29 with the corrected dates of a release (#220); the forecasting code shared with Kairos is there |
 
 ### Phase 0: Framing
 
@@ -193,7 +193,8 @@ then shadow run with zero difference, then done.
 - Import the reference data and retire the Python version (#28): retired on 2026-12-27, once the owner had run the whole
   synchronisation on their trackers, in dry run then for real, and read a real release note. One comparison of the two
   versions, on a copy of the data, took the place of the two shadow runs (2026-12-26); native WALL-E waits for the first
-  pipeline that runs it ([decision 0016](../decisions/0016-pipeline-script-may-stay.md)).
+  pipeline that runs it ([decision 0016](../decisions/0016-pipeline-script-may-stay.md)). Since 2026-12-29 the owner has
+  found their links and their drafts in the new application, and has synchronised with the dry run off.
 - The dry run of the application, for the weeks when both versions ran side by side and only one of them wrote, is
   specified in [`dry-run.md`](../spec/dry-run.md) (#201).
 - What the daily use of the new application asked for: a softer look, on the screen approved for the suite (#204), the
@@ -245,7 +246,10 @@ then shadow run with zero difference, then done.
 
 ### Phase 8: Kairos integration and ML forecasting
 
-- First, the steering of a product over all its trackers, by
+- First, the dates of a release corrected by what past releases really took, the first slice of #220: they are the
+  largest error HERMES shows, and they need neither training nor a second tracker (owner, 2026-12-29; before, the
+  product came first). WALL-E behind a proxy and a company authority goes beside it (#341).
+- Then the steering of a product over all its trackers, by
   [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): the linked subjects, the releases and the
   people of the product (#258), then the estimates over it with the waves below (#259); lots 2 and 3 of
   [`product.md`](../spec/product.md). The connectors that follow, Jira and Redmine as a delivery tracker, come after
