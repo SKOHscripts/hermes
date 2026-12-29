@@ -32,17 +32,17 @@ class CorrectedDatesTest {
         (1..open).map { FlowItem(it.toLong(), release = "0.9") }, listOf(Milestone(1, "0.9", open = true, startDate = start?.toString(), dueDate = due?.toString())), emptyList(), emptyList(), today, 2.0, samples = samples,
     ).single()
 
-    /** A release replayed on one day that took [miss] times its forecast of a hundred days. */
+    /** A release replayed on one day that took [miss] times its forecast of 28 days, which counts for 28. */
     private fun past(miss: Double, title: String = "$miss", project: BaseProject = this.project): PastRelease {
-        val took = round(100 * miss).toInt()
-        return PastRelease(project, title, LocalDate(2025, 1, 1).plus(took, DateTimeUnit.DAY), listOf(PastCase(LocalDate(2025, 1, 1), 100, 150, 80, took)))
+        val took = round(28 * miss).toInt()
+        return PastRelease(project, title, LocalDate(2025, 1, 1).plus(took, DateTimeUnit.DAY), listOf(PastCase(LocalDate(2025, 1, 1), 28, 42, 22, took)))
     }
 
     private val five = listOf(1.0, 1.5, 2.0, 3.0, 4.0).map { past(it) }
 
     /**
-     * machine-learning R64: eight work items at two a week take 28 days. Half of the five past releases took at most twice
-     * their forecast, 85 % of them at most four times: 56 and 112 days. A date that falls on a day off moves to the next
+     * machine-learning R64: eight work items at two a week take 28 days. Of the five past releases, and the public ones that
+     * weigh as much, half took at most twice their forecast, 85 % at most four times: 56 and 112 days. A date that falls on a day off moves to the next
      * working day, and the count starts with the milestone when it starts later.
      */
     @Test
@@ -52,7 +52,7 @@ class CorrectedDatesTest {
         assertEquals("2026-04-28" to "2026-06-22", dates(row(), holidays = setOf(LocalDate(2026, 4, 27))))
         assertEquals("2026-05-04" to "2026-06-29", dates(row(start = LocalDate(2026, 3, 9))))
         // A release that ended after the day is not known yet.
-        assertEquals("2026-04-27" to "2026-06-22", dates(row(), five + past(9.0)))
+        assertEquals("2026-04-27" to "2026-06-22", dates(row(), five + past(9.0).copy(end = LocalDate(2026, 5, 1))))
         // The release to correct never counts for itself, though 90 % of its work items may be done.
         assertEquals(listOf(6, 5), listOf(null, "0.9").map { correction(five + past(0.5, "0.9"), project, today, it).own })
         // Beyond the 520 weeks of the forecasts, there is no date.
@@ -63,33 +63,49 @@ class CorrectedDatesTest {
         assertNull(dates(row(samples = List(26) { 0 })))
     }
 
-    /** machine-learning R64: under 5 releases of the project and 20 of the base, the factors that HERMES ships, 2.3 and 10, and no chance (R65). */
+    /** machine-learning R64: without a delivered release in the base, the public ones correct the dates alone, 28 days times 1.89 and 7.68, and give no chance (R65). */
     @Test
-    fun usesTheShippedFactorsWithoutHistory() {
+    fun usesThePublicReleasesWithoutHistory() {
         val row = row(due = LocalDate(2026, 12, 31))
-        val shipped = correctedDates(row, samples, correction(five.take(4), project, today))!!
-        assertEquals(listOf(true, 4, 0), listOf(shipped.correction.shipped, shipped.correction.own, shipped.correction.others))
-        // 28 days times 2.3, then times 10.
-        assertEquals(LocalDate(2026, 5, 5) to LocalDate(2026, 12, 7), shipped.p50 to shipped.p85)
-        assertNull(shipped.chance)
-        val other = BaseProject("https://other.example/api/v4", "group/app")
-        val sixteen = (1..16).map { past(2.0, "1.$it", other) }
-        assertTrue(correction(five.take(4) + sixteen.drop(1), project, today).shipped)
-        val read = correctedDates(row, samples, correction(five.take(4) + sixteen, project, today))!!
-        assertEquals(listOf(false, 4, 16, 1, 1), listOf(read.correction.shipped, read.correction.own, read.correction.others, read.correction.projects, read.correction.trackers))
+        val alone = correctedDates(row, samples, correction(emptyList(), project, today))!!
+        assertTrue(alone.correction.shipped)
+        // 53 days, then 215, which fall on a Saturday.
+        assertEquals(LocalDate(2026, 4, 24) to LocalDate(2026, 10, 5), alone.p50 to alone.p85)
+        assertNull(alone.chance)
+        // From the first release of the project, both count.
+        val first = correctedDates(row, samples, correction(five.take(1), project, today))!!
+        assertEquals(listOf(false, 1, 0, 5), listOf(first.correction.shipped, first.correction.own, first.correction.others, first.correction.shippedReleases))
+        assertTrue(first.p50!! < alone.p50!! && first.chance != null)
+        // The releases of another project correct the dates, and give no chance either.
+        val other = correctedDates(row, samples, correction((1..3).map { past(2.0, "1.$it", BaseProject(project.tracker, "group/other")) }, project, today))!!
+        assertEquals(listOf(false, 0, 3, 2), listOf(other.correction.shipped, other.correction.own, other.correction.others, other.correction.shippedReleases))
+        assertNull(other.chance)
+    }
+
+    /**
+     * machine-learning R64: a short forecast is exceeded more than a long one, so a week counts for three; over 8 weeks, a
+     * forecast counts in proportion. A longer one never gets an earlier date, and without a past none comes before the P50.
+     */
+    @Test
+    fun aShortForecastCountsForMore() {
+        val alone = correction(emptyList(), project, today)
+        assertEquals(listOf(21, 24, 28, 32, 64), listOf(7, 14, 28, 56, 112).map { round(countedDays(it)).toInt() })
+        val days = (7..3640 step 7).map { countedDays(it) * alone.half }
+        assertEquals(days.sorted(), days)
+        assertTrue((7..3640 step 7).all { multiplier(it, alone.half) > 1 })
     }
 
     /**
      * machine-learning R65: the chance is the share of the past misses that still end by the due date: 60 days are 2.1
-     * times the 28 of the forecast, and three misses of five are under it. None is once the date has passed, and it is 85
+     * times the 28 of the forecast, and three misses of five are under it, with ten public ones of twenty. None is once the date has passed, and it is 85
      * or more exactly when the corrected cautious date is in time.
      */
     @Test
     fun givesTheCorrectedChance() {
         fun chance(due: LocalDate?, past: List<PastRelease> = five) = correctedDates(row(due = due), samples, correction(past, project, today))!!.chance
-        assertEquals(60, chance(today.plus(60, DateTimeUnit.DAY)))
+        assertEquals(55, chance(today.plus(60, DateTimeUnit.DAY)))
         assertEquals(0, chance(LocalDate(2026, 2, 1)))
-        assertEquals(100, chance(LocalDate(2027, 2, 1)))
+        assertEquals(95, chance(LocalDate(2027, 2, 1)))
         assertNull(chance(null))
         val random = Random(1)
         repeat(20) {
@@ -113,7 +129,7 @@ class CorrectedDatesTest {
     /**
      * machine-learning R64: on histories drawn from one law, whatever its spread, the corrected cautious date holds for
      * 85 % of the releases that follow. Forty histories of 100 past releases, each followed by 100 more: the rank read is
-     * the 85th of 100, whose expected share is 85/101; the standard error of the share of a history, 3.6 points, gives 0.6
+     * about the 85th of 100, as the public ones weigh 5 beside them, whose expected share is 85/101; the standard error of the share of a history, 3.6 points, gives 0.6
      * for the forty, and that of the 4,000 releases 0.6 more: 3 points are more than three times both.
      */
     @Test
@@ -125,7 +141,7 @@ class CorrectedDatesTest {
         repeat(40) { history ->
             fun miss() = exp(0.5 + (0.3 + 0.02 * history) * gaussian())
             val corrected = correctedDates(row, samples, correction((1..100).map { past(miss(), "$it") }.map { it.copy(end = LocalDate(2026, 1, 1)) }, project, today))!!
-            repeat(100) { if (today.plus(round(corrected.median * miss()).toInt(), DateTimeUnit.DAY) <= corrected.p85!!) held++ }
+            repeat(100) { if (today.plus(round(countedDays(corrected.median) * miss()).toInt(), DateTimeUnit.DAY) <= corrected.p85!!) held++ }
         }
         assertTrue(abs(held / 4000.0 - 0.85) < 0.03, "$held of 4000")
     }
@@ -140,32 +156,32 @@ class CorrectedDatesTest {
         val cases = listOf(PastCase(LocalDate(2025, 1, 1), 10, 10, 10, 80), PastCase(LocalDate(2025, 1, 15), 50, 70, 40, 66), PastCase(LocalDate(2025, 1, 29), 52, 60, 52, 52))
         val long = PastRelease(project, "long", LocalDate(2025, 3, 22), cases)
         val past = Past(listOf(past(0.5), past(2.0), long, past(9.0, project = BaseProject(project.tracker, "group/other"))))
-        // Forecast 100, 100 and 50 days; took 50, 200 and 66.
+        // Forecast 28, 28 and 50 days; took 14, 56 and 66.
         assertEquals(Worth(1, 3, 50, 100), past.worth(project) { it.case.p50 })
         assertEquals(Worth(2, 3, 25, 200), past.worth(project) { it.case.p85 })
         assertNull(past.worth(BaseProject(project.tracker, "group/new")) { it.case.p50 })
-        // The factors of that day: those that HERMES ships, as fewer than 5 releases had ended.
-        // 230, 230 and 115 days for 50, 200 and 66.
-        assertEquals(Worth(3, 3, 74, 360), past.worth(project) { it.correctedP50 })
+        // The misses of that day: those of the public releases alone, as none of the project had ended.
+        // 53, 53 and 59 days for 14, 56 and 66.
+        assertEquals(Worth(1, 3, 11, 279), past.worth(project) { it.correctedP50 })
     }
 
     /**
      * machine-learning R65: what a chance is worth is read on the past releases of the base, whatever their project: their
-     * chance to end in as many days, by what had ended before them, and whether they did. Five first ones took 100 to 400
-     * days for a forecast of 100; the four that follow had, with them, 60 chances in 100 to end within 210 days.
+     * chance to end in as many days, by what had ended before them, and whether they did. Five first ones took 28 to 112
+     * days for a forecast of 28; the four that follow had, with them, 55 chances in 100 to end within 60 days.
      */
     @Test
     fun saysWhatChancesWereWorth() {
         val first = five.map { it.copy(end = LocalDate(2024, 12, 1), cases = it.cases.map { case -> case.copy(day = LocalDate(2024, 1, 1)) }) }
         val then = listOf(1.0, 2.0, 3.0, 4.0).map { past(it, "then $it") }
         val past = Past(first + then)
-        assertEquals(ChanceWorth(2, 4, 1), past.worth(60, 210))
+        assertEquals(ChanceWorth(2, 4, 1), past.worth(55, 60))
         // Another third: nobody had such a chance. The first ones had no past to give them one.
-        assertEquals(ChanceWorth(0, 0, 2), past.worth(90, 210))
-        assertEquals(ChanceWorth(4, 4, 2), past.worth(90, 400))
+        assertEquals(ChanceWorth(0, 0, 2), past.worth(90, 60))
+        assertEquals(ChanceWorth(4, 4, 2), past.worth(90, 336))
         fun worth(row: Readiness) = chanceWorth(row, correctedDates(row, samples, correction(past.releases, project, today)), past)
-        // In 60 days, five misses of nine end in time, and none of these four was given as much.
-        assertEquals(ChanceWorth(0, 0, 1), worth(row(due = today.plus(60, DateTimeUnit.DAY))))
+        // In 60 days, 53 chances in 100 now that nine have ended: the same third as these four.
+        assertEquals(ChanceWorth(2, 4, 1), worth(row(due = today.plus(60, DateTimeUnit.DAY))))
         assertNull(worth(row(due = today)))
         assertNull(worth(row(due = null)))
     }

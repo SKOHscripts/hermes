@@ -114,40 +114,42 @@ class CorrectedDatesPageTest {
     /** The cautious date of the release 1.0 in the list. */
     private fun cautious(list: String) = rows(list).first { it[0] == "1.0" }[6]
 
-    private val own = "Corrected by what the past releases of this project really took: 5 releases."
+    private val own = "Corrected by what the past releases of this project really took: 5 releases. Public projects count beside them, as much as 5 releases in all."
 
     /**
      * machine-learning R64: the page of a release gives its corrected dates in a row of their own, and says what they rest on:
      * the five releases that the project delivered. What was left of each one took almost twice what its forecast said, as half
-     * of the work of the team was elsewhere: the 28 days of the eight open work items become 50, and 54 for the cautious date.
+     * of the work of the team was elsewhere: the 28 days of the eight open work items become 41, and 111 for the cautious date,
+     * as the public releases weigh as much as the five.
      * The list gives the cautious one under the current one.
      */
     @Test
     fun showsTheCorrectedDates() {
         val html = page("/milestones/1.0", delivered = 5)
-        assertTrue(figures(html)[1].startsWith("median date, corrected 2026-05-07 on time cautious date, corrected 2026-05-11 on time chance to be done by 2026-06-30, corrected 100 %"), figures(html)[1])
+        assertTrue(figures(html)[1].startsWith("median date, corrected 2026-04-28 on time cautious date, corrected 2026-07-07 +7 d chance to be done by 2026-06-30, corrected 82 %"), figures(html)[1])
         assertParts(html, own)
         val list = page("/milestones", delivered = 5)
-        assertTrue(cautious(list).endsWith("corrected: 2026-05-11"), cautious(list))
+        assertTrue(cautious(list).endsWith("corrected: 2026-07-07"), cautious(list))
         assertParts(list, own)
     }
 
     /**
-     * machine-learning R64: a project with too few releases is corrected by public projects, 28 days times 2.3 and times 10, and
-     * one plain sentence says so, and that its own past replaces them; it has no corrected chance (R65).
+     * machine-learning R64: a project without a delivered release is corrected by public projects, 28 days times 1.89 and
+     * times 7.68, and one plain sentence says so, and that its own past counts from its first release; it has no corrected
+     * chance (R65). From that first one, both count, and the chance shows.
      */
     @Test
     fun saysThatPublicProjectsCorrectAYoungProject() {
-        for (delivered in listOf(0, 2)) {
-            val html = page("/milestones/1.0", delivered)
-            assertEquals("median date, corrected 2026-05-21 on time cautious date, corrected 2026-12-23 +176 d", figures(html)[1])
-            val sentence = "Corrected by public projects: $delivered of the 5 delivered releases needed here. Once this project has 5, its own past replaces them."
-            assertParts(html, sentence)
-            assertTrue("What it does not know The past of this project: the correction comes from public projects." in panel(html), panel(html))
-            val list = page("/milestones", delivered)
-            assertParts(list, sentence)
-            assertTrue(cautious(list).endsWith("corrected: 2026-12-23"), cautious(list))
-        }
+        val html = page("/milestones/1.0", delivered = 0)
+        assertEquals("median date, corrected 2026-05-11 on time cautious date, corrected 2026-10-19 +111 d", figures(html)[1])
+        val sentence = "Corrected by public projects: HERMES knows no delivered release of this project yet. From the first one, its own past counts too."
+        assertParts(html, sentence)
+        assertTrue("What it does not know The past of this project: the correction comes from other projects." in panel(html), panel(html))
+        val list = page("/milestones", delivered = 0)
+        assertParts(list, sentence)
+        assertTrue(cautious(list).endsWith("corrected: 2026-10-19"), cautious(list))
+        val one = page("/milestones/1.0", delivered = 1)
+        assertParts(one, "Corrected by what the past releases of this project really took: 1 release. Public projects count beside them, as much as 5 releases in all.", "chance to be done by 2026-06-30, corrected")
     }
 
     /** machine-learning R64: the corrected dates change nothing of the current figures; a page whose project is not recorded has these alone, and one read before the end of the first replay says that the corrected ones come. */
@@ -158,7 +160,7 @@ class CorrectedDatesPageTest {
         assertTrue("cautious date (P85) 2026-04-16 on time" in figures(alone).single(), figures(alone).single())
         assertEquals(figures(alone), figures(html).take(1))
         assertFalse("orrected" in visible(alone.substringBefore(" id=\"origin\"")))
-        assertEquals(cautious(page("/milestones", delivered = 5, recorded = false)), cautious(page("/milestones", delivered = 5)).removeSuffix(" corrected: 2026-05-11"))
+        assertEquals(cautious(page("/milestones", delivered = 5, recorded = false)), cautious(page("/milestones", delivered = 5)).removeSuffix(" corrected: 2026-07-07"))
         val before = page("/milestones/1.0", delivered = 5, replayed = false)
         assertEquals(figures(alone), figures(before))
         assertParts(before, "HERMES is reading the past releases again: the corrected dates come with the next display of this page.")
@@ -168,11 +170,11 @@ class CorrectedDatesPageTest {
     @Test
     fun saysWhatAChanceWasWorth() {
         fun chance(html: String) = figures(html)[1].substringAfterLast("corrected ")
-        // The first five of the twelve releases had too few before them to be corrected by their project.
+        // The first of the twelve releases had none before it: no chance was given to it.
         val html = page("/milestones/1.0", delivered = 12)
-        assertEquals("100 % such chances held for 7 of 7 past releases", chance(html))
-        assertTrue("Of 7 past releases given 67 % or more to end in as many days, 7 did." in panel(html), panel(html))
-        assertEquals("100 % too few past releases to say what it is worth", chance(page("/milestones/1.0", delivered = 5)))
+        assertEquals("89 % such chances held for 11 of 11 past releases", chance(html))
+        assertTrue("Of 11 past releases given 67 % or more to end in as many days, 11 did." in panel(html), panel(html))
+        assertEquals("82 % too few past releases to say what it is worth", chance(page("/milestones/1.0", delivered = 5)))
         assertEquals("0 %", chance(page("/milestones/1.0", delivered = 12, due = "2026-03-10")))
     }
 
@@ -189,9 +191,10 @@ class CorrectedDatesPageTest {
         assertEquals(figures, Regex("<h3>([^<]*)</h3>").findAll(html.substringAfter(" id=\"origin\"").substringBefore("</details>")).map { it.groupValues[1] }.toList())
         for (line in listOf(" Method ", " Data ", " How often it was right here ", " What it does not know ")) assertEquals(5, panel.split(line).size - 1, line)
         for (part in listOf(
-            "times 1.8 for the median date and times 1.9 for the cautious one", "For this release, those days are 28.", own,
+            "one of 4 weeks is multiplied by 1.5 for the median date and by 4.0 for the cautious one, one of 1 week by 4.5 and by 12.1.",
+            "For this release, those days are 28: they are multiplied by 1.5 and by 4.0.", own,
             "This date held for 1 of the last 5 releases. It was usually within 46 % of the time that the release took (P85: 62 %).",
-            "The median date held for 5 of the last 5 releases.",
+            "The median date held for 3 of the last 5 releases.", "The cautious date held for 5 of the last 5.",
         )) assertTrue(part in panel, "missing: $part\n$panel")
         val alone = panel(page("/milestones/1.0", delivered = 5, recorded = false))
         assertEquals(3, alone.split("Not measured: HERMES does not record the work items of this project.").size - 1, alone)
@@ -214,13 +217,16 @@ class CorrectedDatesPageTest {
     }
 
     /**
-     * machine-learning R64: each tracker of a product is corrected by its own past, or by public projects while it has too
-     * little; once the base holds 20 releases, those of the other projects correct a project that has none.
+     * machine-learning R64, R10: each tracker of a product is corrected by its own past and by that of the others, which public
+     * projects complete up to 5 releases. A project without a release of its own has no corrected chance (R65), and its panel
+     * does not say that its past is known (R66).
      */
     @Test
     fun correctsEachTrackerByItsPast() {
-        val html = page("/milestones", delivered = 0, libDelivered = 5)
-        assertParts(html, "app: Corrected by public projects: 0 of the 5 delivered releases needed here.", "lib: $own", "Where this comes from · app", "Where this comes from · lib")
+        val html = page("/milestones", delivered = 0, libDelivered = 3)
+        assertParts(html, "app: Corrected by what the past releases really took: 0 of this project, and 3 of 1 other project in 1 tracker. Public projects count beside them, as much as 2 releases in all.", "lib: ${own.replace("5 releases. ", "3 releases. ")}", "Where this comes from · app", "Where this comes from · lib")
+        val app = visible(html).substringAfter("Where this comes from · app").substringBefore("Where this comes from · lib")
+        assertTrue("What it does not know The past of this project: the correction comes from other projects." in app && "Corrected chance" !in app, app)
         assertParts(
             page("/milestones", delivered = 0, libDelivered = 20),
             "app: Corrected by what the past releases really took: 0 of this project, and 20 of 1 other project in 1 tracker.",

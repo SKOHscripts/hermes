@@ -28,7 +28,7 @@ private const val MIN_OPEN = 3
 private const val REPLAY_TRIALS = 1_200
 
 /** The days of a week of throughput, on the calendar. */
-internal const val DAYS_PER_WEEK = 7
+const val DAYS_PER_WEEK = 7
 
 /** The kinds of events that [pastReleases] reads. */
 val REPLAYED_KINDS = setOf(EventKind.RELEASE_LEFT, EventKind.RELEASE_ENTERED, EventKind.STATE_LEFT, EventKind.STATE_ENTERED, EventKind.CLOSED, EventKind.REOPENED)

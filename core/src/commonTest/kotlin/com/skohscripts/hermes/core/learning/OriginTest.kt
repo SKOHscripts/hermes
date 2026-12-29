@@ -25,11 +25,11 @@ class OriginTest {
         fun figures(open: Int, due: String? = "2026-12-31", past: Past? = null): List<ReleaseFigure> {
             val row = row(open, due)
             val figures = figuresOf(row, past?.let { correctedDates(row, samples, correction(it.releases, project, today)) })
-            assertEquals(figures, origins(figures, past, project, shipped = false).map { it.figure })
+            assertEquals(figures, origins(figures, past, project, noPast = false).map { it.figure })
             return figures
         }
         assertEquals(ReleaseFigure.entries, figures(8, past = past(5)))
-        assertEquals(ReleaseFigure.entries - ReleaseFigure.CORRECTED_CHANCE, figures(8, past = past(4)))
+        assertEquals(ReleaseFigure.entries - ReleaseFigure.CORRECTED_CHANCE, figures(8, past = past(0)))
         assertEquals(listOf(ReleaseFigure.PROJECTED_END, ReleaseFigure.FORECAST, ReleaseFigure.CORRECTED_DATES), figures(8, due = null, past = past(5)))
         assertEquals(listOf(ReleaseFigure.PROJECTED_END, ReleaseFigure.FORECAST, ReleaseFigure.CHANCE), figures(8))
         assertEquals(emptyList(), figures(0, past = past(5)))
@@ -37,13 +37,13 @@ class OriginTest {
 
     /**
      * machine-learning R66: beside the numbers of the figure itself, its origin says how often it was right on the past
-     * releases of the project, and the first thing it does not know: a factor that HERMES ships, fewer than 10 past
+     * releases of the project, and the first thing it does not know: the past of a project that has none, fewer than 10 past
      * releases, a history that is still to be read, else a change to come.
      */
     @Test
     fun givesWhatAFigureWasWorth() {
-        fun of(figure: ReleaseFigure, past: Past?, waiting: Boolean = false, shipped: Boolean = false, chance: ChanceWorth? = null) =
-            origins(listOf(figure), past, project, shipped, waiting, chance).single()
+        fun of(figure: ReleaseFigure, past: Past?, waiting: Boolean = false, noPast: Boolean = false, chance: ChanceWorth? = null) =
+            origins(listOf(figure), past, project, noPast, waiting, chance).single()
         // The P50 gave 7 days and the P85 14, to twelve releases that took 12 to 23.
         val forecast = of(ReleaseFigure.FORECAST, past(12))
         assertEquals(listOf(Worth(0, 12, 59, 68), Worth(3, 12, 18, 36)), forecast.dates)
@@ -52,7 +52,7 @@ class OriginTest {
         assertEquals(NotKnown.FEW_RELEASES, of(ReleaseFigure.FORECAST, past(9), waiting = true).notKnown)
         // The current chance is read on the same trials: it is worth what they are.
         assertEquals(forecast.dates, of(ReleaseFigure.CHANCE, past(12)).dates)
-        assertEquals(NotKnown.SHIPPED_FACTORS, of(ReleaseFigure.CORRECTED_DATES, past(4), shipped = true).notKnown)
+        assertEquals(NotKnown.NO_PAST, of(ReleaseFigure.CORRECTED_DATES, past(0), noPast = true).notKnown)
         val worth = ChanceWorth(9, 12, 2)
         val chance = of(ReleaseFigure.CORRECTED_CHANCE, past(12), chance = worth)
         assertEquals(worth to NotKnown.CHANGES, chance.chance to chance.notKnown)
