@@ -202,7 +202,9 @@ the plan, where the product owner sets the initiatives and copies the list for t
   holds (`insights.md` R3). Under the plan come the folded panels of the page, in this order: the view by release (R39),
   the capacity (R38) and "Settings of this page", whose line reads "lines per queue, priorities by initiative" and which
   holds the two forms of R30 and R31. It and the page of work items each link to the other (`skeleton.md` R11). In a
-  product of several trackers, it covers them as `product.md` R43 says, with one list as R45 there says.
+  product of several trackers, it covers them as `product.md` R43 says, with one list as R45 there says. The same work
+  confirmed in two of them keeps its two lines, each naming the other; a blocker that a person confirmed blocks here even
+  when HERMES only knows it (`product.md` R25, R71).
 - **R23.** When the profile lacks the `dependencies` or the `workQueues` object, or some of their keys, the page shows
   the plan all the same, with the default of each (`dependencies.md` R46, § Interfaces). With a name and a delivery
   tracker alone, every open work item is in "to qualify", in the order of R7: those with a due date first, the earliest

@@ -111,7 +111,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   The status of a blocker of another project is read with the near-final states of its own tracker (`product.md` R18).
 - **R7.** When HERMES decides whether a work item is blocked, a closed item never is; an open item is blocked when one
   of its request blockers is not marked lifted (R2), or one of its work-item blockers other than itself is not lifted
-  (R6) (DEP-03, DEP-06). A blocker of another project counts as one of its work-item blockers (`product.md` R18).
+  (R6) (DEP-03, DEP-06). A blocker of another project counts as one of its work-item blockers (`product.md` R18). One
+  that a person confirmed and that HERMES only knows counts on the pages, and in no run (`product.md` R71).
 - **R8.** When HERMES puts the derived states of the open work items in line with R7, for each one it plans one change
   of labels (DEP-06): none when the profile gives no blocked label (derived states off); a blocked item without the
   blocked label, compared in any case, gets it; an unblocked item that has it loses it, as it is written, and gets the

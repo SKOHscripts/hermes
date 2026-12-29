@@ -17,7 +17,7 @@ Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/P
 ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`,
 `CommonScaleTest.kt`, `CommonCriteriaTest.kt`; § Success criteria names the planned ones._
 
-Status: approved by the owner on 2026-12-26; the seven slices of lot 2 are implemented, lot 3 is not.
+Status: approved by the owner on 2026-12-26; lot 3 is not implemented, the seven slices of lot 2 are.
 The seventh, on 2026-12-29 (#258): the people of the product, one person for several accounts (R32, R74, R75, and what R44
 and R46 say of them). The sixth, on 2026-12-29 (#258): what a person confirmed is written where the teams read it (R24,
 R72, R73, and what R18, R20, R23, R70 and R71 say of it). The fifth, on 2026-12-29 (#258): the same work in several
@@ -1552,7 +1552,7 @@ Acceptance, by the owner:
   the proposals that `ProductPage.kt` and `MilestonesPage.kt` show. `ReleasePages.kt` draws its burn-up (`burnup`), as
   that of a release of one tracker.
 - `PeoplePages.kt` in `app` keeps the displayed names that a refresh read (`keepNames`), gives the answers of the trackers of
-  the profile (`peopleOf`), and serves the proposals and the answers that `ProductPage.kt` shows.
+  the profile (`answersOnPeople`), and serves the proposals and the answers that `ProductPage.kt` shows.
 - `ProductLinks.kt` in `app` keeps what a refresh read of the links (`keepLinks`), says whether it read them
   (`linksRead`), gives the pages those of the product (`linksOf`), writes a work item of another project (`far`), and
   gives the entry days (`storage.md` R19) and the learning base (`machine-learning.md` R5) what reads them in a section

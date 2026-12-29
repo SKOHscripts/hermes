@@ -156,7 +156,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   #<item>" under it, its state, and nothing else, its other cells empty: a task has no box to select and no edit
   link, as the cache does not hold it. Without a kept hierarchy the list is the one of R4. In a product of several
   trackers, the parent may be a work item of another one, and what the texts mention is under the title too
-  (`product.md` R19, R20).
+  (`product.md` R19, R20). Work items confirmed as the same work follow one another as children do, and a closed one
+  confirmed as moved leaves the list, whether a tracker holds that answer or HERMES only (`product.md` R25, R71).
 - **R21.** When the inventory is shown and a refresh kept a hierarchy (R19), a line above the table, in the
   secondary colour unless a read was refused, says how the read went (BKL-19): "Hierarchy at the last refresh: <n> work items read, <c> listed under their parent, <t>
   tasks."; when the comments were refused, it adds a chip "comments not read" and "The last refresh could not read
