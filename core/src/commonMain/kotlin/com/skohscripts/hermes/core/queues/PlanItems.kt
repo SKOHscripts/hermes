@@ -36,6 +36,7 @@ fun queueRules(dependencies: DependencySettings, queues: WorkQueueSettings): Que
         AnomalyKind.NO_STATE.takeIf { dependencies.workflowStates.isEmpty() },
         AnomalyKind.NO_PRIORITY.takeIf { dependencies.priorityScale.isEmpty() },
     ),
+    dueSoonDays = queues.dueSoonDays,
 )
 
 /** The work items of a tracker as the planner sees them, read through the profile (work-queues R20), with their [links] in a product of several (product R18). */

@@ -126,7 +126,7 @@ fun itemsWithoutTheme(items: List<PlanItem>): List<PlanItem> = items.filter { it
  */
 fun themeReport(items: List<PlanItem>, theme: String, rules: ThemeRules): ThemeReport {
     val own = items.filter { theme in it.themes && !it.notDelivered }
-    val ordering = Ordering(items, QueueRules(nearFinalStates = rules.nearFinalStates), EPOCH, 0, 0)
+    val ordering = Ordering(items, QueueRules(nearFinalStates = rules.nearFinalStates, dueSoonDays = 0), EPOCH, 0)
     val rank = processingOrder(ordering, rules).withIndex().associate { (index, id) -> id to index }
     val open = own.filter { it.open }.sortedBy { rank.getValue(it.id) }
     val blockers = open.associate { it.id to ordering.openBlockers(it.id) }

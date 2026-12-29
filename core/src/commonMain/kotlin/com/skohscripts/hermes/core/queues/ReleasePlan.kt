@@ -38,7 +38,7 @@ fun leafThemes(themes: List<String>, separator: String): List<String> =
  * the team does a week, on [today], `YYYY-MM-DD`.
  */
 fun releasePlan(items: List<PlanItem>, rules: ThemeRules, throughput: Double, today: String): ReleasePlan {
-    val ordering = Ordering(items, QueueRules(nearFinalStates = rules.nearFinalStates), today, 0, 0)
+    val ordering = Ordering(items, QueueRules(nearFinalStates = rules.nearFinalStates, dueSoonDays = 0), today, 0)
     // The ordering refused a today that is not a day.
     val day = epochDay(today)!!
     // The releases in the order of their first item: groupBy keeps it.

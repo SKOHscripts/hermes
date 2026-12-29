@@ -71,7 +71,13 @@ data class QueueRules(
     val withoutState: Queue = Queue.TO_QUALIFY,
     /** The inconsistencies that the profile cannot tell, and that no list gives (work-queues R41). */
     val untold: Set<AnomalyKind> = emptySet(),
-)
+    /** The window of a due date that comes before the priority, in days (work-queues R5); 0 switches the rule off. */
+    val dueSoonDays: Int = 30,
+) {
+    init {
+        require(dueSoonDays >= 0) { "the due-soon window must be 0 days or more" }
+    }
+}
 
 /** A line of a queue with what explains its place (work-queues R8). */
 data class QueueLine(
@@ -142,8 +148,8 @@ private fun stateQueue(item: PlanItem, rules: QueueRules): Queue {
  * The plan of [items] by step (work-queues R1 to R11); [today] is a day, `YYYY-MM-DD`, [queueLimit] 0 gives every line
  * and [dueSoonDays] 0 switches the due-soon rule off.
  */
-fun workQueues(items: List<PlanItem>, rules: QueueRules, today: String, queueLimit: Int = 10, dueSoonDays: Int = 30): QueuePlan {
-    val ordering = Ordering(items, rules, today, queueLimit, dueSoonDays)
+fun workQueues(items: List<PlanItem>, rules: QueueRules, today: String, queueLimit: Int = 10, dueSoonDays: Int = rules.dueSoonDays): QueuePlan {
+    val ordering = Ordering(items, rules.copy(dueSoonDays = dueSoonDays), today, queueLimit)
     val groups = ordering.waitingGroups()
     return QueuePlan(
         total = ordering.open.size,
@@ -170,8 +176,10 @@ internal data class Urgency(val importance: Int, val soon: String, val priority:
 
 private const val FAR = "9999-12-31"
 
-/** What both plans share: the graph of R4, the urgencies of R5 and R6, and the order of R7. */
-internal class Ordering(items: List<PlanItem>, private val rules: QueueRules, today: String, queueLimit: Int, dueSoonDays: Int) {
+/** What both plans share: the graph of R4, the urgencies of R5 and R6, and the order of R7; [rulesOf] gives the rules of the tracker of an item (product R45). */
+internal class Ordering(items: List<PlanItem>, today: String, queueLimit: Int, private val rulesOf: (PlanItem) -> QueueRules) {
+    constructor(items: List<PlanItem>, rules: QueueRules, today: String, queueLimit: Int) : this(items, today, queueLimit, { rules })
+
     private val today: Long
 
     /** Every item read, by number; the last one wins when a number comes twice. */
@@ -211,9 +219,8 @@ internal class Ordering(items: List<PlanItem>, private val rules: QueueRules, to
 
     init {
         require(queueLimit >= 0) { "the queue limit must be 0 or more" }
-        require(dueSoonDays >= 0) { "the due-soon window must be 0 days or more" }
         this.today = requireNotNull(epochDay(today)) { "today must be a day, YYYY-MM-DD" }
-        val active = open.filterValues { !nearFinal(it, rules) }.keys
+        val active = open.filterValues { !nearFinal(it, rulesOf(it)) }.keys
         blockers = open.mapValues { (id, item) -> item.blockedBy.filter { it in active && it != id } }
         blocks = buildMap<Long, MutableList<Long>> {
             for ((id, waitsFor) in blockers) for (blocker in waitsFor) getOrPut(blocker) { mutableListOf() } += id
@@ -221,7 +228,7 @@ internal class Ordering(items: List<PlanItem>, private val rules: QueueRules, to
         val path = mutableSetOf<Long>()
         for (id in open.keys) depthOf(id, path)
         dependents = open.keys.associateWith { reached(it, blocks) - it }
-        own = open.mapValues { (_, item) -> ownUrgency(item, dueSoonDays) }
+        own = open.mapValues { (_, item) -> ownUrgency(item, rulesOf(item).dueSoonDays) }
         for ((id, mine) in own) {
             val best = dependents.getValue(id).minWithOrNull(compareBy<Long> { own.getValue(it) }.thenBy { it })
             if (best != null && own.getValue(best) < mine) {
@@ -239,7 +246,7 @@ internal class Ordering(items: List<PlanItem>, private val rules: QueueRules, to
                 .thenBy { it },
         )
         rank = sorted.withIndex().associate { (index, id) -> id to index }
-        steps = buildMap { for ((id, item) in open) planStep(item, rules)?.let { put(id, it) } }
+        steps = buildMap { for ((id, item) in open) planStep(item, rulesOf(item))?.let { put(id, it) } }
         waiting = sorted.filter { it !in steps }
     }
 
@@ -282,13 +289,14 @@ internal class Ordering(items: List<PlanItem>, private val rules: QueueRules, to
     fun line(id: Long): QueueLine {
         val item = open.getValue(id)
         val due = epochDay(item.dueDate)
+        val solvableState = rulesOf(item).solvableState
         return QueueLine(
             item = id,
             inheritsFrom = inherited[id],
             unblocks = blocks[id].orEmpty().sortedBy { rank.getValue(it) },
             overdue = due != null && due < today,
             daysInState = epochDay(item.stateSince)?.let { (today - it).toInt() },
-            solvable = rules.solvableState != null && rules.solvableState.equals(item.workflowState, ignoreCase = true),
+            solvable = solvableState != null && solvableState.equals(item.workflowState, ignoreCase = true),
             unblocksElsewhere = item.unblocksElsewhere,
         )
     }
@@ -296,7 +304,7 @@ internal class Ordering(items: List<PlanItem>, private val rules: QueueRules, to
     /** The work items [id] still waits for, those not read included, itself left out (R9). */
     fun openBlockers(id: Long): List<Long> = open.getValue(id).blockedBy.filter { blocker ->
         val read = all[blocker]
-        blocker != id && (read == null || (read.open && !nearFinal(read, rules)))
+        blocker != id && (read == null || (read.open && !nearFinal(read, rulesOf(read))))
     }
 
     fun requestBlockers(id: Long): List<Long> = open.getValue(id).requestBlockers
@@ -339,14 +347,14 @@ internal class Ordering(items: List<PlanItem>, private val rules: QueueRules, to
         val active = sorted.filter { it in steps }
         fun waits(id: Long) = openBlockers(id).isNotEmpty() || requestBlockers(id).isNotEmpty() || blockersElsewhere(id).isNotEmpty()
         // An item almost finished still needs the assignee that the queue it leaves expects (plan-order R1).
-        fun assigneeExpected(id: Long) = steps.getValue(id).let { if (it == Queue.ALMOST_FINISHED) stateQueue(open.getValue(id), rules) else it }.assigneeExpected
+        fun assigneeExpected(id: Long) = steps.getValue(id).let { if (it == Queue.ALMOST_FINISHED) open.getValue(id).let { item -> stateQueue(item, rulesOf(item)) } else it }.assigneeExpected
         return listOf(
             AnomalyKind.IN_PROGRESS_WITHOUT_ASSIGNEE to active.filter { assigneeExpected(it) && open.getValue(it).assignees.isEmpty() },
             AnomalyKind.CITES_OPEN_BLOCKER_WITHOUT_BLOCKED_STATE to active.filter(::waits),
             AnomalyKind.BLOCKED_STATE_WITHOUT_BLOCKER to waiting.filterNot(::waits),
             AnomalyKind.NO_STATE to active.filter { steps.getValue(it) == Queue.TO_QUALIFY },
             AnomalyKind.NO_PRIORITY to sorted.filter { open.getValue(it).priority == null },
-        ).filter { (kind, found) -> kind !in rules.untold && found.isNotEmpty() }.map { (kind, found) -> Anomaly(kind, found.sorted()) }
+        ).map { (kind, found) -> Anomaly(kind, found.filter { kind !in rulesOf(open.getValue(it)).untold }.sorted()) }.filter { it.items.isNotEmpty() }
     }
 }
 

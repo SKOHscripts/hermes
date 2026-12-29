@@ -6,6 +6,8 @@ import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.insights.Fact
 import com.skohscripts.hermes.core.product.TrackerLinks
+import com.skohscripts.hermes.core.product.onCommonScale
+import com.skohscripts.hermes.core.product.placeOf
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.WorkQueueSettings
@@ -13,6 +15,7 @@ import com.skohscripts.hermes.core.queues.Initiative
 import com.skohscripts.hermes.core.queues.InitiativePlan
 import com.skohscripts.hermes.core.queues.InitiativeRow
 import com.skohscripts.hermes.core.queues.PlanItem
+import com.skohscripts.hermes.core.queues.PlanSource
 import com.skohscripts.hermes.core.queues.ReleasePlan
 import com.skohscripts.hermes.core.queues.initiativePlan
 import com.skohscripts.hermes.core.queues.normalizeInitiatives
@@ -65,7 +68,9 @@ internal class ToDoModel(
     val initiatives: List<Initiative>,
     val otherWeight: Int,
     val knownThemes: List<String>,
-    val plan: InitiativePlan,
+    /** What the list takes of it (product R45), and how many of its work items are open. */
+    val source: PlanSource,
+    val total: Int,
     val items: Map<Long, WorkItem>,
     /** The open items by release and the throughput their load is compared with (R38, R39). */
     val releases: ReleasePlan,
@@ -75,10 +80,37 @@ internal class ToDoModel(
 )
 
 /**
- * The "To do" page of [today]: the trackers [shown], those of its [names] that the filter has [kept] (product R43), the names of those
- * that are [notHere] (product R48), the [notice] of the last action, and the trackers that HERMES was [reading] by itself (storage R29).
+ * The list of "To do" on that [day]: the plan of the [models] together, each work item in the words of its tracker (product R45). With one
+ * of them it is the plan of that tracker alone, and the key of a work item is its number.
  */
-internal class ToDo(val shown: List<ToDoModel>, val names: List<String>, val kept: List<String>, val notHere: List<String>, val notice: Said?, val reading: List<Reached>, val today: String)
+internal class OneList(val models: List<ToDoModel>, day: String) {
+    val several = models.size > 1
+    private val sources = onCommonScale(
+        // An initiative is that of its tracker, which its name says beside those of the others.
+        models.map { model -> if (several) model.source.copy(initiatives = model.source.initiatives.map { it.copy(name = model.of.named(it.name)) }) else model.source },
+    )
+    private val planned = sources.flatMap { it.items }.associateBy { it.id }
+    val plan: InitiativePlan = initiativePlan(sources, day)
+
+    /** The tracker of the work item that [key] stands for in the plan. */
+    fun of(key: Long): ToDoModel = models[placeOf(key)]
+
+    /** Those of the [others] that the work item [key] waits for. */
+    fun waitsFor(key: Long, others: List<Long>): List<Long> = planned.getValue(key).blockedBy.filter { it != key && it in others }
+}
+
+/** The list of those of the [models] that have an open work item (product R45); `null` when none has. */
+internal fun oneList(models: List<ToDoModel>, day: String): OneList? = models.filter { it.total > 0 }.ifEmpty { null }?.let { OneList(it, day) }
+
+/**
+ * The "To do" page of [today]: the trackers [shown], those of its [names] that the filter has [kept] (product R43), with their [list], the names
+ * of those that are [notHere] (product R48), those that were read long before the others ([old], product R10), the [notice] of the last
+ * action, and the trackers that HERMES was [reading] by itself (storage R29).
+ */
+internal class ToDo(
+    val shown: List<ToDoModel>, val list: OneList?, val names: List<String>, val kept: List<String>, val notHere: List<String>, val old: List<String>, val notice: Said?,
+    val reading: List<Reached>, val today: String,
+)
 
 /** The rows of the initiatives form in the order of their ranks; a rank that is no whole number counts as its position (work-queues R31). */
 internal fun orderedRows(ranks: List<String>, names: List<String>, themes: List<String>, weights: List<String>): List<InitiativeRow> =
@@ -88,7 +120,7 @@ internal fun orderedRows(ranks: List<String>, names: List<String>, themes: List<
         .map { it.second }
 
 /**
- * The plan of the [cached] work items of the tracker [of] on that [day], with their [links] to other projects (product R18) and its settings
+ * What "To do" shows of the [cached] work items of the tracker [of] on that [day], with their [links] to other projects (product R18) and its settings
  * kept in [store]; [oneOffLimit] takes the place of its limit (work-queues R30).
  */
 internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?, store: LocalStore, oneOffLimit: Int?, day: String): ToDoModel {
@@ -115,7 +147,8 @@ internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?
         initiatives = initiatives,
         otherWeight = otherWeight,
         knownThemes = planned.flatMap { it.themes }.distinct().sorted(),
-        plan = initiativePlan(planned, queueRules(dependencies, queues), initiatives, day, separator, otherWeight, limit, queues.dueSoonDays),
+        source = PlanSource(planned, queueRules(dependencies, queues), separator, initiatives, otherWeight, limit, of.name, profile.priorityRanks),
+        total = planned.count { it.open },
         items = cached.associateBy { it.number },
         releases = releasePlan(planned, ThemeRules(separator, dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel), throughput.perWeek, day),
         throughput = throughput,
@@ -124,8 +157,8 @@ internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?
 }
 
 /**
- * The routes of the "To do" page (work-queues R22 to R34): the plan of each of the [trackers] whose parts hold it (product R43, R48),
- * the names of the others being [notHere], and their settings, kept in [store]; [notice] is what the last action said.
+ * The routes of the "To do" page (work-queues R22 to R34): the list of the [trackers] whose parts hold it (product R43, R45, R48), the
+ * names of the others being [notHere], and their settings, kept in [store]; [notice] is what the last action said.
  */
 internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, notice: Notice, notHere: List<String> = emptyList(), insights: Insights? = null, today: () -> LocalDate = LocalDate::now) {
     val covered = trackers.filter { Part.QUEUES in it.profile.deliveryTracker.parts }
@@ -137,13 +170,13 @@ internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, no
             val oneOff = call.request.queryParameters["limit"]?.toIntOrNull()?.takeIf { it >= 0 }
             val kept = call.keptTrackers(names)
             val day = today().toString()
-            val shown = withContext(Dispatchers.IO) {
+            val page = withContext(Dispatchers.IO) {
                 val cached = covered.filter { it.keptBy(kept) }.associateWith { store.workItemsOf(it) }
                 val links = store.linksOf(trackers, cached)
-                cached.map { (one, items) -> toDoModel(one, items, links[one], store, oneOff, day) }
+                val shown = cached.map { (one, items) -> toDoModel(one, items, links[one], store, oneOff, day) }
+                ToDo(shown, oneList(shown, day), names, kept, notHere, store.oldReadings(shown.map { it.of }), notice.take(), reading, day)
             }
-            val page = ToDo(shown, names, kept, notHere, notice.take(), reading, day)
-            val rows = shown.map { it.of.name }.toSet()
+            val rows = page.shown.map { it.of.name }.toSet()
             // A release that ends before the one that waits is for "Releases" (insights § Where an insight is shown).
             val block = insights.block(call, store) { insight -> insight.fact != Fact.RELEASE_ENDS_BEFORE && insight.about.any { it.ref.tracker in rows } }
             call.respondHtml { toDoView(page, call.viewer, block) }

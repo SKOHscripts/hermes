@@ -242,6 +242,7 @@ private fun setting(id: String, key: String, needs: Set<Need> = emptySet(), sinc
 internal val FEATURES: List<Feature> = listOf(
     Feature("queues", "/to-do"),
     Feature("plan-order", "/to-do", "plan-copy", since = "1.1.0"),
+    Feature("one-list", "/to-do", "plan-copy", setOf(Need.SEVERAL_TRACKERS), since = "1.3.0"),
     Feature("team-copy", "/to-do", "copy-plan"),
     Feature("by-release", "/to-do", "by-release"),
     Feature("capacity", "/to-do", "capacity"),

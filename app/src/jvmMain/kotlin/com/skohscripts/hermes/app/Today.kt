@@ -82,17 +82,19 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
 
     private suspend fun counted(day: LocalDate): Counted {
         val (cached, links) = withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) }.let { it to store.linksOf(trackers, it) } }
-        val plans = covering(Part.QUEUES).map { toDoModel(it, cached.getValue(it), links[it], store, null, "$day") }.filter { it.plan.total > 0 }
+        val list = oneList(covering(Part.QUEUES).map { toDoModel(it, cached.getValue(it), links[it], store, null, "$day") }, "$day")
+        val listed = list?.models.orEmpty()
 
-        /** The line of what the [blocks] of "To do" of each of the [models] count, by their anchor: on the only block that has some. */
-        fun toDo(key: String, models: List<ToDoModel>, blocks: (ToDoModel) -> List<Pair<String, Int>>): TodayLine? {
-            if (models.isEmpty()) return null
-            val some = models.flatMap { model -> blocks(model).filter { it.second > 0 }.map { model.of.place(it.first) to it.second } }
-            return line("/to-do", key, some.sumOf { it.second }, some.singleOrNull()?.let { "/to-do#${it.first}" } ?: "/to-do")
+        /** The line of what these [parts] of the list of "To do" count, by their anchor: on the only one that has some, in the list of the trackers [kept]. */
+        fun toDo(key: String, parts: List<Pair<String, Int>>, kept: List<String> = emptyList()): TodayLine {
+            val some = parts.filter { it.second > 0 }
+            return line("/to-do", key, some.sumOf { it.second }, keeping(kept, "/to-do") + some.singleOrNull()?.let { "#${it.first}" }.orEmpty())
         }
-        fun inQueue(model: ToDoModel, queue: Queue) = queueAnchor(queue) to model.plan.queues.filter { it.queue == queue }.sumOf { it.count }
-        fun queue(key: String, models: List<ToDoModel>, queue: Queue) = toDo(key, models) { listOf(inQueue(it, queue)) }
-        fun held(model: ToDoModel) = listOf(WAITING_ANCHOR to model.plan.waitingCount, inQueue(model, Queue.AFTER_UNBLOCKING))
+        fun inQueue(queue: Queue, of: List<ToDoModel> = listed) =
+            queueAnchor(queue) to list?.plan?.queues.orEmpty().filter { it.queue == queue }.sumOf { one -> (one.lines + one.cut).count { list!!.of(it.line.item) in of } }
+        // The others ask for no state, or have none that is borne: their work items lack nothing here.
+        val asking = listed.filter { it.of.profile.asksForState && !it.bearsNoState }
+        val held = listOf(WAITING_ANCHOR to (list?.plan?.waitingCount ?: 0), inQueue(Queue.AFTER_UNBLOCKING))
 
         val backlog = covering(Part.BACKLOG)
         val open = backlog.sumOf { one -> cached.getValue(one).count { it.state == WorkItemState.OPEN } }
@@ -100,19 +102,21 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
         val categorised = when {
             open == 0 -> null
             criteria.isNotEmpty() -> line("/categorisation", "toCategorise", criteria.entries.sumOf { (one, own) -> toCategorise(one, own, cached.getValue(one), "$day") })
-            else -> queue("withoutState", plans.filter { it.of.profile.asksForState && !it.bearsNoState }, Queue.TO_QUALIFY) ?: run {
+            asking.isNotEmpty() -> toDo("withoutState", listOf(inQueue(Queue.TO_QUALIFY, asking)), asking.takeIf { it.size < listed.size }.orEmpty().mapNotNull { it.of.name })
+            else -> {
                 val days = trackers.first().profile.backlog.staleDays
                 line("/work-items", "stale", backlog.sumOf { backlogHygiene(cached.getValue(it), "$day", days).staleCount }, "/work-items#hygiene", days)
             }
         }
         val workItems = listOfNotNull(
-            queue("toStart", plans.filter { it.saysWhatIsReady }, Queue.NEXT_TO_START) ?: line("/work-items", "open", open).takeIf { backlog.any { cached.getValue(it).isNotEmpty() } },
-            toDo("blocked", plans.filter { model -> model.of.profile.dependencies != null || held(model).any { it.second > 0 } }, ::held),
+            if (listed.any { it.saysWhatIsReady }) toDo("toStart", listOf(inQueue(Queue.NEXT_TO_START)))
+            else line("/work-items", "open", open).takeIf { backlog.any { cached.getValue(it).isNotEmpty() } },
+            toDo("blocked", held).takeIf { listed.any { it.of.profile.dependencies != null } || held.any { it.second > 0 } },
             categorised,
         )
         val releases = releases(day) { cached.getValue(it) }
         val closed = cached.getValue(trackers.linked).filter { it.state == WorkItemState.CLOSED }.map { it.number }.toSet()
-        return Counted(workItems, releases, closed, plans.firstOrNull { it.of.profile.asksForState && it.bearsNoState }?.let { it.of.said(message("toDo.noStateBorne", it.plan.total)) })
+        return Counted(workItems, releases, closed, listed.firstOrNull { it.of.profile.asksForState && it.bearsNoState }?.let { it.of.said(message("toDo.noStateBorne", it.total)) })
     }
 
     /** The figure [key] of that [count], or its sentence for none (skeleton R35), over the last [days] when it says a number of days. */
