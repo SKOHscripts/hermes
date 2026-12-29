@@ -120,6 +120,20 @@ class ReportPageTest {
         }
     }
 
+    /** weekly-report R11, product R2: with one tracker the page is that of before the report of a product, byte for byte, for each kind of period. */
+    @Test
+    fun keepsThePageOfOneTracker() {
+        store.replaceProjectCache(API, PROJECT, items + (6L..20L).map { item(it, "2026-03-14T09:00:00Z", assignees = listOf("ana")) }, milestones)
+        val now = StringBuilder()
+        for (address in listOf("/report", "/report?days=14", "/report?since=2026-03-05&until=2026-03-11", "/report?since=2025-01-01&until=2025-01-02")) {
+            page(address) { html ->
+                now.append(html.substringAfter("<main").substringBefore("</main>").replace(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}"), "TIME")).append("\n==\n")
+            }
+        }
+        val left = File("build/report-one-tracker.html").apply { writeText("$now") }
+        assertEquals(ReportPageTest::class.java.getResource("/report-one-tracker.html")!!.readText(), "$now", "the page of now is in ${left.absolutePath}")
+    }
+
     /** application-theme R8: a change for the worse is an outlined chip with its word, a change for the better stays a text. */
     @Test
     fun chipsAChangeForTheWorse() = page("/report") { html ->
