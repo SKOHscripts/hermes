@@ -1563,7 +1563,9 @@ planned.
 - **Resemblance of texts** (R32): by words and sequences of characters, in common code (`Resemblance.kt`), each score
   brought to the same scale over the items compared, then added; a pack adds its own score, brought to the same scale
   and counting as much as each of them. The subjects add the cosine of their labels, each weighed by its rarity,
-  brought to the same scale and counting as much as each of them (`SubjectLabels.kt`).
+  brought to the same scale and counting as much as each of them (`SubjectLabels.kt`). The two cosines, by words and by
+  characters, exist since 2026-12-29 (`product.md` R21, #258), as their plain mean, on the title and the description; the
+  comments, the common scale and the rest of R32 are to come.
 - **Packs** (R59), on the JVM, in `app` (`Packs.kt`): the download, the check and the files, in `packs/` of the data
   directory. They hold public files only and are not encrypted.
 - **Adjusted vectors** (R60), in common code (`AdjustedVectors.kt`), without a native runtime: a text is the mean of
