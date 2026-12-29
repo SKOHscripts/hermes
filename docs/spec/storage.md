@@ -400,7 +400,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   version 5 with a cached item opens at the current version with it and without draft
   (`StorageTest.kt::upgradesAVersionFiveFileKeepingItsCache`); a file at
   version 4 with a cached item opens at the current version with it, without entry days and without durations
-  (`StorageTest.kt::upgradesAVersionFourFileKeepingItsCache`).
+  (`StorageTest.kt::upgradesAVersionFourFileKeepingItsCache`);
+  a file at version 10 and one at version 11, with rows in each of their tables, open at the current version with every
+  row as it was (`StorageTest.kt::losesNothingWhenTheSubjectsCome`).
 - R22: the entries of two runs stored and read newest first, limited, counted, kept apart by project; a file at
   version 6 with a setting opens at the current version with it and without entry (`StorageTest.kt::keepsTheHistory`).
 - R23: the snapshot of a refresh by release, the items without release left out, a second refresh of the day that
@@ -634,6 +636,7 @@ version is the number of migration files.
 | 9 | `8.sqm` | `work_item` gains `not_delivered` (0 or 1, default 0) |
 | 10 | `9.sqm` | `item_link` (`tracker`, `project` texts, `number` integer, `kind` (`PARENT`, `BLOCKED_BY`, `BLOCKS` or `MENTION`) and `other`, a web address or empty, the key; `title` text; `state` (`OPEN` or `CLOSED`) or null) |
 | 11 | `10.sqm` | `insight_seen` (`kind`, `subject`, `first_day` texts; key `kind`, `subject`): the insights in force (`insights.md` R6); `insight_answer` (`id` integer, the key, in the order given; `kind`, `subject`, `answer`, `day`, `reason` texts; `figure` integer; one row for a `kind` and a `subject`): the last answer to each (`insights.md` R11) |
+| 12 | `11.sqm` | `product_subject_label` (`tracker`, `project`, `label` texts, the key; `subject` text): what a person said of a label, the name of the subject of the product that it is in, empty when it is not in the subject of its own name (`product.md` R27, R65) |
 
 The version is SQLite's `PRAGMA user_version`.
 
@@ -673,6 +676,8 @@ The version is SQLite's `PRAGMA user_version`.
 | `saveSetting` | `tracker`, `project`, `key`, `value` | nothing |
 | `changes` | none | `Long`, one more once the work items of a project were replaced (R9), one was saved (R18), or their links were replaced (R34) |
 | `seeInsights` | `inForce: Set<Pair<InsightKind, String>>`, a kind and a subject, `today` | the day each of them was first seen; those that are not in force any more are forgotten |
+| `subjectLabels` | `tracker`, `project` | `Map<String, String>`: the subject that a person gave to a label, empty for none (`product.md` R65) |
+| `saveSubjectLabels` | `tracker`, `project`, `said: Map<String, String?>`: the subject of each label, `null` to forget what was said of it | nothing; one transaction (`product.md` R65) |
 | `insightAnswers`, `answerInsight`, `forgetAnswer` | none; an `Answered`; `kind`, `subject` | the answers in the order given; nothing |
 | `refreshCache` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings`, its tracking, the record of the learning base or `null` | `RefreshCounts`; throws `TrackerException` when a read fails, or the store's error (R11) |
 
@@ -686,7 +691,7 @@ The version is SQLite's `PRAGMA user_version`.
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R4 | `LocalStore.kt` (`open`), `0.sqm`, `1.sqm`, `2.sqm` | `StorageTest.kt` |
+| R1 to R4 | `LocalStore.kt` (`open`), `0.sqm`, `1.sqm`, `2.sqm`, `11.sqm` | `StorageTest.kt` |
 | R5 to R8 | `LocalStore.kt`, `DescriptionBackup.sq` | `StorageTest.kt` |
 | R9 to R13 | `LocalStore.kt`, `Cache.sq`, `2.sqm` | `StorageTest.kt` |
 | R17 | `LocalStore.kt`, `Setting.sq`, `3.sqm` | `StorageTest.kt` |

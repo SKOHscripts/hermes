@@ -12,8 +12,9 @@ Status: the overview and the report of a theme implemented on 2026-12-19 (#137),
 the themes without work item on 2026-12-19 (#138); the figures of the two pages, the states in chips and the folded
 form of a new theme (#204) on 2026-12-24. The dot of a theme (#244), fewer columns and the menu of a row (R4, R11
 as rewritten, #245) implemented on 2026-12-25. The link to the setting that lacks and the pages of a profile without
-workflow states (parts of R2, R4, R8 and R9, #349) implemented on 2026-12-27. Tickets: #17, #137, #138, #204, #244,
-#245, #349.
+workflow states (parts of R2, R4, R8 and R9, #349) implemented on 2026-12-27. The subjects of the product in
+these pages (`product.md` R27, R43, R64, R65) on 2026-12-29 (#258). Tickets: #17, #137, #138, #204, #244, #245, #258,
+#349.
 
 ## 1. Business need
 
@@ -77,7 +78,7 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   `dependencies.themes`, the page says "The profile <name> names no theme labels: `dependencies.themes` gives their
   prefix and their separator.", followed by the link to the setting (`settings.md` R10), and nothing else under its
   header, as does the page of a theme. In a product of several trackers, the page covers
-  them as `product.md` R43 says.
+  them as `product.md` R43 says, the subjects that they share first.
 - **R5.** When the page of R4 is shown, HERMES lists under the table, under "Open work items without theme (<n>)",
   every open work item that bears no theme, in the order of the cache: its number, in the monospace and linked to
   the tracker, its title, and the link "Assign a theme" to its edit form on the page of work items (`backlog.md`
@@ -99,7 +100,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   among its own and those of the open items it unblocks, directly or not (`work-queues.md` R4). At equal urgency
   come first the items that wait for nothing, then those that wait for one level of blockers, and so on; then the
   most advanced workflow state, to finish what is started, an item without state or in the blocked state after
-  them and an item in a near-final state last; then the lowest number (SUB-22).
+  them and an item in a near-final state last; then the lowest number (SUB-22). The page of a subject of the product
+  has this order over several trackers (`product.md` R64).
 - **R8.** When `GET /themes/<name>` is requested, the name being the theme without its prefix, HERMES answers the
   page "<label> · HERMES", headed "Theme <label>", with the header of R4 and, beside the title, the links "All
   themes", to the overview, and "Its work items", to the page of work items filtered on the label, where an item is
@@ -113,7 +115,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   "Closed work items (<n>)" each closed item with its number, in the monospace as that of a stateless item, its title
   and its assignees or "unassigned", or "None." (SUB-23). For a theme no work item bears it says "No work item bears
   <label>." and nothing else (SUB-24). In a product of several trackers, the address names the tracker, whose work items
-  alone are reported (`product.md` R4, R43).
+  alone are reported (`product.md` R4, R43), and the link "Its subject in the product" stands beside the others
+  (`product.md` R64).
 - **R9.** When a theme has open work items, HERMES shows under "Open work items (<n>), in the order to handle
   them" the button "Copy" and the block it copies, as rich text and as plain text, with the script and the
   fallbacks of the page "To do" (`work-queues.md` R33, SUB-19): the title "<label>: <n> work items, <p> % done";
@@ -157,7 +160,7 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   so that the work items show the new names at once. It says "Renamed: <n> labels of <label>.", followed by "The
   tracker refused: <label>: <reason>." or "<k> writes failed, the first: <label>: <reason>." when some failed, or
   "The tracker has no label <label>." when it has neither the theme nor a sub-theme, and comes back to the page
-  (SUB-13, BKL-35).
+  (SUB-13, BKL-35). What a person said of the subject of a label renamed follows it (`product.md` R65).
 - **R14.** When a form "Delete" is sent (`POST /themes/delete`), HERMES deletes nothing unless its box is ticked,
   and says "Tick the box to delete <label>."; ticked, it deletes the label of the theme and those of its
   sub-themes as R13 renames them, refreshes the cache, and says "Deleted: <n> labels of <label>." with the same
