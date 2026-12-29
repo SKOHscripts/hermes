@@ -282,7 +282,7 @@ internal class Record private constructor(
                 failing = false
                 if (delivery.project in excluded) return@withContext null
                 val parents = hierarchy?.takeIf { it.failure == null }?.parents
-                val kept = items.map(recording(profile.dependencies, delivery.workItemLink, requestLink, parents.orEmpty(), elsewhere(null)))
+                val kept = items.map(recording(profile.dependencies, delivery.workItemLink, requestLink, parents.orEmpty(), profile.notDelivered, elsewhere(null)))
                 val counts = base.recordRefresh(delivery.apiUrl, delivery.project, kept, today(), now().toString(), parentsRead = parents != null, mentions = mentions)
                 if (!wantsComments) {
                     // What left the base leaves its file too, as an excluded project does; the comments of the
@@ -463,7 +463,7 @@ internal class Record private constructor(
         val comments = if (wantsComments && Capability.COMMENTS in tracker.capabilities) beside("comments") { tracker.recentComments() } else null
         val named = rules(source)
         writing {
-            val kept = items.map(recording(profile.dependencies, delivery.workItemLink, requestLink, parents.orEmpty(), elsewhere(source)))
+            val kept = items.map(recording(profile.dependencies, delivery.workItemLink, requestLink, parents.orEmpty(), profile.notDelivered, elsewhere(source)))
             base.recordRefresh(delivery.apiUrl, source, kept, day, now().toString(), parentsRead = parents != null, mentions = named, followed = false)
             if (comments != null) base.recordComments(delivery.apiUrl, source, comments, day, named)
             base.markSource(delivery.apiUrl, delivery.project, source, day)

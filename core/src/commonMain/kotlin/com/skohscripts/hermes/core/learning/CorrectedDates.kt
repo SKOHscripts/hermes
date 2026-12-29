@@ -1,0 +1,139 @@
+package com.skohscripts.hermes.core.learning
+
+import com.skohscripts.hermes.core.forecast.HORIZON_WEEKS
+import com.skohscripts.hermes.core.forecast.Readiness
+import com.skohscripts.hermes.core.forecast.monteCarloForecast
+import com.skohscripts.wip.forecast.Percentiles
+import com.skohscripts.wip.holidays.Workdays
+import kotlin.math.abs
+import kotlin.math.round
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
+
+/** The delivered releases of the project, or those of the base, that replace the factors HERMES ships (machine-learning R64). */
+const val OWN_RELEASES = 5
+const val BASE_RELEASES = 20
+
+/** What the releases of the other projects weigh in all at most, each release of the project weighing 1 (machine-learning R10). */
+const val OTHERS_WEIGHT = 5.0
+
+/** The factors HERMES ships, measured on public projects (machine-learning R64): what half of the past cases, then 85 % of them, did not exceed. */
+const val SHIPPED_HALF = 2.3
+const val SHIPPED_CAUTIOUS = 10.0
+
+/**
+ * By how much reality exceeded the forecasts of the past (machine-learning R64): the [misses] of the [own] releases of the
+ * project and of [others], which come from [projects] other projects in [trackers] trackers; without any, the factors
+ * that HERMES ships.
+ */
+class Correction(misses: List<Percentiles.Sample>, val own: Int, val others: Int = 0, val projects: Int = 0, val trackers: Int = 0) {
+    // In the order in which their weights are added for the factors: the chance adds them the same way.
+    private val misses = misses.filter { it.weight > 0 }.sortedBy { it.value }
+
+    val shipped: Boolean get() = misses.isEmpty()
+
+    /** What multiplies the time to the P50, for the corrected P50 and for the corrected P85. */
+    val half: Double = Percentiles.weighted(misses, 0.5) ?: SHIPPED_HALF
+    val cautious: Double = Percentiles.weighted(misses, 0.85) ?: SHIPPED_CAUTIOUS
+
+    /**
+     * The chance that a release ends in time, when a miss is [inTime] or not: the share of the misses that are, a whole
+     * percentage rounded down (machine-learning R65); `null` with the shipped factors. It is 85 or more exactly when the
+     * corrected P85 is in time, as both add the same weights in the same order.
+     */
+    fun chance(inTime: (Double) -> Boolean): Int? {
+        if (shipped) return null
+        val reached = misses.takeWhile { inTime(it.value) }.sumOf { it.weight }
+        val total = misses.sumOf { it.weight }
+        return (100 downTo 0).first { reached >= it / 100.0 * total }
+    }
+}
+
+/** The [median] time to the P50, in calendar days, corrected by [factor]: a day at least. */
+private fun corrected(median: Int, factor: Double): Int = maxOf(1, round(median * factor).toInt())
+
+/**
+ * The correction of a forecast made on [day] for a release of [project], from the releases of [past] that ended before
+ * that day (machine-learning R10, R64). A release of the project weighs 1, those of the other projects as much, and 5 in
+ * all at most, whatever the number of days each was replayed on. The [release] to correct never counts for itself: 90 % of
+ * its work items may be done already.
+ */
+fun correction(past: List<PastRelease>, project: BaseProject, day: LocalDate, release: String? = null): Correction {
+    val ended = past.filter { it.end < day && !(it.project == project && it.title == release) }
+    val (own, others) = ended.partition { it.project == project }
+    if (own.size < OWN_RELEASES && ended.size < BASE_RELEASES) return Correction(emptyList(), own.size)
+    fun misses(releases: List<PastRelease>, weight: Double) = releases.flatMap { release -> release.cases.map { Percentiles.Sample(it.took.toDouble() / it.p50, weight / release.cases.size) } }
+    val projects = others.map { it.project }.distinct()
+    return Correction(misses(own, 1.0) + misses(others, minOf(1.0, OTHERS_WEIGHT / others.size)), own.size, others.size, projects.size, projects.distinctBy { it.tracker }.size)
+}
+
+/**
+ * The corrected dates of a release, `null` beyond the horizon, and its corrected chance to hold its due date
+ * (machine-learning R64, R65), from its [median] time, in calendar days, and its [correction].
+ */
+data class CorrectedDates(val p50: LocalDate?, val p85: LocalDate?, val chance: Int?, val median: Int, val correction: Correction)
+
+/**
+ * The corrected dates of the release of [row] on [today] (machine-learning R64), `null` when it has no forecast: the time
+ * to the P50 when each open work item counts as one, over the weekly [samples] of its project, times the factors of the
+ * [correction] of that day. A day off moves to the next working day.
+ */
+fun correctedDates(row: Readiness, samples: List<Int>, correction: Correction, holidays: Set<LocalDate> = emptySet()): CorrectedDates? {
+    if (row.forecastP50 == null) return null
+    val median = monteCarloForecast(samples, row.remaining.toDouble()).p50?.times(DAYS_PER_WEEK) ?: return null
+    fun after(factor: Double): LocalDate? {
+        val days = corrected(median, factor)
+        if (days > HORIZON_WEEKS * DAYS_PER_WEEK) return null
+        val day = row.projectedFrom.plus(days, DateTimeUnit.DAY)
+        return if (Workdays.isWorkday(day, holidays)) day else Workdays.addBusinessDays(day, 1, holidays)
+    }
+    return CorrectedDates(after(correction.half), after(correction.cautious), row.dueDate?.let { due -> correction.chance { factor -> after(factor)?.let { it <= due } == true } }, median, correction)
+}
+
+/**
+ * What a date was worth on past releases (machine-learning R66): it [held] for that many of the last [releases], and
+ * missed the real time by [error] % for half of them, by [errorP85] % for 85 % of them (R45).
+ */
+data class Worth(val held: Int, val releases: Int, val error: Int, val errorP85: Int)
+
+/**
+ * What the chances given to past releases were worth (machine-learning R65): of the [releases] whose chance to end in as
+ * many days was in the same [third], those that [held]: they did end in as many days.
+ */
+data class ChanceWorth(val held: Int, val releases: Int, val third: Int)
+
+/** A delivered release judged on one forecast, that of the middle of its life, with the [correction] that its past gave on that day. */
+class Judged(val release: PastRelease, val case: PastCase, val correction: Correction) {
+    val correctedP50: Int get() = corrected(case.p50, correction.half)
+    val correctedP85: Int get() = corrected(case.p50, correction.cautious)
+
+    /** The corrected chance that it ended within so many [days]; `null` with the shipped factors. */
+    fun chance(days: Int): Int? = correction.chance { corrected(case.p50, it) <= days }
+}
+
+/** The past of the [releases] of the base, and what their forecasts were worth, one forecast a release (machine-learning R65, R66). */
+class Past(val releases: List<PastRelease>) {
+    private val judged = releases.map { release ->
+        val case = release.cases[(release.cases.size - 1) / 2]
+        Judged(release, case, correction(releases, release.project, case.day))
+    }
+
+    /** What the date that [gave] gives, in days from the forecast, was worth on the releases of [project]; `null` without one. */
+    fun worth(project: BaseProject, gave: (Judged) -> Int?): Worth? {
+        val pairs = judged.filter { it.release.project == project }.mapNotNull { one -> gave(one)?.let { it to one.case.took } }
+        if (pairs.isEmpty()) return null
+        val errors = pairs.map { (given, took) -> round(100.0 * abs(given - took) / took).toInt() }.sorted()
+        fun error(percent: Int) = errors[Percentiles.rank(errors.size, percent) - 1]
+        return Worth(pairs.count { (given, took) -> took <= given }, pairs.size, error(50), error(85))
+    }
+
+    /** What the chances of the third of [said], for as many [days], were worth on the releases of the base (machine-learning R65). */
+    fun worth(said: Int, days: Int): ChanceWorth {
+        val alike = judged.filter { one -> one.chance(days)?.let { third(it) == third(said) } == true }
+        return ChanceWorth(alike.count { it.case.took <= days }, alike.size, third(said))
+    }
+}
+
+/** The third a chance falls in (machine-learning R65): under 33 %, 33 to 66 %, 67 % or more. */
+internal fun third(chance: Int): Int = if (chance < 33) 0 else if (chance < 67) 1 else 2

@@ -36,8 +36,9 @@ class RecordRulesTest {
 
     /**
      * machine-learning R5: the base keeps what is known of a work item, open or closed: its state and its blocked
-     * state as the profile reads them, the blockers its description declares without the lifted requests, those of other projects by their path, and its
-     * parent; without dependencies, the release only.
+     * state as the profile reads them, the blockers its description declares without the lifted requests, those of other
+     * projects by their path, its parent, and whether it was closed without being done, by the tracker or by a label of the
+     * profile; without dependencies, the release only.
      */
     @Test
     fun keepsWhatTheProfileReadsOfAnItem() {
@@ -60,6 +61,10 @@ class RecordRulesTest {
         // Without dependencies: no workflow state, no blocked state, no blocker; a work item without milestone has no release.
         assertEquals(kept.copy(workflowState = null, blocked = false, blockers = emptyList(), parent = null), recording(null, link, requestLink)(item))
         assertEquals(null, recording(null, link, requestLink)(item.copy(milestone = "")).release)
+        // Closed without being done: the tracker says it, or a label of the profile on a closed work item.
+        assertEquals(true, recording(null, link, requestLink)(item.copy(notDelivered = true)).notDelivered)
+        fun refused(item: WorkItem) = recording(null, link, requestLink, notDelivered = listOf("Refused"))(item).notDelivered
+        assertEquals(listOf(false, true, false), listOf(item, item.copy(labels = listOf("refused")), item.copy(state = WorkItemState.OPEN, labels = listOf("refused"))).map(::refused))
     }
 
     /**
@@ -182,8 +187,8 @@ class RecordRulesTest {
 
     /**
      * machine-learning R19: the base keeps, for each open release, the ends of its current forecast, its work
-     * items, the done ones and its due date; a closed release gives nothing, and a release that only work items
-     * name counts as open.
+     * items, the done ones, its due date and its corrected dates when there are any; a closed release gives nothing, and
+     * a release that only work items name counts as open.
      */
     @Test
     fun keepsTheForecastOfEachOpenRelease() {
@@ -207,5 +212,8 @@ class RecordRulesTest {
             forecastsOf(rows, today),
         )
         assertEquals(emptyList(), forecastsOf(emptyList(), today))
+        val corrected = CorrectedDates(LocalDate(2026, 7, 6), LocalDate(2026, 11, 2), null, 60, Correction(emptyList(), 0))
+        val both = forecastsOf(rows, today) { row -> corrected.takeIf { row.release == "0.2" } }
+        assertEquals(listOf("2026-07-06" to "2026-11-02", null to null), both.map { it.correctedP50 to it.correctedP85 })
     }
 }
