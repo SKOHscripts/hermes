@@ -134,10 +134,11 @@ internal suspend fun LocalStore.movedFrom(of: Reached, product: List<Profile>, p
     return withContext(Dispatchers.IO) { movedAway(items, told ?: keptMoves(of.profile, product), references(product)) }
 }
 
-/** Keeps what a refresh [read] of the moves and of the links of the tracker [of] of the [product] (storage R34); of the links, nothing when it did not ask for them. */
+/** Keeps what a refresh [read] of the moves, of the names of the assignees and of the links of the tracker [of] of the [product] (storage R34); of the links, nothing when it did not ask for them. */
 internal fun LocalStore.keepLinks(of: Reached, read: ProjectRead, product: List<Reached>) {
     val settings = of.profile.deliveryTracker
     if (of.name != null) saveSetting(settings.apiUrl, settings.project, MOVED, Json.encodeToString(read.moved))
+    keepNames(of, read.items)
     val links = read.links ?: return
     val numbers = read.items.map { it.number }.toSet()
     // A tracker that refuses them leaves the last ones; the mentions come from what it did give.

@@ -126,6 +126,8 @@ passwords, a role also needs the right that goes with a feature.
   Needs: several delivery trackers in the profile.
 - **Find the same work in several trackers** (since 1.3.0): HERMES proposes the work items of two trackers whose texts say the same work: confirm, and the lists show them together.\
   Needs: several delivery trackers in the profile.
+- **Count one person once** (since 1.3.0): Join the accounts that one person has in several trackers: the report then counts their work together.\
+  Needs: several delivery trackers in the profile.
 
 ## Settings
 

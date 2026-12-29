@@ -61,6 +61,7 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
         val same = insights?.same ?: SameWorks(trackers, store, today)
         productReleasePages(trackers, store, notice, today)
         sameWorkPages(trackers, store, notice, same, today)
+        peoplePages(trackers, store, notice, today)
         get("/product") {
             if (trackers.size < 2) return@get call.respond(HttpStatusCode.NotFound)
             val day = today()
@@ -70,6 +71,7 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
             val links = withContext(Dispatchers.IO) { store.linksOf(trackers, items) }
             val proposals = same.proposals(items, links)
             val answers = withContext(Dispatchers.IO) { store.answersOf(trackers.map { it.profile }) }
+            val who = if (call.saysWhoIsWho) withContext(Dispatchers.IO) { store.whoIsWho(items) } else null
             val lacks = trackers.flatMap { one ->
                 LACKS.filter { (capability, lack) -> capability !in one.tracker.capabilities && lack.second(one) }
                     .map { one.said(message(it.value.first, one.profile.deliveryTracker.provider)) }
@@ -87,6 +89,7 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
                     waitingTable(waits, (trackers - listed(trackers).toSet()).mapNotNull { it.name })
                     productReleases(book, releases, call.writes)
                     sameWorks(proposals, answers, items, call.writes)
+                    who?.let { whoIsWho(it) }
                     if (lacks.isNotEmpty()) {
                         h2 { +message("product.lacks") }
                         ul { for (lack in lacks) li { +lack } }

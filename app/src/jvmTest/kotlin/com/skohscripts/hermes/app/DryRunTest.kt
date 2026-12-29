@@ -158,6 +158,7 @@ class DryRunTest {
             // So does a release of the product (product R68).
             Form("/product/releases", false, "name" to "Spring"), Form("/product/releases/{id}", false, "name" to "Spring", sentTo = "/product/releases/1"),
             Form("/product/releases/{id}/aside", false, "aside" to "yes", sentTo = "/product/releases/1/aside"),
+            Form("/product/people", false, "account" to "app ana", "account" to "lib ana", "answer" to "same"),
             Form("/product/same-work", false, "item" to "app#1", "item" to "lib#1", "answer" to "confirm", "as" to "same"),
             Form("/release-notes", false, "parents" to "1"), Form("/release-notes/{id}", false, "title" to "Version 0.1", sentTo = "/release-notes/1"),
             Form("/release-notes/{id}/refresh", false, sentTo = "/release-notes/1/refresh"), Form("/release-notes/{id}/delete", false, sentTo = "/release-notes/1/delete"),

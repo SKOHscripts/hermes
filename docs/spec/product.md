@@ -9,8 +9,10 @@ Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/P
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CommonScale.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CommonCriteria.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/SameWork.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/People.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Resemblance.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SameWorkPages.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/PeoplePages.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ProductPage.kt`; § Design names the planned
 ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`,
 `CommonScaleTest.kt`, `CommonCriteriaTest.kt`; § Success criteria names the planned ones._
@@ -1331,8 +1333,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   distribution by release (`ProductReleasesPageTest.kt::listsTheReleasesOfTheProduct`,
   `ProductReleasesPageTest.kt::joinsTheReleasesInTheReport`).
 - R44: the page, its trackers, what it proposes and who it opens to (`ProductPagesTest.kt::showsTheProduct`,
-  `SameWorkPagesTest.kt::proposesTheSameWork`,
-  `ProductPagesTest.kt::hasNoProductPageWithOneTracker`, `ProductPagesTest.kt::opensTheProductToWhoReadsTheWorkItems`).
+  `SameWorkPagesTest.kt::proposesTheSameWork`, `PeoplePagesTest.kt::answersAProposal`,
+  `PeoplePagesTest.kt::opensToTheAdministrator`, `ProductPagesTest.kt::hasNoProductPageWithOneTracker`, `ProductPagesTest.kt::opensTheProductToWhoReadsTheWorkItems`).
 - R47: the lacks of the providers (`ProductPagesTest.kt::saysWhatAProviderLacks`).
 - R14: in lot 1, an item without state, in the queues, in their inconsistencies, in the list and in the themes
   (`WorkQueuesTest.kt::takesAnItemWithoutStateForAReadyOne`, `BacklogPageTest.kt::missesNoStateWhereNoneMeansReady`,

@@ -309,6 +309,14 @@ good. The answer counts at once, and in HERMES only: "Work items" then shows the
 counted, and one that you said is blocked waits in "To do". "Answers given" lists what you said, and "Take back" returns
 to before. For any work item, "Closest items in the other trackers" gives the three closest of each, to help you search.
 
+From version 1.3.0, someone who works in several trackers counts once in "By assignee" of the report. The same username on
+the same server is one person without asking. For the rest, "Product" shows whoever has the right "settings and roles" the
+accounts of the same username or the same displayed name, under "One person, several accounts, to confirm": "The same
+person" joins them, "Two people" refuses for good. "Join two accounts by hand" is for accounts that share no name. A person
+is written with their first username, the others in brackets. "Answers given about people" lists what you said, and "Take
+back" returns to before. HERMES keeps this on your machine and writes nothing in the trackers. It never reads an e-mail
+address, and a shared view still shows each account apart.
+
 The rules are in the [product specification](../spec/product.md).
 
 ## What each page does
