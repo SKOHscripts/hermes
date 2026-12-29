@@ -123,7 +123,7 @@ look back at an old period. The reference is the report of the Python HERMES, in
   of a tracker that was never read holds "This tracker was never read: refresh to get its report." and no figure; that
   of a tracker whose profile names no workflow states says "The profile names no workflow states: the open work items
   are counted without one." above its figures, with a link to the setting. Neither takes anything from the other
-  blocks. A shared view (`exports-and-sharing.md` R11) has the same page. With one delivery tracker, the page is that
+  blocks. A shared view (`exports-and-sharing.md` R11) has the same page, but that it joins no accounts (`product.md` R75). With one delivery tracker, the page is that
   of R1 to R10 (`product.md` R2).
 
 #### What HERMES does not know yet

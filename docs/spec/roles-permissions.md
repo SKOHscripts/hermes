@@ -155,6 +155,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/release-notes` and under | `releaseNotes.read` | `releaseNotes.write` |
   | `/refresh`, `/refresh/history` | | `delivery.read` |
   | `/milestones`, `/themes` and under, `/sync` and under | `delivery.read` | `project.manage` |
+  | `/product/people` (`product.md` R74) | | `settings.admin` |
   | `/work-items` and under, `/work-items.csv`, `/categorisation` and under, `/to-do` and under, `/report`, `/product` and under | `delivery.read` | `workItems.write` |
   | anything else, as `/protect` and `/settings/passphrase` (`encryption.md` R9, R11), and what changes the learning base: `/learning/forget`, `/learning/save`, `/learning/restore` and under (`machine-learning.md` R8, R44) | `settings.admin` | `settings.admin` |
 
