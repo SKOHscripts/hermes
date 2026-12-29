@@ -3,7 +3,6 @@ package com.skohscripts.hermes.core.profile
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.categorisation.criteria
-import com.skohscripts.hermes.core.categorisation.labelFills
 import com.skohscripts.hermes.core.product.MAX_TRACKERS
 import com.skohscripts.hermes.core.product.TRACKER_RULES
 import com.skohscripts.hermes.core.product.parseProduct
@@ -60,8 +59,9 @@ class ProfileFilesTest {
             assertEquals(listOf("2 shared tooling"), planned("suite: 2 shared tooling").themes)
         }
         val criteria = suite.trackers.map { it.categorisation?.criteria().orEmpty() }
-        assertEquals(listOf(0, 1, 0), criteria.map { it.size })
-        assertTrue(labelFills("domain: guards", criteria[1].single().prefix))
+        assertEquals(listOf(1, 2, 2), criteria.map { it.size })
+        assertTrue(criteria.all { it.first().fills("enhancement") })
+        assertTrue(criteria[1].last().fills("domain: guards") && criteria[2].last().fills("sync"))
 
         fun JsonObject.leaves(path: List<String> = emptyList()): List<List<String>> = flatMap { (key, value) -> if (value is JsonObject) value.leaves(path + key) else listOf(path + key) }
         fun JsonObject.less(path: List<String>): JsonObject = JsonObject(if (path.size == 1) this - path.single() else this + (path[0] to getValue(path[0]).jsonObject.less(path.drop(1))))

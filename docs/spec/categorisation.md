@@ -145,7 +145,7 @@ fixing a row each need their right (`roles-permissions.md` R10).
 ### Success criteria
 
 - R1: the criteria of a profile, exclusive or not, the defaults, and each refusal
-  (`ProfileTest.kt::readsTheCategorisationSettings`).
+  (`ProfileTest.kt::readsTheCategorisationSettings`); a listed criterion (`CategorisationTest.kt::readsAListedCriterion`).
 - R2, R3: a value, the old exclusive form, a missing criterion, a theme to specify, the rule switched off
   (`CategorisationTest.kt::tellsWhatIsMissing`).
 - R4, R5, R6, R7: the window, the counts, each filter, both orders, the values offered

@@ -192,6 +192,21 @@ class ProductProfileTest {
         assertEquals(listOf("name: required key missing"), problems(product(app).replace("\"name\": \"team-1\", ", "")))
     }
 
+    /** product R16, R17: `equivalents` and `weightUnit` are read in the context of a tracker, and refused with what is wrong. */
+    @Test
+    fun readsEquivalentsAndWeightUnit() {
+        fun with(more: String) = with(site, """{"categorisation": {"criteria": ["Type=kind:"]}, $more}""")
+        val read = parseProduct(product(app, with(""""equivalents": {"type": {"feat": "enhancement"}}, "weightUnit": "hours""""))).trackers.last()
+        assertEquals(mapOf("type" to mapOf("feat" to "enhancement")) to "hours", read.equivalents to read.weightUnit)
+        val at = "product.trackers[1].context"
+        assertEquals(
+            listOf("$at.equivalents.Area: not a criterion of categorisation.criteria", "$at.equivalents.Type: expected an object", "$at.weightUnit: must be one of: points, hours, none"),
+            problems(product(app, with(""""equivalents": {"Area": {}, "Type": 1}, "weightUnit": "days""""))),
+        )
+        assertEquals(listOf("$at.equivalents.Type.feat: expected a text"), problems(product(app, with(""""equivalents": {"Type": {"feat": 1}}"""))))
+        assertEquals(listOf("$at.equivalents: expected an object"), problems(product(app, with(""""equivalents": []"""))))
+    }
+
     /** product R5: a tracker takes the shared conventions, and in their place, key by key, those of its context; a key that it may not change is refused; a problem says whether it is shared. */
     @Test
     fun takesTheContextOfTheTracker() {
@@ -203,9 +218,9 @@ class ProductProfileTest {
         assertEquals(Triple(listOf("state::idea"), "state::ready", false), Triple(second.workQueues.stateQueues.toSpecify, second.workQueues.solvableState, second.categorisation.preciseThemes))
 
         assertEquals(
-            listOf("forecast", "insights", "categorisation.preciseThemes", "weightUnit").map { "product.trackers[1].context.$it: a tracker may not change this key" } +
+            listOf("forecast", "insights", "categorisation.preciseThemes", "weeklyReport").map { "product.trackers[1].context.$it: a tracker may not change this key" } +
                 "product.trackers[2].context.workQueues: a tracker may not change this key",
-            problems(product(app, with(site, """{"forecast": {}, "insights": {}, "categorisation": {"criteria": [], "preciseThemes": true}, "weightUnit": "none"}"""), with(requests, """{"workQueues": {}}"""))),
+            problems(product(app, with(site, """{"forecast": {}, "insights": {}, "categorisation": {"criteria": [], "preciseThemes": true}, "weeklyReport": {}}"""), with(requests, """{"workQueues": {}}"""))),
         )
         assertEquals(listOf("product.trackers[0].context: expected an object"), problems(product(with(app, "[]"))))
         // Wrong for all, then wrong for one, then put right by the one tracker that reads it.

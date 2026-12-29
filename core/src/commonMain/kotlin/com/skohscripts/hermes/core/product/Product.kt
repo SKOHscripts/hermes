@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.core.product
 
+import com.skohscripts.hermes.core.categorisation.criteria
 import com.skohscripts.hermes.core.profile.ADDRESS
 import com.skohscripts.hermes.core.profile.Access
 import com.skohscripts.hermes.core.profile.EXAMPLE_WORK_ITEM
@@ -100,6 +101,9 @@ private const val LISTED = "product.trackers"
 private const val STEERING_SECTION = "steeringSection"
 private const val REFRESH_AFTER = "refreshAfterHours"
 private const val PRIORITY_RANKS = "priorityRanks"
+private const val EQUIVALENTS = "equivalents"
+private const val WEIGHT_UNIT = "weightUnit"
+private val WEIGHT_UNITS = listOf("points", "hours", "none")
 
 /** The providers of each role: the connectors that HERMES has. */
 private val PROVIDERS = mapOf(DELIVERY to listOf("gitlab", GITHUB), REQUESTS to listOf("redmine"))
@@ -111,7 +115,7 @@ private val DEFAULT_PARTS = mapOf(DELIVERY to Part.entries.toSet(), REQUESTS to 
 private val FED_PARTS = mapOf("redmine" to setOf(Part.LINKS))
 
 /** What the context of a delivery tracker may change (product § Interfaces), and that of a request tracker. */
-private val DELIVERY_CONTEXT = setOf("dependencies", "workQueues", "categorisation.criteria", "notDelivered", PRIORITY_RANKS)
+private val DELIVERY_CONTEXT = setOf("dependencies", "workQueues", "categorisation.criteria", "notDelivered", PRIORITY_RANKS, EQUIVALENTS, WEIGHT_UNIT)
 private val REQUESTS_CONTEXT = setOf("followedFields", "solvableStatuses", "versionLabelPrefix", "relatedLinks", STEERING_SECTION)
 
 /** One tracker as the profile lists it, once its own keys are checked. */
@@ -124,9 +128,11 @@ private class Listed(val at: String, json: JsonObject) {
     val place = json.text("apiUrl").removeSuffix("/") to json.text("project")
     private val own = json["context"] as? JsonObject ?: NOTHING
 
-    /** What the profile of the tracker takes over the shared conventions: all but the ranks, which compare it with the others. */
-    val context = JsonObject(own - PRIORITY_RANKS)
+    /** What the profile of the tracker takes over the shared conventions: all but what compares it with the others. */
+    val context = JsonObject(own - PRIORITY_RANKS - EQUIVALENTS - WEIGHT_UNIT)
     val ranks = own[PRIORITY_RANKS]
+    val equivalents = own[EQUIVALENTS]
+    val weightUnit = own[WEIGHT_UNIT]
 }
 
 private val NOTHING = JsonObject(emptyMap())
@@ -184,6 +190,8 @@ fun parseProduct(text: String): Product {
             it.copy(
                 deliveryTracker = it.deliveryTracker.copy(access = tracker.access, name = tracker.name, parts = tracker.parts),
                 priorityRanks = ranks(tracker, it.dependencies?.priorityScale.orEmpty(), problems),
+                equivalents = equivalents(tracker, it.categorisation?.criteria().orEmpty().map { criterion -> criterion.name }, problems),
+                weightUnit = weightUnit(tracker, problems),
             )
         }
     }
@@ -211,6 +219,33 @@ private fun ranks(tracker: Listed, scale: List<String>, problems: MutableSet<Str
     // Another order than that of the scale would say the contrary of the tracker alone.
     ranks.zipWithNext().indexOfFirst { (above, below) -> below < above }.takeIf { it >= 0 }?.let { problems += "$at: ${scale[it + 1]} (${ranks[it + 1]}) may not rank before ${scale[it]} (${ranks[it]}), which is above it in the scale" }
     return ranks
+}
+
+/** What the values of each criterion of [tracker] count as (product R16), among its criteria [names]. What is wrong goes to [problems]. */
+private fun equivalents(tracker: Listed, names: List<String>, problems: MutableSet<String>): Map<String, Map<String, String>> {
+    val at = "${tracker.at}.context.$EQUIVALENTS"
+    val json = tracker.equivalents ?: return emptyMap()
+    if (json !is JsonObject) {
+        problems += "$at: expected an object"
+        return emptyMap()
+    }
+    return json.entries.associate { (criterion, values) ->
+        if (names.none { compared(it) == compared(criterion) }) problems += "$at.$criterion: not a criterion of categorisation.criteria"
+        if (values !is JsonObject) problems += "$at.$criterion: expected an object"
+        criterion to (values as? JsonObject).orEmpty().entries.mapNotNull { (value, other) ->
+            val text = (other as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf(String::isNotBlank)
+            if (text == null) problems += "$at.$criterion.$value: expected a text"
+            text?.let { value to it }
+        }.toMap()
+    }
+}
+
+/** The unit of the weights of [tracker] (product R17). What is wrong goes to [problems]. */
+private fun weightUnit(tracker: Listed, problems: MutableSet<String>): String? {
+    val json = tracker.weightUnit ?: return null
+    val unit = (json as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it in WEIGHT_UNITS }
+    if (unit == null) problems += "${tracker.at}.context.$WEIGHT_UNIT: must be one of: ${WEIGHT_UNITS.joinToString()}"
+    return unit
 }
 
 /** The trackers that [product] lists, each with its own keys checked (product § Interfaces). */

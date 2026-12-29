@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.profile.ReminderSettings
 import com.skohscripts.hermes.core.profile.ThemeSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /** Invented items, labels and people: nothing here assumes a real tracker. */
@@ -170,6 +171,9 @@ class RemindersTest {
             """.trimIndent(),
             reminderText(first, listOf("ana", "ben"), listOf(Suggestion("theme:search:ranking", listOf(3, 4)), Suggestion("theme:shop", listOf(7))), settings),
         )
+        // A listed criterion names each of its labels.
+        val listed = reminderText(Reminder(first.item, listOf(Missing("Type", "bug, enhancement", MissingRule.SEVERAL)), 0), emptyList(), emptyList(), settings)
+        assertTrue("- **Type**: at least one `bug`, `enhancement`" in listed.lines(), listed)
         val short = listOf(Missing("Priority", "priority::", MissingRule.ONE))
         fun text(followUp: Int?, with: ReminderSettings = settings) = reminderText(Reminder(first.item, short, followUp), emptyList(), emptyList(), with).lines()
         assertEquals("Please complete the categorisation of this work item. It misses:", text(0).first())
