@@ -10,7 +10,6 @@ import com.skohscripts.hermes.core.categorisation.TriageCounts
 import com.skohscripts.hermes.core.categorisation.TriageQuery
 import com.skohscripts.hermes.core.categorisation.TriageView
 import com.skohscripts.hermes.core.categorisation.criteria
-import com.skohscripts.hermes.core.categorisation.labelFills
 import com.skohscripts.hermes.core.categorisation.scopedLabelChange
 import com.skohscripts.hermes.core.categorisation.statePrefix
 import com.skohscripts.hermes.core.categorisation.triageOrder
@@ -193,7 +192,7 @@ private fun Route.fix(of: Reached, criteria: List<Criterion>?, names: List<Strin
     val ref = "${of.ref(item.number)}"
     val form = call.receiveParameters()
     // Only the values of a criterion: the form is not a way to set any label.
-    val wanted = form.getAll("label").orEmpty().filter { label -> criteria.any { labelFills(label, it.prefix) } }
+    val wanted = form.getAll("label").orEmpty().filter { label -> criteria.any { it.fills(label) } }
     val change = scopedLabelChange(item.labels, wanted, criteria.filter { it.exclusive }.map { it.prefix }, of.profile.dependencies?.themes)
     try {
         if (change.add.isEmpty() && change.remove.isEmpty()) {

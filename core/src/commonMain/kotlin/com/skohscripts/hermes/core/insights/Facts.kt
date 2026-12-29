@@ -3,6 +3,7 @@ package com.skohscripts.hermes.core.insights
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.cycleMembers
 import com.skohscripts.hermes.core.guards.fold
+import com.skohscripts.hermes.core.product.compared
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.queues.epochDay
 import kotlin.math.abs
@@ -106,7 +107,7 @@ private fun doneElsewhere(items: List<InsightItem>, today: String): List<Insight
 /** What is compared of a [title]: without case, accents, spaces or hyphens (product R16); `null` for one of a single word. */
 private fun titleKey(title: String): String? {
     val folded = fold(title)
-    return if (folded.none { it.isWhitespace() }) null else folded.filterNot { it.isWhitespace() || it == '-' }
+    return if (folded.none { it.isWhitespace() }) null else compared(title)
 }
 
 /** Whether two work items of the same title are the same work: in two trackers, created close to each other, and not one that was moved (product R11, R21). */

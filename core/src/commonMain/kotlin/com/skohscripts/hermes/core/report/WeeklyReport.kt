@@ -90,8 +90,18 @@ class PeriodStats(
     val byAssignee: List<Share>,
 )
 
-/** The statistics of [window] over [items], against the period of the same length that ends the day before (weekly-report R3 to R6). */
-fun reportPeriodStats(items: List<WorkItem>, window: ReportWindow, workflowStates: List<String>): PeriodStats {
+/**
+ * The statistics of [window] over [items], against the period of the same length that ends the day before (weekly-report R3 to R6).
+ * [stateOf] and [releaseOf] name the groups of an item: the report of several trackers sets its own (product R46).
+ */
+fun reportPeriodStats(
+    items: List<WorkItem>,
+    window: ReportWindow,
+    workflowStates: List<String>,
+    stateOf: (WorkItem) -> String? = { workflowState(it.labels, workflowStates) },
+    releaseOf: (WorkItem) -> String? = { it.milestone },
+    assigneesOf: (WorkItem) -> List<String?> = { item -> item.assignees.ifEmpty { listOf(null) } },
+): PeriodStats {
     val previousUntil = window.since.minus(DatePeriod(days = 1))
     val previousSince = previousUntil.minus(DatePeriod(days = window.days - 1))
     val previous = reportWindow(items, previousUntil, since = previousSince, until = previousUntil)
@@ -119,10 +129,10 @@ fun reportPeriodStats(items: List<WorkItem>, window: ReportWindow, workflowState
     return PeriodStats(
         previousSince, previousUntil, indicators, leads.size, if (leads.isEmpty()) null else oneDecimal(percentile(leads, 0.85)),
         if (ages.isEmpty()) null else oneDecimal(ages.average()), slices, (slices.flatMap { listOf(it.created, it.closed) } + 1).max(), active.size,
-        shares(active.map { if (it.state == WorkItemState.CLOSED) CLOSED_GROUP else workflowState(it.labels, workflowStates) }),
-        shares(active.map { it.milestone }),
+        shares(active.map { if (it.state == WorkItemState.CLOSED) CLOSED_GROUP else stateOf(it) }),
+        shares(active.map(releaseOf)),
         // A work item counts for each of its assignees.
-        shares(active.flatMap { item -> item.assignees.ifEmpty { listOf(null) } }),
+        shares(active.flatMap(assigneesOf)),
     )
 }
 

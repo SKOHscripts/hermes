@@ -16,7 +16,7 @@
         "project": "SKOHscripts/hermes",
         "context": {
           "categorisation": {
-            "criteria": ["Domain=domain:"]
+            "criteria": ["Type=enhancement, bug, documentation, infrastructure, decision", "Domain=domain:"]
           }
         }
       },
@@ -24,7 +24,12 @@
         "name": "kairos",
         "provider": "github",
         "apiUrl": "https://api.github.com",
-        "project": "SKOHscripts/Kairos"
+        "project": "SKOHscripts/Kairos",
+        "context": {
+          "categorisation": {
+            "criteria": ["Type=enhancement, bug, documentation, infrastructure, decision", "Domain=accessibility, android, distribution, feedback, guide, i18n, interface, planning, recurrence, settings, statistics, sync, team, week-view"]
+          }
+        }
       }
     ]
   },
@@ -41,6 +46,9 @@
     "stateQueues": {
       "toSpecify": ["deferred", "needs-decision", "needs-spec"]
     }
+  },
+  "categorisation": {
+    "criteria": ["Type=enhancement, bug, documentation, infrastructure, decision"]
   },
   "insights": {
     "postponed": ["deferred"]

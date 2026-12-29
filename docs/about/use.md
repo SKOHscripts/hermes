@@ -221,6 +221,20 @@ another tracker. "What HERMES sees" names the one that holds work up in several 
      }
    }
    ```
+   The weekly report counts the types of the trackers together. It reads the criteria of `categorisation`: two of the
+   same name are one, and their values are compared without prefix, case, accents, spaces or hyphens. For labels without
+   prefix, list them: `"Type=bug, enhancement"`. When two trackers use two words for one value, say in the `context` of
+   one of them what it counts as. Say the unit of its weights too, `points`, `hours` or `none`: HERMES never adds two
+   units.
+
+   ```json
+   {
+     "context": {
+       "equivalents": {"Type": {"feature": "enhancement"}},
+       "weightUnit": "points"
+     }
+   }
+   ```
 2. Give each tracker its token: on the page "Settings", which has one field for each, or with
    `hermes token set --tracker app`, or in a variable, `HERMES_TOKEN_APP` for `app` (capitals, and "_" for "-"). The token
    that you gave when the profile had one tracker stays for the day you go back to one: type it again for this tracker. A
@@ -244,11 +258,14 @@ What this version does not do with several trackers:
 
 - the page "Links" and its requests are those of one tracker, the first of the list that takes part in the links, and
   the profile has one request tracker at most;
-- the report has one block for each tracker, and no total over all of them;
 - an initiative of "To do" covers the themes of its own tracker only;
 - HERMES does not say when two work items of two trackers are the same work;
 - a release is that of one tracker: no date is computed for a delivery that takes several;
 - the CI robot works on the tracker of its pipeline.
+
+"Report" is one report for the product: each figure has the part of each tracker beside it, medians and delivery times
+are computed over all the work items, the open ones are counted by queue, and it lists what waits for another tracker.
+With the filter "Tracker" on one, it is the report of that tracker alone.
 
 The rules are in the [product specification](../spec/product.md).
 

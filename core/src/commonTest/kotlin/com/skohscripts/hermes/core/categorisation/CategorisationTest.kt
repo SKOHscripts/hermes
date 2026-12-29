@@ -3,6 +3,7 @@ package com.skohscripts.hermes.core.categorisation
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.backlog.LabelChanges
+import com.skohscripts.hermes.core.profile.CategorisationSettings
 import com.skohscripts.hermes.core.profile.ThemeSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -126,5 +127,17 @@ class CategorisationTest {
         val states = listOf("state::analysis", "state::review", "state::done")
         assertEquals(listOf("state::triage" to 2, "state::qa" to 1, "state::waiting" to 1), unknownStateLabels(carrying, "state::", states, "state::blocked"))
         assertEquals(emptyList(), unknownStateLabels(carrying, null, states, "state::blocked"))
+    }
+
+    /** categorisation R1: a listed criterion takes its labels whatever the case, several of them, and offers those the project has. */
+    @Test
+    fun readsAListedCriterion() {
+        val (type) = CategorisationSettings(listOf("Type=bug, enhancement")).criteria()
+        assertEquals("Type" to listOf("bug", "enhancement"), type.name to type.labels)
+        assertFalse(type.exclusive)
+        assertTrue(type.fills("Bug") && type.value("bug") == "bug" && !type.fills("bugfix"))
+        val view = triageView(listOf(item(1, "2026-03-01", "Bug"), item(2, "2026-03-02", "enhancement", "other")), listOf(type), null, TriageQuery(showComplete = true), "2026-03-18")
+        assertEquals(listOf("Bug", "enhancement"), view.choices.single())
+        assertEquals(0, view.counts.incomplete)
     }
 }

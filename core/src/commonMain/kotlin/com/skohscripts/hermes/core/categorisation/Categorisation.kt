@@ -11,7 +11,16 @@ import kotlin.math.round
 
 /** One criterion of the categorisation (categorisation R1): a prefix that ends with two colons takes one value at most. */
 data class Criterion(val name: String, val prefix: String) {
-    val exclusive: Boolean get() = prefix.endsWith("::")
+    /** The labels of a listed criterion, written in place of its prefix (categorisation R1); none for one of a prefix. */
+    val labels: List<String> get() = if (',' in prefix) prefix.split(',').map(String::trim).filter(String::isNotEmpty) else emptyList()
+
+    val exclusive: Boolean get() = labels.isEmpty() && prefix.endsWith("::")
+
+    /** Whether [label] is a value of the criterion (categorisation R2). */
+    fun fills(label: String): Boolean = if (labels.isEmpty()) labelFills(label, prefix) else labels.any { it.equals(label, ignoreCase = true) }
+
+    /** What [label] says once its prefix is left out: the whole label for a listed criterion (product R16). */
+    fun value(label: String): String = if (labels.isEmpty()) label.removePrefix(prefix).trim() else label
 }
 
 /** The criteria of the profile, each written "<name>=<prefix>" (categorisation R1). */
@@ -34,7 +43,7 @@ class Categorised(val item: WorkItem, val values: List<List<String>>, val missin
 
 /** [item] against [criteria]; [known] is every label of the project, and [themes] is `null` when the rule of R3 is off (categorisation R2 to R4). */
 fun categorise(item: WorkItem, criteria: List<Criterion>, known: Set<String>, themes: ThemeSettings?): Categorised {
-    val values = criteria.map { criterion -> item.labels.filter { labelFills(it, criterion.prefix) } }
+    val values = criteria.map { criterion -> item.labels.filter(criterion::fills) }
     val imprecise = if (themes == null) emptyList() else impreciseThemes(item.labels, known, themes)
     val missing = criteria.indices.filter { values[it].isEmpty() || (imprecise.isNotEmpty() && criteria[it].prefix == themes?.prefix?.trimEnd()) }
     return Categorised(item, values, missing, imprecise)
@@ -79,7 +88,7 @@ fun triageView(items: List<WorkItem>, criteria: List<Criterion>, themes: ThemeSe
         .filter { query.missing == null || query.missing !in criteria.indices || query.missing in it.missing }
         .filter { query.showComplete || it.missing.isNotEmpty() }
         .sortedWith(triageOrder(query.leastFilled))
-    return TriageView(shown, counts, criteria.map { criterion -> known.filter { labelFills(it, criterion.prefix) }.sorted() })
+    return TriageView(shown, counts, criteria.map { criterion -> known.filter(criterion::fills).sorted() })
 }
 
 /** The scope of [label] (categorisation R8): the longest of [prefixes] that starts it, else the label up to its last double colon, else nothing. */

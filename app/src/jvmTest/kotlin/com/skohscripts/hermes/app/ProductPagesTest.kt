@@ -63,6 +63,11 @@ import java.time.ZoneOffset
 import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.Locale
+import com.skohscripts.hermes.core.report.reportPeriodStats
+import com.skohscripts.hermes.core.report.reportWindow
+import kotlin.random.Random
+import kotlinx.datetime.LocalDate as KDay
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import com.skohscripts.hermes.core.Capability
@@ -867,7 +872,7 @@ class ProductPagesTest {
         }
     }
 
-    /** weekly-report R11: the report has a block for each tracker, from its own work items and words; the filter and the period are kept by each form, and what one tracker lacks takes nothing from the others. */
+    /** weekly-report R11: with one tracker shown, its block, with its name, its numbers and its flagged items; never read, it has no figure, and without workflow states it says so; the forms of the period keep the filter, and the filter keeps the period. */
     @Test
     fun reportsEachTracker() {
         // app names no workflow state, lib does, and "new" was never read.
@@ -875,31 +880,132 @@ class ProductPagesTest {
         val lib = """, "context": {"dependencies": {"workflowStates": ["todo"]}}"""
         val product = productOf(JsonObject(example - "dependencies" - "workQueues" - "categorisation" - "priorities"), tracker("app"), new, tracker("lib", lib))
         for (name in listOf("app", "lib")) hold(name, listOf(WorkItem(12, "Twelve of $name", WorkItemState.OPEN, "", labels = listOf("to-raise"), createdAt = "2026-03-15T09:00:00Z")))
-        fun blocks(html: String) = Regex("<h2><span class=\"mono\">([a-z]+)</span></h2>").findAll(html).map { it.groupValues[1] }.toList()
-            .zip(html.split(Regex("<h2><span class=\"mono\">[a-z]+</span></h2>")).drop(1))
         fun hidden(html: String) = Regex("<input type=\"hidden\" name=\"([a-z]+)\" value=\"([^\"]*)\">").findAll(html).map { "${it.groupValues[1]}=${it.groupValues[2]}" }.toList()
+        val none = "The profile names no workflow states: the open work items are counted without one."
         pages(product, reached(product)) { client ->
-            val html = client.get("/report").bodyAsText()
-            val blocks = blocks(html).toMap()
-            assertEquals(listOf("app", "new", "lib"), blocks.keys.toList(), html)
             for (name in listOf("app", "lib")) {
-                val block = blocks.getValue(name)
+                val block = client.get("/report?tracker=$name").bodyAsText()
                 assertTrue("$name#12" in visible(block) && "Twelve of $name" in block && "Created (1)" in block, block)
                 assertTrue("id=\"to-raise-$name\"" in block && "href=\"#to-raise-$name\"" in block && "<h3>" in block, block)
+                assertEquals(name == "app", none in visible(block), block)
+                assertFalse("Waiting for another tracker" in block || "Twelve of ${if (name == "app") "lib" else "app"}" in block, block)
             }
-            assertFalse("of lib" in blocks.getValue("app") || "of app" in blocks.getValue("lib"), html)
-            assertTrue("This tracker was never read: refresh to get its report." in visible(blocks.getValue("new")), html)
-            assertFalse("<table" in blocks.getValue("new") || "<dl" in blocks.getValue("new"), html)
-            val none = "The profile names no workflow states: the open work items are counted without one."
-            assertEquals(listOf("app"), blocks.filterValues { none in visible(it) }.keys.toList(), html)
-            assertEquals(emptyList(), hidden(html))
-
+            // No release to show: the heading stays that of a part of the block.
+            assertTrue("<h3>Ongoing releases</h3>" in client.get("/report?tracker=lib").bodyAsText())
+            val never = client.get("/report?tracker=new").bodyAsText()
+            assertTrue("This tracker was never read: refresh to get its report." in visible(never), never)
+            assertFalse("<table" in never || "<dl" in never, never)
             val kept = client.get("/report?tracker=lib&days=14").bodyAsText()
-            assertEquals(listOf("lib"), blocks(kept).map { it.first }, kept)
             // Both forms of the period keep the tracker, and the filter keeps the period.
             assertEquals(listOf("tracker=lib", "tracker=lib", "days=14"), hidden(kept))
             val range = client.get("/report?since=2026-03-01&until=2026-03-10").bodyAsText()
             assertEquals(listOf("since=2026-03-01", "until=2026-03-10"), hidden(range))
+        }
+    }
+
+    /** product R46: over several trackers, one report with the part of each tracker beside its figures, the open items by queue, the types counted together, the weights never added over units, what waits for another tracker, a tracker never read named and one read long ago said. */
+    @Test
+    fun reportsTheProduct() {
+        val app = """, "context": {"categorisation": {"criteria": ["Type=type::", "Area=area:"]}, "weightUnit": "points"}"""
+        val lib = """, "context": {"categorisation": {"criteria": ["Type=Bug, Feature"]}, "equivalents": {"Type": {"feature": "enhancement"}}, "weightUnit": "hours"}"""
+        val new = """{"name": "new", "provider": "gitlab", "apiUrl": "https://site.example.org/api/v4", "project": "group/new"}"""
+        val product = productOf(example, tracker("app", app), new, tracker("lib", lib))
+        fun item(number: Long, vararg labels: String, closed: String? = null, release: String? = null, weight: Int? = null) = WorkItem(
+            number, "Item $number", if (closed == null) WorkItemState.OPEN else WorkItemState.CLOSED, "", labels = labels.toList(),
+            createdAt = "2026-03-15T09:00:00Z", closedAt = closed, milestone = release, weight = weight,
+        )
+        hold("app", listOf(item(12, "type::bug", "state::blocked"), item(13, "type::enhancement", closed = "2026-03-16T09:00:00Z", release = "1.0", weight = 3)))
+        hold("lib", listOf(item(12, "bug", "Feature"), item(13, "BUG", closed = "2026-03-18T09:00:00Z", release = "1.0", weight = 5)))
+        readAt("app", Instant.parse("2026-03-18T09:00:00Z"))
+        readAt("lib", Instant.parse("2026-03-16T09:00:00Z"))
+        pages(product, reached(product)) { client ->
+            val html = client.get("/report").bodyAsText()
+            val seen = visible(html)
+            assertTrue("new: never read, not counted." in seen && "lib read on 2026-03-16" in seen, seen)
+            assertTrue("<span class=\"figure\">4</span><span class=\"muted\">app 2 · lib 2</span>" in html, html)
+            // The delivery time is that of both closed items together, 2 days of app and 3 of lib at the 85th percentile.
+            assertTrue("85 % · app 1.0 · lib 3.0" in html, html)
+            fun table(name: String) = rows(html.substringAfter("aria-label=\"$name\"").substringBefore("</table>")).drop(1)
+            assertEquals(listOf("Created", "4 app 2 · lib 2", "0 app 0 · lib 0"), table("Against the previous period, from 2026-03-03 to 2026-03-10").first().take(3))
+            assertEquals("2.0 app 1.0 · lib 3.0", table("Against the previous period, from 2026-03-03 to 2026-03-10").last()[1])
+            assertEquals(listOf(listOf("closed", "2 app 1 · lib 1", "50 %"), listOf("waiting", "1 app 1 · lib 0", "25 %"), listOf("To qualify", "1 app 0 · lib 1", "25 %")), table("By queue"))
+            assertEquals(listOf(listOf("1.0 · app", "1 app 1 · lib 0", "25 %")), table("By release").filter { it.first() == "1.0 · app" })
+            assertEquals(listOf(listOf("bug", "3 app 1 · lib 2", "75 %"), listOf("enhancement", "2 app 1 · lib 1", "50 %")), table("By Type"))
+            assertEquals(listOf(listOf("none", "2 app 2", "100 %")), table("By Area"))
+            assertTrue("Not counted here, without this criterion: lib." in seen, seen)
+            assertTrue("Weight of the closed work items, by tracker: app 3 points · lib 5 hours." in seen, seen)
+            assertTrue("No work item waits for another tracker." in seen, seen)
+            assertTrue("app#12" in seen && "lib#12" in seen && "<h2><span class=\"mono\">" !in html, html)
+            assertEquals(listOf("app#13", "lib#13"), Regex("(app|lib)#13").findAll(seen).map { it.value }.toList().distinct().sorted())
+            // The filter on two trackers, one of them never read, still gives the report of the product.
+            assertTrue("app 2" in visible(client.get("/report?tracker=app&tracker=new").bodyAsText()))
+            // One username at two addresses is two people until someone says they are one (R32).
+            hold("app", listOf(item(14).copy(assignees = listOf("ana"))))
+            hold("lib", listOf(item(14).copy(assignees = listOf("ana"))))
+            val two = client.get("/report").bodyAsText()
+            assertEquals(listOf("ana · app", "ana · lib"), rows(two.substringAfter("aria-label=\"By assignee\"").substringBefore("</table>")).drop(1).map { it.first() }, two)
+        }
+    }
+
+    /** product R46: the report of the product lists what a work item of a tracker shown waits for in another tracker. */
+    @Test
+    fun reportsWhatWaits() = pages { client ->
+        holdTheWaits()
+        val whole = client.get("/report").bodyAsText()
+        assertEquals(table(client.get("/product").bodyAsText(), "Waiting for another tracker"), table(whole, "Waiting for another tracker"))
+        val two = table(client.get("/report?tracker=app&tracker=site").bodyAsText(), "Waiting for another tracker")
+        assertEquals(listOf("app#13 Item 13 of app"), two.map { it.first() })
+    }
+
+    /** product R46: on products drawn at random, each total is the sum of its parts, the part of a tracker is what its own report says, and the medians are those of all the work items. */
+    @Test
+    fun addsUpTheReport() {
+        val product = productOf(example, tracker("app"), tracker("lib"))
+        repeat(8) { seed ->
+            val random = Random(seed)
+            fun day(from: Int) = "2026-03-${(from + random.nextInt(8)).toString().padStart(2, '0')}"
+            val drawn = listOf("app", "lib").associateWith { name ->
+                (1L..random.nextInt(1, 30)).map { number ->
+                    val created = day(1 + random.nextInt(2) * 8)
+                    val closed = if (random.nextBoolean()) day(11) + "T12:00:00Z" else null
+                    WorkItem(
+                        number, "Item $number", if (closed == null) WorkItemState.OPEN else WorkItemState.CLOSED, "",
+                        labels = listOfNotNull("type::bug".takeIf { random.nextBoolean() }, "state::blocked".takeIf { random.nextBoolean() }, "to-raise".takeIf { random.nextBoolean() }),
+                        milestone = "1.0".takeIf { random.nextBoolean() }, createdAt = "${created}T08:00:00Z", closedAt = closed,
+                        assignees = listOfNotNull("ana".takeIf { random.nextBoolean() }, "bo".takeIf { random.nextBoolean() }),
+                        blockedSince = day(11).takeIf { random.nextBoolean() }, releaseSince = day(11).takeIf { random.nextBoolean() },
+                    ).also { }
+                }
+            }
+            drawn.forEach { (name, items) -> hold(name, items) }
+            // The same work items under numbers of their own, as one tracker would hold them.
+            val pooled = drawn.getValue("app") + drawn.getValue("lib").map { it.copy(number = it.number + 1000) }
+            val window = reportWindow(pooled, KDay(2026, 3, 18))
+            val expected = reportPeriodStats(pooled, window, emptyList())
+            pages(product, reached(product)) { client ->
+                val pageOf = listOf("", "?tracker=app", "?tracker=lib").map { client.get("/report$it").bodyAsText() }
+                fun tables(html: String) = Regex("aria-label=\"([^\"]*)\">\\s*<table>(.*?)</table>", RegexOption.DOT_MATCHES_ALL).findAll(html)
+                    .associate { it.groupValues[1].substringBefore(" · ") to rows(it.groupValues[2]).drop(1) }
+                val (all, app, lib) = pageOf.map(::tables)
+                val (total, first, second) = pageOf.map { html -> Regex("<span class=\"figure(?: zero)?\">(\\d+)</span>").findAll(html).map { it.groupValues[1].toInt() }.toList() }
+                assertEquals(total, first.zip(second, Int::plus), "seed $seed")
+                fun parts(cell: String) = Regex("(?:app|lib) (\\d+)").findAll(cell).map { it.groupValues[1].toInt() }.toList()
+                var checked = 0
+                for ((name, table) in all) for (row in table) for (column in row.indices) {
+                    val parts = parts(row[column])
+                    // A median is never added.
+                    if (parts.size < 2 || row.first().startsWith("Median")) continue
+                    val value = row[column].substringBefore(" app ").trim().toInt()
+                    assertEquals(value, parts.sum(), "seed $seed $name $row")
+                    fun alone(of: Map<String, List<List<String>>>) = of[name]?.firstOrNull { it.first() == row.first() }?.get(column)?.substringBefore(" ")?.toInt()
+                    if (name != "By release" && alone(app) != null && alone(lib) != null) assertEquals(listOf(alone(app), alone(lib)), parts, "seed $seed $name $row")
+                    checked++
+                }
+                assertTrue(checked > 3, "seed $seed $all")
+                val median = expected.indicators.last().value?.let { "%.1f".format(Locale.ROOT, it) } ?: "n/a"
+                assertEquals(median, all.values.first { table -> table.any { it.first().startsWith("Median") } }.last()[1].substringBefore(" "), "seed $seed")
+                expected.leadTimeP85?.let { assertTrue("85th percentile $it days" in visible(pageOf.first()), "seed $seed ${visible(pageOf.first())}") }
+            }
         }
     }
 
@@ -919,12 +1025,12 @@ class ProductPagesTest {
         readAt("site", old)
         val said = "site read on ${dayOf(old)}"
         pages { client ->
-            for (address in listOf("/work-items", "/categorisation", "/themes", "/to-do", "/insights")) {
+            for (address in listOf("/work-items", "/categorisation", "/themes", "/to-do", "/insights", "/report")) {
                 val html = visible(client.get(address).bodyAsText())
                 assertTrue(said in html && "lib read on" !in html && "app read on" !in html, "$address $html")
             }
             // "lib" and "site" are a second apart; a tracker that the filter leaves out is not compared.
-            for (address in listOf("/work-items?tracker=lib&tracker=site", "/work-items?tracker=app&tracker=lib", "/categorisation?tracker=lib&tracker=site", "/themes?tracker=site", "/to-do?tracker=site", "/milestones", "/report")) {
+            for (address in listOf("/work-items?tracker=lib&tracker=site", "/work-items?tracker=app&tracker=lib", "/categorisation?tracker=lib&tracker=site", "/themes?tracker=site", "/to-do?tracker=site", "/milestones", "/report?tracker=site")) {
                 assertFalse(" read on " in visible(client.get(address).bodyAsText()), address)
             }
         }
@@ -1156,7 +1262,9 @@ class ProductPagesTest {
             assertEquals(listOf("New release note · app", "New release note · lib"), panels(notes))
             val report = client.get("/report?tracker=site").bodyAsText()
             assertTrue("Not in this page, by the profile: site, requests." in visible(report), report)
-            assertEquals(listOf("app", "lib"), Regex("<h2><span class=\"mono\">([a-z]+)</span></h2>").findAll(report).map { it.groupValues[1] }.toList())
+            // The project lines and the parts are those of the trackers of the report only.
+            assertEquals(listOf("app", "lib"), Regex("<span class=\"mono\">([a-z]+)</span> group/").findAll(report).map { it.groupValues[1] }.toList(), report)
+            assertTrue("app 0 · lib 0" in visible(report) && "site 0" !in visible(report), report)
         }
         val none = productOf(example, tracker("site", """, "parts": ["links"]"""))
         pages(none, reached(none)) { client ->

@@ -7,11 +7,14 @@ Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/P
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CrossLinks.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/Waiting.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CommonScale.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CommonCriteria.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ProductPage.kt`; § Design names the planned
 ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`,
-`CommonScaleTest.kt`; § Success criteria names the planned ones._
+`CommonScaleTest.kt`, `CommonCriteriaTest.kt`; § Success criteria names the planned ones._
 
-Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented, but for the first slice of lot 2, on
+Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented, but for the first two slices of lot 2.
+The second, on 2026-12-29 (#258): the weekly report of the product (R46, with R16 and R17, and `weightUnit` and
+`equivalents`). The first, on
 2026-12-29 (#258): one list in "To do" for all the trackers (R45 without the subjects, with R13 to R15 as far as it
 reads them, and the key `priorityRanks`). Lot 1 is, with its acceptance step A1: on 2026-12-26 (#257), the two forms of
 the profile (R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
@@ -272,8 +275,9 @@ taken alone.
   <day>". A page that counts over several trackers together says it once, under its title: the page of the work items,
   "Categorise", "Themes", "To do" and "What HERMES sees". "The others" are the most recently read of the trackers that
   the page counts: one that the filter or its parts leave out is not compared, and one that was never read has no day
-  and is not compared. "Releases" and the weekly report add nothing up, and each tracker has its line of the last
-  refresh there. A product of one tracker never has the sentence (R2).
+  and is not compared. "Releases" adds nothing up, and each tracker has its line of the last refresh there. The weekly
+  report of the product counts several trackers together and says it (R46). A product of one tracker never has the
+  sentence (R2).
 - **R11.** When a work item was moved from a tracker of the product to another, HERMES keeps the one it became, and
   counts it once: with the day the first was created, and never as closed on the day it was moved. The move is known
   from the tracker (§ Business rules, what each provider gives). Where the tracker does not say it, two items with the
@@ -329,8 +333,18 @@ taken alone.
   name are the same criterion. Two values are the same when what follows their prefix is the same, compared without
   case, accents, spaces or hyphens, or when the key `equivalents` says so. A criterion may be given as a list of
   labels, for a tracker whose labels have no prefix.
+  - Names of criteria are compared as values are. The value of a label of a listed criterion is the whole label.
+  - A listed criterion is written "<name>=<label>, <label>…", two labels or more (`categorisation.md` R1, R2).
+  - `equivalents` is in the `context` of a tracker: for a criterion of that tracker, its values, each with the value of
+    the product that it counts as, `{"Type": {"feature": "enhancement"}}`. It applies once: what a value counts as is
+    not looked up again. A profile that breaks its form is refused (§ Interfaces).
+  - A value is written as the first tracker that has it writes it, in the order of the profile, or as `equivalents`
+    writes what it counts as.
 - **R17.** When the weights of two trackers have different units (points, hours, or none), HERMES never adds them. The
   weights are totalled by tracker, and over the product the progress and the forecasts count work items.
+  - `weightUnit`, in the `context` of a tracker, says `points`, `hours` or `none`. Without the key, the unit is not
+    told: the weights of such a tracker are added to no other's.
+  - The one place that totals weights over trackers is the report of the product (R46).
 
 #### Linked subjects (lots 1 and 2)
 
@@ -501,8 +515,8 @@ taken alone.
 
 - **R43.** (lot 1) When the product has several trackers, every page that lists or counts work items covers them all,
   has the filter "Tracker" (all by default, kept in the address), and a column with the name of the tracker. The
-  exports have the same column. "To do" is one list over the trackers (R45); the weekly report shows one block for each
-  tracker, with its own figures, until R46 merges them.
+  exports have the same column. "To do" is one list over the trackers (R45); the weekly report is one report of the product
+  (R46).
   - The page of the work items (`backlog.md` R1 to R7, R18 to R21) covers the trackers whose parts hold `backlog` (R48).
     Under its heading, each tracker shown has a line: its name, its project line and its last refresh.
   - The filter "Tracker" is a menu of boxes, one for each tracker covered, those shown being ticked. Its name says the
@@ -644,7 +658,43 @@ taken alone.
     and the weights of the other themes add up: <n> in this list."
   - The home page counts what waits, what is to start and what lacks a state in this list (`skeleton.md` R36, R37).
 - **R46.** (lot 2) When the weekly report covers several trackers, its figures are those of the product, with the part
-  of each tracker, and it has the list of R26.
+  of each tracker, and it has the list of R26. It covers several when two or more of those whose parts hold `report`
+  (R48) are shown; with one, because the filter "Tracker" keeps it alone or the parts leave the others out, it is the
+  block of that tracker (`weekly-report.md` R11).
+  - Under the title stand the line of each tracker shown, with its name, its project and its last refresh, then the
+    sentences of R10, then "<name>: never read, not counted." for each one without a reading. A tracker never read has
+    no part anywhere: its zeros would read as a quiet week. When none was read, the page stops there.
+  - The report is that of `weekly-report.md` R3 to R10, once, over the work items of the trackers read, each written as
+    in R3. The work items moved from a tracker to another are counted once, as the refresh leaves the old one out (R11).
+  - **Added up:** the work items created and closed, the net balance, the new blockages, the release entries, the counts
+    of each slice and of each group of the active work items. Beside each stands the part of each tracker read, "app 3 ·
+    lib 2", in the order of the profile, zeros included.
+  - **Never added:** the median lead time, its 85th percentile, the average age of the new blockages, the delivery time
+    and the percentages are computed over the work items of all these trackers, each closed one read with the states of
+    its own tracker. Beside the median and the delivery time stands the value of each tracker that has one.
+  - The essentials and the lists of `weekly-report.md` R7 and R8 take the 12 first of the whole product.
+  - "To raise" is one table of every work item with the label, open first, then by latest update. Each keeps the
+    workflow state of its tracker.
+  - The distribution by state is by queue ("By queue"), as states of two trackers compare by their queues (R14): a closed
+    work item is "closed", an open one in the blocked state is "waiting", any other is named by its queue
+    (`work-queues.md` R2). The links with other trackers are not read for this. The distribution by release writes a
+    release "<title> · <name>": two releases of the same title are two until a person joins them (R29). The
+    distribution by assignee counts together the accounts of one username at one address; a username found at two
+    addresses is written "<username> · <names of the trackers there>", until the people of R32 are there. Each table
+    keeps the 8 largest groups of the product, then gives their parts.
+  - After them, one table "By <criterion>" for each criterion that a tracker read has (R16): value, count, share and
+    parts, over the active work items of the trackers that have it. A work item with several values counts for each;
+    one without any is "none". Under a table, the trackers without the criterion are named: "Not counted here, without
+    this criterion: <names>."
+  - When a work item closed in the period bears a weight, a line gives the weights of the trackers that have one, never
+    two units added (R17): "Weight of the closed work items: 20 points (app 12 · lib 8)." when all of them name the same
+    unit, else "Weight of the closed work items, by tracker: app 12 points · lib 8 hours." A tracker whose `weightUnit`
+    is `none` is left out; one without the key is written without unit, and no total is given.
+  - "Waiting for another tracker" then lists the rows of R26 whose waiting work item is of a tracker shown, with the same
+    columns, the same sentence without a row and the same names of the trackers left out.
+  - "Ongoing releases" is one table with a column "Tracker", tracker after tracker in the order of the profile.
+  - The line "The profile names no workflow states…" of `weekly-report.md` R11 is not said: no figure of the product
+    counts the open work items by their workflow state.
 - **R47.** (lot 1) When a provider lacks what a column, an action or a page needs, this is hidden for its items only,
   and the page "Product" says what is absent and why (0005).
   - In lot 1, under "What a provider does not give", one line by tracker and by lack that hides something on a page,
@@ -721,16 +771,15 @@ says "none" is hidden (R47).
 | | wip | hermes | kairos |
 |---|---|---|---|
 | Provider, role, access | GitHub, delivery, read | GitHub, delivery, read | GitHub, delivery, read |
-| Type (R16, lot 2) | the labels `enhancement`, `bug`, `documentation`, `infrastructure`, `decision`, the same in the three | the same | the same |
+| Type (R16) | the listed criterion "Type": `enhancement`, `bug`, `documentation`, `infrastructure`, `decision`, the same in the three | the same | the same |
 | State (R14) | `needs-decision`, `needs-spec` and `deferred`: "to specify"; no label: "next to start", by `workQueues.withoutState` | the same | the same |
 | Put off (`insights.md` R17) | `deferred` | the same | the same |
-| Themes (R27) | `suite:`, the step of the suite | the same, and `domain:` as a criterion | the same, and its own labels as a criterion (lot 2) |
+| Themes (R27) | `suite:`, the step of the suite | the same, and `domain:` as the criterion "Domain" | the same, and its own labels as the listed criterion "Domain" |
 | Releases | the versions of wip | the phases | the versions of Kairos |
 | Priority, weight, assignee | none: hidden (R47) | none | none |
 
 Its product releases are the steps of the suite: each is an epic of wip with its sub-issues in the three repositories
-(R29, by the parent). In lot 1, a criterion is the beginning of a label (`categorisation.md` R1), and neither the types nor
-the labels of Kairos have one: they come with the list of labels of R16. The sandbox repository of the agents, SKOHscripts/sandbox-hermes, is not in it: it is steered by a
+(R29, by the parent). The types and the labels of Kairos have no prefix: each is a listed criterion (R16). The sandbox repository of the agents, SKOHscripts/sandbox-hermes, is not in it: it is steered by a
 profile of its own, the only one that gives the access "write" (§ Decisions, "The bounds of an agent").
 
 ### Errors and edge cases
@@ -829,7 +878,13 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R13 to R15: two trackers whose states and near-final states differ (`CommonScaleTest.kt::comparesTheQueues`), whose
   scales differ, one with ranks and one without scale (`CommonScaleTest.kt::comparesTheRanks`); the key and what it is
   refused for (`ProductProfileTest.kt::readsTheRanksOfThePriorities`).
-- R16, R17: criteria without prefix, points and hours, with the report of the product (R46).
+- R16: names and values compared without case, accents, spaces and hyphens, `equivalents`, a listed criterion, a
+  tracker without a criterion (`CommonCriteriaTest.kt::countsByValue`); the key read and refused
+  (`ProductProfileTest.kt::readsEquivalentsAndWeightUnit`); a listed criterion filled and offered
+  (`CategorisationTest.kt::readsAListedCriterion`).
+- R17: units added only when they are the same, `none` left out, a unit not told
+  (`CommonCriteriaTest.kt::addsOneUnitOnly`); the key read and refused
+  (`ProductProfileTest.kt::readsEquivalentsAndWeightUnit`); the line of the report is tested with R46.
 - R18, R19, R20: a blocker, a parent and a mention across trackers and outside the product
   (`CrossLinksTest.kt::blocksAcrossTrackers`, `CrossLinksTest.kt::placesAChildUnderItsParent`,
   `CrossLinksTest.kt::showsALinkOutsideTheProduct`, `CrossLinksTest.kt::readsTheMentions`), the rows of the section
@@ -930,7 +985,11 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   work item of each tracker is in the list once, a line of "After unblocking" stands under all that it waits for, a line
   of any other queue under what it waits for in that queue but behind a circle, and one tracker alone has the plan that
   it has without the others (`CommonScaleTest.kt::holdsEveryWorkItemOnce`).
-- R46: `ProductPagesTest.kt::reportsTheProduct`.
+- R46: one report with the parts, the lists, the queues, the criteria, the waits, the releases, the filter on one
+  tracker, a tracker never read and one read long before the others (`ProductPagesTest.kt::reportsTheProduct`, `ProductPagesTest.kt::reportsWhatWaits`); on
+  products drawn at random, each total is the sum of its parts, the medians are those of all the work items, and the
+  filter on one tracker gives its own report (`ProductPagesTest.kt::addsUpTheReport`); with one tracker the page is
+  unchanged, byte for byte (`ReportPageTest.kt::keepsThePageOfOneTracker`).
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
 
 Acceptance, by the owner:
@@ -977,8 +1036,9 @@ Acceptance, by the owner:
   - `CommonScale.kt` (R13 to R15, R45): `onCommonScale` puts what "To do" plans of each tracker (`PlanSource`) on one
     scale: the rank of its priorities, and its blockers of the other trackers of the list as blockers like its own. The
     queue of a work item needs no translation: the planner reads each with the rules of its tracker. A `planKey` stands
-    for a work item in a plan of several trackers, and `placeOf` and `numberOf` read it. The criteria and the units
-    (R16, R17) come with the report of the product;
+    for a work item in a plan of several trackers, and `placeOf` and `numberOf` read it;
+  - `CommonCriteria.kt` (R16): `criterionShares` counts the active work items of the trackers by the values of each
+    criterion; `compared` is what two names are compared by; `weightTotals` settles what of the weights adds up (R17);
   - `CrossLinks.kt` (R18 to R20): `itemLinks` makes what a refresh keeps; `crossLinks` makes, from the caches of all
     the trackers, the `TrackerLinks` of each: the blockers, what each work item blocks elsewhere, the parents, the
     mentions, and the reader of its texts (`FarReader`), which a `SectionFormat` holds. `References` tells in a text
@@ -1100,8 +1160,16 @@ What `priorityRanks` is refused for, with the place that all these sentences sta
 - "….low: expected a whole number of 1 or more";
 - "…: medium (2) may not rank before high (4), which is above it in the scale".
 
-`equivalents` and `weightUnit` are refused in the same way until the requirement that reads each one is
-there. The `context` of a tracker of role "requests" holds the other keys of `requestTracker` (`providers.md` R24):
+What `equivalents` is refused for, with the place "product.trackers[1].context.equivalents":
+
+- "…: expected an object";
+- "….Area: not a criterion of categorisation.criteria", the criteria of the tracker once its `context` is taken;
+- "….Type: expected an object";
+- "….Type.feature: expected a text".
+
+`weightUnit` is refused with "product.trackers[1].context.weightUnit: must be one of: points, hours, none".
+
+The `context` of a tracker of role "requests" holds the other keys of `requestTracker` (`providers.md` R24):
 `followedFields`, `solvableStatuses`, `versionLabelPrefix`, `relatedLinks` and `steeringSection`. The last one writes in
 the requests, so it is refused unless the `access` of the tracker is "write" (R7):
 "product.trackers[2].context.steeringSection: needs the access write". Its `project` is checked, and nothing uses it
@@ -1133,7 +1201,8 @@ repeated for several.
 | R10 | `app/ProductReader.kt` (`oldReadings`), `app/Theme.kt` (`oldReadingsLine`), `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/ThemesPage.kt`, `app/ToDoView.kt`, `app/InsightsPage.kt` | `ProductPagesTest.kt` |
 | R11, R12 | `core/product/CrossLinks.kt` (`movedAway`), `app/ProductLinks.kt` (`movedFrom`), `app/Store.kt` (`readProject`), `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt`, `ProductRefreshTest.kt`, `ProductPagesTest.kt` |
 | R13 to R15, R45 | `core/product/CommonScale.kt`, `core/product/Product.kt` (`priorityRanks`), `core/queues/Initiatives.kt` (`PlanSource`), `core/queues/WorkQueues.kt` (`Ordering`), `app/ToDoPage.kt` (`OneList`), `app/ToDoView.kt`, `app/Today.kt` | `CommonScaleTest.kt`, `ProductProfileTest.kt`, `ProductPagesTest.kt`, `TodayTest.kt` |
-| R16, R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
+| R16, R17 | `core/product/CommonCriteria.kt`, `core/product/Product.kt`, `core/categorisation/Categorisation.kt` | `CommonCriteriaTest.kt`, `ProductProfileTest.kt`, `CategorisationTest.kt` |
+| R46 | `app/ReportPage.kt`, `core/report/WeeklyReport.kt`, `app/ProductPage.kt` | `ProductPagesTest.kt`, `ReportPageTest.kt` |
 | R18 to R20 | `core/product/CrossLinks.kt`, `core/dependencies/Section.kt`, `core/dependencies/Run.kt`, `core/dependencies/Panels.kt`, `core/queues/WorkQueues.kt`, `core/backlog/Hierarchy.kt`, `core/forecast/VersionDashboard.kt`, `core/themes/Themes.kt`, `core/insights/Insight.kt`, `core/backlog/EntryDays.kt`, `core/learning/Record.kt`, `app/ProductLinks.kt`, `app/ProductReader.kt`, `app/Record.kt`, `app/Store.kt`, `app/Insights.kt`, the current pages, the connectors | `CrossLinksTest.kt`, `DependencyRunTest.kt`, `EntryDaysTest.kt`, `RecordRulesTest.kt`, `InsightsTest.kt`, `ProductPagesTest.kt`, `ProductRefreshTest.kt`, `InsightsPageTest.kt` |
 | R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |
 | R21 to R23 | `core/product/SameWork.kt` | `SameWorkTest.kt` |
@@ -1292,8 +1361,8 @@ repeated for several.
 - **The old reading is one sentence under the title** (2026-12-28, #257, R10): it is about every figure of the page, so
   it stands once, above them. A tracker is compared with the most recent reading of those counted: compared with each
   of the others, two trackers both left behind would hide each other. Set aside: the sentence in each card of figures.
-- **One block by tracker before one list** (2026-12-26, the owner's choice, R43; replaced for "To do" on 2026-12-29,
-  #258, R45): without the common scale of lot 2, a merged list would order states and priorities that nothing compares
+- **One block by tracker before one list** (2026-12-26, the owner's choice, R43; replaced on 2026-12-29, #258, for
+  "To do" by R45 and for the report by R46): without the common scale of lot 2, a merged list would order states and priorities that nothing compares
   yet. Rejected: moving the scale to lot 1.
 - **A tracker without priority scale comes after those that have one** (2026-12-29, #258, R15, R45): R15 says so of an
   item without priority, and the page says it in its explanation, with the name of the tracker, since a long queue may
@@ -1388,6 +1457,25 @@ repeated for several.
 - **What a provider lacks is a list of the lacks that hide something** (2026-12-27, R47), one sentence each, and a test
   fails when a connector lacks a capability that has none. Rejected: the capabilities as they are named in the code,
   which say nothing to a person, and those that the access takes away.
+
+- **The report of the product replaces the blocks** (2026-12-29, #258, R46): the blocks asked the reader to add the
+  figures by hand, which was the request. Rejected: a total above the blocks, twice as long and read by no one.
+- **Parts are written beside each figure, not one column by tracker** (2026-12-29, #258, R46): a product may hold 20
+  trackers and the page holds at 360 px.
+- **Medians and delivery time are computed over all the work items** (2026-12-29, #258, R46): the mean of two medians
+  is not the median of the two sets.
+- **States are compared by queue, not by name** (2026-12-29, #258, R14, R46): two trackers that write "ready" may mean
+  two steps; the queues are the only scale the profile states. Rejected: the links between trackers for the waiting
+  state, which would change the figure of a tracker read alone.
+- **Releases of one title stay two** (2026-12-29, #258, R29, R46): joining them is the fourth slice.
+- **A listed criterion is a text with commas** (2026-12-29, #258, R16): the settings page keeps one criterion by line, so
+  nothing else changes; a prefix holds no comma, and one label alone stays refused, as it is more likely a colon
+  forgotten. Rejected: a second key for the lists, and an object in place of the text.
+- **`equivalents` names the criterion** (2026-12-29, #258, R16): "feature" may be a type in one criterion and another
+  thing elsewhere.
+- **Weights are shown by the report only, never in another unit** (2026-12-29, #258, R17): no other page totals the
+  weights of work items. Rejected: converting hours to points, which no tracker states.
+- **A tracker never read is named, not counted** (2026-12-29, #258, R46).
 
 ### Open questions
 

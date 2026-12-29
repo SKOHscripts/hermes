@@ -49,6 +49,12 @@ data class Profile(
     /** The rank of each priority of the scale among those of the other trackers (product R15); none when its tracker gives none. */
     @Transient
     val priorityRanks: List<Int> = emptyList(),
+    /** What the values of its criteria count as over the product, by criterion (product R16); none when its context says none. */
+    @Transient
+    val equivalents: Map<String, Map<String, String>> = emptyMap(),
+    /** The unit of the weights of its work items, "points", "hours" or "none" (product R17); `null` when its context does not say. */
+    @Transient
+    val weightUnit: String? = null,
     /** Those of [RETIRED_KEYS] that the file still holds, for the application and WALL-E to say (skeleton R6). */
     @Transient
     val retired: List<String> = emptyList(),
@@ -479,7 +485,10 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("categorisation", ValueType.OBJECT, required = false),
     ProfileRule(
         "categorisation.criteria", ValueType.STRINGS, required = true,
-        pattern = TextPattern("^[^=]*\\S[^=]*=\\s*\\S+:\\s*$", "a name, =, then a prefix that ends with a colon", "Theme=theme:"), minLength = 1, minItems = 0,
+        pattern = TextPattern(
+            "^[^=]*\\S[^=]*=(\\s*\\S+:\\s*|[^,]*[^,\\s][^,]*(,[^,]*[^,\\s][^,]*)+)$",
+            "a name, =, then a prefix that ends with a colon, or two labels or more with commas between them", "Theme=theme:",
+        ), minLength = 1, minItems = 0,
     ),
     ProfileRule("categorisation.preciseThemes", ValueType.BOOLEAN, required = false),
     ProfileRule("categorisation.reminders", ValueType.OBJECT, required = false),

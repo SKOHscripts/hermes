@@ -1,0 +1,1045 @@
+ id="content">
+      <div class="title-row">
+        <div>
+          <h1>Weekly report</h1>
+          <p class="muted">example-group/example-project on gitlab.example.org · last refresh <span class="mono">TIME</span></p>
+        </div>
+      </div>
+      <div class="filters">
+        <form action="/report" method="get"><span class="segmented" role="group" aria-label="Sliding window"><button name="days" type="submit" value="7" aria-pressed="true">7 days</button><button name="days" type="submit" value="14" aria-pressed="false">14 days</button><button name="days" type="submit" value="30" aria-pressed="false">30 days</button></span></form>
+        <form action="/report" method="get">
+          <p><label>From <input type="date" name="since" required="required" placeholder="YYYY-MM-DD" max="2026-03-18"></label> <label>To <input type="date" name="until" placeholder="YYYY-MM-DD" max="2026-03-18"></label> <button>Show</button></p>
+        </form>
+      </div>
+      <section class="card" aria-label="Figures">
+        <dl class="figures">
+          <div>
+            <dt>created</dt>
+            <dd><span class="figure">16</span></dd>
+          </div>
+          <div>
+            <dt>closed</dt>
+            <dd><span class="figure">2</span></dd>
+          </div>
+          <div>
+            <dt>new blockage</dt>
+            <dd><span class="figure">1</span></dd>
+          </div>
+          <div>
+            <dt>release entry</dt>
+            <dd><span class="figure">1</span></dd>
+          </div>
+          <div>
+            <dt>delivery time (days)</dt>
+            <dd><span class="figure">11.8</span><span class="muted">85 %</span></dd>
+          </div>
+          <div>
+            <dt><a href="#to-raise">to raise</a></dt>
+            <dd><span class="figure">3</span></dd>
+          </div>
+        </dl>
+        <div class="method">
+          <p class="muted">From 2026-03-11 to 2026-03-18, 8 days.</p>
+        </div>
+      </section>
+      <h2 id="to-raise">To raise (3): the work items labelled to-raise</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="To raise (3): the work items labelled to-raise">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Work item</th>
+              <th scope="col">State</th>
+              <th scope="col">Workflow state</th>
+              <th scope="col">Release</th>
+              <th scope="col">Last update</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span> Title &lt;5&gt;</td>
+              <td><span class="chip">open</span></td>
+              <td><span class="chip" title="state::ready">ready</span></td>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-03-17</span></td>
+            </tr>
+            <tr>
+              <td><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt;</td>
+              <td><span class="chip">open</span></td>
+              <td><span class="chip" title="state::doing">doing</span></td>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-03-16</span></td>
+            </tr>
+            <tr>
+              <td><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/2">#2</a></span> Title &lt;2&gt;</td>
+              <td><span class="chip chip-done">closed</span></td>
+              <td></td>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-03-17</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Period statistics</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="Against the previous period, from 2026-03-03 to 2026-03-10">
+        <table>
+          <caption>Against the previous period, from 2026-03-03 to 2026-03-10</caption>
+          <thead>
+            <tr>
+              <th scope="col">Indicator</th>
+              <th scope="col">This period</th>
+              <th scope="col">Previous period</th>
+              <th scope="col">Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Created</th>
+              <td><span class="mono">16</span></td>
+              <td><span class="mono">2</span></td>
+              <td>↑ +14</td>
+            </tr>
+            <tr>
+              <th scope="row">Closed</th>
+              <td><span class="mono">2</span></td>
+              <td><span class="mono">1</span></td>
+              <td>↑ +1, better</td>
+            </tr>
+            <tr>
+              <th scope="row">Net balance (created − closed)</th>
+              <td><span class="mono">14</span></td>
+              <td><span class="mono">1</span></td>
+              <td><span class="chip chip-watch">↑ +13, worse</span></td>
+            </tr>
+            <tr>
+              <th scope="row">New blockages</th>
+              <td><span class="mono">1</span></td>
+              <td><span class="mono">1</span></td>
+              <td>=</td>
+            </tr>
+            <tr>
+              <th scope="row">Release entries</th>
+              <td><span class="mono">1</span></td>
+              <td><span class="mono">1</span></td>
+              <td>=</td>
+            </tr>
+            <tr>
+              <th scope="row">Median lead time (days)</th>
+              <td><span class="mono">10.2</span></td>
+              <td><span class="mono">3.0</span></td>
+              <td><span class="chip chip-watch">↑ +7.2, worse</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Lead time of the 2 work items closed in the period: median 10.2 days, 85th percentile 12.9 days. The new blockages are 2.0 days old on average.</p>
+      <h2>Created and closed, by slice of 7 days</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="Created and closed, by slice of 7 days">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Days</th>
+              <th scope="col">Created</th>
+              <th scope="col">Closed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="mono">2026-03-11 to 2026-03-17</span></td>
+              <td><progress max="16" value="16" aria-label="Created"></progress> <span class="mono">16</span></td>
+              <td><progress max="16" value="2" aria-label="Closed"></progress> <span class="mono">2</span></td>
+            </tr>
+            <tr>
+              <td><span class="mono">2026-03-18</span></td>
+              <td><progress max="16" value="0" aria-label="Created"></progress> <span class="mono">0</span></td>
+              <td><progress max="16" value="0" aria-label="Closed"></progress> <span class="mono">0</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Active work items (18): created or closed in the period</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="By state">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">By state</th>
+              <th scope="col">Work items</th>
+              <th scope="col">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>no state</td>
+              <td>15</td>
+              <td>83 %</td>
+            </tr>
+            <tr>
+              <td>closed</td>
+              <td>2</td>
+              <td>11 %</td>
+            </tr>
+            <tr>
+              <td>state::doing</td>
+              <td>1</td>
+              <td>6 %</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card" role="region" tabIndex="0" aria-label="By release">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">By release</th>
+              <th scope="col">Work items</th>
+              <th scope="col">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>no release</td>
+              <td>15</td>
+              <td>83 %</td>
+            </tr>
+            <tr>
+              <td>0.2</td>
+              <td>2</td>
+              <td>11 %</td>
+            </tr>
+            <tr>
+              <td>0.1</td>
+              <td>1</td>
+              <td>6 %</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card" role="region" tabIndex="0" aria-label="By assignee">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">By assignee</th>
+              <th scope="col">Work items</th>
+              <th scope="col">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>ana</td>
+              <td>17</td>
+              <td>94 %</td>
+            </tr>
+            <tr>
+              <td>ben</td>
+              <td>1</td>
+              <td>6 %</td>
+            </tr>
+            <tr>
+              <td>unassigned</td>
+              <td>1</td>
+              <td>6 %</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Created (16)</h2>
+      <ul>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/6">#6</a></span> Title &lt;6&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/7">#7</a></span> Title &lt;7&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/8">#8</a></span> Title &lt;8&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/9">#9</a></span> Title &lt;9&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/10">#10</a></span> Title &lt;10&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/11">#11</a></span> Title &lt;11&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/12">#12</a></span> Title &lt;12&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/13">#13</a></span> Title &lt;13&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/14">#14</a></span> Title &lt;14&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/15">#15</a></span> Title &lt;15&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/16">#16</a></span> Title &lt;16&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/17">#17</a></span> Title &lt;17&gt; · <span class="mono">2026-03-14</span></li>
+        <li>and 4 others</li>
+      </ul>
+      <h2>Closed (2)</h2>
+      <ul>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/3">#3</a></span> Title &lt;3&gt; · <span class="mono">2026-03-17</span> · 0.1</li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/2">#2</a></span> Title &lt;2&gt; · <span class="mono">2026-03-15</span> · 0.2</li>
+      </ul>
+      <h2>New blockages (1)</h2>
+      <ul>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt; · blocked since 2026-03-16</li>
+      </ul>
+      <h2>Release entries (1)</h2>
+      <ul>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt; · entered 0.2 on 2026-03-13</li>
+      </ul>
+      <h2>Ongoing releases</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="Ongoing releases">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Release</th>
+              <th scope="col">Due date</th>
+              <th scope="col">Projected end</th>
+              <th scope="col">Cautious date (P85)</th>
+              <th scope="col">Remaining</th>
+              <th scope="col">Risk</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-06-30</span> (in 104 days)</td>
+              <td><span class="mono">2026-05-11</span> (on time)</td>
+              <td><span class="mono">2026-12-07</span> (+160 d)</td>
+              <td><span class="mono">2</span></td>
+              <td><span class="chip">ok</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    
+==
+ id="content">
+      <div class="title-row">
+        <div>
+          <h1>Weekly report</h1>
+          <p class="muted">example-group/example-project on gitlab.example.org · last refresh <span class="mono">TIME</span></p>
+        </div>
+      </div>
+      <div class="filters">
+        <form action="/report" method="get"><span class="segmented" role="group" aria-label="Sliding window"><button name="days" type="submit" value="7" aria-pressed="false">7 days</button><button name="days" type="submit" value="14" aria-pressed="true">14 days</button><button name="days" type="submit" value="30" aria-pressed="false">30 days</button></span></form>
+        <form action="/report" method="get">
+          <p><label>From <input type="date" name="since" required="required" placeholder="YYYY-MM-DD" max="2026-03-18"></label> <label>To <input type="date" name="until" placeholder="YYYY-MM-DD" max="2026-03-18"></label> <button>Show</button></p>
+        </form>
+      </div>
+      <section class="card" aria-label="Figures">
+        <dl class="figures">
+          <div>
+            <dt>created</dt>
+            <dd><span class="figure">18</span></dd>
+          </div>
+          <div>
+            <dt>closed</dt>
+            <dd><span class="figure">3</span></dd>
+          </div>
+          <div>
+            <dt>new blockages</dt>
+            <dd><span class="figure">2</span></dd>
+          </div>
+          <div>
+            <dt>release entries</dt>
+            <dd><span class="figure">2</span></dd>
+          </div>
+          <div>
+            <dt>delivery time (days)</dt>
+            <dd><span class="figure">11.8</span><span class="muted">85 %</span></dd>
+          </div>
+          <div>
+            <dt><a href="#to-raise">to raise</a></dt>
+            <dd><span class="figure">3</span></dd>
+          </div>
+        </dl>
+        <div class="method">
+          <p class="muted">From 2026-03-04 to 2026-03-18, 15 days.</p>
+        </div>
+      </section>
+      <h2 id="to-raise">To raise (3): the work items labelled to-raise</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="To raise (3): the work items labelled to-raise">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Work item</th>
+              <th scope="col">State</th>
+              <th scope="col">Workflow state</th>
+              <th scope="col">Release</th>
+              <th scope="col">Last update</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span> Title &lt;5&gt;</td>
+              <td><span class="chip">open</span></td>
+              <td><span class="chip" title="state::ready">ready</span></td>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-03-17</span></td>
+            </tr>
+            <tr>
+              <td><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt;</td>
+              <td><span class="chip">open</span></td>
+              <td><span class="chip" title="state::doing">doing</span></td>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-03-16</span></td>
+            </tr>
+            <tr>
+              <td><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/2">#2</a></span> Title &lt;2&gt;</td>
+              <td><span class="chip chip-done">closed</span></td>
+              <td></td>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-03-17</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Period statistics</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="Against the previous period, from 2026-02-17 to 2026-03-03">
+        <table>
+          <caption>Against the previous period, from 2026-02-17 to 2026-03-03</caption>
+          <thead>
+            <tr>
+              <th scope="col">Indicator</th>
+              <th scope="col">This period</th>
+              <th scope="col">Previous period</th>
+              <th scope="col">Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Created</th>
+              <td><span class="mono">18</span></td>
+              <td><span class="mono">1</span></td>
+              <td>↑ +17</td>
+            </tr>
+            <tr>
+              <th scope="row">Closed</th>
+              <td><span class="mono">3</span></td>
+              <td><span class="mono">0</span></td>
+              <td>↑ +3, better</td>
+            </tr>
+            <tr>
+              <th scope="row">Net balance (created − closed)</th>
+              <td><span class="mono">15</span></td>
+              <td><span class="mono">1</span></td>
+              <td><span class="chip chip-watch">↑ +14, worse</span></td>
+            </tr>
+            <tr>
+              <th scope="row">New blockages</th>
+              <td><span class="mono">2</span></td>
+              <td><span class="mono">0</span></td>
+              <td><span class="chip chip-watch">↑ +2, worse</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Release entries</th>
+              <td><span class="mono">2</span></td>
+              <td><span class="mono">0</span></td>
+              <td>↑ +2</td>
+            </tr>
+            <tr>
+              <th scope="row">Median lead time (days)</th>
+              <td><span class="mono">6.5</span></td>
+              <td><span class="mono">n/a</span></td>
+              <td>n/a</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Lead time of the 3 work items closed in the period: median 6.5 days, 85th percentile 11.8 days. The new blockages are 7.5 days old on average.</p>
+      <h2>Created and closed, by slice of 7 days</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="Created and closed, by slice of 7 days">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Days</th>
+              <th scope="col">Created</th>
+              <th scope="col">Closed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="mono">2026-03-04 to 2026-03-10</span></td>
+              <td><progress max="16" value="2" aria-label="Created"></progress> <span class="mono">2</span></td>
+              <td><progress max="16" value="1" aria-label="Closed"></progress> <span class="mono">1</span></td>
+            </tr>
+            <tr>
+              <td><span class="mono">2026-03-11 to 2026-03-17</span></td>
+              <td><progress max="16" value="16" aria-label="Created"></progress> <span class="mono">16</span></td>
+              <td><progress max="16" value="2" aria-label="Closed"></progress> <span class="mono">2</span></td>
+            </tr>
+            <tr>
+              <td><span class="mono">2026-03-18</span></td>
+              <td><progress max="16" value="0" aria-label="Created"></progress> <span class="mono">0</span></td>
+              <td><progress max="16" value="0" aria-label="Closed"></progress> <span class="mono">0</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Active work items (19): created or closed in the period</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="By state">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">By state</th>
+              <th scope="col">Work items</th>
+              <th scope="col">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>no state</td>
+              <td>15</td>
+              <td>79 %</td>
+            </tr>
+            <tr>
+              <td>closed</td>
+              <td>3</td>
+              <td>16 %</td>
+            </tr>
+            <tr>
+              <td>state::doing</td>
+              <td>1</td>
+              <td>5 %</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card" role="region" tabIndex="0" aria-label="By release">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">By release</th>
+              <th scope="col">Work items</th>
+              <th scope="col">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>no release</td>
+              <td>15</td>
+              <td>79 %</td>
+            </tr>
+            <tr>
+              <td>0.2</td>
+              <td>2</td>
+              <td>11 %</td>
+            </tr>
+            <tr>
+              <td>0.1</td>
+              <td>2</td>
+              <td>11 %</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card" role="region" tabIndex="0" aria-label="By assignee">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">By assignee</th>
+              <th scope="col">Work items</th>
+              <th scope="col">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>ana</td>
+              <td>17</td>
+              <td>89 %</td>
+            </tr>
+            <tr>
+              <td>unassigned</td>
+              <td>2</td>
+              <td>11 %</td>
+            </tr>
+            <tr>
+              <td>ben</td>
+              <td>1</td>
+              <td>5 %</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Created (18)</h2>
+      <ul>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/6">#6</a></span> Title &lt;6&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/7">#7</a></span> Title &lt;7&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/8">#8</a></span> Title &lt;8&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/9">#9</a></span> Title &lt;9&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/10">#10</a></span> Title &lt;10&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/11">#11</a></span> Title &lt;11&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/12">#12</a></span> Title &lt;12&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/13">#13</a></span> Title &lt;13&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/14">#14</a></span> Title &lt;14&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/15">#15</a></span> Title &lt;15&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/16">#16</a></span> Title &lt;16&gt; · <span class="mono">2026-03-14</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/17">#17</a></span> Title &lt;17&gt; · <span class="mono">2026-03-14</span></li>
+        <li>and 6 others</li>
+      </ul>
+      <h2>Closed (3)</h2>
+      <ul>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/3">#3</a></span> Title &lt;3&gt; · <span class="mono">2026-03-17</span> · 0.1</li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/2">#2</a></span> Title &lt;2&gt; · <span class="mono">2026-03-15</span> · 0.2</li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/4">#4</a></span> Title &lt;4&gt; · <span class="mono">2026-03-08</span> · 0.1</li>
+      </ul>
+      <h2>New blockages (2)</h2>
+      <ul>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt; · blocked since 2026-03-16</li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span> Title &lt;5&gt; · blocked since 2026-03-05</li>
+      </ul>
+      <h2>Release entries (2)</h2>
+      <ul>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt; · entered 0.2 on 2026-03-13</li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span> Title &lt;5&gt; · entered 0.2 on 2026-03-04</li>
+      </ul>
+      <h2>Ongoing releases</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="Ongoing releases">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Release</th>
+              <th scope="col">Due date</th>
+              <th scope="col">Projected end</th>
+              <th scope="col">Cautious date (P85)</th>
+              <th scope="col">Remaining</th>
+              <th scope="col">Risk</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-06-30</span> (in 104 days)</td>
+              <td><span class="mono">2026-05-11</span> (on time)</td>
+              <td><span class="mono">2026-12-07</span> (+160 d)</td>
+              <td><span class="mono">2</span></td>
+              <td><span class="chip">ok</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    
+==
+ id="content">
+      <div class="title-row">
+        <div>
+          <h1>Weekly report</h1>
+          <p class="muted">example-group/example-project on gitlab.example.org · last refresh <span class="mono">TIME</span></p>
+        </div>
+      </div>
+      <div class="filters">
+        <form action="/report" method="get"><span class="segmented" role="group" aria-label="Sliding window"><button name="days" type="submit" value="7" aria-pressed="false">7 days</button><button name="days" type="submit" value="14" aria-pressed="false">14 days</button><button name="days" type="submit" value="30" aria-pressed="false">30 days</button></span></form>
+        <form action="/report" method="get">
+          <p><label>From <input type="date" name="since" required="required" placeholder="YYYY-MM-DD" max="2026-03-18" value="2026-03-05"></label> <label>To <input type="date" name="until" placeholder="YYYY-MM-DD" max="2026-03-18" value="2026-03-11"></label> <button>Show</button></p>
+        </form>
+      </div>
+      <section class="card" aria-label="Figures">
+        <dl class="figures">
+          <div>
+            <dt>created</dt>
+            <dd><span class="figure">2</span></dd>
+          </div>
+          <div>
+            <dt>closed</dt>
+            <dd><span class="figure">1</span></dd>
+          </div>
+          <div>
+            <dt>new blockage</dt>
+            <dd><span class="figure">1</span></dd>
+          </div>
+          <div>
+            <dt>release entries</dt>
+            <dd><span class="figure zero">0</span></dd>
+          </div>
+          <div>
+            <dt>delivery time (days)</dt>
+            <dd><span class="figure">11.8</span><span class="muted">85 %</span></dd>
+          </div>
+          <div>
+            <dt><a href="#to-raise">to raise</a></dt>
+            <dd><span class="figure">3</span></dd>
+          </div>
+        </dl>
+        <div class="method">
+          <p class="muted">From 2026-03-05 to 2026-03-11, 7 days.</p>
+        </div>
+      </section>
+      <h2 id="to-raise">To raise (3): the work items labelled to-raise</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="To raise (3): the work items labelled to-raise">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Work item</th>
+              <th scope="col">State</th>
+              <th scope="col">Workflow state</th>
+              <th scope="col">Release</th>
+              <th scope="col">Last update</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span> Title &lt;5&gt;</td>
+              <td><span class="chip">open</span></td>
+              <td><span class="chip" title="state::ready">ready</span></td>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-03-17</span></td>
+            </tr>
+            <tr>
+              <td><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt;</td>
+              <td><span class="chip">open</span></td>
+              <td><span class="chip" title="state::doing">doing</span></td>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-03-16</span></td>
+            </tr>
+            <tr>
+              <td><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/2">#2</a></span> Title &lt;2&gt;</td>
+              <td><span class="chip chip-done">closed</span></td>
+              <td></td>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-03-17</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Period statistics</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="Against the previous period, from 2026-02-26 to 2026-03-04">
+        <table>
+          <caption>Against the previous period, from 2026-02-26 to 2026-03-04</caption>
+          <thead>
+            <tr>
+              <th scope="col">Indicator</th>
+              <th scope="col">This period</th>
+              <th scope="col">Previous period</th>
+              <th scope="col">Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Created</th>
+              <td><span class="mono">2</span></td>
+              <td><span class="mono">1</span></td>
+              <td>↑ +1</td>
+            </tr>
+            <tr>
+              <th scope="row">Closed</th>
+              <td><span class="mono">1</span></td>
+              <td><span class="mono">0</span></td>
+              <td>↑ +1, better</td>
+            </tr>
+            <tr>
+              <th scope="row">Net balance (created − closed)</th>
+              <td><span class="mono">1</span></td>
+              <td><span class="mono">1</span></td>
+              <td>=</td>
+            </tr>
+            <tr>
+              <th scope="row">New blockages</th>
+              <td><span class="mono">1</span></td>
+              <td><span class="mono">0</span></td>
+              <td><span class="chip chip-watch">↑ +1, worse</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Release entries</th>
+              <td><span class="mono">0</span></td>
+              <td><span class="mono">1</span></td>
+              <td>↓ -1</td>
+            </tr>
+            <tr>
+              <th scope="row">Median lead time (days)</th>
+              <td><span class="mono">3.0</span></td>
+              <td><span class="mono">n/a</span></td>
+              <td>n/a</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Lead time of the 1 work item closed in the period: median 3.0 days, 85th percentile 3.0 days. The new blockages are 6.0 days old on average.</p>
+      <h2>Created and closed, by slice of 7 days</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="Created and closed, by slice of 7 days">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Days</th>
+              <th scope="col">Created</th>
+              <th scope="col">Closed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="mono">2026-03-05 to 2026-03-11</span></td>
+              <td><progress max="2" value="2" aria-label="Created"></progress> <span class="mono">2</span></td>
+              <td><progress max="2" value="1" aria-label="Closed"></progress> <span class="mono">1</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Active work items (2): created or closed in the period</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="By state">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">By state</th>
+              <th scope="col">Work items</th>
+              <th scope="col">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>closed</td>
+              <td>2</td>
+              <td>100 %</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card" role="region" tabIndex="0" aria-label="By release">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">By release</th>
+              <th scope="col">Work items</th>
+              <th scope="col">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>0.1</td>
+              <td>2</td>
+              <td>100 %</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card" role="region" tabIndex="0" aria-label="By assignee">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">By assignee</th>
+              <th scope="col">Work items</th>
+              <th scope="col">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>unassigned</td>
+              <td>2</td>
+              <td>100 %</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Created (2)</h2>
+      <ul>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/3">#3</a></span> Title &lt;3&gt; · <span class="mono">2026-03-10</span> · 0.1</li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/4">#4</a></span> Title &lt;4&gt; · <span class="mono">2026-03-05</span> · 0.1</li>
+      </ul>
+      <h2>Closed (1)</h2>
+      <ul>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/4">#4</a></span> Title &lt;4&gt; · <span class="mono">2026-03-08</span> · 0.1</li>
+      </ul>
+      <h2>New blockages (1)</h2>
+      <ul>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span> Title &lt;5&gt; · blocked since 2026-03-05</li>
+      </ul>
+      <h2>Release entries (0)</h2>
+      <p class="empty">None.</p>
+      <h2>Ongoing releases</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="Ongoing releases">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Release</th>
+              <th scope="col">Due date</th>
+              <th scope="col">Projected end</th>
+              <th scope="col">Cautious date (P85)</th>
+              <th scope="col">Remaining</th>
+              <th scope="col">Risk</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-06-30</span> (in 104 days)</td>
+              <td><span class="mono">2026-05-11</span> (on time)</td>
+              <td><span class="mono">2026-12-07</span> (+160 d)</td>
+              <td><span class="mono">2</span></td>
+              <td><span class="chip">ok</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    
+==
+ id="content">
+      <div class="title-row">
+        <div>
+          <h1>Weekly report</h1>
+          <p class="muted">example-group/example-project on gitlab.example.org · last refresh <span class="mono">TIME</span></p>
+        </div>
+      </div>
+      <div class="filters">
+        <form action="/report" method="get"><span class="segmented" role="group" aria-label="Sliding window"><button name="days" type="submit" value="7" aria-pressed="false">7 days</button><button name="days" type="submit" value="14" aria-pressed="false">14 days</button><button name="days" type="submit" value="30" aria-pressed="false">30 days</button></span></form>
+        <form action="/report" method="get">
+          <p><label>From <input type="date" name="since" required="required" placeholder="YYYY-MM-DD" max="2026-03-18" value="2025-01-01"></label> <label>To <input type="date" name="until" placeholder="YYYY-MM-DD" max="2026-03-18" value="2025-01-02"></label> <button>Show</button></p>
+        </form>
+      </div>
+      <section class="card" aria-label="Figures">
+        <dl class="figures">
+          <div>
+            <dt>created</dt>
+            <dd><span class="figure zero">0</span></dd>
+          </div>
+          <div>
+            <dt>closed</dt>
+            <dd><span class="figure zero">0</span></dd>
+          </div>
+          <div>
+            <dt>new blockages</dt>
+            <dd><span class="figure zero">0</span></dd>
+          </div>
+          <div>
+            <dt>release entries</dt>
+            <dd><span class="figure zero">0</span></dd>
+          </div>
+          <div>
+            <dt>delivery time (days)</dt>
+            <dd><span class="figure">11.8</span><span class="muted">85 %</span></dd>
+          </div>
+          <div>
+            <dt><a href="#to-raise">to raise</a></dt>
+            <dd><span class="figure">3</span></dd>
+          </div>
+        </dl>
+        <div class="method">
+          <p class="muted">From 2025-01-01 to 2025-01-02, 2 days.</p>
+        </div>
+      </section>
+      <h2 id="to-raise">To raise (3): the work items labelled to-raise</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="To raise (3): the work items labelled to-raise">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Work item</th>
+              <th scope="col">State</th>
+              <th scope="col">Workflow state</th>
+              <th scope="col">Release</th>
+              <th scope="col">Last update</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span> Title &lt;5&gt;</td>
+              <td><span class="chip">open</span></td>
+              <td><span class="chip" title="state::ready">ready</span></td>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-03-17</span></td>
+            </tr>
+            <tr>
+              <td><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt;</td>
+              <td><span class="chip">open</span></td>
+              <td><span class="chip" title="state::doing">doing</span></td>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-03-16</span></td>
+            </tr>
+            <tr>
+              <td><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/2">#2</a></span> Title &lt;2&gt;</td>
+              <td><span class="chip chip-done">closed</span></td>
+              <td></td>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-03-17</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Period statistics</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="Against the previous period, from 2024-12-30 to 2024-12-31">
+        <table>
+          <caption>Against the previous period, from 2024-12-30 to 2024-12-31</caption>
+          <thead>
+            <tr>
+              <th scope="col">Indicator</th>
+              <th scope="col">This period</th>
+              <th scope="col">Previous period</th>
+              <th scope="col">Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Created</th>
+              <td><span class="mono">0</span></td>
+              <td><span class="mono">0</span></td>
+              <td>=</td>
+            </tr>
+            <tr>
+              <th scope="row">Closed</th>
+              <td><span class="mono">0</span></td>
+              <td><span class="mono">0</span></td>
+              <td>=</td>
+            </tr>
+            <tr>
+              <th scope="row">Net balance (created − closed)</th>
+              <td><span class="mono">0</span></td>
+              <td><span class="mono">0</span></td>
+              <td>=</td>
+            </tr>
+            <tr>
+              <th scope="row">New blockages</th>
+              <td><span class="mono">0</span></td>
+              <td><span class="mono">0</span></td>
+              <td>=</td>
+            </tr>
+            <tr>
+              <th scope="row">Release entries</th>
+              <td><span class="mono">0</span></td>
+              <td><span class="mono">0</span></td>
+              <td>=</td>
+            </tr>
+            <tr>
+              <th scope="row">Median lead time (days)</th>
+              <td><span class="mono">n/a</span></td>
+              <td><span class="mono">n/a</span></td>
+              <td>n/a</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Created and closed, by slice of 7 days</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="Created and closed, by slice of 7 days">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Days</th>
+              <th scope="col">Created</th>
+              <th scope="col">Closed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="mono">2025-01-01 to 2025-01-02</span></td>
+              <td><progress max="1" value="0" aria-label="Created"></progress> <span class="mono">0</span></td>
+              <td><progress max="1" value="0" aria-label="Closed"></progress> <span class="mono">0</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Active work items (0): created or closed in the period</h2>
+      <p class="empty">No work item was created or closed in the period.</p>
+      <h2>Created (0)</h2>
+      <p class="empty">None.</p>
+      <h2>Closed (0)</h2>
+      <p class="empty">None.</p>
+      <h2>New blockages (0)</h2>
+      <p class="empty">None.</p>
+      <h2>Release entries (0)</h2>
+      <p class="empty">None.</p>
+      <h2>Ongoing releases</h2>
+      <div class="table-card" role="region" tabIndex="0" aria-label="Ongoing releases">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Release</th>
+              <th scope="col">Due date</th>
+              <th scope="col">Projected end</th>
+              <th scope="col">Cautious date (P85)</th>
+              <th scope="col">Remaining</th>
+              <th scope="col">Risk</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
+              <td><span class="mono">2026-06-30</span> (in 104 days)</td>
+              <td><span class="mono">2026-05-11</span> (on time)</td>
+              <td><span class="mono">2026-12-07</span> (+160 d)</td>
+              <td><span class="mono">2</span></td>
+              <td><span class="chip">ok</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    
+==

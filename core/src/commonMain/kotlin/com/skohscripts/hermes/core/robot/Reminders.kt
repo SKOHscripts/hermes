@@ -68,7 +68,7 @@ private const val MAX_SUGGESTIONS = 8
  * the project, and [themes] is `null` when the rule of the precise themes is off.
  */
 fun missingCriteria(labels: List<String>, known: Set<String>, criteria: List<Criterion>, themes: ThemeSettings?): List<Missing> =
-    criteria.filter { criterion -> labels.none { labelFills(it, criterion.prefix) } }
+    criteria.filter { criterion -> labels.none(criterion::fills) }
         .map { Missing(it.name, it.prefix, if (it.exclusive) MissingRule.ONE else MissingRule.SEVERAL) } +
         (if (themes == null) emptyList() else impreciseThemes(labels, known, themes))
             .map { Missing("Precise theme", it + themes!!.separator, MissingRule.SUB_THEME) }
@@ -139,7 +139,11 @@ fun reminderText(reminder: Reminder, recipients: List<String>, suggestions: List
     return buildList {
         add((recipients.map { "@$it" } + head).joinToString(" "))
         add("")
-        reminder.missing.forEach { add("- **${it.name}**: ${it.rule.text} `${it.prefix}…`") }
+        reminder.missing.forEach { missing ->
+            // A listed criterion names each of its labels (categorisation R1); a prefix holds no comma.
+            val wanted = if (',' in missing.prefix) missing.prefix.split(',').joinToString { "`${it.trim()}`" } else "`${missing.prefix}…`"
+            add("- **${missing.name}**: ${missing.rule.text} $wanted")
+        }
         if (suggestions.isNotEmpty()) {
             add("")
             add("Themes of the linked or blocking work items, to add if they also concern this one:")

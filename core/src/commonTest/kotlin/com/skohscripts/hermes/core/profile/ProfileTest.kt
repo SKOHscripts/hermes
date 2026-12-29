@@ -316,7 +316,7 @@ class ProfileTest {
         assertEquals(emptyList<Criterion>() to true, defaults.criteria() to defaults.preciseThemes)
 
         assertEquals(
-            List(5) { "categorisation.criteria[$it]: expected a name, =, then a prefix that ends with a colon, as Theme=theme:" },
+            List(5) { "categorisation.criteria[$it]: expected a name, =, then a prefix that ends with a colon, or two labels or more with commas between them, as Theme=theme:" },
             assertFailsWith<ProfileException> {
                 parseProfile(with(""""criteria": ["=kind::", "Kind=kind", "Kind", "Kind=", "Kind=two words:"]"""))
             }.problems,
