@@ -153,6 +153,8 @@ class DryRunTest {
             Form("/categorisation/{number}", true, "label" to "priority::3", sentTo = "/categorisation/12"),
             Form("/milestones", true, "title" to "0.3"), Form("/milestones/{id}", true, "title" to "0.1", "dueDate" to "2027-01-31", sentTo = "/milestones/1"),
             Form("/themes", true, "name" to "fresh"), Form("/themes/rename", true, "theme" to "robot", "name" to "robots"), Form("/themes/delete", true, "theme" to "packaging", "confirm" to "yes"),
+            // What a person says of a subject stays in HERMES, and the demo has one tracker (product R64, R65).
+            Form("/product/subjects/{name}", false, "label" to "demo theme:robot", "in" to "yes", sentTo = "/product/subjects/robot"),
             Form("/release-notes", false, "parents" to "1"), Form("/release-notes/{id}", false, "title" to "Version 0.1", sentTo = "/release-notes/1"),
             Form("/release-notes/{id}/refresh", false, sentTo = "/release-notes/1/refresh"), Form("/release-notes/{id}/delete", false, sentTo = "/release-notes/1/delete"),
             Form("/release-notes/{name}/{id}", false, "title" to "Version 0.1", sentTo = "/release-notes/demo/1"), Form("/release-notes/{name}/{id}/refresh", false, sentTo = "/release-notes/demo/1/refresh"),

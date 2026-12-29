@@ -23,6 +23,12 @@ class SubjectSource(val items: Collection<WorkItem>, val themes: ThemeSettings?,
 
     /** The name of the subject that [label] is in, `null` for none: what a person said, otherwise its own. */
     fun subjectOf(label: String): String? = if (label in said) said.getValue(label).ifEmpty { null } else nameOf(label)
+
+    /** Whether [label] is in the subject [name]. */
+    fun isIn(label: String, name: String): Boolean = subjectOf(label)?.let(::compared) == compared(name)
+
+    /** What to keep of [label] once a person says whether it [belongs] to the subject [name] (product R65): that name, empty for none, `null` when what the label says by itself is enough. */
+    fun saying(label: String, name: String, belongs: Boolean): String? = if (compared(name) == keyOf(label)) "".takeIf { !belongs } else name.takeIf { belongs }
 }
 
 /** A label of a subject (product R64): that of the tracker at [place], which a person added when it is [byHand], and which a cached work item bears when it is [borne]. */

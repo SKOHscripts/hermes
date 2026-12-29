@@ -267,6 +267,7 @@ internal val FEATURES: List<Feature> = listOf(
 
     Feature("themes", "/themes", needs = THEMES),
     Feature("theme-report", "/themes", "themes", THEMES, "GET /themes/{name}"),
+    Feature("subjects", "/themes", "themes", THEMES + Need.SEVERAL_TRACKERS, "GET /product/subjects/{name}", setOf("POST /product/subjects/{name}"), since = "1.3.0"),
     Feature("theme-order", "/themes", "dependencies", THEMES + Need.HEADINGS),
     Feature("theme-edit", "/themes", "new-theme", WRITES + THEMES, "POST /themes", setOf("POST /themes/rename", "POST /themes/delete"), each = true),
 

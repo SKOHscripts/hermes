@@ -5,7 +5,13 @@ import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.backlog.BacklogFilter
+import com.skohscripts.hermes.core.product.Subject
+import com.skohscripts.hermes.core.product.SubjectLabel
+import com.skohscripts.hermes.core.product.SubjectSource
 import com.skohscripts.hermes.core.product.TrackerLinks
+import com.skohscripts.hermes.core.product.numberOf
+import com.skohscripts.hermes.core.product.placeOf
+import com.skohscripts.hermes.core.product.subjectsOf
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
@@ -120,29 +126,39 @@ internal fun themeDots(cached: Collection<WorkItem>, settings: ThemeSettings?): 
 }
 
 /**
- * What the pages of the themes read of the tracker [of], whose profile names its theme labels (themes R1): what a number or
- * a theme names is looked for in its [cached] work items alone (product R4). [labels] holds the labels of the tracker,
- * `null` when they were not read, or could not be because of the [failure] (themes R10); [links] is what its work items have with
- * those of other projects, in a product of several (product R18).
+ * What the pages of the themes read of the tracker [of] (themes R1): what a number or a theme names is looked for in its cached
+ * work items alone (product R4). [labels] holds the labels of the tracker, `null` when they were not read, or could not be because
+ * of the [failure] (themes R10); [links] is what its work items have with those of other projects, in a product of several (product
+ * R18), and [source] what its labels say of the subjects of the product (product R27). One whose profile names no theme labels has
+ * no theme, and the labels that a person put in a subject.
  */
-private class Themes(val of: Reached, cached: List<WorkItem>, val links: TrackerLinks?, val labels: List<String>? = null, val failure: TrackerError? = null) {
-    val dependencies: DependencySettings = of.profile.dependencies!!
-    private val settings: ThemeSettings = dependencies.themes!!
-    val prefix: String = settings.prefix
-    val items: Map<Long, WorkItem> = cached.associateBy { it.number }
-    val plan: List<PlanItem> = planItems(cached, dependencies, of.profile.workQueues ?: WorkQueueSettings(), of.profile.deliveryTracker.workItemLink, requestLink = of.profile.requestLink, links = links)
-    val rules = ThemeRules(settings.separator, dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel, of.profile.asksForState)
-    val dots: ThemeDots? = themeDots(cached, settings)
+internal class Themes(val of: Reached, val source: SubjectSource, val links: TrackerLinks?, val labels: List<String>? = null, val failure: TrackerError? = null) {
+    val dependencies: DependencySettings = of.profile.dependencies ?: DependencySettings()
+    val settings: ThemeSettings? = dependencies.themes
+    val prefix: String = settings?.prefix.orEmpty()
+    val items: Map<Long, WorkItem> = source.items.associateBy { it.number }
+    val plan: List<PlanItem> = planItems(source.items.toList(), dependencies, of.profile.workQueues ?: WorkQueueSettings(), of.profile.deliveryTracker.workItemLink, requestLink = of.profile.requestLink, links = links)
+    val rules = ThemeRules(settings?.separator.orEmpty(), dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel, of.profile.asksForState)
+    val dots: ThemeDots? = themeDots(source.items, settings)
 
     /** The themes of the tracker no cached work item bears (themes R10), by name. */
-    val empty: List<String> = plan.flatMap { it.themes }.toSet().let { borne ->
+    val empty: List<String> = if (settings == null) emptyList() else plan.flatMap { it.themes }.toSet().let { borne ->
         labels.orEmpty().filter { it.startsWith(prefix) }.map { it.substring(prefix.length) }
             .filter { it.isNotEmpty() && !it.startsWith(settings.separator) && it !in borne }.distinct().sorted()
     }
+
+    /** The numbers of the work items that bear one of the [labels]. */
+    fun bearing(labels: Collection<String>): Set<Long> = items.values.filter { item -> item.labels.any { it in labels } }.mapTo(mutableSetOf()) { it.number }
 }
 
-/** A row of the table: a theme [of] its tracker. */
-private data class ThemeLine(val of: Themes, val row: ThemeRow)
+/**
+ * A row of a table of themes: a theme, or a label of a subject ([label], product R64), of one tracker, or a [subject] over several
+ * (product R43), with the [parts] of [row] that each tracker has.
+ */
+internal class ThemeLine(val row: ThemeRow, val parts: List<Pair<Themes, ThemeRow>>, val subject: Subject? = null, val label: SubjectLabel? = null) {
+    /** The tracker of a row that has one. */
+    val of: Themes get() = parts.first().first
+}
 
 /** The address of the report of [theme], a name without its prefix; [tracker] names its tracker in a product of several (product R4). */
 internal fun reportAddress(theme: String, tracker: String?) = listOfNotNull("/themes", tracker, theme.encodeURLPathPart()).joinToString("/")
@@ -166,19 +182,21 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
     val covered = trackers.filter { Part.BACKLOG in it.profile.deliveryTracker.parts }
     val themed = covered.filter { it.profile.dependencies?.themes != null }
     val without = (covered - themed.toSet()).mapNotNull { it.name }
-    val names = themed.mapNotNull { it.name }
 
-    /** What the overview shows of the trackers [kept], whose labels are read side by side: only the trackers know the themes that no work item bears (themes R10). */
-    suspend fun overviews(kept: List<String>): List<Themes> = coroutineScope {
+    /** Those that the overview shows: a tracker without theme labels is there as soon as a person put one of its labels in a subject (product R43). */
+    suspend fun listed(): List<Reached> = if (covered.size < 2) themed else withContext(Dispatchers.IO) { covered.filter { one -> one in themed || store.subjectLabels(one).values.any { it.isNotEmpty() } } }
+
+    /** What the overview shows of the trackers [shown], whose labels are read side by side: only the trackers know the themes that no work item bears (themes R10). */
+    suspend fun overviews(shown: List<Reached>): List<Themes> = coroutineScope {
         val links = withContext(Dispatchers.IO) { store.linksOf(trackers) }
-        themed.filter { it.keptBy(kept) }.map { one ->
+        shown.map { one ->
             async {
                 val (labels, failure) = try {
-                    one.tracker.labels().map { it.name } to null
+                    (if (one in themed) one.tracker.labels().map { it.name } else emptyList()) to null
                 } catch (e: TrackerException) {
                     null to e.reason
                 }
-                withContext(Dispatchers.IO) { Themes(one, store.workItemsOf(one), links[one], labels, failure) }
+                withContext(Dispatchers.IO) { Themes(one, store.subjectSource(one), links[one], labels, failure) }
             }
         }.awaitAll()
     }
@@ -187,8 +205,10 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
 
     routing {
         get("/themes") {
+            val listed = listed()
+            val names = listed.mapNotNull { it.name }
             val kept = call.keptTrackers(names)
-            val shown = overviews(kept)
+            val shown = overviews(listed.filter { it.keptBy(kept) })
             for (one in shown) if (one.failure != null) err("themes: ${one.of.said(message("themes.labelsFailed", one.failure.message))}")
             val lines = refreshTimes(shown.map { it.of }.ifEmpty { covered })
             val old = withContext(Dispatchers.IO) { store.oldReadings(shown.map { it.of }) }
@@ -210,7 +230,7 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
         // A product whose profile names no theme labels says so on both pages; beside others, a tracker without them has no report.
         for (one in themed.ifEmpty { covered }) {
             get("${one.at("/themes")}/{name}") {
-                val themes = if (one in themed) withContext(Dispatchers.IO) { Themes(one, store.workItemsOf(one), store.linksOf(trackers)[one]) } else null
+                val themes = if (one in themed) withContext(Dispatchers.IO) { Themes(one, store.subjectSource(one), store.linksOf(trackers)[one]) } else null
                 val lines = refreshTimes(listOf(one))
                 val name = call.parameters["name"].orEmpty()
                 val label = one.profile.dependencies?.themes?.prefix.orEmpty() + name
@@ -218,6 +238,8 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
                     a(href = "/themes", classes = LINK_BUTTON) { +message("theme.back") }
                     // The page of a theme counts its closed items with the open ones: its link lists every state (backlog R2).
                     a(href = address(BacklogFilter(label = label, trackers = listOfNotNull(one.name))), classes = LINK_BUTTON) { +message("theme.items") }
+                    // From there a person adds a theme of another name, or puts this one back (product R64).
+                    if (covered.size > 1) themes?.source?.let { it.subjectOf(label) ?: it.nameOf(label) }?.let { a(href = subjectAddress(it), classes = LINK_BUTTON) { +message("theme.subject") } }
                 }
                 val report = themes?.let { themeReport(it.plan, name, it.rules) }
                 // The work items of the theme, open and closed (insights § Where an insight is shown).
@@ -234,12 +256,13 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
                             mark = themes?.dots?.of(name),
                         )
                         block?.invoke(this)
-                        if (themes == null || report == null) noThemes(one.profile, call.viewer) else report(themes, report)
+                        if (themes == null || report == null) noThemes(one.profile, call.viewer) else report(Reported(themes.of.named(label), message("theme.empty", label), report, themes.plan, listOf(themes to report)))
                     }
                 }
             }
-            writeRoutes(one, names, store, notice, err)
+            writeRoutes(one, covered, store, notice, err)
         }
+        subjectPage(covered, trackers, store, notice, insights)
     }
 }
 
@@ -251,24 +274,25 @@ private fun FlowContent.noThemes(profile: Profile, viewer: Viewer?) = p {
 
 /**
  * The creation, the renaming and the deletion of the themes of the tracker [of] (themes R12 to R14), whose labels alone are
- * written (product R4), or what they would have written while its dry run is on (dry-run R13); [names] are those of the
- * filter of the page, which the answer returns to.
+ * written (product R4), or what they would have written while its dry run is on (dry-run R13); [covered] are the trackers of the
+ * page, whose filter the answer returns to, and whose subjects follow a theme renamed (product R65).
  */
-private fun Route.writeRoutes(of: Reached, names: List<String>, store: LocalStore, notice: Notice, err: (String) -> Unit) {
+private fun Route.writeRoutes(of: Reached, covered: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit) {
     val settings = of.profile.dependencies?.themes
 
     fun say(text: String, failed: Boolean = false) = notice.set(of.said(text), failed)
 
-    suspend fun ApplicationCall.back() = seeOther(keeping(keptTrackers(names), "/themes"))
+    suspend fun ApplicationCall.back() = seeOther(keeping(keptTrackers(covered.mapNotNull { it.name }), "/themes"))
 
     /**
      * Applies [write] to the label of [theme] and to those of its sub-themes, as the tracker lists them, then
-     * refreshes the cache and says in a notice of [done] how many were written and what failed (themes R13, R14).
+     * refreshes the cache and says in a notice of [done] how many were written and what failed (themes R13, R14). What a person
+     * said of the subject of a label follows it when [newName] gives it another one (product R65).
      */
-    suspend fun writeFamily(themes: ThemeSettings, theme: String, done: String, write: suspend DeliveryTracker.(label: String) -> Unit) {
+    suspend fun writeFamily(themes: ThemeSettings, theme: String, done: String, newName: ((String) -> String)? = null, write: suspend DeliveryTracker.(label: String) -> Unit) {
         val label = themes.prefix + theme
         val failures = mutableListOf<String>()
-        var written = 0
+        val written = mutableListOf<String>()
         val planning = of.dryRun.planning(of.tracker)
         try {
             val family = of.tracker.labels().map { it.name }.filter { it == label || it.startsWith(label + themes.separator) }
@@ -276,19 +300,20 @@ private fun Route.writeRoutes(of: Reached, names: List<String>, store: LocalStor
             for (one in family) {
                 try {
                     (planning ?: of.tracker).write(one)
-                    written++
+                    written += one
                 } catch (e: TrackerException) {
                     failures += "$one: ${e.message.orEmpty()}"
                 }
             }
             if (planning != null) return say(planning.projectNotice())
+            if (newName != null) withContext(Dispatchers.IO) { store.followRenamed(covered, of, written.associateWith(newName)) }
             // The work items of the cache bear the labels as the tracker now has them.
-            if (written > 0) refreshCache(of.tracker, store, of.profile.deliveryTracker, of.tracking(), of.record, of.moved)
+            if (written.isNotEmpty()) refreshCache(of.tracker, store, of.profile.deliveryTracker, of.tracking(), of.record, of.moved)
         } catch (e: TrackerException) {
             failures += e.message.orEmpty()
         }
         failures.forEach { err("themes: ${of.said(it)}") }
-        say(listOfNotNull(message(done, written, label), failures.takeIf { it.isNotEmpty() }?.let { message("themes.failed", it.size, it.first()) }).joinToString(" "), failed = failures.isNotEmpty())
+        say(listOfNotNull(message(done, written.size, label), failures.takeIf { it.isNotEmpty() }?.let { message("themes.failed", it.size, it.first()) }).joinToString(" "), failed = failures.isNotEmpty())
     }
 
     post(of.at("/themes")) {
@@ -321,7 +346,10 @@ private fun Route.writeRoutes(of: Reached, names: List<String>, store: LocalStor
             null -> say(message("themes.badName", settings.separator), failed = true)
             old -> say(message("themes.unchanged", settings.prefix + old))
             // A sub-theme keeps what follows the name of the theme renamed.
-            else -> writeFamily(settings, old, "themes.renamed") { renameLabel(it, settings.prefix + name + it.substring(settings.prefix.length + old.length)) }
+            else -> {
+                val newName = { label: String -> settings.prefix + name + label.substring(settings.prefix.length + old.length) }
+                writeFamily(settings, old, "themes.renamed", newName) { renameLabel(it, newName(it)) }
+            }
         }
         call.back()
     }
@@ -360,7 +388,7 @@ private fun FlowOrPhrasingContent.states(figures: ThemeFigures, withoutState: In
     if (withoutState > 0) chip(message(noState, "$withoutState"), "short")
 }
 
-private fun FlowOrPhrasingContent.item(themes: Themes, number: Long) {
+internal fun FlowOrPhrasingContent.item(themes: Themes, number: Long) {
     linked("${themes.of.ref(number)}", themes.items[number]?.webUrl ?: themes.dependencies.workItemAddress?.replace("{id}", "$number"))
 }
 
@@ -372,7 +400,11 @@ private fun FlowOrPhrasingContent.number(themes: Themes, number: Long) = span(MO
  * (application-theme R13), which says the label of the theme to who does not see its row; they return to the trackers
  * [kept]. [atEnd] in a row of the table, where the menu opens against the end of the line.
  */
-private fun FlowContent.editForms(themes: Themes, name: String, kept: List<String>, atEnd: Boolean = false) = menu({ +message("themes.column.edit") }, label = message("themes.edit", themes.of.named(themes.prefix + name)), atEnd = atEnd) {
+private fun FlowContent.editForms(themes: Themes, name: String, kept: List<String>, atEnd: Boolean = false) =
+    menu({ +message("themes.column.edit") }, label = message("themes.edit", themes.of.named(themes.prefix + name)), atEnd = atEnd) { themeForms(themes, name, kept) }
+
+/** The two forms of [editForms], which the menu of a label of a subject has too (product R64). */
+internal fun FlowContent.themeForms(themes: Themes, name: String, kept: List<String>) {
     val label = themes.prefix + name
     form(action = keeping(kept, "${themes.of.at("/themes")}/rename"), method = FormMethod.post) {
         hiddenInput(name = "theme") { value = name }
@@ -406,8 +438,19 @@ private fun FlowContent.editForms(themes: Themes, name: String, kept: List<Strin
 
 /** The overview of the themes of the trackers [shown], those that the filter keeps of the [names] of the page (product R43); a form returns to those [kept]. */
 private fun MAIN.overview(shown: List<Themes>, names: List<String>, kept: List<String>) {
-    val rows = shown.flatMap { one -> themesOverview(one.plan, one.rules, one.empty).map { ThemeLine(one, it) } }
-    val orphans = shown.flatMap { one -> itemsWithoutTheme(one.plan).map { one to it.id } }
+    // What the trackers shown share comes first, and has no other row (product R27, R43).
+    val subjects = if (shown.size > 1) subjectsOf(shown.map { it.source }).filter { it.shared } else emptyList()
+    val joined = subjects.flatMap { it.labels }.map { it.place to it.label }.toSet()
+    val rows = OnePlan(shown).let { all -> subjects.map(all::line) } +
+        shown.flatMapIndexed { place, one ->
+            themesOverview(one.plan, one.rules, one.empty).filter { place to one.prefix + it.name !in joined }.map { row ->
+                // A theme below one that is in a subject has no row above it: its whole name says where it is.
+                val alone = joined.any { (at, label) -> at == place && (one.prefix + row.name).startsWith(label + one.rules.separator) }
+                (if (alone) row.copy(shortName = row.name, depth = 0) else row).let { ThemeLine(it, listOf(one to it)) }
+            }
+        }
+    val themed = shown.filter { it.settings != null }
+    val orphans = themed.flatMap { one -> itemsWithoutTheme(one.plan).map { one to it.id } }
     trackerForm("/themes", names, kept)
     section("card") {
         attributes["aria-label"] = message("figures.label")
@@ -418,38 +461,27 @@ private fun MAIN.overview(shown: List<Themes>, names: List<String>, kept: List<S
         }
     }
     // The order to treat the themes in, by their dependencies (dependencies R37, R38).
-    dependencyPanel(shown.mapNotNull { dependencyPanels(it.items.values.toList(), it.dependencies, it.of.profile.deliveryTracker.workItemLink, requestLink = it.of.profile.requestLink, tracker = it.of.name, links = it.links) }, withOrder = true)
+    dependencyPanel(themed.mapNotNull { dependencyPanels(it.items.values.toList(), it.dependencies, it.of.profile.deliveryTracker.workItemLink, requestLink = it.of.profile.requestLink, tracker = it.of.name, links = it.links) }, withOrder = true)
     if (rows.isEmpty()) {
         empty(message("themes.none"), id = "themes")
     } else {
-        fun column(name: String, kind: Kind, rank: Int? = null, mark: (TD.(ThemeLine) -> Unit)? = null, cell: FlowContent.(ThemeLine) -> Unit) =
-            Column(message("themes.column.$name"), kind, rank, mark = mark, cell = cell)
-        val columns = listOfNotNull(
-            column(
-                "theme", Kind.MAIN,
-                // The tree of the themes: a level deeper, a step to the right.
-                mark = { (_, row) -> if (row.depth > 0) style = "padding-left: ${row.depth * 1.5}em;" },
-            ) { (one, row) ->
+        val main = Column<ThemeLine>(
+            message("themes.column.theme"), Kind.MAIN,
+            // The tree of the themes: a level deeper, a step to the right.
+            mark = { line -> if (line.row.depth > 0) style = "padding-left: ${line.row.depth * 1.5}em;" },
+        ) { line ->
+            val row = line.row
+            if (line.subject != null) {
+                span(KIND) { a(href = keeping(kept, subjectAddress(line.subject.name))) { +line.subject.name } }
+                for (one in line.subject.labels) under { span(MONO) { +"${shown[one.place].of.name} ${one.label}" } }
+            } else {
                 // The dot of the theme, then its name: the colour alone says nothing (application-theme R22).
-                span(one.dots?.of(row.name) ?: KIND) { a(href = reportAddress(row.name, one.of.name)) { +row.shortName } }
-                under { span(MONO) { +"${one.prefix}${row.name}" } }
-            },
-            Column<ThemeLine>(message("backlog.column.tracker"), Kind.KEY, 4) { (one) -> span(MONO) { +one.of.name.orEmpty() } }.takeIf { names.isNotEmpty() },
-            // Five columns (themes R4): a count stands under the value it explains, and a zero is left out.
-            column("progress", Kind.PROGRESS) { (_, row) -> progress(row.figures) },
-            column("open", Kind.NUMBER, 2) { (_, row) ->
-                +"${row.figures.open}"
-                val parts = listOfNotNull(
-                    message("themes.open.mustHave", "${row.figures.mustHave}").takeIf { row.figures.mustHave > 0 },
-                    message("themes.open.optional", "${row.figures.optional}").takeIf { row.figures.optional > 0 },
-                )
-                for (part in parts) under { +part }
-            },
-            column("states", Kind.LABELS, 3) { (_, row) -> if (row.figures.byState.isNotEmpty() || row.withoutState > 0) states(row.figures, row.withoutState, "themes.withoutState") }
-                .takeIf { shown.any { it.rules.workflowStates.isNotEmpty() } },
-            column("edit", Kind.ACTIONS) { (one, row) -> if (one.of.tracker.writes) editForms(one, row.name, kept, atEnd = true) }.takeIf { shown.any { it.of.tracker.writes } },
-        )
-        dataTable(columns, rows, name = message("themes.heading"), id = "themes")
+                span(line.of.dots?.of(row.name) ?: KIND) { a(href = reportAddress(row.name, line.of.of.name)) { +row.shortName } }
+                under { span(MONO) { +"${line.of.prefix}${row.name}" } }
+            }
+        }
+        val edit = Column<ThemeLine>(message("themes.column.edit"), Kind.ACTIONS) { line -> if (line.subject == null && line.of.of.tracker.writes) editForms(line.of, line.row.name, kept, atEnd = true) }
+        dataTable(themeColumns(shown, main, edit.takeIf { shown.any { it.of.tracker.writes } }, several = names.isNotEmpty()), rows, name = message("themes.heading"), id = "themes")
     }
     h2 { +message("themes.orphans", "${orphans.size}") }
     if (orphans.isEmpty()) {
@@ -469,7 +501,7 @@ private fun MAIN.overview(shown: List<Themes>, names: List<String>, kept: List<S
         }
     }
     h2 { +message("themes.empty", "${shown.sumOf { it.empty.size }}") }
-    for (one in shown) when {
+    for (one in themed) when {
         // One tracker of several says why it was not read (product R6, R8, R9).
         one.failure != null -> p { +if (one.of.name == null) message("themes.empty.unread") else one.of.unread(one.failure) }
         one.empty.isEmpty() -> p { +one.of.said(message("themes.empty.none")) }
@@ -485,7 +517,7 @@ private fun MAIN.overview(shown: List<Themes>, names: List<String>, kept: List<S
             }
         }
     }
-    for (one in shown) if (one.of.tracker.writes) fold("new-theme", message("themes.new"), message("themes.new.holds"), tracker = one.of.name) {
+    for (one in themed) if (one.of.tracker.writes) fold("new-theme", message("themes.new"), message("themes.new.holds"), tracker = one.of.name) {
         form(action = keeping(kept, one.of.at("/themes")), method = FormMethod.post) {
             p {
                 label {
@@ -504,10 +536,57 @@ private fun MAIN.overview(shown: List<Themes>, names: List<String>, kept: List<S
     }
 }
 
+/** The columns of a table of the themes of the trackers [shown] (themes R4, product R43), between the [main] one and the menu [edit]; [several] when the page names the trackers. */
+internal fun themeColumns(shown: List<Themes>, main: Column<ThemeLine>, edit: Column<ThemeLine>?, several: Boolean): List<Column<ThemeLine>> = listOfNotNull(
+    main,
+    Column<ThemeLine>(message("backlog.column.tracker"), Kind.KEY, 4) { line -> span(MONO) { +line.parts.joinToString(", ") { it.first.of.name.orEmpty() } } }.takeIf { several },
+    // Five columns (themes R4): a count stands under the value it explains, and a zero is left out.
+    Column(message("themes.column.progress"), Kind.PROGRESS) { line -> if (line.label?.borne != false) progress(line.row.figures) },
+    Column(message("themes.column.open"), Kind.NUMBER, 2) { line ->
+        val figures = line.row.figures
+        +"${figures.open}"
+        val parts = listOfNotNull(
+            message("themes.open.mustHave", "${figures.mustHave}").takeIf { figures.mustHave > 0 },
+            message("themes.open.optional", "${figures.optional}").takeIf { figures.optional > 0 },
+        )
+        for (part in parts) under { +part }
+    },
+    Column<ThemeLine>(message("themes.column.states"), Kind.LABELS, 3) { line ->
+        for ((one, row) in line.parts) if (row.figures.byState.isNotEmpty() || row.withoutState > 0) {
+            // Each tracker has its own words.
+            if (line.parts.size > 1) span(MONO) { +"${one.of.name} " }
+            states(row.figures, row.withoutState, "themes.withoutState")
+        }
+    }.takeIf { shown.any { it.rules.workflowStates.isNotEmpty() } },
+    edit,
+)
+
+/**
+ * What a page reports (themes R8, R9): the [report] of a theme of one tracker, or of a subject over several (product R64), [title] naming it in
+ * the block to copy and [none] saying that no work item is there. [parts] has the report of each tracker, and [plan] the work items, whose
+ * identifiers say their tracker when there are several.
+ */
+internal class Reported(val title: String, val none: String, val report: ThemeReport, plan: List<PlanItem>, val parts: List<Pair<Themes, ThemeReport>>) {
+    val planned: Map<Long, PlanItem> = plan.associateBy { it.id }
+    val several = parts.size > 1
+
+    /** The tracker of the work item [id]. */
+    fun of(id: Long): Themes = parts[placeOf(id)].first
+    fun cached(id: Long): WorkItem? = of(id).items[numberOf(id)]
+
+    /** The part of each tracker in a figure, before its [note]; the note alone for one tracker. */
+    fun split(note: String?, value: (ThemeReport) -> String): String? =
+        if (!several) note else listOfNotNull(parts.joinToString(" · ") { (one, part) -> "${one.of.name} ${value(part)}" }, note).joinToString("; ")
+}
+
+/** A work item of the report, linked to its tracker. */
+private fun FlowOrPhrasingContent.item(reported: Reported, id: Long) = item(reported.of(id), numberOf(id))
+
 /** What a line says of an open item after its title (themes R8): its state, its release, its assignees and what it waits for. */
-private fun FlowContent.line(themes: Themes, report: ThemeReport, planned: PlanItem) {
-    val cached = themes.items[planned.id]
-    item(themes, planned.id)
+private fun FlowContent.line(reported: Reported, planned: PlanItem) {
+    val themes = reported.of(planned.id)
+    val cached = reported.cached(planned.id)
+    item(reported, planned.id)
     val marks = listOfNotNull(
         planned.priority?.let { message("theme.line.priority", "$it") },
         when (planned.importance) {
@@ -530,12 +609,12 @@ private fun FlowContent.line(themes: Themes, report: ThemeReport, planned: PlanI
     }
     naming(release) { releaseName(planned.release.orEmpty(), themes.of) }
     +" · ${planned.assignees.joinToString().ifEmpty { message("report.unassigned") }}"
-    val blockers = report.openBlockers[planned.id].orEmpty()
+    val blockers = reported.report.openBlockers[planned.id].orEmpty()
     if (blockers.isEmpty() && planned.blockedElsewhere.isEmpty() && planned.requestBlockers.isEmpty()) return
     +" · ${message("theme.line.blockedBy")} "
     blockers.forEachIndexed { index, blocker ->
         if (index > 0) +", "
-        item(themes, blocker)
+        item(reported, blocker)
     }
     if (blockers.isNotEmpty() && planned.blockedElsewhere.isNotEmpty()) +", "
     farItems(planned.blockedElsewhere)
@@ -545,39 +624,45 @@ private fun FlowContent.line(themes: Themes, report: ThemeReport, planned: PlanI
     }
 }
 
-/** The open items of a theme by state, then those that have none (themes R8). */
-private fun FlowContent.byState(themes: Themes, report: ThemeReport) {
+/** A work item outside the block that is copied: its number, its title, its assignees. */
+private fun FlowContent.assigned(themes: Themes, number: Long) {
+    number(themes, number)
+    +" ${themes.items[number]?.title.orEmpty()} · ${themes.items[number]?.assignees?.joinToString().orEmpty().ifEmpty { message("report.unassigned") }}"
+}
+
+/** The open items of a theme by state, then those that have none (themes R8), tracker by tracker for a subject (product R64). */
+private fun FlowContent.byState(reported: Reported) {
     h2 { +message("theme.byState") }
-    if (report.figures.open == 0) return empty(message("theme.byState.none"))
-    p { states(report.figures, report.withoutState.size) }
-    if (report.withoutState.isEmpty()) return
-    ul {
-        for (number in report.withoutState) {
-            li {
-                number(themes, number)
-                +" ${themes.items[number]?.title.orEmpty()} · ${themes.items[number]?.assignees?.joinToString().orEmpty().ifEmpty { message("report.unassigned") }}"
-            }
-        }
+    if (reported.report.figures.open == 0) return empty(message("theme.byState.none"))
+    for ((themes, report) in reported.parts) if (!reported.several || report.figures.open > 0 && themes.rules.workflowStates.isNotEmpty()) {
+        if (reported.several) trackerHeading(themes.of.name)
+        p { states(report.figures, report.withoutState.size) }
+        if (report.withoutState.isNotEmpty()) ul { for (number in report.withoutState) li { assigned(themes, number) } }
     }
 }
 
-private fun MAIN.report(themes: Themes, report: ThemeReport) {
+/** The report (themes R8, R9; product R64): its figures, what [above] says once they are given, its states, its open work items in the order to handle them, then the closed ones. */
+internal fun MAIN.report(reported: Reported, above: FlowContent.() -> Unit = {}) {
+    val report = reported.report
     val figures = report.figures
-    val planned = themes.plan.associateBy { it.id }
-    val label = themes.prefix + report.name
-    if (figures.total == 0) return empty(message("theme.empty", label))
+    if (figures.total == 0) {
+        empty(reported.none)
+        return above()
+    }
     section("card") {
         attributes["aria-label"] = message("figures.label")
+        fun percent(value: Int) = message("readiness.percent", "$value")
         dl("figures") {
-            figure(message("theme.figure.progress"), message("readiness.percent", "${figures.progress}"), message("theme.figure.closedShare", "${figures.closedPercent}"))
-            figure(message("theme.figure.total"), "${figures.total}", message("theme.closed", "${figures.closed}"))
-            figure(message("theme.figure.open"), "${figures.open}", "${message("theme.mustHave", "${figures.mustHave}")} · ${message("theme.optional", figures.optional)}")
+            figure(message("theme.figure.progress"), percent(figures.progress), reported.split(message("theme.figure.closedShare", "${figures.closedPercent}")) { percent(it.figures.progress) })
+            figure(message("theme.figure.total"), "${figures.total}", reported.split(message("theme.closed", "${figures.closed}")) { "${it.figures.total}" })
+            figure(message("theme.figure.open"), "${figures.open}", reported.split("${message("theme.mustHave", "${figures.mustHave}")} · ${message("theme.optional", figures.optional)}") { "${it.figures.open}" })
             if (report.withoutState.isNotEmpty()) figure(message("theme.figure.withoutState"), "${report.withoutState.size}")
             if (report.blockedCount > 0) figure(message("theme.figure.blocked"), "${report.blockedCount}")
         }
     }
+    above()
 
-    if (themes.rules.workflowStates.isNotEmpty()) byState(themes, report)
+    if (reported.parts.any { it.first.rules.workflowStates.isNotEmpty() }) byState(reported)
 
     h2 { +message("theme.open.heading", "${figures.open}") }
     if (figures.open == 0) {
@@ -594,30 +679,28 @@ private fun MAIN.report(themes: Themes, report: ThemeReport) {
         // The block the button copies (themes R8): its title, its figures, then the open items in the order to handle them.
         div {
             id = "plan-copy"
-            p { +message("theme.copy.title", themes.of.named(label), figures.total, "${figures.progress}") }
+            p { +message("theme.copy.title", reported.title, figures.total, "${figures.progress}") }
             ul {
                 li { +message("theme.copy.closed", "${figures.closed}", "${figures.closedPercent}") }
                 li {
-                    val mustHave = themes.dependencies.mustHave?.milestone?.let { message("theme.copy.mustHave.release", "${figures.mustHave}", it) } ?: message("theme.mustHave", "${figures.mustHave}")
+                    // The release of what must be there is that of one profile.
+                    val milestone = reported.parts.singleOrNull()?.first?.dependencies?.mustHave?.milestone
+                    val mustHave = milestone?.let { message("theme.copy.mustHave.release", "${figures.mustHave}", it) } ?: message("theme.mustHave", "${figures.mustHave}")
                     +message("theme.copy.open", "${figures.open}", mustHave, "${figures.optional}")
                 }
                 if (report.blockedCount > 0) li { +message("theme.copy.blocked", report.blockedCount) }
                 if (report.withoutState.isNotEmpty()) li { +message("theme.copy.withoutState", report.withoutState.size) }
-                for (state in figures.byState) li { +message(if (state.nearFinal) "theme.copy.state.nearFinal" else "themes.state", state.state, "${state.count}") }
+                for ((themes, part) in reported.parts) for (state in part.figures.byState) li {
+                    val said = message(if (state.nearFinal) "theme.copy.state.nearFinal" else "themes.state", state.state, "${state.count}")
+                    +if (reported.several) themes.of.said(said) else said
+                }
             }
-            ol { for (number in report.openItems) li { line(themes, report, planned.getValue(number)) } }
+            ol { for (id in report.openItems) li { line(reported, reported.planned.getValue(id)) } }
         }
         script { unsafe { +COPY_SCRIPT } }
     }
 
     h2 { +message("theme.closed.heading", "${figures.closed}") }
     if (figures.closed == 0) return empty(message("report.none"))
-    ul {
-        for (number in report.closedItems) {
-            li {
-                number(themes, number)
-                +" ${themes.items[number]?.title.orEmpty()} · ${themes.items[number]?.assignees?.joinToString().orEmpty().ifEmpty { message("report.unassigned") }}"
-            }
-        }
-    }
+    ul { for (id in report.closedItems) li { assigned(reported.of(id), numberOf(id)) } }
 }
