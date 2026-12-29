@@ -208,6 +208,19 @@ another tracker. "What HERMES sees" names the one that holds work up in several 
    The other keys of the profile (the states, the priorities, the themes) hold for every tracker. What one of them says
    in its own words goes in its `context`. The archive of HERMES has a real example, `profiles/suite.json`: the three
    public repositories of the [wip] suite, all read only.
+
+   "To do" compares the priorities of two trackers by their rank in the `priorityScale` of each, 1 for the highest. When
+   the scales have not the same length, say in the `context` of a tracker which rank its priorities have. Here "low"
+   counts as the fourth priority of the others:
+
+   ```json
+   {
+     "context": {
+       "dependencies": {"priorityScale": ["high", "low"]},
+       "priorityRanks": {"low": 4}
+     }
+   }
+   ```
 2. Give each tracker its token: on the page "Settings", which has one field for each, or with
    `hermes token set --tracker app`, or in a variable, `HERMES_TOKEN_APP` for `app` (capitals, and "_" for "-"). The token
    that you gave when the profile had one tracker stays for the day you go back to one: type it again for this tracker. A
@@ -231,7 +244,8 @@ What this version does not do with several trackers:
 
 - the page "Links" and its requests are those of one tracker, the first of the list that takes part in the links, and
   the profile has one request tracker at most;
-- "To do" and the report have one block for each tracker, and no order nor total over all of them;
+- the report has one block for each tracker, and no total over all of them;
+- an initiative of "To do" covers the themes of its own tracker only;
 - HERMES does not say when two work items of two trackers are the same work;
 - a release is that of one tracker: no date is computed for a delivery that takes several;
 - the CI robot works on the tracker of its pipeline.
@@ -435,6 +449,9 @@ once the lines above are done, each work item under those it waits for. The wait
 waits for a request, for a work item that the page does not show, or for each other in a circle; the inconsistencies
 to fix close the list. A card of figures counts the open work of each queue, and two buttons beside the title copy the
 list for a message to the team: all of it, or only the next developments and analyses, with what they unblock.
+With several trackers, the page is one list for them all: each step holds the work items of every tracker. Within a
+step, a work item comes after the one of another tracker that it waits for, and the page says how it compares the
+priorities of each. The filter "Tracker" gives back the list of one of them, with its own settings.
 Under the figures, the page shows that list as a mail displays it: first how it is built, with the share of the places
 that each initiative gets, then the queues. The last column of a queue names what a work item unblocks, comes after
 or still waits for, and is empty when nothing ties it to another.

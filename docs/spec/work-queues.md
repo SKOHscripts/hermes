@@ -25,8 +25,9 @@ rewritten) implemented on 2026-12-25 (#245); the explanation before the queues a
 [`plan-order.md`](plan-order.md) (R2, R3, R9 to R11, R16 to R19, R27, R28, R32, R33), on 2026-12-27 (#198). The plan of
 a short profile (R23 as rewritten, R41) on 2026-12-27 (#349). The project that holds nothing (R24 as rewritten) and
 the profile without blocked label (a part of R41) on 2026-12-27 (#353). The page of a product of several trackers
-(`product.md` R43), and what it says during a first reading (a part of R24), on 2026-12-27 (#257, #356).
-Tickets: #80, #86, #178, #198, #245, #257, #317, #349, #353, #356.
+(`product.md` R43), and what it says during a first reading (a part of R24), on 2026-12-27 (#257, #356). One list for
+several trackers (`product.md` R45) on 2026-12-29 (#258).
+Tickets: #80, #86, #178, #198, #245, #257, #258, #317, #349, #353, #356.
 
 ## 1. Business need
 
@@ -176,15 +177,15 @@ the plan, where the product owner sets the initiatives and copies the list for t
 
 #### The "To do" page
 
-- **R22.** When `GET /to-do` is requested, HERMES answers 200 with a page titled "To do · HERMES" that shows the
-  heading "To do" with the line under it and its buttons (R25, R33; `application-theme.md` R10), the figures of R40,
-  the plan of the cached work items of the profile's project (`storage.md` R13), read through the profile (R20) and
-  shared between the kept initiatives (R14 to R19), for today, the day of the machine in its own time zone. The page
-  reads nothing from the tracker. Above the plan, and outside what the copy buttons take, stands the block of the
-  insights that the page holds (`insights.md` R3). Under the plan come the folded panels of the page, in this order: the view by
-  release (R39), the capacity (R38) and "Settings of this page", whose line reads "lines per queue, priorities by
-  initiative" and which holds the two forms of R30 and R31. It and the page of work items each link to the other
-  (`skeleton.md` R11). In a product of several trackers, it covers them as `product.md` R43 says.
+- **R22.** When `GET /to-do` is requested, HERMES answers 200 with a page titled "To do · HERMES" that shows the heading
+  "To do" with the line under it and its buttons (R25, R33; `application-theme.md` R10), the figures of R40, the plan of
+  the cached work items of the profile's project (`storage.md` R13), read through the profile (R20) and shared between
+  the kept initiatives (R14 to R19), for today, the day of the machine in its own time zone. The page reads nothing from
+  the tracker. Above the plan, and outside what the copy buttons take, stands the block of the insights that the page
+  holds (`insights.md` R3). Under the plan come the folded panels of the page, in this order: the view by release (R39),
+  the capacity (R38) and "Settings of this page", whose line reads "lines per queue, priorities by initiative" and which
+  holds the two forms of R30 and R31. It and the page of work items each link to the other (`skeleton.md` R11). In a
+  product of several trackers, it covers them as `product.md` R43 says, with one list as R45 there says.
 - **R23.** When the profile lacks the `dependencies` or the `workQueues` object, or some of their keys, the page shows
   the plan all the same, with the default of each (`dependencies.md` R46, § Interfaces). With a name and a delivery
   tracker alone, every open work item is in "to qualify", in the order of R7: those with a due date first, the earliest
@@ -567,16 +568,18 @@ Each feature of the inventory that this slice does not cover goes to the slice n
 
 - `WorkQueues.kt`: `Queue` (the fifteen queues in R3's order, with the two traits of § Business rules), `Importance`,
   `PlanItem` (a work item as the planner sees it), `QueueRules` (the states of each queue, the three acceptance values,
-  the near-final states, the solvable state), and the results `QueueLine`, `PlannedQueue`, `WaitingGroup` with its
-  `WaitingKind`, `AnomalyKind`, `Anomaly`, `QueuePlan`; `planStep` (R2: the queue, or `null` for the waiting list) and
-  `workQueues` (R1 to R11). An internal `Ordering` holds what both plans share: the graph of R4, the urgencies of R5 and
-  R6, the keys of R7, the lines of R8, the groups of R9 with their circles and the inconsistencies of R10; `shown`
-  applies the limit of R11. Days are counted by `epochDay`, with no date library.
-- `Initiatives.kt`: `Initiative`, `InitiativeRow` (a row as typed), and the results `InitiativeLine`,
-  `InitiativeQueue`, `InitiativeCount`, `InitiativeWaitingGroup`, `Share`, `InitiativePlan`; `normalizeInitiatives`
-  (R12), `interleave` (R13) and `initiativePlan` (R14 to R19), which shares each queue of the same `Ordering`, then
-  limits it, then places the items of R17 against the lines that are left. In its results an initiative is its index in
-  the list, `null` standing for the other themes.
+  the near-final states, the solvable state, the window of R5), and the results `QueueLine`, `PlannedQueue`,
+  `WaitingGroup` with its `WaitingKind`, `AnomalyKind`, `Anomaly`, `QueuePlan`; `planStep` (R2: the queue, or `null` for
+  the waiting list) and `workQueues` (R1 to R11). An internal `Ordering` holds what both plans share: the graph of R4,
+  the urgencies of R5 and R6, the keys of R7, the lines of R8, the groups of R9 with their circles and the
+  inconsistencies of R10; it asks the rules of each work item, which are those of its tracker (`product.md` R45);
+  `shown` applies the limit of R11. Days are counted by `epochDay`, with no date library.
+- `Initiatives.kt`: `Initiative`, `InitiativeRow` (a row as typed), and the results `InitiativeLine`, `InitiativeQueue`,
+  `InitiativeCount`, `InitiativeWaitingGroup`, `Share`, `InitiativePlan`; `normalizeInitiatives` (R12), `interleave`
+  (R13) and `initiativePlan` (R14 to R19), which shares each queue of the same `Ordering`, then limits it, then places
+  the items of R17 against the lines that are left. It takes one `PlanSource`, what the plan reads of a tracker, or
+  several (`product.md` R45), and its first signature makes one. In its results an initiative is its index in the list,
+  `null` standing for the other themes.
 - `ReleasePlan.kt`: `ThemeGroup`, `ReleaseLoad`, `ReleasePlan` and `releasePlan` (R36, R37), on the same `Ordering`
   and on the order of the themes, `processingOrder` of `themes/Themes.kt`, which the two share; `leafThemes`.
   One decimal is `oneDecimal` of the forecast.
@@ -596,7 +599,8 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   `refreshButton` its button, and `fromAnotherSite` is the check of R34.
 - `ToDoPage.kt` (application): `toDoPage` adds the routes `GET /to-do`, `POST /to-do/limit` and `POST
   /to-do/initiatives` (R22, R30, R31), each `POST` after the check of R34, those of the settings once for each tracker
-  of the page (`product.md` R4); a `ToDoModel` is what it shows of one; `ToDoSettings` reads and keeps the three
+  of the page (`product.md` R4); a `ToDoModel` is what it shows of one, and the `OneList` that `oneList` makes is the
+  plan of those that have an open work item; `ToDoSettings` reads and keeps the three
   settings of the page through the store; `orderedRows` reads the rows of the initiatives form. A refresh runs under a
   mutex.
 - `ToDoView.kt`: `toDoView` writes the page with kotlinx.html, which escapes every text; the list is one element,

@@ -46,6 +46,9 @@ data class Profile(
     val learning: LearningSettings? = null,
     /** The labels of a closed work item that was not done (product R12). */
     val notDelivered: List<String> = emptyList(),
+    /** The rank of each priority of the scale among those of the other trackers (product R15); none when its tracker gives none. */
+    @Transient
+    val priorityRanks: List<Int> = emptyList(),
     /** Those of [RETIRED_KEYS] that the file still holds, for the application and WALL-E to say (skeleton R6). */
     @Transient
     val retired: List<String> = emptyList(),

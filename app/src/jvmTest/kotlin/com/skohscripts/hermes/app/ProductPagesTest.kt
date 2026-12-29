@@ -521,9 +521,9 @@ class ProductPagesTest {
     }
 
     /**
-     * product R18, R19: in "To do", a work item that waits for one of another tracker, or outside the product, comes after those as urgent that
-     * wait for nothing, with what it waits for, in the queues, the waiting list and the view by release; what it unblocks elsewhere counts, and
-     * is named. A tracker that the filter leaves out still blocks.
+     * product R18, R19, R45: in "To do", a work item that waits for one of another tracker, or outside the product, comes after those as urgent
+     * that wait for nothing, with what it waits for, in the queues, the waiting list and the view by release; what it unblocks elsewhere counts,
+     * and is named. A tracker that the filter leaves out still blocks.
      */
     @Test
     fun plansWithTheLinksOfOtherProjects() = pages { client ->
@@ -531,21 +531,20 @@ class ProductPagesTest {
         val app = trackers.first().profile.deliveryTracker
         store.replaceProjectCache(app.apiUrl, app.project, store.workItemsOf(trackers.first()).map { if (it.number == 12L) it else it.copy(labels = listOf("state::blocked")) }, emptyList())
         val html = client.get("/to-do").bodyAsText()
-        fun block(html: String, name: String) = planCopy(html).substringAfter(">$name</p>")
-        fun lines(html: String, name: String) = rows(block(html, name).substringAfter("<table").substringBefore("</table>")).drop(1).map { it.first() to it.last() }
+        fun lines(html: String) = rows(planCopy(html).substringAfter("<table").substringBefore("</table>")).drop(1).map { it.first() to it.last() }
         val tool = "https://lib.example.org/other/tool/-"
         val waits = "lib#12" to "unblocks app#13 · blocked by $tool/issues/9 (state unknown), site#40 (not in the cache), site#13"
-        assertEquals(listOf("app#12" to ""), lines(html, "app"))
-        assertEquals(listOf("lib#13" to "", waits), lines(html, "lib"))
-        assertEquals(listOf("site#13" to "unblocks lib#12", "site#12" to ""), lines(html, "site"))
+        assertEquals(listOf("site#13" to "unblocks lib#12", "app#12" to "", "lib#13" to "", "site#12" to "", waits), lines(html))
+        // What waits for a line of the list comes after it.
+        assertEquals(listOf("app#13", "Thirteen of app", "", "after lib#12"), rows(planCopy(html).substringAfter("id=\"queue-after-unblocking\"").substringBefore("</table>")).last())
         assertEquals(
-            listOf(listOf("lib#12", "app#13 Thirteen of app"), listOf("a work item that the tracker does not show", "app#14 Fourteen of app"), listOf("$tool/work_items/3 Fix the tool", "app#14 Fourteen of app")),
-            rows(block(html, "app").substringAfter("id=\"waiting-app\"").substringBefore("</table>")).drop(1).sortedBy { it.last() },
+            listOf(listOf("a work item that the tracker does not show", "app#14 Fourteen of app"), listOf("$tool/work_items/3 Fix the tool", "app#14 Fourteen of app")),
+            rows(planCopy(html).substringAfter("id=\"waiting\"").substringBefore("</table>")).drop(1).sortedBy { it.last() },
         )
-        assertTrue("<a href=\"${at("site", 13)}\" style=\"" in block(html, "lib") && "<a href=\"${at("lib", 12)}\" style=\"" in block(html, "site"), html)
+        assertTrue("<a href=\"${at("site", 13)}\" style=\"" in planCopy(html) && "<a href=\"${at("lib", 12)}\" style=\"" in planCopy(html), html)
         assertFalse("#0" in html, html)
         for (said in listOf("app#13 Thirteen of app · blocked · unassigned · blocked by lib#12", "Cites an open blocker without the blocked state (1): lib#12")) assertTrue(said in visible(html), "$said\n${visible(html)}")
-        assertEquals(listOf("lib#13" to "", waits), lines(client.get("/to-do?tracker=lib").bodyAsText(), "lib"))
+        assertEquals(listOf("lib#13" to "", waits), lines(client.get("/to-do?tracker=lib").bodyAsText()))
     }
 
     /** product R20: the address of a work item of the product in a description or in a comment shows the two as mentioned, on both. */
@@ -920,12 +919,12 @@ class ProductPagesTest {
         readAt("site", old)
         val said = "site read on ${dayOf(old)}"
         pages { client ->
-            for (address in listOf("/work-items", "/categorisation", "/themes", "/insights")) {
+            for (address in listOf("/work-items", "/categorisation", "/themes", "/to-do", "/insights")) {
                 val html = visible(client.get(address).bodyAsText())
                 assertTrue(said in html && "lib read on" !in html && "app read on" !in html, "$address $html")
             }
             // "lib" and "site" are a second apart; a tracker that the filter leaves out is not compared.
-            for (address in listOf("/work-items?tracker=lib&tracker=site", "/work-items?tracker=app&tracker=lib", "/categorisation?tracker=lib&tracker=site", "/themes?tracker=site", "/to-do", "/milestones", "/report")) {
+            for (address in listOf("/work-items?tracker=lib&tracker=site", "/work-items?tracker=app&tracker=lib", "/categorisation?tracker=lib&tracker=site", "/themes?tracker=site", "/to-do?tracker=site", "/milestones", "/report")) {
                 assertFalse(" read on " in visible(client.get(address).bodyAsText()), address)
             }
         }
@@ -946,14 +945,16 @@ class ProductPagesTest {
         }
     }
 
-    /** product R43: "To do" has a block for each tracker in each of its parts, from its own work items, words and settings, with its name and its numbers; its figures lead to its queues, nothing is added up, and what one tracker lacks takes nothing from the others. */
+    /** product R43, R45: "To do" has one card of figures and one list for its trackers, and in its folded panels a block for each, from its own work items, words and settings, with its name and its numbers; the figures lead to the queues, and what one tracker lacks takes nothing from the others. */
     @Test
     fun plansEachTracker() {
         holdTheSamePlans()
         plansOf("lib").initiatives = listOf(Initiative("Heart", listOf("core"), 3))
+        plansOf("lib").queueLimit = 12
         fun blocks(html: String) = Regex("<div[^>]*>\\s*<p style=\"[^\"]*\">(app|lib|site)</p>").split(html).drop(1)
-        fun figures(html: String) = html.substringAfter("aria-label=\"Figures\">").substringBefore("</section>").split("<h3>").drop(1).map { block ->
-            "${visible(block.substringBefore("</h3>"))}: " + Regex("<dt>(.*?)</dt>\\s*<dd>(.*?)</dd>").findAll(block).joinToString { "${visible(it.groupValues[2])} ${visible(it.groupValues[1])}" }
+        fun figures(html: String) = html.substringAfter("aria-label=\"Figures\">").substringBefore("</section>").let { card ->
+            assertFalse("<h3>" in card, card)
+            Regex("<dt>(.*?)</dt>\\s*<dd>(.*?)</dd>").findAll(card).joinToString { "${visible(it.groupValues[2])} ${visible(it.groupValues[1])}" }
         }
         val product = planned()
         pages(product, reached(product)) { client ->
@@ -963,31 +964,27 @@ class ProductPagesTest {
             assertTrue("<form action=\"/to-do\" method=\"get\" class=\"filters\">" in html && "Tracker: all" in seen, html)
             // What site lacks is said of it, outside the list; its open work items are listed all the same.
             assertEquals(listOf("site: The profile does not say which workflow state feeds which queue."), Regex("(?:\\w+: )?The profile [^.]*\\.").findAll(seen).map { it.value }.toList())
-            assertEquals(
-                listOf("app: 4 open work items, 1 development, 2 next to start, 1 waiting", "lib: 4 open work items, 1 development, 2 next to start, 1 waiting", "site: 4 open work items, 3 other states, 1 waiting"),
-                figures(html),
-            )
-            // Each figure leads to the queue of its own tracker, and no place of the page is there twice.
+            assertEquals("12 open work items, 2 development, 4 next to start, 3 other states, 3 waiting", figures(html))
+            // Each figure leads to its queue, and no place of the page is there twice.
             val places = Regex(" id=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toList()
             assertEquals(places.distinct(), places)
             assertEquals(
-                listOf("queue-development-app", "queue-next-to-start-app", "waiting-app", "queue-development-lib", "queue-next-to-start-lib", "waiting-lib", "queue-other-states-site", "waiting-site"),
+                listOf("queue-development", "queue-next-to-start", "queue-other-states", "waiting"),
                 Regex("<dt><a href=\"#([^\"]+)\">").findAll(html).map { it.groupValues[1] }.toList().onEach { assertTrue(it in places, it) },
             )
 
-            val lists = blocks(planCopy(html))
-            assertEquals(3, lists.size)
-            for ((name, list) in names zip lists) {
-                assertEquals(setOf(name), Regex("(\\w*)#1[2-5]\\b").findAll(visible(list)).map { it.groupValues[1] }.toSet(), name)
-                assertTrue("href=\"https://$name.example.org/items/12\"" in list && "href=\"https://requests.example.org/issues/101\"" in list, list)
-                assertTrue("4 open work items: " in visible(list), list)
-            }
-            val opened = listOf("Development (1)", "Next to start (2)", "Waiting (1): by blocker, the most penalising first")
-            assertEquals(listOf(opened, opened.dropLast(1) + "Waiting (1): by blocker, the first initiative first", listOf("Other states (3)", opened.last())), lists.map(::queues))
-            assertEquals(listOf("lib#13", "Thirteen of lib", "", "unblocks lib#14"), rows(lists[1]).single { "Thirteen of lib" in it }.drop(1))
-            // The initiatives are those of lib alone: its explanation and its column say so.
-            assertEquals(listOf(false, true, false), lists.map { "Heart (core)" in visible(it) })
-            assertEquals(listOf(false, true, false), lists.map { list -> rows(list).any { "Initiative" in it } })
+            val list = planCopy(html)
+            assertEquals(emptyList(), blocks(list))
+            for (name in names) for (title in listOf("Twelve", "Thirteen", "Fourteen", "Fifteen")) assertEquals(1, visible(list).split("$title of $name").size - 1, "$title of $name")
+            for (name in names) assertTrue("href=\"https://$name.example.org/items/12\"" in list, list)
+            assertTrue("12 open work items: " in visible(list) && "href=\"https://requests.example.org/issues/101\"" in list, list)
+            // The request that the three wait for has one group.
+            assertEquals(listOf("Development (2)", "Next to start (4)", "Other states (3)", "Waiting (3): by blocker, the first initiative first"), queues(list))
+            assertEquals(1, visible(list).split("#101").size - 1, list)
+            assertEquals(listOf("lib#13", "Thirteen of lib", "", "unblocks lib#14"), rows(list).single { "Thirteen of lib" in it }.drop(1))
+            // The initiative is that of lib alone, though the two others have its theme.
+            assertTrue("Heart · lib (core)" in visible(list), list)
+            assertEquals(setOf("lib"), rows(list.substringBefore("id=\"waiting\"")).filter { it.first() == "Heart · lib" }.map { it[1].substringBefore('#') }.toSet())
 
             assertTrue("<summary>Capacity <span class=\"muted\">app: 1 dated release, 1 overdue · lib: no dated release · site: no dated release</span></summary>" in html, html)
             val loads = html.substringAfter("id=\"capacity\"").substringBefore("</details>").split("<h3>").drop(1)
@@ -1000,23 +997,34 @@ class ProductPagesTest {
             for (name in names) for (button in listOf("Save", "Save the initiatives")) assertTrue("aria-label=\"$button · $name\">$button</button>" in html, "$button $name")
             assertEquals(names.map { "known-themes-$it" }, Regex("<datalist id=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toList())
             assertEquals(names.map { "known-themes-$it" }, Regex(" list=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.distinct().toList())
+            // What the list makes of the settings of the three is said once, above their forms.
+            val said = "Queues not started and the waiting list are limited to 12 lines. The list takes the largest number of lines of these trackers. An initiative covers the themes of its own tracker only, and the weights of the other themes add up: 3 in this list."
+            assertTrue("$said app" in seen, seen)
+            assertEquals(1, seen.split("limited to").size - 1, seen)
 
             // The filter keeps one tracker, with its name, and so does each form of the page.
             val one = client.get("/to-do?tracker=lib&tracker=elsewhere").bodyAsText()
             assertFalse("of app" in one || "of site" in one || "group/app" in one, one)
-            assertTrue("Tracker: lib" in visible(one) && "lib#12" in visible(one), one)
+            assertTrue("Tracker: lib" in visible(one) && "lib#12" in visible(one) && "Heart (core)" in visible(one), one)
+            assertFalse("One list for" in one || "The list takes the largest" in one, one)
             assertEquals(
                 listOf("/refresh?back=%2Fto-do&amp;tracker=lib", "/to-do/limit/lib?tracker=lib", "/to-do/initiatives/lib?tracker=lib"),
                 Regex("<form action=\"([^\"]+)\" method=\"post\"").findAll(one.substringAfter("<main")).map { it.groupValues[1] }.toList(),
             )
 
-            // app has nothing open: it says so, keeps its settings, and the others keep their lists.
+            // app has nothing open: it says so, keeps its settings, and the list is that of the others.
             hold("app", listOf(WorkItem(12, "Twelve of app", WorkItemState.CLOSED, "")))
             val empty = client.get("/to-do").bodyAsText()
             assertTrue("<p>app: The project has no open work item: those you create in the tracker show here after a refresh.</p>" in empty, empty)
-            assertEquals(listOf("lib", "site"), figures(empty).map { it.substringBefore(":") })
-            assertEquals(2, blocks(planCopy(empty)).size)
+            assertEquals("8 open work items, 1 development, 2 next to start, 3 other states, 2 waiting", figures(empty))
+            assertTrue("One list for lib, site: " in visible(empty), empty)
             assertTrue("<span class=\"muted\">lib: no dated release · site: no dated release</span>" in empty && "action=\"/to-do/limit/app\"" in empty, empty)
+
+            // One tracker alone has open work items: the list is its own, and says nothing of several.
+            hold("site", emptyList())
+            val alone = client.get("/to-do").bodyAsText()
+            assertTrue("lib#12" in planCopy(alone) && "Heart (core)" in visible(alone), alone)
+            assertFalse("One list for" in alone || "The list takes the largest" in alone, alone)
 
             // Nothing is open anywhere: each tracker says so, and the page has its settings only.
             for (name in names) hold(name, emptyList())
@@ -1027,7 +1035,83 @@ class ProductPagesTest {
         }
     }
 
-    /** product R43: a copy of "To do" takes the trackers shown under one title, each under its name; the short one leaves out a tracker without a state for its queues, and is not offered when no other is shown. */
+    /** product R45: the list of the trackers is read from top to bottom, each work item once, by the rank of its priority; its explanation says which trackers it holds, how their priorities compare and which due dates count; a request, a circle and an inconsistency stand once for them all. */
+    @Test
+    fun ordersTheQueuesOverTheTrackers() {
+        val product = productOf(
+            example, tracker("app"),
+            tracker(
+                "lib", """, "context": {"dependencies": {"workflowStates": ["todo", "doing"], "blockedLabel": "waiting", "fallbackState": "todo", "nearFinalStates": [], "priorityScale": ["high", "low"]}, "priorityRanks": {"low": 3},
+                    "workQueues": {"stateQueues": {"development": ["doing"], "nextToStart": ["todo"]}, "dueSoonDays": 60}}""",
+            ),
+            tracker("site", """, "context": {"dependencies": {"priorityScale": []}}"""),
+        )
+        fun item(name: String, number: Long, vararg labels: String, blockedBy: String? = null) = WorkItem(
+            number, "Title $number of $name.", WorkItemState.OPEN, at(name, number), blockedBy?.let { "## Blocked by\n\n$it\n" }.orEmpty(), labels = labels.toList(), assignees = listOf("ana"),
+        )
+        val request = "https://requests.example.org/issues/101"
+        hold(
+            "app",
+            listOf(
+                item("app", 1, "state::ready", "priority::2"), item("app", 2, "state::ready", "priority::1"), item("app", 3, "state::ready", "priority::4"), item("app", 4, "state::blocked", "priority::3", blockedBy = at("lib", 1)),
+                item("app", 5, "state::blocked", "priority::3", blockedBy = request), item("app", 6, "state::doing"), item("app", 7, "state::blocked", "priority::3", blockedBy = at("lib", 7)),
+            ),
+        )
+        hold(
+            "lib",
+            listOf(
+                item("lib", 1, "todo", "high"), item("lib", 2, "todo", "low"), item("lib", 3, "waiting", "low", blockedBy = at("app", 6)), item("lib", 4, "waiting", "low", blockedBy = request),
+                item("lib", 5, "todo"), item("lib", 7, "waiting", "low", blockedBy = at("app", 7)),
+            ),
+        )
+        hold("site", listOf(item("site", 1, "state::ready")))
+        pages(product, reached(product)) { client ->
+            // The short copy leaves out a line of "After unblocking" whose blocker is not in it.
+            fun list(html: String) = rows(planCopy(html).substringBefore("id=\"waiting\"").replace("<tr data-full-only=\"\">", "<tr>")).filter { '#' in it[0] }.map { it.first() to it.last() }
+            val html = client.get("/to-do").bodyAsText()
+            val seen = visible(planCopy(html))
+            assertEquals(listOf("Development (1)", "Next to start (7)", "After unblocking (2)"), queues(planCopy(html)).dropLast(1))
+            assertEquals(
+                listOf(
+                    "app#6" to "unblocks lib#3", "lib#1" to "unblocks app#4", "app#2" to "", "app#1" to "", "lib#2" to "", "app#3" to "", "lib#5" to "", "site#1" to "",
+                    "app#4" to "after lib#1", "lib#3" to "after app#6",
+                ),
+                list(html),
+            )
+            val waiting = visible(planCopy(html).substringAfter("id=\"waiting\"").substringBefore("</table>"))
+            for (said in listOf("app#7 waits for lib#7 , lib#7 waits for app#7", "app#5 Title 5 of app.", "lib#4 Title 4 of lib.")) assertTrue(said in waiting, "$said\n$waiting")
+            assertEquals(1, waiting.split("#101").size - 1, waiting)
+            // Site has no priority scale, so its work item lacks nothing.
+            assertTrue("Without priority (2): app#6 , lib#5" in seen.replace(Regex("(?i)(without|no) priority"), "Without priority"), seen)
+
+            // Every open work item is there once, and those of each tracker alone are the same.
+            fun titles(page: String) = Regex("Title \\d+ of \\w+").findAll(visible(planCopy(page))).map { it.value }.toList().sorted()
+            val all = titles(client.get("/to-do?limit=0").bodyAsText())
+            assertEquals(14, all.distinct().size)
+            assertEquals(all.distinct(), all)
+            assertEquals(all, names.flatMap { titles(client.get("/to-do?limit=0&tracker=$it").bodyAsText()) }.sorted())
+
+            val explained = listOf(
+                "One list for app, lib, site: each step holds the work items of all these trackers, by what the profile says of the states of each. Work items that the rules leave equal follow the order of the trackers, then their number.",
+                "Priorities are compared by their rank, 1 for the highest: app: priority::1 = 1, priority::2 = 2, priority::3 = 3, priority::4 = 4 · lib: high = 1, low = 3 (ranks given by the profile) · site: no priority scale, so its work items come after those that have a priority.",
+                "then a due date within 30 (app), 60 (lib), 30 (site) days, then the priority",
+            )
+            for (copy in listOf("data-brief-only", "data-full-only")) for (said in explained) assertTrue(said in visible(copied(planCopy(html), copy)), "$copy: $said\n$seen")
+            // Alone, a tracker has its own scale, and nothing to compare it with.
+            val lib = client.get("/to-do?tracker=lib").bodyAsText()
+            assertEquals(listOf("lib#1", "lib#2", "lib#5"), list(lib).map { it.first })
+            assertFalse("One list for" in lib || "their rank" in lib, lib)
+            assertTrue("a due date within 60 days" in visible(lib), lib)
+
+            // The limit of the address cuts the one list.
+            assertEquals(listOf("app#6", "lib#1", "app#4"), list(client.get("/to-do?limit=1").bodyAsText()).map { it.first })
+            useLanguage("fr")
+            val french = try { visible(client.get("/to-do").bodyAsText()) } finally { useLanguage("en") }
+            for (said in listOf("Une seule liste pour app, lib, site", "Les priorités se comparent par leur rang, 1 pour la plus haute", "low = 3 (rangs donnés par le profil)")) assertTrue(said in french, "$said\n$french")
+        }
+    }
+
+    /** product R43, R45: a copy of "To do" takes the list of the trackers shown, under one title; the short one holds its two queues, and is not offered when no tracker shown has a state for them. */
     @Test
     fun copiesThePlansShown() {
         holdTheSamePlans()
@@ -1035,19 +1119,18 @@ class ProductPagesTest {
         pages(product, reached(product)) { client ->
             fun full(html: String) = copied(planCopy(html), "data-brief-only")
             fun brief(html: String) = copied(planCopy(html), "data-full-only")
-            fun named(list: String) = Regex("<p style=\"[^\"]*\">(app|lib|site)</p>").findAll(list).map { it.groupValues[1] }.toList()
             val html = client.get("/to-do").bodyAsText()
             assertTrue("id=\"copy-brief\"" in html && "id=\"copy-plan\"" in html, html)
-            assertEquals(names to listOf("app", "lib"), named(full(html)) to named(brief(html)))
             assertEquals(1 to 1, full(html).split("Work to do, by step").size - 1 to brief(html).split("Next developments and analyses").size - 1)
-            assertEquals(listOf("Next to start (2)", "Next to start (2)"), queues(brief(html)))
-            assertFalse("site" in brief(html), brief(html))
-            // The names carry their style, as all that a mail receives.
+            assertEquals(listOf("Development (2)", "Next to start (4)", "Other states (3)"), queues(full(html)).dropLast(1))
+            assertEquals(listOf("Next to start (4)"), queues(brief(html)))
+            assertEquals(listOf("app#13", "lib#13", "app#14", "lib#14"), rows(brief(html)).map { it.first() }.filter { '#' in it })
+            // All that a mail receives carries its style.
             assertFalse("class=" in planCopy(html), planCopy(html))
 
             val site = client.get("/to-do?tracker=site").bodyAsText()
             assertTrue("id=\"copy-plan\"" in site && "id=\"copy-brief\"" !in site, site)
-            assertEquals(listOf("site"), named(full(site)))
+            assertTrue("site#12" in full(site), site)
         }
     }
 
@@ -1178,7 +1261,7 @@ class ProductPagesTest {
         }
     }
 
-    /** product R4: the settings of "To do" are kept for the tracker that the address names alone, its themes read with its own prefix, and nothing is written to a tracker, which one that HERMES only reads does not refuse; an address without a name, or with another one, keeps nothing. */
+    /** product R4, R45: the settings of "To do" are kept for the tracker that the address names alone, its themes read with its own prefix, and nothing is written to a tracker, which one that HERMES only reads does not refuse; an address without a name, or with another one, keeps nothing. The list takes the largest limit of its trackers. */
     @Test
     fun keepsTheSettingsOfItsTracker() {
         holdTheSamePlans()
@@ -1200,10 +1283,12 @@ class ProductPagesTest {
             assertEquals(listOf(unset, listOf(1, 4, listOf(Initiative("Heart", listOf("core", "theme:docs"), 2))), listOf(0, 1, emptyList<Initiative>())), kept())
             assertEquals(listOf(0, 0, 0), writes())
 
-            // The list of lib alone is cut.
+            // Site has no limit, so the list has none; alone, lib keeps its own.
+            fun limits(seen: String) = Regex("limited to \\d+ lines|Everything is shown").findAll(seen).map { it.value }.toList()
             val seen = visible(client.get("/to-do").bodyAsText())
-            assertEquals(listOf("limited to 10 lines", "limited to 1 lines", "Everything is shown"), Regex("limited to \\d+ lines|Everything is shown").findAll(seen).map { it.value }.toList())
-            assertEquals(1, seen.split("+ 1 more, in the same order.").size - 1, seen)
+            assertEquals(listOf("Everything is shown") to false, limits(seen) to ("more, in the same order." in seen))
+            val alone = visible(client.get("/to-do?tracker=lib").bodyAsText())
+            assertEquals(listOf("limited to 1 lines") to true, limits(alone) to ("+ 1 more, in the same order." in alone))
         }
     }
 

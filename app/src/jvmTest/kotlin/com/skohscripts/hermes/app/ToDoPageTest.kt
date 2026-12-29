@@ -143,6 +143,39 @@ class ToDoPageTest {
         assertTrue("<a href=\"/to-do\">To do</a>" in client.get("/work-items").bodyAsText())
     }
 
+    /**
+     * product R2, R45: the page of a product of one tracker is, byte for byte, the one that it had before the list of several trackers. A
+     * change wanted for every product replaces the file with what the test leaves in `build/`.
+     */
+    @Test
+    fun keepsThePageOfOneTracker() {
+        val profile = withAnalysis.copy(workQueues = withAnalysis.workQueues!!.copy(solvableState = "state::ready"))
+        val request = "https://requests.example.org/issues/101"
+        cache(
+            item(1, "state::doing", "priority::2", "theme:core", assignee = "ana"), item(2, "state::doing", "priority::1", "theme:api"), item(3, "state::review", "theme:core"),
+            item(4, "state::ready", "priority::3", "theme:core", due = "2026-03-10"), item(5, "state::ready", "priority::1", "theme:api:v2"), item(6, "state::ready", "scope::optional"),
+            item(7, "state::ready", "priority::3", "scope::must-have", blockedBy = "#5"), item(8, "state::analysis", "priority::2", due = "2026-04-02"), item(9, "acceptance::to assign", title = "<Nine> & co"),
+            item(10, "state::blocked", "priority::1", "theme:core", blockedBy = "#1 #4"), item(11, "state::blocked", blockedBy = "#10"), item(12, "state::blocked", blockedBy = request),
+            item(13, "state::blocked", blockedBy = "#14"), item(14, "state::blocked", blockedBy = "#13"), item(15, "state::blocked"), item(16, "state::blocked", "scope::must-have", blockedBy = "#99"),
+            item(17), item(18, "state::other", "priority::4"), item(19, "state::ready", open = false),
+        )
+        val now = StringBuilder()
+        pages(profile) { client ->
+            suspend fun keep(address: String) {
+                val html = client.get(address).bodyAsText()
+                now.append(html.substringAfter("<main").substringBefore("</main>").replace(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}"), "TIME")).append("\n==\n")
+            }
+            keep("/to-do")
+            keep("/to-do?limit=1")
+            settings().queueLimit = 2
+            settings().otherWeight = 2
+            settings().initiatives = listOf(Initiative("Interface", listOf("api"), 3), Initiative("Heart", listOf("core"), 1))
+            keep("/to-do")
+        }
+        val left = File("build/to-do-one-tracker.html").apply { writeText("$now") }
+        assertEquals(ToDoPageTest::class.java.getResource("/to-do-one-tracker.html")!!.readText(), "$now", "the page of now is in ${left.absolutePath}")
+    }
+
     /** work-queues R23, R41: with a name and a delivery tracker alone, the open work items stand in one queue, the earliest due date first, with the forms and the two views of the page; nothing says that they lack a state or a priority, and there is no short copy. */
     @Test
     fun plansWithAShortProfile() {

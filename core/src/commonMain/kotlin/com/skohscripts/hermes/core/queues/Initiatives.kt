@@ -43,9 +43,27 @@ data class InitiativeWaitingGroup(val group: WaitingGroup, val initiative: Int?)
 /** The share of the places of an initiative, in percent (work-queues R19). */
 data class Share(val initiative: Int?, val weight: Int, val percent: Int)
 
-/** The plan shared between initiatives (work-queues R14 to R19). */
+/**
+ * What the plan takes of a tracker, one of several or alone (work-queues R20, product R45): its [items], the [rules] and the
+ * [themeSeparator] of its profile, and the settings of its "To do": its [initiatives], which cover its themes only, the weight of
+ * the themes that none covers and the limit of its queues, 0 for none. [name] is that of the tracker, and [ranks] those of the levels
+ * of its priorities on the common scale, each its own rank when there are none (product R15).
+ */
+data class PlanSource(
+    val items: List<PlanItem>,
+    val rules: QueueRules,
+    val themeSeparator: String,
+    val initiatives: List<Initiative> = emptyList(),
+    val otherWeight: Int = 1,
+    val queueLimit: Int = 10,
+    val name: String? = null,
+    val ranks: List<Int> = emptyList(),
+)
+
+/** The plan shared between initiatives (work-queues R14 to R19), whose queues that are not started are cut at [queueLimit]. */
 data class InitiativePlan(
     val total: Int,
+    val queueLimit: Int,
     val initiatives: List<Initiative>,
     val otherWeight: Int,
     val shares: List<Share>,
@@ -97,13 +115,26 @@ fun initiativePlan(
     themeSeparator: String,
     otherWeight: Int = 1,
     queueLimit: Int = 10,
-    dueSoonDays: Int = 30,
-): InitiativePlan {
-    require(otherWeight >= 0) { "the weight of the other themes must be 0 or more" }
-    val ordering = Ordering(items, rules, today, queueLimit, dueSoonDays)
+    dueSoonDays: Int = rules.dueSoonDays,
+): InitiativePlan = initiativePlan(listOf(PlanSource(items, rules.copy(dueSoonDays = dueSoonDays), themeSeparator, initiatives, otherWeight, queueLimit)), today)
+
+/** The plan of the [sources] in one list (product R45): one, or several that [com.skohscripts.hermes.core.product.onCommonScale] put on one scale. */
+fun initiativePlan(sources: List<PlanSource>, today: String): InitiativePlan {
+    require(sources.all { it.otherWeight >= 0 }) { "the weight of the other themes must be 0 or more" }
+    val sourceOf = sources.flatMap { source -> source.items.map { it.id to source } }.toMap()
+    // The largest limit, and none as soon as one tracker has none.
+    val queueLimit = if (sources.any { it.queueLimit == 0 }) 0 else sources.maxOf { it.queueLimit }
+    val otherWeight = sources.sumOf { it.otherWeight }
+    // By their rank in their tracker, then in the order of the trackers: the sort is stable.
+    val ranked = sources.flatMap { source -> source.initiatives.mapIndexed { rank, initiative -> Triple(rank, source, initiative) } }.sortedBy { it.first }
+    val initiatives = ranked.map { it.third }
+    val ordering = Ordering(sources.flatMap { it.items }, today, queueLimit) { sourceOf.getValue(it.id).rules }
     val other = initiatives.size
     val weights = initiatives.map { it.weight } + otherWeight
-    val own = ordering.open.mapValues { (_, item) -> ownInitiative(item, initiatives, themeSeparator) }
+    val own = ordering.open.mapValues { (id, item) ->
+        val source = sourceOf.getValue(id)
+        ranked.indexOfFirst { (_, of, initiative) -> of === source && initiative.covers(item, source.themeSeparator) }.takeIf { it >= 0 } ?: other
+    }
 
     // R14: the best rank among its own and those of what it unblocks; itself wins a tie, then the lowest number.
     fun attach(id: Long): InitiativeLine {
@@ -136,7 +167,7 @@ fun initiativePlan(
             cut = ordered.drop(shown.size),
             byInitiative = counts.withIndex().filter { it.value > 0 }.map { InitiativeCount(it.index.takeIf { index -> index < other }, it.value) },
             optionalCount = ordered.count { it.optional },
-            solvableColumn = rules.solvableState != null && rules.stateQueues[queue].orEmpty().any { it.equals(rules.solvableState, ignoreCase = true) },
+            solvableColumn = sources.any { (_, rules) -> rules.solvableState != null && rules.stateQueues[queue].orEmpty().any { it.equals(rules.solvableState, ignoreCase = true) } },
         )
     }
 
@@ -160,6 +191,7 @@ fun initiativePlan(
     val total = positive.sumOf { it.value.toLong() }
     return InitiativePlan(
         total = ordering.open.size,
+        queueLimit = queueLimit,
         initiatives = initiatives,
         otherWeight = otherWeight,
         // kotlin.math.round sends a half to the even number, as the reference's rounding does.
@@ -173,16 +205,10 @@ fun initiativePlan(
     )
 }
 
-/** The rank of the first initiative that covers a theme of [item], or below one; the size of the list for none (R14). */
-private fun ownInitiative(item: PlanItem, initiatives: List<Initiative>, separator: String): Int {
-    val themes = item.themes.map { it.lowercase() }
-    val index = initiatives.indexOfFirst { initiative ->
-        initiative.themes.any { covered ->
-            val key = covered.lowercase()
-            themes.any { it == key || it.startsWith(key + separator) }
-        }
-    }
-    return if (index < 0) initiatives.size else index
+/** Whether this initiative covers a theme of [item], or one below (R14). */
+private fun Initiative.covers(item: PlanItem, separator: String): Boolean = themes.any { covered ->
+    val key = covered.lowercase()
+    item.themes.any { theme -> theme.lowercase().let { it == key || it.startsWith(key + separator) } }
 }
 
 /**

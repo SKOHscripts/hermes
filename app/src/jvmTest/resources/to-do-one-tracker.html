@@ -1,0 +1,1326 @@
+ id="content">
+      <div class="title-row">
+        <div>
+          <h1>To do</h1>
+          <p class="muted">example-group/example-project on gitlab.example.org · last refresh <span class="mono">TIME</span></p>
+        </div>
+        <div class="actions">
+          <form action="/refresh?back=%2Fto-do" method="post" id="refresh"><button type="submit" class="button-text">Refresh</button></form>
+<button type="button" id="copy-brief" data-done="Copied" data-failed="Copy failed: select the list and copy it.">Copy next developments and analyses</button><button type="button" class="button-primary" id="copy-plan" data-done="Copied" data-failed="Copy failed: select the list and copy it.">Copy for the team</button></div>
+      </div>
+      <section class="card" aria-label="Figures">
+        <dl class="figures">
+          <div>
+            <dt>open work items</dt>
+            <dd><span class="figure">18</span><span class="muted">1 optional</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-almost-finished">almost finished</a></dt>
+            <dd><span class="figure">1</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-acceptance-to-assign">acceptance to assign</a></dt>
+            <dd><span class="figure">1</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-development">development</a></dt>
+            <dd><span class="figure">2</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-next-to-start">next to start</a></dt>
+            <dd><span class="figure">4</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-to-specify">to specify</a></dt>
+            <dd><span class="figure">1</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-to-qualify">to qualify</a></dt>
+            <dd><span class="figure">2</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-after-unblocking">after unblocking</a></dt>
+            <dd><span class="figure">2</span></dd>
+          </div>
+          <div>
+            <dt><a href="#waiting">waiting</a></dt>
+            <dd><span class="figure">4</span></dd>
+          </div>
+        </dl>
+      </section>
+      <p class="muted sheet-label">What &quot;Copy for the team&quot; takes, as a mail shows it:</p>
+      <div id="plan-copy" style="font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #1C1C1E;">
+        <p data-full-only="" style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Work to do, by step and by priority: as of 2026-03-18</p>
+        <p data-brief-only="" hidden="hidden" style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Next developments and analyses, by priority: as of 2026-03-18</p>
+        <p data-full-only="" style="margin: 0 0 8px; color: #636366;">18 open work items, 1 of them optional: 1 almost finished · 1 acceptance to assign · 2 development · 4 next to start · 1 to specify · 2 to qualify · 2 after unblocking · 4 waiting</p>
+        <p style="font-weight: bold; margin: 14px 0 4px;">How this list is built</p>
+        <ul style="margin: 0 0 0 20px; padding-left: 12px;">
+          <li data-full-only="" style="margin: 1px 0;">One queue per step, from the most advanced to the least: what is started is finished before anything else is opened.</li>
+          <li data-full-only="" style="margin: 1px 0;">&quot;Almost finished&quot; comes first: what only needs a last push.</li>
+          <li style="margin: 1px 0;">Inside an initiative the order does not depend on the release: must-have items first, then a due date within 30 days, then the priority; after that, the item that unblocks the most, then the oldest in its state.</li>
+          <li style="margin: 1px 0;">An item that unblocks another one comes before it and takes its urgency.</li>
+          <li style="margin: 1px 0;">&quot;After unblocking&quot; comes last: what becomes possible once the lines above are done, each item under those it waits for.</li>
+          <li style="margin: 1px 0;">&quot;Next to start&quot; holds the items ready for development and the solvable ones, ranked together; the Solvable column marks the latter.</li>
+          <li style="margin: 1px 0;">Optional items stay in their queue, always after all the others.</li>
+          <li data-full-only="" style="margin: 1px 0;">The waiting list groups by blocker the items that wait for a request, for a work item that is not in the list shown, or for each other in a circle.</li>
+        </ul>
+        <div data-full-only="" id="queue-almost-finished">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Almost finished (1)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/3" style="color: #1B63E1;">#3</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 3</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="queue-acceptance-to-assign">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Acceptance to assign (1)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/9" style="color: #1B63E1;">#9</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">&lt;Nine&gt; &amp; co</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="queue-development">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Development (2)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1" style="color: #1B63E1;">#1</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 1</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://gitlab.example.org/example-group/example-project/-/issues/10" style="color: #1B63E1;">#10</a></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/2" style="color: #1B63E1;">#2</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 2</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="queue-next-to-start">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Next to start (4, 1 of them optional)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Solvable</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5" style="color: #1B63E1;">#5</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 5</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;">Solvable</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://gitlab.example.org/example-group/example-project/-/issues/7" style="color: #1B63E1;">#7</a></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/7" style="color: #1B63E1;">#7</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 7</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;">Solvable</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/5" style="color: #D31615;">#5</a></span></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/4" style="color: #1B63E1;">#4</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 4</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;">Solvable</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong style="color: #D31615;">2026-03-10</strong> (overdue)</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://gitlab.example.org/example-group/example-project/-/issues/10" style="color: #1B63E1;">#10</a></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/6" style="color: #1B63E1;">#6</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 6</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;">Solvable</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="queue-to-specify">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">To specify (1)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/8" style="color: #1B63E1;">#8</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 8</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;">2026-04-02</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="queue-to-qualify">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">To qualify (2)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/18" style="color: #1B63E1;">#18</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 18</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/17" style="color: #1B63E1;">#17</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 17</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="queue-after-unblocking">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">After unblocking (2)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/10" style="color: #1B63E1;">#10</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 10</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://gitlab.example.org/example-group/example-project/-/issues/11" style="color: #1B63E1;">#11</a> · after <a href="https://gitlab.example.org/example-group/example-project/-/issues/1" style="color: #1B63E1;">#1</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/4" style="color: #1B63E1;">#4</a></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/11" style="color: #1B63E1;">#11</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 11</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">after <a href="https://gitlab.example.org/example-group/example-project/-/issues/10" style="color: #1B63E1;">#10</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p data-brief-only="" hidden="hidden" style="margin: 0 0 8px; color: #636366;">2 more wait for work that is not in this list.</p>
+        <div data-full-only="" id="waiting">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Waiting (4): by blocker, the most penalising first</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Blocker</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Items held</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/99" style="color: #D31615;">#99</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/16" style="color: #1B63E1;">#16</a> Title 16</td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Circle: <a href="https://gitlab.example.org/example-group/example-project/-/issues/13" style="color: #D31615;">#13</a> waits for <a href="https://gitlab.example.org/example-group/example-project/-/issues/14" style="color: #D31615;">#14</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/14" style="color: #D31615;">#14</a> waits for <a href="https://gitlab.example.org/example-group/example-project/-/issues/13" style="color: #D31615;">#13</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/13" style="color: #1B63E1;">#13</a> Title 13<br><a href="https://gitlab.example.org/example-group/example-project/-/issues/14" style="color: #1B63E1;">#14</a> Title 14</td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://requests.example.org/issues/101" style="color: #D31615;">Request #101</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/12" style="color: #1B63E1;">#12</a> Title 12</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="">
+          <p style="font-weight: bold; margin: 14px 0 4px;">Inconsistencies to fix</p>
+          <ul style="margin: 0 0 0 20px; padding-left: 12px;">
+            <li style="margin: 1px 0;">In progress without assignee (2): <a href="https://gitlab.example.org/example-group/example-project/-/issues/2" style="color: #1B63E1;">#2</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/3" style="color: #1B63E1;">#3</a></li>
+            <li style="margin: 1px 0;">Cites an open blocker without the blocked state (1): <a href="https://gitlab.example.org/example-group/example-project/-/issues/7" style="color: #1B63E1;">#7</a></li>
+            <li style="margin: 1px 0;">Blocked state without blocker (1): <a href="https://gitlab.example.org/example-group/example-project/-/issues/15" style="color: #1B63E1;">#15</a></li>
+            <li style="margin: 1px 0;">No state (2): <a href="https://gitlab.example.org/example-group/example-project/-/issues/17" style="color: #1B63E1;">#17</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/18" style="color: #1B63E1;">#18</a></li>
+            <li style="margin: 1px 0;">No priority (10): <a href="https://gitlab.example.org/example-group/example-project/-/issues/3" style="color: #1B63E1;">#3</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/6" style="color: #1B63E1;">#6</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/9" style="color: #1B63E1;">#9</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/11" style="color: #1B63E1;">#11</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/12" style="color: #1B63E1;">#12</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/13" style="color: #1B63E1;">#13</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/14" style="color: #1B63E1;">#14</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/15" style="color: #1B63E1;">#15</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/16" style="color: #1B63E1;">#16</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/17" style="color: #1B63E1;">#17</a></li>
+          </ul>
+        </div>
+      </div>
+      <details class="fold" id="by-release"><summary>By release and theme <span class="muted">in the order to handle them: importance, release, priority, state</span></summary>
+        <p><button type="button" id="copy-releases" data-done="Copied" data-failed="Copy failed: select the list and copy it.">Copy this view</button></p>
+        <div id="release-copy" style="font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #1C1C1E;">
+          <p style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Work items to handle, in order: as of 2026-03-18</p>
+          <p style="font-weight: bold; margin: 14px 0 4px;">No release (18 work items)</p>
+          <ol style="margin: 0 0 0 20px; padding-left: 12px;">
+            <li style="margin: 4px 0;"><strong>Theme api:v2</strong>
+              <ol style="margin: 2px 0 0 0; padding-left: 20px;">
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5" style="color: #1B63E1;">#5</a> [P1] Title 5 · state::ready · unassigned</li>
+              </ol>
+            </li>
+            <li style="margin: 4px 0;"><strong>No theme</strong>
+              <ol style="margin: 2px 0 0 0; padding-left: 20px;">
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/7" style="color: #1B63E1;">#7</a> [P3 · must-have] Title 7 · state::ready · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/5" style="color: #D31615;">#5</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/16" style="color: #1B63E1;">#16</a> [must-have] Title 16 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/99" style="color: #D31615;">#99</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/8" style="color: #1B63E1;">#8</a> [P2] Title 8 · state::analysis · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/18" style="color: #1B63E1;">#18</a> [P4] Title 18 · no state · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/9" style="color: #1B63E1;">#9</a> &lt;Nine&gt; &amp; co · no state · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/12" style="color: #1B63E1;">#12</a> Title 12 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://requests.example.org/issues/101" style="color: #D31615;">Request #101</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/14" style="color: #1B63E1;">#14</a> Title 14 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/13" style="color: #D31615;">#13</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/15" style="color: #1B63E1;">#15</a> Title 15 · blocked · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/17" style="color: #1B63E1;">#17</a> Title 17 · no state · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/13" style="color: #1B63E1;">#13</a> Title 13 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/14" style="color: #D31615;">#14</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/11" style="color: #1B63E1;">#11</a> Title 11 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/10" style="color: #D31615;">#10</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/6" style="color: #1B63E1;">#6</a> [optional] Title 6 · state::ready · unassigned</li>
+              </ol>
+            </li>
+            <li style="margin: 4px 0;"><strong>Theme core</strong>
+              <ol style="margin: 2px 0 0 0; padding-left: 20px;">
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1" style="color: #1B63E1;">#1</a> [P2] Title 1 · state::doing · ana</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/4" style="color: #1B63E1;">#4</a> [P3] Title 4 · state::ready · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/10" style="color: #1B63E1;">#10</a> [P1] Title 10 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/1" style="color: #D31615;">#1</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/4" style="color: #D31615;">#4</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/3" style="color: #1B63E1;">#3</a> Title 3 · state::review · unassigned</li>
+              </ol>
+            </li>
+            <li style="margin: 4px 0;"><strong>Theme api</strong>
+              <ol style="margin: 2px 0 0 0; padding-left: 20px;">
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/2" style="color: #1B63E1;">#2</a> [P1] Title 2 · state::doing · unassigned</li>
+              </ol>
+            </li>
+          </ol>
+        </div>
+      </details>
+      <details class="fold" id="capacity"><summary>Capacity <span class="muted">no dated release</span></summary>
+        <p>Team throughput: undetermined, no work item has a done day yet. No end is projected.</p>
+        <p>A work item counts as done once it is closed or in a near-final state. The rate needed counts what is left to do in the release and in those due before it.</p>
+        <div class="table-card" role="region" tabIndex="0" aria-label="Capacity">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Release</th>
+                <th scope="col">Open work items</th>
+                <th scope="col">Due date</th>
+                <th scope="col">Weeks left</th>
+                <th scope="col">Rate needed (cumulative)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>No release</td>
+                <td>18</td>
+                <td>no due date</td>
+                <td>-</td>
+                <td>-</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <details class="fold" id="to-do-settings"><summary>Settings of this page <span class="muted">lines per queue, priorities by initiative</span></summary>
+        <form action="/to-do/limit" method="post">
+          <p><label>Lines per queue <input type="number" name="limit" min="0" value="10"></label> <button type="submit">Save</button></p>
+          <p>Queues not started and the waiting list are limited to 10 lines.</p>
+        </form>
+        <p><strong>Priorities by initiative</strong>: no initiative: every theme shares the queues equally</p>
+        <p>An initiative groups themes, their sub-themes included. Its rank decides for an item that belongs to several: the item goes to the first. Its weight sets its share of the places of each queue: a weight of 3 against 1 gives three places out of four, and a weight of 0 puts it after all the others. To remove an initiative, empty its name. These settings stay in HERMES: nothing is written to the tracker.</p>
+        <form action="/to-do/initiatives" method="post">
+          <div class="table-card" role="region" tabIndex="0" aria-label="Initiatives">
+            <table>
+              <caption>Initiatives</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Rank</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Themes (separated by commas)</th>
+                  <th scope="col">Weight</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><input type="number" name="rank" aria-label="Rank" value="1" min="1"></td>
+                  <td><input type="text" name="name" aria-label="Name" value=""></td>
+                  <td><input type="text" name="themes" aria-label="Themes (separated by commas)" value="" list="known-themes"></td>
+                  <td><input type="number" name="weight" aria-label="Weight" value="1" min="0"></td>
+                </tr>
+                <tr>
+                  <td><input type="number" name="rank" aria-label="Rank" value="2" min="1"></td>
+                  <td><input type="text" name="name" aria-label="Name" value=""></td>
+                  <td><input type="text" name="themes" aria-label="Themes (separated by commas)" value="" list="known-themes"></td>
+                  <td><input type="number" name="weight" aria-label="Weight" value="1" min="0"></td>
+                </tr>
+                <tr>
+                  <td><input type="number" name="rank" aria-label="Rank" value="3" min="1"></td>
+                  <td><input type="text" name="name" aria-label="Name" value=""></td>
+                  <td><input type="text" name="themes" aria-label="Themes (separated by commas)" value="" list="known-themes"></td>
+                  <td><input type="number" name="weight" aria-label="Weight" value="1" min="0"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+<datalist id="known-themes"><option value="api"></option><option value="api:v2"></option><option value="core"></option></datalist>
+          <p><label>Weight of the other themes <input type="number" name="otherWeight" min="0" value="1"></label> <button type="submit">Save the initiatives</button></p>
+          <p>Known themes: api, api:v2, core.</p>
+        </form>
+      </details>
+      <script>// The copies of the "To do" page (docs/spec/work-queues.md R33, R39): rich text and plain text to the clipboard.
+(function () {
+  function prepared(source, brief) {
+    var copy = document.getElementById(source).cloneNode(true);
+    copy.removeAttribute('id');
+    // The places where the figures of the page lead mean nothing in a mail (R40).
+    copy.querySelectorAll('[id]').forEach(function (part) { part.removeAttribute('id'); });
+    copy.querySelectorAll(brief ? '[data-full-only]' : '[data-brief-only]').forEach(function (part) { part.remove(); });
+    // A link to a page of HERMES opens for nobody else: its words stay (docs/spec/forecast.md R36).
+    copy.querySelectorAll('a[data-local]').forEach(function (link) { link.replaceWith.apply(link, link.childNodes); });
+    copy.querySelectorAll('[hidden]').forEach(function (part) { part.hidden = false; });
+    var html = copy.outerHTML;
+    // In the document, off screen: the plain text of an element follows its layout, and a selection needs it there.
+    copy.style.position = 'fixed';
+    copy.style.left = '-10000px';
+    document.body.appendChild(copy);
+    return { node: copy, html: html };
+  }
+
+  function selected(copy) {
+    var range = document.createRange();
+    range.selectNodeContents(copy);
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    try {
+      return document.execCommand('copy');
+    } finally {
+      selection.removeAllRanges();
+    }
+  }
+
+  function wire(id, source, brief) {
+    var button = document.getElementById(id);
+    if (!button) return;
+    var label = button.textContent;
+    button.addEventListener('click', async function () {
+      var copy = prepared(source, brief);
+      var done = false;
+      try {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([copy.html], { type: 'text/html' }),
+          'text/plain': new Blob([copy.node.innerText], { type: 'text/plain' })
+        })]);
+        done = true;
+      } catch (refused) {
+        try { done = selected(copy.node); } catch (failed) { done = false; }
+      }
+      copy.node.remove();
+      button.textContent = done ? button.dataset.done : button.dataset.failed;
+      if (done) setTimeout(function () { button.textContent = label; }, 2000);
+    });
+  }
+
+  wire('copy-plan', 'plan-copy', false);
+  wire('copy-brief', 'plan-copy', true);
+  wire('copy-releases', 'release-copy', false);
+})();
+</script>
+    
+==
+ id="content">
+      <div class="title-row">
+        <div>
+          <h1>To do</h1>
+          <p class="muted">example-group/example-project on gitlab.example.org · last refresh <span class="mono">TIME</span></p>
+        </div>
+        <div class="actions">
+          <form action="/refresh?back=%2Fto-do" method="post" id="refresh"><button type="submit" class="button-text">Refresh</button></form>
+<button type="button" id="copy-brief" data-done="Copied" data-failed="Copy failed: select the list and copy it.">Copy next developments and analyses</button><button type="button" class="button-primary" id="copy-plan" data-done="Copied" data-failed="Copy failed: select the list and copy it.">Copy for the team</button></div>
+      </div>
+      <section class="card" aria-label="Figures">
+        <dl class="figures">
+          <div>
+            <dt>open work items</dt>
+            <dd><span class="figure">18</span><span class="muted">1 optional</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-almost-finished">almost finished</a></dt>
+            <dd><span class="figure">1</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-acceptance-to-assign">acceptance to assign</a></dt>
+            <dd><span class="figure">1</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-development">development</a></dt>
+            <dd><span class="figure">2</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-next-to-start">next to start</a></dt>
+            <dd><span class="figure">4</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-to-specify">to specify</a></dt>
+            <dd><span class="figure">1</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-to-qualify">to qualify</a></dt>
+            <dd><span class="figure">2</span></dd>
+          </div>
+          <div>
+            <dt><a href="#waiting">waiting</a></dt>
+            <dd><span class="figure">6</span></dd>
+          </div>
+        </dl>
+      </section>
+      <p class="muted sheet-label">What &quot;Copy for the team&quot; takes, as a mail shows it:</p>
+      <div id="plan-copy" style="font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #1C1C1E;">
+        <p data-full-only="" style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Work to do, by step and by priority: as of 2026-03-18</p>
+        <p data-brief-only="" hidden="hidden" style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Next developments and analyses, by priority: as of 2026-03-18</p>
+        <p data-full-only="" style="margin: 0 0 8px; color: #636366;">18 open work items, 1 of them optional: 1 almost finished · 1 acceptance to assign · 2 development · 4 next to start · 1 to specify · 2 to qualify · 6 waiting</p>
+        <p style="font-weight: bold; margin: 14px 0 4px;">How this list is built</p>
+        <ul style="margin: 0 0 0 20px; padding-left: 12px;">
+          <li data-full-only="" style="margin: 1px 0;">One queue per step, from the most advanced to the least: what is started is finished before anything else is opened.</li>
+          <li data-full-only="" style="margin: 1px 0;">&quot;Almost finished&quot; comes first: what only needs a last push.</li>
+          <li style="margin: 1px 0;">Inside an initiative the order does not depend on the release: must-have items first, then a due date within 30 days, then the priority; after that, the item that unblocks the most, then the oldest in its state.</li>
+          <li style="margin: 1px 0;">An item that unblocks another one comes before it and takes its urgency.</li>
+          <li style="margin: 1px 0;">&quot;After unblocking&quot; comes last: what becomes possible once the lines above are done, each item under those it waits for.</li>
+          <li style="margin: 1px 0;">&quot;Next to start&quot; holds the items ready for development and the solvable ones, ranked together; the Solvable column marks the latter.</li>
+          <li style="margin: 1px 0;">Optional items stay in their queue, always after all the others.</li>
+          <li data-full-only="" style="margin: 1px 0;">The waiting list groups by blocker the items that wait for a request, for a work item that is not in the list shown, or for each other in a circle.</li>
+        </ul>
+        <div data-full-only="" id="queue-almost-finished">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Almost finished (1)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/3" style="color: #1B63E1;">#3</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 3</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="queue-acceptance-to-assign">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Acceptance to assign (1)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/9" style="color: #1B63E1;">#9</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">&lt;Nine&gt; &amp; co</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="queue-development">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Development (2)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1" style="color: #1B63E1;">#1</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 1</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://gitlab.example.org/example-group/example-project/-/issues/10" style="color: #1B63E1;">#10</a></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/2" style="color: #1B63E1;">#2</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 2</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="queue-next-to-start">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Next to start (4, 1 of them optional)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Solvable</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5" style="color: #1B63E1;">#5</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 5</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;">Solvable</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://gitlab.example.org/example-group/example-project/-/issues/7" style="color: #1B63E1;">#7</a></td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="margin: 0 0 8px; color: #636366;">+ 3 more, in the same order.</p>
+        </div>
+        <div id="queue-to-specify">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">To specify (1)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/8" style="color: #1B63E1;">#8</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 8</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;">2026-04-02</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="queue-to-qualify">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">To qualify (2)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/18" style="color: #1B63E1;">#18</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 18</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="margin: 0 0 8px; color: #636366;">+ 1 more, in the same order.</p>
+        </div>
+        <div data-full-only="" id="waiting">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Waiting (6): by blocker, the most penalising first</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Blocker</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Items held</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/99" style="color: #D31615;">#99</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/16" style="color: #1B63E1;">#16</a> Title 16</td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="margin: 0 0 8px; color: #636366;">+ 5 more blockers.</p>
+        </div>
+        <div data-full-only="">
+          <p style="font-weight: bold; margin: 14px 0 4px;">Inconsistencies to fix</p>
+          <ul style="margin: 0 0 0 20px; padding-left: 12px;">
+            <li style="margin: 1px 0;">In progress without assignee (2): <a href="https://gitlab.example.org/example-group/example-project/-/issues/2" style="color: #1B63E1;">#2</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/3" style="color: #1B63E1;">#3</a></li>
+            <li style="margin: 1px 0;">Cites an open blocker without the blocked state (1): <a href="https://gitlab.example.org/example-group/example-project/-/issues/7" style="color: #1B63E1;">#7</a></li>
+            <li style="margin: 1px 0;">Blocked state without blocker (1): <a href="https://gitlab.example.org/example-group/example-project/-/issues/15" style="color: #1B63E1;">#15</a></li>
+            <li style="margin: 1px 0;">No state (2): <a href="https://gitlab.example.org/example-group/example-project/-/issues/17" style="color: #1B63E1;">#17</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/18" style="color: #1B63E1;">#18</a></li>
+            <li style="margin: 1px 0;">No priority (10): <a href="https://gitlab.example.org/example-group/example-project/-/issues/3" style="color: #1B63E1;">#3</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/6" style="color: #1B63E1;">#6</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/9" style="color: #1B63E1;">#9</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/11" style="color: #1B63E1;">#11</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/12" style="color: #1B63E1;">#12</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/13" style="color: #1B63E1;">#13</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/14" style="color: #1B63E1;">#14</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/15" style="color: #1B63E1;">#15</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/16" style="color: #1B63E1;">#16</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/17" style="color: #1B63E1;">#17</a></li>
+          </ul>
+        </div>
+      </div>
+      <details class="fold" id="by-release"><summary>By release and theme <span class="muted">in the order to handle them: importance, release, priority, state</span></summary>
+        <p><button type="button" id="copy-releases" data-done="Copied" data-failed="Copy failed: select the list and copy it.">Copy this view</button></p>
+        <div id="release-copy" style="font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #1C1C1E;">
+          <p style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Work items to handle, in order: as of 2026-03-18</p>
+          <p style="font-weight: bold; margin: 14px 0 4px;">No release (18 work items)</p>
+          <ol style="margin: 0 0 0 20px; padding-left: 12px;">
+            <li style="margin: 4px 0;"><strong>Theme api:v2</strong>
+              <ol style="margin: 2px 0 0 0; padding-left: 20px;">
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5" style="color: #1B63E1;">#5</a> [P1] Title 5 · state::ready · unassigned</li>
+              </ol>
+            </li>
+            <li style="margin: 4px 0;"><strong>No theme</strong>
+              <ol style="margin: 2px 0 0 0; padding-left: 20px;">
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/7" style="color: #1B63E1;">#7</a> [P3 · must-have] Title 7 · state::ready · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/5" style="color: #D31615;">#5</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/16" style="color: #1B63E1;">#16</a> [must-have] Title 16 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/99" style="color: #D31615;">#99</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/8" style="color: #1B63E1;">#8</a> [P2] Title 8 · state::analysis · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/18" style="color: #1B63E1;">#18</a> [P4] Title 18 · no state · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/9" style="color: #1B63E1;">#9</a> &lt;Nine&gt; &amp; co · no state · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/12" style="color: #1B63E1;">#12</a> Title 12 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://requests.example.org/issues/101" style="color: #D31615;">Request #101</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/14" style="color: #1B63E1;">#14</a> Title 14 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/13" style="color: #D31615;">#13</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/15" style="color: #1B63E1;">#15</a> Title 15 · blocked · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/17" style="color: #1B63E1;">#17</a> Title 17 · no state · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/13" style="color: #1B63E1;">#13</a> Title 13 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/14" style="color: #D31615;">#14</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/11" style="color: #1B63E1;">#11</a> Title 11 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/10" style="color: #D31615;">#10</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/6" style="color: #1B63E1;">#6</a> [optional] Title 6 · state::ready · unassigned</li>
+              </ol>
+            </li>
+            <li style="margin: 4px 0;"><strong>Theme core</strong>
+              <ol style="margin: 2px 0 0 0; padding-left: 20px;">
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1" style="color: #1B63E1;">#1</a> [P2] Title 1 · state::doing · ana</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/4" style="color: #1B63E1;">#4</a> [P3] Title 4 · state::ready · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/10" style="color: #1B63E1;">#10</a> [P1] Title 10 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/1" style="color: #D31615;">#1</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/4" style="color: #D31615;">#4</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/3" style="color: #1B63E1;">#3</a> Title 3 · state::review · unassigned</li>
+              </ol>
+            </li>
+            <li style="margin: 4px 0;"><strong>Theme api</strong>
+              <ol style="margin: 2px 0 0 0; padding-left: 20px;">
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/2" style="color: #1B63E1;">#2</a> [P1] Title 2 · state::doing · unassigned</li>
+              </ol>
+            </li>
+          </ol>
+        </div>
+      </details>
+      <details class="fold" id="capacity"><summary>Capacity <span class="muted">no dated release</span></summary>
+        <p>Team throughput: undetermined, no work item has a done day yet. No end is projected.</p>
+        <p>A work item counts as done once it is closed or in a near-final state. The rate needed counts what is left to do in the release and in those due before it.</p>
+        <div class="table-card" role="region" tabIndex="0" aria-label="Capacity">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Release</th>
+                <th scope="col">Open work items</th>
+                <th scope="col">Due date</th>
+                <th scope="col">Weeks left</th>
+                <th scope="col">Rate needed (cumulative)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>No release</td>
+                <td>18</td>
+                <td>no due date</td>
+                <td>-</td>
+                <td>-</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <details class="fold" id="to-do-settings"><summary>Settings of this page <span class="muted">lines per queue, priorities by initiative</span></summary>
+        <form action="/to-do/limit" method="post">
+          <p><label>Lines per queue <input type="number" name="limit" min="0" value="10"></label> <button type="submit">Save</button></p>
+          <p>Queues not started and the waiting list are limited to 1 lines.</p>
+        </form>
+        <p><strong>Priorities by initiative</strong>: no initiative: every theme shares the queues equally</p>
+        <p>An initiative groups themes, their sub-themes included. Its rank decides for an item that belongs to several: the item goes to the first. Its weight sets its share of the places of each queue: a weight of 3 against 1 gives three places out of four, and a weight of 0 puts it after all the others. To remove an initiative, empty its name. These settings stay in HERMES: nothing is written to the tracker.</p>
+        <form action="/to-do/initiatives" method="post">
+          <div class="table-card" role="region" tabIndex="0" aria-label="Initiatives">
+            <table>
+              <caption>Initiatives</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Rank</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Themes (separated by commas)</th>
+                  <th scope="col">Weight</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><input type="number" name="rank" aria-label="Rank" value="1" min="1"></td>
+                  <td><input type="text" name="name" aria-label="Name" value=""></td>
+                  <td><input type="text" name="themes" aria-label="Themes (separated by commas)" value="" list="known-themes"></td>
+                  <td><input type="number" name="weight" aria-label="Weight" value="1" min="0"></td>
+                </tr>
+                <tr>
+                  <td><input type="number" name="rank" aria-label="Rank" value="2" min="1"></td>
+                  <td><input type="text" name="name" aria-label="Name" value=""></td>
+                  <td><input type="text" name="themes" aria-label="Themes (separated by commas)" value="" list="known-themes"></td>
+                  <td><input type="number" name="weight" aria-label="Weight" value="1" min="0"></td>
+                </tr>
+                <tr>
+                  <td><input type="number" name="rank" aria-label="Rank" value="3" min="1"></td>
+                  <td><input type="text" name="name" aria-label="Name" value=""></td>
+                  <td><input type="text" name="themes" aria-label="Themes (separated by commas)" value="" list="known-themes"></td>
+                  <td><input type="number" name="weight" aria-label="Weight" value="1" min="0"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+<datalist id="known-themes"><option value="api"></option><option value="api:v2"></option><option value="core"></option></datalist>
+          <p><label>Weight of the other themes <input type="number" name="otherWeight" min="0" value="1"></label> <button type="submit">Save the initiatives</button></p>
+          <p>Known themes: api, api:v2, core.</p>
+        </form>
+      </details>
+      <script>// The copies of the "To do" page (docs/spec/work-queues.md R33, R39): rich text and plain text to the clipboard.
+(function () {
+  function prepared(source, brief) {
+    var copy = document.getElementById(source).cloneNode(true);
+    copy.removeAttribute('id');
+    // The places where the figures of the page lead mean nothing in a mail (R40).
+    copy.querySelectorAll('[id]').forEach(function (part) { part.removeAttribute('id'); });
+    copy.querySelectorAll(brief ? '[data-full-only]' : '[data-brief-only]').forEach(function (part) { part.remove(); });
+    // A link to a page of HERMES opens for nobody else: its words stay (docs/spec/forecast.md R36).
+    copy.querySelectorAll('a[data-local]').forEach(function (link) { link.replaceWith.apply(link, link.childNodes); });
+    copy.querySelectorAll('[hidden]').forEach(function (part) { part.hidden = false; });
+    var html = copy.outerHTML;
+    // In the document, off screen: the plain text of an element follows its layout, and a selection needs it there.
+    copy.style.position = 'fixed';
+    copy.style.left = '-10000px';
+    document.body.appendChild(copy);
+    return { node: copy, html: html };
+  }
+
+  function selected(copy) {
+    var range = document.createRange();
+    range.selectNodeContents(copy);
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    try {
+      return document.execCommand('copy');
+    } finally {
+      selection.removeAllRanges();
+    }
+  }
+
+  function wire(id, source, brief) {
+    var button = document.getElementById(id);
+    if (!button) return;
+    var label = button.textContent;
+    button.addEventListener('click', async function () {
+      var copy = prepared(source, brief);
+      var done = false;
+      try {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([copy.html], { type: 'text/html' }),
+          'text/plain': new Blob([copy.node.innerText], { type: 'text/plain' })
+        })]);
+        done = true;
+      } catch (refused) {
+        try { done = selected(copy.node); } catch (failed) { done = false; }
+      }
+      copy.node.remove();
+      button.textContent = done ? button.dataset.done : button.dataset.failed;
+      if (done) setTimeout(function () { button.textContent = label; }, 2000);
+    });
+  }
+
+  wire('copy-plan', 'plan-copy', false);
+  wire('copy-brief', 'plan-copy', true);
+  wire('copy-releases', 'release-copy', false);
+})();
+</script>
+    
+==
+ id="content">
+      <div class="title-row">
+        <div>
+          <h1>To do</h1>
+          <p class="muted">example-group/example-project on gitlab.example.org · last refresh <span class="mono">TIME</span></p>
+        </div>
+        <div class="actions">
+          <form action="/refresh?back=%2Fto-do" method="post" id="refresh"><button type="submit" class="button-text">Refresh</button></form>
+<button type="button" id="copy-brief" data-done="Copied" data-failed="Copy failed: select the list and copy it.">Copy next developments and analyses</button><button type="button" class="button-primary" id="copy-plan" data-done="Copied" data-failed="Copy failed: select the list and copy it.">Copy for the team</button></div>
+      </div>
+      <section class="card" aria-label="Figures">
+        <dl class="figures">
+          <div>
+            <dt>open work items</dt>
+            <dd><span class="figure">18</span><span class="muted">1 optional</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-almost-finished">almost finished</a></dt>
+            <dd><span class="figure">1</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-acceptance-to-assign">acceptance to assign</a></dt>
+            <dd><span class="figure">1</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-development">development</a></dt>
+            <dd><span class="figure">2</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-next-to-start">next to start</a></dt>
+            <dd><span class="figure">4</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-to-specify">to specify</a></dt>
+            <dd><span class="figure">1</span></dd>
+          </div>
+          <div>
+            <dt><a href="#queue-to-qualify">to qualify</a></dt>
+            <dd><span class="figure">2</span></dd>
+          </div>
+          <div>
+            <dt><a href="#waiting">waiting</a></dt>
+            <dd><span class="figure">6</span></dd>
+          </div>
+        </dl>
+      </section>
+      <p class="muted sheet-label">What &quot;Copy for the team&quot; takes, as a mail shows it:</p>
+      <div id="plan-copy" style="font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #1C1C1E;">
+        <p data-full-only="" style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Work to do, by step and by priority: as of 2026-03-18</p>
+        <p data-brief-only="" hidden="hidden" style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Next developments and analyses, by priority: as of 2026-03-18</p>
+        <p data-full-only="" style="margin: 0 0 8px; color: #636366;">18 open work items, 1 of them optional: 1 almost finished · 1 acceptance to assign · 2 development · 4 next to start · 1 to specify · 2 to qualify · 6 waiting</p>
+        <p style="font-weight: bold; margin: 14px 0 4px;">How this list is built</p>
+        <p style="margin: 0 0 4px;">Priorities of the moment, in order:</p>
+        <ol style="margin: 0 0 0 20px; padding-left: 12px;">
+          <li style="margin: 1px 0;"><strong>Interface</strong> (api): about 50 % of the places of each queue</li>
+          <li style="margin: 1px 0;"><strong>Heart</strong> (core): about 17 % of the places of each queue</li>
+          <li style="margin: 1px 0;"><strong>Other themes</strong>: about 33 % of the places of each queue</li>
+        </ol>
+        <ul style="margin: 0 0 0 20px; padding-left: 12px;">
+          <li data-full-only="" style="margin: 1px 0;">One queue per step, from the most advanced to the least: what is started is finished before anything else is opened.</li>
+          <li data-full-only="" style="margin: 1px 0;">&quot;Almost finished&quot; comes first: what only needs a last push.</li>
+          <li style="margin: 1px 0;">In each queue, the initiatives share the places in proportion to their weight: a favoured initiative comes up more often, and the others are not forgotten.</li>
+          <li style="margin: 1px 0;">Inside an initiative the order does not depend on the release: must-have items first, then a due date within 30 days, then the priority; after that, the item that unblocks the most, then the oldest in its state.</li>
+          <li style="margin: 1px 0;">An item that unblocks another one comes before it and takes its urgency; it joins the first initiative of what it unblocks (Dependencies column).</li>
+          <li style="margin: 1px 0;">&quot;After unblocking&quot; comes last: what becomes possible once the lines above are done, each item under those it waits for.</li>
+          <li style="margin: 1px 0;">&quot;Next to start&quot; holds the items ready for development and the solvable ones, ranked together; the Solvable column marks the latter.</li>
+          <li style="margin: 1px 0;">Optional items stay in their queue, always after all the others.</li>
+          <li data-full-only="" style="margin: 1px 0;">The waiting list groups by blocker the items that wait for a request, for a work item that is not in the list shown, or for each other in a circle.</li>
+        </ul>
+        <div data-full-only="" id="queue-almost-finished">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Almost finished (1)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Heart</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/3" style="color: #1B63E1;">#3</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 3</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="queue-acceptance-to-assign">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Acceptance to assign (1)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/9" style="color: #1B63E1;">#9</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">&lt;Nine&gt; &amp; co</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="queue-development">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Development (2)<span style="font-weight: normal; color: #636366;"> Interface 1, Heart 1</span></caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Interface</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/2" style="color: #1B63E1;">#2</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 2</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Heart</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1" style="color: #1B63E1;">#1</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 1</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://gitlab.example.org/example-group/example-project/-/issues/10" style="color: #1B63E1;">#10</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="queue-next-to-start">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Next to start (4, 1 of them optional)<span style="font-weight: normal; color: #636366;"> Interface 1, Heart 1, Other themes 2</span></caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Solvable</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Interface</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5" style="color: #1B63E1;">#5</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 5</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;">Solvable</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://gitlab.example.org/example-group/example-project/-/issues/7" style="color: #1B63E1;">#7</a></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/7" style="color: #1B63E1;">#7</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 7</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;">Solvable</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/5" style="color: #D31615;">#5</a></span></td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="margin: 0 0 8px; color: #636366;">+ 2 more, in the same order.</p>
+        </div>
+        <div id="queue-to-specify">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">To specify (1)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/8" style="color: #1B63E1;">#8</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 8</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;">2026-04-02</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="queue-to-qualify">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">To qualify (2)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/18" style="color: #1B63E1;">#18</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 18</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/17" style="color: #1B63E1;">#17</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Title 17</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="waiting">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Waiting (6): by blocker, the first initiative first</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Blocker</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Items held</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Heart</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1" style="color: #D31615;">#1</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/10" style="color: #1B63E1;">#10</a> Title 10</td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Heart</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/4" style="color: #D31615;">#4</a> (not in the list shown)</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/10" style="color: #1B63E1;">#10</a> Title 10</td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="margin: 0 0 8px; color: #636366;">+ 4 more blockers.</p>
+        </div>
+        <div data-full-only="">
+          <p style="font-weight: bold; margin: 14px 0 4px;">Inconsistencies to fix</p>
+          <ul style="margin: 0 0 0 20px; padding-left: 12px;">
+            <li style="margin: 1px 0;">In progress without assignee (2): <a href="https://gitlab.example.org/example-group/example-project/-/issues/2" style="color: #1B63E1;">#2</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/3" style="color: #1B63E1;">#3</a></li>
+            <li style="margin: 1px 0;">Cites an open blocker without the blocked state (1): <a href="https://gitlab.example.org/example-group/example-project/-/issues/7" style="color: #1B63E1;">#7</a></li>
+            <li style="margin: 1px 0;">Blocked state without blocker (1): <a href="https://gitlab.example.org/example-group/example-project/-/issues/15" style="color: #1B63E1;">#15</a></li>
+            <li style="margin: 1px 0;">No state (2): <a href="https://gitlab.example.org/example-group/example-project/-/issues/17" style="color: #1B63E1;">#17</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/18" style="color: #1B63E1;">#18</a></li>
+            <li style="margin: 1px 0;">No priority (10): <a href="https://gitlab.example.org/example-group/example-project/-/issues/3" style="color: #1B63E1;">#3</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/6" style="color: #1B63E1;">#6</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/9" style="color: #1B63E1;">#9</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/11" style="color: #1B63E1;">#11</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/12" style="color: #1B63E1;">#12</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/13" style="color: #1B63E1;">#13</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/14" style="color: #1B63E1;">#14</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/15" style="color: #1B63E1;">#15</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/16" style="color: #1B63E1;">#16</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/17" style="color: #1B63E1;">#17</a></li>
+          </ul>
+        </div>
+      </div>
+      <details class="fold" id="by-release"><summary>By release and theme <span class="muted">in the order to handle them: importance, release, priority, state</span></summary>
+        <p><button type="button" id="copy-releases" data-done="Copied" data-failed="Copy failed: select the list and copy it.">Copy this view</button></p>
+        <div id="release-copy" style="font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #1C1C1E;">
+          <p style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Work items to handle, in order: as of 2026-03-18</p>
+          <p style="font-weight: bold; margin: 14px 0 4px;">No release (18 work items)</p>
+          <ol style="margin: 0 0 0 20px; padding-left: 12px;">
+            <li style="margin: 4px 0;"><strong>Theme api:v2</strong>
+              <ol style="margin: 2px 0 0 0; padding-left: 20px;">
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5" style="color: #1B63E1;">#5</a> [P1] Title 5 · state::ready · unassigned</li>
+              </ol>
+            </li>
+            <li style="margin: 4px 0;"><strong>No theme</strong>
+              <ol style="margin: 2px 0 0 0; padding-left: 20px;">
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/7" style="color: #1B63E1;">#7</a> [P3 · must-have] Title 7 · state::ready · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/5" style="color: #D31615;">#5</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/16" style="color: #1B63E1;">#16</a> [must-have] Title 16 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/99" style="color: #D31615;">#99</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/8" style="color: #1B63E1;">#8</a> [P2] Title 8 · state::analysis · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/18" style="color: #1B63E1;">#18</a> [P4] Title 18 · no state · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/9" style="color: #1B63E1;">#9</a> &lt;Nine&gt; &amp; co · no state · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/12" style="color: #1B63E1;">#12</a> Title 12 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://requests.example.org/issues/101" style="color: #D31615;">Request #101</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/14" style="color: #1B63E1;">#14</a> Title 14 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/13" style="color: #D31615;">#13</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/15" style="color: #1B63E1;">#15</a> Title 15 · blocked · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/17" style="color: #1B63E1;">#17</a> Title 17 · no state · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/13" style="color: #1B63E1;">#13</a> Title 13 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/14" style="color: #D31615;">#14</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/11" style="color: #1B63E1;">#11</a> Title 11 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/10" style="color: #D31615;">#10</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/6" style="color: #1B63E1;">#6</a> [optional] Title 6 · state::ready · unassigned</li>
+              </ol>
+            </li>
+            <li style="margin: 4px 0;"><strong>Theme core</strong>
+              <ol style="margin: 2px 0 0 0; padding-left: 20px;">
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1" style="color: #1B63E1;">#1</a> [P2] Title 1 · state::doing · ana</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/4" style="color: #1B63E1;">#4</a> [P3] Title 4 · state::ready · unassigned</li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/10" style="color: #1B63E1;">#10</a> [P1] Title 10 · blocked · unassigned · <span style="color: #D31615;">blocked by <a href="https://gitlab.example.org/example-group/example-project/-/issues/1" style="color: #D31615;">#1</a>, <a href="https://gitlab.example.org/example-group/example-project/-/issues/4" style="color: #D31615;">#4</a></span></li>
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/3" style="color: #1B63E1;">#3</a> Title 3 · state::review · unassigned</li>
+              </ol>
+            </li>
+            <li style="margin: 4px 0;"><strong>Theme api</strong>
+              <ol style="margin: 2px 0 0 0; padding-left: 20px;">
+                <li style="margin: 1px 0;"><a href="https://gitlab.example.org/example-group/example-project/-/issues/2" style="color: #1B63E1;">#2</a> [P1] Title 2 · state::doing · unassigned</li>
+              </ol>
+            </li>
+          </ol>
+        </div>
+      </details>
+      <details class="fold" id="capacity"><summary>Capacity <span class="muted">no dated release</span></summary>
+        <p>Team throughput: undetermined, no work item has a done day yet. No end is projected.</p>
+        <p>A work item counts as done once it is closed or in a near-final state. The rate needed counts what is left to do in the release and in those due before it.</p>
+        <div class="table-card" role="region" tabIndex="0" aria-label="Capacity">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Release</th>
+                <th scope="col">Open work items</th>
+                <th scope="col">Due date</th>
+                <th scope="col">Weeks left</th>
+                <th scope="col">Rate needed (cumulative)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>No release</td>
+                <td>18</td>
+                <td>no due date</td>
+                <td>-</td>
+                <td>-</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <details class="fold" id="to-do-settings"><summary>Settings of this page <span class="muted">lines per queue, priorities by initiative</span></summary>
+        <form action="/to-do/limit" method="post">
+          <p><label>Lines per queue <input type="number" name="limit" min="0" value="2"></label> <button type="submit">Save</button></p>
+          <p>Queues not started and the waiting list are limited to 2 lines.</p>
+        </form>
+        <p><strong>Priorities by initiative</strong>: 1. Interface (weight 3) · 2. Heart (weight 1) · other themes (weight 2)</p>
+        <p>An initiative groups themes, their sub-themes included. Its rank decides for an item that belongs to several: the item goes to the first. Its weight sets its share of the places of each queue: a weight of 3 against 1 gives three places out of four, and a weight of 0 puts it after all the others. To remove an initiative, empty its name. These settings stay in HERMES: nothing is written to the tracker.</p>
+        <form action="/to-do/initiatives" method="post">
+          <div class="table-card" role="region" tabIndex="0" aria-label="Initiatives">
+            <table>
+              <caption>Initiatives</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Rank</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Themes (separated by commas)</th>
+                  <th scope="col">Weight</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><input type="number" name="rank" aria-label="Rank" value="1" min="1"></td>
+                  <td><input type="text" name="name" aria-label="Name" value="Interface"></td>
+                  <td><input type="text" name="themes" aria-label="Themes (separated by commas)" value="api" list="known-themes"></td>
+                  <td><input type="number" name="weight" aria-label="Weight" value="3" min="0"></td>
+                </tr>
+                <tr>
+                  <td><input type="number" name="rank" aria-label="Rank" value="2" min="1"></td>
+                  <td><input type="text" name="name" aria-label="Name" value="Heart"></td>
+                  <td><input type="text" name="themes" aria-label="Themes (separated by commas)" value="core" list="known-themes"></td>
+                  <td><input type="number" name="weight" aria-label="Weight" value="1" min="0"></td>
+                </tr>
+                <tr>
+                  <td><input type="number" name="rank" aria-label="Rank" value="3" min="1"></td>
+                  <td><input type="text" name="name" aria-label="Name" value=""></td>
+                  <td><input type="text" name="themes" aria-label="Themes (separated by commas)" value="" list="known-themes"></td>
+                  <td><input type="number" name="weight" aria-label="Weight" value="1" min="0"></td>
+                </tr>
+                <tr>
+                  <td><input type="number" name="rank" aria-label="Rank" value="4" min="1"></td>
+                  <td><input type="text" name="name" aria-label="Name" value=""></td>
+                  <td><input type="text" name="themes" aria-label="Themes (separated by commas)" value="" list="known-themes"></td>
+                  <td><input type="number" name="weight" aria-label="Weight" value="1" min="0"></td>
+                </tr>
+                <tr>
+                  <td><input type="number" name="rank" aria-label="Rank" value="5" min="1"></td>
+                  <td><input type="text" name="name" aria-label="Name" value=""></td>
+                  <td><input type="text" name="themes" aria-label="Themes (separated by commas)" value="" list="known-themes"></td>
+                  <td><input type="number" name="weight" aria-label="Weight" value="1" min="0"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+<datalist id="known-themes"><option value="api"></option><option value="api:v2"></option><option value="core"></option></datalist>
+          <p><label>Weight of the other themes <input type="number" name="otherWeight" min="0" value="2"></label> <button type="submit">Save the initiatives</button></p>
+          <p>Known themes: api, api:v2, core.</p>
+        </form>
+      </details>
+      <script>// The copies of the "To do" page (docs/spec/work-queues.md R33, R39): rich text and plain text to the clipboard.
+(function () {
+  function prepared(source, brief) {
+    var copy = document.getElementById(source).cloneNode(true);
+    copy.removeAttribute('id');
+    // The places where the figures of the page lead mean nothing in a mail (R40).
+    copy.querySelectorAll('[id]').forEach(function (part) { part.removeAttribute('id'); });
+    copy.querySelectorAll(brief ? '[data-full-only]' : '[data-brief-only]').forEach(function (part) { part.remove(); });
+    // A link to a page of HERMES opens for nobody else: its words stay (docs/spec/forecast.md R36).
+    copy.querySelectorAll('a[data-local]').forEach(function (link) { link.replaceWith.apply(link, link.childNodes); });
+    copy.querySelectorAll('[hidden]').forEach(function (part) { part.hidden = false; });
+    var html = copy.outerHTML;
+    // In the document, off screen: the plain text of an element follows its layout, and a selection needs it there.
+    copy.style.position = 'fixed';
+    copy.style.left = '-10000px';
+    document.body.appendChild(copy);
+    return { node: copy, html: html };
+  }
+
+  function selected(copy) {
+    var range = document.createRange();
+    range.selectNodeContents(copy);
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    try {
+      return document.execCommand('copy');
+    } finally {
+      selection.removeAllRanges();
+    }
+  }
+
+  function wire(id, source, brief) {
+    var button = document.getElementById(id);
+    if (!button) return;
+    var label = button.textContent;
+    button.addEventListener('click', async function () {
+      var copy = prepared(source, brief);
+      var done = false;
+      try {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([copy.html], { type: 'text/html' }),
+          'text/plain': new Blob([copy.node.innerText], { type: 'text/plain' })
+        })]);
+        done = true;
+      } catch (refused) {
+        try { done = selected(copy.node); } catch (failed) { done = false; }
+      }
+      copy.node.remove();
+      button.textContent = done ? button.dataset.done : button.dataset.failed;
+      if (done) setTimeout(function () { button.textContent = label; }, 2000);
+    });
+  }
+
+  wire('copy-plan', 'plan-copy', false);
+  wire('copy-brief', 'plan-copy', true);
+  wire('copy-releases', 'release-copy', false);
+})();
+</script>
+    
+==

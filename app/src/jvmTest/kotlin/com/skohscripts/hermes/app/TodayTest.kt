@@ -203,7 +203,7 @@ class TodayTest {
         }
     }
 
-    /** skeleton R37: with several trackers a figure is the sum that its page has, and leads to the block of the only tracker that has some; a release says its tracker. */
+    /** skeleton R37: with several trackers a figure is the sum that its page has, or the count of the one list of "To do", and leads to the only part of the page that has some; a release says its tracker. */
     @Test
     fun severalTrackersAreAddedUp() {
         val all = product("app", "lib")
@@ -212,9 +212,21 @@ class TodayTest {
         cache(lib, DemoData.workItems.filter { it.number != 10L }, listOf(Milestone(3, "2.0", true, dueDate = "2027-12-31")))
         pages(reached(app, lib)) { client, _ ->
             assertEquals(
-                "to start 4 /to-do\nblocked 3 /to-do\nto categorise 2 /categorisation\nseen by HERMES 1 /insights\nlate 1 /milestones/app/0.1\nat risk 1 /milestones/app/0.2\nnext due date, 0.2 · app 2026-03-20 /milestones/app/0.2",
+                "to start 4 /to-do#queue-next-to-start\nblocked 3 /to-do\nto categorise 2 /categorisation\nseen by HERMES 1 /insights\nlate 1 /milestones/app/0.1\nat risk 1 /milestones/app/0.2\nnext due date, 0.2 · app 2026-03-20 /milestones/app/0.2",
                 said(client.followed()),
             )
+        }
+    }
+
+    /** skeleton R37: the figure "without a state" counts the work items of the trackers whose states are borne, and leads to the list of these alone: those of the others, in the same queue, lack nothing. */
+    @Test
+    fun countsWhatLacksAStateWhereOneIsBorne() {
+        val (app, lib) = product("app", "lib").trackers.map { it.copy(categorisation = null) }
+        fun item(number: Long, vararg labels: String) = WorkItem(number, "Item $number", WorkItemState.OPEN, "", labels = labels.toList())
+        cache(app, listOf(item(1, "state::doing"), item(2), item(3)), emptyList())
+        cache(lib, listOf(item(1), item(2), item(3)), emptyList())
+        pages(reached(app, lib)) { client, _ ->
+            assertTrue("without a state 2 /to-do?tracker=app#queue-to-qualify" in said(client.followed()).lines(), said(client.followed()))
         }
     }
 

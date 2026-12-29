@@ -2,8 +2,10 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.profile.asksForState
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.product.numberOf
 import com.skohscripts.hermes.core.queues.Importance
 import com.skohscripts.hermes.core.queues.InitiativeLine
+import com.skohscripts.hermes.core.queues.InitiativePlan
 import com.skohscripts.hermes.core.queues.InitiativeQueue
 import com.skohscripts.hermes.core.queues.Queue
 import com.skohscripts.hermes.core.queues.ReleasePlan
@@ -251,13 +253,13 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
     }
 }
 
-/** The "To do" page (work-queues R22 to R33, R38, R39), whose parts have each a block for each tracker (product R43). */
+/** The "To do" page (work-queues R22 to R33, R38, R39), with one list for its trackers (product R45) and a block for each in its folded panels (product R43). */
 internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null, insights: (FlowContent.() -> Unit)? = null) {
     pageHead(message("toDo.title"))
     page("/to-do", viewer) {
         val shown = toDo.shown
         // The settings are all that is left of a tracker without open work item (R24).
-        val listed = shown.filter { it.plan.total > 0 }
+        val listed = toDo.list?.models.orEmpty()
         val copies = listOfNotNull(("copy-brief" to "copy.brief").takeIf { listed.any { it.inBrief } }, "copy-plan" to "copy.full")
         pageTitle(
             message("toDo.heading"),
@@ -275,19 +277,20 @@ internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null, insights: (FlowCo
             }
         }
         notInThisPage(toDo.notHere)
+        oldReadingsLine(toDo.old)
         lastNotice(toDo.notice, viewer)
         if (shown.isEmpty()) return@page
         trackerForm("/to-do", toDo.names, toDo.kept)
         for (model in shown) lacking(model, model.of in toDo.reading, viewer)
         insights?.invoke(this)
-        if (listed.isNotEmpty()) {
-            figures(listed)
+        toDo.list?.let {
+            figures(it.plan)
             p("$SECONDARY sheet-label") { +message("list.sheet", message("copy.full")) }
-            list(listed, toDo.today)
+            list(it, toDo.today)
             releaseView(listed, toDo.today)
             capacityPanel(listed)
         }
-        settingsPanel(shown, toDo.kept)
+        settingsPanel(shown, toDo.kept, toDo.list)
         if (listed.isNotEmpty()) script { unsafe { +COPY_SCRIPT } }
     }
 }
@@ -308,10 +311,10 @@ internal val ToDoModel.saysWhatIsReady: Boolean get() = !of.profile.asksForState
 /** That the tracker of [model] has no open work item to show (work-queues R24), or what its queues lack to sort them, outside what a copy takes (R23); HERMES may be [reading] it by itself (product R52). */
 private fun FlowContent.lacking(model: ToDoModel, reading: Boolean, viewer: Viewer?) {
     // Before the settings that the queues lack: the words of the profile are not those of the project (label-words R2).
-    if (model.plan.total > 0 && model.of.profile.asksForState && model.bearsNoState) {
+    if (model.total > 0 && model.of.profile.asksForState && model.bearsNoState) {
         if (viewer?.shared == true) return
         p {
-            +model.of.said(message("toDo.noStateBorne", model.plan.total))
+            +model.of.said(message("toDo.noStateBorne", model.total))
             if (model.of.profile.changedBy(viewer)) {
                 +" "
                 a(href = LABELS_PAGE) { +message("labels.link") }
@@ -320,7 +323,7 @@ private fun FlowContent.lacking(model: ToDoModel, reading: Boolean, viewer: View
         return
     }
     val (said, setting) = when {
-        model.plan.total == 0 -> (if (model.refreshedAt != null) "toDo.none" else if (reading) "refresh.first" else "toDo.empty") to null
+        model.total == 0 -> (if (model.refreshedAt != null) "toDo.none" else if (reading) "refresh.first" else "toDo.empty") to null
         model.dependencies.workflowStates.isEmpty() -> "toDo.noStates" to "dependencies.workflowStates"
         model.stateQueues.values.all { it.isEmpty() } -> "toDo.noQueueStates" to "workQueues.stateQueues"
         else -> return
@@ -338,31 +341,34 @@ internal const val WAITING_ANCHOR = "waiting"
 internal fun queueAnchor(queue: Queue) = "queue-" + queue.name.lowercase().replace('_', '-')
 
 /**
- * The card of figures (work-queues R40): the open work items, each queue of the plan, the waiting items. The same
+ * The card of figures (work-queues R40): the open work items, each queue of the [plan], the waiting items. The same
  * counts as the summary line of the list, outside what a copy takes.
  */
-private fun FlowContent.figures(listed: List<ToDoModel>) = section("card") {
+private fun FlowContent.figures(plan: InitiativePlan) = section("card") {
     attributes["aria-label"] = message("figures.label")
-    for (model in listed) {
-        val plan = model.plan
-        trackerHeading(model.of.name)
-        dl("figures") {
-            figure(message("figures.open", plan.total), "${plan.total}", message("figures.optional", plan.optionalCount).takeIf { plan.optionalCount > 0 })
-            // The name of a figure leads to its queue lower on the page, and "waiting" to the waiting list when there is one.
-            for (queue in plan.queues) figure(message("queue.${queue.queue.name}").lowercase(), "${queue.count}", href = "#${model.of.place(queueAnchor(queue.queue))}")
-            figure(message("figures.waiting"), "${plan.waitingCount}", href = "#${model.of.place(WAITING_ANCHOR)}".takeIf { plan.waiting.isNotEmpty() })
-        }
+    dl("figures") {
+        figure(message("figures.open", plan.total), "${plan.total}", message("figures.optional", plan.optionalCount).takeIf { plan.optionalCount > 0 })
+        // The name of a figure leads to its queue lower on the page, and "waiting" to the waiting list when there is one.
+        for (queue in plan.queues) figure(message("queue.${queue.queue.name}").lowercase(), "${queue.count}", href = "#${queueAnchor(queue.queue)}")
+        figure(message("figures.waiting"), "${plan.waitingCount}", href = "#$WAITING_ANCHOR".takeIf { plan.waiting.isNotEmpty() })
     }
 }
 
-/** The settings of the page, folded under its content (work-queues R22): the queue limit and the initiatives of each tracker, whose forms return to the trackers [kept]. */
-private fun FlowContent.settingsPanel(shown: List<ToDoModel>, kept: List<String>) = fold("to-do-settings", message("toDo.settings"), message("toDo.settings.holds")) {
+/**
+ * The settings of the page, folded under its content (work-queues R22): the queue limit and the initiatives of each tracker, whose forms
+ * return to the trackers [kept]; what the [list] of several trackers makes of them comes first (product R45).
+ */
+private fun FlowContent.settingsPanel(shown: List<ToDoModel>, kept: List<String>, list: OneList?) = fold("to-do-settings", message("toDo.settings"), message("toDo.settings.holds")) {
+    val several = list?.takeIf { it.several }
+    if (several != null) p { +"${limited(several.plan.queueLimit)} ${message("toDo.settings.several", several.plan.otherWeight)}" }
     for (model in shown) {
         trackerHeading(model.of.name)
-        limitForm(model, kept)
+        limitForm(model, kept, said = several == null)
         initiativesForm(model, kept)
     }
 }
+
+private fun limited(limit: Int) = if (limit > 0) message("limit.limited", limit) else message("limit.all")
 
 /** A figure with one decimal, as the fixtures of the plan write it. */
 private fun decimal(value: Double) = "%.1f".format(Locale.ROOT, value)
@@ -512,7 +518,8 @@ private fun FlowContent.releaseLine(model: ToDoModel, number: Long) {
     }
 }
 
-private fun FlowContent.limitForm(model: ToDoModel, kept: List<String>) = form(action = keeping(kept, model.of.at("/to-do/limit")), method = FormMethod.post) {
+/** The form of the limit of the queues, with what it does to the list when that is [said] here. */
+private fun FlowContent.limitForm(model: ToDoModel, kept: List<String>, said: Boolean) = form(action = keeping(kept, model.of.at("/to-do/limit")), method = FormMethod.post) {
     p {
         label {
             +message("limit.label")
@@ -525,7 +532,7 @@ private fun FlowContent.limitForm(model: ToDoModel, kept: List<String>) = form(a
         +" "
         save(model.of, message("limit.save"))
     }
-    p { +if (model.limit > 0) message("limit.limited", model.limit) else message("limit.all") }
+    if (said) p { +limited(model.limit) }
 }
 
 private fun FlowContent.initiativesForm(model: ToDoModel, kept: List<String>) {
@@ -606,7 +613,7 @@ private fun P.briefOnly() {
 }
 
 /** The list that the two buttons copy (work-queues R26 to R29, R32, R33). */
-private fun FlowContent.list(listed: List<ToDoModel>, today: String) = div {
+private fun FlowContent.list(list: OneList, today: String) = div {
     id = "plan-copy"
     style = LIST
     p {
@@ -619,14 +626,13 @@ private fun FlowContent.list(listed: List<ToDoModel>, today: String) = div {
         style = TITLE
         +message("list.briefTitle", today)
     }
-    for (model in listed) trackerBlock(model.of, inBrief = model.inBrief) { plan(model) }
+    plan(list)
 }
 
-/** The part of the tracker [of] in what a copy takes, under its name (product R43), which the short copy leaves out unless it is [inBrief]; [content] alone in a product of one. */
-private fun FlowContent.trackerBlock(of: Reached, inBrief: Boolean = true, content: FlowContent.() -> Unit) {
+/** The part of the tracker [of] in the view by release, under its name (product R43); [content] alone in a product of one. */
+private fun FlowContent.trackerBlock(of: Reached, content: FlowContent.() -> Unit) {
     if (of.name == null) return content()
     div {
-        if (!inBrief) fullOnly()
         p {
             style = TRACKER
             +of.name
@@ -635,9 +641,9 @@ private fun FlowContent.trackerBlock(of: Reached, inBrief: Boolean = true, conte
     }
 }
 
-/** The list of the tracker of [model]: its summary, how it is built, its queues, its waiting list and its inconsistencies. */
-private fun FlowContent.plan(model: ToDoModel) {
-    val plan = model.plan
+/** The [list] of the page: its summary, how it is built, its queues, its waiting list and its inconsistencies. */
+private fun FlowContent.plan(list: OneList) {
+    val plan = list.plan
     val named = plan.initiatives.isNotEmpty()
     fun initiative(index: Int?) = index?.let { plan.initiatives[it].name } ?: message("list.otherThemes")
     fun optional(count: Int) = if (count > 0) message("list.optional", count) else ""
@@ -680,14 +686,20 @@ private fun FlowContent.plan(model: ToDoModel) {
             style = BULLET
             +message(key, *arguments)
         }
+        if (list.several) rule("how.trackers", false, list.models.joinToString(", ") { it.of.name.orEmpty() })
         rule("how.queues", full = true)
-        if (model.dependencies.nearFinalStates.isNotEmpty()) rule("how.almostFinished", full = true)
+        if (list.models.any { it.dependencies.nearFinalStates.isNotEmpty() }) rule("how.almostFinished", full = true)
         if (named) rule("how.sharing")
-        val dueSoon = model.queues.dueSoonDays
-        if (dueSoon > 0) rule("how.order", false, dueSoon) else rule("how.orderNoDueDate")
+        val dueSoon = list.models.filter { it.queues.dueSoonDays > 0 }.map { it.queues.dueSoonDays to it.of.name }
+        when {
+            dueSoon.isEmpty() -> rule("how.orderNoDueDate")
+            list.models.distinctBy { it.queues.dueSoonDays }.size == 1 -> rule("how.order", false, dueSoon.first().first)
+            else -> rule("how.order", false, dueSoon.joinToString(", ") { (days, name) -> "$days ($name)" })
+        }
+        ranks(list.models)?.let { rule("how.ranks", false, it) }
         rule(if (named) "how.blockersInitiative" else "how.blockers")
         rule("how.afterUnblocking")
-        if (model.queues.solvableState != null) rule("how.solvable")
+        if (list.models.any { it.queues.solvableState != null }) rule("how.solvable")
         rule("how.optional")
         rule("how.waiting", full = true)
     }
@@ -708,7 +720,7 @@ private fun FlowContent.plan(model: ToDoModel) {
         div {
             if (whole) fullOnly()
             // The figure of the queue leads here (work-queues R40).
-            id = model.of.place(queueAnchor(queue.queue))
+            id = queueAnchor(queue.queue)
             table {
                 style = TABLE_STYLE
                 caption {
@@ -721,7 +733,7 @@ private fun FlowContent.plan(model: ToDoModel) {
                         }
                     }
                 }
-                queueRows(model, queue, named, if (whole) emptySet() else out, ::initiative)
+                queueRows(list, queue, named, if (whole) emptySet() else out, ::initiative)
             }
             if (cut > 0) {
                 p {
@@ -752,7 +764,7 @@ private fun FlowContent.plan(model: ToDoModel) {
     if (plan.waiting.isNotEmpty()) {
         div {
             fullOnly()
-            id = model.of.place(WAITING_ANCHOR)
+            id = WAITING_ANCHOR
             table {
                 style = TABLE_STYLE
                 caption {
@@ -784,9 +796,9 @@ private fun FlowContent.plan(model: ToDoModel) {
                                 // A reference stays on one line, a sentence wraps, and so do an address and its title.
                                 style = if (kind == WaitingKind.CIRCLE || notShown || elsewhere != null && elsewhere.ref == null) TD else NARROW
                                 when (kind) {
-                                    WaitingKind.WORK_ITEM -> if (elsewhere == null) item(model, blocker, WARNING) else farBlocker(elsewhere, WARNING)
-                                    WaitingKind.REQUEST -> request(model, blocker)
-                                    WaitingKind.CIRCLE -> circle(model, items)
+                                    WaitingKind.WORK_ITEM -> if (elsewhere == null) item(list, blocker, WARNING) else farBlocker(elsewhere, WARNING)
+                                    WaitingKind.REQUEST -> request(list.of(items.first()), blocker)
+                                    WaitingKind.CIRCLE -> circle(list, items)
                                 }
                                 if (notShown) +" ${message("waiting.notShown")}"
                             }
@@ -794,8 +806,8 @@ private fun FlowContent.plan(model: ToDoModel) {
                                 style = TD
                                 group.group.items.forEachIndexed { index, held ->
                                     if (index > 0) br
-                                    item(model, held)
-                                    +" ${model.items[held]?.title.orEmpty()}"
+                                    item(list, held)
+                                    +" ${list.of(held).items[numberOf(held)]?.title.orEmpty()}"
                                 }
                             }
                         }
@@ -824,7 +836,7 @@ private fun FlowContent.plan(model: ToDoModel) {
                     li {
                         style = BULLET
                         +"${message("anomaly.${anomaly.kind.name}")} (${anomaly.items.size})${colon()}"
-                        references(anomaly.items) { item(model, it) }
+                        references(anomaly.items) { item(list, it) }
                     }
                 }
             }
@@ -832,20 +844,31 @@ private fun FlowContent.plan(model: ToDoModel) {
     }
 }
 
+/** What ranks the priorities of each of the [models] on the common scale (product R15, R45); `null` when they all have the same scale. */
+private fun ranks(models: List<ToDoModel>): String? {
+    if (models.distinctBy { it.dependencies.priorityScale to it.of.profile.priorityRanks }.size < 2) return null
+    return models.joinToString(" · ") { model ->
+        val scale = model.dependencies.priorityScale
+        val given = model.of.profile.priorityRanks
+        val said = scale.withIndex().joinToString(", ") { (level, label) -> "$label = ${given.getOrElse(level) { level + 1 }}" }
+        model.of.said(if (scale.isEmpty()) message("how.ranks.none") else if (given.isEmpty()) said else "$said ${message("how.ranks.given")}")
+    }
+}
+
 /** The links of a circle, "#a waits for #b, #b waits for #a" (plan-order R7). */
-private fun FlowContent.circle(model: ToDoModel, items: List<Long>) {
+private fun FlowContent.circle(list: OneList, items: List<Long>) {
     +"${message("waiting.circle")}${colon()}"
-    val links = items.flatMap { held -> model.releases.openBlockers[held].orEmpty().filter { it in items }.map { held to it } }
+    val links = items.flatMap { held -> list.waitsFor(held, items).map { held to it } }
     links.forEachIndexed { index, (held, blocker) ->
         if (index > 0) +", "
-        item(model, held, WARNING)
+        item(list, held, WARNING)
         +" ${message("waiting.waitsFor")} "
-        item(model, blocker, WARNING)
+        item(list, blocker, WARNING)
     }
 }
 
 /** The header and the lines of a queue, one column per datum (work-queues R27); the short copy leaves the lines [out]. */
-private fun TABLE.queueRows(model: ToDoModel, queue: InitiativeQueue, named: Boolean, out: Set<Long>, initiative: (Int?) -> String) {
+private fun TABLE.queueRows(list: OneList, queue: InitiativeQueue, named: Boolean, out: Set<Long>, initiative: (Int?) -> String) {
     thead {
         tr {
             // No line left for the short copy: its columns would stand over nothing.
@@ -861,7 +884,7 @@ private fun TABLE.queueRows(model: ToDoModel, queue: InitiativeQueue, named: Boo
     tbody {
         for (line in queue.lines) {
             val number = line.line.item
-            val cached = model.items[number]
+            val cached = list.of(number).items[numberOf(number)]
             tr {
                 if (number in out) fullOnly()
                 if (named) {
@@ -873,14 +896,14 @@ private fun TABLE.queueRows(model: ToDoModel, queue: InitiativeQueue, named: Boo
                             span {
                                 style = DIM
                                 +" ${message("line.via")} "
-                                item(model, via, DIM)
+                                item(list, via, DIM)
                             }
                         }
                     }
                 }
                 td {
                     style = NARROW
-                    item(model, number)
+                    item(list, number)
                 }
                 td {
                     style = TD
@@ -910,7 +933,7 @@ private fun TABLE.queueRows(model: ToDoModel, queue: InitiativeQueue, named: Boo
                 }
                 td {
                     style = TD
-                    dependencies(model, line)
+                    dependencies(list, line)
                 }
             }
         }
@@ -918,14 +941,14 @@ private fun TABLE.queueRows(model: ToDoModel, queue: InitiativeQueue, named: Boo
 }
 
 /** What ties a line to other items (work-queues R27), its parts separated by " · "; nothing for a line on its own. */
-private fun FlowContent.dependencies(model: ToDoModel, line: InitiativeLine) {
+private fun FlowContent.dependencies(list: OneList, line: InitiativeLine) {
     val parts = mutableListOf<FlowContent.() -> Unit>()
     val unblocks = line.line.unblocks
     val elsewhere = line.line.unblocksElsewhere
     if (unblocks.isNotEmpty() || elsewhere.isNotEmpty()) {
         parts += {
             +"${message("line.unblocks")} "
-            references(unblocks) { item(model, it) }
+            references(unblocks) { item(list, it) }
             if (unblocks.isNotEmpty() && elsewhere.isNotEmpty()) +", "
             references(elsewhere) { far(it, linkStyle = LINK) }
         }
@@ -933,17 +956,17 @@ private fun FlowContent.dependencies(model: ToDoModel, line: InitiativeLine) {
     line.line.inheritsFrom?.takeIf { it !in unblocks }?.let { source ->
         parts += {
             +"${message("line.priorityFor")} "
-            item(model, source)
+            item(list, source)
         }
     }
     if (line.blockedBy.isNotEmpty()) {
         // After unblocking, each blocker is a line above: its order, not a fault (plan-order R8).
         parts += {
             +"${message("line.after")} "
-            references(line.blockedBy) { item(model, it) }
+            references(line.blockedBy) { item(list, it) }
         }
     } else {
-        blockedBy(model, line.line.item)?.let { parts += it }
+        blockedBy(list.of(line.line.item), numberOf(line.line.item))?.let { parts += it }
     }
     parts.forEachIndexed { index, part ->
         if (index > 0) +" · "
@@ -977,6 +1000,9 @@ private fun <T> FlowContent.references(items: List<T>, reference: FlowContent.(T
 /** "#<number>", after the name of its tracker in a product of several (product R3), linked to the cached item's address, else to the address the profile gives for a work item. */
 private fun FlowContent.item(model: ToDoModel, number: Long, linkStyle: String = LINK) =
     linked("${model.of.ref(number)}", model.items[number]?.webUrl ?: model.dependencies.workItemAddress?.replace("{id}", "$number"), linkStyle)
+
+/** The reference of the work item that [key] stands for in the [list]. */
+private fun FlowContent.item(list: OneList, key: Long, linkStyle: String = LINK) = item(list.of(key), numberOf(key), linkStyle)
 
 /** "<request word> #<number>", linked when the profile gives the address of a request. */
 private fun FlowContent.request(model: ToDoModel, number: Long) =
