@@ -41,6 +41,7 @@ import kotlinx.html.h1
 import kotlinx.html.header
 import kotlinx.html.hidden
 import kotlinx.html.id
+import kotlinx.html.img
 import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.li
@@ -195,7 +196,11 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
         // The first row stands on the band of the suite, as wide as the window; the row keeps the width of the page (application-theme R24).
         div("app-band") {
             div("app-row") {
-                span("app-name") { +"HERMES" }
+                span("app-name") {
+                    // Without a text of its own: the name says it.
+                    img(alt = "", src = "$ASSETS/logo.svg")
+                    +"HERMES"
+                }
                 nav("tabs") {
                     attributes["aria-label"] = message("nav.label")
                     ul {

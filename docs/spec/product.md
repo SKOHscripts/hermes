@@ -1737,8 +1737,9 @@ repeated for several.
   public products, was right 93 times in 104 and 54 in 62 on four others. Two teams give one title to two lists of things
   to do, such as the findings of an audit in each application; and two defects of one feature are described alike. The
   rule in place was then set on these seven, and judged once on three products that nobody had read. It is just above
-  90 % without the same title, and under it where robots write: leaving out what a robot opened is the next thing to
-  measure. Rejected: tuning again on the products of the judgement.
+  90 % without the same title, and under it where robots write. What a robot opened is compared like the rest (owner,
+  2026-12-29): a wrong proposal is refused once, and it changes no figure; it may take one of the 20 lines shown (R44), and
+  the insight K3 may name it (`insights.md`). Rejected: tuning again on the products of the judgement.
 - **A line that many work items bear is not compared** (2026-12-29, #258, R21): the forms of the issues made wrong pairs.
 - **An answer is about two work items, whatever the group** (2026-12-29, #258, R23): a third one that comes later is
   proposed with those already confirmed, and one refused pair does not lose the others. Rejected: an answer about the
