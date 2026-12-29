@@ -31,6 +31,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.checkWriteLock
 import com.skohscripts.hermes.core.guardDescription
 import com.skohscripts.hermes.core.guards.DescriptionRules
+import com.skohscripts.hermes.core.product.displayedNames
 import com.skohscripts.hermes.providers.allowance
 import com.skohscripts.hermes.providers.decoded
 import com.skohscripts.hermes.providers.forTracker
@@ -354,6 +355,7 @@ class GitHubTracker(
         milestone = issue["milestone"]["title"].text().ifEmpty { null },
         milestoneDueDate = day(issue["milestone"]["dueOn"]),
         assignees = issue["assignees"]["nodes"].seen().map { it["login"].text() },
+        assigneeNames = displayedNames(issue["assignees"]["nodes"].seen().map { it["login"].text() to it["name"].text() }),
         author = issue["author"]["login"].text().ifEmpty { null },
         createdAt = issue["createdAt"].text().ifEmpty { null },
         updatedAt = issue["updatedAt"].text().ifEmpty { null },
@@ -518,7 +520,7 @@ class GitHubTracker(
         private fun issues(name: String, node: String) = listQuery(name, "issues(first: 100, after: \$after, orderBy: {field: CREATED_AT, direction: ASC})", node)
 
         private const val HOME = "repository { fullDatabaseId }"
-        private const val ITEM_FIELDS = "number title state stateReason url body createdAt updatedAt closedAt author { login } assignees(first: 20) { nodes { login } } " +
+        private const val ITEM_FIELDS = "number title state stateReason url body createdAt updatedAt closedAt author { login } assignees(first: 20) { nodes { login name } } " +
             "labels(first: 100) { nodes { name } } milestone { title dueOn } comments { totalCount } $HOME"
         private const val COMMENT = "body createdAt author { __typename login ... on User { name } }"
         private const val FAMILY_FIELDS = "number title state body $HOME comments(first: 100) { nodes { $COMMENT } }"

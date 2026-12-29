@@ -509,8 +509,10 @@ class FakeGitLab(private val token: String) {
         put("description", item.description)
         put("labels", JsonArray(item.labels.map(::JsonPrimitive)))
         put("milestone", item.milestone?.let { title -> buildJsonObject { put("title", title); put("due_date", item.milestoneDueDate) } } ?: JsonNull)
-        put("assignees", JsonArray(item.assignees.map { buildJsonObject { put("username", it) } }))
-        put("author", item.author?.let { buildJsonObject { put("username", it) } } ?: JsonNull)
+        // The addresses are what a connector must leave alone (product R32).
+        fun user(username: String) = buildJsonObject { put("username", username); put("name", item.assigneeNames[username]); put("public_email", "$username@people.example.org") }
+        put("assignees", JsonArray(item.assignees.map(::user)))
+        put("author", item.author?.let(::user) ?: JsonNull)
         put("created_at", item.createdAt)
         put("updated_at", item.updatedAt)
         put("closed_at", item.closedAt)
