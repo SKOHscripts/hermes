@@ -1142,9 +1142,9 @@ Acceptance, by the owner:
     its status. Where a link can be written comes with R24;
   - `SameWork.kt`: titles, closeness, proposals (R21, R22);
   - `Groups.kt` (R27, R65): `subjectsOf` makes the subjects from what each tracker gives (`SubjectSource`: its cached
-    work items, its theme labels and what a person said of its labels), `subjectKey` is what two names are compared
-    by, `subjectsBorne` tells the subjects that a work item takes part in for an initiative, and `afterRename` what a
-    person said once labels are renamed. The product releases and the people (R28 to R32) come there;
+    work items, its theme labels and what a person said of its labels), `subjectsBorne` tells the subjects that a work
+    item takes part in for an initiative, and `afterRename` what a person said once labels are renamed. The product
+    releases and the people (R28 to R32) come there;
   - `ProductForecast.kt`: the trials by tracker over the same weeks, and the dates that do not hold (R33 to R36).
 - `HeldTracker.kt`: `behindAccess(settings, tracker)` puts a tracker whose access is "read" behind a lock that refuses
   every write (R7), in front of the lock of the dry run, and that does not declare "writes" nor "description writes" any

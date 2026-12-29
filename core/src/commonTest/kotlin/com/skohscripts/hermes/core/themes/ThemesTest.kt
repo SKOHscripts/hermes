@@ -1,7 +1,15 @@
 package com.skohscripts.hermes.core.themes
 
+import com.skohscripts.hermes.core.product.FarItem
+import com.skohscripts.hermes.core.product.ItemRef
+import com.skohscripts.hermes.core.product.numberOf
+import com.skohscripts.hermes.core.product.onCommonScale
+import com.skohscripts.hermes.core.product.placeOf
+import com.skohscripts.hermes.core.product.planKey
 import com.skohscripts.hermes.core.queues.Importance
 import com.skohscripts.hermes.core.queues.PlanItem
+import com.skohscripts.hermes.core.queues.PlanSource
+import com.skohscripts.hermes.core.queues.QueueRules
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -69,6 +77,31 @@ class ThemesTest {
         val billing = themesOverview(items, rules).first()
         assertEquals(listOf(StateCount("ready", 1, false), StateCount("doing", 1, false), StateCount("review", 1, true), StateCount("blocked", 1, false)), billing.figures.byState)
         assertEquals(listOf(StateCount("ready", 1, false)), themesOverview(items, rules)[1].figures.byState)
+    }
+
+    /** product R64: the report of a subject over several trackers counts each work item once, by the workflow of its own tracker: the progress is that of all of them, not the mean; the order is one, a state counting by the share of its workflow, a blocker of the other tracker before what it holds. */
+    @Test
+    fun reportsTheWorkItemsOfSeveralTrackers() {
+        val short = ThemeRules("/", listOf("todo", "wip"), emptyList())
+        val app = listOf(PlanItem(1, workflowState = "doing", priority = 2, themes = listOf("search")), PlanItem(2, open = false, themes = listOf("search")), PlanItem(3, workflowState = "ready", themes = listOf("ops")))
+        // Two labels of the subject on one work item, one closed without being done, and one that the third of app waits for.
+        val lib = listOf(
+            PlanItem(1, workflowState = "wip", priority = 2, themes = listOf("find", "lookup")), PlanItem(2, workflowState = "todo", priority = 3, themes = listOf("find")),
+            PlanItem(3, open = false, notDelivered = true, themes = listOf("find")), PlanItem(4, priority = 2, themes = listOf("find")),
+        )
+        val sources = onCommonScale(listOf(PlanSource(app + PlanItem(4, workflowState = "ready", priority = 1, themes = listOf("search"), blockedElsewhere = listOf(FarItem("", ref = ItemRef("lib", 2)))), QueueRules(), ":", name = "app"), PlanSource(lib, QueueRules(), "/", name = "lib")))
+        val report = subjectReport(sources.flatMap { it.items }, "search", { if (placeOf(it.id) == 0) rules else short }) { item -> item.themes.any { it in listOf("search", "find", "lookup") } }
+        // app: closed 1, doing 2/5, ready 1/5; lib: wip 2/3, todo 1/3, none 0: 2.6 of 6.
+        val figures = report.figures
+        assertEquals(listOf(6, 5, 1, 43, 17), listOf(figures.total, figures.open, figures.closed, figures.progress, figures.closedPercent))
+        assertEquals(listOf("ready 1", "doing 1", "todo 1", "wip 1"), figures.byState.map { "${it.state} ${it.count}" })
+        // lib#2 takes the priority of app#4, which waits for it; then, at one priority, wip is 2/3 of its way and doing 2/5.
+        assertEquals(listOf("1#2", "0#4", "1#1", "0#1", "1#4"), report.openItems.map { "${placeOf(it)}#${numberOf(it)}" })
+        assertEquals(1 to listOf(planKey(1, 2)), report.blockedCount to report.openBlockers[4L])
+        assertEquals(listOf(planKey(1, 4)), report.withoutState)
+        // The row of the same work items has the same figures.
+        val own = sources.flatMap { it.items }.filter { item -> item.themes.any { it != "ops" } }
+        assertEquals(figures to 1, themeRow("search", own) { if (placeOf(it.id) == 0) rules else short }.let { it.figures to it.withoutState })
     }
 
     /** themes R5: the open items that bear no theme. */

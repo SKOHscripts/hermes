@@ -1,14 +1,18 @@
 package com.skohscripts.hermes.core.queues
 
+import com.skohscripts.hermes.core.product.compared
 import kotlinx.serialization.Serializable
 import kotlin.math.round
 
-/** An initiative: the [themes] it covers, without the label prefix, and its [weight], 0 or more (work-queues § Business rules). */
+/**
+ * An initiative: the [themes] it covers, without the label prefix, and its [weight], 0 or more (work-queues § Business rules); and the
+ * [subjects] of the product that it covers in every tracker of the list, by name (product R45), which the settings kept before do not have.
+ */
 @Serializable
-data class Initiative(val name: String, val themes: List<String>, val weight: Int)
+data class Initiative(val name: String, val themes: List<String>, val weight: Int, val subjects: List<String> = emptyList())
 
 /** A row of initiatives as a user typed it (work-queues R12). */
-data class InitiativeRow(val name: String, val themes: List<String>, val weight: String?)
+data class InitiativeRow(val name: String, val themes: List<String>, val weight: String?, val subjects: List<String> = emptyList())
 
 /**
  * A line of a queue shared between initiatives: its [initiative] is an index in the list, `null` for the other themes,
@@ -45,7 +49,7 @@ data class Share(val initiative: Int?, val weight: Int, val percent: Int)
 
 /**
  * What the plan takes of a tracker, one of several or alone (work-queues R20, product R45): its [items], the [rules] and the
- * [themeSeparator] of its profile, and the settings of its "To do": its [initiatives], which cover its themes only, the weight of
+ * [themeSeparator] of its profile, and the settings of its "To do": its [initiatives], which cover its themes, and the subjects of the product in every source, the weight of
  * the themes that none covers and the limit of its queues, 0 for none. [name] is that of the tracker, and [ranks] those of the levels
  * of its priorities on the common scale, each its own rank when there are none (product R15).
  */
@@ -82,8 +86,9 @@ fun normalizeInitiatives(rows: List<InitiativeRow>, themePrefix: String): List<I
         val theme = typed.trim()
         if (themePrefix.isNotEmpty() && theme.startsWith(themePrefix, ignoreCase = true)) theme.substring(themePrefix.length).trim() else theme
     }.filter { it.isNotEmpty() }.distinct()
-    if (name.isEmpty() || themes.isEmpty()) return@mapNotNull null
-    Initiative(name, themes, if (row.weight == null) 1 else row.weight.trim().toIntOrNull()?.coerceAtLeast(0) ?: 1)
+    val subjects = row.subjects.map(String::trim).filter { compared(it).isNotEmpty() }.distinctBy(::compared)
+    if (name.isEmpty() || (themes.isEmpty() && subjects.isEmpty())) return@mapNotNull null
+    Initiative(name, themes, if (row.weight == null) 1 else row.weight.trim().toIntOrNull()?.coerceAtLeast(0) ?: 1, subjects)
 }
 
 /** Interleaves [lists] by smooth weighted round-robin; the lists of weight 0 come last, whole (work-queues R13). */
@@ -129,11 +134,15 @@ fun initiativePlan(sources: List<PlanSource>, today: String): InitiativePlan {
     val ranked = sources.flatMap { source -> source.initiatives.mapIndexed { rank, initiative -> Triple(rank, source, initiative) } }.sortedBy { it.first }
     val initiatives = ranked.map { it.third }
     val ordering = Ordering(sources.flatMap { it.items }, today, queueLimit) { sourceOf.getValue(it.id).rules }
+    val subjects = initiatives.map { it.subjects.map(::compared) }
     val other = initiatives.size
     val weights = initiatives.map { it.weight } + otherWeight
     val own = ordering.open.mapValues { (id, item) ->
         val source = sourceOf.getValue(id)
-        ranked.indexOfFirst { (_, of, initiative) -> of === source && initiative.covers(item, source.themeSeparator) }.takeIf { it >= 0 } ?: other
+        ranked.indices.firstOrNull { index ->
+            val (_, of, initiative) = ranked[index]
+            of === source && initiative.covers(item, source.themeSeparator) || subjects[index].any { it in item.subjects }
+        } ?: other
     }
 
     // R14: the best rank among its own and those of what it unblocks; itself wins a tie, then the lowest number.

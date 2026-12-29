@@ -72,14 +72,17 @@ private fun weight(item: PlanItem, rules: ThemeRules): Double {
 
 private fun percent(part: Double, whole: Int) = if (whole == 0) 0 else round(100 * part / whole).toInt()
 
-private fun figures(items: List<PlanItem>, rules: ThemeRules): ThemeFigures {
+/** The figures of [items], each read by the rules that [rulesOf] gives of its tracker; the states of several workflows follow each other. */
+private fun figures(items: List<PlanItem>, rulesOf: (PlanItem) -> ThemeRules): ThemeFigures {
     val open = items.filter { it.open }
     val closed = items.size - open.size
-    val counts = open.groupingBy { rules.rank(it.workflowState) }.eachCount()
     return ThemeFigures(
         items.size, open.size, closed, open.count { it.importance == Importance.MUST_HAVE }, open.count { it.importance == Importance.OPTIONAL },
-        percent(items.sumOf { weight(it, rules) }, items.size), percent(closed.toDouble(), items.size),
-        rules.workflowStates.mapIndexedNotNull { rank, state -> counts[rank]?.let { StateCount(state, it, rules.nearFinal(state)) } },
+        percent(items.sumOf { weight(it, rulesOf(it)) }, items.size), percent(closed.toDouble(), items.size),
+        open.groupBy(rulesOf).flatMap { (rules, own) ->
+            val counts = own.groupingBy { rules.rank(it.workflowState) }.eachCount()
+            rules.workflowStates.mapIndexedNotNull { rank, state -> counts[rank]?.let { StateCount(state, it, rules.nearFinal(state)) } }
+        },
     )
 }
 
@@ -103,15 +106,22 @@ fun themesOverview(items: List<PlanItem>, rules: ThemeRules, known: Collection<S
     val groups = sortedMapOfThemes(items)
     val names = groups.keys + known
     return groups.map { (name, borne) ->
-        val group = borne.filterNot { it.notDelivered }
         val parts = name.split(rules.separator)
-        val (open, closed) = group.partition { it.open }
-        ThemeRow(
-            name, parts.last(), parts.size - 1, if (parts.size > 1) parts.dropLast(1).joinToString(rules.separator) else null,
-            names.any { it.startsWith(name + rules.separator) }, figures(group, rules), open.count { stateless(it, rules) },
-            open.sortedWith(compareBy(::importanceRank).thenBy { it.priority ?: NO_PRIORITY }).map { it.id }, closed.map { it.id },
+        themeRow(name, borne) { rules }.copy(
+            shortName = parts.last(), depth = parts.size - 1, parent = if (parts.size > 1) parts.dropLast(1).joinToString(rules.separator) else null,
+            hasChildren = names.any { it.startsWith(name + rules.separator) },
         )
     }
+}
+
+/** The row of the [items] that bear one thing of that [name], alone in its tree: a theme, or a subject over several trackers, each work item read by the rules that [rulesOf] gives of its own (product R43). */
+fun themeRow(name: String, items: List<PlanItem>, rulesOf: (PlanItem) -> ThemeRules): ThemeRow {
+    val group = items.filterNot { it.notDelivered }
+    val (open, closed) = group.partition { it.open }
+    return ThemeRow(
+        name, name, 0, null, false, figures(group, rulesOf), open.count { stateless(it, rulesOf(it)) },
+        open.sortedWith(compareBy(::importanceRank).thenBy { it.priority ?: NO_PRIORITY }).map { it.id }, closed.map { it.id },
+    )
 }
 
 private fun sortedMapOfThemes(items: List<PlanItem>): Map<String, List<PlanItem>> =
@@ -124,14 +134,21 @@ fun itemsWithoutTheme(items: List<PlanItem>): List<PlanItem> = items.filter { it
  * The report of [theme], a name without label prefix (themes R6): the items that bear exactly that theme, the open
  * ones in the order of [processingOrder] over every item of [items]. A theme no item bears gives an empty report.
  */
-fun themeReport(items: List<PlanItem>, theme: String, rules: ThemeRules): ThemeReport {
-    val own = items.filter { theme in it.themes && !it.notDelivered }
-    val ordering = Ordering(items, QueueRules(nearFinalStates = rules.nearFinalStates, dueSoonDays = 0), EPOCH, 0)
-    val rank = processingOrder(ordering, rules).withIndex().associate { (index, id) -> id to index }
+fun themeReport(items: List<PlanItem>, theme: String, rules: ThemeRules): ThemeReport = subjectReport(items, theme, { rules }) { theme in it.themes }
+
+/**
+ * The report of the work items of [items] that [bears] says are of the subject [name], over several trackers that
+ * [com.skohscripts.hermes.core.product.onCommonScale] put on one scale (product R64): each is read by the rules that [rulesOf] gives of its
+ * tracker, and the order is one over them all.
+ */
+fun subjectReport(items: List<PlanItem>, name: String, rulesOf: (PlanItem) -> ThemeRules, bears: (PlanItem) -> Boolean): ThemeReport {
+    val own = items.filter { bears(it) && !it.notDelivered }
+    val ordering = Ordering(items, EPOCH, 0) { QueueRules(nearFinalStates = rulesOf(it).nearFinalStates, dueSoonDays = 0) }
+    val rank = processingOrder(ordering, rulesOf).withIndex().associate { (index, id) -> id to index }
     val open = own.filter { it.open }.sortedBy { rank.getValue(it.id) }
     val blockers = open.associate { it.id to ordering.openBlockers(it.id) }
     return ThemeReport(
-        theme, figures(own, rules), open.filter { stateless(it, rules) }.map { it.id }, open.count { blockers.getValue(it.id).isNotEmpty() || it.requestBlockers.isNotEmpty() || it.blockedElsewhere.isNotEmpty() },
+        name, figures(own, rulesOf), open.filter { stateless(it, rulesOf(it)) }.map { it.id }, open.count { blockers.getValue(it.id).isNotEmpty() || it.requestBlockers.isNotEmpty() || it.blockedElsewhere.isNotEmpty() },
         open.map { it.id }, own.filter { !it.open }.map { it.id }, blockers,
     )
 }
@@ -150,17 +167,19 @@ private val URGENCY: Comparator<PlanItem> = compareBy<PlanItem>(::importanceRank
  * The open items in the order they should be handled (themes R7): by urgency, an item taking the strongest urgency
  * among itself and what it unblocks, then the items that wait for nothing first, then the most advanced state, an
  * item without state or in the blocked state after the others and a nearly done one last, then by number. The plan
- * by release lists its items in the same order (work-queues R36).
+ * by release lists its items in the same order (work-queues R36). [rulesOf] gives the rules of the tracker of an item: the
+ * states of several workflows compare by the share of the way that each one is (product R64).
  */
-internal fun processingOrder(ordering: Ordering, rules: ThemeRules): List<Long> {
+internal fun processingOrder(ordering: Ordering, rulesOf: (PlanItem) -> ThemeRules): List<Long> {
     val open = ordering.open
     val urgency = open.mapValues { (id, item) -> (ordering.dependents.getValue(id).map(open::getValue) + item).minWith(URGENCY) }
-    fun stateRank(item: PlanItem): Pair<Int, Int> {
-        val rank = rules.rank(item.workflowState)
+    fun stateRank(item: PlanItem): Pair<Int, Double> {
+        val rules = rulesOf(item)
+        val way = weight(item, rules)
         return when {
-            rank < 0 || rules.blockedState(item.workflowState) -> 1 to 0
-            rules.nearFinal(item.workflowState) -> 2 to rank
-            else -> 0 to -rank
+            way == 0.0 -> 1 to way
+            rules.nearFinal(item.workflowState) -> 2 to way
+            else -> 0 to -way
         }
     }
     return open.keys.sortedWith(
