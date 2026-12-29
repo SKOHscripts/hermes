@@ -115,6 +115,14 @@ internal fun Route.subjectPage(covered: List<Reached>, trackers: List<Reached>, 
         val lines = withContext(Dispatchers.IO) { shown.map { it.of }.ifEmpty { covered }.map { it to store.refreshTime(it.profile.deliveryTracker) } }
         val said = notice.take()
         val writes = call.viewer.let { it == null || Permission.WORK_ITEMS_WRITE in it.permissions }
+        val closest = if (!writes) emptyMap() else {
+            val own = whole.labels.map { it.place to it.label }.toSet()
+            val items = sources.flatMapIndexed { place, source -> source.items.filter { item -> item.labels.any { place to it in own } }.map { covered[place].ref(it.number) to it } }
+            sources.withIndex().associate { (place, source) ->
+                val labelled = source.items.flatMap { item -> item.labels.distinct().map { it to item } }.groupBy({ it.first }, { it.second }).filterKeys { place to it !in own }
+                place to insights?.same?.closestLabels(items, covered[place], labelled).orEmpty()
+            }
+        }
         call.respondHtml {
             pageHead(message("theme.pageTitle", subject.name))
             page("/themes", call.viewer, WIDE) {
@@ -128,7 +136,7 @@ internal fun Route.subjectPage(covered: List<Reached>, trackers: List<Reached>, 
                 report(reported) {
                     labels(subject, shown, keeping(kept, subjectAddress(subject.name)), writes)
                     out(whole, covered, sources, keeping(kept, subjectAddress(subject.name)), writes)
-                    if (writes) add(whole, covered, sources, keeping(kept, subjectAddress(subject.name)))
+                    if (writes) add(whole, covered, sources, closest, keeping(kept, subjectAddress(subject.name)))
                 }
             }
         }
@@ -211,8 +219,8 @@ private fun FlowContent.out(subject: Subject, covered: List<Reached>, sources: L
     }
 }
 
-/** The choice of a label to add to the [subject] (product R65): those that the work items of each tracker bear, its themes first. */
-private fun FlowContent.add(subject: Subject, covered: List<Reached>, sources: List<SubjectSource>, path: String) = fold("add-label", message("subject.add"), message("subject.add.holds")) {
+/** The choice of a label to add to the [subject] (product R65): the [closest] of each tracker by the texts of their work items (R28), then all those that they bear, its themes first. */
+private fun FlowContent.add(subject: Subject, covered: List<Reached>, sources: List<SubjectSource>, closest: Map<Int, List<String>>, path: String) = fold("add-label", message("subject.add"), message("subject.add.holds")) {
     val own = subject.labels.map { it.place to it.label }.toSet()
     form(action = path, method = FormMethod.post) {
         hiddenInput(name = "in") { value = "yes" }
@@ -226,15 +234,17 @@ private fun FlowContent.add(subject: Subject, covered: List<Reached>, sources: L
                         value = ""
                         +message("subject.add.choose")
                     }
-                    // The place of the closest labels by their texts (product R28).
-                    sources.forEachIndexed { place, source ->
-                        val labels = source.items.flatMapTo(sortedSetOf()) { it.labels }.filter { place to it !in own }.partition { source.nameOf(it) != null }.toList().flatten()
-                        if (labels.isNotEmpty()) optGroup(covered[place].name.orEmpty()) {
+                    fun choices(place: Int, name: String, labels: List<String>) {
+                        if (labels.isNotEmpty()) optGroup(name) {
                             for (label in labels) option {
                                 value = "${covered[place].name} $label"
                                 +label
                             }
                         }
+                    }
+                    for ((place, labels) in closest) choices(place, message("subject.add.closest", covered[place].name.orEmpty()), labels)
+                    sources.forEachIndexed { place, source ->
+                        choices(place, covered[place].name.orEmpty(), source.items.flatMapTo(sortedSetOf()) { it.labels }.filter { place to it !in own }.partition { source.nameOf(it) != null }.toList().flatten())
                     }
                 }
             }

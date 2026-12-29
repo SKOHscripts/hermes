@@ -276,7 +276,7 @@ What this version does not do with several trackers:
 - the page "Links" and its requests are those of one tracker, the first of the list that takes part in the links, and
   the profile has one request tracker at most;
 - HERMES does not say which themes of two trackers are the same subject under two names: you say it;
-- HERMES does not say when two work items of two trackers are the same work;
+- what you confirm about two work items stays in HERMES: it writes no link in the trackers;
 - a release of the product has no projected end, no chance to be on time and no place in a roadmap: the dates of
   "Releases" are each those of one tracker;
 - an open milestone is proposed with others by its title or its version number only: any other group is made by hand;
@@ -300,6 +300,14 @@ release without asking. You may also make a release by hand, from milestones, fr
 descendants in every tracker, or both. Its page gives the progress, the burn-up and the scope growth, each work item
 counted once, and says what is missing when a tracker could not be read. "Set aside" takes a release out of the pages
 and keeps it; "Take back" returns it. HERMES writes nothing of it to the trackers.
+
+From version 1.3.0, HERMES finds the same work opened in two trackers or more. On "Product", under "The same work in
+several trackers, to confirm", it proposes the work items created within 30 days of each other whose texts are close, with
+the reason. On public projects, 9 proposals in 10 were right, and it does not see every pair. Say what they are, then
+"Confirm": the same work, one moved to the other, related, or one that blocks the other. "Not the same work" refuses for
+good. The answer counts at once, and in HERMES only: "Work items" then shows the same work together, each work item still
+counted, and one that you said is blocked waits in "To do". "Answers given" lists what you said, and "Take back" returns
+to before. For any work item, "Closest items in the other trackers" gives the three closest of each, to help you search.
 
 The rules are in the [product specification](../spec/product.md).
 

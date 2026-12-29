@@ -1014,6 +1014,13 @@ private fun FlowContent.dependencies(list: OneList, line: InitiativeLine) {
     } else {
         blockedBy(list.of(line.line.item), numberOf(line.line.item))?.let { parts += it }
     }
+    val (of, number) = list.of(line.line.item) to numberOf(line.line.item)
+    of.same[number]?.let { all ->
+        parts += {
+            +"${message("sameWork.with")} "
+            references(all.filter { it.ref != of.of.ref(number) }) { far(it, linkStyle = LINK) }
+        }
+    }
     parts.forEachIndexed { index, part ->
         if (index > 0) +" · "
         part()

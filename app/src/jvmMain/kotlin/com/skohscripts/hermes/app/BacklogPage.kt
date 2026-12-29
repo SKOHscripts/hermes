@@ -159,13 +159,19 @@ private class Inventory(
     val old: List<String>,
 ) {
     /** The items of the trackers shown, one tracker after the other, a child under its parent whichever tracker holds it (backlog R20, product R18). */
-    val order = inventoryOrder(
-        shown.flatMap { one -> one.items.map { InventoryRow(one, it) } },
-        shown.flatMap { one ->
+    val order = run {
+        val items = shown.flatMap { one -> one.items.map { InventoryRow(one, it) } }
+        val parents = shown.flatMap { one ->
             one.hierarchy?.parents.orEmpty().map { (child, parent) -> one.of.ref(child) to one.of.ref(parent) } +
                 one.links?.parents.orEmpty().mapNotNull { (child, parent) -> parent.ref?.let { one.of.ref(child) to it } }
-        }.toMap(),
-    ) { it.ref }
+        }.toMap()
+        // The same work follows the first of it that the list has, as a child its parent, without being one (product R25).
+        val listed = items.map { it.ref }.toSet()
+        val twins = items.mapNotNull { row -> row.of.links?.same?.get(row.item.number)?.firstOrNull { it.ref in listed }?.ref?.takeIf { it != row.ref }?.let { row.ref to it } }.toMap()
+        val placed = inventoryOrder(items, twins + parents) { it.ref }
+        val children = placed.children.filter { (child, parent) -> parents[child] == parent }
+        placed.copy(children = children, childCounts = children.values.groupingBy { it }.eachCount())
+    }
 
     /** Each item, then its tasks, which the cache does not hold: read only, without a box (backlog R20). */
     val rows = order.items.flatMap { row -> listOf(row) + row.of.hierarchy?.tasks?.get(row.item.number).orEmpty().map { InventoryRow(row.of, row.item, it) } }
@@ -418,6 +424,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
                         model.order.children[row.ref]?.let { parent -> under { +message("hierarchy.childOf"); +" "; linked("$parent", row.of.addresses[parent.number]) } }
                     }
                     model.order.childCounts[row.ref]?.let { under { +message("hierarchy.children", it) } }
+                    row.of.links?.same?.get(item.number)?.let { all -> under { +message("sameWork.with"); +" "; farItems(all.filter { it.ref != row.ref }) } }
                     row.of.links?.mentions?.get(item.number)?.let { others -> under { +message("elsewhere.mentioned"); +" "; farItems(others) } }
                     row.of.hierarchy?.lastComments?.get(item.number)?.let { comment ->
                         val by = listOf(comment.author, comment.day).filter { it.isNotEmpty() }.joinToString(", ")

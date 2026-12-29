@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.forecast.Throughput
 import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.insights.Fact
+import com.skohscripts.hermes.core.product.FarItem
 import com.skohscripts.hermes.core.product.SubjectSource
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.product.onCommonScale
@@ -81,6 +82,8 @@ internal class ToDoModel(
     val throughput: Throughput,
     /** The cached items as the planner sees them, by number, for the lines of the view by release (R39). */
     val planned: Map<Long, PlanItem>,
+    /** Those that a person confirmed as the same work, by number, itself included (product R25). */
+    val same: Map<Long, List<FarItem>> = emptyMap(),
 )
 
 /**
@@ -164,6 +167,7 @@ internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?
         releases = releasePlan(planned, ThemeRules(separator, dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel), throughput.perWeek, day),
         throughput = throughput,
         planned = planned.associateBy { it.id },
+        same = links?.same.orEmpty(),
     )
 }
 

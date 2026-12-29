@@ -434,7 +434,7 @@ taken alone.
     work item of each tracker at most, and a work item is in one proposal at most: the same titles are joined first,
     then the closest texts.
   - The work items that a person confirmed as the same work count as one: another that looks like all that are not yet
-    answered with it is proposed with them. No proposal holds two work items that a person refused together.
+    answered with it is proposed with them. No proposal holds two work items that a person said not to be the same work.
   - HERMES compares the texts in memory, outside any request, within 10 seconds of a change of the cache, and keeps the
     result until the next change. Until then the page shows the last one; before the first one, "To confirm" says that
     HERMES is comparing the work items. With 1,000 work items or fewer, the page compares them itself.
@@ -474,7 +474,8 @@ taken alone.
     and counts until it is closed;
   - *related*: the line "Mentioned with" (R20) of both;
   - *blocks*: a link of R18 on every page, so the other is blocked in "To do", in the panels of the dependencies and
-    under "Waiting for another tracker" (R26). The dependency run (`dependencies.md`) never reads it: it writes in the
+    under "Waiting for another tracker" (R26); not in a tracker whose profile names no section of blockers, where nothing
+    says what blocks a work item (`dependencies.md` R47). The dependency run (`dependencies.md`) never reads it: it writes in the
     trackers, and R24 says when a link may be written there.
 - **R26.** (lot 1) When an open work item waits for a blocker in another tracker, the page "Product" lists it under
   "Waiting for another tracker", the longest wait first: the item, the blocker, its state, its assignee, its release
@@ -515,9 +516,10 @@ taken alone.
     levels separated by ":"; without any, as it was when a person added the label.
   - It covers the trackers whose parts hold `backlog` (R48), one that names no theme labels included, whose labels a
     person may add.
-- **R28.** When a person adds a label to a subject (R65), HERMES gives first, for each tracker, the 5 labels whose work
-  items have the closest texts to those of the subject, under "Closest by their texts", then all of them as before. It
-  selects none. Each side is read on its 30 last work items. Before the first comparison of R21, the list stays as before.
+- **R28.** When a person adds a label to a subject (R65), HERMES gives first, for each tracker of R21, the 5 labels whose
+  work items have the closest texts to those of the subject, under "Closest by their texts", then all of them as before.
+  It selects none. Each side is read on its 30 last work items, and compared by the words alone. Before the first
+  comparison of R21, the list stays as before.
 - **R64.** When `GET /product/subjects/<name>` is requested in a product of two trackers or more that R27 covers, the
   name being that of a subject written in any of the ways that R27 compares as one, HERMES answers the page "<name> ·
   HERMES", headed "Subject <name>", with the header of `themes.md` R4, a line for each tracker shown as in R43, the
@@ -967,7 +969,7 @@ trackers. A group of projects is not a tracker: its projects are listed one by o
 **Closeness of two texts** (R21, R22, R28): the mean of two cosines, between 0 and 1, on the title and the first 5,000
 characters of the description, without code, comments of a template, addresses or references. The first is on the words,
 without accents, the second on the sequences of 3 to 5 characters inside a word, its edges counting as one
-([decision 0017](../decisions/0017-learn-from-tracker-history.md)). Each term weighs (1 + ln n) × (1 + ln((1 + N) / (1 + d))): n times in the text, in d of the
+([decision 0017](../decisions/0017-resemblance-of-texts.md)). Each term weighs (1 + ln n) × (1 + ln((1 + N) / (1 + d))): n times in the text, in d of the
 N work items of the trackers of R21. A line that more than 5 work items of a tracker bear, as those of a form, is not
 compared. This is the comparison by words of `machine-learning.md` R32, without the subjects and without the pack: a
 threshold needs a scale that does not move from one installation to another.
@@ -1070,7 +1072,9 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   `ProductProfileTest.kt::takesTheContextOfTheTracker`, `ProductProfileTest.kt::sharesNoAddressOfAWorkItem`); a GitHub
   repository named without a list is only read (`ProfileTest.kt::readsAGitHubTracker`).
 - R2: with one tracker, every page is the same, byte for byte, as before
-  (`ProductPagesTest.kt::changesNothingForOneTracker`, `ProductPagesTest.kt::hasNoProductPageWithOneTracker`); "To do",
+  (`ProductPagesTest.kt::changesNothingForOneTracker`, `ProductPagesTest.kt::hasNoProductPageWithOneTracker`); "Work items"
+  and the form of a work item, against the pages written before the same work (R25), of which nothing is there
+  (`BacklogEditTest.kt::keepsThePagesOfOneTracker`, `SameWorkPagesTest.kt::hasNothingWithOneTracker`); "To do",
   with its list, its settings and its panels, against the page written before the list of several trackers (R45)
   (`ToDoPageTest.kt::keepsThePageOfOneTracker`); "Themes" and the report of a theme, against the pages written before
   the subjects (R27) (`ThemesPageTest.kt::keepsThePagesOfOneTracker`); "Releases", its roadmap and the page of a release,
@@ -1115,7 +1119,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   planned or is not read again (`ProductPagesTest.kt::goesOnWithoutTheTrackerThatFails`), its steps, and how long it
   lasts
   (`ProductPagesTest.kt::followsTheStepsOfEveryTracker`).
-- R11, R12: a moved item, by the tracker and by its texts; a closing "not planned"
+- R11, R12: a moved item, by the tracker, and as a person says it (`SameWorkPagesTest.kt::dropsWhatAPersonSaysMoved`); a
+  closing "not planned"
   (`ProductItemsTest.kt::countsAMovedItemOnce`, `ProductItemsTest.kt::countsNoDeliveryForNotPlanned`,
   `ProductRefreshTest.kt::dropsTheMovedItems`, `ProductPagesTest.kt::keepsAMovedItemOutAfterAWrite`,
   `EntryDaysTest.kt::settlesWhatWasNotDelivered`; in the cache, the tests of `storage.md` R13, R20, R23 and R25).
@@ -1154,15 +1159,17 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`ResemblanceTest.kt::weighsTheRareWords`, `ResemblanceTest.kt::leavesOutWhatIsNotTheText`), the 3 closest and their words
   (`SameWorkTest.kt::givesTheClosestItems`, `SameWorkPagesTest.kt::givesTheClosestItems`); on the page, a proposal answered in each way
   (`SameWorkPagesTest.kt::proposesTheSameWork`, `SameWorkPagesTest.kt::keepsARefusal`,
-  `SameWorkPagesTest.kt::answersAGroup`, `SameWorkPagesTest.kt::refusesWhatIsNotProposed`), and nothing with one tracker
-  (`SameWorkPagesTest.kt::hasNothingWithOneTracker`, `BacklogEditTest.kt::keepsThePagesOfOneTracker`); the base keeps the
+  `SameWorkPagesTest.kt::answersAGroup`, `SameWorkPagesTest.kt::refusesWhatIsNotProposed`); many work items, compared in
+  the background (`SameWorkPagesTest.kt::comparesManyInTheBackground`); the base keeps the
   answers (`StorageTest.kt::keepsTheAnswersOnTheSameWork`); on the public texts of the measures, at least 90 % of the
   proposals are the same work (acceptance step A2).
-- R70, R71: an answer taken back (`SameWorkPagesTest.kt::takesAnAnswerBack`); a block known to HERMES only, on the pages and
+- R70, R71: an answer taken back, and who may (`SameWorkPagesTest.kt::takesAnAnswerBack`,
+  `SameWorkPagesTest.kt::refusesWhatIsNotProposed`, `StorageTest.kt::keepsTheAnswersOnTheSameWork`); a block known to HERMES only, on the pages and
   not in the dependency run (`SameWorkPagesTest.kt::blocksInThePagesOnly`), a move
   (`SameWorkPagesTest.kt::dropsWhatAPersonSaysMoved`).
-- R24, R25, R26: the three places a link is written, the grouped lines, the waiting list
-  (`CrossLinksTest.kt::writesTheLinkWhereItCan`, `SameWorkPagesTest.kt::groupsTheSameWork`,
+- R25: the grouped lines (`SameWorkPagesTest.kt::groupsTheSameWork`), and what a person confirmed taken as one
+  (`SameWorkTest.kt::joinsWhatIsConfirmed`).
+- R24, R26: the three places a link is written, the waiting list (`CrossLinksTest.kt::writesTheLinkWhereItCan`,
   `::listsWhatWaitsForAnotherTracker`).
 - R27: themes of one name written in other ways, a theme that one tracker alone has, a label added, one taken out, a
   label that no work item bears, two labels of one tracker (`ProductGroupsTest.kt::joinsTheThemesOfOneName`,
@@ -1255,7 +1262,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R43, R44, R46: for the product releases, the table on "Product" and on "Releases", the row of a milestone, the
   distribution by release (`ProductReleasesPageTest.kt::listsTheReleasesOfTheProduct`,
   `ProductReleasesPageTest.kt::joinsTheReleasesInTheReport`).
-- R44: the page, its trackers and who it opens to (`ProductPagesTest.kt::showsTheProduct`,
+- R44: the page, its trackers, what it proposes and who it opens to (`ProductPagesTest.kt::showsTheProduct`,
+  `SameWorkPagesTest.kt::proposesTheSameWork`,
   `ProductPagesTest.kt::hasNoProductPageWithOneTracker`, `ProductPagesTest.kt::opensTheProductToWhoReadsTheWorkItems`).
 - R47: the lacks of the providers (`ProductPagesTest.kt::saysWhatAProviderLacks`).
 - R14: in lot 1, an item without state, in the queues, in their inconsistencies, in the list and in the themes

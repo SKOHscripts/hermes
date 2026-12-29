@@ -309,8 +309,9 @@ class ProductReleasesPageTest {
             suspend fun read(path: String, role: String) = client.get(path) { header(HttpHeaders.Cookie, cookie(role)) }
             for (path in listOf("/product", "/product/releases/$id")) {
                 assertEquals(HttpStatusCode.Forbidden, read(path, "Guest").status, path)
-                assertFalse("action=\"/product/" in read(path, "Reader").bodyAsText(), path)
-                assertTrue("action=\"/product/" in read(path, "Writer").bodyAsText(), path)
+                val writing = Regex("action=\"/product/[^\"]*\" method=\"post\"")
+                assertFalse(writing.containsMatchIn(read(path, "Reader").bodyAsText()), path)
+                assertTrue(writing.containsMatchIn(read(path, "Writer").bodyAsText()), path)
             }
             assertTrue("To confirm" in read("/product", "Reader").bodyAsText())
             for (path in listOf("/product/releases", "/product/releases/$id", "/product/releases/$id/aside")) {

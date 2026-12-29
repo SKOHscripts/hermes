@@ -5,14 +5,20 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.product.movedAway
 import com.skohscripts.hermes.core.dependencies.BlockerStatus
+import com.skohscripts.hermes.core.product.AnsweredPair
 import com.skohscripts.hermes.core.product.FarItem
 import com.skohscripts.hermes.core.product.FarReader
+import com.skohscripts.hermes.core.product.ItemAddress
+import com.skohscripts.hermes.core.product.ItemLink
+import com.skohscripts.hermes.core.product.ItemPair
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.LinkKind
 import com.skohscripts.hermes.core.product.LinkedTracker
 import com.skohscripts.hermes.core.product.References
+import com.skohscripts.hermes.core.product.Said
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.product.crossLinks
+import com.skohscripts.hermes.core.product.groupsOf
 import com.skohscripts.hermes.core.product.itemLinks
 import com.skohscripts.hermes.core.product.placeOf
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
@@ -35,10 +41,40 @@ private const val LINKS_FAILURE = "links.failure"
 /** Whether the tracker takes part in the links with other projects (product R18, R48): only in a product of several. */
 internal val Reached.takesLinks: Boolean get() = name != null && Part.LINKS in profile.deliveryTracker.parts
 
+/** What a person said of two work items of the product (product R23), whatever the cache holds of them: what [one] is for the [other], and the [day]. */
+internal class Answer(val one: ItemRef, val other: ItemRef, private val kept: AnsweredPair) {
+    val said: Said get() = kept.said
+    val day: String get() = kept.day
+    val pair: ItemPair get() = setOf(one, other)
+
+    fun forget(store: LocalStore) = store.forgetProposalAnswer(kept.one, kept.other)
+}
+
+/** What a person said of the work items of the [product], the last answer last; nothing of those of a project that it does not list (product R70). */
+internal fun LocalStore.answersOf(product: List<Profile>): List<Answer> {
+    if (product.size < 2) return emptyList()
+    val names = product.associate { one -> one.deliveryTracker.let { (it.apiUrl to it.project) to it.name } }
+    fun ref(item: ItemAddress) = names[item.tracker to item.project]?.let { ItemRef(it, item.number) }
+    return proposalAnswers().mapNotNull { kept -> ref(kept.one)?.let { one -> ref(kept.other)?.let { Answer(one, it, kept) } } }
+}
+
+/** The groups that these answers say are the same work (product R25). */
+internal val List<Answer>.same: List<Set<ItemRef>> get() = groupsOf(filter { it.said == Said.SAME_WORK }.map { it.pair })
+
+/** The pairs that they say are something else, refused or not (product R21). */
+internal val List<Answer>.apart: Set<ItemPair> get() = filter { it.said != Said.SAME_WORK }.map { it.pair }.toSet()
+
+private fun LocalStore.addressOf(item: ItemRef, product: List<Profile>): String? =
+    product.first { it.deliveryTracker.name == item.tracker }.deliveryTracker.let { placeOf(it, workItemAddress(it.apiUrl, it.project)) }?.address(item.number)
+
+/** Where a person says that the work items of the project of [one] moved, by their old numbers (product R71). */
+private fun LocalStore.saidMoves(one: Profile, product: List<Profile>): Map<Long, String> =
+    answersOf(product).filter { it.said == Said.MOVED && it.one.tracker == one.deliveryTracker.name }.mapNotNull { answer -> addressOf(answer.other, product)?.let { answer.one.number to it } }.toMap()
+
 /** What tells the work items of the [product] from the others: where the project of each tracker stands, as far as HERMES knows (product R18). */
 private fun LocalStore.references(product: List<Profile>) = References(
     places(product),
-    product.flatMap { one -> kept(one.deliveryTracker).map { (number, to) -> ItemRef(one.deliveryTracker.name, number) to to } }.toMap(),
+    product.flatMap { one -> (kept(one.deliveryTracker) + saidMoves(one, product)).map { (number, to) -> ItemRef(one.deliveryTracker.name, number) to to } }.toMap(),
 )
 
 private fun LocalStore.places(product: List<Profile>) = product.mapNotNull { one -> one.deliveryTracker.let { placeOf(it, workItemAddress(it.apiUrl, it.project)) } }
@@ -56,10 +92,10 @@ internal fun LocalStore.farReader(product: List<Profile>, one: Profile, source: 
 /** The setting of a project of a product that keeps, by number, where its moved work items went (storage R34). */
 private const val MOVED = "links.moved"
 
-/** The moves last told of the project of [one], those whose destination the [product] still holds (product R11). */
-internal fun LocalStore.keptMoves(one: Profile, product: List<Profile>): Map<Long, String> {
+/** The moves last told of the project of [one], and with [answers] those that a person said, whose destination the [product] still holds (product R11). */
+internal fun LocalStore.keptMoves(one: Profile, product: List<Profile>, answers: Boolean = true): Map<Long, String> {
     val references = References(places(product))
-    return kept(one.deliveryTracker).filterValues { references.at(it) != null }
+    return (kept(one.deliveryTracker) + if (answers) saidMoves(one, product) else emptyMap()).filterValues { references.at(it) != null }
 }
 
 private fun LocalStore.kept(settings: DeliveryTrackerSettings): Map<Long, String> =
@@ -68,7 +104,7 @@ private fun LocalStore.kept(settings: DeliveryTrackerSettings): Map<Long, String
 /** Where the work items of the project of [one] that moved to another tracker of the [product] are now, by their old numbers (product R11, R30). */
 internal fun LocalStore.movedTo(one: Profile, product: List<Profile>): Map<Long, ItemRef> {
     val references = references(product)
-    return kept(one.deliveryTracker).mapNotNull { (number, to) -> references.at(references.follow(to))?.let { number to it } }.toMap()
+    return (kept(one.deliveryTracker) + saidMoves(one, product)).mapNotNull { (number, to) -> references.at(references.follow(to))?.let { number to it } }.toMap()
 }
 
 /** Those of the [items] of the project of [one] that the last moves told take out of it (product R11). */
@@ -85,13 +121,14 @@ internal suspend fun LocalStore.movedFrom(of: Reached, product: List<Profile>, p
     } catch (e: TrackerException) {
         null
     }
-    return withContext(Dispatchers.IO) { movedAway(items, told ?: keptMoves(of.profile, product), references(product)) }
+    return withContext(Dispatchers.IO) { movedAway(items, told?.plus(saidMoves(of.profile, product)) ?: keptMoves(of.profile, product), references(product)) }
 }
 
 /** Keeps what a refresh [read] of the moves and of the links of the tracker [of] of the [product] (storage R34); of the links, nothing when it did not ask for them. */
 internal fun LocalStore.keepLinks(of: Reached, read: ProjectRead, product: List<Reached>) {
     val settings = of.profile.deliveryTracker
-    if (of.name != null) saveSetting(settings.apiUrl, settings.project, MOVED, Json.encodeToString(read.moved))
+    // What a person said has its own place, where it can be taken back (product R70).
+    if (of.name != null) saveSetting(settings.apiUrl, settings.project, MOVED, Json.encodeToString(read.moved - saidMoves(of.profile, product.map { it.profile }).keys))
     val links = read.links ?: return
     val numbers = read.items.map { it.number }.toSet()
     // A tracker that refuses them leaves the last ones; the mentions come from what it did give.
@@ -110,17 +147,28 @@ internal fun LocalStore.linksRead(settings: DeliveryTrackerSettings): Boolean = 
 
 /**
  * What the cached work items of each tracker of the [product] have with those of other projects (product R18 to R20); nothing with one
- * tracker (R2). [read] holds those that the caller has already taken from the cache.
+ * tracker (R2). [read] holds those that the caller has already taken from the cache. Without the [answers] of a person, known to HERMES
+ * only, what is written in a tracker rests on what the trackers say (R71).
  */
-internal fun LocalStore.linksOf(product: List<Reached>, read: Map<Reached, List<WorkItem>> = emptyMap()): Map<Reached, TrackerLinks> {
+internal fun LocalStore.linksOf(product: List<Reached>, read: Map<Reached, List<WorkItem>> = emptyMap(), answers: Boolean = true): Map<Reached, TrackerLinks> {
     if (product.size < 2) return emptyMap()
+    val profiles = product.map { it.profile }
+    val said = if (answers) answersOf(profiles) else emptyList()
+    fun links(one: Reached) = said.filter { it.one.tracker == one.name }.mapNotNull { answer ->
+        val kind = when (answer.said) {
+            Said.BLOCKS -> LinkKind.BLOCKS
+            Said.RELATED -> LinkKind.MENTION
+            else -> null
+        }
+        kind?.let { addressOf(answer.other, profiles)?.let { address -> ItemLink(answer.one.number, it, address) } }
+    }
     val links = crossLinks(product.map { one ->
         val settings = one.profile.deliveryTracker
         LinkedTracker(
-            one.profile, settings.workItemLink, one.profile.requestLink, read[one] ?: workItemsOf(one), itemLinks(settings.apiUrl, settings.project),
-            keptMoves(one.profile, product.map { it.profile }),
+            one.profile, settings.workItemLink, one.profile.requestLink, read[one] ?: workItemsOf(one), links(one) + itemLinks(settings.apiUrl, settings.project),
+            keptMoves(one.profile, profiles, answers),
         )
-    })
+    }, said.same)
     return product.associateWith { links.getValue(it.profile.deliveryTracker.name) }
 }
 

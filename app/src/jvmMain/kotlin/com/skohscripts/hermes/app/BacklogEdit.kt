@@ -137,7 +137,7 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
     val dependencies = profile.dependencies?.takeIf { it.headings.isNotEmpty() && Capability.DESCRIPTION_WRITES in tracker.capabilities }
 
     /** What ties the work items of the tracker to those of other projects, `null` when it is alone in its product (product R18). */
-    suspend fun across(): TrackerLinks? = withContext(Dispatchers.IO) { store.linksOf(product)[of] }
+    suspend fun across(answers: Boolean = true): TrackerLinks? = withContext(Dispatchers.IO) { store.linksOf(product, answers = answers)[of] }
 
     /**
      * What "Blocked by" of [form] asks for [item], or `null` when the form does not manage the blockers: the boxes
@@ -160,8 +160,8 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
      */
     suspend fun withBlockers(to: DeliveryTracker, item: WorkItem, change: WorkItemChange, delta: BlockerDelta?): Triple<WorkItemChange, Int, Int> {
         if (dependencies == null || delta == null || (delta.removed.isEmpty() && delta.added.isEmpty())) return Triple(change, 0, 0)
-        // A blocker of another project keeps its row.
-        val across = across()
+        // A blocker of another project keeps its row. What a person said is known to HERMES only (product R71).
+        val across = across(answers = false)
         val format = dependencies.sectionFormat(delivery.workItemLink, profile.requestLink, across?.reader)
         val live = to.workItem(item.number)
         val declared = declaredBlockers(live.description, format).workItems
@@ -250,6 +250,7 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
                 ) {
                     a(href = back, classes = LINK_BUTTON) { +message(if (back == INSIGHTS_PAGE) "insights.back" else "edit.back") }
                 }
+                if (listed(product).let { it.size > 1 && of in it }) closestLink(of.ref(item.number))
                 val filled = call.request.queryParameters.filled(profile, item, milestones, blockers)
                 if (filled.isNotEmpty()) note { +message("insights.filled") }
                 editForm(profile, "${of.workItems}/${item.number}", item, milestones, members, membersError, known, blockers, elsewhere, back, filled)

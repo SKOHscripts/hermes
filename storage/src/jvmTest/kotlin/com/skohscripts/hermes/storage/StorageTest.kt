@@ -881,6 +881,8 @@ class StorageTest {
             assertEquals(mapOf(one to "2026-12-01", other to "2026-12-08"), store.seeInsights(setOf(one, other), "2026-12-08"))
         }
         LocalStore.open(old).use { store ->
+            // Not known for now is not gone.
+            assertEquals("2026-12-01", store.seeInsights(setOf(other), "2026-12-09", unknown = setOf(one.first))[one])
             assertEquals(mapOf(other to "2026-12-08"), store.seeInsights(setOf(other), "2026-12-09"))
             assertEquals(mapOf(one to "2026-12-10", other to "2026-12-08"), store.seeInsights(setOf(one, other), "2026-12-10"))
         }

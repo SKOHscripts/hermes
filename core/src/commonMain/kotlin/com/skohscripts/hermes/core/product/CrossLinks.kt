@@ -52,6 +52,9 @@ typealias FarReader = (text: String) -> List<Pair<IntRange, FarItem>>
 /** Where the project of the tracker of that [name] stands on the web: `https://gitlab.example.org`, then `group/app`. */
 class Place internal constructor(val name: String, internal val server: String, internal val path: String, internal val gitHub: Boolean) {
     internal fun address(path: String, number: Long) = "$server/$path${if (gitHub) "" else "/-"}/issues/$number"
+
+    /** The web address of its work item of that [number]. */
+    fun address(number: Long): String = address(path, number)
 }
 
 /**
@@ -206,10 +209,12 @@ class TrackerLinks internal constructor(
     val mentions: Map<Long, List<FarItem>>,
     /** The numbers that moved out of this tracker: a native link to one is not mirrored. */
     val moved: Set<Long> = emptySet(),
+    /** Those that a person confirmed as the same work as each one, itself included, the first one opened first (product R25). */
+    val same: Map<Long, List<FarItem>> = emptyMap(),
 )
 
-/** The links between the [trackers] of a product and with what is outside (product R18 to R20), by the name of each. */
-fun crossLinks(trackers: List<LinkedTracker>): Map<String, TrackerLinks> {
+/** The links between the [trackers] of a product and with what is outside (product R18 to R20), by the name of each, and the work items that are the [same] work (product R25). */
+fun crossLinks(trackers: List<LinkedTracker>, same: List<Set<ItemRef>> = emptyList()): Map<String, TrackerLinks> {
     val references = References(
         trackers.mapNotNull { one -> placeOf(one.profile.deliveryTracker, one.items.firstOrNull { it.webUrl.isNotEmpty() }?.webUrl) },
         trackers.flatMap { one -> one.moved.map { (number, to) -> ItemRef(one.name, number) to to } }.toMap(),
@@ -287,6 +292,9 @@ fun crossLinks(trackers: List<LinkedTracker>): Map<String, TrackerLinks> {
     }
 
     val order = trackers.withIndex().associate { (index, one) -> one.name to index }
+    val opened = trackers.flatMap { one -> one.items.map { ItemRef(one.name, it.number) to it.createdAt } }.toMap()
+    val works = same.map { work -> work.filter { it in items }.sortedWith(compareBy({ opened[it] == null }, { opened[it] }, { order.getValue(it.tracker!!) }, { it.number })) }
+        .filter { it.size > 1 }.flatMap { work -> work.map { it to work.map(items::getValue) } }.toMap()
     return trackers.associate { one ->
         fun <T> own(all: Map<ItemRef, T>): Map<Long, T> = all.filterKeys { it.tracker == one.name }.mapKeys { it.key.number }
         one.name to TrackerLinks(
@@ -294,7 +302,7 @@ fun crossLinks(trackers: List<LinkedTracker>): Map<String, TrackerLinks> {
             own(native).mapValues { (_, all) -> all.filter { it.ref?.tracker != one.name }.distinctBy { it.key } }.filterValues { it.isNotEmpty() },
             own(blocks).mapValues { (_, all) -> all.distinct() }, own(parents),
             own(mentions).mapValues { (_, all) -> all.sortedWith(compareBy({ order.getValue(it.ref!!.tracker!!) }, { it.ref!!.number })) },
-            one.moved.keys,
+            one.moved.keys, own(works),
         )
     }
 }

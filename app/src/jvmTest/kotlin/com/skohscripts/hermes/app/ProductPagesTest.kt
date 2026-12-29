@@ -2696,7 +2696,7 @@ class ProductPagesTest {
             assertEquals(HttpStatusCode.OK, page.status)
             assertTrue("<a href=\"/product\" aria-current=\"page\">Product</a>" in page.bodyAsText(), page.bodyAsText())
         }
-        for (path in listOf("/product", "/product/subjects/search")) assertEquals(true to false, sharedOpens(HttpMethod.Get, path) to sharedOpens(HttpMethod.Post, path), path)
+        for (path in listOf("/product", "/product/closest", "/product/subjects/search")) assertEquals(true to false, sharedOpens(HttpMethod.Get, path) to sharedOpens(HttpMethod.Post, path), path)
         fun addresses(several: Boolean, shared: Boolean) = headingsFor(Viewer(null, SHARED_RIGHTS, open = false, shared = shared, severalTrackers = several)).flatMap { it.pages }.map { it.first }
         for (shared in listOf(false, true)) assertEquals(listOf(true, false), listOf(true, false).map { "/product" in addresses(it, shared) })
     }

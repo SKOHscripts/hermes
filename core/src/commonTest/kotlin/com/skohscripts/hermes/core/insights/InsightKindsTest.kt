@@ -3,6 +3,8 @@ package com.skohscripts.hermes.core.insights
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.product.ItemRef
+import com.skohscripts.hermes.core.product.alike
+import com.skohscripts.hermes.core.product.sameWorks
 import com.skohscripts.hermes.core.profile.Access
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
@@ -37,9 +39,13 @@ internal fun item(
     inProgress = inProgress, lifted = closed != null || finished, requests = requests, blocked = blocked, postponed = postponed, blockers = waitsFor,
 )
 
+/** The work items that are one work, as the application finds them for the facts (product R21). */
+internal fun sameIn(items: List<InsightItem>, refused: Set<Set<ItemRef>> = emptySet(), same: List<Set<ItemRef>> = emptyList()): List<Set<ItemRef>> =
+    items.associate { it.ref to it.item }.let { sameWorks(alike(it, it.keys), it, refused, same) }
+
 /** What the facts say, short: the fact, what it is about and the others, by reference. */
 internal fun said(items: List<InsightItem>, holdsAtLeast: Int = 3, kinds: Set<InsightKind> = InsightKind.entries.toSet()) =
-    facts(items, TODAY, holdsAtLeast, kinds).map { "${it.fact} ${it.about.joinToString(",") { one -> "${one.ref}" }}: ${it.others.joinToString(",") { one -> "${one.ref}" }}" }
+    facts(items, TODAY, holdsAtLeast, kinds, sameIn(items)).map { "${it.fact} ${it.about.joinToString(",") { one -> "${one.ref}" }}: ${it.others.joinToString(",") { one -> "${one.ref}" }}" }
 
 class InsightKindsTest {
     /** insights R18: K1 counts the open work items held directly or by a chain, from 3; one less, one closed or one finished, and it says nothing. */
@@ -120,7 +126,7 @@ class InsightKindsTest {
         assertEquals(emptyList(), said(listOf(item(4, 4))))
     }
 
-    /** insights R18: K3 says the open work item whose twin of another tracker is done for a day, by the same title, created within 30 days. */
+    /** insights R18: K3 says the open work item whose twin of another tracker is done for a day, by the texts, created within 30 days, or as a person said; a refusal silences it. */
     @Test
     fun saysWhatIsDoneElsewhere() {
         fun twins(open: InsightItem, vararg done: InsightItem) = said(listOf(open) + done)
@@ -133,7 +139,7 @@ class InsightKindsTest {
         assertEquals(emptyList(), twins(open, done(created = "2026-10-31T08:00:00Z")))
         assertEquals(emptyList(), twins(open, done(notDelivered = true)))
         assertEquals(emptyList(), twins(open, done(tracker = "app")))
-        assertEquals(emptyList(), twins(open, done(title = "Move the CI to Node 22")))
+        assertEquals(emptyList(), twins(open, done(title = "Draw the stations on a map")))
         // One that was moved is the same work item, not the same work.
         assertEquals(emptyList(), twins(open, done(created = "2026-12-01T08:00:00Z")))
         assertEquals(listOf("DONE_ELSEWHERE app#12: lib#7"), twins(open, done(created = "2026-12-01T08:00:00Z", description = "Another text")))
@@ -147,6 +153,12 @@ class InsightKindsTest {
         assertEquals(emptyList(), said(listOf(item(12, tracker = "app", title = "Move the CI to Node 20", finished = true), done())))
         // One done in two trackers makes one line.
         assertEquals(listOf("DONE_ELSEWHERE app#12: lib#7,web#7"), twins(open, done(), done(tracker = "web")))
+        // What a person said comes first: refused, it is silent; confirmed, it speaks, whatever the days and the texts.
+        val pair = setOf(open.ref, done().ref)
+        fun said(vararg items: InsightItem, refused: Set<Set<ItemRef>> = emptySet(), same: List<Set<ItemRef>> = emptyList()) = facts(items.toList(), TODAY, same = sameIn(items.toList(), refused, same)).size
+        assertEquals(0, said(open, done(), refused = setOf(pair)))
+        assertEquals(1, said(open, done(title = "Draw the stations on a map", created = "2026-01-01T08:00:00Z"), same = listOf(pair)))
+        assertEquals(1, said(open, done(created = "2026-12-01T08:00:00Z"), same = listOf(pair)))
     }
 
     /** insights R18: what a fact reads of a work item comes from the profile of its tracker: its state, its blockers, its postponed label. */

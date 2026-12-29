@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.insights.insightItems
 import com.skohscripts.hermes.core.insights.kinds
 import com.skohscripts.hermes.core.insights.linksUnread
 import com.skohscripts.hermes.core.product.TrackerLinks
+import com.skohscripts.hermes.core.product.sameWorks
 import com.skohscripts.hermes.core.profile.InsightSettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.providers.requestLink
@@ -48,19 +49,23 @@ internal class Insights(private val product: List<Reached>, private val store: L
     val settings: InsightSettings = product.first().profile.insights
     val kinds: Set<InsightKind> = settings.kinds(trackers.size)
 
+    /** The same work in several trackers, which K3 reads (insights K3). */
+    val same = SameWorks(product, store, today)
+
     private val computing = Mutex()
-    private var kept: Pair<Pair<Long, LocalDate>, Found>? = null
+    private var kept: Pair<Triple<Long, LocalDate, Compared?>, Found>? = null
 
     fun of(item: InsightItem): Reached = trackers.first { it.name == item.ref.tracker }
 
     /** What the facts say now: computed again when the cache or the day has changed since. */
     suspend fun current(): Found = computing.withLock {
         // Read before the cache: a change that comes in between is seen the next time.
-        val asked = store.changes to today()
-        kept?.takeIf { it.first == asked }?.second ?: withContext(Dispatchers.Default) { found("${asked.second}") }.also { kept = asked to it }
+        val asked = Triple(store.changes, today(), same.now())
+        kept?.takeIf { it.first == asked }?.second ?: withContext(Dispatchers.Default) { found("${asked.second}", asked.third) }.also { kept = asked to it }
     }
 
-    private suspend fun found(day: String): Found {
+    private suspend fun found(day: String, compared: Compared?): Found {
+        val answers = withContext(Dispatchers.IO) { store.answersOf(product.map { it.profile }) }
         val (cached, links, unread) = withContext(Dispatchers.IO) {
             val cached = trackers.associateWith { store.workItemsOf(it) }
             Triple(cached, store.linksOf(product, cached), trackers.mapNotNull { one -> one.profile.linksUnread(store.keepsLinks(one))?.let { one to it } }.toMap())
@@ -69,8 +74,11 @@ internal class Insights(private val product: List<Reached>, private val store: L
         val items = cached.flatMap { (one, items) ->
             insightItems(items, one.profile, one.name, one.profile.deliveryTracker.workItemLink, one.profile.requestLink, links[one], one !in unread, together)
         }
-        val named = facts(items, day, settings.holdsAtLeast, kinds).associateBy { it.fact.kind to subjectOf(it) }
-        val since = withContext(Dispatchers.IO) { store.seeInsights(named.keys, day) }
+        val works = sameWorks(compared?.found.orEmpty(), items.associate { it.ref to it.item }, answers.apart, answers.same)
+        val named = facts(items, day, settings.holdsAtLeast, kinds, works).associateBy { it.fact.kind to subjectOf(it) }
+        // Until the texts are compared, a K3 that is not found is not one that left.
+        val unknown = if (compared == null && same.compares) setOf(InsightKind.K3) else emptySet()
+        val since = withContext(Dispatchers.IO) { store.seeInsights(named.keys, day, unknown) }
         return Found(items.size, named.map { (name, one) -> Pointed(one, name.second, LocalDate.parse(since.getValue(name))) }, unread, links)
     }
 
@@ -93,6 +101,9 @@ internal fun Application.followInsights(insights: Insights, err: (String) -> Uni
             val failure = runCatching {
                 insights.current()
                 with()
+                // Longer: the page has the others meanwhile (product R21).
+                insights.same.compare()
+                insights.current()
             }.exceptionOrNull()
             if (failure is CancellationException) throw failure
             // The page computes them too, and what stops both is said once.

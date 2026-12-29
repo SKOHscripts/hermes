@@ -317,11 +317,11 @@ class LocalStore private constructor(
     /** How often the cached work items, their links or what a person said of two of them have changed since the store was opened (insights R6, product R23): it moves once a change is written. */
     val changes: Long get() = changed.get()
 
-    /** The day, `YYYY-MM-DD`, on which HERMES first saw each insight [inForce] on [today], by kind and subject (insights R6): those that left are forgotten. */
-    fun seeInsights(inForce: Set<Pair<InsightKind, String>>, today: String): Map<Pair<InsightKind, String>, String> = transaction {
+    /** The day, `YYYY-MM-DD`, on which HERMES first saw each insight [inForce] on [today], by kind and subject (insights R6): those that left are forgotten, but for the kinds [unknown] for now. */
+    fun seeInsights(inForce: Set<Pair<InsightKind, String>>, today: String, unknown: Set<InsightKind> = emptySet()): Map<Pair<InsightKind, String>, String> = transaction {
         val q = database.insightQueries
         val before = q.seen { kind, subject, firstDay -> (InsightKind.valueOf(kind) to subject) to firstDay }.executeAsList().toMap()
-        val now = inForce.associateWith { before[it] ?: today }
+        val now = before.filterKeys { it.first in unknown } + inForce.associateWith { before[it] ?: today }
         if (now != before) {
             q.forgetSeen()
             for ((one, firstDay) in now) q.see(one.first.name, one.second, firstDay)

@@ -303,6 +303,7 @@ internal val FEATURES: List<Feature> = listOf(
         "product-release", "/product", "product-releases", setOf(Need.SEVERAL_TRACKERS), "POST /product/releases",
         setOf("GET /product/releases/{id}", "POST /product/releases/{id}", "POST /product/releases/{id}/aside"), since = "1.3.0",
     ),
+    Feature("same-work", "/product", "same-work", setOf(Need.SEVERAL_TRACKERS), "POST /product/same-work", setOf("GET /product/closest"), since = "1.3.0"),
 
     Feature("profile", "/settings", "profile", setOf(Need.NOT_A_DEMO, Need.FORM), "POST /settings/profile"),
     Feature("label-words", "/settings", "labels", setOf(Need.NOT_A_DEMO, Need.FORM), "POST /settings/labels", setOf("GET /settings/labels"), since = "1.2.0"),

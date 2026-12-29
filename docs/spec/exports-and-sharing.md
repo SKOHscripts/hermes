@@ -107,9 +107,9 @@ reader expects, and the reader must know which selection the document shows.
 - **R11.** A shared view reads the links with their exports, the work items with their CSV file, the milestones,
   the themes and the report, from what the application has in its database: no page of the view reads a tracker,
   nor makes HERMES read one by itself (`storage.md` R28; EXP-15, EXP-16, RPT-16, SUB-25). For a product of
-  several trackers, it reads the page "Product" and those of the subjects and of the product releases too
-  (`product.md` R44, R64, R67). It reads the page of each release, under "Releases" (`forecast.md` R35). Its navigation has these five pages, and "Product" then,
-  each at its ordinary address, under the headings that still hold one ("Steer" for the work items and the themes,
+  several trackers, it reads the page "Product" and those of the subjects, of the product releases and of the closest
+  work items too (`product.md` R22, R44, R64, R67). It reads the page of each release, under "Releases"
+  (`forecast.md` R35). Its navigation has these five pages, and "Product" then, each at its ordinary address, under the headings that still hold one ("Steer" for the work items and the themes,
   "Deliver" for the releases, "Connect" for the links, "Report"; `application-theme.md` R4), and says "Read-only view,
   shared by a link." (EXP-20). Its pages show no form that writes, and say neither the state of the dry run
   (`dry-run.md` R5) nor that HERMES is reading the project (`storage.md` R29). The tiles of its home page name what

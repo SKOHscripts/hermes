@@ -2,28 +2,19 @@ package com.skohscripts.hermes.core.insights
 
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.cycleMembers
-import com.skohscripts.hermes.core.guards.fold
-import com.skohscripts.hermes.core.product.compared
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.queues.epochDay
-import kotlin.math.abs
-
-/** The days between the creations of two work items that are the same work, at most (product R21). */
-private const val SAME_WORK_DAYS = 30
-
-/** A title that more work items of one tracker bear is a habit, not a work (insights § The kinds). */
-private const val SAME_TITLE_AT_MOST = 5
 
 /**
  * The facts that the [items] of the whole product hold on [today], `YYYY-MM-DD` (insights § The kinds): those of the [kinds]
  * asked, the heaviest first, then by kind, by tracker and by number, as [items] come (R5). A K1 holds [holdsAtLeast]
- * open work items or more.
+ * open work items or more, and a K3 reads the work items that are the [same] work (product R21).
  */
-fun facts(items: List<InsightItem>, today: String, holdsAtLeast: Int = 3, kinds: Set<InsightKind> = InsightKind.entries.toSet()): List<Insight> {
+fun facts(items: List<InsightItem>, today: String, holdsAtLeast: Int = 3, kinds: Set<InsightKind> = InsightKind.entries.toSet(), same: List<Set<ItemRef>> = emptyList()): List<Insight> {
     val links = Links(items)
     val holders = if (InsightKind.K1 in kinds) links.holders(holdsAtLeast) else emptyList()
     val contradictions = if (InsightKind.K2 in kinds) links.contradictions(holders.map { it.about.single().ref }.toSet()) else emptyList()
-    val twins = if (InsightKind.K3 in kinds) doneElsewhere(items, today) else emptyList()
+    val twins = if (InsightKind.K3 in kinds) doneElsewhere(items, same, today) else emptyList()
     val place = items.withIndex().associate { (index, one) -> one.ref to index }
     return (holders + contradictions + twins).sortedWith(compareByDescending<Insight> { it.figure }.thenBy { it.fact }.thenBy { place.getValue(it.about.first().ref) })
 }
@@ -91,32 +82,13 @@ private class Links(items: List<InsightItem>) {
     }
 }
 
-/** K3: the open work items whose title is that of a work done in another tracker, one insight by title. */
-// shortcut: only the same title is the same work; the closeness of two texts comes with product R21 (#258).
-private fun doneElsewhere(items: List<InsightItem>, today: String): List<Insight> {
+/** K3: the open work items that are the [same] work as one done in another tracker, one insight by work. */
+private fun doneElsewhere(items: List<InsightItem>, same: List<Set<ItemRef>>, today: String): List<Insight> {
     val day = requireNotNull(epochDay(today)) { "today must be a day, YYYY-MM-DD" }
-    return items.groupBy { titleKey(it.item.title) }.mapNotNull { (key, same) ->
-        val trackers = same.groupingBy { it.ref.tracker }.eachCount()
-        if (key == null || trackers.size < 2 || trackers.values.any { it > SAME_TITLE_AT_MOST }) return@mapNotNull null
-        val done = same.filter { it.item.state == WorkItemState.CLOSED && !it.item.notDelivered && (epochDay(it.item.closedAt) ?: day) < day }
-        val open = same.filter { one -> !one.lifted && done.any { sameWork(one, it) } }
-        if (open.isEmpty()) null else Insight(Fact.DONE_ELSEWHERE, open, done.filter { one -> open.any { sameWork(it, one) } })
+    return same.mapNotNull { work ->
+        val those = items.filter { it.ref in work }
+        val done = those.filter { it.item.state == WorkItemState.CLOSED && !it.item.notDelivered && (epochDay(it.item.closedAt) ?: day) < day }
+        val open = those.filter { one -> !one.lifted && done.any { it.ref.tracker != one.ref.tracker } }
+        if (open.isEmpty()) null else Insight(Fact.DONE_ELSEWHERE, open, done.filter { one -> open.any { it.ref.tracker != one.ref.tracker } })
     }
 }
-
-/** What is compared of a [title]: without case, accents, spaces or hyphens (product R16); `null` for one of a single word. */
-private fun titleKey(title: String): String? {
-    val folded = fold(title)
-    return if (folded.none { it.isWhitespace() }) null else compared(title)
-}
-
-/** Whether two work items of the same title are the same work: in two trackers, created close to each other, and not one that was moved (product R11, R21). */
-private fun sameWork(a: InsightItem, b: InsightItem): Boolean {
-    val created = epochDay(a.item.createdAt) ?: return false
-    val other = epochDay(b.item.createdAt) ?: return false
-    val moved = a.item.description == b.item.description && a.item.createdAt?.take(SECOND) == b.item.createdAt?.take(SECOND)
-    return a.ref.tracker != b.ref.tracker && abs(created - other) <= SAME_WORK_DAYS && !moved
-}
-
-/** The length of a time to the second, `2026-12-27T10:00:00`. */
-private const val SECOND = 19

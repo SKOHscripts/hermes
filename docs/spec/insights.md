@@ -232,7 +232,9 @@ Bounds in brackets are the lowest values accepted; the figures are those of deci
   description, created in the same second, are one that was moved (`product.md` R11), unless a person confirmed them the same
   work. The one that is done was closed the day before or earlier, and not without being done. The open work items of one
   work make one insight, with all those that are done.
-- The texts are compared in the background: K3 follows a change of the cache a few seconds after the others.
+- The texts are compared in the background: K3 follows a change of the cache a few seconds after the others. After a start,
+  until they are compared for the first time, only what a person confirmed is said, and the day each other K3 was first
+  seen is kept.
 - K5 and K6 are not computed for a project whose oldest work items were not read.
 - K8 warns, in its origin, that the labels are those of today: a label put on because the work dragged on makes its
   subject look slower than it is.

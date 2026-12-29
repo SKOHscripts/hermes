@@ -738,7 +738,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `setting` | `tracker`, `project`, `key` | `String?` |
 | `saveSetting` | `tracker`, `project`, `key`, `value` | nothing |
 | `changes` | none | `Long`, one more once the work items of a project were replaced (R9), one was saved (R18), their links were replaced (R34), or what a person said of two work items changed (`product.md` R23) |
-| `seeInsights` | `inForce: Set<Pair<InsightKind, String>>`, a kind and a subject, `today` | the day each of them was first seen; those that are not in force any more are forgotten |
+| `seeInsights` | `inForce: Set<Pair<InsightKind, String>>`, a kind and a subject, `today`, `unknown`: the kinds that are not known for now | the day each of them was first seen; those that are not in force any more are forgotten, but for the kinds `unknown` |
 | `subjectLabels` | `tracker`, `project` | `Map<String, String>`: the subject that a person gave to a label, empty for none (`product.md` R65) |
 | `saveSubjectLabels` | `tracker`, `project`, `said: Map<String, String?>`: the subject of each label, `null` to forget what was said of it | nothing; one transaction (`product.md` R65) |
 | `productReleases` | none | `List<ProductRelease>`: those of every product and those set aside, in the order made (`product.md` R29) |
