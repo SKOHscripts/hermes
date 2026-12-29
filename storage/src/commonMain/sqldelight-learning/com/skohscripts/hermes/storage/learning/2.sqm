@@ -1,0 +1,7 @@
+-- Version 3: what the past of the releases reads, and the corrected dates (docs/spec/machine-learning.md R64, R19).
+-- Whether a work item was closed without being done (docs/spec/product.md R12), which the forecasts leave out.
+ALTER TABLE learning_item ADD COLUMN not_delivered INTEGER NOT NULL DEFAULT 0;
+
+-- The corrected dates of a release on that day, empty when it had none.
+ALTER TABLE learning_forecast ADD COLUMN corrected_p50 TEXT;
+ALTER TABLE learning_forecast ADD COLUMN corrected_p85 TEXT;

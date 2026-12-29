@@ -181,8 +181,9 @@ internal class Refreshed(val of: Reached, val counts: RefreshCounts? = null, val
  */
 internal suspend fun refreshProduct(trackers: List<Reached>, store: LocalStore, product: List<Reached> = trackers): List<Refreshed> = readProduct(trackers, store, product).also { all ->
     val read = all.filter { it.counts != null }.map { it.of }
-    // One copy of the base for them all, once each is recorded (machine-learning R42), then their first readings (R57).
+    // One copy of the base for them all, once each is recorded (machine-learning R42), one replay of its past (R64), then their first readings (R57).
     read.firstOrNull()?.record?.backUp()
+    read.firstOrNull()?.record?.replay()
     for (one in read) one.record?.catchUp(one.tracker, store)
 }
 

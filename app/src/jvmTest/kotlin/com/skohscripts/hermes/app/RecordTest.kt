@@ -216,8 +216,8 @@ class RecordTest {
 
     /**
      * machine-learning R19: at the end of a refresh, the base keeps the forecast of each open release as the pages
-     * give it, with its work items, the done ones and its due date; a second refresh of the day replaces it, and a
-     * closed release has none.
+     * give it, with its work items, the done ones and its due date, and with its corrected dates once the past was
+     * replayed; a second refresh of the day replaces it, and a closed release has none.
      */
     @Test
     fun recordsTheForecastOfEachOpenRelease() = runTest {
@@ -252,7 +252,10 @@ class RecordTest {
         base().use { base ->
             // The second refresh of the day, one more work item done: one forecast for the day, the last.
             val kept = base.forecasts(settings.apiUrl, settings.project).single()
-            assertEquals(first.copy(p50 = kept.p50, p85 = kept.p85, p95 = kept.p95, done = 9), kept)
+            assertEquals(first.copy(p50 = kept.p50, p85 = kept.p85, p95 = kept.p95, done = 9, correctedP50 = kept.correctedP50, correctedP85 = kept.correctedP85), kept)
+            // The past was replayed after the first refresh: the second one has the corrected dates.
+            assertEquals(listOf(null, null), listOf(first.correctedP50, first.correctedP85))
+            assertTrue(kept.correctedP50!! <= kept.correctedP85!!, kept.toString())
         }
         assertEquals(emptyList(), err)
     }

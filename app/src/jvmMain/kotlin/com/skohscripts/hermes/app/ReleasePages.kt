@@ -37,6 +37,11 @@ import com.skohscripts.hermes.core.forecast.stateCosts
 import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.forecast.versionOverlaps
 import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
+import com.skohscripts.hermes.core.learning.BaseProject
+import com.skohscripts.hermes.core.learning.CorrectedDates
+import com.skohscripts.hermes.core.learning.Past
+import com.skohscripts.hermes.core.learning.correctedDates
+import com.skohscripts.hermes.core.learning.correction
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.ExampleWord
@@ -82,9 +87,16 @@ internal val RELEASE_ORDER: Comparator<Readiness> = compareBy({ it.milestone?.op
 
 /** What the pages show of the releases on a day (forecast R16, R17), with the costs of the states, `null` without workflow, the scope growth (forecast R32), and the days off that come from the example. */
 internal class Releases(
-    val throughput: Throughput, val rows: List<Readiness>, val overlaps: Map<String, Overlap>, val today: LocalDate, val activeWeeks: Int, val roadmap: Roadmap?,
-    val costs: StateCosts?, val scopeGrowth: Double, val sampleWeeks: Int, val exampleDays: List<ExampleWord>,
-)
+    val throughput: Throughput, val rows: List<Readiness>, val overlaps: Map<String, Overlap>, val today: LocalDate, private val samples: List<Int>, val roadmap: Roadmap?,
+    val costs: StateCosts?, val scopeGrowth: Double, private val holidays: Set<LocalDate>, val exampleDays: List<ExampleWord>,
+) {
+    val sampleWeeks: Int get() = samples.size
+    val activeWeeks: Int get() = samples.count { it > 0 }
+
+    /** The corrected dates of the release of [row] (machine-learning R64), a release of [project], by the [past] of the base. */
+    fun corrected(row: Readiness, past: Past, project: BaseProject): CorrectedDates? =
+        correctedDates(row, samples, correction(past.releases, project, today, row.release), holidays)
+}
 
 /**
  * The readiness of the releases on [today], from the whole cache whatever a page filters (forecast R11, R16), the
@@ -103,7 +115,7 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
     val growth = if (historyRead) scopeGrowth(flow, milestones) else 0.0
     val rows = releaseReadiness(flow, milestones, states, nearFinal, today, throughput.perWeek, holidays, samples, costs = costs?.costs, scopeGrowth = growth)
     val spans = rows.map { it.span }
-    return Releases(throughput, rows.sortedWith(RELEASE_ORDER), versionOverlaps(spans), today, samples.count { it > 0 }, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth, forecast.sampleWeeks, profile.exampleWords().filter { it.key.startsWith("forecast.") })
+    return Releases(throughput, rows.sortedWith(RELEASE_ORDER), versionOverlaps(spans), today, samples, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth, holidays, profile.exampleWords().filter { it.key.startsWith("forecast.") })
 }
 
 /** The team throughput with its measurement period (forecast R16). */
