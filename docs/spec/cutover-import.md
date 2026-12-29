@@ -7,7 +7,7 @@ leaves, and its report. Files covered: `core/src/commonMain/kotlin/com/skohscrip
 `ImportCommandTest.kt`._
 
 Status: specified and approved by the owner on 2026-12-20, implemented on 2026-12-20; the import of the owner's
-data is acceptance step A1. Ticket: #28.
+data, acceptance step A1, was accepted by the owner on 2026-12-29. Ticket: #28.
 
 ## 1. Business need
 
