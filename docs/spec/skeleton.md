@@ -174,13 +174,15 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
     release does; without a pace, that the end is not determined, and without a trial, no chance.
   - "last synchronisation" says when the last one started and, in red, how many of its lines failed.
 - **R37.** A figure whose page the viewer may not read, or that a shared view does not have, is not there, nor is its
-  sentence. In a product of several trackers, a figure adds up those of the trackers that its page covers
-  (`product.md` R43, R48); it leads to the block of a tracker when it counts items of this one only, in one block of its
-  page, and to the page otherwise. When no open work item bears a state of the profile and nothing else on the page asks
-  for something (the
-  sentence of a missing token or of a project never read, a failure, the banner of the applications menu, the tour, a tip),
-  the sentence of "To do" that says so stands above the cards, with its link to the page of the labels
-  (`label-words.md` R2).
+  sentence. In a product of several trackers, a figure adds up those of the trackers that its page covers (`product.md`
+  R43, R48), and those of "To do" are the counts of its one list (R45 there): "to start" when the profile of one of
+  these trackers says what is ready, "blocked" when one has conventions of dependencies or something is blocked,
+  "without a state" for the work items of the trackers that ask for a state and have a work item that bears one, on the
+  list of these trackers alone when there are others. A figure of "To do" leads to the part of the list that it counts
+  when it is in one part only, and to the page otherwise. When no open work item bears a state of the profile and
+  nothing else on the page asks for something (the sentence of a missing token or of a project never read, a failure,
+  the banner of the applications menu, the tour, a tip), the sentence of "To do" that says so stands above the cards,
+  with its link to the page of the labels (`label-words.md` R2).
 - **R38.** The home page reads no tracker. What its figures count in the work items is kept in memory until the cache,
   the settings of "To do" (`work-queues.md` R17: what waits, and what is after unblocking, depend on its limit) or the
   day changes, and is counted again in the background within 10 seconds of a change, as the insights are
@@ -396,7 +398,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   (`TodayTest.kt::severalReleasesLeadToTheirList`).
 - R36: what waits after unblocking counted as blocked, in its own block or with the waiting list
   (`TodayTest.kt::countsWhatIsAfterUnblockingAsBlocked`, `TodayTest.kt::followsTheSettingsOfToDo`).
-- R37: the same for a product of two trackers (`TodayTest.kt::severalTrackersAreAddedUp`), and for a role of each right
+- R37: the same for a product of two trackers (`TodayTest.kt::severalTrackersAreAddedUp`), one of which has
+  no work item that bears a state (`TodayTest.kt::countsWhatLacksAStateWhereOneIsBorne`), and for a role of each right
   and a shared view, which has nothing of what HERMES sees (`TodayTest.kt::aViewerHasTheFiguresOfTheirPages`); the
   sentence about the labels, for who may change them (`TodayTest.kt::asksForTheLabelsWhenNothingElseIsAsked`) and after
   each other thing that asks (`TodayTest.kt::theLabelsWaitForWhatElseIsAsked`).

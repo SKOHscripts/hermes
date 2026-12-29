@@ -6,27 +6,31 @@ the people of the product are found and confirmed, and how the estimates use the
 Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/Product.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CrossLinks.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/Waiting.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CommonScale.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ProductPage.kt`; § Design names the planned
-ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`; § Success criteria names the planned
-ones._
+ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`,
+`CommonScaleTest.kt`; § Success criteria names the planned ones._
 
-Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented. Lot 1 is, with its acceptance step A1:
-on 2026-12-26 (#257), the two forms of the profile (R1), the names (the last sentence of R3), the context of a tracker
-for `dependencies`, `workQueues` and `categorisation.criteria` (R5), what HERMES does with a tracker it only reads, in
-the application and in WALL-E (R7), the work items closed without being done (R12), which the learning base
-tells apart since 2026-12-29 (`machine-learning.md` R64, #220), and the reading of several trackers by a refresh (R8, R9), which skips one without its secret, the place of
-each token (R6), the connectors and the records that the start gives each tracker (R6, R8), the edits of the work items
-(R4), the key `parts` with its defaults and its refusals (R48), and the page of the work items (R2, R43, R48); on
-2026-12-27, the pages "Categorise", "Releases" and "Themes" with their writes, and the report of a theme (R2, R4, R43,
-R48), the reading of the history of every tracker (R8), "Synchronise everything" with its preview, the dry run of each
-tracker and the page "Sync log" (R4, R7, R8, R43), the links of the work items with those of other projects (R18 to R20),
-"To do" with its settings (R2, R4, R43, R48), "Release notes" (R62, R63) and the page "Product" with its trackers, what
-waits for another tracker and what a provider lacks (R26, R47, R44 as far as these); on 2026-12-28, the weekly report
-with a block for each tracker (R43), the sentence on a tracker read long before the others (R10), the work items moved
-from a tracker to another (R11, R18), the boxes of the parts on the settings page (R48, `settings.md` R14, #284), the
-tracker of the page "Links" (R49), the start of a product of several delivery trackers whatever their parts (R50), the
-guide over the trackers (R51), the trackers being read (R52), the state of an item without label (the last sentence of
-R14) and the profile of the suite (R59). A product of more than one request tracker is refused at start (R50). Tickets:
+Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented, but for the first slice of lot 2, on
+2026-12-29 (#258): one list in "To do" for all the trackers (R45 without the subjects, with R13 to R15 as far as it
+reads them, and the key `priorityRanks`). Lot 1 is, with its acceptance step A1: on 2026-12-26 (#257), the two forms of
+the profile (R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
+`categorisation.criteria` (R5), what HERMES does with a tracker it only reads, in the application and in WALL-E (R7),
+the work items closed without being done (R12), which the learning base tells apart since 2026-12-29
+(`machine-learning.md` R64, #220), and the reading of several trackers by a refresh (R8, R9), which skips one without
+its secret, the place of each token (R6), the connectors and the records that the start gives each tracker (R6, R8), the
+edits of the work items (R4), the key `parts` with its defaults and its refusals (R48), and the page of the work items
+(R2, R43, R48); on 2026-12-27, the pages "Categorise", "Releases" and "Themes" with their writes, and the report of a
+theme (R2, R4, R43, R48), the reading of the history of every tracker (R8), "Synchronise everything" with its preview,
+the dry run of each tracker and the page "Sync log" (R4, R7, R8, R43), the links of the work items with those of other
+projects (R18 to R20), "To do" with its settings (R2, R4, R43, R48), "Release notes" (R62, R63) and the page "Product"
+with its trackers, what waits for another tracker and what a provider lacks (R26, R47, R44 as far as these); on
+2026-12-28, the weekly report with a block for each tracker (R43), the sentence on a tracker read long before the others
+(R10), the work items moved from a tracker to another (R11, R18), the boxes of the parts on the settings page (R48,
+`settings.md` R14, #284), the tracker of the page "Links" (R49), the start of a product of several delivery trackers
+whatever their parts (R50), the guide over the trackers (R51), the trackers being read (R52), the state of an item
+without label (the last sentence of R14) and the profile of the suite (R59). A product of more than one request tracker
+is refused at start (R50). Tickets:
 #255, #257, #284, #345.
 WALL-E works on the tracker of its pipeline (`ci-robot.md` R18 to R20).
 
@@ -207,9 +211,10 @@ taken alone.
     page "Settings", give each its own." "Nothing was read yet" stands while none was read.
   - The tip of the initiatives reads the trackers that have the part `queues`, one after the other. It names the first
     where its sign holds, and is over once one of them has initiatives.
-- **R52.** (lot 1) While HERMES reads by itself (`storage.md` R28, R29), "To do" says so in the block of each tracker that
-  it is reading for the first time, and not in the others. "Work items" says it, and loads itself again, while HERMES
-  reads one of the trackers that the page covers. The chip of the header is one for the product.
+- **R52.** (lot 1) While HERMES reads by itself (`storage.md` R28, R29), "To do" says so, above its figures and after
+  the name of the tracker, for each one that it is reading for the first time, and not for the others. "Work items" says
+  it, and loads itself again, while HERMES reads one of the trackers that the page covers. The chip of the header is one
+  for the product.
 - **R59.** (lot 1) The repository holds the profile of the suite, `profiles/suite.json` (§ Business rules and data):
   three public repositories, all read only. It starts as it is, with a token for each, and gives no key whose default
   says the same. The application image carries it beside the example (`build.md` R6).
@@ -265,10 +270,10 @@ taken alone.
   `storage.md` R25, R26, R30.
 - **R10.** When a figure rests on a tracker last read more than 24 hours before the others, it says "<name> read on
   <day>". A page that counts over several trackers together says it once, under its title: the page of the work items,
-  "Categorise", "Themes" and "What HERMES sees". "The others" are the most recently read of the trackers that the page
-  counts: one that the filter or its parts leave out is not compared, and one that was never read has no day and
-  is not compared. "To do", "Releases" and the weekly report add nothing up, and each tracker has its line of
-  the last refresh there. A product of one tracker never has the sentence (R2).
+  "Categorise", "Themes", "To do" and "What HERMES sees". "The others" are the most recently read of the trackers that
+  the page counts: one that the filter or its parts leave out is not compared, and one that was never read has no day
+  and is not compared. "Releases" and the weekly report add nothing up, and each tracker has its line of the last
+  refresh there. A product of one tracker never has the sentence (R2).
 - **R11.** When a work item was moved from a tracker of the product to another, HERMES keeps the one it became, and
   counts it once: with the day the first was created, and never as closed on the day it was moved. The move is known
   from the tracker (§ Business rules, what each provider gives). Where the tracker does not say it, two items with the
@@ -303,9 +308,10 @@ taken alone.
   tracker writes them. HERMES translates only to compare, to order, to count and to filter over several trackers.
 - **R14.** When HERMES compares the **states** of two trackers, it compares their queues (`work-queues.md` R2 and R3),
   each state being mapped by the profile, a near-final one to "almost finished" (`plan-order.md` R1). Any other state
-  that the profile maps to no queue takes the queue of its category when the tracker has categories: "next to start"
-  for to do, "development" for in progress. An open item without state goes to "to qualify", as today, or to "next to
-  start" when the key `workQueues.withoutState` of the context of its tracker says `nextToStart` (lot 1).
+  that the profile maps to no queue takes the queue of its category when the tracker has categories: "next to start" for
+  to do, "development" for in progress; no connector gives categories yet, so this waits for that of Jira. An open item
+  without state goes to "to qualify", as today, or to "next to start" when the key `workQueues.withoutState` of the
+  context of its tracker says `nextToStart` (lot 1).
   - With that key, no page asks for a state: such an item is "open" in the list and in its form (`backlog.md` R4) and
     misses none (`backlog.md` R5), is no inconsistency of "To do" (`work-queues.md` R10), and is not counted "without
     state" in the themes (`themes.md` R2). "To do" keeps the button of its short copy, even when no state feeds "next to
@@ -313,6 +319,12 @@ taken alone.
 - **R15.** When HERMES compares the **priorities** of two trackers, it compares their rank in the scale of their
   tracker, 1 for the highest. A tracker whose scale is longer or shorter may give the rank of each of its priorities
   in the key `priorityRanks`; an item without priority comes after every other, as today.
+  - `priorityRanks` is in the `context` of a tracker. It names priorities of its scale, in any case, each with a whole
+    number from 1; a priority that it does not name keeps its place in the scale. Two priorities may have the same rank.
+  - The ranks follow the order of the scale: a priority never has a lower number than one above it. A profile that
+    breaks one of these rules is refused, and the sentence names the tracker and the priority (§ Interfaces).
+  - A tracker without scale has no rank to give: its work items are items without priority.
+  - Inside one tracker, the ranks change nothing: its priorities are compared by its own scale.
 - **R16.** When HERMES compares the **criteria** (type, and any other of `categorisation.md`), two criteria of the same
   name are the same criterion. Two values are the same when what follows their prefix is the same, compared without
   case, accents, spaces or hyphens, or when the key `equivalents` says so. A criterion may be given as a list of
@@ -489,8 +501,8 @@ taken alone.
 
 - **R43.** (lot 1) When the product has several trackers, every page that lists or counts work items covers them all,
   has the filter "Tracker" (all by default, kept in the address), and a column with the name of the tracker. The
-  exports have the same column. In lot 1, "To do" and the weekly report show one block for each tracker, each with its
-  own queues and figures; R45 and R46 merge them in lot 2.
+  exports have the same column. "To do" is one list over the trackers (R45); the weekly report shows one block for each
+  tracker, with its own figures, until R46 merges them.
   - The page of the work items (`backlog.md` R1 to R7, R18 to R21) covers the trackers whose parts hold `backlog` (R48).
     Under its heading, each tracker shown has a line: its name, its project line and its last refresh.
   - The filter "Tracker" is a menu of boxes, one for each tracker covered, those shown being ticked. Its name says the
@@ -551,18 +563,17 @@ taken alone.
   - The weekly report (`weekly-report.md` R11) covers the trackers whose parts hold `report`, with one block for each.
   - "To do" (`work-queues.md` R22 to R40) covers the trackers whose parts hold `queues`. Under its heading, each tracker
     shown has the line that it has on the page of the work items, and the filter "Tracker" is a form above the figures.
-    The card of the figures, the list, the view by release, "Capacity" and "Settings of this page" each hold a block for
-    each tracker, under its name, in the order of the profile. The queues, the waiting list, the inconsistencies, the
-    explanation, the releases and the two forms of a block are those of its tracker alone, from its work items with their
-    links (R18), its words, its pace and its settings. Nothing is added up: the line of "Capacity" gives that of each
-    tracker, after "<name>: ". The two forms change HERMES only, and a tracker that it only reads (R7) has them too; the
-    names of their buttons end with " · <name>" for who does not see the block.
-  - A tracker whose profile does not say the workflow has its blocks all the same (`work-queues.md` R23); one without
-    open work item (R24 there) has that of its settings only. What it lacks is said above the figures, after "<name>: ",
-    and takes nothing from the others.
+    The card of the figures and the list are one for them all (R45). The view by release, "Capacity" and "Settings of
+    this page" each hold a block for each tracker, under its name, in the order of the profile: its releases, its pace
+    and its two forms, from its own work items, words and settings. The line of "Capacity" gives that of each tracker,
+    after "<name>: ". The two forms change HERMES only, and a tracker that it only reads (R7) has them too; the names of
+    their buttons end with " · <name>" for who does not see the block.
+  - A tracker whose profile does not say the workflow has its work items in the list all the same (`work-queues.md`
+    R23); one without open work item (R24 there) has the block of its settings only. What it lacks is said above the
+    figures, after "<name>: ", and takes nothing from the others.
   - The copies of "To do" (`work-queues.md` R33, R39) take the trackers shown, under one title. "Copy next developments
-    and analyses" is there as soon as one of them has a state that feeds its two queues; a tracker without such a state
-    is not in that copy.
+    and analyses" is there as soon as one of them has a state that feeds its two queues. The view by release goes
+    tracker after tracker in its copy.
   - The preview of a synchronisation (`dependencies.md` R31) has a block for each tracker, as the page of what was held
     back (R4).
   - "Sync log" (`history.md` R5) has the runs of every tracker in one list, the last first, and the filter "Tracker" as a
@@ -591,6 +602,47 @@ taken alone.
 - **R45.** (lot 2) When "To do" covers several trackers, the queues are one list, ordered as `work-queues.md` R5 to R7
   on the common scale (R14, R15), and read from top to bottom over all of them (`plan-order.md` R2 to R5). The
   initiatives may take subjects of the product.
+  - The list holds the open work items of the trackers shown, each once, written as in R3. With one tracker that has
+    some, because the filter "Tracker" keeps it alone or the others have none, it is the list that this tracker has
+    alone: its own scale, its own settings, and no word about several trackers.
+  - Each work item is read in the words of its tracker (R5): its queue, whether it is nearly final, its blocked state,
+    its acceptance, its importance, the solvable state, the window of its due date (`workQueues.dueSoonDays`), its
+    themes. What a profile cannot tell (`work-queues.md` R41) is no inconsistency for the work items of that tracker,
+    and stays one for the others.
+  - A work item that waits for one of another tracker of the list waits for it as for one of its own: it gives it its
+    urgency, comes after it when the two are in one queue and no circle stands before them, stands in "After unblocking"
+    when it is in the blocked state and that one is on a line above, and is in a circle with it when each waits for the
+    other. As with one tracker, one that is not in the blocked state stays in the queue of its state, which may be above
+    that of its blocker: the inconsistencies name it, unless its profile names no blocked state (`work-queues.md` R10,
+    R41). A blocker that the list does not hold (left out by the filter or by its parts, outside the product, not in the
+    cache) stays what R18 says.
+  - Two work items that all the rules of `work-queues.md` R7 leave equal come in the order of their trackers in the
+    profile, then by number. The same order settles each tie of R6, R9 and R14 there.
+  - The limit of the queues is the largest of those of the trackers of the list, and "everything" when one of them has
+    0. The `limit` of an address (`work-queues.md` R30) takes its place.
+  - An initiative covers the themes of its own tracker only, until the subjects of the product are there (R27), and is
+    named "<initiative> · <name>". The initiatives rank by their rank in their tracker, then by the order of the
+    trackers; each keeps its weight, and the weight of the other themes is the sum of those of the trackers. So the
+    share of an initiative is lower than in the list of its tracker alone: a weight of 3 against 1 becomes 3 against 2
+    beside a tracker without initiative; and themes that one tracker puts after all the others, with the weight 0, have
+    places as soon as another tracker gives its own a weight. The page gives the sum above the forms.
+  - The waiting list is one: a request that work items of two trackers wait for has one group. The inconsistencies are
+    one list, each kind once. The places of the page have no name of a tracker: `#queue-next-to-start`, `#waiting`.
+  - The explanation of the list (`work-queues.md` R32) says besides, in both copies: "One list for <names>: each step
+    holds the work items of all these trackers, by what the profile says of the states of each. Work items that the
+    rules leave equal follow the order of the trackers, then their number." When the scales of these trackers differ, or
+    one of them gives ranks, it adds "Priorities are compared by their rank, 1 for the highest: ", then for each tracker
+    "<name>: <priority> = <rank>, …", with "(ranks given by the profile)" when `priorityRanks` gives them, or "<name>:
+    no priority scale, so its work items come after those that have a priority". When the windows of the due dates
+    differ, the rule of the order gives each with its tracker, without those that are 0.
+  - The short copy (`work-queues.md` R33) takes the two queues of the list, and a line of "After unblocking" whose
+    blockers, of any tracker, are all in it.
+  - A tracker never read has no work item in the list: the page says so above the figures, or that HERMES is reading it
+    (R52). One read long ago is in the list as it was then, and the page says from which day (R10).
+  - "Settings of this page" says above the forms, when the list holds several trackers, the limit of the list, then "The
+    list takes the largest number of lines of these trackers. An initiative covers the themes of its own tracker only,
+    and the weights of the other themes add up: <n> in this list."
+  - The home page counts what waits, what is to start and what lacks a state in this list (`skeleton.md` R36, R37).
 - **R46.** (lot 2) When the weekly report covers several trackers, its figures are those of the product, with the part
   of each tracker, and it has the list of R26.
 - **R47.** (lot 1) When a provider lacks what a column, an action or a page needs, this is hidden for its items only,
@@ -728,7 +780,10 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   `ProductProfileTest.kt::takesTheContextOfTheTracker`, `ProductProfileTest.kt::sharesNoAddressOfAWorkItem`); a GitHub
   repository named without a list is only read (`ProfileTest.kt::readsAGitHubTracker`).
 - R2: with one tracker, every page is the same, byte for byte, as before
-  (`ProductPagesTest.kt::changesNothingForOneTracker`, `ProductPagesTest.kt::hasNoProductPageWithOneTracker`).
+  (`ProductPagesTest.kt::changesNothingForOneTracker`, `ProductPagesTest.kt::hasNoProductPageWithOneTracker`); "To do",
+  with its list, its settings and its panels, against the page written before the list of several trackers (R45)
+  (`ToDoPageTest.kt::keepsThePageOfOneTracker`), and its plan on 500 products
+  (`CommonScaleTest.kt::holdsEveryWorkItemOnce`).
 - R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`,
   `ProductStoreTest.kt::keepsEqualNumbersApart`); the edits, with a tracker whose words, milestones and dry run differ
   (`ProductPagesTest.kt::writesToTheTrackerOfTheItem`, `ProductPagesTest.kt::changesTheItemsOfSeveralTrackers`,
@@ -771,8 +826,10 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`ProductItemsTest.kt::countsAMovedItemOnce`, `ProductItemsTest.kt::countsNoDeliveryForNotPlanned`,
   `ProductRefreshTest.kt::dropsTheMovedItems`, `ProductPagesTest.kt::keepsAMovedItemOutAfterAWrite`,
   `EntryDaysTest.kt::settlesWhatWasNotDelivered`; in the cache, the tests of `storage.md` R13, R20, R23 and R25).
-- R13 to R17: two trackers with different scales, criteria without prefix, points and hours
-  (`CommonScaleTest.kt::comparesTheQueues`, `::comparesTheRanks`, `::joinsTheCriteria`, `::neverAddsTwoUnits`).
+- R13 to R15: two trackers whose states and near-final states differ (`CommonScaleTest.kt::comparesTheQueues`), whose
+  scales differ, one with ranks and one without scale (`CommonScaleTest.kt::comparesTheRanks`); the key and what it is
+  refused for (`ProductProfileTest.kt::readsTheRanksOfThePriorities`).
+- R16, R17: criteria without prefix, points and hours, with the report of the product (R46).
 - R18, R19, R20: a blocker, a parent and a mention across trackers and outside the product
   (`CrossLinksTest.kt::blocksAcrossTrackers`, `CrossLinksTest.kt::placesAChildUnderItsParent`,
   `CrossLinksTest.kt::showsALinkOutsideTheProduct`, `CrossLinksTest.kt::readsTheMentions`), the rows of the section
@@ -862,7 +919,18 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   `TipsTest.kt::leadsToTheDryRunOfItsTracker`).
 - R52: `AutoRefreshTest.kt::saysWhichTrackerItReads`, `ProductPagesTest.kt::saysWhichTrackerIsBeingRead`.
 - R59: `ProfileFilesTest.kt::suiteProfileIsValid`.
-- R45, R46: `ProductPagesTest.kt::ordersTheQueuesOverTheTrackers`, `ProductPagesTest.kt::reportsTheProduct`.
+- R45: the page, its order, its explanation, its waiting list and its inconsistencies
+  (`ProductPagesTest.kt::ordersTheQueuesOverTheTrackers`), its settings and its short copy
+  (`ProductPagesTest.kt::plansEachTracker`, `ProductPagesTest.kt::keepsTheSettingsOfItsTracker`,
+  `ProductPagesTest.kt::copiesThePlansShown`), the counts of the home page (`TodayTest.kt::severalTrackersAreAddedUp`),
+  the page of one tracker as it was (`ToDoPageTest.kt::keepsThePageOfOneTracker`), a blocker and a circle over two
+  trackers (`CommonScaleTest.kt::waitsForAnotherTracker`, `ProductPagesTest.kt::plansWithTheLinksOfOtherProjects`), a
+  tie (`CommonScaleTest.kt::keepsTheOrderOfTheTrackers`), the limits, the initiatives and their weights
+  (`CommonScaleTest.kt::sharesTheListBetweenTheInitiativesOfEachTracker`); on 500 products drawn at random, every open
+  work item of each tracker is in the list once, a line of "After unblocking" stands under all that it waits for, a line
+  of any other queue under what it waits for in that queue but behind a circle, and one tracker alone has the plan that
+  it has without the others (`CommonScaleTest.kt::holdsEveryWorkItemOnce`).
+- R46: `ProductPagesTest.kt::reportsTheProduct`.
 - Performance: `ProductBudgetTest.kt`, kept out of the default run.
 
 Acceptance, by the owner:
@@ -906,7 +974,11 @@ Acceptance, by the owner:
     the pages name it, the name of its tracker `null` in a product of one: it is for what a person reads and sends, and
     nothing is stored under it, as a name may change. `TrackerId(apiUrl, project)` comes with the engines that read
     several trackers;
-  - `CommonScale.kt`: queue, rank, criterion and unit of an item (R13 to R17);
+  - `CommonScale.kt` (R13 to R15, R45): `onCommonScale` puts what "To do" plans of each tracker (`PlanSource`) on one
+    scale: the rank of its priorities, and its blockers of the other trackers of the list as blockers like its own. The
+    queue of a work item needs no translation: the planner reads each with the rules of its tracker. A `planKey` stands
+    for a work item in a plan of several trackers, and `placeOf` and `numberOf` read it. The criteria and the units
+    (R16, R17) come with the report of the product;
   - `CrossLinks.kt` (R18 to R20): `itemLinks` makes what a refresh keeps; `crossLinks` makes, from the caches of all
     the trackers, the `TrackerLinks` of each: the blockers, what each work item blocks elsewhere, the parents, the
     mentions, and the reader of its texts (`FarReader`), which a `SectionFormat` holds. `References` tells in a text
@@ -948,8 +1020,10 @@ Acceptance, by the owner:
   (`linksRead`), gives the pages those of the product (`linksOf`), writes a work item of another project (`far`), and
   gives the entry days (`storage.md` R19) and the learning base (`machine-learning.md` R5) what reads them in a section
   (`farReader`), through `Reached.tracking` and `Record`.
-- The engines that read several trackers (queues, forecast, report, themes, panels) take `ItemRef`. The compiler shows
-  each place: `ItemRef` has no conversion from or to a number.
+- The engines that read several trackers (forecast, report, themes, panels) take `ItemRef`. The compiler shows each
+  place: `ItemRef` has no conversion from or to a number. The planner of the queues keeps its numbers, and takes a
+  `planKey` in their place (§ Decisions and pitfalls); `OneList` of `ToDoPage.kt` is the only one that makes a list of
+  several trackers, and gives back the tracker and the number of a line.
 - `providers/`: a connector of GitHub Issues, specified with #46. Each connector adds to its capabilities "closing
   reason" and "moved items"; one that has "links" gives those with other projects, and the parents there
   (`providers.md` R50).
@@ -1018,7 +1092,15 @@ and `priorityRanks` (R15), `equivalents` (R16), `notDelivered` (R12) and `weight
 R17). It may not hold `forecast`, `learning`, `priorities`, `weeklyReport` or the rest of `categorisation`: these belong
 to the product, and such a key is refused: "product.trackers[1].context.forecast: a tracker may not change this key".
 
-`priorityRanks`, `equivalents` and `weightUnit` are refused in the same way until the requirement that reads each one is
+What `priorityRanks` is refused for, with the place that all these sentences start with,
+"product.trackers[1].context.priorityRanks":
+
+- "…: expected an object";
+- "….urgent: not a priority of dependencies.priorityScale", the scale of the tracker once its `context` is taken;
+- "….low: expected a whole number of 1 or more";
+- "…: medium (2) may not rank before high (4), which is above it in the scale".
+
+`equivalents` and `weightUnit` are refused in the same way until the requirement that reads each one is
 there. The `context` of a tracker of role "requests" holds the other keys of `requestTracker` (`providers.md` R24):
 `followedFields`, `solvableStatuses`, `versionLabelPrefix`, `relatedLinks` and `steeringSection`. The last one writes in
 the requests, so it is refused unless the `access` of the tracker is "write" (R7):
@@ -1048,9 +1130,10 @@ repeated for several.
 |------|------|-------|
 | R1 to R5 | `core/product/Product.kt`, `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/BacklogEdit.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ToDoPage.kt`, `app/DryRun.kt`, `app/SyncPage.kt` | `ProductProfileTest.kt`, `ProfileTest.kt`, `ItemRefTest.kt`, `ProductPagesTest.kt` |
 | R6 to R10 | `app/ProductReader.kt`, `app/RefreshRoute.kt`, `app/SyncPage.kt`, `app/DryRun.kt`, `app/SettingsPage.kt` (`secretsOf`), `core/HeldTracker.kt`, `app/Main.kt`, `wall-e/src/linuxX64Main/kotlin/com/skohscripts/hermes/walle/Main.kt` | `ProductAccessTest.kt`, `GitHubPagesTest.kt`, `ProductRefreshTest.kt`, `TokenTest.kt`, `ProductPagesTest.kt` |
-| R10 | `app/ProductReader.kt` (`oldReadings`), `app/Theme.kt` (`oldReadingsLine`), `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/ThemesPage.kt`, `app/InsightsPage.kt` | `ProductPagesTest.kt` |
+| R10 | `app/ProductReader.kt` (`oldReadings`), `app/Theme.kt` (`oldReadingsLine`), `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/ThemesPage.kt`, `app/ToDoView.kt`, `app/InsightsPage.kt` | `ProductPagesTest.kt` |
 | R11, R12 | `core/product/CrossLinks.kt` (`movedAway`), `app/ProductLinks.kt` (`movedFrom`), `app/Store.kt` (`readProject`), `core/backlog/EntryDays.kt`, `core/forecast/Readiness.kt`, `core/themes/Themes.kt`, `core/report/WeeklyReport.kt`, the connectors | `ProductItemsTest.kt`, `ProductRefreshTest.kt`, `ProductPagesTest.kt` |
-| R13 to R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
+| R13 to R15, R45 | `core/product/CommonScale.kt`, `core/product/Product.kt` (`priorityRanks`), `core/queues/Initiatives.kt` (`PlanSource`), `core/queues/WorkQueues.kt` (`Ordering`), `app/ToDoPage.kt` (`OneList`), `app/ToDoView.kt`, `app/Today.kt` | `CommonScaleTest.kt`, `ProductProfileTest.kt`, `ProductPagesTest.kt`, `TodayTest.kt` |
+| R16, R17 | `core/product/CommonScale.kt` | `CommonScaleTest.kt` |
 | R18 to R20 | `core/product/CrossLinks.kt`, `core/dependencies/Section.kt`, `core/dependencies/Run.kt`, `core/dependencies/Panels.kt`, `core/queues/WorkQueues.kt`, `core/backlog/Hierarchy.kt`, `core/forecast/VersionDashboard.kt`, `core/themes/Themes.kt`, `core/insights/Insight.kt`, `core/backlog/EntryDays.kt`, `core/learning/Record.kt`, `app/ProductLinks.kt`, `app/ProductReader.kt`, `app/Record.kt`, `app/Store.kt`, `app/Insights.kt`, the current pages, the connectors | `CrossLinksTest.kt`, `DependencyRunTest.kt`, `EntryDaysTest.kt`, `RecordRulesTest.kt`, `InsightsTest.kt`, `ProductPagesTest.kt`, `ProductRefreshTest.kt`, `InsightsPageTest.kt` |
 | R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |
 | R21 to R23 | `core/product/SameWork.kt` | `SameWorkTest.kt` |
@@ -1137,12 +1220,10 @@ repeated for several.
 - **The report of a theme names its tracker in its path** (2026-12-27, #257, R4), as the other pages of one thing do.
   Rejected: `/themes/<theme>?tracker=<name>`: without its parameter, the address would lead to the theme of another
   tracker.
-- **"To do" stays one page, with a block for each tracker in each of its parts** (2026-12-27, #257, R43): one copy holds
-  the work of the whole product, or that of one tracker once the filter keeps it alone, and the places that the table
-  of the features leads to stay the same (`feature-guide.md` R2). Rejected: the whole page once for each tracker, each
-  with its own main button (`application-theme.md` R9), or two buttons to copy for each.
-- **The figures of "To do" stay in view with several trackers** (2026-12-27, #257, R43), where those of "Releases" are
-  folded: their names lead to the queues, and the list of the second tracker starts several screens down.
+- **"To do" stays one page, whose two copies take the whole product** (2026-12-27, #257, R43), or one tracker once the
+  filter keeps it alone; the places that the table of the features leads to stay the same (`feature-guide.md` R2).
+  Rejected: the whole page once for each tracker, each with its own main button (`application-theme.md` R9), or two
+  buttons to copy for each. Its list and its figures had a block for each tracker until 2026-12-29 (R45).
 - **"Refresh" returns to the trackers shown by their names** (2026-12-27, #257, R43), read as those of any address are.
   Rejected: the whole address of the page in `back`, which a form could then send anywhere (`work-queues.md` R25).
 - **The drafts of the release notes are one list over the trackers** (2026-12-27, #257, R62): a person looks for the
@@ -1211,8 +1292,39 @@ repeated for several.
 - **The old reading is one sentence under the title** (2026-12-28, #257, R10): it is about every figure of the page, so
   it stands once, above them. A tracker is compared with the most recent reading of those counted: compared with each
   of the others, two trackers both left behind would hide each other. Set aside: the sentence in each card of figures.
-- **One block by tracker before one list** (2026-12-26, the owner's choice, R43): without the common scale of lot 2, a
-  merged list would order states and priorities that nothing compares yet. Rejected: moving the scale to lot 1.
+- **One block by tracker before one list** (2026-12-26, the owner's choice, R43; replaced for "To do" on 2026-12-29,
+  #258, R45): without the common scale of lot 2, a merged list would order states and priorities that nothing compares
+  yet. Rejected: moving the scale to lot 1.
+- **A tracker without priority scale comes after those that have one** (2026-12-29, #258, R15, R45): R15 says so of an
+  item without priority, and the page says it in its explanation, with the name of the tracker, since a long queue may
+  then cut all its lines. Set aside: a middle rank for them, a priority that nobody gave.
+- **The ranks are whole numbers that follow the scale** (2026-12-29, #258, R15): ranks that turned a scale over would
+  make the one list contradict the list of the tracker alone. Two priorities of one rank are equal: the next rule
+  decides, and the scale of the tracker does not come back as a hidden rule. Set aside: ranks over the shared
+  conventions too, where one scale has nothing to be compared with.
+- **`priorityRanks` has no field on the page "Settings"** (2026-12-29, #258, R15): no key of a `context` has one, as the
+  form does not edit a product (`settings.md` R2).
+- **An equality is settled by the order of the profile, then by the number** (2026-12-29, #258, R45): the profile is the
+  only order that the person gave to their trackers, and the numbers of two trackers have no common order. The page says
+  it. Set aside: the number first, which would favour the youngest tracker without a reason that the page could say.
+- **The settings of "To do" stay those of each tracker** (2026-12-29, #258, R45): nothing is lost nor asked again when a
+  second tracker comes, and the filter on one gives its list back. The list takes the largest limit, so that nobody gets
+  fewer lines than one of their settings asks for. Set aside: a second set of settings for the product, of which nobody
+  would know which one acts; the sum of the limits, a list as long as the blocks that it replaces; the smallest.
+- **An initiative keeps its tracker until the subjects of the product** (2026-12-29, #258, R45): two trackers may have a
+  theme of the same name that is not the same work, and R27 asks a person before joining them. Two initiatives of the
+  same name in two trackers are two, each with the name of its tracker. The weight of the other themes is the sum of
+  those of the trackers, since these themes then hold the work of them all, and the page says it. Set aside: the largest
+  weight, with which a second tracker would shrink the share of what no initiative covers.
+- **The list holds the trackers that have an open work item** (2026-12-29, #258, R45): one never read would change the
+  shares and the explanation of a list where it has nothing.
+- **The planner keeps its numbers** (2026-12-29, #258, R45): in a list of several trackers, a number made of the place
+  of the tracker and of the number of the work item stands for it, and those of the first tracker are their own. With
+  one tracker nothing is translated, so its page is the same by construction (R2). One class makes these numbers and
+  reads them back. Set aside: `ItemRef` through the planner, the views of the themes and of the releases and the replays
+  of the reference, a change of every signature for no change of behaviour.
+- **No column "Tracker" in the list of "To do"** (2026-12-29, #258, R45): each work item starts with the name of its
+  tracker, `lib#12`, which the two copies take to a mail where the width counts.
 - **The parts of a tracker are a setting, not a consequence of its role** (2026-12-26, the owner's choice, R48, decision
   0022): the owner's request tracker is another team's work and only followed, but this is their case. The role gives
   the default. What a model learns from is chosen elsewhere (`machine-learning.md` R67). The owner approved the six parts

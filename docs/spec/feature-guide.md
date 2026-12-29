@@ -64,11 +64,10 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   button that the feature is, or the sentence that says that its list is empty. The browser goes to this element, which
   has an outline. While the project holds nothing for it, the timeline of releases without a release for example, the
   link opens the page. A folded panel opens by the script of the page; without script it stays closed, with its outline.
-  A feature of the terminal has no link: its line gives the command.
-  A feature of the page "Product" is listed for a product of several delivery trackers only (`product.md` R2 and R44):
-  elsewhere it is absent from the table, not unavailable.
-  So is the feature of the boxes of the parts (`settings.md` R14) for a profile that does not list its trackers in
-  `product`.
+  A feature of the terminal has no link: its line gives the command. A feature of the page "Product", and the one list
+  of "To do", are listed for a product of several delivery trackers only (`product.md` R2, R44 and R45): elsewhere they
+  are absent from the table, not unavailable. So is the feature of the boxes of the parts (`settings.md` R14) for a
+  profile that does not list its trackers in `product`.
 - **R3.** When a feature is not available, its name is not a link, and its line gives the first of these reasons that
   holds, in the words of its page when the page gives one:
   - the start: "Not in a demo", or "Only in the window of the installed HERMES, on Linux";
@@ -252,10 +251,12 @@ cannot know it is not made (R16).
 | `initiatives` | 2 themes or more have open work items, and the queues of "To do" leave out 20 lines or more | the project has initiatives | ""To do" leaves out <n> lines: initiatives say which themes come first." |
 
 The figure of `dry-run` counts synchronisations. `workbook` reads the tracker of the page "Links" (`product.md` R49).
-`dry-run` reads each tracker, `release-note` each one that takes part in the releases and `initiatives` each one that takes
-part in the queues (`product.md` R48); these three name, in a product of several, the first where the sign holds. The version of "New in HERMES <version>" is the latest
-that brought one of the features it names; a role whose version HERMES does not know, as it never answered the tour, is
-told nothing new. An answer to a tip counts only once the tour is over, as the card of a tip shows only then.
+`dry-run` reads each tracker, `release-note` each one that takes part in the releases and `initiatives` each one that
+takes part in the queues (`product.md` R48); these three name, in a product of several, the first where the sign holds.
+The lines that `initiatives` counts are those that the list of this tracker alone leaves out, which the filter of "To
+do" shows. The version of "New in HERMES <version>" is the latest that brought one of the features it names; a role
+whose version HERMES does not know, as it never answered the tour, is told nothing new. An answer to a tip counts only
+once the tour is over, as the card of a tip shows only then.
 
 The bounds of these texts, the four names of a tile, the 7 days and the 4 weeks, which are those of an insight
 (`insights.md` R11), are constants and not settings: whoever wants no tip turns them off (R20).

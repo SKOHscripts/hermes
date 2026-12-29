@@ -127,7 +127,9 @@ Those of `work-queues.md`: whoever may read the "To do" page. No new right.
 ### Out of scope / deferred
 
 - **Dates on the lines**: when a line would be done is a forecast (`forecast.md`).
-- **Several trackers in one list**: `product.md` R45, which orders the queues of this document on a common scale.
+- **Several trackers in one list**: `product.md` R45, implemented on 2026-12-29 (#258), which orders the queues of this
+  document on a common scale. It changes no rule of R1 to R11: a line of "After unblocking" stands under all that
+  it waits for, whatever the trackers.
 - **Writing the order to the tracker**: nothing here writes.
 
 ## 2. Technical solution
