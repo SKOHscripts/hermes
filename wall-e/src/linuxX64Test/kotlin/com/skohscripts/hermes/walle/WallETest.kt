@@ -5,6 +5,10 @@ import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.FakeGitLabServer
 import com.skohscripts.hermes.conformance.Fault
 import com.skohscripts.hermes.core.Comment
+import com.skohscripts.hermes.core.ErrorDescription
+import com.skohscripts.hermes.core.NoAnswer
+import com.skohscripts.hermes.core.TrackerError
+import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.Link
 import com.skohscripts.hermes.core.LinkType
 import com.skohscripts.hermes.core.LinkedItem
@@ -449,9 +453,63 @@ class WallETest {
         runBlocking { assertEquals(2, wallE("--profile", PROFILE, "--api-url", "http://127.0.0.1:1/api/v4")) }
         // What the HTTP library says, then the message.
         assertTrue(err.first().startsWith("wall-e: cannot reach 127.0.0.1: ") && "CURLE_COULDNT_CONNECT" in err.first(), err.first())
-        assertEquals(listOf("wall-e: cannot reach 127.0.0.1: the connection failed"), err.drop(1))
+        assertEquals("wall-e: cannot reach 127.0.0.1: the connection failed", err[1])
+        assertTrue(err.size == 3 && err[2].startsWith("wall-e: no proxy variable is set"), err.toString())
         assertEquals(0, fake.writeAttempts)
     }
+
+    /**
+     * ci-robot R21: a read without answer names the proxy variable libcurl follows, and no line holds its value. libcurl
+     * reads the variables of the process, not these: the run through a real proxy is continuous-integration R11's.
+     */
+    @Test
+    fun namesTheProxyVariableWithoutItsValue() = runBlocking {
+        val secret = "http://someone:s3cret@proxy.example.org:3128"
+        val env = mapOf("GITLAB_TRIAGE_TOKEN" to TOKEN, "HTTPS_PROXY" to "", "all_proxy" to "unused", "http_proxy" to secret)
+        assertEquals(2, wallE("--profile", PROFILE, "--api-url", "http://127.0.0.1:1/api/v4", env = env))
+        assertEquals(
+            "wall-e: the run goes by the proxy of http_proxy, unless no_proxy lists 127.0.0.1: check the address in http_proxy, " +
+                "that this proxy runs and lets 127.0.0.1 through, and the user name and password it may ask for.",
+            err.last(),
+        )
+        assertTrue((out + err).none { "s3cret" in it || "someone" in it || "proxy.example.org" in it }, err.toString())
+
+        fun hint(url: String, detail: String, vararg env: Pair<String, String>) =
+            wayHint(noAnswer(NoAnswer.FAILED, detail), url, mapOf(*env))
+        assertEquals(
+            "the name of the proxy in HTTPS_PROXY is not known here: check HTTPS_PROXY.",
+            hint("https://tracker.example.org", "CURLE_COULDNT_RESOLVE_PROXY", "HTTPS_PROXY" to secret, "all_proxy" to secret),
+        )
+        assertTrue("proxy of ALL_PROXY" in hint("https://tracker.example.org", "x", "http_proxy" to secret, "ALL_PROXY" to secret)!!)
+        assertEquals(
+            "no proxy variable is set for this address: where the runner reaches tracker.example.org through a proxy only, set https_proxy.",
+            hint("https://tracker.example.org/api/v4", "x", "http_proxy" to secret),
+        )
+    }
+
+    /** ci-robot R22: a refused certificate names SSL_CERT_FILE, whatever the proxy, and says when it names no file. */
+    @Test
+    fun saysWhatToCheckAboutCertificates() {
+        fun hint(detail: String, file: String?) = wayHint(
+            noAnswer(NoAnswer.UNTRUSTED_CERTIFICATE, detail),
+            "https://tracker.example.org",
+            listOfNotNull("https_proxy" to "http://proxy.example.org:3128", file?.let { "SSL_CERT_FILE" to it }).toMap(),
+        )!!
+        val refused = "CURLE_PEER_FAILED_VERIFICATION"
+        val unreadable = "CURLE_SSL_CACERT_BADFILE"
+        val bundle = "/etc/ssl/certs/ca-certificates.crt"
+        assertTrue(hint(refused, null).startsWith("where an authority of your company signed the certificate of tracker.example.org"))
+        assertTrue(hint(refused, "../gradle.properties").startsWith("check that the file SSL_CERT_FILE names"))
+        assertTrue(hint(refused, "no-such-file").startsWith("SSL_CERT_FILE names no file, so $bundle was used: where an authority"))
+        assertTrue(hint(unreadable, null).startsWith("no certificate can be read from $bundle: install ca-certificates"))
+        assertTrue(hint(unreadable, "../gradle.properties").startsWith("no certificate can be read from the file that SSL_CERT_FILE names"))
+        assertTrue(hint(unreadable, "..").startsWith("SSL_CERT_FILE names no file, so $bundle was used: no certificate can be read"))
+    }
+
+    private fun noAnswer(why: NoAnswer, detail: String) = TrackerException(
+        TrackerError.Unreachable("tracker.example.org", why),
+        ErrorDescription.Network("connect", "https://tracker.example.org", detail),
+    )
 
     /** ci-robot R6: neither output ever shows the token, on success or failure, nor when a request cannot carry it. */
     @Test

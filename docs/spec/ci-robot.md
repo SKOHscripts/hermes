@@ -14,8 +14,9 @@ several trackers, it works on that of its pipeline. Files covered:
 
 Status: implemented on 2026-12-18 for the dependency run (#73), on 2026-12-19 for the author reminders (#120), on
 2026-12-27 for the key of the profile no longer used (a part of R1, #288), for the keys of `dependencies` that a
-profile may leave out (a part of R1, #349) and for the tracker of a profile that lists several (R18 to R20, #257).
-Tickets: #73, #120, #288, #349, #257.
+profile may leave out (a part of R1, #349) and for the tracker of a profile that lists several (R18 to R20, #257), and on
+2026-12-29 for what WALL-E says of a proxy and of certificates (R21, R22, #341).
+Tickets: #73, #120, #288, #349, #257, #341.
 
 ## 1. Business need
 
@@ -99,8 +100,33 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
     <name> with other projects cannot be read: <message>".
 - **R7.** WALL-E verifies the tracker's certificate against the bundle at the path in `SSL_CERT_FILE` when that
   variable names a file, and against `/etc/ssl/certs/ca-certificates.crt` otherwise; it goes through the proxy given by
-  `https_proxy` or `HTTPS_PROXY` (and `http_proxy` for an `http` address), except for the hosts of `no_proxy` or
-  `NO_PROXY`. `wall-e --help` prints the usage and exits 0; `wall-e --version` is in `build.md` R5.
+  `https_proxy`, else `HTTPS_PROXY`, for an `https` address, by `http_proxy` for an `http` address, and else, for both, by
+  `all_proxy`, else `ALL_PROXY`, except for the hosts of `no_proxy` or `NO_PROXY`. A user name and a password in the
+  address of the proxy, `http://name:password@host:port`, go to the proxy and not to the tracker. `wall-e --help` prints the usage and exits 0; `wall-e --version` is in `build.md` R5.
+
+#### The way to the tracker
+
+- **R21.** When a read of the tracker gets no answer (R6), and its certificate is not what failed, WALL-E adds one line
+  on the standard error that says what to check, naming the variable and never its value: no line of WALL-E holds the
+  value of a proxy variable, nor any part of it. The variable is the first one of R7 that is not empty for the address:
+  - the name of the proxy is not known: "wall-e: the name of the proxy in <variable> is not known here: check
+    <variable>.";
+  - anything else: "wall-e: the run goes by the proxy of <variable>, unless no_proxy lists <host>: check the address
+    in <variable>, that this proxy runs and lets <host> through, and the user name and password it may ask for.";
+  - no such variable is set: "wall-e: no proxy variable is set for this address: where the runner reaches <host> through a
+    proxy only, set <https_proxy or http_proxy, by the address>."
+- **R22.** When the certificate is what failed (R6), the line of R21 is replaced by one about the certificates, whether
+  a proxy leads to the tracker or not. <bundle> is `/etc/ssl/certs/ca-certificates.crt`:
+  - no certificate can be read, and `SSL_CERT_FILE` names a file: "wall-e: no certificate can be read from the file that
+    SSL_CERT_FILE names: give it the certificates of the authorities, in PEM."; it names none: "wall-e: no certificate
+    can be read from <bundle>: install ca-certificates in the image of the job, or give a file of authorities in
+    SSL_CERT_FILE.";
+  - the certificate is refused, and `SSL_CERT_FILE` is empty or absent: "wall-e: where an authority of your company
+    signed the certificate of <host>, give its file in SSL_CERT_FILE; a certificate out of date or made for another
+    name is refused too."; it names a file: "wall-e: check that the file SSL_CERT_FILE names holds the authority that
+    signed the certificate of <host>, and that this certificate is in date and made for this name.";
+  - in the two cases above without a file, when `SSL_CERT_FILE` is set and names none, the line starts instead with
+    "wall-e: SSL_CERT_FILE names no file, so <bundle> was used: " before the same advice.
 
 #### One tracker of several
 
@@ -318,7 +344,12 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   `WallETest.kt::writesToNoReadOnlyTracker`.
 - R7: `WallETest.kt::readsOverHttpWithCurl`, `WallETest.kt::caBundleFollowsSslCertFile`,
   `WallETest.kt::helpPrintsUsage` (the Curl engine's CA bundle is the file of `SSL_CERT_FILE` when it names one, the
-  default path otherwise; a real handshake is `skeleton.md` A1's).
+  default path otherwise). A real handshake, through a proxy and with an authority made for the run, in the image of
+  the job: the step of `continuous-integration.md` R11.
+- R21: the variable chosen, each line, and a proxy value that no line shows
+  (`WallETest.kt::namesTheProxyVariableWithoutItsValue`); the lines libcurl leads to, in the image:
+  `continuous-integration.md` R11.
+- R22: `WallETest.kt::saysWhatToCheckAboutCertificates`; in the image: `continuous-integration.md` R11.
 - R18: the options, the variables of GitLab CI and of GitHub Actions, the number and the path, the same project at
   another address (`PipelineTrackerTest.kt::takesTheTrackerOfItsPipeline`); a run writes to this tracker only, with its
   access, and a repository of GitHub stops it (`WallETest.kt::worksOnTheTrackerOfItsPipeline`); a blocker of another
@@ -437,7 +468,7 @@ None: WALL-E stores nothing.
 | `CI_API_V4_URL`, `CI_PROJECT_ID` | The API address and the project, after the options and before the profile (R1); with several delivery trackers, what names the one to work on (R18). |
 | `CI_PROJECT_PATH`, `GITHUB_API_URL`, `GITHUB_REPOSITORY` | With several delivery trackers only, what names the one to work on (R18). |
 | `TRIAGE_DRY_RUN` | The mode (R2). |
-| `SSL_CERT_FILE`, `https_proxy`, `HTTPS_PROXY`, `http_proxy`, `no_proxy`, `NO_PROXY` | Certificates and proxy (R7). |
+| `SSL_CERT_FILE`, `https_proxy`, `HTTPS_PROXY`, `http_proxy`, `all_proxy`, `ALL_PROXY`, `no_proxy`, `NO_PROXY` | Certificates and proxy (R7), and what WALL-E says of them (R21, R22). |
 
 The usage: "usage: wall-e --profile PATH [--dry-run] [--force] [--max-writes N] [--max-reminders N] [--api-url URL]
 [--project ID_OR_PATH]", "wall-e --help | --version", a sentence saying where the token, the mode, the address and the
@@ -593,6 +624,16 @@ wall-e:
 - **A second read of the project is not made**: `RunPlan` gives the items it planned (`dependencies.md` R23).
 - **The reminder for a marker set by hand** posts the first text without the marker write, as the label is there;
   it is printed "reminder", and shares the places of the follow-ups (R15), as in the reference.
+
+- **What WALL-E says of the way is measured** (2026-12-29, #341, a debug build against a fake proxy and a test
+  authority; CI runs four of these ways with the release binary, `continuous-integration.md` R11). libcurl answers the
+  same error, "Could not connect to server", to a proxy that is off and to one that refuses the tunnel with 403, 407 or
+  502, and the same "peer certificate not OK" to an unknown authority, another name and a date passed: the lines of R21
+  and R22 say what to check, not a cause. libcurl follows `all_proxy` too, proxies `localhost`, and reads `*` in
+  `no_proxy` only when it is alone, unlike the application (`providers.md` R30): WALL-E does not guess whether
+  `no_proxy` applies, it says so. Set aside: sharing the application's choice of the proxy, which follows other rules;
+  showing the host and the port of the proxy, as a job log is read by more people than the application's console. A
+  proxy that answers an `http` request itself reads as the tracker's answer (R6).
 
 ### Open questions
 
