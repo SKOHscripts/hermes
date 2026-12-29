@@ -596,7 +596,13 @@ HERMES follows the variables your machine already sets for other tools: `https_p
 `http_proxy` give the proxy, as `http://host:port`, and `no_proxy` (or `NO_PROXY`) the hosts reached without it.
 The certificates of your company are read from the file named by `SSL_CERT_FILE`, else from those of the machine
 (`/etc/ssl/certs/ca-certificates.crt`). When a proxy is used, HERMES says so when it starts. A proxy that asks for
-a user name and a password is not supported; WALL-E follows the same variables.
+a user name and a password is not supported by HERMES.
+
+WALL-E reads the same variables, and `all_proxy` (or `ALL_PROXY`) when none of them gives a proxy for the address of the tracker. It takes a proxy that
+asks for a user name and a password: write them in its address, `http://name:password@proxy.example.org:3128`, in a
+masked variable of the pipeline, with the special characters of the name and the password percent-encoded (`%40` for
+`@`, `%2F` for `/`). When it cannot reach the tracker, it says which of these variables to check, and never
+shows the value of a proxy variable.
 
 A HERMES opened from the applications menu does not see what you set in a terminal, nor in `~/.bashrc`. On a desktop
 that systemd starts, such as GNOME or KDE Plasma, write the variables in the file

@@ -464,7 +464,7 @@ configured address.
 #### The network of the application
 
 - **R30.** When the application starts on a profile, it reaches each tracker, the delivery tracker and the request
-  tracker, by the variables of its environment, as WALL-E does (`ci-robot.md` R7):
+  tracker, by the variables of its environment, those that WALL-E reads too (`ci-robot.md` R7, which follows libcurl):
   - through the proxy given by `https_proxy`, else `HTTPS_PROXY`, for an `https` address, and by `http_proxy` for
     an `http` address, a blank variable being none. A proxy is `http://host:port`, the scheme being optional. No
     proxy is used for a tracker on this machine (`localhost`, `127.0.0.1`, `::1`), nor when its host is one of

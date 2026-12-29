@@ -220,6 +220,8 @@ class GitLabTrackerTest {
             IllegalStateException() to "the connection failed",
             UnresolvedAddressException() to "no machine has this name",
             IllegalStateException("$curl CURLE_COULDNT_RESOLVE_HOST. Couldn't resolve host name") to "no machine has this name",
+            // The name not known is then that of the proxy, not of the tracker.
+            IllegalStateException("$curl CURLE_COULDNT_RESOLVE_PROXY. Couldn't resolve proxy name") to "the connection failed",
             IllegalStateException("PKIX path building failed: SunCertPathBuilderException: unable to find valid certification path to requested target") to untrusted,
             IllegalStateException("$curl CURLE_PEER_FAILED_VERIFICATION. SSL peer certificate or SSH remote key was not OK") to untrusted,
             IllegalStateException("PKIX path validation failed: java.security.cert.CertPathValidatorException: validity check failed") to wrong,

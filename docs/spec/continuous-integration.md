@@ -9,8 +9,8 @@ Tests: the workflow runs themselves, and `tools/test_ci.py`._
 
 Status: implemented on 2026-11-25; application job switched from `pytest` to Gradle on 2026-12-04 (#2); Pages
 publishes the documentation site since 2026-12-04 (#31); the `jvm` and `native` jobs and the release workflow of
-`build.md` since 2026-12-18 (#27); the Gradle jobs resolve the plugins first since 2026-12-24 (#64). Ported from
-the Kairos workflows ("Kairos checks", "Pages") and from the HERMES CI in dotfiles. Ticket: none.
+`build.md` since 2026-12-18 (#27); the Gradle jobs resolve the plugins first since 2026-12-24 (#64); the proxy and the authority of WALL-E since 2026-12-29 (#341). Ported from
+the Kairos workflows ("Kairos checks", "Pages") and from the HERMES CI in dotfiles. Ticket: #341.
 
 ## 1. Business need
 
@@ -59,6 +59,15 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   Debian and Ubuntu, which have none. A registry that answers "too many requests", or a server out of reach, raises a
   warning and fails nothing.
 
+- **R11.** When R10's step has started the images, it proves in the image of the job that WALL-E goes by a proxy and
+  trusts an authority of its own (`ci-robot.md` R7, R21, R22), with a tracker, a proxy that asks for a password and an
+  authority that the run makes itself: nothing is asked outside the machine. The proxy alone knows the name of the
+  tracker. With the proxy and `SSL_CERT_FILE`, the tracker answers, the proxy saw the request for a tunnel and the
+  tracker no password of the proxy; without `SSL_CERT_FILE`, the certificate is refused; without the proxy, the name of
+  the tracker is not known; with a wrong password, the run does not get through. The last three name their variable,
+  and no output holds the password. Any other outcome fails the step, except a registry that answers "too many requests"
+  for the image, which raises a warning as in R10.
+
 ### Success criteria
 
 - R1, R3: "HERMES checks" is green on the first commit of `main`, and its three jobs run in parallel.
@@ -77,6 +86,9 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   `tools/test_wall_e_images.py::WallEImagesTest.test_any_answer_of_the_server_proves_the_certificates`,
   `tools/test_wall_e_images.py::WallEImagesTest.test_the_job_to_copy_and_the_workflow_use_what_is_checked`; the step
   "WALL-E in the images of pipelines" is green on the implementing pull request.
+- R11: `tools/test_wall_e_images.py::WallEImagesTest.test_the_way_through_a_proxy_is_proven`,
+  `tools/test_wall_e_images.py::WallEImagesTest.test_a_wrong_way_fails`; the step of R10 is green on the implementing
+  pull request.
 
 ### Out of scope / deferred
 
@@ -106,7 +118,7 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
   lines in a folded group, a warning, 30 seconds, and the same command, three tries in all (R9). This init script
   declares the mirror before the settings of the build declare their own repositories, so Gradle asks it first, for the
   plugins and for the libraries, in every command of the job.
-- `tools/wall_e_images.py`, run with the path of the binary by a step of `native` before the artefact is kept (R10).
+- `tools/wall_e_images.py`, run with the path of the binary by a step of `native` before the artefact is kept (R10, R11).
   Each image is pulled from Google's copy of Docker Hub, then from Docker Hub; WALL-E and `profiles/example.json` are
   mounted read-only.
 - `release.yml` ("HERMES release"): the gate, the builds and the publication of `build.md` R10 and R11.

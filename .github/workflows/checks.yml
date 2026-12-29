@@ -7,7 +7,7 @@
 # - jvm: the Gradle checks but the linuxX64 tests, then the packaged application started on its demo, whose pages are
 #   measured in a browser (docs/spec/build.md R8, docs/spec/application-theme.md R17);
 # - native: the linuxX64 tests, then the release binary of WALL-E, its version and its libraries (docs/spec/build.md R8),
-#   started in the images of pipelines (docs/spec/continuous-integration.md R10).
+#   started in the images of pipelines (docs/spec/continuous-integration.md R10, R11).
 name: HERMES checks
 
 on:
@@ -165,7 +165,7 @@ jobs:
             exit 1
           fi
       # The same binary, started in the images of pipelines, one of which asks a public server over HTTPS
-      # (docs/spec/continuous-integration.md R10).
+      # (docs/spec/continuous-integration.md R10); in the job's image, also through a proxy with an authority (R11).
       - name: WALL-E in the images of pipelines
         run: python3 tools/wall_e_images.py wall-e/build/bin/linuxX64/releaseExecutable/wall-e.kexe
       - uses: actions/upload-artifact@v6

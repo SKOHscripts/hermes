@@ -79,7 +79,7 @@ internal suspend fun HttpClient.sendOrUnreachable(host: String, url: String, bui
         val described = ErrorDescription.Network(if (isTimeout(e)) "timeout" else "connect", url, detail)
         val why = when {
             isTimeout(e) -> NoAnswer.SILENT
-            e is UnresolvedAddressException || "CURLE_COULDNT_RESOLVE" in detail -> NoAnswer.UNKNOWN_NAME
+            e is UnresolvedAddressException || "CURLE_COULDNT_RESOLVE_HOST" in detail -> NoAnswer.UNKNOWN_NAME
             UNTRUSTED.any { it in detail } -> NoAnswer.UNTRUSTED_CERTIFICATE
             // What is left of libcurl speaks of SSL without a certificate: a connection that failed.
             described.tlsHint && "CURLE_" !in detail -> NoAnswer.WRONG_CERTIFICATE
