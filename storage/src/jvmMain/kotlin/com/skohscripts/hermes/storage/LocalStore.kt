@@ -19,6 +19,9 @@ import com.skohscripts.hermes.core.insights.InsightAnswer
 import com.skohscripts.hermes.core.insights.InsightKind
 import com.skohscripts.hermes.core.product.ItemLink
 import com.skohscripts.hermes.core.product.LinkKind
+import com.skohscripts.hermes.core.product.PartKind
+import com.skohscripts.hermes.core.product.ProductRelease
+import com.skohscripts.hermes.core.product.ReleasePart
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.storage.db.HermesDatabase
@@ -323,6 +326,46 @@ class LocalStore private constructor(
         for ((label, subject) in said) {
             if (subject == null) database.subjectQueries.forget(tracker, project, label) else database.subjectQueries.say(tracker, project, label, subject)
         }
+    }
+
+    /** The releases of the products, those set aside too, in the order they were made (product R29, R68). */
+    fun productReleases(): List<ProductRelease> {
+        val q = database.productReleaseQueries
+        return q.releases().executeAsList().map { one ->
+            val parts = q.parts(one.id) { tracker, project, kind, number, title -> ReleasePart(tracker, project, PartKind.valueOf(kind), number, title) }.executeAsList()
+            ProductRelease(one.id, one.name, parts, one.due_date, one.aside == 1L)
+        }
+    }
+
+    /** Keeps a product [release], a new one when its id is 0, and returns its id; what was recorded of it stays (product R68). */
+    fun saveProductRelease(release: ProductRelease): Long = transaction {
+        val q = database.productReleaseQueries
+        val aside = if (release.aside) 1L else 0L
+        val id = if (release.id == 0L) {
+            q.add(release.name, release.dueDate, aside)
+            q.added().executeAsOne()
+        } else {
+            q.change(release.name, release.dueDate, aside, release.id)
+            release.id
+        }
+        q.forgetParts(id)
+        for (part in release.parts) q.addPart(id, part.tracker, part.project, part.kind.name, part.number, part.title)
+        id
+    }
+
+    /** What the product release [id] counted, one point for each day recorded, oldest first (product R69). */
+    fun releaseDays(id: Long): List<BurnPoint> =
+        database.productReleaseQueries.days(id) { day, open, closed -> BurnPoint(kotlinx.datetime.LocalDate.parse(day), open.toInt(), closed.toInt()) }.executeAsList()
+
+    /** The day that each work item of a project was first seen in the product release [id], by number (product R69). */
+    fun releaseEntries(id: Long, tracker: String, project: String): Map<Long, kotlinx.datetime.LocalDate> =
+        database.productReleaseQueries.items(id, tracker, project) { number, day -> number to kotlinx.datetime.LocalDate.parse(day) }.executeAsList().toMap()
+
+    /** Records what the product release [id] counts on a day, [point], in place of what that day had, and its work items by tracker and project (product R69). */
+    fun recordRelease(id: Long, point: BurnPoint, items: Map<Pair<String, String>, List<Long>>) = transaction {
+        val q = database.productReleaseQueries
+        q.keepDay(id, "${point.date}", point.open.toLong(), point.delivered.toLong())
+        for ((place, numbers) in items) for (number in numbers) q.see(id, place.first, place.second, number, "${point.date}")
     }
 
     /** The last answer to each insight, in the order they were given (insights R11, R12). */

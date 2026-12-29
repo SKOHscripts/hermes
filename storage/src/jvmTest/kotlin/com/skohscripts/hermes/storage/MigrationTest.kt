@@ -2,9 +2,14 @@ package com.skohscripts.hermes.storage
 
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.forecast.BurnPoint
 import com.skohscripts.hermes.core.learning.RecordedItem
+import com.skohscripts.hermes.core.product.PartKind
+import com.skohscripts.hermes.core.product.ProductRelease
+import com.skohscripts.hermes.core.product.ReleasePart
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlinx.datetime.LocalDate
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.name
 import kotlin.test.Test
@@ -20,6 +25,8 @@ class MigrationTest {
     private val project = "group/app"
     private val passphrase = "correct horse battery"
     private val mark = "Zanzibar-7731"
+    private val release = ProductRelease(1, "$mark 2.0", listOf(ReleasePart(tracker, project, PartKind.MILESTONE, 11, "$mark 2.0")), "2026-04-01")
+    private val counted = BurnPoint(LocalDate(2026, 3, 17), 1, 0)
 
     /**
      * An installation in clear, as an earlier HERMES left it: a cache, a learning base, its copies of two days, of
@@ -31,6 +38,8 @@ class MigrationTest {
             store.replaceProjectCache(tracker, project, (1L..30L).map { WorkItem(it, "$mark title $it", WorkItemState.OPEN, "https://tracker.example.org/$it", description = "$mark text $it") }, emptyList())
             store.saveSetting("", "", "kept", "yes")
             store.saveSubjectLabels(tracker, project, mapOf("theme:$mark" to "search", "theme:docs" to ""))
+            val id = store.saveProductRelease(release.copy(id = 0))
+            store.recordRelease(id, counted, mapOf((tracker to project) to listOf(7L)))
         }
         val copies = LearningCopies(dir.resolve("backups"))
         LearningStore.open(dir.resolve("learning.db")).use { base ->
@@ -62,6 +71,9 @@ class MigrationTest {
             assertEquals((1L..30L).map { "$mark title $it" }, store.workItems(tracker, project).map { it.title })
             assertEquals("yes", store.setting("", "", "kept"))
             assertEquals(mapOf("theme:$mark" to "search", "theme:docs" to ""), store.subjectLabels(tracker, project))
+            assertEquals(listOf(release), store.productReleases())
+            assertEquals(listOf(counted), store.releaseDays(release.id))
+            assertEquals(mapOf(7L to counted.date), store.releaseEntries(release.id, tracker, project))
         }
         LearningStore.open(dir.resolve("learning.db"), key.of(KeyUse.LEARNING)).use { base ->
             assertEquals(30, base.content().items)

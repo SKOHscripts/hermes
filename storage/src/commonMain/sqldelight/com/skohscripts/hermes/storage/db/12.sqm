@@ -1,0 +1,32 @@
+-- The releases of the product (docs/spec/product.md R29, R68) and their parts, milestones and parent work items; then
+-- what each one counted on a day and the day that each work item was first seen in it (R69).
+CREATE TABLE product_release (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    due_date TEXT,
+    aside INTEGER NOT NULL
+);
+CREATE TABLE product_release_part (
+    release INTEGER NOT NULL,
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    PRIMARY KEY (release, tracker, project, kind, number, title)
+);
+CREATE TABLE product_release_day (
+    release INTEGER NOT NULL,
+    day TEXT NOT NULL,
+    open INTEGER NOT NULL,
+    closed INTEGER NOT NULL,
+    PRIMARY KEY (release, day)
+);
+CREATE TABLE product_release_item (
+    release INTEGER NOT NULL,
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    first_day TEXT NOT NULL,
+    PRIMARY KEY (release, tracker, project, number)
+);

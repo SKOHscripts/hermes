@@ -18,6 +18,9 @@ import com.skohscripts.hermes.core.history.HistoryEntry
 import com.skohscripts.hermes.core.history.Outcome
 import com.skohscripts.hermes.core.product.ItemLink
 import com.skohscripts.hermes.core.product.LinkKind
+import com.skohscripts.hermes.core.product.PartKind
+import com.skohscripts.hermes.core.product.ProductRelease
+import com.skohscripts.hermes.core.product.ReleasePart
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.storage.db.HermesDatabase
 import java.nio.file.Files
@@ -703,10 +706,9 @@ class StorageTest {
         }
     }
 
-    /** storage R2: a file of version 10, and one of version 11, with rows in each of their tables, open with every row as it was, twice, and with nothing said of a label. */
-    @Test
-    fun losesNothingWhenTheSubjectsCome() {
-        for (version in listOf(10L, 11L)) {
+    /** Fills each table of a file of each of the [versions], which has so many tables, and opens it twice: every row is as it was, and [check] holds. */
+    private fun losesNothing(versions: Map<Long, Int>, check: (LocalStore) -> Unit) {
+        for ((version, tables) in versions) {
             val old = file("version-$version.db")
             JdbcSqliteDriver("jdbc:sqlite:$old").use { driver -> HermesDatabase.Schema.migrate(driver, 0, version) }
             DriverManager.getConnection("jdbc:sqlite:$old").use { c ->
@@ -719,16 +721,60 @@ class StorageTest {
                 c.createStatement().use { it.execute("PRAGMA user_version = $version") }
             }
             val before = rowsOf(old)
-            assertEquals(if (version == 10L) 10 else 12, before.size, "${before.keys}")
+            assertEquals(tables, before.size, "${before.keys}")
             assertTrue(before.values.all { it.size == 3 }, "$before")
             repeat(2) {
                 LocalStore.open(old).use { store ->
                     assertEquals("setting value 2", store.setting("setting tracker 2", "setting project 2", "setting key 2"))
-                    assertEquals(emptyMap(), store.subjectLabels("setting tracker 2", "setting project 2"))
+                    check(store)
                 }
                 assertEquals(before, rowsOf(old, before.keys))
                 assertEquals(HermesDatabase.Schema.version, userVersion(old))
             }
+        }
+    }
+
+    /** storage R2: a file of version 10, and one of version 11, with rows in each of their tables, open with every row as it was, twice, and with nothing said of a label. */
+    @Test
+    fun losesNothingWhenTheSubjectsCome() = losesNothing(mapOf(10L to 10, 11L to 12)) { store -> assertEquals(emptyMap(), store.subjectLabels("setting tracker 2", "setting project 2")) }
+
+    /** storage R2: a file of version 11, and one of version 12, with rows in each of their tables, open with every row as it was, twice, and without a product release. */
+    @Test
+    fun losesNothingWhenTheReleasesCome() = losesNothing(mapOf(11L to 12, 12L to 13)) { store -> assertEquals(emptyList(), store.productReleases()) }
+
+    /** product R68, R69: a product release keeps its name, its due date, its parts and whether it is set aside; changed, it keeps its number, its days and the first day of each work item; what stops half-way changes nothing. */
+    @Test
+    fun keepsTheReleasesOfAProduct() {
+        val kept = file()
+        val milestone = ReleasePart(tracker, "group/app", PartKind.MILESTONE, 11, "2.0")
+        val parent = ReleasePart(tracker, "group/lib", PartKind.PARENT, 3, "Search")
+        val shared = ReleasePart(tracker, "group/app", PartKind.MILESTONE, 0, "Autumn")
+        val (app, lib) = listOf(tracker to "group/app", tracker to "group/lib")
+        fun day(text: String) = kotlinx.datetime.LocalDate.parse(text)
+        val (spring, refused) = LocalStore.open(kept).use { store ->
+            assertEquals(emptyList(), store.productReleases())
+            val made = store.saveProductRelease(ProductRelease(0, "Spring", listOf(milestone, parent), "2026-04-01"))
+            val aside = store.saveProductRelease(ProductRelease(0, "Autumn", listOf(shared), aside = true))
+            store.recordRelease(made, BurnPoint(day("2026-03-17"), 2, 0), mapOf(app to listOf(1L), lib to listOf(1L)))
+            store.recordRelease(made, BurnPoint(day("2026-03-18"), 5, 0), mapOf(app to listOf(1L, 2L)))
+            store.recordRelease(made, BurnPoint(day("2026-03-18"), 1, 1), mapOf(app to listOf(1L, 2L)))
+            store.recordRelease(aside, BurnPoint(day("2026-03-18"), 9, 9), mapOf(app to listOf(9L)))
+            assertEquals(made, store.saveProductRelease(ProductRelease(made, "Summer", listOf(milestone))))
+            assertFailsWith<IllegalStateException> {
+                store.transaction {
+                    store.saveProductRelease(ProductRelease(made, "Winter", listOf(shared)))
+                    store.recordRelease(made, BurnPoint(day("2026-03-19"), 7, 7), mapOf(app to listOf(7L)))
+                    error("stopped")
+                }
+            }
+            made to aside
+        }
+        LocalStore.open(kept).use { store ->
+            assertEquals(listOf(ProductRelease(spring, "Summer", listOf(milestone)), ProductRelease(refused, "Autumn", listOf(shared), aside = true)), store.productReleases())
+            assertEquals(listOf(BurnPoint(day("2026-03-17"), 2, 0), BurnPoint(day("2026-03-18"), 1, 1)), store.releaseDays(spring))
+            assertEquals(mapOf(1L to day("2026-03-17"), 2L to day("2026-03-18")), store.releaseEntries(spring, tracker, "group/app"))
+            assertEquals(mapOf(1L to day("2026-03-17")), store.releaseEntries(spring, tracker, "group/lib"))
+            assertEquals(mapOf(9L to day("2026-03-18")), store.releaseEntries(refused, tracker, "group/app"))
         }
     }
 

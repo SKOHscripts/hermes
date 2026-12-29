@@ -1,0 +1,35 @@
+releases:
+SELECT id, name, due_date, aside FROM product_release ORDER BY id;
+
+parts:
+SELECT tracker, project, kind, number, title FROM product_release_part WHERE release = ?
+ORDER BY kind, tracker, project, number, title;
+
+add:
+INSERT INTO product_release (name, due_date, aside) VALUES (?, ?, ?);
+
+added:
+SELECT last_insert_rowid();
+
+change:
+UPDATE product_release SET name = ?, due_date = ?, aside = ? WHERE id = ?;
+
+forgetParts:
+DELETE FROM product_release_part WHERE release = ?;
+
+addPart:
+INSERT INTO product_release_part (release, tracker, project, kind, number, title) VALUES (?, ?, ?, ?, ?, ?);
+
+-- What a release counted, oldest day first (product R69).
+days:
+SELECT day, open, closed FROM product_release_day WHERE release = ? ORDER BY day;
+
+keepDay:
+INSERT OR REPLACE INTO product_release_day (release, day, open, closed) VALUES (?, ?, ?, ?);
+
+items:
+SELECT number, first_day FROM product_release_item WHERE release = ? AND tracker = ? AND project = ?;
+
+-- The first day stays, whatever comes after (product R69).
+see:
+INSERT OR IGNORE INTO product_release_item (release, tracker, project, number, first_day) VALUES (?, ?, ?, ?, ?);
