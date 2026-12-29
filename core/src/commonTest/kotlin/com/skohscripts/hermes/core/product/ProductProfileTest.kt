@@ -226,6 +226,25 @@ class ProductProfileTest {
         assertEquals(listOf("product.trackers[1].context.steeringSection: needs the access write"), problems(product(app, section)))
         assertEquals(listOf("Closed"), parseProduct(product(app, section.replace("\"role\"", "\"access\": \"write\", \"role\""))).requestTrackers.single().steeringSection!!.finishedStatuses)
     }
+
+    /** product R15: the context of a tracker ranks the priorities of its scale, in any case, those that it leaves out keeping their place; what is not one of them, no rank, or turns the scale over is refused. */
+    @Test
+    fun readsTheRanksOfThePriorities() {
+        val scale = "\"dependencies\": {\"priorityScale\": [\"high\", \"medium\", \"low\"]}"
+        fun ranks(ranks: String, context: String = "") = product(app, with(site, "{\"priorityRanks\": $ranks$context}"), shared = scale)
+        assertEquals(listOf(emptyList(), listOf(1, 2, 5)), parseProduct(ranks("{\"LOW\": 5}")).trackers.map { it.priorityRanks })
+        // The scale is that of the tracker, once its context is taken.
+        assertEquals(listOf(1, 1), parseProduct(ranks("{\"p2\": 1}", ", \"dependencies\": {\"priorityScale\": [\"p1\", \"p2\"]}")).trackers.last().priorityRanks)
+
+        val at = "product.trackers[1].context.priorityRanks"
+        assertEquals(listOf("$at: expected an object"), problems(ranks("[1]")))
+        assertEquals(
+            listOf("$at.urgent: not a priority of dependencies.priorityScale", "$at.high: expected a whole number of 1 or more", "$at.low: expected a whole number of 1 or more"),
+            problems(ranks("{\"urgent\": 1, \"high\": 0, \"low\": \"3\"}")),
+        )
+        assertEquals(listOf("$at: medium (2) may not rank before high (4), which is above it in the scale"), problems(ranks("{\"high\": 4}")))
+        assertEquals(listOf("priorityRanks: unknown key"), problems(product(app, site, shared = "\"priorityRanks\": {\"low\": 3}")))
+    }
 }
 
 /** The keys of `dependencies` that a profile must give, with invented values. */

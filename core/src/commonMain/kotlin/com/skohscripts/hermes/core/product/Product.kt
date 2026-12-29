@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 /**
  * What a profile describes (product R1): the delivery [trackers], each as a whole profile, the shared conventions with
@@ -98,6 +99,7 @@ private const val REQUESTS = "requests"
 private const val LISTED = "product.trackers"
 private const val STEERING_SECTION = "steeringSection"
 private const val REFRESH_AFTER = "refreshAfterHours"
+private const val PRIORITY_RANKS = "priorityRanks"
 
 /** The providers of each role: the connectors that HERMES has. */
 private val PROVIDERS = mapOf(DELIVERY to listOf("gitlab", GITHUB), REQUESTS to listOf("redmine"))
@@ -109,7 +111,7 @@ private val DEFAULT_PARTS = mapOf(DELIVERY to Part.entries.toSet(), REQUESTS to 
 private val FED_PARTS = mapOf("redmine" to setOf(Part.LINKS))
 
 /** What the context of a delivery tracker may change (product § Interfaces), and that of a request tracker. */
-private val DELIVERY_CONTEXT = setOf("dependencies", "workQueues", "categorisation.criteria", "notDelivered")
+private val DELIVERY_CONTEXT = setOf("dependencies", "workQueues", "categorisation.criteria", "notDelivered", PRIORITY_RANKS)
 private val REQUESTS_CONTEXT = setOf("followedFields", "solvableStatuses", "versionLabelPrefix", "relatedLinks", STEERING_SECTION)
 
 /** One tracker as the profile lists it, once its own keys are checked. */
@@ -120,7 +122,11 @@ private class Listed(val at: String, json: JsonObject) {
     val parts = (json["parts"] as? JsonArray)?.let { chosen -> Part.entries.filter { JsonPrimitive(it.key) in chosen }.toSet() } ?: DEFAULT_PARTS.getValue(role)
     val address = json.filterKeys { it in setOf("provider", "apiUrl", "project", REFRESH_AFTER) }
     val place = json.text("apiUrl").removeSuffix("/") to json.text("project")
-    val context = json["context"] as? JsonObject ?: NOTHING
+    private val own = json["context"] as? JsonObject ?: NOTHING
+
+    /** What the profile of the tracker takes over the shared conventions: all but the ranks, which compare it with the others. */
+    val context = JsonObject(own - PRIORITY_RANKS)
+    val ranks = own[PRIORITY_RANKS]
 }
 
 private val NOTHING = JsonObject(emptyMap())
@@ -174,11 +180,37 @@ fun parseProduct(text: String): Product {
     // An address of one project, which the links and the descriptions of every tracker would take; that of the example serves nowhere (skeleton R25).
     if (delivery.size > 1 && root.at("dependencies.workItemAddress").let { it != null && it != JsonPrimitive(EXAMPLE_WORK_ITEM) }) problems += "dependencies.workItemAddress: the address of one project: with several delivery trackers, give it in the context of each"
     val profiles = delivery.map { tracker ->
-        alone(tracker)?.let { it.copy(deliveryTracker = it.deliveryTracker.copy(access = tracker.access, name = tracker.name, parts = tracker.parts)) }
+        alone(tracker)?.let {
+            it.copy(
+                deliveryTracker = it.deliveryTracker.copy(access = tracker.access, name = tracker.name, parts = tracker.parts),
+                priorityRanks = ranks(tracker, it.dependencies?.priorityScale.orEmpty(), problems),
+            )
+        }
     }
     val requestTrackers = requests.map { alone(delivery.first(), it)?.requestTracker }
     if (problems.isNotEmpty()) throw ProfileException(problems.toList())
     return Product(profiles.first()!!.name, profiles.filterNotNull(), requestTrackers.filterNotNull())
+}
+
+/** The rank of each priority of the [scale] of [tracker] (product R15), its place when its context does not name it; none when the context names none. What is wrong goes to [problems]. */
+private fun ranks(tracker: Listed, scale: List<String>, problems: MutableSet<String>): List<Int> {
+    val at = "${tracker.at}.context.$PRIORITY_RANKS"
+    val json = tracker.ranks ?: return emptyList()
+    if (json !is JsonObject) {
+        problems += "$at: expected an object"
+        return emptyList()
+    }
+    val ranks = MutableList(scale.size) { it + 1 }
+    for ((name, value) in json) {
+        val level = scale.indexOfFirst { it.equals(name, ignoreCase = true) }
+        val rank = (value as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull?.takeIf { it >= 1 }
+        if (level < 0) problems += "$at.$name: not a priority of dependencies.priorityScale"
+        if (rank == null) problems += "$at.$name: expected a whole number of 1 or more"
+        if (level >= 0 && rank != null) ranks[level] = rank
+    }
+    // Another order than that of the scale would say the contrary of the tracker alone.
+    ranks.zipWithNext().indexOfFirst { (above, below) -> below < above }.takeIf { it >= 0 }?.let { problems += "$at: ${scale[it + 1]} (${ranks[it + 1]}) may not rank before ${scale[it]} (${ranks[it]}), which is above it in the scale" }
+    return ranks
 }
 
 /** The trackers that [product] lists, each with its own keys checked (product § Interfaces). */
@@ -210,7 +242,7 @@ private fun listed(product: JsonElement): List<Listed> {
             if ("context" in json && json["context"] !is JsonObject) problems += "$at.context: expected an object"
             val allowed = if (tracker.role == DELIVERY) DELIVERY_CONTEXT else REQUESTS_CONTEXT
             // A key of the first level, or the keys under it when the tracker may change some of them only.
-            val changed = tracker.context.flatMap { (key, value) -> if (key !in allowed && value is JsonObject && allowed.any { it.startsWith("$key.") }) value.keys.map { "$key.$it" } else listOf(key) }
+            val changed = (json["context"] as? JsonObject ?: NOTHING).flatMap { (key, value) -> if (key !in allowed && value is JsonObject && allowed.any { it.startsWith("$key.") }) value.keys.map { "$key.$it" } else listOf(key) }
             problems += changed.filter { it !in allowed }.map { "$at.context.$it: a tracker may not change this key" }
             // Off in silence would look like a section that HERMES forgets to write (product R7, links R28).
             if (tracker.role == REQUESTS && STEERING_SECTION in tracker.context && tracker.access != Access.WRITE) problems += "$at.context.$STEERING_SECTION: needs the access write"
