@@ -186,7 +186,8 @@ No role is checked: WALL-E runs outside any interactive request, where the conne
   only prints "Reminders: none, the tracker does not support labels and comments."
 - **R9.** When WALL-E lists what a work item misses, it takes, in the order of the profile, each criterion of
   `categorisation.md` R1 that has no value on the item (R2 there), with its name, its prefix and its rule, "only
-  one" for an exclusive prefix and "at least one" otherwise; then, when the rule of the precise themes applies (R3
+  one" for an exclusive prefix and "at least one" otherwise, the reminder writing the prefix followed by "…", or each label
+  of a listed criterion in its place; then, when the rule of the precise themes applies (R3
   there), one entry for each theme to specify, named "Precise theme", with the rule "choose a sub-theme of" and,
   as prefix, the theme followed by the separator. A theme to specify does not make the criterion of the themes
   missing here, as it does in the categorisation view. The labels of the project are those of every work item

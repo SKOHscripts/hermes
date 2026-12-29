@@ -35,10 +35,12 @@ fixing a row each need their right (`roles-permissions.md` R10).
   with two colons is *exclusive*, one value at most per work item; any other takes several values (TRI-02). A
   criterion without name, without prefix or whose prefix does not end with a colon, and two criteria with the same
   prefix, make the profile invalid, the second as "categorisation.criteria: two criteria share the prefix <prefix>"
-  (TRI-16).
+  (TRI-16). In place of a prefix, a criterion may list two labels or more, separated by commas, for a tracker whose
+  labels have no prefix (`product.md` R16): "Type=bug, enhancement". It takes several values.
 - **R2.** When HERMES looks for the values of a criterion on a work item, a label is one when it starts with the
   prefix and, for a prefix that is not exclusive, what follows the prefix does not start with a colon: "team::a",
-  the exclusive form of the same family, is not a value of "team:" (TRI-08). A criterion is *missing* on a work item
+  the exclusive form of the same family, is not a value of "team:" (TRI-08). For a listed criterion, a value is a label
+  of its list, whatever the case. A criterion is *missing* on a work item
   that has no value for it.
 - **R3.** When the profile names the theme labels (`dependencies.themes`) and `categorisation.preciseThemes` is
   not `false`, a theme of a work item is *to specify* when a label of the project is one of its sub-themes, the
@@ -195,7 +197,7 @@ No table. The profile gains:
 | Key | Type | Required | Meaning |
 |---|---|---|---|
 | `categorisation` | object | no | the categorisation; without it the page says so |
-| `categorisation.criteria` | list of strings "<name>=<prefix>" | yes | the criteria, in order (R1) |
+| `categorisation.criteria` | list of strings "<name>=<prefix>", or "<name>=<label>, <label>…" | yes | the criteria, in order (R1) |
 | `categorisation.preciseThemes` | boolean | no | the rule of R3; `true` by default |
 | `categorisation.reminders` | object | no | the author reminders of WALL-E, whose keys and rules are in `ci-robot.md` § Interfaces (R8 there) |
 
@@ -207,7 +209,7 @@ No table. The profile gains:
 | `POST /categorisation/<number>`, or `/categorisation/<name>/<number>` with several trackers | 303 to the page; 404; 403 (R11). Fields: `label` (one per list, empty for none), `back`. |
 
 ```kotlin
-data class Criterion(val name: String, val prefix: String) { val exclusive: Boolean }
+data class Criterion(val name: String, val prefix: String) { val exclusive: Boolean; val labels: List<String>; fun fills(label: String): Boolean }
 fun CategorisationSettings.criteria(): List<Criterion>
 fun labelFills(label: String, prefix: String): Boolean
 fun impreciseThemes(labels: List<String>, known: Set<String>, themes: ThemeSettings): List<String>
