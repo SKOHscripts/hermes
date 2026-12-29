@@ -7,11 +7,14 @@ Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/P
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CrossLinks.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/Waiting.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CommonScale.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/CommonCriteria.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ProductPage.kt`; § Design names the planned
 ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`,
-`CommonScaleTest.kt`; § Success criteria names the planned ones._
+`CommonScaleTest.kt`, `CommonCriteriaTest.kt`; § Success criteria names the planned ones._
 
-Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented, but for the first slice of lot 2, on
+Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented, but for the first two slices of lot 2.
+The second, on 2026-12-29 (#258): the weekly report of the product (R46, with R16 and R17, and `weightUnit` and
+`equivalents`). The first, on
 2026-12-29 (#258): one list in "To do" for all the trackers (R45 without the subjects, with R13 to R15 as far as it
 reads them, and the key `priorityRanks`). Lot 1 is, with its acceptance step A1: on 2026-12-26 (#257), the two forms of
 the profile (R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
@@ -676,7 +679,8 @@ taken alone.
     work item is "closed", an open one in the blocked state is "waiting", any other is named by its queue
     (`work-queues.md` R2). The links with other trackers are not read for this. The distribution by release writes a
     release "<title> · <name>": two releases of the same title are two until a person joins them (R29). The
-    distribution by assignee counts together the usernames written alike, until the people of R32 are there. Each table
+    distribution by assignee counts together the accounts of one username at one address; a username found at two
+    addresses is written "<username> · <names of the trackers there>", until the people of R32 are there. Each table
     keeps the 8 largest groups of the product, then gives their parts.
   - After them, one table "By <criterion>" for each criterion that a tracker read has (R16): value, count, share and
     parts, over the active work items of the trackers that have it. A work item with several values counts for each;
@@ -876,10 +880,11 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   refused for (`ProductProfileTest.kt::readsTheRanksOfThePriorities`).
 - R16: names and values compared without case, accents, spaces and hyphens, `equivalents`, a listed criterion, a
   tracker without a criterion (`CommonCriteriaTest.kt::countsByValue`); the key read and refused
-  (`ProductProfileTest.kt::readsEquivalentsAndWeightUnit`); a listed criterion filled, offered and refused with one
-  label (`CategorisationTest.kt::readsAListedCriterion`).
+  (`ProductProfileTest.kt::readsEquivalentsAndWeightUnit`); a listed criterion filled and offered
+  (`CategorisationTest.kt::readsAListedCriterion`).
 - R17: units added only when they are the same, `none` left out, a unit not told
-  (`CommonCriteriaTest.kt::addsOneUnitOnly`); the line of the report (`ProductPagesTest.kt::reportsTheProduct`).
+  (`CommonCriteriaTest.kt::addsOneUnitOnly`); the key read and refused
+  (`ProductProfileTest.kt::readsEquivalentsAndWeightUnit`); the line of the report is tested with R46.
 - R18, R19, R20: a blocker, a parent and a mention across trackers and outside the product
   (`CrossLinksTest.kt::blocksAcrossTrackers`, `CrossLinksTest.kt::placesAChildUnderItsParent`,
   `CrossLinksTest.kt::showsALinkOutsideTheProduct`, `CrossLinksTest.kt::readsTheMentions`), the rows of the section
@@ -981,7 +986,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   of any other queue under what it waits for in that queue but behind a circle, and one tracker alone has the plan that
   it has without the others (`CommonScaleTest.kt::holdsEveryWorkItemOnce`).
 - R46: one report with the parts, the lists, the queues, the criteria, the waits, the releases, the filter on one
-  tracker, a tracker never read and one read long before the others (`ProductPagesTest.kt::reportsTheProduct`); on
+  tracker, a tracker never read and one read long before the others (`ProductPagesTest.kt::reportsTheProduct`, `ProductPagesTest.kt::reportsWhatWaits`); on
   products drawn at random, each total is the sum of its parts, the medians are those of all the work items, and the
   filter on one tracker gives its own report (`ProductPagesTest.kt::addsUpTheReport`); with one tracker the page is
   unchanged, byte for byte (`ReportPageTest.kt::keepsThePageOfOneTracker`).
@@ -1356,8 +1361,8 @@ repeated for several.
 - **The old reading is one sentence under the title** (2026-12-28, #257, R10): it is about every figure of the page, so
   it stands once, above them. A tracker is compared with the most recent reading of those counted: compared with each
   of the others, two trackers both left behind would hide each other. Set aside: the sentence in each card of figures.
-- **One block by tracker before one list** (2026-12-26, the owner's choice, R43; replaced for "To do" on 2026-12-29,
-  #258, R45): without the common scale of lot 2, a merged list would order states and priorities that nothing compares
+- **One block by tracker before one list** (2026-12-26, the owner's choice, R43; replaced on 2026-12-29, #258, for
+  "To do" by R45 and for the report by R46): without the common scale of lot 2, a merged list would order states and priorities that nothing compares
   yet. Rejected: moving the scale to lot 1.
 - **A tracker without priority scale comes after those that have one** (2026-12-29, #258, R15, R45): R15 says so of an
   item without priority, and the page says it in its explanation, with the name of the tracker, since a long queue may

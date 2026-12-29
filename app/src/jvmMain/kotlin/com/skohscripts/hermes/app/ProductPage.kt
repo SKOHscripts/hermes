@@ -50,7 +50,7 @@ internal val LACKS: Map<Capability, Pair<String, (Reached) -> Boolean>> = mapOf(
 private class TrackerRow(val of: Reached, val refreshedAt: String?, val open: Int?, val closed: Int?, val next: String?)
 
 /** A row of the waits (product R26): the [wait], the [blocker] as its tracker has it, `null` when not read, and its [state]. */
-private class WaitingRow(val wait: Waiting, val blocker: WorkItem?, val state: String)
+internal class WaitingRow(val wait: Waiting, val blocker: WorkItem?, val state: String)
 
 /**
  * The page "Product" of a product of several trackers (product R44): its trackers, what waits for another tracker (R26)
@@ -91,7 +91,7 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
 }
 
 /** Those whose work items the page "Work items" lists, and which take part in the links (product R48): the waits are read in them. */
-private fun listed(trackers: List<Reached>) = trackers.filter { it.profile.deliveryTracker.parts.containsAll(listOf(Part.BACKLOG, Part.LINKS)) }
+internal fun listed(trackers: List<Reached>) = trackers.filter { it.profile.deliveryTracker.parts.containsAll(listOf(Part.BACKLOG, Part.LINKS)) }
 
 private fun trackerRow(of: Reached, items: List<WorkItem>, store: LocalStore, today: LocalDate): TrackerRow {
     val delivery = of.profile.deliveryTracker
@@ -108,7 +108,7 @@ private fun trackerRow(of: Reached, items: List<WorkItem>, store: LocalStore, to
     )
 }
 
-private fun waitingRows(trackers: List<Reached>, items: Map<Reached, List<WorkItem>>, store: LocalStore, today: LocalDate): List<WaitingRow> {
+internal fun waitingRows(trackers: List<Reached>, items: Map<Reached, List<WorkItem>>, store: LocalStore, today: LocalDate): List<WaitingRow> {
     val links = store.linksOf(trackers, items)
     val byRef = trackers.flatMap { one -> items.getValue(one).map { ItemRef(one.name, it.number) to (one to it) } }.toMap()
     return waitingElsewhere(listed(trackers).map { WaitingTracker(it.name!!, items.getValue(it), links.getValue(it).blockers) }, Day.parse("$today")).map { wait ->
@@ -133,7 +133,7 @@ private fun FlowContent.trackerTable(rows: List<TrackerRow>) {
     dataTable(columns, rows, caption = message("product.trackers"), id = "trackers")
 }
 
-private fun FlowContent.waitingTable(rows: List<WaitingRow>, notHere: List<String>) {
+internal fun FlowContent.waitingTable(rows: List<WaitingRow>, notHere: List<String>) {
     fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(WaitingRow) -> Unit) = Column(message(name), kind, rank, cell = cell)
     fun FlowContent.leftOut() {
         if (notHere.isNotEmpty()) p(SECONDARY) { +message("product.waiting.notHere", notHere.joinToString(", ")) }

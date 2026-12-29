@@ -651,7 +651,7 @@ class InsightsPageTest {
             val html = client.at("/report")
             assertEquals(listOf("app#1 holds 3 open work items.", "lib#1 holds 3 open work items."), held(html))
             assertEquals(1, Regex("id=\"insights-block\"").findAll(html).count())
-            assertTrue(html.indexOf("id=\"insights-block\"") < html.indexOf("<h2><span"), html)
+            assertTrue(html.indexOf("id=\"insights-block\"") < html.indexOf("<section class=\"card\""), html)
             val lib = client.at("/report?tracker=lib")
             assertEquals(listOf("lib#1 holds 3 open work items."), held(lib))
             // The filter is in the address of "Remove", and keeps what was removed, as the two forms of the period do.

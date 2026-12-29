@@ -87,7 +87,7 @@ changes, what to do, and how often it was right. The person reads five lines, an
     "Releases", the page of a release and the weekly report likewise, a release of the same name in two trackers
     having on its page the insights of each one shown; the report of a theme is that of one tracker.
   - The weekly report proposes the 3 heaviest of the insights that it holds, whatever `insights.perPage` says, under
-    the title "What HERMES sees", above its figures and, in a product of several trackers, once, above the blocks of the
+    the title "What HERMES sees", above its figures and, in a product of several trackers, once, above the report of the
     trackers. Each has its fact, what HERMES suggests and the link "Remove", and no button. The choice is in the address
     of the report (`remove`, repeated), beside its period, and nothing is written; a removed one brings in no fourth.
     The choice of the period and the filter "Tracker" keep it. What is removed is not on the page, which is what a person

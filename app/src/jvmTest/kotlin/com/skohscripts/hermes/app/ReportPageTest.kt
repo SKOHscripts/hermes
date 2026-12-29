@@ -120,7 +120,7 @@ class ReportPageTest {
         }
     }
 
-    /** weekly-report R11, product R2: with one tracker the page is that of before the report of a product, byte for byte, for each kind of period. */
+    /** weekly-report R11: with one tracker the page is that of before the report of a product, byte for byte, for each kind of period. */
     @Test
     fun keepsThePageOfOneTracker() {
         store.replaceProjectCache(API, PROJECT, items + (6L..20L).map { item(it, "2026-03-14T09:00:00Z", assignees = listOf("ana")) }, milestones)

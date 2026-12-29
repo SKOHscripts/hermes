@@ -114,7 +114,7 @@ passwords, a role also needs the right that goes with a feature.
 
 ## Report
 
-- **Read the report of the week**: What was created, closed and blocked over the last days, beside the days before.
+- **Read the report of the week**: What was created, closed and blocked lately, beside the days before, with the part of each tracker when there are several.
 
 ## Product
 

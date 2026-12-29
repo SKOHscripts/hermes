@@ -8,7 +8,8 @@ and the ongoing releases, on the page "Report". Files covered:
 `ReportPageTest.kt`, `ProductPagesTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-19 (#135); the days off of the example (the end of R10) on 2026-12-27 (#345); a block for each
-tracker of a product (R11) on 2026-12-28 (#257). Tickets: #19, #135, #257, #345.
+tracker of a product (R11) on 2026-12-28 (#257), replaced on 2026-12-29 by one report of the product (#258, `product.md`
+R46). Tickets: #19, #135, #257, #258, #345.
 
 ## 1. Business need
 
@@ -252,7 +253,7 @@ None: the report reads the cache of `storage.md`, with the entry days of its R19
 | R7, R8 | `ReportPage.kt` | `ReportPageTest.kt` |
 | R9 | `WeeklyReport.kt` (`flaggedItems`), `ReportPage.kt`, `Profile.kt` | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt` |
 | R10 | `ReportPage.kt`, `ReleasePages.kt` (`releases`), `UnknownWords.kt` (`exampleDaysOff`) | `ReportPageTest.kt` |
-| R11 | `ReportPage.kt`, `Theme.kt` (`trackerForm`, `projectLines`, `notInThisPage`) | `ProductPagesTest.kt` |
+| R11 | `ReportPage.kt`, `Theme.kt` (`trackerForm`, `projectLines`, `notInThisPage`) | `ProductPagesTest.kt`, `ReportPageTest.kt` |
 
 ### Decisions and pitfalls
 
