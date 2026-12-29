@@ -5,9 +5,11 @@ import com.skohscripts.hermes.core.forecast.Throughput
 import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.insights.Fact
+import com.skohscripts.hermes.core.product.SubjectSource
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.product.onCommonScale
 import com.skohscripts.hermes.core.product.placeOf
+import com.skohscripts.hermes.core.product.subjectsBorne
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.WorkQueueSettings
@@ -68,6 +70,8 @@ internal class ToDoModel(
     val initiatives: List<Initiative>,
     val otherWeight: Int,
     val knownThemes: List<String>,
+    /** What its labels say of the subjects of the product (product R27), which an initiative may take (R45). */
+    val subjects: SubjectSource,
     /** What the list takes of it (product R45), and how many of its work items are open. */
     val source: PlanSource,
     val total: Int,
@@ -85,9 +89,15 @@ internal class ToDoModel(
  */
 internal class OneList(val models: List<ToDoModel>, day: String) {
     val several = models.size > 1
+
+    /** The subjects of a work item are read only when an initiative of the list names one. */
+    private val bySubject = models.any { model -> model.initiatives.any { it.subjects.isNotEmpty() } }
     private val sources = onCommonScale(
-        // An initiative is that of its tracker, which its name says beside those of the others.
-        models.map { model -> if (several) model.source.copy(initiatives = model.source.initiatives.map { it.copy(name = model.of.named(it.name)) }) else model.source },
+        models.map { model ->
+            val items = if (bySubject) model.source.items.map { it.copy(subjects = subjectsBorne(model.subjects, model.items.getValue(it.id))) } else model.source.items
+            // An initiative is that of its tracker, which its name says beside those of the others.
+            model.source.copy(items = items, initiatives = if (several) model.initiatives.map { it.copy(name = model.of.named(it.name)) } else model.initiatives)
+        },
     )
     private val planned = sources.flatMap { it.items }.associateBy { it.id }
     val plan: InitiativePlan = initiativePlan(sources, day)
@@ -112,10 +122,10 @@ internal class ToDo(
     val reading: List<Reached>, val today: String,
 )
 
-/** The rows of the initiatives form in the order of their ranks; a rank that is no whole number counts as its position (work-queues R31). */
-internal fun orderedRows(ranks: List<String>, names: List<String>, themes: List<String>, weights: List<String>): List<InitiativeRow> =
+/** The rows of the initiatives form in the order of their ranks; a rank that is no whole number counts as its position (work-queues R31). A form without [subjects] has none (product R45). */
+internal fun orderedRows(ranks: List<String>, names: List<String>, themes: List<String>, weights: List<String>, subjects: List<String> = emptyList()): List<InitiativeRow> =
     names.indices
-        .map { index -> (ranks.getOrNull(index)?.trim()?.toIntOrNull() ?: (index + 1)) to InitiativeRow(names[index], themes.getOrNull(index).orEmpty().split(',', ';'), weights.getOrNull(index)) }
+        .map { index -> (ranks.getOrNull(index)?.trim()?.toIntOrNull() ?: (index + 1)) to InitiativeRow(names[index], themes.getOrNull(index).orEmpty().split(',', ';'), weights.getOrNull(index), subjects.getOrNull(index).orEmpty().split(',', ';')) }
         .sortedBy { it.first }
         .map { it.second }
 
@@ -147,6 +157,7 @@ internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?
         initiatives = initiatives,
         otherWeight = otherWeight,
         knownThemes = planned.flatMap { it.themes }.distinct().sorted(),
+        subjects = SubjectSource(cached, dependencies.themes, store.subjectLabels(of)),
         source = PlanSource(planned, queueRules(dependencies, queues), separator, initiatives, otherWeight, limit, of.name, profile.priorityRanks),
         total = planned.count { it.open },
         items = cached.associateBy { it.number },
@@ -197,7 +208,7 @@ private fun Route.settingRoutes(of: Reached, names: List<String>, store: LocalSt
     post(of.at("/to-do/initiatives")) {
         if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
         val form = call.receiveParameters()
-        val rows = orderedRows(form.getAll("rank").orEmpty(), form.getAll("name").orEmpty(), form.getAll("themes").orEmpty(), form.getAll("weight").orEmpty())
+        val rows = orderedRows(form.getAll("rank").orEmpty(), form.getAll("name").orEmpty(), form.getAll("themes").orEmpty(), form.getAll("weight").orEmpty(), form.getAll("subjects").orEmpty())
         val other = form["otherWeight"]?.trim().orEmpty()
         withContext(Dispatchers.IO) {
             settings.initiatives = normalizeInitiatives(rows, of.profile.dependencies?.themes?.prefix.orEmpty())

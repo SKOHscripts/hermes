@@ -360,6 +360,8 @@ class WorkQueuesTest {
             InitiativeRow("Search", listOf("search"), null),
             InitiativeRow("Mobile", listOf("mobile"), " 4 "),
             InitiativeRow("Huge", listOf("huge"), "99999999999"),
+            // The subjects of the product, by name: one is enough for a row, whatever its themes.
+            InitiativeRow("Find", listOf(""), "2", listOf(" Search ", "", "-", "sé-arch", "theme:docs")),
         )
         assertEquals(
             listOf(
@@ -369,6 +371,7 @@ class WorkQueuesTest {
                 Initiative("Search", listOf("search"), 1),
                 Initiative("Mobile", listOf("mobile"), 4),
                 Initiative("Huge", listOf("huge"), 1),
+                Initiative("Find", emptyList(), 2, listOf("Search", "theme:docs")),
             ),
             normalizeInitiatives(rows, "theme:"),
         )

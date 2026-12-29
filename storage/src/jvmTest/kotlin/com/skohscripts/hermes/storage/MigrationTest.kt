@@ -30,6 +30,7 @@ class MigrationTest {
         LocalStore.open(dir.resolve("hermes.db")).use { store ->
             store.replaceProjectCache(tracker, project, (1L..30L).map { WorkItem(it, "$mark title $it", WorkItemState.OPEN, "https://tracker.example.org/$it", description = "$mark text $it") }, emptyList())
             store.saveSetting("", "", "kept", "yes")
+            store.saveSubjectLabels(tracker, project, mapOf("theme:$mark" to "search", "theme:docs" to ""))
         }
         val copies = LearningCopies(dir.resolve("backups"))
         LearningStore.open(dir.resolve("learning.db")).use { base ->
@@ -60,6 +61,7 @@ class MigrationTest {
         LocalStore.open(dir.resolve("hermes.db"), key = key.of(KeyUse.CACHE)).use { store ->
             assertEquals((1L..30L).map { "$mark title $it" }, store.workItems(tracker, project).map { it.title })
             assertEquals("yes", store.setting("", "", "kept"))
+            assertEquals(mapOf("theme:$mark" to "search", "theme:docs" to ""), store.subjectLabels(tracker, project))
         }
         LearningStore.open(dir.resolve("learning.db"), key.of(KeyUse.LEARNING)).use { base ->
             assertEquals(30, base.content().items)

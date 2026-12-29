@@ -12,10 +12,11 @@ Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/P
 ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`,
 `CommonScaleTest.kt`, `CommonCriteriaTest.kt`; § Success criteria names the planned ones._
 
-Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented, but for the first two slices of lot 2.
-The second, on 2026-12-29 (#258): the weekly report of the product (R46, with R16 and R17, and `weightUnit` and
+Status: approved by the owner on 2026-12-26; lots 2 and 3 are not implemented, but for the first three slices of lot 2.
+The third, on 2026-12-29 (#258): the subjects of the product (R27, R64, R65, and what R43 and R45 say of them). The
+second, on 2026-12-29 (#258): the weekly report of the product (R46, with R16 and R17, and `weightUnit` and
 `equivalents`). The first, on
-2026-12-29 (#258): one list in "To do" for all the trackers (R45 without the subjects, with R13 to R15 as far as it
+2026-12-29 (#258): one list in "To do" for all the trackers (R45 but for the subjects, with R13 to R15 as far as it
 reads them, and the key `priorityRanks`). Lot 1 is, with its acceptance step A1: on 2026-12-26 (#257), the two forms of
 the profile (R1), the names (the last sentence of R3), the context of a tracker for `dependencies`, `workQueues` and
 `categorisation.criteria` (R5), what HERMES does with a tracker it only reads, in the application and in WALL-E (R7),
@@ -456,10 +457,77 @@ taken alone.
 #### Subjects, releases and people of the product (lot 2)
 
 - **R27.** When two trackers have a theme of the same name, their prefixes left out (compared as in R16), it is one
-  **subject** of the product. The administrator may add to a subject the themes, or the labels, that bear another name
-  in a tracker. The page of a subject shows its items from every tracker.
-- **R28.** When the administrator adds a label to a subject, HERMES gives the labels of the tracker in the order of
+  **subject** of the product. A person may add to a subject the themes, or the labels, that bear another name in a
+  tracker (R65). The page of a subject shows its items from every tracker (R64).
+  - A name is compared level by level, whatever separates the levels in each tracker: "core:api" in one and "Core/API"
+    in another are one name. A theme and its sub-theme have two names, so they are never one subject by themselves.
+  - Without anybody doing anything, a name makes a subject as soon as work items of two trackers bear a theme of that
+    name. HERMES reads it from the cached work items each time it shows a page, and keeps nothing of it: a theme that
+    comes, goes or changes its name in a tracker joins or leaves at the next refresh.
+  - A label has one subject at most: the one that a person gave it, otherwise that of its name when it is a theme, and
+    none when a person said that it is not the subject of its name. What a person says bears on one label of one
+    tracker, neither on its sub-themes nor on the theme of the same name in the others. The labels of one tracker may
+    be several in a subject.
+  - A subject that holds a label added by a person is one as soon as a work item bears one of its labels, whatever the
+    tracker. A theme that is in no such subject, nor shared, stays the theme of its tracker, as before.
+  - Its name is written as the first tracker that has a theme of that name writes it, in the order of the profile, its
+    levels separated by ":"; without any, as it was when a person added the label.
+  - It covers the trackers whose parts hold `backlog` (R48), one that names no theme labels included, whose labels a
+    person may add.
+- **R28.** When a person adds a label to a subject (R65), HERMES gives the labels of the tracker in the order of
   their closeness to the subject by the texts of their items, under "Closest by their texts". It selects none.
+- **R64.** When `GET /product/subjects/<name>` is requested in a product of two trackers or more that R27 covers, the
+  name being that of a subject written in any of the ways that R27 compares as one, HERMES answers the page "<name> ·
+  HERMES", headed "Subject <name>", with the header of `themes.md` R4, a line for each tracker shown as in R43, the
+  link "All themes" and the filter "Tracker", which offers the trackers that have a label in the subject. It writes
+  nothing in a tracker and asks none. With one tracker, it answers 404, as R65 does.
+  - The work items of a subject are those that bear exactly one of its labels at least, as those of a theme
+    (`themes.md` R6), the ones closed without being done left out (R12). One that bears two of its labels counts once.
+  - First comes the block of the insights about these work items (`insights.md` R3), then a card of figures: those of
+    the report of a theme (`themes.md` R8), over the trackers shown. The counts (work items, closed, open, must-have,
+    optional, without state, blocked) add up, and the part of each tracker stands beside the work items, the open ones
+    and the progress when several are shown: "app 3 · lib 2". The progress is that of all the work items, each read in
+    the workflow of its tracker (`themes.md` R2): neither the sum nor the mean of the parts.
+  - "Labels of this subject" is a table of its labels, tracker after tracker in the order of the profile, then by name.
+    A row has the label, in the monospace, which leads to the report of the theme, or to the work items of its tracker
+    that bear it when it is no theme; "added by hand" when a person added it; the name of its tracker; and the
+    progress, the open work items and the states of that label, as a row of "Themes" (`themes.md` R4), each state in
+    the words of its tracker. A label that no work item of the cache bears says so, and stays until a person takes it
+    out. When work items bear two of these labels, a line under the table says how many, and that the subject counts
+    them once.
+  - For who has the right `workItems.write`, the menu "Edit" of a row takes the label out of the subject (R65), and
+    holds the forms of the theme in its tracker (`themes.md` R11) when HERMES writes to it.
+  - "Same name, not in this subject" lists the themes that have the name of this subject and are not in it, because a
+    person took them out or gave them to another, which it names, each with its button "Put back". It is there only
+    when there is one.
+  - "Open work items (<n>), in the order to handle them" has the button "Copy" and the block of `themes.md` R9 over the
+    trackers shown: its title is the name of the subject, a state is written after the name of its tracker, and a line
+    is in the words of its tracker, its numbers written as in R3. The order is one: that of `themes.md` R7 on the
+    common scale of the priorities (R15), where a blocker of another tracker shown counts as one of its own, and where
+    "the most advanced state" is the share of its workflow that a work item went through. "Closed work items (<n>)"
+    follows.
+  - A name that no label has says "No work item bears a label of <name>.", above what R65 offers.
+  - A page of a theme (`themes.md` R8) in a product of several trackers has the link "Its subject in the product", to
+    the subject of that theme, or to the page of its name when it is in none: from there a person starts a subject of
+    two names, or puts a theme back.
+- **R65.** When `POST /product/subjects/<name>` is requested with a tracker of R27, one of its labels and whether the
+  label is in this subject, HERMES keeps what the person says, under the right `workItems.write`, and returns (303) to
+  the page of the subject with a notice. It writes in HERMES only: no label is created, renamed or put on a work item,
+  a tracker that HERMES only reads (R7) has the form too, and the dry run holds nothing back.
+  - "Add a label", folded on the page of the subject (R64), offers in one list the labels that the cached work items
+    bear and that are not in the subject, a group for each tracker, its themes first, then its other labels, each by
+    name. None is selected. Under the list, it says that a label has one subject at most, and that nothing is written
+    in the tracker. R28 will put its order there.
+  - Saying that a label is in the subject of its own name, or taking out a label that a person added, forgets what was
+    said of it: the label is again where its name puts it. So each answer is undone by the other, from the same page.
+  - A label that neither a cached work item nor an answer has is refused with a notice, and nothing is kept.
+  - An address of another site is refused (403), as is every write (`work-queues.md` R34).
+  - When HERMES renames a theme (`themes.md` R13), what a person said of each label renamed follows it. That it is not
+    the subject of its old name is forgotten, as its new name says something else. And when no tracker has a theme of
+    the old name any more, the labels that a person added to that subject follow it to the new name, so that nothing
+    they joined comes apart. A dry run changes nothing of this. A theme renamed in the tracker itself is a new theme
+    for HERMES: the label that was added by hand stays in the table of the subject, with no work item, to be taken
+    out.
 - **R29.** When milestones of several trackers deliver together, they are one **product release**: at once when the
   provider shares one milestone between projects; otherwise when a person confirms it. HERMES proposes to group the
   milestones that have the same title or the same version number. A person may also make a product release by hand,
@@ -561,13 +629,18 @@ taken alone.
     says what `themes.md` R4 says. Under its heading, each tracker shown has the line that it has on the page of the
     work items, and the filter "Tracker" is a form above the figures. These are added up, and "themes without work item"
     is "–" as soon as the labels of a tracker shown could not be read. The table goes tracker after tracker, in the
-    order of the profile, each with its whole tree and the dots of its themes, with the column "Tracker" after "Theme":
-    a theme of the same name in two trackers has a row for each until it is a subject (R27). The menu of a row is named
-    "Edit <label> · <name>" for who does not see the row, and what its box confirms starts with "<name>: ". The panel of
-    the dependencies has a block for each tracker, whose order leads to the reports of that tracker. The open work items
-    without theme are one list. The themes without work item are a list for each tracker, under its name; one that has
-    none says the sentence of `themes.md` R10 after "<name>: ", and one that was not read the first sentence of R6, R8
-    or R9. "New theme" is a panel for each tracker that HERMES writes to (R7), whose title ends with " · <name>".
+    order of the profile, each with its whole tree and the dots of its themes, with the column "Tracker" after "Theme".
+    When several trackers are shown, the subjects of the product (R27), read over these trackers, come first, by name,
+    one row each: the name, linked to its page (R64), with its labels under it, each after the name of its tracker;
+    the names of its trackers; the progress and the open work items over them, a work item counted once; and its
+    states tracker by tracker. Its themes have no row of their own then, a theme below one of them is written with its
+    whole name, and the figure "themes" counts the subject once. A tracker that names no theme labels is in the filter
+    as soon as one of its labels is in a subject. The menu of a row is named "Edit <label> · <name>" for who does not
+    see the row, and what its box confirms starts with "<name>: ". The panel of the dependencies has a block for each
+    tracker, whose order leads to the reports of that tracker. The open work items without theme are one list. The
+    themes without work item are a list for each tracker, under its name; one that has none says the sentence of
+    `themes.md` R10 after "<name>: ", and one that was not read the first sentence of R6, R8 or R9. "New theme" is a
+    panel for each tracker that HERMES writes to (R7), whose title ends with " · <name>".
   - The report of a theme holds the work items of its tracker only, written as in R3, in the block to copy too. Its
     title and that of the block name the theme "<label> · <name>".
   - The title of a release, in the table of "Releases", in "Roadmap" and in the weekly report, and "Its work items" on
@@ -634,12 +707,15 @@ taken alone.
     profile, then by number. The same order settles each tie of R6, R9 and R14 there.
   - The limit of the queues is the largest of those of the trackers of the list, and "everything" when one of them has
     0. The `limit` of an address (`work-queues.md` R30) takes its place.
-  - An initiative covers the themes of its own tracker only, until the subjects of the product are there (R27), and is
-    named "<initiative> · <name>". The initiatives rank by their rank in their tracker, then by the order of the
-    trackers; each keeps its weight, and the weight of the other themes is the sum of those of the trackers. So the
-    share of an initiative is lower than in the list of its tracker alone: a weight of 3 against 1 becomes 3 against 2
-    beside a tracker without initiative; and themes that one tracker puts after all the others, with the weight 0, have
-    places as soon as another tracker gives its own a weight. The page gives the sum above the forms.
+  - An initiative covers the themes that it names in its own tracker only, and the subjects that it names in every
+    tracker of the list (R27): the work items that bear a label of the subject, or a theme below one of its themes
+    (`work-queues.md` R14). A theme is never read as the subject of its name: the initiatives saved before make the
+    same list. It is named "<initiative> · <name>", after the tracker whose settings hold it. The initiatives rank by
+    their rank in their tracker, then by the order of the trackers; each keeps its weight, and the weight of the other
+    themes is the sum of those of the trackers. So the share of an initiative is lower than in the list of its tracker
+    alone: a weight of 3 against 1 becomes 3 against 2 beside a tracker without initiative; and themes that one
+    tracker puts after all the others, with the weight 0, have places as soon as another tracker gives its own a
+    weight. The page gives the sum above the forms.
   - The waiting list is one: a request that work items of two trackers wait for has one group. The inconsistencies are
     one list, each kind once. The places of the page have no name of a tracker: `#queue-next-to-start`, `#waiting`.
   - The explanation of the list (`work-queues.md` R32) says besides, in both copies: "One list for <names>: each step
@@ -654,8 +730,11 @@ taken alone.
   - A tracker never read has no work item in the list: the page says so above the figures, or that HERMES is reading it
     (R52). One read long ago is in the list as it was then, and the page says from which day (R10).
   - "Settings of this page" says above the forms, when the list holds several trackers, the limit of the list, then "The
-    list takes the largest number of lines of these trackers. An initiative covers the themes of its own tracker only,
-    and the weights of the other themes add up: <n> in this list."
+    list takes the largest number of lines of these trackers. An initiative covers the themes of its own tracker, and
+    its subjects in all of them. The weights of the other themes add up: <n> in this list." The form of the
+    initiatives has the column "Subjects of the product (separated by commas)" after the themes, which offers those
+    of the trackers shown; it is there in a product of several trackers, and in one of one as soon as an initiative
+    names a subject, so that saving the form loses none.
   - The home page counts what waits, what is to start and what lacks a state in this list (`skeleton.md` R36, R37).
 - **R46.** (lot 2) When the weekly report covers several trackers, its figures are those of the product, with the part
   of each tracker, and it has the list of R26. It covers several when two or more of those whose parts hold `report`
@@ -831,7 +910,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R2: with one tracker, every page is the same, byte for byte, as before
   (`ProductPagesTest.kt::changesNothingForOneTracker`, `ProductPagesTest.kt::hasNoProductPageWithOneTracker`); "To do",
   with its list, its settings and its panels, against the page written before the list of several trackers (R45)
-  (`ToDoPageTest.kt::keepsThePageOfOneTracker`), and its plan on 500 products
+  (`ToDoPageTest.kt::keepsThePageOfOneTracker`); "Themes" and the report of a theme, against the pages written before
+  the subjects (R27) (`ThemesPageTest.kt::keepsThePagesOfOneTracker`); and its plan on 500 products
   (`CommonScaleTest.kt::holdsEveryWorkItemOnce`).
 - R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`,
   `ProductStoreTest.kt::keepsEqualNumbersApart`); the edits, with a tracker whose words, milestones and dry run differ
@@ -911,7 +991,22 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R24, R25, R26: the three places a link is written, the grouped lines, the waiting list
   (`CrossLinksTest.kt::writesTheLinkWhereItCan`, `ProductPagesTest.kt::groupsTheSameWork`,
   `::listsWhatWaitsForAnotherTracker`).
-- R27 to R32: `ProductGroupsTest.kt::joinsTheThemesOfOneName`, `::ordersTheLabelsByTheirTexts`,
+- R27: themes of one name written in other ways, a theme that one tracker alone has, a label added, one taken out, a
+  label that no work item bears, two labels of one tracker (`ProductGroupsTest.kt::joinsTheThemesOfOneName`,
+  `ProductGroupsTest.kt::keepsWhatAPersonSays`); its row in "Themes" (`ProductPagesTest.kt::listsTheSubjectsFirst`).
+- R64: the work items of three trackers, one of two labels counted once, the progress over them all, the order over the
+  trackers (`ThemesTest.kt::reportsTheWorkItemsOfSeveralTrackers`); the page, its figures and their parts, its labels,
+  its one list, the filter, the way from the report of a theme, a name that no label has, the right to write
+  (`ProductPagesTest.kt::showsTheSubjectOfSeveralTrackers`); 404 with one tracker
+  (`ProductPagesTest.kt::changesNothingForOneTracker`); open to a shared view
+  (`ProductPagesTest.kt::opensTheProductToWhoReadsTheWorkItems`); its insights
+  (`InsightsPageTest.kt::showsTheInsightsOfASubject`).
+- R65: a label added and taken out, a theme taken out and put back, a label of a tracker without theme labels, what is
+  refused, nothing sent to a tracker (`ProductPagesTest.kt::keepsWhatAPersonSaysOfASubject`); a theme renamed
+  (`ProductGroupsTest.kt::followsTheLabelsRenamed`, `ProductPagesTest.kt::keepsTheSubjectOfAThemeRenamed`); kept by the
+  upgrade, by the encryption and by a file of an earlier version (`StorageTest.kt::keepsWhatAPersonSaysOfTheSubjects`,
+  `::losesNothingWhenTheSubjectsCome`, `MigrationTest.kt::encryptsAnInstallationInClear`).
+- R28 to R32: `ProductGroupsTest.kt::ordersTheLabelsByTheirTexts`,
   `::proposesTheReleasesOfOneName`, `::countsAnItemOnce`, `::recordsTheScopeOfAProductRelease`,
   `::joinsTheAccountsOfOnePerson`, `::readsNoEmail`.
 - R33, R34, R36: the last tracker gives the end, the same seed the same dates, a tracker without sample, a blocker
@@ -935,9 +1030,10 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   that a tracker lacks and a tracker without any (`ProductPagesTest.kt::categorisesOverTheTrackers`); "Releases", with
   the same titles in each tracker, an overlap that one only has, and a tracker that the page of the work items does not
   cover (`ProductPagesTest.kt::listsTheMilestonesOfEveryTracker`); "Themes", with trees of the same names, a tracker
-  whose labels cannot be read and one without theme labels (`ProductPagesTest.kt::listsTheThemesOfEveryTracker`); the
-  report of a theme that two trackers have, and of one that the other has
-  (`ProductPagesTest.kt::reportsTheThemeOfItsTracker`); the releases of the weekly report
+  whose labels cannot be read and one without theme labels (`ProductPagesTest.kt::listsTheThemesOfEveryTracker`), and
+  the subjects before them, one with a label of a tracker without theme labels
+  (`ProductPagesTest.kt::listsTheSubjectsFirst`); the report of a theme that two trackers have, and of one that the
+  other has (`ProductPagesTest.kt::reportsTheThemeOfItsTracker`); the releases of the weekly report
   (`ProductPagesTest.kt::leadsFromTheReportToItsTracker`); "To do", with the same numbers in every tracker, one whose
   profile does not say the workflow and one without open work item (`ProductPagesTest.kt::plansEachTracker`), and what
   its copies take (`ProductPagesTest.kt::copiesThePlansShown`); the weekly report, with a block for each tracker, one
@@ -981,9 +1077,13 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   the page of one tracker as it was (`ToDoPageTest.kt::keepsThePageOfOneTracker`), a blocker and a circle over two
   trackers (`CommonScaleTest.kt::waitsForAnotherTracker`, `ProductPagesTest.kt::plansWithTheLinksOfOtherProjects`), a
   tie (`CommonScaleTest.kt::keepsTheOrderOfTheTrackers`), the limits, the initiatives and their weights
-  (`CommonScaleTest.kt::sharesTheListBetweenTheInitiativesOfEachTracker`); on 500 products drawn at random, every open
-  work item of each tracker is in the list once, a line of "After unblocking" stands under all that it waits for, a line
-  of any other queue under what it waits for in that queue but behind a circle, and one tracker alone has the plan that
+  (`CommonScaleTest.kt::sharesTheListBetweenTheInitiativesOfEachTracker`), an initiative on a subject
+  (`ProductGroupsTest.kt::tellsTheSubjectsOfAWorkItem`, `CommonScaleTest.kt::coversASubjectInEveryTracker`), its form,
+  its explanation and the way back to one tracker (`ProductPagesTest.kt::takesASubjectInAnInitiative`), the list of
+  the initiatives saved before the subjects, byte for byte
+  (`ProductPagesTest.kt::keepsTheListOfTheInitiativesSavedBefore`); on 500 products drawn at random, every open work
+  item of each tracker is in the list once, a line of "After unblocking" stands under all that it waits for, a line of
+  any other queue under what it waits for in that queue but behind a circle, and one tracker alone has the plan that
   it has without the others (`CommonScaleTest.kt::holdsEveryWorkItemOnce`).
 - R46: one report with the parts, the lists, the queues, the criteria, the waits, the releases, the filter on one
   tracker, a tracker never read and one read long before the others (`ProductPagesTest.kt::reportsTheProduct`, `ProductPagesTest.kt::reportsWhatWaits`); on
@@ -1045,7 +1145,10 @@ Acceptance, by the owner:
     what names another project, and `FarItem` is a work item of one: its name in the product, its address, its title,
     its status. Where a link can be written comes with R24;
   - `SameWork.kt`: titles, closeness, proposals (R21, R22);
-  - `Groups.kt`: subjects, product releases, people (R27 to R32);
+  - `Groups.kt` (R27, R65): `subjectsOf` makes the subjects from what each tracker gives (`SubjectSource`: its cached
+    work items, its theme labels and what a person said of its labels), `subjectsBorne` tells the subjects that a work
+    item takes part in for an initiative, and `afterRename` what a person said once labels are renamed. The product
+    releases and the people (R28 to R32) come there;
   - `ProductForecast.kt`: the trials by tracker over the same weeks, and the dates that do not hold (R33 to R36).
 - `HeldTracker.kt`: `behindAccess(settings, tracker)` puts a tracker whose access is "read" behind a lock that refuses
   every write (R7), in front of the lock of the dry run, and that does not declare "writes" nor "description writes" any
@@ -1097,7 +1200,7 @@ The cache, the settings, the backups, the links and the learning base are alread
 |---|---|
 | `item_link` | what the last refresh read of the links with other projects: the work item, the kind (parent, blocked by, blocks, mention), the web address of the other end, its title and its state (`storage.md` R34); R23 adds the links confirmed by a person, with their day and where they are written |
 | `proposal_answer` | the proposals answered: the kind, the two sides, confirmed or refused, the day |
-| `product_subject`, `product_subject_label` | the subjects made by hand and their labels by tracker |
+| `product_subject_label` | what a person said of a label: its tracker, its project, the label, and the name of the subject that it is in, empty when it is not in the subject of its own name (R27, R65; `storage.md`, version 12) |
 | `product_release`, `product_release_part` | the product releases, their milestones and parents by tracker |
 | `person`, `person_account` | the people made of several accounts |
 
@@ -1182,12 +1285,13 @@ trackers share the name <name>", and so is a product without a delivery tracker,
 role delivery".
 
 Routes: `GET /product`; `POST /product/proposals/<id>` (confirm, with the kind, or refuse);
-`GET /product/subjects/<id>`; `POST /product/subjects`, `/product/releases`, `/product/people` and the same with
-`/<id>` and `/<id>/delete`. The address of a work item takes the name of its tracker,
+`GET /product/subjects/<name>`, with `tracker=<name>` for the filter; `POST /product/subjects/<name>` with the fields
+`label`, "<name of the tracker> <label>", and `in`, "yes" or "no" (R65); `POST /product/releases`, `/product/people`
+and the same with `/<id>` and `/<id>/delete`. The address of a work item takes the name of its tracker,
 `/work-items/<name>/<number>/edit` and `/categorisation/<name>/<number>`, and that of a milestone too,
 `/milestones/<name>/<id>`, as does the address of a creation, `/milestones/<name>`, and those of a theme,
-`/themes/<name>/<theme>`, `/themes/<name>`, `/themes/<name>/rename` and `/themes/<name>/delete`, that of the switch
-of the dry run, `/sync/dry-run/<name>`, those of the settings of "To do", `/to-do/limit/<name>` and
+`/themes/<name>/<theme>`, `/themes/<name>`, `/themes/<name>/rename` and `/themes/<name>/delete`, that of the switch of
+the dry run, `/sync/dry-run/<name>`, those of the settings of "To do", `/to-do/limit/<name>` and
 `/to-do/initiatives/<name>`, and those of a draft, `/release-notes/<name>/<id>` and under, and of its creation,
 `/release-notes/<name>/new`; the current ones stay for a product of one tracker. Every page takes `tracker=<name>`,
 repeated for several.
@@ -1206,7 +1310,8 @@ repeated for several.
 | R18 to R20 | `core/product/CrossLinks.kt`, `core/dependencies/Section.kt`, `core/dependencies/Run.kt`, `core/dependencies/Panels.kt`, `core/queues/WorkQueues.kt`, `core/backlog/Hierarchy.kt`, `core/forecast/VersionDashboard.kt`, `core/themes/Themes.kt`, `core/insights/Insight.kt`, `core/backlog/EntryDays.kt`, `core/learning/Record.kt`, `app/ProductLinks.kt`, `app/ProductReader.kt`, `app/Record.kt`, `app/Store.kt`, `app/Insights.kt`, the current pages, the connectors | `CrossLinksTest.kt`, `DependencyRunTest.kt`, `EntryDaysTest.kt`, `RecordRulesTest.kt`, `InsightsTest.kt`, `ProductPagesTest.kt`, `ProductRefreshTest.kt`, `InsightsPageTest.kt` |
 | R24 | `core/product/CrossLinks.kt` | `CrossLinksTest.kt` |
 | R21 to R23 | `core/product/SameWork.kt` | `SameWorkTest.kt` |
-| R27 to R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
+| R27, R64, R65 | `core/product/Groups.kt`, `core/themes/Themes.kt` (`subjectReport`), `app/SubjectPage.kt`, `app/ThemesPage.kt`, `app/SharePages.kt` (`sharedOpens`), `storage/LocalStore.kt`, `Subject.sq`, `11.sqm` | `ProductGroupsTest.kt`, `ThemesTest.kt`, `ProductPagesTest.kt`, `InsightsPageTest.kt`, `StorageTest.kt`, `MigrationTest.kt` |
+| R28 to R32 | `core/product/Groups.kt` | `ProductGroupsTest.kt` |
 | R33 to R36 | `core/product/ProductForecast.kt` | `ProductForecastTest.kt` |
 | R37 to R42 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt`, `OriginTest.kt` |
 | R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ToDoPage.kt`, `app/ToDoView.kt`, `app/ReportPage.kt`, `app/SyncPage.kt`, `app/HistoryPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `app/Insights.kt`, `app/InsightsPage.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt`, `InsightsPageTest.kt` |
@@ -1281,8 +1386,8 @@ repeated for several.
   says where the milestone goes. Rejected: a list of the trackers in one form, where the choice left as it was writes
   to the wrong project.
 - **The table of "Themes" goes tracker after tracker** (2026-12-27, #257, R43): a theme has its place in the tree of its
-  tracker. Rejected: one list by name, where a theme of `lib` whose parent has no work item stands under that of `app`;
-  and one row for a name that two trackers have, which is a subject (R27), with its own page, in lot 2.
+  tracker. Rejected: one list by name, where a theme of `lib` whose parent has no work item stands under that of `app`.
+  The names that two trackers share have one row, above, since 2026-12-29: they are subjects (R27).
 - **The figure "themes without work item" is "–" as soon as one tracker does not answer** (2026-12-27, #257, R43): these
   themes come from the tracker itself. Rejected: the sum of the others, too low without a word. The heading over their
   lists counts what these hold, above the sentence of the tracker that did not answer.
@@ -1380,11 +1485,42 @@ repeated for several.
   second tracker comes, and the filter on one gives its list back. The list takes the largest limit, so that nobody gets
   fewer lines than one of their settings asks for. Set aside: a second set of settings for the product, of which nobody
   would know which one acts; the sum of the limits, a list as long as the blocks that it replaces; the smallest.
-- **An initiative keeps its tracker until the subjects of the product** (2026-12-29, #258, R45): two trackers may have a
-  theme of the same name that is not the same work, and R27 asks a person before joining them. Two initiatives of the
+- **An initiative covers another tracker by a subject that it names, never by a theme** (2026-12-29, #258, R45): two
+  trackers may have a theme of the same name that is not the same work, and nobody's list may change by itself when
+  HERMES is updated. So the themes of an initiative stay those of its tracker, and the subjects have a field of their
+  own. Set aside: reading each saved theme as the subject of its name, which would move work items of other trackers up
+  in lists already in use; and a mark in the field of the themes, that a theme could also bear. Two initiatives of the
   same name in two trackers are two, each with the name of its tracker. The weight of the other themes is the sum of
   those of the trackers, since these themes then hold the work of them all, and the page says it. Set aside: the largest
   weight, with which a second tracker would shrink the share of what no initiative covers.
+- **A name makes a subject, and a person corrects it** (2026-12-29, #258, R27): the approved requirement joins one name
+  at once, and asking first would leave the page empty until somebody answers. Seeing two themes on one page takes
+  nothing away: the report of each tracker stays, and one form undoes it. How often one name in two trackers is not one
+  subject was not measured. Set aside: a subject only once it is confirmed; and subjects by the closeness of the texts,
+  right 16 to 72 times in 100 ("Names before texts for the labels").
+- **What a person says is one row for a label, and a subject has no row** (2026-12-29, #258, R27, R65): a name
+  identifies the subject, so the first label added changes neither its address nor what an initiative names, and an
+  answer is undone by deleting its row. The key of the row gives a label one subject at most. Set aside: a second
+  table of subjects with a number and a title, which a subject read from the names alone would not have; the name of
+  the profile in the row, with which renaming the product would hide what a person said.
+- **"Not the same" is said of one label, not of a pair** (2026-12-29, #258, R27): with three trackers, the two others
+  stay joined. Set aside: the pairs refused, which leave open where a third theme goes.
+- **A sub-theme is not in the subject of its theme, but an initiative covers it** (2026-12-29, #258, R45, R64): both
+  do as they do for a theme (`themes.md` R6, `work-queues.md` R14), so that a subject and its theme count alike. The
+  dependency run puts the parent theme on the work items of a sub-theme.
+- **The progress of a subject is counted again over its work items** (2026-12-29, #258, R64): the mean of 90 % over 10
+  work items and of 10 % over 90 is 50 %, and 18 % of the work is done. The states are not added up either, though the
+  queues they feed could be: this page says where each team is, in its own words. Set aside: the states by queue, as
+  in the report of the product (R46), which leaves out what feeds no queue.
+- **In one order over several workflows, a state counts by the share of its workflow that is behind it** (2026-12-29,
+  #258, R64): the third state of three is further than the third of eight. With one tracker it is the order of the
+  states, as before. Set aside: the rank of the state alone.
+- **The subjects come before the trees of the trackers in "Themes"** (2026-12-29, #258, R43): what is shared is what
+  the person could not see before, and a tree by tracker follows, as it was. Set aside: a page for the subjects, which
+  would give one theme two places, and two rows more for each theme shared.
+- **A theme that HERMES renames takes with it the labels added to its subject, when its old name is gone** (2026-12-29,
+  #258, R65): somebody joined them, and a new name does not say that they come apart. When another tracker keeps the old
+  name, the subject stays there with them, and the theme renamed leaves, as a new name is a way to say so.
 - **The list holds the trackers that have an open work item** (2026-12-29, #258, R45): one never read would change the
   shares and the explanation of a list where it has nothing.
 - **The planner keeps its numbers** (2026-12-29, #258, R45): in a list of several trackers, a number made of the place
@@ -1497,7 +1633,8 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
   initiatives and the capacity over the product).
 - [`backlog.md`](backlog.md): R1, R2, R4, R7, R8, R12, R15, R20 (tracker in the filter, the lists, the exports and the
   addresses; children across trackers).
-- [`themes.md`](themes.md): R1, R4, R8 (subjects of the product); the writes of R12 to R14 stay by tracker.
+- [`themes.md`](themes.md): R4, R7, R8, R13 (subjects of the product, done on 2026-12-29); the writes of R12 to R14
+  stay by tracker.
 - [`categorisation.md`](categorisation.md): R1 (criteria as a list of labels), R4 to R7 (each tracker its criteria).
 - [`forecast.md`](forecast.md): R1 to R3 (closed without being done), R10 to R13, R16, R25 to R28 (product releases).
 - [`machine-learning.md`](machine-learning.md): R7 (a source on another tracker of the product), R10 (replaced by R37),

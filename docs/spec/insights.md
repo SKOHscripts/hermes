@@ -85,7 +85,8 @@ changes, what to do, and how often it was right. The person reads five lines, an
     work items (R14) has no block.
   - In a product of several trackers, "To do" holds the insights about a work item of a tracker that its filter keeps,
     "Releases", the page of a release and the weekly report likewise, a release of the same name in two trackers
-    having on its page the insights of each one shown; the report of a theme is that of one tracker.
+    having on its page the insights of each one shown; the report of a theme is that of one tracker,
+    and the page of a subject (`product.md` R64) that of the trackers that its filter keeps.
   - The weekly report proposes the 3 heaviest of the insights that it holds, whatever `insights.perPage` says, under
     the title "What HERMES sees", above its figures and, in a product of several trackers, once, above the report of the
     trackers. Each has its fact, what HERMES suggests and the link "Remove", and no button. The choice is in the address
@@ -289,6 +290,7 @@ the panel and leads to the first work item that waits.
 | "Releases" | K2, a release that ends before |
 | the page of a release (`forecast.md` R17) | those that are about a work item of this release, or concern one |
 | the report of a theme (`themes.md` R8) | those that are about a work item of this theme, or concern one |
+| the page of a subject (`product.md` R64) | those that are about a work item of this subject, or concern one |
 | "Themes" | none in lot 1: it holds the themes, which K7 and K8 are about |
 | "Product" (`product.md` R44) | those about work items of two trackers or more |
 | the weekly report (`weekly-report.md` R1) | all |
@@ -450,7 +452,7 @@ what it fills in, `fill-` before the name of the field: `fill-state`, `fill-mile
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R4, R10, R14 | `app/InsightsPage.kt`, `app/BacklogEdit.kt`, `app/ToDoView.kt`, `app/MilestonesPage.kt`, `app/BacklogPage.kt`, `app/ThemesPage.kt`, `app/ProductPage.kt`, `app/ReportPage.kt` | `InsightsPageTest.kt`, `ReportPageTest.kt` |
+| R1 to R4, R10, R14 | `app/InsightsPage.kt`, `app/BacklogEdit.kt`, `app/ToDoView.kt`, `app/MilestonesPage.kt`, `app/BacklogPage.kt`, `app/ThemesPage.kt`, `app/SubjectPage.kt`, `app/ProductPage.kt`, `app/ReportPage.kt` | `InsightsPageTest.kt`, `ReportPageTest.kt` |
 | R5 | `core/insights/Facts.kt`; in lot 2 `core/insights/InsightWeight.kt` | `InsightWeightTest.kt`, `InsightsBudgetTest.kt` |
 | R6 | `app/Insights.kt`, `storage/LocalStore.kt` | `InsightsTest.kt`, `InsightsPageTest.kt`, `StorageTest.kt` |
 | R7 to R9 | `core/insights/InsightGate.kt` | `InsightGateTest.kt` |

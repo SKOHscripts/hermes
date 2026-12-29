@@ -314,6 +314,17 @@ class LocalStore private constructor(
         now
     }
 
+    /** What a person said of the labels of a project (product R65): the subject that each one is in, empty for none. */
+    fun subjectLabels(tracker: String, project: String): Map<String, String> =
+        database.subjectQueries.said(tracker, project).executeAsList().associate { it.label to it.subject }
+
+    /** Keeps what is [said] of labels of a project, all of it or none: the subject of each one, or `null` to forget what was said of it (product R65). */
+    fun saveSubjectLabels(tracker: String, project: String, said: Map<String, String?>) = transaction {
+        for ((label, subject) in said) {
+            if (subject == null) database.subjectQueries.forget(tracker, project, label) else database.subjectQueries.say(tracker, project, label, subject)
+        }
+    }
+
     /** The last answer to each insight, in the order they were given (insights R11, R12). */
     fun insightAnswers(): List<Answered> = database.insightQueries.answers { kind, subject, answer, day, figure, reason ->
         Answered(InsightKind.valueOf(kind), subject, InsightAnswer.valueOf(answer), day, figure.toInt(), reason)

@@ -55,6 +55,8 @@ data class PlanItem(
     /** The blockers of other projects that are not lifted, and the open work items of other trackers that it blocks (product R18, R19). */
     val blockedElsewhere: List<FarItem> = emptyList(),
     val unblocksElsewhere: List<FarItem> = emptyList(),
+    /** The keys of the subjects of the product that it takes part in, when an initiative names one (product R45). */
+    val subjects: List<String> = emptyList(),
 )
 
 /**

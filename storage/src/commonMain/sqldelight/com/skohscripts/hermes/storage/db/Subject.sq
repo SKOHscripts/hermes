@@ -1,0 +1,8 @@
+said:
+SELECT label, subject FROM product_subject_label WHERE tracker = ? AND project = ? ORDER BY label;
+
+say:
+INSERT OR REPLACE INTO product_subject_label (tracker, project, label, subject) VALUES (?, ?, ?, ?);
+
+forget:
+DELETE FROM product_subject_label WHERE tracker = ? AND project = ? AND label = ?;

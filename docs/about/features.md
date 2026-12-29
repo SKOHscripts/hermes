@@ -65,6 +65,8 @@ passwords, a role also needs the right that goes with a feature.
   Needs: `dependencies.themes`.
 - **Read and copy the report of a theme**: One theme on one page: its progress and its open work items, with a summary to paste in a message.\
   Needs: `dependencies.themes`.
+- **Follow a subject in all your trackers** (since 1.3.0): A theme that two trackers share has one page, with the work items of both. You add a label that has another name there, or take one out.\
+  Needs: `dependencies.themes`, several delivery trackers in the profile.
 - **See in which order to take the themes**: The themes whose work holds the others back come first.\
   Needs: `dependencies.headings`, `dependencies.themes`.
 - **Create, rename and delete a theme**: A theme is a label of your tracker: HERMES changes it there, together with its sub-themes.\

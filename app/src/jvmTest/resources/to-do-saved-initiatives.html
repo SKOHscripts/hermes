@@ -1,0 +1,497 @@
+
+        <p data-full-only="" style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Work to do, by step and by priority: as of 2026-03-18</p>
+        <p data-brief-only="" hidden="hidden" style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Next developments and analyses, by priority: as of 2026-03-18</p>
+        <p data-full-only="" style="margin: 0 0 8px; color: #636366;">12 open work items: 2 development · 4 next to start · 3 other states · 3 waiting</p>
+        <p style="font-weight: bold; margin: 14px 0 4px;">How this list is built</p>
+        <p style="margin: 0 0 4px;">Priorities of the moment, in order:</p>
+        <ol style="margin: 0 0 0 20px; padding-left: 12px;">
+          <li style="margin: 1px 0;"><strong>Heart · app</strong> (core): about 30 % of the places of each queue</li>
+          <li style="margin: 1px 0;"><strong>Rest · lib</strong> (other): about 20 % of the places of each queue</li>
+          <li style="margin: 1px 0;"><strong>Docs · app</strong> (docs): about 10 % of the places of each queue</li>
+          <li style="margin: 1px 0;"><strong>Other themes</strong>: about 40 % of the places of each queue</li>
+        </ol>
+        <ul style="margin: 0 0 0 20px; padding-left: 12px;">
+          <li style="margin: 1px 0;">One list for app, lib, site: each step holds the work items of all these trackers, by what the profile says of the states of each. Work items that the rules leave equal follow the order of the trackers, then their number.</li>
+          <li data-full-only="" style="margin: 1px 0;">One queue per step, from the most advanced to the least: what is started is finished before anything else is opened.</li>
+          <li data-full-only="" style="margin: 1px 0;">&quot;Almost finished&quot; comes first: what only needs a last push.</li>
+          <li style="margin: 1px 0;">In each queue, the initiatives share the places in proportion to their weight: a favoured initiative comes up more often, and the others are not forgotten.</li>
+          <li style="margin: 1px 0;">Inside an initiative the order does not depend on the release: must-have items first, then a due date within 30 days, then the priority; after that, the item that unblocks the most, then the oldest in its state.</li>
+          <li style="margin: 1px 0;">An item that unblocks another one comes before it and takes its urgency; it joins the first initiative of what it unblocks (Dependencies column).</li>
+          <li style="margin: 1px 0;">&quot;After unblocking&quot; comes last: what becomes possible once the lines above are done, each item under those it waits for.</li>
+          <li style="margin: 1px 0;">Optional items stay in their queue, always after all the others.</li>
+          <li data-full-only="" style="margin: 1px 0;">The waiting list groups by blocker the items that wait for a request, for a work item that is not in the list shown, or for each other in a circle.</li>
+        </ul>
+        <div data-full-only="" id="queue-development">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Development (2)<span style="font-weight: normal; color: #636366;"> Heart · app 1, Other themes 1</span></caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://lib.example.org/items/12" style="color: #1B63E1;">lib#12</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Twelve of lib</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Heart · app</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://app.example.org/items/12" style="color: #1B63E1;">app#12</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Twelve of app</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="queue-next-to-start">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Next to start (4)<span style="font-weight: normal; color: #636366;"> Heart · app 2, Other themes 2</span></caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://lib.example.org/items/13" style="color: #1B63E1;">lib#13</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Thirteen of lib</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://lib.example.org/items/14" style="color: #1B63E1;">lib#14</a></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Heart · app</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://app.example.org/items/13" style="color: #1B63E1;">app#13</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Thirteen of app</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://app.example.org/items/14" style="color: #1B63E1;">app#14</a></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://lib.example.org/items/14" style="color: #1B63E1;">lib#14</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Fourteen of lib</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><span style="color: #D31615;">blocked by <a href="https://lib.example.org/items/13" style="color: #D31615;">lib#13</a></span></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Heart · app</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://app.example.org/items/14" style="color: #1B63E1;">app#14</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Fourteen of app</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><span style="color: #D31615;">blocked by <a href="https://app.example.org/items/13" style="color: #D31615;">app#13</a></span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="queue-other-states">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Other states (3)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://site.example.org/items/13" style="color: #1B63E1;">site#13</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Thirteen of site</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://site.example.org/items/14" style="color: #1B63E1;">site#14</a></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://site.example.org/items/12" style="color: #1B63E1;">site#12</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Twelve of site</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://site.example.org/items/14" style="color: #1B63E1;">site#14</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Fourteen of site</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><span style="color: #D31615;">blocked by <a href="https://site.example.org/items/13" style="color: #D31615;">site#13</a></span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="waiting">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Waiting (3): by blocker, the first initiative first</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Blocker</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Items held</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Heart · app</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://requests.example.org/issues/101" style="color: #D31615;">Request #101</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><a href="https://app.example.org/items/15" style="color: #1B63E1;">app#15</a> Fifteen of app<br><a href="https://lib.example.org/items/15" style="color: #1B63E1;">lib#15</a> Fifteen of lib<br><a href="https://site.example.org/items/15" style="color: #1B63E1;">site#15</a> Fifteen of site</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="">
+          <p style="font-weight: bold; margin: 14px 0 4px;">Inconsistencies to fix</p>
+          <ul style="margin: 0 0 0 20px; padding-left: 12px;">
+            <li style="margin: 1px 0;">Cites an open blocker without the blocked state (3): <a href="https://app.example.org/items/14" style="color: #1B63E1;">app#14</a>, <a href="https://lib.example.org/items/14" style="color: #1B63E1;">lib#14</a>, <a href="https://site.example.org/items/14" style="color: #1B63E1;">site#14</a></li>
+            <li style="margin: 1px 0;">No priority (12): <a href="https://app.example.org/items/12" style="color: #1B63E1;">app#12</a>, <a href="https://app.example.org/items/13" style="color: #1B63E1;">app#13</a>, <a href="https://app.example.org/items/14" style="color: #1B63E1;">app#14</a>, <a href="https://app.example.org/items/15" style="color: #1B63E1;">app#15</a>, <a href="https://lib.example.org/items/12" style="color: #1B63E1;">lib#12</a>, <a href="https://lib.example.org/items/13" style="color: #1B63E1;">lib#13</a>, <a href="https://lib.example.org/items/14" style="color: #1B63E1;">lib#14</a>, <a href="https://lib.example.org/items/15" style="color: #1B63E1;">lib#15</a>, <a href="https://site.example.org/items/12" style="color: #1B63E1;">site#12</a>, <a href="https://site.example.org/items/13" style="color: #1B63E1;">site#13</a>, <a href="https://site.example.org/items/14" style="color: #1B63E1;">site#14</a>, <a href="https://site.example.org/items/15" style="color: #1B63E1;">site#15</a></li>
+          </ul>
+        </div>
+      </div>
+      
+==
+
+        <p data-full-only="" style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Work to do, by step and by priority: as of 2026-03-18</p>
+        <p data-brief-only="" hidden="hidden" style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Next developments and analyses, by priority: as of 2026-03-18</p>
+        <p data-full-only="" style="margin: 0 0 8px; color: #636366;">12 open work items: 2 development · 4 next to start · 3 other states · 3 waiting</p>
+        <p style="font-weight: bold; margin: 14px 0 4px;">How this list is built</p>
+        <p style="margin: 0 0 4px;">Priorities of the moment, in order:</p>
+        <ol style="margin: 0 0 0 20px; padding-left: 12px;">
+          <li style="margin: 1px 0;"><strong>Heart · app</strong> (core): about 30 % of the places of each queue</li>
+          <li style="margin: 1px 0;"><strong>Rest · lib</strong> (other): about 20 % of the places of each queue</li>
+          <li style="margin: 1px 0;"><strong>Docs · app</strong> (docs): about 10 % of the places of each queue</li>
+          <li style="margin: 1px 0;"><strong>Other themes</strong>: about 40 % of the places of each queue</li>
+        </ol>
+        <ul style="margin: 0 0 0 20px; padding-left: 12px;">
+          <li style="margin: 1px 0;">One list for app, lib, site: each step holds the work items of all these trackers, by what the profile says of the states of each. Work items that the rules leave equal follow the order of the trackers, then their number.</li>
+          <li data-full-only="" style="margin: 1px 0;">One queue per step, from the most advanced to the least: what is started is finished before anything else is opened.</li>
+          <li data-full-only="" style="margin: 1px 0;">&quot;Almost finished&quot; comes first: what only needs a last push.</li>
+          <li style="margin: 1px 0;">In each queue, the initiatives share the places in proportion to their weight: a favoured initiative comes up more often, and the others are not forgotten.</li>
+          <li style="margin: 1px 0;">Inside an initiative the order does not depend on the release: must-have items first, then a due date within 30 days, then the priority; after that, the item that unblocks the most, then the oldest in its state.</li>
+          <li style="margin: 1px 0;">An item that unblocks another one comes before it and takes its urgency; it joins the first initiative of what it unblocks (Dependencies column).</li>
+          <li style="margin: 1px 0;">&quot;After unblocking&quot; comes last: what becomes possible once the lines above are done, each item under those it waits for.</li>
+          <li style="margin: 1px 0;">Optional items stay in their queue, always after all the others.</li>
+          <li data-full-only="" style="margin: 1px 0;">The waiting list groups by blocker the items that wait for a request, for a work item that is not in the list shown, or for each other in a circle.</li>
+        </ul>
+        <div data-full-only="" id="queue-development">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Development (2)<span style="font-weight: normal; color: #636366;"> Heart · app 1, Other themes 1</span></caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://lib.example.org/items/12" style="color: #1B63E1;">lib#12</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Twelve of lib</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Heart · app</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://app.example.org/items/12" style="color: #1B63E1;">app#12</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Twelve of app</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="queue-next-to-start">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Next to start (4)<span style="font-weight: normal; color: #636366;"> Heart · app 2, Other themes 2</span></caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://lib.example.org/items/13" style="color: #1B63E1;">lib#13</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Thirteen of lib</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://lib.example.org/items/14" style="color: #1B63E1;">lib#14</a></td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="margin: 0 0 8px; color: #636366;">+ 3 more, in the same order.</p>
+        </div>
+        <div data-full-only="" id="queue-other-states">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Other states (3)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://site.example.org/items/13" style="color: #1B63E1;">site#13</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Thirteen of site</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://site.example.org/items/14" style="color: #1B63E1;">site#14</a></td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="margin: 0 0 8px; color: #636366;">+ 2 more, in the same order.</p>
+        </div>
+        <div data-full-only="" id="waiting">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Waiting (3): by blocker, the first initiative first</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Blocker</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Items held</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Heart · app</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://requests.example.org/issues/101" style="color: #D31615;">Request #101</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><a href="https://app.example.org/items/15" style="color: #1B63E1;">app#15</a> Fifteen of app<br><a href="https://lib.example.org/items/15" style="color: #1B63E1;">lib#15</a> Fifteen of lib<br><a href="https://site.example.org/items/15" style="color: #1B63E1;">site#15</a> Fifteen of site</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="">
+          <p style="font-weight: bold; margin: 14px 0 4px;">Inconsistencies to fix</p>
+          <ul style="margin: 0 0 0 20px; padding-left: 12px;">
+            <li style="margin: 1px 0;">Cites an open blocker without the blocked state (3): <a href="https://app.example.org/items/14" style="color: #1B63E1;">app#14</a>, <a href="https://lib.example.org/items/14" style="color: #1B63E1;">lib#14</a>, <a href="https://site.example.org/items/14" style="color: #1B63E1;">site#14</a></li>
+            <li style="margin: 1px 0;">No priority (12): <a href="https://app.example.org/items/12" style="color: #1B63E1;">app#12</a>, <a href="https://app.example.org/items/13" style="color: #1B63E1;">app#13</a>, <a href="https://app.example.org/items/14" style="color: #1B63E1;">app#14</a>, <a href="https://app.example.org/items/15" style="color: #1B63E1;">app#15</a>, <a href="https://lib.example.org/items/12" style="color: #1B63E1;">lib#12</a>, <a href="https://lib.example.org/items/13" style="color: #1B63E1;">lib#13</a>, <a href="https://lib.example.org/items/14" style="color: #1B63E1;">lib#14</a>, <a href="https://lib.example.org/items/15" style="color: #1B63E1;">lib#15</a>, <a href="https://site.example.org/items/12" style="color: #1B63E1;">site#12</a>, <a href="https://site.example.org/items/13" style="color: #1B63E1;">site#13</a>, <a href="https://site.example.org/items/14" style="color: #1B63E1;">site#14</a>, <a href="https://site.example.org/items/15" style="color: #1B63E1;">site#15</a></li>
+          </ul>
+        </div>
+      </div>
+      
+==
+
+        <p data-full-only="" style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Work to do, by step and by priority: as of 2026-03-18</p>
+        <p data-brief-only="" hidden="hidden" style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Next developments and analyses, by priority: as of 2026-03-18</p>
+        <p data-full-only="" style="margin: 0 0 8px; color: #636366;">4 open work items: 1 development · 2 next to start · 1 waiting</p>
+        <p style="font-weight: bold; margin: 14px 0 4px;">How this list is built</p>
+        <p style="margin: 0 0 4px;">Priorities of the moment, in order:</p>
+        <ol style="margin: 0 0 0 20px; padding-left: 12px;">
+          <li style="margin: 1px 0;"><strong>Heart</strong> (core): about 60 % of the places of each queue</li>
+          <li style="margin: 1px 0;"><strong>Docs</strong> (docs): about 20 % of the places of each queue</li>
+          <li style="margin: 1px 0;"><strong>Other themes</strong>: about 20 % of the places of each queue</li>
+        </ol>
+        <ul style="margin: 0 0 0 20px; padding-left: 12px;">
+          <li data-full-only="" style="margin: 1px 0;">One queue per step, from the most advanced to the least: what is started is finished before anything else is opened.</li>
+          <li data-full-only="" style="margin: 1px 0;">&quot;Almost finished&quot; comes first: what only needs a last push.</li>
+          <li style="margin: 1px 0;">In each queue, the initiatives share the places in proportion to their weight: a favoured initiative comes up more often, and the others are not forgotten.</li>
+          <li style="margin: 1px 0;">Inside an initiative the order does not depend on the release: must-have items first, then a due date within 30 days, then the priority; after that, the item that unblocks the most, then the oldest in its state.</li>
+          <li style="margin: 1px 0;">An item that unblocks another one comes before it and takes its urgency; it joins the first initiative of what it unblocks (Dependencies column).</li>
+          <li style="margin: 1px 0;">&quot;After unblocking&quot; comes last: what becomes possible once the lines above are done, each item under those it waits for.</li>
+          <li style="margin: 1px 0;">Optional items stay in their queue, always after all the others.</li>
+          <li data-full-only="" style="margin: 1px 0;">The waiting list groups by blocker the items that wait for a request, for a work item that is not in the list shown, or for each other in a circle.</li>
+        </ul>
+        <div data-full-only="" id="queue-development">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Development (1)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Heart</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://app.example.org/items/12" style="color: #1B63E1;">app#12</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Twelve of app</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="queue-next-to-start">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Next to start (2)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Heart</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://app.example.org/items/13" style="color: #1B63E1;">app#13</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Thirteen of app</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://app.example.org/items/14" style="color: #1B63E1;">app#14</a></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Heart</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://app.example.org/items/14" style="color: #1B63E1;">app#14</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Fourteen of app</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><span style="color: #D31615;">blocked by <a href="https://app.example.org/items/13" style="color: #D31615;">app#13</a></span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="waiting">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Waiting (1): by blocker, the first initiative first</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Blocker</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Items held</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Heart</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://requests.example.org/issues/101" style="color: #D31615;">Request #101</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><a href="https://app.example.org/items/15" style="color: #1B63E1;">app#15</a> Fifteen of app</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="">
+          <p style="font-weight: bold; margin: 14px 0 4px;">Inconsistencies to fix</p>
+          <ul style="margin: 0 0 0 20px; padding-left: 12px;">
+            <li style="margin: 1px 0;">Cites an open blocker without the blocked state (1): <a href="https://app.example.org/items/14" style="color: #1B63E1;">app#14</a></li>
+            <li style="margin: 1px 0;">No priority (4): <a href="https://app.example.org/items/12" style="color: #1B63E1;">app#12</a>, <a href="https://app.example.org/items/13" style="color: #1B63E1;">app#13</a>, <a href="https://app.example.org/items/14" style="color: #1B63E1;">app#14</a>, <a href="https://app.example.org/items/15" style="color: #1B63E1;">app#15</a></li>
+          </ul>
+        </div>
+      </div>
+      
+==
+
+        <p data-full-only="" style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Work to do, by step and by priority: as of 2026-03-18</p>
+        <p data-brief-only="" hidden="hidden" style="font-weight: bold; font-size: 13pt; margin: 0 0 4px;">Next developments and analyses, by priority: as of 2026-03-18</p>
+        <p data-full-only="" style="margin: 0 0 8px; color: #636366;">4 open work items: 1 development · 2 next to start · 1 waiting</p>
+        <p style="font-weight: bold; margin: 14px 0 4px;">How this list is built</p>
+        <p style="margin: 0 0 4px;">Priorities of the moment, in order:</p>
+        <ol style="margin: 0 0 0 20px; padding-left: 12px;">
+          <li style="margin: 1px 0;"><strong>Rest</strong> (other): about 50 % of the places of each queue</li>
+          <li style="margin: 1px 0;"><strong>Other themes</strong>: about 50 % of the places of each queue</li>
+        </ol>
+        <ul style="margin: 0 0 0 20px; padding-left: 12px;">
+          <li data-full-only="" style="margin: 1px 0;">One queue per step, from the most advanced to the least: what is started is finished before anything else is opened.</li>
+          <li style="margin: 1px 0;">In each queue, the initiatives share the places in proportion to their weight: a favoured initiative comes up more often, and the others are not forgotten.</li>
+          <li style="margin: 1px 0;">Inside an initiative the order does not depend on the release: must-have items first, then a due date within 30 days, then the priority; after that, the item that unblocks the most, then the oldest in its state.</li>
+          <li style="margin: 1px 0;">An item that unblocks another one comes before it and takes its urgency; it joins the first initiative of what it unblocks (Dependencies column).</li>
+          <li style="margin: 1px 0;">&quot;After unblocking&quot; comes last: what becomes possible once the lines above are done, each item under those it waits for.</li>
+          <li style="margin: 1px 0;">Optional items stay in their queue, always after all the others.</li>
+          <li data-full-only="" style="margin: 1px 0;">The waiting list groups by blocker the items that wait for a request, for a work item that is not in the list shown, or for each other in a circle.</li>
+        </ul>
+        <div data-full-only="" id="queue-development">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Development (1)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://lib.example.org/items/12" style="color: #1B63E1;">lib#12</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Twelve of lib</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="queue-next-to-start">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Next to start (2)</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Item</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Title</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Due date</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Dependencies</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://lib.example.org/items/13" style="color: #1B63E1;">lib#13</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Thirteen of lib</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">unblocks <a href="https://lib.example.org/items/14" style="color: #1B63E1;">lib#14</a></td>
+              </tr>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://lib.example.org/items/14" style="color: #1B63E1;">lib#14</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;">Fourteen of lib</td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><span style="color: #D31615;">blocked by <a href="https://lib.example.org/items/13" style="color: #D31615;">lib#13</a></span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="" id="waiting">
+          <table style="border-collapse: collapse; margin: 14px 0 4px; font-size: 10.5pt;">
+            <caption style="font-weight: bold; text-align: left; padding: 0 0 4px;">Waiting (1): by blocker, the first initiative first</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Initiative</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Blocker</th>
+                <th scope="col" style="border-bottom: 1px solid #C6C6C8; background: #F2F2F7; padding: 5px 10px; text-align: left;">Items held</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><strong>Other themes</strong></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top; white-space: nowrap;"><a href="https://requests.example.org/issues/101" style="color: #D31615;">Request #101</a></td>
+                <td style="border-bottom: 1px solid #E2E2E6; padding: 5px 10px; vertical-align: top;"><a href="https://lib.example.org/items/15" style="color: #1B63E1;">lib#15</a> Fifteen of lib</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-full-only="">
+          <p style="font-weight: bold; margin: 14px 0 4px;">Inconsistencies to fix</p>
+          <ul style="margin: 0 0 0 20px; padding-left: 12px;">
+            <li style="margin: 1px 0;">Cites an open blocker without the blocked state (1): <a href="https://lib.example.org/items/14" style="color: #1B63E1;">lib#14</a></li>
+            <li style="margin: 1px 0;">No priority (4): <a href="https://lib.example.org/items/12" style="color: #1B63E1;">lib#12</a>, <a href="https://lib.example.org/items/13" style="color: #1B63E1;">lib#13</a>, <a href="https://lib.example.org/items/14" style="color: #1B63E1;">lib#14</a>, <a href="https://lib.example.org/items/15" style="color: #1B63E1;">lib#15</a></li>
+          </ul>
+        </div>
+      </div>
+      
+==

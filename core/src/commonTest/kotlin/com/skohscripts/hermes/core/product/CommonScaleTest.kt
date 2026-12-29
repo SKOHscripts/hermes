@@ -126,6 +126,21 @@ class CommonScaleTest {
         assertEquals(0 to 8, plan(app(2), lib(0)).let { it.queueLimit to it.queues.single().lines.size })
     }
 
+    /** product R45: an initiative on a subject covers the work items of every tracker that take part in it, whoever's settings hold it; one on a theme of that name stays in its tracker; the first in rank takes a work item of two. */
+    @Test
+    fun coversASubjectInEveryTracker() {
+        fun items(vararg subjects: String?) = subjects.mapIndexed { index, subject -> PlanItem(index + 1L, workflowState = "ready", themes = listOfNotNull(subject), subjects = listOfNotNull(subject)) }.toTypedArray()
+        val lib = source("lib", APP, *items("search", "core", null))
+        fun covered(vararg initiatives: Initiative) = plan(source("app", APP, *items("search", "core"), initiatives = initiatives.toList()), lib).queues.single().lines
+            .groupBy({ it.initiative }, { named(listOf(it.line.item)).single() }).mapValues { it.value.sorted() }
+        assertEquals(mapOf(0 to listOf("app#1"), null to listOf("app#2", "lib#1", "lib#2", "lib#3")), covered(Initiative("Find", listOf("search"), 1)))
+        assertEquals(mapOf(0 to listOf("app#1", "lib#1"), null to listOf("app#2", "lib#2", "lib#3")), covered(Initiative("Find", emptyList(), 1, listOf(" Sé-arch"))))
+        assertEquals(
+            mapOf(0 to listOf("app#2", "lib#2"), 1 to listOf("app#1", "lib#1"), null to listOf("lib#3")),
+            covered(Initiative("Heart", listOf("core"), 1, listOf("core")), Initiative("All", listOf("core"), 1, listOf("search", "core"))),
+        )
+    }
+
     /** product R45, R2: on 500 products of three trackers drawn at random, every open work item is in the list once, a line of "After unblocking" stands under all that it waits for and any other one under what it waits for in its queue but behind a circle, whatever the trackers, and a tracker alone has the plan that it has without a product. */
     @Test
     fun holdsEveryWorkItemOnce() {

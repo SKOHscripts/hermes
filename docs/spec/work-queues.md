@@ -26,7 +26,7 @@ rewritten) implemented on 2026-12-25 (#245); the explanation before the queues a
 a short profile (R23 as rewritten, R41) on 2026-12-27 (#349). The project that holds nothing (R24 as rewritten) and
 the profile without blocked label (a part of R41) on 2026-12-27 (#353). The page of a product of several trackers
 (`product.md` R43), and what it says during a first reading (a part of R24), on 2026-12-27 (#257, #356). One list for
-several trackers (`product.md` R45) on 2026-12-29 (#258).
+several trackers (`product.md` R45), then the subjects that an initiative takes, on 2026-12-29 (#258).
 Tickets: #80, #86, #178, #198, #245, #257, #258, #317, #349, #353, #356.
 
 ## 1. Business need
@@ -121,9 +121,10 @@ the plan, where the product owner sets the initiatives and copies the list for t
   progress, "almost finished" among them, are always whole (QUE-22).
 - **R12.** When HERMES cleans the initiatives that a user typed, it trims each name and each theme; removes from a
   theme the prefix of the theme labels when it starts with it, in any case, and trims it again; drops the empty themes
-  and the themes already listed in the row, keeping the first; drops a row whose name is empty or that has no theme
-  left; and reads the weight as a whole number, a negative one becoming 0, and a missing or unreadable one becoming 1
-  (QUE-25). The order of the rows is kept: it is the rank of the initiatives.
+  and the themes already listed in the row, keeping the first; cleans the subjects of the product of the row
+  (`product.md` R45) in the same way, but for the prefix; drops a row whose name is empty or that has neither theme nor
+  subject left; and reads the weight as a whole number, a negative one becoming 0, and a missing or unreadable one
+  becoming 1 (QUE-25). The order of the rows is kept: it is the rank of the initiatives.
 - **R13.** When HERMES shares places between ordered lists with a weight each, it interleaves them by smooth weighted
   round-robin (QUE-09): at each place, every list that still has items and a weight above 0 adds its weight to its
   credit, the list with the highest credit gives its next item, the first list winning a tie, and the total of those
@@ -133,8 +134,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   that cover one of its themes and those that cover a theme of an item it unblocks (R4), and names the unblocked item
   it comes from when that rank is better than its own, the one with the lowest number when several give it (QUE-10,
   QUE-23). An initiative covers a theme equal to one of its themes, or below one of them in the hierarchy of themes,
-  compared in any case. An item that no initiative covers belongs to the other themes, which rank after every
-  initiative.
+  compared in any case; and, in a product, the items of the subjects that it names (`product.md` R45). An item that no
+  initiative covers belongs to the other themes, which rank after every initiative.
 - **R15.** When HERMES shares a queue between initiatives, it interleaves (R13) the lists of the initiatives, in rank
   order and then the other themes with their own weight (1 by default, ≥ 0), each list in the order of R7; it does so
   first for the items that are not optional, then for the optional ones, which always come after all the others
@@ -247,18 +248,19 @@ the plan, where the product owner sets the initiatives and copies the list for t
   per initiative with its rank, its name, its themes separated by ", " and its weight, three blank rows of weight 1,
   and the weight of the other themes, 1 until it is set; above the form, "Priorities by initiative: " is followed by
   "<rank>. <name> (weight <w>)" for each and "other themes (weight <w>)", or by "no initiative: every theme
-  shares the queues equally". The themes of the cached items are offered as suggestions. When `POST
+  shares the queues equally". The themes of the cached items are offered as suggestions. A product of several trackers
+  adds a column for the subjects that an initiative takes (`product.md` R45). When `POST
   /to-do/initiatives` is requested, HERMES orders the rows by their rank, a rank that is not a whole number counting
   as the position of its row, the rows of equal rank in their order; splits the themes on commas and semicolons;
   cleans the rows (R12); reads the weight of the other themes, empty for 0, unreadable for 1, negative for 0; keeps
   the result for the project; and redirects (303) to `/to-do`. Nothing is written to the tracker.
 - **R32.** When the plan has open items, the page explains how the list is built, before the queues: under the title
   "How this list is built", between the summary line (R26) and the first queue (R27), in what both copies take: the
-  initiatives in order, each with its themes and "about <p> % of the places of each queue", or "after the others" for a
-  weight of 0, and the other themes likewise; then the rules of the planner in sentences (the order of the queues, what
-  is almost finished when the profile names a near-final state, the sharing, the order inside a theme with the due-soon
-  window unless it is 0, the urgency a blocker takes, what comes after unblocking, the solvable column, the optional
-  items, the reason of the waiting list).
+  initiatives in order, each with its themes, then its subjects as "subject <name>", and "about <p> % of the places of
+  each queue", or "after the others" for a weight of 0, and the other themes likewise; then the rules of the planner
+  in sentences (the order of the queues, what is almost finished when the profile names a near-final state, the
+  sharing, the order inside a theme with the due-soon window unless it is 0, the urgency a blocker takes, what comes
+  after unblocking, the solvable column, the optional items, the reason of the waiting list).
 - **R33.** When the user presses "Copy for the team", the browser copies the list of R26 to R29 and R32, in the order
   of the page, as rich text and as plain text (QUE-15); when they press "Copy next developments and analyses", it
   copies the same with the title "Next developments and analyses, by priority: as of <today>", without the summary
@@ -642,7 +644,7 @@ its migration `3.sqm` (`storage.md` R17).
 | `GET /to-do` | `limit` (optional, a whole number from 0); `tracker` (`product.md` R43) | 200, the page |
 | `POST /refresh` | `back`; `tracker` | 303 to the page of `back`, or to `/to-do` |
 | `POST /to-do/limit`, or `/to-do/limit/<name>` with several trackers | form field `limit` | 303 to `/to-do` |
-| `POST /to-do/initiatives`, or `/to-do/initiatives/<name>` with several trackers | form fields `rank`, `name`, `themes`, `weight`, one of each per row, and `otherWeight` | 303 to `/to-do` |
+| `POST /to-do/initiatives`, or `/to-do/initiatives/<name>` with several trackers | form fields `rank`, `name`, `themes`, `weight`, and `subjects` when the form has it, one of each per row, and `otherWeight` | 303 to `/to-do` |
 
 A `QueueLine` holds the item's number, `inheritsFrom`, `unblocks`, `overdue`, `daysInState` and `solvable` (R8); an
 `InitiativeLine` adds its `initiative`, `via` (R14), `optional` (R15) and `blockedBy` (R17). An `InitiativeQueue` gives the

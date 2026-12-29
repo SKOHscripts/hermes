@@ -258,7 +258,7 @@ What this version does not do with several trackers:
 
 - the page "Links" and its requests are those of one tracker, the first of the list that takes part in the links, and
   the profile has one request tracker at most;
-- an initiative of "To do" covers the themes of its own tracker only;
+- HERMES does not say which themes of two trackers are the same subject under two names: you say it;
 - HERMES does not say when two work items of two trackers are the same work;
 - a release is that of one tracker: no date is computed for a delivery that takes several;
 - the CI robot works on the tracker of its pipeline.
@@ -266,6 +266,13 @@ What this version does not do with several trackers:
 "Report" is one report for the product: each figure has the part of each tracker beside it, medians and delivery times
 are computed over all the work items, the open ones are counted by queue, and it lists what waits for another tracker.
 With the filter "Tracker" on one, it is the report of that tracker alone.
+
+When two trackers have a theme of the same name, it is one subject: "Themes" gives it one row, before the other themes,
+and its page has the work items of every tracker, with the part of each and one list to copy. When a theme has another
+name in one of them, open the page of the subject, then "Add a label"; "Take out of this subject", in the menu "Edit"
+of a label, does the opposite, for two themes that have one name and are two things. HERMES keeps your choice and
+changes no label in your trackers. An initiative of "To do" covers the themes of its own tracker, and in all of them
+the subjects that you write in its column "Subjects of the product".
 
 The rules are in the [product specification](../spec/product.md).
 
@@ -491,10 +498,11 @@ page ends with what HERMES checks, and says what it could not check and why. It 
 how many insights the page shows, and the checks to leave out. The rules are in the
 [insights specification](../spec/insights.md).
 
-"To do", "Releases", the page of a release, the report of a theme and "Product" show, above their list, the
-insights that are about what they list ("Product": those about two trackers or more): two at most, or what
-`insights.perPage` says (0 for none), each with its fact, what HERMES suggests and its first button. The weekly report proposes the 3 heaviest, each with a link "Remove": the choice is
-in the address of the report, and a shared view shows none.
+"To do", "Releases", the page of a release, the report of a theme, the page of a subject and "Product" show, above
+their list, the insights that are about what they list ("Product": those about two trackers or more): two at most, or
+what `insights.perPage` says (0 for none), each with its fact, what HERMES suggests and its first button. The weekly
+report proposes the 3 heaviest, each with a link "Remove": the choice is in the address of the report, and a shared
+view shows none.
 
 Until you set a password, anyone who reaches the application can do everything in it: a chip "No password", in the
 header of every page, says so and leads to the page that sets one, which creates the role "Admin". From then on,

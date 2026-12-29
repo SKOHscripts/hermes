@@ -619,6 +619,20 @@ class InsightsPageTest {
         }
     }
 
+    /** product R64: the page of a subject shows, above its figures, the insights about its work items, in each tracker that the filter keeps; a work item of the same number in another tracker is not one of them. */
+    @Test
+    fun showsTheInsightsOfASubject() {
+        fun of(name: String) = profile.copy(deliveryTracker = profile.deliveryTracker.copy(name = name, project = "group/$name"))
+        fun chain(name: String, theme: String, other: String) = fake(listOf(item(1, labels = listOf("theme:$theme")), item(2, 1), item(3, 1), item(4, 1), item(5, labels = listOf("theme:$other"))), "group/$name")
+        others(reached(chain("app", "export", "paper"), of("app"), "app"), reached(chain("lib", "paper", "export"), of("lib"), "lib")) { client ->
+            val html = client.at("/product/subjects/export")
+            assertEquals(listOf("app#1 holds 3 open work items."), held(html))
+            assertInOrder(said(html), "What HERMES sees", "work items", "Labels of this subject")
+            assertEquals(listOf("lib#1 holds 3 open work items."), held(client.at("/product/subjects/paper")))
+            assertEquals(emptyList(), held(client.at("/product/subjects/paper?tracker=app")))
+        }
+    }
+
     /** insights R3: the report proposes the 3 heaviest, each with "Remove", which the address keeps beside the period and which brings in no other; several trackers have them once, above their blocks, those of the trackers shown; a shared view has none. */
     @Test
     fun proposesThreeInsights() {

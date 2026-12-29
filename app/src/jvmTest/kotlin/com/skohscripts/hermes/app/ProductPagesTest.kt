@@ -118,6 +118,10 @@ class ProductPagesTest {
     private fun reached(product: Product, record: Record? = null, without: String? = null): List<Reached> =
         reach(product, product.trackers.map { one -> LiveSecret("token-${Url(one.deliveryTracker.apiUrl).host.substringBefore('.')}".takeIf { one.deliveryTracker.name != without }.orEmpty()) }, dryRuns.take(product.trackers.size), Stores(store, record, emptyList())) { mockClient(fakes.getValue(Url(it).host.substringBefore('.'))) }
 
+    /** What a person said of the labels of the tracker of that name (product R65), and what is kept of it. */
+    private fun said(name: String, vararg said: Pair<String, String?>) = store.saveSubjectLabels("https://$name.example.org/api/v4", "group/$name", said.toMap())
+    private fun said(name: String) = store.subjectLabels("https://$name.example.org/api/v4", "group/$name")
+
     private fun setting(name: String, key: String, value: String) = store.saveSetting("https://$name.example.org/api/v4", "group/$name", key, value)
 
     /** The rows of the list of the work items: the cells by the name of their column. */
@@ -764,6 +768,8 @@ class ProductPagesTest {
     @Test
     fun listsTheThemesOfEveryTracker() {
         holdTheSameThemes()
+        // None of them is the subject of its name: each stays the theme of its tracker.
+        for (name in names) said(name, "theme:core" to "", "theme:core:api" to "", "theme:docs" to "")
         fun table(html: String) = rows(html.substringBefore(">Open work items without theme").substringAfterLast("<table"))
         fun figures(html: String) = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure(?: zero)?\">([^<]+)</span>").findAll(html).map { it.groupValues[2] }.toList()
         fun all(pattern: String, html: String) = Regex(pattern).findAll(html).map { one -> one.groupValues.drop(1).joinToString(" ") }.toList()
@@ -836,6 +842,199 @@ class ProductPagesTest {
         val none = productOf(without, tracker("app"), tracker("lib"))
         pages(none, reached(none)) { client ->
             for (address in listOf("/themes", "/themes/lib/core")) client.get(address).bodyAsText().let { assertTrue("names no theme labels" in visible(it) && "<table" !in it && "<form action=\"/themes" !in it, it) }
+        }
+    }
+
+    /** app and lib with theme labels of their own prefixes and separators, and site without any; lib has two workflow states of its own. */
+    private fun shared(): Product {
+        val dependencies = example.getValue("dependencies").jsonObject
+        return productOf(
+            JsonObject(example + ("dependencies" to JsonObject(dependencies - "themes"))),
+            tracker("app", """, "access": "write", "context": {"dependencies": {"themes": {"prefix": "theme:", "separator": ":"}}}"""),
+            tracker("lib", """, "access": "write", "context": {"dependencies": {"themes": {"prefix": "topic/", "separator": "/"}, "workflowStates": ["todo", "wip"], "priorityScale": ["high", "low"]}}"""),
+            tracker("site"),
+        )
+    }
+
+    /** Gives the trackers work items of one subject, "search": two themes of that name, one of another name in lib, one of them on a work item that bears both, and a label that is no theme in site. */
+    private fun holdASubject() {
+        fun item(name: String, number: Long, vararg labels: String, open: Boolean = true, blockedBy: String? = null) = WorkItem(
+            number, "Title $number of $name", if (open) WorkItemState.OPEN else WorkItemState.CLOSED, at(name, number), blockedBy?.let { "## Blocked by\n\n$it\n" }.orEmpty(), labels = labels.toList(), assignees = listOf("ana"),
+        )
+        hold("app", listOf(item("app", 1, "theme:Search", "state::doing", "priority::1", blockedBy = at("lib", 2)), item("app", 2, "theme:Search", open = false), item("app", 3, "theme:Search:index"), item("app", 4, "theme:billing"), item("app", 5)))
+        hold("lib", listOf(item("lib", 1, "topic/search", "topic/find", "wip", "high"), item("lib", 2, "topic/find", "todo", "low"), item("lib", 3, "topic/other", "bug")))
+        hold("site", listOf(item("site", 1, "area-search", "priority::2"), item("site", 2, "bug")))
+    }
+
+    private fun themesOf(html: String, id: String = "themes") = rows(html.substringAfter("id=\"$id\"").substringBefore("</table>")).drop(1)
+
+    /** product R27, R43: in "Themes", the subjects that the trackers shown share come first, one row each over its trackers, a work item counted once, the states of each in its words, and their themes have no other row; one tracker alone has its own rows, and one without theme labels is in the filter once a label of it is in a subject. */
+    @Test
+    fun listsTheSubjectsFirst() {
+        holdASubject()
+        val product = shared()
+        fun figure(html: String) = Regex("<span class=\"figure\">(\\d+)</span>").find(html)!!.groupValues[1]
+        pages(product, reached(product)) { client ->
+            val named = client.get("/themes").bodyAsText()
+            assertEquals(
+                listOf("Search app theme:Search lib topic/search" to "app, lib", "Search:index theme:Search:index" to "app", "billing theme:billing" to "app", "find topic/find" to "lib", "other topic/other" to "lib"),
+                themesOf(named).map { it[0] to it[1] },
+            )
+            assertEquals("5", figure(named))
+            assertTrue("<a href=\"/product/subjects/search\">Search</a>" in named && "No theme labels in the profile for: site." in visible(named) && "Tracker: all" in visible(named) && "value=\"site\"" !in named, named)
+
+            said("lib", "topic/find" to "Search")
+            said("site", "area-search" to "Search")
+            val html = client.get("/themes").bodyAsText()
+            val row = themesOf(html).first()
+            assertEquals("app, lib, site", row[1])
+            assertTrue("1 of 5 closed (20 %)" in row[2] && row[3] == "4", "$row")
+            assertEquals("app doing 1 lib todo 1 wip 1 site 1 without state", row[4])
+            assertEquals("4", figure(html))
+            assertTrue("value=\"site\"" in html && !Regex("aria-label=\"Edit [^\"]*theme:Search\"").containsMatchIn(html), html)
+            // Alone, each tracker has its own themes.
+            assertEquals(listOf("app", "app", "app"), themesOf(client.get("/themes?tracker=app").bodyAsText()).map { it[1] })
+            assertEquals(listOf("lib", "lib", "lib"), themesOf(client.get("/themes?tracker=lib").bodyAsText()).map { it[1] })
+            assertTrue("href=\"/product/subjects/search?tracker=app&amp;tracker=lib\"" in client.get("/themes?tracker=app&tracker=lib").bodyAsText())
+            assertEquals(listOf(0, 0, 0), writes())
+        }
+    }
+
+    /** product R64: the page of a subject has the work items of every tracker, one of two labels once; its counts add up with the part of each, its progress is that of all of them; its labels each lead to their tracker; one list to copy, in one order, each line in the words of its tracker; the filter; and the way there from the report of a theme. */
+    @Test
+    fun showsTheSubjectOfSeveralTrackers() {
+        holdASubject()
+        said("lib", "topic/find" to "search")
+        said("site", "area-search" to "search")
+        val product = shared()
+        pages(product, reached(product)) { client ->
+            for (address in listOf("/themes/app/Search", "/themes/lib/find")) assertTrue("<a href=\"/product/subjects/search\" class=\"$LINK_BUTTON\">Its subject in the product</a>" in client.get(address).bodyAsText(), address)
+            val html = client.get("/product/subjects/search").bodyAsText()
+            val seen = visible(html)
+            assertEquals(html, client.get("/product/subjects/Se-arch").bodyAsText())
+            assertTrue("<title>Search · HERMES</title>" in html && "<h1>Subject Search</h1>" in html && "<a href=\"/themes\" aria-current=\"page\">" in html, html)
+            for (said in listOf("app group/app on app.example.org", "lib group/lib", "site group/site", "Tracker: all")) assertTrue(said in seen, "$said\n$seen")
+            val figures = Regex("<dt>([^<]+)</dt>\\s*<dd><span class=\"figure\">([^<]+)</span><span class=\"muted\">([^<]+)</span>").findAll(html).map { it.groupValues.drop(1).joinToString(" | ") }.toList()
+            assertEquals(listOf("work items | 5 | app 2 · lib 2 · site 1; 1 closed", "open | 4 | app 1 · lib 2 · site 1; 0 must-have · 0 optional"), figures.drop(1))
+            assertTrue(Regex("progress \\| \\d+ % \\| app \\d+ % · lib 50 % · site 0 %; 20 % closed").matches(figures.first()), figures.first())
+
+            val labels = themesOf(html, "labels")
+            assertEquals(listOf("theme:Search" to "app", "topic/find added by hand" to "lib", "topic/search" to "lib", "area-search added by hand" to "site"), labels.map { it[0] to it[1] })
+            assertEquals(listOf("1", "2", "1", "1"), labels.map { it[3] })
+            assertTrue("1 work item bears two of these labels or more: the subject counts it once." in seen, seen)
+            for (link in listOf("/themes/app/Search", "/themes/lib/find", "/work-items?state=all&amp;label=area-search&amp;tracker=site")) assertTrue("<a href=\"$link\">" in html, link)
+            assertEquals(listOf("app theme:Search", "lib topic/find", "lib topic/search", "site area-search"), Regex("name=\"label\" value=\"([^\"]+)\">\\s*<input type=\"hidden\" name=\"in\" value=\"no\"").findAll(html).map { it.groupValues[1] }.toList())
+            // The forms of a theme are those of a tracker that HERMES writes to.
+            assertEquals(listOf("app Search", "lib find", "lib search"), Regex("action=\"/themes/([a-z]+)/rename\" method=\"post\">\\s*<input type=\"hidden\" name=\"theme\" value=\"([^\"]+)\"").findAll(html).map { "${it.groupValues[1]} ${it.groupValues[2]}" }.toList())
+            // What may be added: every other label, the themes of a tracker first.
+            assertEquals(
+                listOf("", "app theme:Search:index", "app theme:billing", "app priority::1", "app state::doing", "lib topic/other", "lib bug", "lib high", "lib low", "lib todo", "lib wip", "site bug", "site priority::2"),
+                Regex("<option value=\"([^\"]*)\"").findAll(html).map { it.groupValues[1] }.toList(),
+            )
+
+            val copied = visible(html.substringAfter("id=\"plan-copy\"").substringBefore("<script"))
+            assertTrue("Search: 5 work items," in copied && "app: state::doing: 1" in copied && "lib: wip: 1" in copied, copied)
+            // lib#2 comes before what it blocks in app; each line has the priority that its own tracker gives.
+            assertEquals(listOf("lib#1", "lib#2", "app#1", "site#1"), Regex("<li>\\s*<a href=\"[^\"]+\">([a-z]+#\\d+)</a>").findAll(html.substringAfter("<ol>").substringBefore("</ol>")).map { it.groupValues[1] }.toList())
+            assertTrue("app#1 [P1] Title 1 of app · state::doing · no release · ana · blocked by lib#2" in copied && "lib#2 [P2] Title 2 of lib · todo" in copied, copied)
+            assertTrue("app#2 Title 2 of app · ana" in seen.substringAfter("Closed work items (1)"), seen)
+
+            val two = client.get("/product/subjects/search?tracker=lib").bodyAsText()
+            assertTrue("Tracker: lib" in visible(two) && "of app" !in visible(two) && "lib: wip" !in visible(two), two)
+            assertTrue("work items 2 0 closed" in visible(two), visible(two))
+            assertEquals("No work item bears a label of nothing.", Regex("<p class=\"empty\">([^<]+)<").find(client.get("/product/subjects/nothing").bodyAsText())?.groupValues?.get(1))
+            assertEquals(HttpStatusCode.NotFound, client.get("/product/subjects/-").status)
+            useLanguage("fr")
+            val french = try { visible(client.get("/product/subjects/search").bodyAsText()) } finally { useLanguage("en") }
+            for (said in listOf("Sujet commun Search", "Labels de ce sujet commun", "ajouté à la main", "1 fiche porte au moins deux de ces labels", "le sujet commun la compte une seule fois.")) assertTrue(said in french, "$said\n$french")
+        }
+        // Who may not write sees the page without a form.
+        val roles = RoleStore(store, rounds = 1)
+        roles.save(mapOf("Admin" to roles.role(Permission.entries, "Admin"), "Reader" to roles.role(READER, "Reader")))
+        testApplication {
+            application {
+                install(RoleGate) { this.roles = roles }
+                themesPages(reached(product), store, notice, err::add)
+            }
+            val html = client.get("/product/subjects/search") { header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie("Reader")}") }.bodyAsText()
+            assertTrue("Labels of this subject" in html && "action=\"/product/subjects" !in html.replace(Regex("<form action=\"[^\"]+\" method=\"get\""), "") && "/rename" !in html, html)
+        }
+    }
+
+    /** product R65: a person adds a label, a theme or not, and takes one out; each is undone from the same page, and nothing is kept of what a name says by itself; what is unknown, and another site, change nothing; no tracker is written to, whatever its access and its dry run. */
+    @Test
+    fun keepsWhatAPersonSaysOfASubject() {
+        holdASubject()
+        val product = shared()
+        val page = "/product/subjects/search"
+        fun kept() = names.map(::said)
+        val nothing = listOf(emptyMap<String, String>(), emptyMap(), emptyMap())
+        pages(product, reached(product)) { client ->
+            dryRuns.forEach { it.turn(true) }
+            suspend fun say(label: String, belongs: String, path: String = page): String? {
+                val answer = client.form(path, "label" to label, "in" to belongs)
+                assertEquals(HttpStatusCode.SeeOther to page, answer.status to answer.headers[HttpHeaders.Location]?.substringBefore('?'))
+                return notice.take()?.let { "${it.text}${if (it.failed) " (failed)" else ""}" }
+            }
+            assertEquals("lib topic/find is in the subject Search.", say("lib topic/find", "yes"))
+            assertEquals("site area-search is in the subject Search.", say("site area-search", "yes", "$page?tracker=lib"))
+            assertEquals(listOf(emptyMap(), mapOf("topic/find" to "Search"), mapOf("area-search" to "Search")), kept())
+            // Said twice, it changes nothing; taken out, each is as if nobody had said anything.
+            say("lib topic/find", "yes")
+            assertEquals("lib topic/find is not in the subject Search any more.", say("lib topic/find", "no"))
+            say("site area-search", "no")
+            assertEquals(nothing, kept())
+
+            // A theme of the same name that is something else: its page says so, and puts it back.
+            say("lib topic/search", "no")
+            assertEquals(mapOf("topic/search" to ""), said("lib"))
+            val out = client.get(page).bodyAsText()
+            assertTrue("Same name, not in this subject lib topic/search Put back" in visible(out), visible(out))
+            assertTrue("app, lib" !in visible(client.get("/themes").bodyAsText()))
+            assertTrue("<a href=\"$page\"" in client.get("/themes/lib/search").bodyAsText())
+            say("lib topic/search", "yes")
+            assertEquals(nothing, kept())
+            // Given to another subject, it is said there; taken out of the one it is not in, it stays.
+            client.form("/product/subjects/billing", "label" to "lib topic/search", "in" to "yes")
+            notice.take()
+            assertTrue("lib topic/search · Subject billing Put back" in visible(client.get(page).bodyAsText()))
+            say("lib topic/search", "no")
+            assertEquals(mapOf("topic/search" to "billing"), said("lib"))
+            // A label that a work item bore no more can still be taken out.
+            said("lib", "topic/search" to null, "topic/gone" to "search")
+            assertTrue("topic/gone added by hand no work item bears it" in visible(client.get(page).bodyAsText()))
+            say("lib topic/gone", "no")
+            assertEquals(nothing, kept())
+
+            assertEquals("No work item bears lib topic/none: nothing was kept. (failed)", say("lib topic/none", "yes"))
+            for (label in listOf("other topic/find", "topic/find", "")) assertEquals(HttpStatusCode.NotFound, client.form(page, "label" to label, "in" to "yes").status, label)
+            val elsewhere = client.post(page) { header(HttpHeaders.Origin, "https://elsewhere.example"); setBody(FormDataContent(Parameters.build { append("label", "lib topic/find"); append("in", "yes") })) }
+            assertEquals(HttpStatusCode.Forbidden, elsewhere.status)
+            assertEquals(nothing to listOf(0, 0, 0), kept() to writes())
+        }
+    }
+
+    /** product R65: a theme that HERMES renames keeps what a person said of it, and the labels added to its subject follow its last theme to the new name; a dry run and a label that the tracker refuses change nothing of it. */
+    @Test
+    fun keepsTheSubjectOfAThemeRenamed() {
+        holdASubject()
+        said("lib", "topic/find" to "Search")
+        said("site", "area-search" to "Search")
+        val product = shared()
+        pages(product, reached(product)) { client ->
+            dryRuns[1].turn(true)
+            client.form("/themes/lib/rename", "theme" to "find", "name" to "lookup")
+            assertEquals(mapOf("topic/find" to "Search"), said("lib"))
+            dryRuns[1].turn(false)
+            client.form("/themes/lib/rename", "theme" to "find", "name" to "lookup")
+            assertEquals(mapOf("topic/lookup" to "Search"), said("lib"))
+            // lib still has a theme of the old name: the subject stays there.
+            client.form("/themes/lib/rename", "theme" to "search", "name" to "se-arch")
+            assertEquals(mapOf("topic/lookup" to "Search"), said("lib"))
+            client.form("/themes/lib/rename", "theme" to "se-arch", "name" to "words")
+            client.form("/themes/app/rename", "theme" to "Search", "name" to "Finder")
+            assertEquals(listOf(emptyMap(), mapOf("topic/lookup" to "Finder"), mapOf("area-search" to "Finder")), names.map(::said))
+            assertEquals(listOf("theme:Finder", "topic/lookup added by hand", "area-search added by hand"), themesOf(client.get("/product/subjects/finder").bodyAsText(), "labels").map { it[0] })
         }
     }
 
@@ -1101,10 +1300,11 @@ class ProductPagesTest {
             for ((name, view) in names zip releases) assertTrue("$name#13 Thirteen of $name" in view, view)
             for (name in names) for (form in listOf("limit", "initiatives")) assertTrue("<form action=\"/to-do/$form/$name\" method=\"post\">" in html, "$form $name")
             for (name in names) for (button in listOf("Save", "Save the initiatives")) assertTrue("aria-label=\"$button · $name\">$button</button>" in html, "$button $name")
-            assertEquals(names.map { "known-themes-$it" }, Regex("<datalist id=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toList())
-            assertEquals(names.map { "known-themes-$it" }, Regex(" list=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.distinct().toList())
+            val lists = names.flatMap { listOf("known-themes-$it", "known-subjects-$it") }
+            assertEquals(lists, Regex("<datalist id=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toList())
+            assertEquals(lists, Regex(" list=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.distinct().toList())
             // What the list makes of the settings of the three is said once, above their forms.
-            val said = "Queues not started and the waiting list are limited to 12 lines. The list takes the largest number of lines of these trackers. An initiative covers the themes of its own tracker only, and the weights of the other themes add up: 3 in this list."
+            val said = "Queues not started and the waiting list are limited to 12 lines. The list takes the largest number of lines of these trackers. An initiative covers the themes of its own tracker, and its subjects in all of them. The weights of the other themes add up: 3 in this list."
             assertTrue("$said app" in seen, seen)
             assertEquals(1, seen.split("limited to").size - 1, seen)
 
@@ -1292,7 +1492,12 @@ class ProductPagesTest {
         keepDraft("app", "Spring")
         val answers = listOf(listed, named).map { product ->
             val answers = mutableListOf<String>()
-            pages(product, reached(product)) { client -> for (address in addresses) answers += client.get(address).bodyAsText() }
+            pages(product, reached(product)) { client ->
+                for (address in addresses) answers += client.get(address).bodyAsText()
+                // One tracker has no subject beside its themes (product R64, R65).
+                assertEquals(HttpStatusCode.NotFound, client.get("/product/subjects/core").status)
+                assertEquals(HttpStatusCode.NotFound, client.form("/product/subjects/core", "label" to "app theme:core", "in" to "yes").status)
+            }
             answers
         }
         // The link to the page of the labels is the one thing that a list of trackers does not have (label-words R2).
@@ -1369,6 +1574,25 @@ class ProductPagesTest {
         }
     }
 
+    /**
+     * product R45: initiatives saved before the subjects of the product, as HERMES 1.2.0 wrote them, make the same list, byte for byte, though two
+     * trackers have the theme "core": a theme never widens to the subject of its name by itself.
+     */
+    @Test
+    fun keepsTheListOfTheInitiativesSavedBefore() {
+        holdTheSamePlans()
+        setting("app", "toDo.initiatives", """[{"name":"Heart","themes":["core"],"weight":3},{"name":"Docs","themes":["docs"],"weight":1}]""")
+        setting("lib", "toDo.initiatives", """[{"name":"Rest","themes":["other"],"weight":2}]""")
+        setting("lib", "toDo.otherWeight", "2")
+        val product = planned()
+        val now = StringBuilder()
+        pages(product, reached(product)) { client ->
+            for (address in listOf("/to-do", "/to-do?limit=1", "/to-do?tracker=app", "/to-do?tracker=lib")) now.append(planCopy(client.get(address).bodyAsText())).append("\n==\n")
+        }
+        val left = File("build/to-do-saved-initiatives.html").apply { writeText("$now") }
+        assertEquals(ProductPagesTest::class.java.getResource("/to-do-saved-initiatives.html")?.readText(), "$now", "the lists of now are in ${left.absolutePath}")
+    }
+
     /** product R4, R45: the settings of "To do" are kept for the tracker that the address names alone, its themes read with its own prefix, and nothing is written to a tracker, which one that HERMES only reads does not refuse; an address without a name, or with another one, keeps nothing. The list takes the largest limit of its trackers. */
     @Test
     fun keepsTheSettingsOfItsTracker() {
@@ -1397,6 +1621,39 @@ class ProductPagesTest {
             assertEquals(listOf("Everything is shown") to false, limits(seen) to ("more, in the same order." in seen))
             val alone = visible(client.get("/to-do?tracker=lib").bodyAsText())
             assertEquals(listOf("limited to 1 lines") to true, limits(alone) to ("+ 1 more, in the same order." in alone))
+        }
+    }
+
+    /** product R45: an initiative takes a subject that its field names, in every tracker of the list, and the explanation says so; the field is kept by a product that goes back to one tracker, and absent there otherwise; a save without subject writes what HERMES 1.2.0 wrote. */
+    @Test
+    fun takesASubjectInAnInitiative() {
+        holdASubject()
+        said("lib", "topic/find" to "Search")
+        val product = shared()
+        fun covered(html: String) = rows(planCopy(html)).filter { it.size > 2 && it[1].contains('#') }.filter { it[0].startsWith("Finding") }.map { it[1] }.distinct().sorted()
+        fun kept(name: String) = store.setting("https://$name.example.org/api/v4", "group/$name", "toDo.initiatives")
+        pages(product, reached(product)) { client ->
+            fun row(themes: String, subjects: String) = arrayOf("rank" to "1", "name" to "Finding", "themes" to themes, "subjects" to subjects, "weight" to "3", "otherWeight" to "1")
+            client.form("/to-do/initiatives/app", *row("Search", ""))
+            assertEquals("""[{"name":"Finding","themes":["Search"],"weight":3}]""", kept("app"))
+            // lib#2 blocks app#1: the initiative that needs it takes it (work-queues R14).
+            assertEquals(listOf("app#1", "app#3", "lib#2"), covered(client.get("/to-do?limit=0").bodyAsText()))
+            client.form("/to-do/initiatives/app", *row("", " se-arch, "))
+            assertEquals("""[{"name":"Finding","themes":[],"weight":3,"subjects":["se-arch"]}]""", kept("app"))
+            val html = client.get("/to-do?limit=0").bodyAsText()
+            assertEquals(listOf("app#1", "app#3", "lib#1", "lib#2"), covered(html))
+            assertTrue("Finding · app (subject se-arch)" in visible(html), visible(html))
+            assertTrue("<option value=\"Search\"" in html.substringAfter("id=\"known-subjects-app\"").substringBefore("</datalist>") && "Subjects of the product: Search." in visible(html), html)
+            assertEquals(3, html.split("<th scope=\"col\">Subjects of the product (separated by commas)</th>").size - 1)
+        }
+        // Back to one tracker: the subject covers what this one has of it, and saving the form keeps it.
+        val alone = productOf(example, tracker("app", """, "access": "write""""))
+        pages(alone, reached(alone)) { client ->
+            val html = client.get("/to-do?limit=0").bodyAsText()
+            assertEquals(listOf("#1", "#3"), covered(html))
+            assertTrue("name=\"subjects\" aria-label" in html || Regex("<input type=\"text\" name=\"subjects\"[^>]*value=\"se-arch\"").containsMatchIn(html), html)
+            setting("app", "toDo.initiatives", """[{"name":"Finding","themes":["Search"],"weight":3}]""")
+            assertFalse("name=\"subjects\"" in client.get("/to-do").bodyAsText())
         }
     }
 
@@ -2258,14 +2515,14 @@ class ProductPagesTest {
             "/themes/lib" to listOf("name" to "core"), "/themes/lib/rename" to listOf("theme" to "core", "name" to "heart"), "/themes/lib/delete" to listOf("theme" to "heart", "confirm" to "yes"),
             "/sync/dry-run/lib" to listOf("state" to "off"), "/to-do/limit/lib" to listOf("limit" to "3"), "/to-do/initiatives/lib" to listOf("name" to "Heart"),
             "/release-notes/lib/new" to listOf("parents" to "13"), "/release-notes/lib/1" to listOf("title" to "Spring"), "/release-notes/lib/1/refresh" to emptyList(),
-            "/release-notes/lib/1/delete" to listOf("confirm" to "yes"),
+            "/release-notes/lib/1/delete" to listOf("confirm" to "yes"), "/product/subjects/core" to listOf("label" to "lib theme:other", "in" to "yes"),
         )
         suspend fun answers(role: String) = forms.map { (path, fields) -> client.form(path, *fields.toTypedArray(), cookie = "$SESSION_COOKIE=${roles.cookie(role)}").status.value }
         val refused = List(4) { 403 }
-        assertEquals(listOf(403, 403, 403, 403, 403, 403, 403, 403, 403) + refused to listOf(0, 0, 0), answers("Reader") to writes())
-        assertEquals(listOf(303, 403, 403, 403, 403, 403, 403, 303, 303) + refused to listOf(0, 1, 0), answers("Writer") to writes())
-        assertEquals(listOf(403, 303, 303, 303, 303, 303, 303, 403, 403) + refused to listOf(0, 6, 0), answers("Manager") to writes())
-        assertEquals(List(9) { 403 } + List(4) { 303 } to listOf(0, 6, 0), answers("Editor") to writes())
+        assertEquals(listOf(403, 403, 403, 403, 403, 403, 403, 403, 403) + refused + 403 to listOf(0, 0, 0), answers("Reader") to writes())
+        assertEquals(listOf(303, 403, 403, 403, 403, 403, 403, 303, 303) + refused + 303 to listOf(0, 1, 0), answers("Writer") to writes())
+        assertEquals(listOf(403, 303, 303, 303, 303, 303, 303, 403, 403) + refused + 403 to listOf(0, 6, 0), answers("Manager") to writes())
+        assertEquals(List(9) { 403 } + List(4) { 303 } + 403 to listOf(0, 6, 0), answers("Editor") to writes())
 
         for (one in trackers.dropLast(1)) for (write in listOf<suspend () -> Any>({ one.tracker.update(12, WorkItemChange(addLabels = listOf("seen"))) }, { one.tracker.createMilestone(MilestoneChange("3.0")) }, { one.tracker.deleteLabel("theme:core") })) {
             val refused = assertFailsWith<TrackerException> { withContext(CurrentRole(setOf("links.write"))) { write() } }
@@ -2389,8 +2646,7 @@ class ProductPagesTest {
             assertEquals(HttpStatusCode.OK, page.status)
             assertTrue("<a href=\"/product\" aria-current=\"page\">Product</a>" in page.bodyAsText(), page.bodyAsText())
         }
-        assertTrue(sharedOpens(HttpMethod.Get, "/product"))
-        assertFalse(sharedOpens(HttpMethod.Post, "/product"))
+        for (path in listOf("/product", "/product/subjects/search")) assertEquals(true to false, sharedOpens(HttpMethod.Get, path) to sharedOpens(HttpMethod.Post, path), path)
         fun addresses(several: Boolean, shared: Boolean) = headingsFor(Viewer(null, SHARED_RIGHTS, open = false, shared = shared, severalTrackers = several)).flatMap { it.pages }.map { it.first }
         for (shared in listOf(false, true)) assertEquals(listOf(true, false), listOf(true, false).map { "/product" in addresses(it, shared) })
     }
