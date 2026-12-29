@@ -44,13 +44,14 @@ no value of its own and nothing fetched from elsewhere.
 
 - **R1.** The application serves the theme under `/assets/`: the suite's tokens (`tokens.css`) and shared
   components (`theme.css`), its fonts with their licence (`fonts/`), the application's stylesheet (`app.css`) and
-  script (`app.js`). The suite's files are those of the `wip` pin: the repository holds no copy of them.
+  script (`app.js`), and the logo of HERMES (`logo.svg`). The suite's files are those of the `wip` pin: the repository
+  holds no copy of them.
 - **R2.** The assets ask for no right and no sign-in, so that the sign-in page and a shared view have their look;
   they are read only, and an asset that does not exist is not found.
 - **R3.** Every page of the application loads the tokens, then the shared components, then the application's
   stylesheet, and the script, deferred; no page loads a stylesheet, a script or a font from another origin. The
   colours follow the light or dark setting of the system.
-- **R4.** Every page starts with a header: the name "HERMES", the navigation, and the session. The navigation has
+- **R4.** Every page starts with a header: the logo and the name "HERMES", the navigation, and the session. The navigation has
   two rows (§ Business rules). The first holds "Today" and five headings; a heading leads to the first of its pages
   that the role may read. The second holds the pages of the heading that the page shown is under; the home page
   and a heading with one page have none. The heading of the page shown is marked, and the page shown is marked as
@@ -350,7 +351,8 @@ no value of its own and nothing fetched from elsewhere.
   its percentage is beside it (R15), and the chip of its row says the state. It stays the element that tells its
   value to assistive technologies.
 - **R24.** The first row of the header is a band in the deep blue of the suite, `brand`, across the whole width of
-  the window, the same in the light and in the dark theme: the name "HERMES" in `on-brand`; the headings in
+  the window, the same in the light and in the dark theme: the logo of HERMES, of the size `logo` (28 px) and in its own
+  colours, then the name "HERMES" in `on-brand`; the headings in
   `on-brand-2`, the one of the page shown in `on-brand` with a line of 3 px under it, a heading under the pointer in
   `on-brand`; the session in `on-brand-2`, and its button, "Sign out" or "Quit", in `brand-raised` with its word in
   `on-brand`; the focus ring of what stands on the band in `on-brand`. A greyed heading keeps the opacity the theme
@@ -749,8 +751,8 @@ no value of its own and nothing fetched from elsewhere.
 ### Design
 
 - `app/build.gradle.kts`: the task `suiteTheme` copies `tokens.css`, `theme.css` and `fonts/` of
-  `wip/tools/suite/` under `assets/` of the generated resources, and fails when the submodule is empty; `app.css`
-  and `app.js` are resources of the application.
+  `wip/tools/suite/`, and `assets/logo.svg`, under `assets/` of the generated resources, and fails when the submodule is
+  empty; `app.css` and `app.js` are resources of the application.
 - `Theme.kt`: `themeAssets()` serves the resources of `assets/` under `/assets/`; `HTML.pageHead(title, reload)`
   writes the head of every page (R3), with the seconds after which a page asks for itself again (`dependencies.md`
   R42); `pagesNav` of `ToDoView.kt` writes the header (R4) from `HEADINGS`, the headings with their pages, and
@@ -849,7 +851,7 @@ None. The script keeps the path and the position of the page in the session stor
 
 | Address | Answer |
 |---|---|
-| `GET /assets/<file>` | `tokens.css`, `theme.css`, `app.css`, `app.js`, `fonts/Inter-Variable.woff2`, `fonts/JetBrainsMono-Regular.woff2`, `fonts/JetBrainsMono-Bold.woff2`, `fonts/OFL.txt`, `fonts/OFL-Inter.txt` (R1). |
+| `GET /assets/<file>` | `tokens.css`, `theme.css`, `app.css`, `app.js`, `logo.svg`, `fonts/Inter-Variable.woff2`, `fonts/JetBrainsMono-Regular.woff2`, `fonts/JetBrainsMono-Bold.woff2`, `fonts/OFL.txt`, `fonts/OFL-Inter.txt` (R1). |
 
 ```bash
 npm ci --prefix tools                               # once: the browser driver, at the version of the lockfile
@@ -936,6 +938,9 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   second row and no line: the band ends the navigation there (R24). The states of the header (dry run, open
   application) are chips of the first row since 2026-12-25 (R4): nothing follows the navigation.
 - **The header's name is not a link**: "Home" is the first entry of the navigation (`skeleton.md` R11).
+- **The logo stands before the name** (owner, 2026-12-29, R24), as that of Kairos in its top bar and at the same size, the
+  token `logo` of the suite. It is the file of the documentation site, `assets/logo.svg`, copied by the build. A screen
+  reader says nothing of it (`alt=""`): the name beside it says it all.
 - **A table keeps its header in view against the page**, not in a card that scrolls (the preview's choice): the
   pages hold several tables, and a box that scrolls inside a page that scrolls is hard to use with a keyboard.
   **Amended on 2026-12-24 (#204)** for a narrow screen only: under 40rem a wide table made the whole page scroll

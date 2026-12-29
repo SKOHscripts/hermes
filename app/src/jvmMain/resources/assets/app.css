@@ -11,9 +11,11 @@ body {
    components (.tabs, .subtabs); what follows places them and the rest of the header. --------------------------- */
 .app-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-6); padding: var(--space-1) 0; }
 .app-name {
+  display: flex; align-items: center; gap: var(--space-2);
   font-family: var(--font-mono); font-size: var(--type-title-l); line-height: var(--line-title-l);
   font-weight: var(--weight-bold);
 }
+.app-name > img { width: var(--logo); height: var(--logo); }
 .app-row > nav { flex: 1 1 0; min-width: min(var(--card-min), 100%); }
 /* The line under the navigation, under its second row: the band needs none. */
 .app-bar > .subtabs { border-bottom: var(--line-width) solid var(--separator); }

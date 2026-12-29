@@ -472,7 +472,7 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual(["done", "late", "watch"], re.findall(r'[A-Z]+\("([a-z]+)"\)', tables.split("enum class BarState")[1].split("}")[0]))
 
     def test_band_of_the_header(self):
-        """application-theme R24: the band has the deep blue of the suite to the edges of the window, the name and the current heading in on-brand, the other headings and the session in on-brand-2, the button raised, the focus ring in on-brand, and the second row is left alone."""
+        """application-theme R24: the band has the deep blue of the suite to the edges of the window, the logo the size of the token, the name and the current heading in on-brand, the other headings and the session in on-brand-2, the button raised, the focus ring in on-brand, and the second row is left alone."""
         rules, tokens = RULES(), TOKENS()
         band = rules[".app-band"]
         self.assertEqual(("var(--brand)", "var(--on-brand-2)"), (band["background"], band["color"]))
@@ -483,6 +483,7 @@ class ApplicationThemeTest(unittest.TestCase):
         self.assertEqual(("absolute", "0", "-1"), (ground["position"], ground["inset"], ground["z-index"]))
         self.assertFalse({"width", "margin", "margin-left", "margin-right", "clip-path", "box-shadow"} & set(band))
         self.assertEqual({"color": "var(--on-brand)"}, rules[".app-band .app-name"])
+        self.assertEqual({"width": "var(--logo)", "height": "var(--logo)"}, rules[".app-name > img"])
         self.assertEqual({"color": "var(--on-brand-2)"}, rules[".app-band .tabs li > *"])
         self.assertEqual({"color": "var(--on-brand)"}, rules[".app-band .tabs a:hover"])
         self.assertEqual(

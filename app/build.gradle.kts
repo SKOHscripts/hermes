@@ -9,13 +9,14 @@ val exampleProfile = tasks.register<Sync>("exampleProfile") {
     into(layout.buildDirectory.dir("generated/exampleProfile"))
 }
 
-// The suite theme of the `wip` pin, served under /assets (docs/spec/application-theme.md R1).
+// The suite theme of the `wip` pin and the logo of HERMES, served under /assets (docs/spec/application-theme.md R1).
 val suiteTheme = tasks.register<Sync>("suiteTheme") {
     val suite = rootProject.layout.projectDirectory.dir("wip/tools/suite")
     from(suite) {
         include("tokens.css", "theme.css", "fonts/**")
         into("assets")
     }
+    from(rootProject.layout.projectDirectory.file("assets/logo.svg")) { into("assets") }
     into(layout.buildDirectory.dir("generated/suiteTheme"))
     doFirst { check(suite.file("tokens.css").asFile.exists()) { "wip/ is empty: run git submodule update --init" } }
 }

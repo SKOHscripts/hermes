@@ -67,7 +67,7 @@ class ThemeTest {
         }
         val client = createClient { followRedirects = false }
         val types = mapOf(
-            "tokens.css" to "text/css", "theme.css" to "text/css", "app.css" to "text/css", "app.js" to "text/javascript",
+            "tokens.css" to "text/css", "theme.css" to "text/css", "app.css" to "text/css", "app.js" to "text/javascript", "logo.svg" to "image/svg+xml",
             "fonts/Inter-Variable.woff2" to "font/woff2", "fonts/JetBrainsMono-Regular.woff2" to "font/woff2", "fonts/JetBrainsMono-Bold.woff2" to "font/woff2",
             "fonts/OFL.txt" to "text/plain", "fonts/OFL-Inter.txt" to "text/plain",
         )
@@ -365,7 +365,7 @@ class ThemeTest {
     @Test
     fun showsTheHeader() {
         val open = flat(header("/links", Viewer(null, Permission.entries.toSet(), open = true)))
-        assertTrue(open.startsWith("<div><a href=\"#content\" class=\"skip\">Skip to the content</a><header class=\"app-bar\"><div class=\"app-band\"><div class=\"app-row\"><span class=\"app-name\">HERMES</span><nav class=\"tabs\" aria-label=\"Pages\"><ul><li><a href=\"/\">Today</a></li>"), open)
+        assertTrue(open.startsWith("<div><a href=\"#content\" class=\"skip\">Skip to the content</a><header class=\"app-bar\"><div class=\"app-band\"><div class=\"app-row\"><span class=\"app-name\"><img alt=\"\" src=\"/assets/logo.svg\">HERMES</span><nav class=\"tabs\" aria-label=\"Pages\"><ul><li><a href=\"/\">Today</a></li>"), open)
         assertEquals(listOf("Today", "Steer", "Deliver", "Connect", "Report", "Set up"), entries(open, "tabs"))
         assertEquals(listOf("/", "/to-do", "/milestones", "/links", "/report", "/settings"), Regex("href=\"([^\"]+)\"").findAll(row(open, "tabs")).map { it.groupValues[1] }.toList())
         assertTrue("<nav class=\"subtabs\" aria-label=\"Connect\">" in open, open)
@@ -405,7 +405,7 @@ class ThemeTest {
         assertTrue(band != null, page)
         // In the band: the name, the headings, the session and its buttons.
         val (row, rest) = band!!.destructured
-        for (part in listOf("<span class=\"app-name\">HERMES</span>", "<nav class=\"tabs\"", "<form action=\"/logout\" method=\"post\">", "<form action=\"/quit\" method=\"post\">")) {
+        for (part in listOf("<span class=\"app-name\"><img alt=\"\" src=\"/assets/logo.svg\">HERMES</span>", "<nav class=\"tabs\"", "<form action=\"/logout\" method=\"post\">", "<form action=\"/quit\" method=\"post\">")) {
             assertTrue(part in row && part !in rest, part)
         }
         // The states of the installation are chips of the band (R4); under it, on the colours of the page, the second row and nothing else.
