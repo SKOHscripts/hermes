@@ -18,7 +18,7 @@ ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt
 `CommonScaleTest.kt`, `CommonCriteriaTest.kt`; § Success criteria names the planned ones._
 
 Status: approved by the owner on 2026-12-26; one use of lot 3 is not implemented: what the texts and the labels learn from
-the rest of the product waits for the measure of the packs (R38, #222). The rest of the three lots is, with the
+the rest of the product waits for a measure from one tracker to another (R38, #222). The rest of the three lots is, with the
 acceptance steps A1 to A3. On 2026-12-30 (#461, decision 0024, for which the owner gave a free hand that day): the keys `history` and
 `dates` of a tracker (R76), and a request tracker read whole (R77), then what HERMES writes of it: its links and the lines of the descriptions (R24, R73). Lot 3: the dates of the releases of the product, on 2026-12-30 (#259), are R33 to R36, what
 R42 says of them, and what R44, R46 and R67 do. The past releases in one form, the same day, are what R29, R44 and R68 say of them.
@@ -994,7 +994,7 @@ taken alone.
 - **R38.** When the reach of the dates is chosen (`machine-learning.md` R67), "the projects of the product" is a choice: the
   trackers of the profile, whatever their address, but for those that are not selected. The page "Training" offers it once
   the product has several trackers. The dates keep "every selected project" by default. What the texts and the labels learn
-  from stays the tracker alone (R40): the reach of the texts comes with the measure of the packs (#222).
+  from stays the tracker alone (R40): the reach of the texts waits for a measure from one tracker to another (#222).
 - **R39.** When the past releases are replayed, HERMES compares, for the dates of each tracker of a product of several, the
   reach in place with "this project only", on at least 15 releases. When the reach loses, the whole 95 % interval being
   against it, this tracker goes back to its own past, and the page "Training" says it. With fewer releases, the reach
