@@ -458,6 +458,15 @@ six goes past the second day: it is not a promise. "Where this comes from", on t
 after a longer stay. As above, HERMES says how often such days held, and shows none where a simple count does as well: the count of the
 past stays, which needs no learning, stays there.
 
+**How far to trust these figures.** Each one says what it was worth on your own past, beside it or in "Where this comes from". For a date,
+"It was usually within 18 % of the time that the release took (P85: 41 %)" compares, for each past release, the date that HERMES
+would have given halfway with the real end. Half of the releases ended closer than the first number, and 85 in 100 closer
+than the second. For a release that has 100 days to go, count on 18 days early or late, and on 41 in a bad case. A range
+or a second day has no such error: HERMES says how many times it held. It should hold about 8 times out of 10. Once 30 of them
+are over, HERMES counts what it really told you, over the last 50, and marks the figure "unreliable" when the range held for
+fewer than 7 in 10, or for more than 9 in 10, as a range that always holds is too wide to help. For the second day of
+a work item, the mark comes over 95 in 100. The figure stays there: read it as a hint, and decide on something else.
+
 Under the table, the folded panel "Roadmap" places the dated releases on one time axis
 and tells which ones overlap, as the table does, where a gap is left between two, and which release holds more than the
 team delivers in its window, with what to carry over to the next one; its line says how many releases are placed, and
