@@ -27,7 +27,7 @@ fun deliveryTracker(
     descriptionWrites: DescriptionWrites? = null,
 ): DeliveryTracker = when (settings.provider) {
     GITHUB -> GitHubTracker(settings.apiUrl, project, token, client, descriptionWrites)
-    REDMINE -> RedmineProject(settings.apiUrl, project, token, client)
+    REDMINE -> RedmineProject(settings.apiUrl, project, token, client, descriptionWrites = descriptionWrites)
     else -> GitLabTracker(settings.apiUrl, project, token, client, descriptionWrites)
 }
 
@@ -66,6 +66,9 @@ fun DeliveryTrackerSettings.workItemLink(projects: Collection<String>): Regex =
         REDMINE -> RedmineProject.workItemLink(apiUrl)
         else -> GitLabTracker.WORK_ITEM_LINK
     }
+
+/** Whether a text of this tracker names a work item by its bare address: a Redmine writes its texts in Textile or in Markdown, does not say which, and makes a link of an address in both. */
+val DeliveryTrackerSettings.bareAddresses: Boolean get() = provider == REDMINE
 
 /**
  * The link to a request in a text, its number in the first group (dependencies R45): beside GitLab, at any address;

@@ -18,7 +18,7 @@ class HeldTracker(
 ) : DeliveryTracker {
     /** A dry run plans the writes that the tracker offers; a read-only tracker offers none (product R7). */
     override val capabilities: Set<Capability>
-        get() = if (refusal is TrackerError.ReadOnly) inner.capabilities - setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES) else inner.capabilities
+        get() = if (refusal is TrackerError.ReadOnly) inner.capabilities - setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES, Capability.LINK_WRITES) else inner.capabilities
 
     override val allowance: Allowance? get() = inner.allowance
 
