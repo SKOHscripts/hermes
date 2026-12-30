@@ -53,6 +53,7 @@ import kotlinx.html.MAIN
 import kotlinx.html.P
 import kotlinx.html.TH
 import kotlinx.html.ThScope
+import kotlinx.html.UL
 import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
@@ -71,6 +72,7 @@ import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.legend
 import kotlinx.html.li
+import kotlinx.html.nav
 import kotlinx.html.option
 import kotlinx.html.p
 import kotlinx.html.role
@@ -92,6 +94,9 @@ import kotlinx.html.unsafe
 /** A row of the inventory (backlog R4, R20): a work item of the cache [of] its tracker, or one of its tasks, which is only read. */
 private class InventoryRow(val of: BacklogModel, val item: WorkItem, val task: ChildTask? = null) {
     val ref: ItemRef get() = of.of.ref(item.number)
+
+    /** What the box of the item sends (backlog R11). */
+    val value: String get() = of.of.value(item.number)
 }
 
 /** What the page of work items shows of one tracker (backlog R1 to R6): what a number names is looked for in that tracker alone (product R4, R43). */
@@ -171,30 +176,62 @@ private class Inventory(
     val filled: Filled? = null,
     /** What puts in "To do" a work item of a tracker that was picked (work-queues R43). */
     val taking: Taking? = null,
+    /** The page of the list that the address asks (backlog R24). */
+    asked: Int = 1,
 ) {
     /** The chance in 100 of each open work item to be closed within six months, for the order that asks for it and for a tracker that was picked (machine-learning R71). */
     val chances: Map<ItemRef, Int> = if (!filter.soonest && shown.none { it.aside }) emptyMap() else shown.flatMap { one -> one.items.mapNotNull { item -> one.times?.closesSoon(item)?.let { one.of.ref(item.number) to it } } }.toMap()
 
-    /** The items of the trackers shown, one tracker after the other, a child under its parent whichever tracker holds it (backlog R20, product R18). */
-    val order = run {
+    /** The parent of each item of the trackers shown, whichever tracker holds it; none in the order of the chances, where a child is not under its parent. */
+    private val parents = if (filter.soonest) emptyMap() else shown.flatMap { one ->
+        one.hierarchy?.parents.orEmpty().map { (child, parent) -> one.of.ref(child) to one.of.ref(parent) } +
+            one.links?.parents.orEmpty().mapNotNull { (child, parent) -> parent.ref?.let { one.of.ref(child) to it } }
+    }.toMap()
+
+    /** The items of the trackers shown, one tracker after the other, each after its parent or after the same work (backlog R20, product R18, R25). */
+    private val placed = run {
         val items = shown.flatMap { one -> one.items.map { InventoryRow(one, it) } }
-        // An order of its own: a child is not under its parent.
         if (filter.soonest) return@run inventoryOrder(items.sortedByDescending { chances[it.ref] ?: -1 }, emptyMap()) { it.ref }
-        val parents = shown.flatMap { one ->
-            one.hierarchy?.parents.orEmpty().map { (child, parent) -> one.of.ref(child) to one.of.ref(parent) } +
-                one.links?.parents.orEmpty().mapNotNull { (child, parent) -> parent.ref?.let { one.of.ref(child) to it } }
-        }.toMap()
-        // The same work follows the first of it that the list has, as a child its parent, without being one (product R25).
         val listed = items.map { it.ref }.toSet()
         val twins = items.mapNotNull { row -> row.of.links?.same?.get(row.item.number)?.firstOrNull { it.ref in listed }?.ref?.takeIf { it != row.ref }?.let { row.ref to it } }.toMap()
-        val placed = inventoryOrder(items, twins + parents) { it.ref }
-        val children = placed.children.filter { (child, parent) -> parents[child] == parent }
-        placed.copy(children = children, childCounts = children.values.groupingBy { it }.eachCount())
+        inventoryOrder(items, twins + parents) { it.ref }
     }
 
-    /** Each item, then its tasks, which the cache does not hold: read only, without a box (backlog R20). */
-    val rows = order.items.flatMap { row -> listOf(row) + row.of.hierarchy?.tasks?.get(row.item.number).orEmpty().map { InventoryRow(row.of, row.item, it) } }
+    /** That order, where the same work follows the first of it that the list has without being its child (product R25). */
+    val order = placed.children.filter { (child, parent) -> parents[child] == parent }.let { children -> placed.copy(children = children, childCounts = children.values.groupingBy { it }.eachCount()) }
+
+    /** Each item, then its tasks, which the cache does not hold: read only, without a box (backlog R20); cut in pages between two families (R24). */
+    private val pages: List<List<InventoryRow>> = run {
+        val families = mutableListOf<MutableList<InventoryRow>>()
+        for (row in order.items) {
+            if (row.ref !in placed.children) families += mutableListOf<InventoryRow>()
+            families.last() += listOf(row) + row.of.hierarchy?.tasks?.get(row.item.number).orEmpty().map { InventoryRow(row.of, row.item, it) }
+        }
+        if (families.sumOf { it.size } <= PAGE_LINES) return@run listOf(families.flatten())
+        // What an insight ticked is on the first page, whatever its number: nobody writes on a line that they do not see.
+        val (ticked, others) = families.partition { family -> filled != null && family.any { it.value in filled.selected } }
+        val cut = mutableListOf(ticked.flatten().toMutableList())
+        for (family in others) if (cut.last().isEmpty() || cut.last().size + family.size <= PAGE_LINES) cut.last() += family else cut += family
+        cut
+    }
+
+    /** The page shown, the last one for a number past it, and the number of pages (backlog R24). */
+    val page = asked.coerceAtMost(pages.size)
+    val pageCount = pages.size
+    val rows = pages[page - 1]
+
+    /** The address of a page of the list, with what an insight filled in (backlog R24). */
+    fun pageAddress(number: Int): String = address(filter, page = number).let { address ->
+        if (filled == null) address else "${address.fromInsights()}&${(filled.selected.map { "select" to it } + listOfNotNull(filled.milestone?.let { "fill-milestone" to it })).formUrlEncode()}"
+    } + "#$LIST_PLACE"
 }
+
+/** How many lines a page of the list has at most (backlog R24): a browser shows them in less than a second, the server included. */
+private const val PAGE_LINES = 100
+
+/** The place of the count of a list cut in pages, where another page opens, and that of its navigation (backlog R24). */
+private const val LIST_PLACE = "list"
+private const val PAGES_PLACE = "pages"
 
 /** How often the page asks for itself again while the first reading fills it (storage R29). */
 private const val FILLING_SECONDS = 5
@@ -252,12 +289,18 @@ private fun ItemType.word() = if (this == ItemType.TRACKED_REQUEST) "tracked" el
 private fun trackedNumbers(store: LocalStore, delivery: DeliveryTrackerSettings): Set<Long> =
     runCatching { LinkStore(store, delivery).all() }.getOrDefault(emptyList()).flatMap { it.workItems }.toSet()
 
-/** [path] with the filters of [filter] as its query; the open items are what an address without a state lists, so only another state is said (backlog R2). */
-internal fun address(filter: BacklogFilter, path: String = "/work-items"): String {
+/** The page of the list that an address asks (backlog R24). */
+internal fun Parameters.page(): Int = this["page"]?.toBigIntegerOrNull()?.takeIf { it.signum() > 0 }?.min(Int.MAX_VALUE.toBigInteger())?.toInt() ?: 1
+
+/**
+ * [path] with the filters of [filter] as its query; the open items are what an address without a state lists, so only another state is said (backlog R2).
+ * The [page] of the list is said past the first one: an address that changes a filter leaves it out (R24).
+ */
+internal fun address(filter: BacklogFilter, path: String = "/work-items", page: Int = 1): String {
     val query = listOfNotNull(
         filter.state.let { state -> if (state == WorkItemState.OPEN) null else "state" to stateWord(state) }, filter.milestone?.let { "milestone" to it }, filter.label?.let { "label" to it }, filter.type?.let { "type" to it.word() },
         filter.search?.let { "search" to it }, if (filter.soonest) "order" to SOONEST else null,
-    ).plus(filter.trackers.map { "tracker" to it }).formUrlEncode()
+    ).plus(filter.trackers.map { "tracker" to it }).plus(if (page == 1) emptyList() else listOf("page" to "$page")).formUrlEncode()
     return if (query.isEmpty()) path else "$path?$query"
 }
 
@@ -318,7 +361,7 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
             for (one in shown) one.flow?.let { one.of.showed(it.remaining.values) }
             val taking = if (shown.none { it.aside }) null else withContext(Dispatchers.IO) { call.taking(trackers, store) }
             val model = Inventory(notice.take(), filter, names + aside, aside, notHere - asked.trackers.toSet(), cached.values.flatten(), shown, reading, withContext(Dispatchers.IO) { store.oldReadings(shown.map { it.of }) },
-                call.request.queryParameters.let { given -> if (given["from"] == FROM_INSIGHTS) Filled(given.getAll("select").orEmpty(), given["fill-milestone"]) else null }, taking)
+                call.request.queryParameters.let { given -> if (given["from"] == FROM_INSIGHTS) Filled(given.getAll("select").orEmpty(), given["fill-milestone"]) else null }, taking, call.request.queryParameters.page())
             // Nobody types in a page without a work item: it comes back until there are some, but not over a notice, shown once,
             // nor over the card of the tour, whose buttons would lose the focus (storage R29).
             val reloads = reading && model.cached.isEmpty() && model.notice == null && call.viewer?.tour == null
@@ -430,11 +473,16 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
     }
     // The count of the list among the work items of the cache, then the split between the two types (backlog R3).
     p(SECONDARY) {
+        if (model.pageCount > 1) id = LIST_PLACE
         val whole = message("backlog.total", model.cached.size)
         +(if (counters.total == model.cached.size) whole else message("backlog.total.part", counters.total, whole))
         // Another team's requests are no work of this one: they would only lower the share.
         val split = own.ifEmpty { shown }.map { backlogCounters(it.items, it.tracked) }.total()
         if (split.tracked > 0) +" · ${message("backlog.total.tracked", split.tracked, split.trackedPercent)}"
+        if (model.pageCount > 1) {
+            +" · "
+            a(href = "#$PAGES_PLACE") { +message("pages.here", model.page, model.pageCount) }
+        }
     }
     if (!filter.soonest && filter.state != WorkItemState.CLOSED && shown.any { it.times?.givesChances == true }) p {
         id = "chances"
@@ -442,6 +490,9 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
     }
     // The trackers that a form of this page may write to (product R7).
     val written = shown.filter { it.writes }
+    // The words of the selection say what they cover: the page, when the list has others (backlog R24).
+    val everyRow = message(if (model.pageCount > 1) "bulk.all.page" else "bulk.all")
+    val counted = if (model.pageCount > 1) "bulk.count.page" else "bulk.count"
     val list: FlowContent.() -> Unit = {
         fun column(name: String, kind: Kind, rank: Int? = null, head: (TH.() -> Unit)? = null, cell: FlowContent.(InventoryRow) -> Unit) =
             Column(message("backlog.column.$name"), kind, rank, head, cell = cell)
@@ -452,21 +503,21 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
             if (!one.aside && item.state == WorkItemState.OPEN && value in one.scores.getValue(item.number).missing) chip(message("backlog.missing"), "short") else absent()
         }
         val columns = listOfNotNull(
-            Column(
-                message("bulk.all"), Kind.CHECK,
+            Column<InventoryRow>(
+                everyRow, Kind.CHECK,
                 head = {
                     // Shown by the script that works it: without scripts each row has its own box.
                     input(type = InputType.checkBox) {
                         id = "select-all"
                         hidden = true
-                        attributes["aria-label"] = message("bulk.all")
+                        attributes["aria-label"] = everyRow
                     }
                 },
-                cell = ofItem { one, item ->
-                    if (one.writes) input(type = InputType.checkBox, name = "item") {
-                        value = one.of.value(item.number)
+                cell = { row ->
+                    if (row.task == null && row.of.writes) input(type = InputType.checkBox, name = "item") {
+                        value = row.value
                         checked = model.filled?.selected?.contains(value) == true
-                        attributes["aria-label"] = message("bulk.select", "${one.of.ref(item.number)}")
+                        attributes["aria-label"] = message("bulk.select", "${row.ref}")
                     }
                 },
             ).takeIf { written.isNotEmpty() },
@@ -550,7 +601,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
             }),
             column("updated", Kind.DATE, 5, cell = ofItem { _, item -> item.updatedAt?.take(10)?.let { span(MONO) { +it } } }),
             column("edit", Kind.ACTIONS, 2, cell = ofItem { one, item ->
-                if (one.writes) a(href = address(filter, "${one.of.workItems}/${item.number}/edit")) { rowAction(message("backlog.column.edit"), message("backlog.edit", "${one.of.ref(item.number)}")) }
+                if (one.writes) a(href = address(filter, "${one.of.workItems}/${item.number}/edit", model.page)) { rowAction(message("backlog.column.edit"), message("backlog.edit", "${one.of.ref(item.number)}")) }
             }).takeIf { written.isNotEmpty() },
         )
         dataTable(columns, model.rows, caption = message("backlog.caption", shown.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }))
@@ -565,9 +616,9 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
                 // Without script the line says the page as it opens: nothing selected; the script keeps it up.
                 span(SECONDARY) {
                     id = "selected-count"
-                    attributes["data-text"] = message("bulk.count")
+                    attributes["data-text"] = message(counted)
                     attributes["data-pending"] = message("bulk.pending")
-                    +message("bulk.count", model.filled?.selected.orEmpty().intersect(model.rows.filter { it.task == null }.map { it.of.of.value(it.item.number) }.toSet()).size)
+                    +message(counted, model.filled?.selected.orEmpty().intersect(model.rows.filter { it.task == null }.map { it.value }.toSet()).size)
                 }
             }
             fun P.choice(name: String, first: String, values: List<Pair<String, String>>) = label {
@@ -597,6 +648,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
             }
             if (model.filled != null) note {
                 +message("insights.filled")
+                if (model.pageCount > 1) +" ${message("bulk.first")}"
                 +" "
                 a(href = INSIGHTS_PAGE) { +message("insights.back") }
             }
@@ -613,17 +665,61 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
                         choice("removeTheme", "bulk.none", known)
                     }
                 }
+                if (model.pageCount > 1) p {
+                    // One field that names them all: a form has 1,000 fields at most, and a box for each would weigh as much as the list (backlog R24).
+                    val listed = model.order.items.filter { it.of.writes }
+                    label {
+                        input(type = InputType.checkBox, name = "listed") {
+                            id = "select-list"
+                            value = listed.joinToString(" ") { it.value }
+                            attributes["data-text"] = message("bulk.count.listed", listed.size)
+                        }
+                        +" ${message("bulk.listed", listed.size)}"
+                    }
+                    under { +message("bulk.listed.without") }
+                }
                 p { button(type = ButtonType.submit) { +message("bulk.apply") } }
             }
         }
     }
     model.taking?.shared(this)
-    if (written.isEmpty()) return list()
-    form(action = address(filter, "/work-items/bulk").let { if (model.filled == null) it else it.fromInsights() }, method = FormMethod.post) {
+    if (written.isEmpty()) {
+        list()
+        return pagesOfTheList(model)
+    }
+    form(action = address(filter, "/work-items/bulk", model.page).let { if (model.filled == null) it else it.fromInsights() }, method = FormMethod.post) {
         id = "work-items"
         list()
     }
+    pagesOfTheList(model)
     script { unsafe { +BULK_SCRIPT } }
+}
+
+/** The navigation between the pages of the list (backlog R24), when it has several. */
+private fun FlowContent.pagesOfTheList(model: Inventory) {
+    val (page, last) = model.page to model.pageCount
+    if (last == 1) return
+    nav("subtabs") {
+        id = PAGES_PLACE
+        attributes["aria-label"] = message("pages.name")
+        fun UL.to(number: Int, text: String) = li {
+            a(href = model.pageAddress(number)) {
+                if (number == page) attributes["aria-current"] = "page"
+                +text
+            }
+        }
+        ul {
+            if (page > 1) {
+                to(1, message("pages.first"))
+                to(page - 1, message("pages.previous"))
+            }
+            to(page, message("pages.current", page, last))
+            if (page < last) {
+                to(page + 1, message("pages.next"))
+                to(last, message("pages.last"))
+            }
+        }
+    }
 }
 
 /** Whether who reads may pick a tracker that the profile keeps out of the page of the work items (product R48): not in a shared view, which shows what the profile put there. */

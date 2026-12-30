@@ -171,7 +171,8 @@ class NotBeforeTest {
         val sorted = get("/work-items?tracker=desk&order=chances")
         assertParts(visible(sorted), "Order: the best chance to be closed within 6 months first")
         assertParts(sorted, "name=\"order\" value=\"chances\"")
-        val chances = rows(sorted.substringAfter("<caption").substringBefore("</table>")).mapNotNull { row -> row.firstNotNullOfOrNull { Regex("^(\\d+)\\W+%").find(it) }?.groupValues?.get(1)?.toInt() }
+        // Over the pages of the list (R24).
+        val chances = listOf(sorted, get("/work-items?tracker=desk&order=chances&page=2")).flatMap { rows(it.substringAfter("<caption").substringBefore("</table>")) }.mapNotNull { row -> row.firstNotNullOfOrNull { Regex("^(\\d+)\\W+%").find(it) }?.groupValues?.get(1)?.toInt() }
         // The export keeps its columns and its order.
         assertEquals(get("/work-items.csv?tracker=desk"), get("/work-items.csv?tracker=desk&order=chances"))
         assertTrue(chances.size > 100 && chances == chances.sortedDescending() && chances.first() > 50 && chances.last() < 5, "$chances")
@@ -184,7 +185,8 @@ class NotBeforeTest {
         pages(requests(), """, "parts": ["links"]""") {
             assertFalse("Closed within 6 months" in visible(get("/work-items")))
             val html = get("/work-items?tracker=desk")
-            val table = rows(html.substringAfter("<caption>"))
+            // The first page of the list and the last (backlog R24).
+            val table = rows(html.substringAfter("<caption>")) + rows(get("/work-items?tracker=desk&page=99").substringAfter("<caption>")).drop(1)
             val column = table.first().indexOf("Closed within 6 months")
             val chances = table.drop(1).associate { it[table.first().indexOf("Item")] to it[column] }
             assertTrue(Regex("\\d+\\W% not before six months").matches(chances.getValue("desk#9600")), "${chances["desk#9600"]}")

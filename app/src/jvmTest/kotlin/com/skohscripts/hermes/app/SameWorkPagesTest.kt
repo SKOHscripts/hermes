@@ -259,6 +259,20 @@ class SameWorkPagesTest {
         }
     }
 
+    /** backlog R24: the same work that two trackers hold stays on one page of a long list, and the page before is then shorter. */
+    @Test
+    fun keepsTheSameWorkOnOnePage() {
+        hold("app", *(1L..100L).map { item("app", it, "Work $it") }.toTypedArray())
+        hold("lib", *(1L..9L).map { item("lib", it, "Other $it", created = "2026-03-09") }.toTypedArray())
+        say(address("app", 100), Said.SAME_WORK, address("lib", 7))
+        pages { client ->
+            suspend fun page(number: Int) = rows(client.page("/work-items?page=$number").substringAfter("Work items of")).drop(1).map { it[1] }
+            assertEquals((1..99).map { "app#$it" }, page(1))
+            assertEquals(listOf("app#100", "lib#7", "lib#1"), page(2).take(3))
+            assertEquals(10, page(2).size)
+        }
+    }
+
     /** product R70: an answer taken back is forgotten, and the two are proposed again; one about a work item that is gone says so, and one of a project that the profile does not list is kept and not shown. */
     @Test
     fun takesAnAnswerBack() = pages { client ->

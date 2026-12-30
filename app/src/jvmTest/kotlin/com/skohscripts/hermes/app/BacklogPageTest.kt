@@ -535,6 +535,67 @@ class BacklogPageTest {
         assertEquals(listOf("#1", "↳\u00A0 #2", "↳\u00A0 #4", "#3"), without.drop(1).map { it[1] })
     }
 
+    /** The navigation between the pages of the list, each link by its text, and the current one. */
+    private fun pagesOf(html: String): Pair<Map<String, String>, String?> {
+        val links = Regex("<a href=\"([^\"]*)\"( aria-current=\"page\")?>([^<]*)</a>").findAll(html.substringAfter("<nav class=\"subtabs\" id=\"pages\" aria-label=\"Pages of the list\">", "").substringBefore("</nav>")).toList()
+        return links.associate { it.groupValues[3] to it.groupValues[1].replace("&amp;", "&") } to links.firstOrNull { it.groupValues[2].isNotEmpty() }?.groupValues?.get(3)
+    }
+
+    /** backlog R24: a list of more than 100 lines is cut in pages, each at its address with the filters; the counts, the panels and the export cover the whole list. */
+    @Test
+    fun cutsALongListInPages() = pages { client ->
+        suspend fun page(address: String) = client.get(address).bodyAsText()
+        fun list(html: String) = numbers(html.substringAfter("<form action=\"/work-items/bulk"))
+        cache(*(1L..100L).map { item(it) }.toTypedArray())
+        // What fits in one page says nothing of pages.
+        val short = page("/work-items?page=2")
+        assertEquals((1L..100L).map { "#$it" }, list(short))
+        for (part in listOf("Pages of the list", "id=\"list\"", "id=\"select-list\"", "of this page", "on this page", "page=")) assertFalse(part in short, part)
+        assertTrue("<p class=\"muted\">100 work items</p>" in short, short)
+
+        cache(*(1L..230L).map { item(it, "bug", milestone = if (it > 101) "1.0" else null) }.toTypedArray(), item(231, open = false))
+        val first = page("/work-items")
+        assertEquals((1L..100L).map { "#$it" }, list(first))
+        assertEquals(mapOf("Page 1 of 3" to "/work-items#list", "Next" to "/work-items?page=2#list", "Last" to "/work-items?page=3#list") to "Page 1 of 3", pagesOf(first))
+        val second = page("/work-items?label=bug&page=2")
+        assertEquals((101L..200L).map { "#$it" }, list(second))
+        assertEquals(
+            mapOf("First" to "/work-items?label=bug#list", "Previous" to "/work-items?label=bug#list", "Page 2 of 3" to "/work-items?label=bug&page=2#list", "Next" to "/work-items?label=bug&page=3#list", "Last" to "/work-items?label=bug&page=3#list") to "Page 2 of 3",
+            pagesOf(second),
+        )
+        // The whole list on every page: its count, the segments, the panel of the hygiene, the export.
+        assertTrue("<p class=\"muted\" id=\"list\">230 of 231 work items · <a href=\"#pages\">page 2 of 3</a></p>" in second, second)
+        assertTrue("Open <span class=\"mono\">230</span>" in second, second)
+        assertTrue("101 without release" in second, second)
+        assertTrue("<a href=\"/work-items.csv?label=bug\" class=\"button button-secondary\" id=\"export\">" in second, second)
+        assertEquals(230, page("/work-items.csv?label=bug&page=2").trim().lines().size - 1)
+        // Another list starts on its first page: the form of the filters and the links that drop one say no page.
+        assertFalse("name=\"page\"" in second)
+        assertTrue("<a href=\"/work-items\">Label: bug</a>" in second, second)
+        // Past the last page, the last; what is no page, the first.
+        val last = page("/work-items?milestone=1.0&page=99")
+        for (html in listOf(last, page("/work-items?milestone=1.0&page=99999999999"))) assertEquals((202L..230L).map { "#$it" }, list(html))
+        assertEquals(setOf("First", "Previous", "Page 2 of 2") to "Page 2 of 2", pagesOf(last).let { (links, current) -> links.keys to current })
+        for (wrong in listOf("0", "-1", "two", "2.5", "")) assertEquals("#1", list(page("/work-items?page=$wrong")).first(), wrong)
+    }
+
+    /** backlog R24: an item, its tasks and its children stay on one page, the page before is then shorter, and a family of more than 100 lines is not cut. */
+    @Test
+    fun keepsAFamilyOnOnePage() = pages { client ->
+        fun keep(hierarchy: Hierarchy) = store.saveSetting(API, PROJECT, "hierarchy", Json.encodeToString(hierarchy))
+        suspend fun page(number: Int) = rows(client.get("/work-items?page=$number").bodyAsText().substringAfter("<form action=\"/work-items/bulk")).drop(1).map { it[1] }
+        cache(*(1L..230L).map { item(it) }.toTypedArray())
+        // 98, then a family of 4: 99, its task, its child 150 and the child of this one, 160.
+        keep(Hierarchy(parents = mapOf(150L to 99L, 160L to 150L), tasks = mapOf(99L to listOf(ChildTask(900, "Task", true))), read = 230))
+        assertEquals((1..98).map { "#$it" }, page(1))
+        assertEquals(listOf("#99", "↳\u00A0 #900", "↳\u00A0 #150", "↳\u00A0 #160", "#100"), page(2).take(5))
+        assertEquals(100, page(2).size)
+        keep(Hierarchy(parents = (51L..200L).associateWith { 50L }, read = 230))
+        assertEquals(listOf(49, 151, 30), (1..3).map { page(it).size })
+        assertEquals("#50", page(2).first())
+        assertTrue("150 children" in client.get("/work-items?page=2").bodyAsText())
+    }
+
     /** backlog R21: the page says how the last refresh read the hierarchy, with a chip when it could not, and nothing when none read it. */
     @Test
     fun saysHowTheHierarchyWasRead() = pages { client ->

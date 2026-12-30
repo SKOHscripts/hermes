@@ -115,6 +115,20 @@ class TakenTest {
 
     private val note = "HERMES alone knows that these work items are here: nothing changes in their tracker. Each one leaves this list by itself once it is closed."
 
+    /** backlog R24: the long list of a tracker that somebody picked is cut in pages too, without a word of a selection that it does not have, and "Put in “To do”" comes back to its page. */
+    @Test
+    fun comesBackToThePageOfALongList() {
+        hold("desk", *(1L..130L).map { item("desk", it, "Request $it") }.toTypedArray())
+        pages { client ->
+            val html = client.page("/work-items?tracker=desk&page=2")
+            assertEquals((101L..130L).map { "desk#$it" }, rows(html.substringAfter("<caption>")).drop(1).map { it[0] })
+            assertTrue("<a href=\"/work-items?tracker=desk&amp;page=2#list\" aria-current=\"page\">Page 2 of 2</a>" in html, html)
+            for (part in listOf("select-list", "select-all", "on this page")) assertFalse(part in html, part)
+            assertTrue("name=\"back\" value=\"/work-items?tracker=desk&amp;page=2\"" in html, html)
+            assertEquals("/work-items?tracker=desk&page=2", client.send("item" to "desk#110", "answer" to "take", "back" to "/work-items?tracker=desk&page=2").headers[HttpHeaders.Location])
+        }
+    }
+
     /** work-queues R43: a work item taken from its form is in the list with the others, in its place, with the day it was; its tracker is in the filter, and has neither capacity nor settings there; given back, the page is what it was. Nothing is written in a tracker. */
     @Test
     fun takesOneWorkItemOfAnotherTracker() = pages { client ->
