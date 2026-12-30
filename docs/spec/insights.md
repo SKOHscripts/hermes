@@ -273,8 +273,8 @@ changes, what to do, and how often it was right. The person reads five lines, an
     says "Not checked: HERMES has not read the links between the work items of this GitHub repository."
   - K4 needs the past. Its line says, instead of a figure, that HERMES does not record the work items of this project
     (key `learning.record`, with the link to that setting), that it is reading the past releases again, that it needs 60
-    work items at least, or that the project has no delivered release yet, without which it has no chance to give
-    (`machine-learning.md` R65).
+    work items at least, or that the project has no past release to learn from yet, with the size that makes one: a
+    project that closed twenty small ones has none, and so no chance to give (`machine-learning.md` R65).
   - A release of the product whose due date has not passed and that HERMES cannot count whole (`product.md` R67) has no
     chance. The line of K4 names those and says why, tracker by tracker: "The product releases that HERMES cannot count
     whole are not checked: Spring. lib: the last refresh did not read the parents of its work items."
@@ -671,8 +671,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 - *The insight no longer holds when its answer arrives*, or its button names a form that it does not open: nothing is
   kept, and the notice says "This insight no longer holds."
 - *No release of the product is delivered yet*: K4 has no chance to give for them (`product.md` R35). Its line says "The
-  product releases are not checked: none is delivered yet. The chance to hold a date comes with the first one.", once
-  one could be checked; the releases of the trackers are checked all the same.
+  product releases are not checked: there is no past one to learn from yet, of 8 work items at least done over 14 days
+  at least. The chance to hold a date comes with the first one.", once one could be checked; the releases of the trackers are checked all the same.
 - *The tracker of the work item to move has no open release of that name*: no button proposes the move, and the link to
   the work item in its tracker takes its place.
 - *The links of a tracker are no longer read* (R17): no K1 nor K2 counts as followed meanwhile.

@@ -199,7 +199,7 @@ class LoadTest {
     fun isOffByDefault() {
         val holds = "This page would show, for each person, the open work items assigned to them"
         pages(example.copy(learning = LearningSettings(enabled = true)) to open + past(60)) {
-            assertTrue(holds in said() && "It is off: set learning.load to true in the settings, then restart HERMES. Settings" in said(), said())
+            assertTrue(holds in said() && "It is off: set learning.load to true in the settings, or, for a product of several trackers, in the profile file that the page \"Settings\" names, then restart HERMES. Settings" in said(), said())
             assertFalse("bo" in said().split(' ') || trackers.loadIsOn, said())
         }
         pages(example.copy(learning = LearningSettings(load = true)) to open + past(60)) {

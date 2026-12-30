@@ -261,7 +261,7 @@ class LateProductReleasesPageTest {
     @Test
     fun saysWhyTheyAreNotChecked() {
         pages(delivered = emptyList()) { client, _, _ ->
-            assertTrue(checked(client.page()).endsWith("None now. The product releases are not checked: none is delivered yet. The chance to hold a date comes with the first one."), checked(client.page()))
+            assertTrue(checked(client.page()).endsWith("None now. The product releases are not checked: there is no past one to learn from yet, of 8 work items at least done over 14 days at least. The chance to hold a date comes with the first one."), checked(client.page()))
         }
         // Its big releases were done in four weeks and the small ones in twenty.
         pages(releases = 60, delivered = (0 until 60).toList(), weeks = { if (it < 48) 4 else 20 }, aWeek = { if (it < 48) 20 else 1 }) { client, _, _ ->
@@ -295,7 +295,7 @@ class LateProductReleasesPageTest {
             store.saveProductRelease(ProductRelease(0, "Autumn", listOf(part("app", 301, "1.1"), part("gone", 5, "3.0"))))
             insights.signs.compute()
             val said = checked(client.page())
-            assertParts(said, "The product releases are not checked: none is delivered yet.", unread + "Autumn. ", "3.0", "the profile no longer lists its tracker.")
+            assertParts(said, "The product releases are not checked: there is no past one to learn from yet, of 8 work items at least done over 14 days at least.", unread + "Autumn. ", "3.0", "the profile no longer lists its tracker.")
         }
     }
 }
