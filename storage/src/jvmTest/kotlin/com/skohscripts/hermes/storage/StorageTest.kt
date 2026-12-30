@@ -920,6 +920,20 @@ class StorageTest {
         }
     }
 
+    /** storage R3: the file that HERMES 1.4.0 upgrades is no longer that of 1.3.0, which fails on the insights that predict; a kind that a newer HERMES wrote is read by no page, and its answer stays. */
+    @Test
+    fun readsNoInsightOfANewerKind() {
+        assertTrue(HermesDatabase.Schema.version > 15)
+        val file = file()
+        LocalStore.open(file).use { store -> store.answerInsight(Answered(InsightKind.K1, "HOLDS #8", InsightAnswer.LATER, "2026-12-20", 4, "")) }
+        sql(file, "INSERT INTO insight_seen (kind, subject, first_day) VALUES ('K99', 'NEW #1', '2026-12-01')", "INSERT INTO insight_answer (kind, subject, answer, day, figure, reason) VALUES ('K99', 'NEW #1', 'LATER', '2026-12-20', 1, '')")
+        LocalStore.open(file).use { store ->
+            assertEquals(listOf(InsightKind.K1), store.insightAnswers().map { it.kind })
+            assertEquals(setOf(InsightKind.K1 to "HOLDS #8"), store.seeInsights(setOf(InsightKind.K1 to "HOLDS #8"), "2026-12-21").keys)
+        }
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$file").use { c -> c.createStatement().use { s -> s.executeQuery("SELECT count(*) FROM insight_answer WHERE kind = 'K99'").use { it.next(); assertEquals(1, it.getInt(1)) } } }
+    }
+
     /** insights R11, R12: the last answer to each insight is kept with its reason and its figure, in the order the answers were given; one that is forgotten leaves the others. */
     @Test
     fun keepsTheLastAnswerToEachInsight() {

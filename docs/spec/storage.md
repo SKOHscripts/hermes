@@ -58,7 +58,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   with the error of the step. A copy of the file is kept first (R36).
 - **R3.** When the file holds a version newer than the one HERMES knows (it was written by a newer HERMES), HERMES
   refuses to open it, with "The local database <file> has schema version <n>, newer than version <m> that this HERMES
-  knows: open it with a newer HERMES.", and changes nothing in the file.
+  knows: open it with a newer HERMES.", and changes nothing in the file. In a file that it opens, the rows of a kind of
+  insight that it does not know are shown on no page.
 - **R4.** When the file is a SQLite database that holds tables but no schema version (another application's
   database), HERMES refuses to open it, with "The file <file> is not a HERMES database: it holds tables but no schema
   version.", and changes nothing in the file.
@@ -496,7 +497,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   those recorded and within the days kept, the snapshot beside the one of the refresh
   (`StorageTest.kt::writesWhatAnotherApplicationKept`).
 - R3: a file at the version after the current one is refused with the message, and its bytes are unchanged
-  (`StorageTest.kt::refusesAFileOfANewerHermes`).
+  (`StorageTest.kt::refusesAFileOfANewerHermes`); a kind of insight that only a newer HERMES knows is left out, and its
+  answer kept (`StorageTest.kt::readsNoInsightOfANewerKind`).
 - R4: a SQLite file with another application's table is refused with the message, and its bytes are unchanged
   (`StorageTest.kt::refusesAnotherApplicationsDatabase`).
 - R5: 25 saves of one item keep the 20 newest; an empty text and a text equal to the newest one are saved, in the
@@ -703,6 +705,7 @@ version is the number of migration files.
 | 13 | `12.sqm` | the product releases (`product.md` R29, R68, R69): `product_release` (`id` integer, the key, in the order made; `name` text; `due_date` text or null; `aside` 0 or 1); `product_release_part` (`release` integer, `tracker`, `project` texts, `kind` (`MILESTONE` or `PARENT`), `number` integer, 0 for a milestone without identifier, `title` text; all of them the key); `product_release_day` (`release` integer, `day` text, the key; `open`, `closed` integers); `product_release_item` (`release`, `tracker`, `project`, `number`, the key; `first_day` text) |
 | 14 | `13.sqm` | `proposal_answer` (`id` integer, the key, in the order given; `tracker`, `project` texts, `number` integer; `other_tracker`, `other_project` texts, `other_number` integer; `answer` (`SAME_WORK`, `MOVED`, `RELATED`, `BLOCKS` or `REFUSED`), `day` texts; one row for the two work items, in either order): what a person said of two work items, what the first is for the other (`product.md` R23) |
 | 15 | `14.sqm` | `person_answer` (`id` integer, the key, in the order given; `tracker`, `username`, `other_tracker`, `other_username` texts; `same` 1 or 0; `day` text; one row for the two accounts, in either order): what the administrator said of two accounts, one person or two (`product.md` R74) |
+| 16 | `15.sqm` | nothing: HERMES 1.4.0 writes in `insight_seen` and `insight_answer` a kind of insight that HERMES 1.3.0 fails on (§ Decisions and pitfalls) |
 
 The version is SQLite's `PRAGMA user_version`.
 
@@ -771,7 +774,7 @@ The version is SQLite's `PRAGMA user_version`.
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R4 | `LocalStore.kt` (`open`), `0.sqm`, `1.sqm`, `2.sqm`, `11.sqm`, `12.sqm`, `13.sqm`, `14.sqm` | `StorageTest.kt` |
+| R1 to R4 | `LocalStore.kt` (`open`), `0.sqm`, `1.sqm`, `2.sqm`, `11.sqm`, `12.sqm`, `13.sqm`, `14.sqm`, `15.sqm` | `StorageTest.kt` |
 | R36 | `UpgradeCopies.kt`, `LocalStore.kt` (`open`), `Encrypting.kt` | `UpgradeCopiesTest.kt` |
 | R37 | `UpgradeCopies.kt` (`prune`), `LocalStore.kt` (`copyBefore`), `Store.kt` (`openStore`), `Lock.kt` (`lockPages`) | `UpgradeCopiesTest.kt`, `StoreTest.kt`, `LockTest.kt` |
 | R5 to R8 | `LocalStore.kt`, `DescriptionBackup.sq` | `StorageTest.kt` |
@@ -806,6 +809,11 @@ The version is SQLite's `PRAGMA user_version`.
   cache. No key of the profile: nobody asked for one, and an upgrade that changes the format is rare.
 - **A copy replaces none** (2026-12-29, #258, R36): somebody who starts again with an empty file on the day of an upgrade
   would otherwise replace the only copy of their data by a copy of nothing.
+- **A value that the version before cannot read is a new version of the file** (2026-12-30, #256, R3). HERMES 1.4.0 changed no
+  table of `hermes.db`, so no copy was kept, and HERMES 1.3.0 opened the file again: its page "What HERMES sees" then
+  failed on the first row of the kind K4. Version 16 changes no table either; it makes HERMES 1.3.0 refuse the file, and
+  keeps the copy that it opens. From 1.4.0 on, HERMES leaves out a kind that it does not know, so that a new kind of
+  insight alone asks for no new version.
 - **`learning.db` has its copy too** (2026-12-30, #220, `machine-learning.md` R41). On 2026-12-29 it had none: its upgrade
   goes through the same function as the snapshots, the restores and the copies being encrypted, and a base that does not
   open is set aside as damaged, which a full disk must not cause. Its copy of the day was held to be enough. But the

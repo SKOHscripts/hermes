@@ -1,0 +1,3 @@
+-- No table changes (docs/spec/storage.md § Decisions and pitfalls): HERMES 1.3.0 fails on the kinds of insight that 1.4.0 writes in
+-- insight_seen and insight_answer. This number makes it refuse the file, and a copy that it opens is kept first (R3, R36).
+UPDATE insight_seen SET first_day = first_day WHERE 0;

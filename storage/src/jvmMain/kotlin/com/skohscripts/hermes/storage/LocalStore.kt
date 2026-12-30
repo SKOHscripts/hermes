@@ -331,7 +331,7 @@ class LocalStore private constructor(
     /** The day, `YYYY-MM-DD`, on which HERMES first saw each insight [inForce] on [today], by kind and subject (insights R6): those that left are forgotten, but for the kinds [unknown] for now. */
     fun seeInsights(inForce: Set<Pair<InsightKind, String>>, today: String, unknown: Set<InsightKind> = emptySet()): Map<Pair<InsightKind, String>, String> = transaction {
         val q = database.insightQueries
-        val before = q.seen { kind, subject, firstDay -> (InsightKind.valueOf(kind) to subject) to firstDay }.executeAsList().toMap()
+        val before = q.seen().executeAsList().mapNotNull { row -> kindOf(row.kind)?.let { (it to row.subject) to row.first_day } }.toMap()
         val now = before.filterKeys { it.first in unknown } + inForce.associateWith { before[it] ?: today }
         if (now != before) {
             q.forgetSeen()
@@ -434,9 +434,12 @@ class LocalStore private constructor(
     }
 
     /** The last answer to each insight, in the order they were given (insights R11, R12). */
-    fun insightAnswers(): List<Answered> = database.insightQueries.answers { kind, subject, answer, day, figure, reason ->
-        Answered(InsightKind.valueOf(kind), subject, InsightAnswer.valueOf(answer), day, figure.toInt(), reason)
-    }.executeAsList()
+    fun insightAnswers(): List<Answered> = database.insightQueries.answers().executeAsList().mapNotNull { row ->
+        kindOf(row.kind)?.let { Answered(it, row.subject, InsightAnswer.valueOf(row.answer), row.day, row.figure.toInt(), row.reason) }
+    }
+
+    /** The kind of that [name], `null` for one that only a newer HERMES knows (storage R3): its rows are read by no page. */
+    private fun kindOf(name: String): InsightKind? = InsightKind.entries.firstOrNull { it.name == name }
 
     /** Keeps [answer] in the place of the one before to the same insight (insights R11). */
     fun answerInsight(answer: Answered) {
