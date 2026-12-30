@@ -34,6 +34,8 @@ passwords, a role also needs the right that goes with a feature.
 ## What HERMES sees
 
 - **See what HERMES points out** (since 1.2.0): A work item that holds many others, a plan that contradicts itself: the fact, what it changes, and what to do.
+- **See which release will be late** (since 1.4.0): A release with less than one chance in two to hold its date: the fewest work items to move, or the date to give it.\
+  Needs: your own project (not the demo), the record of the history (on by default).
 - **Follow a suggestion, or put it aside** (since 1.2.0): A button opens the form that makes the change, filled in; "Put aside" hides it for a while, with your reason.
 
 ## Work items

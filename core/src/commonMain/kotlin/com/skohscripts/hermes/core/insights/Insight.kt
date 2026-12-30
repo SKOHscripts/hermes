@@ -16,8 +16,10 @@ import com.skohscripts.hermes.core.queues.planItems
 import com.skohscripts.hermes.core.queues.planStep
 import com.skohscripts.hermes.core.queues.queueRules
 
-/** What HERMES can point out (insights § The kinds): the three facts of lot 1, two of which need what waits for what (R17), and the third two trackers (R15). */
-enum class InsightKind(val needsLinks: Boolean = true, val needsTwoTrackers: Boolean = false) { K1, K2, K3(needsLinks = false, needsTwoTrackers = true) }
+/** What HERMES can point out (insights § The kinds): three facts, two of which need what waits for what (R17), and the third two trackers (R15), and what [predicts], which passes a gate (R7). */
+enum class InsightKind(val needsLinks: Boolean = false, val needsTwoTrackers: Boolean = false, val predicts: Boolean = false) {
+    K1(needsLinks = true), K2(needsLinks = true), K3(needsTwoTrackers = true), K4(predicts = true),
+}
 
 /** What an insight says (insights § The sentences of the facts), under its [kind]. */
 enum class Fact(val kind: InsightKind) {
@@ -27,11 +29,13 @@ enum class Fact(val kind: InsightKind) {
     BLOCKER_NOT_DONE(InsightKind.K2),
     CIRCLE(InsightKind.K2),
     DONE_ELSEWHERE(InsightKind.K3),
+    TOO_MUCH(InsightKind.K4),
 }
 
 /**
  * One thing to point out (insights R2): the work items it is [about], which are the one that holds, the blocker, the circle
- * or the open ones of a same work, and the [others]: those that wait, or those that are done.
+ * or the open ones of a same work, and the [others]: those that wait, those that are done, or those to move out of the [release] that it is
+ * about in place of a work item. What predicts has its [reliability] (R8).
  */
 data class Insight(
     val fact: Fact,
@@ -39,16 +43,27 @@ data class Insight(
     val others: List<InsightItem> = emptyList(),
     /** How many of the [others] can start as soon as the one that holds them is done: neither waiting for something else, nor put off. */
     val freed: Int = 0,
+    val release: LateRelease? = null,
+    val reliability: Reliability? = null,
 ) {
     val items: List<InsightItem> get() = about + others
 
-    private val concerned get() = if (fact == Fact.CIRCLE || fact == Fact.DONE_ELSEWHERE) about else others
+    /** Whether it is about the dates of a release, which the pages of the releases show in place of "To do" (insights § Where an insight is shown). */
+    val ofReleases: Boolean get() = fact == Fact.RELEASE_ENDS_BEFORE || release != null
 
-    /** The open work items it concerns: its weight until the trials of lot 2 (R5). */
-    val figure: Int get() = concerned.size
+    /** The trackers of what it is about. */
+    val trackers: Set<String?> get() = if (release != null) setOf(release.tracker) else about.map { it.ref.tracker }.toSet()
+
+    private val those get() = if (fact == Fact.CIRCLE || fact == Fact.DONE_ELSEWHERE) about else others
+
+    /** The open work items it concerns: its weight when it changes the chance of no release (R5). */
+    val concerned: Int get() = release?.left?.size ?: those.size
+
+    /** The figure whose growth brings back an insight that was put aside (R11): the work items it concerns, or by how many days a release is late. */
+    val figure: Int get() = release?.late ?: concerned
 
     /** The figure of each tracker (R15). */
-    val byTracker: Map<String?, Int> get() = concerned.groupingBy { it.ref.tracker }.eachCount()
+    val byTracker: Map<String?, Int> get() = those.groupingBy { it.ref.tracker }.eachCount()
 
     /** What [one] waits for directly among the work items of this insight. */
     fun blockersOf(one: InsightItem): List<InsightItem> = items.filter { it.ref != one.ref && it.ref in one.blockers }

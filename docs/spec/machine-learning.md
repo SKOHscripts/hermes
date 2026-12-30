@@ -1596,10 +1596,11 @@ planned.
   `correction(past, project, day, release)` gives the `Correction` of a day (the misses that half of the past and 85 %
   of it did not exceed, what it rests on, the chance), `countedDays` what a forecast counts for, `multiplier` what the
   panel says a forecast is multiplied by, `correctedDates(row, samples, correction, holidays)` the dates of a release,
-  whose `chanceBy(day)` gives the chance by any day (R65) and `byWeek(until)` the share of each week (R48), and
-  `Past` what a figure was worth (`Worth`, `ChanceWorth`). `Origin.kt`: `figuresOf` lists the figures that a page
-  shows, `origins` what each one was worth and what it does not know. `Scenario.kt`: `releaseEnd(row, corrected, kind)`
-  gives the end that a page reads first, and `scenario(row, items, change, readiness)` what a release becomes under a
+  whose `chanceBy(day)` gives the chance by any day (R65) and `byWeek(until)` the share of each week (R48), and `Past`
+  what a figure was worth (`Worth`, `ChanceWorth`), and by `chancesHeld` which chances held on the past releases of a
+  project, for the gate of an insight (`insights.md` R7). `Origin.kt`: `figuresOf` lists the figures that a page shows,
+  `origins` what each one was worth and what it does not know. `Scenario.kt`: `releaseEnd(row, corrected, kind)` gives
+  the end that a page reads first, and `scenario(row, items, change, readiness)` what a release becomes under a
   `Change`, by the function that gave its readiness.
 - `storage`: `LearningStore.flow(tracker, project)` reads the work items as the forecasts do, without their texts, those
   not delivered and those that left the tracker, and `events(tracker, project, kinds)` their events.

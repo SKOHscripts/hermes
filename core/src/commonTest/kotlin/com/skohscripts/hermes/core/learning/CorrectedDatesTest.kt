@@ -211,4 +211,17 @@ class CorrectedDatesTest {
         assertNull(worth(row(due = today)))
         assertNull(worth(row(due = null)))
     }
+
+    /**
+     * insights R8: the insights ask one question of each past release of the project, whatever is open today: the chance that it had to end
+     * within the days that half of them took, 56 here, and whether it did. The first ones had no chance, and those of another project do not count.
+     */
+    @Test
+    fun saysWhichChancesHeld() {
+        val first = five.map { it.copy(end = LocalDate(2024, 12, 1), cases = it.cases.map { case -> case.copy(day = LocalDate(2024, 1, 1)) }) }
+        val then = listOf(1.0, 2.0, 3.0, 4.0).map { past(it, "then $it") }
+        val past = Past(first + then + past(9.0, project = BaseProject(project.tracker, "group/other")))
+        assertEquals(listOf(55 to true, 55 to true, 55 to false, 55 to false), past.chancesHeld(project))
+        assertEquals(emptyList(), past.chancesHeld(BaseProject(project.tracker, "group/new")))
+    }
 }

@@ -191,7 +191,7 @@ internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStor
         // The forecast is computed off the request thread (forecast § Non-functional requirements).
         val dated = withContext(Dispatchers.Default) { dates.of(line, asked) }
         val counted = line.count.items.map { it.ref }.toSet()
-        val block = insights.block(call, store) { insight -> insight.items.any { it.ref in counted } }
+        val block = insights.block(call, store) { insight -> insight.release == null && insight.items.any { it.ref in counted } }
         val shown = line.count.parts.mapNotNull { it.source }.plus(line.count.byTracker.map { it.first }).map { it.name }.toSet().let { names -> trackers.filter { it.name in names } }
         val (lines, old) = withContext(Dispatchers.IO) { shown.map { it to store.refreshTime(it.profile.deliveryTracker) } to store.oldReadings(shown) }
         val said = notice.take()

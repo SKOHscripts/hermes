@@ -111,7 +111,7 @@ internal fun Route.subjectPage(covered: List<Reached>, trackers: List<Reached>, 
         val subject = whole.copy(labels = whole.labels.mapNotNull { label -> shown.indexOfFirst { it.of === covered[label.place] }.takeIf { it >= 0 }?.let { label.copy(place = it) } })
         val reported = OnePlan(shown).report(subject)
         val numbers = (reported.report.openItems + reported.report.closedItems).map { reported.of(it).of.name to numberOf(it) }.toSet()
-        val block = insights.block(call, store) { insight -> insight.items.any { (it.ref.tracker to it.ref.number) in numbers } }
+        val block = insights.block(call, store) { insight -> insight.release == null && insight.items.any { (it.ref.tracker to it.ref.number) in numbers } }
         val lines = withContext(Dispatchers.IO) { shown.map { it.of }.ifEmpty { covered }.map { it to store.refreshTime(it.profile.deliveryTracker) } }
         val said = notice.take()
         val writes = call.viewer.let { it == null || Permission.WORK_ITEMS_WRITE in it.permissions }

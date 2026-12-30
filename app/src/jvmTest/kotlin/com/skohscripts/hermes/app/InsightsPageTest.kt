@@ -717,7 +717,7 @@ class InsightsPageTest {
             }
             assertParts(said(client.page()), unread)
             refreshed("")
-            assertFalse("Not checked" in client.page())
+            assertFalse(unread in said(client.page()))
             refreshed("HTTP 403")
             assertParts(said(client.page()), unread)
         }

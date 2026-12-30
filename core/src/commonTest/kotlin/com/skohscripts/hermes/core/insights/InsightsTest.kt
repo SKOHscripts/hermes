@@ -86,9 +86,17 @@ class InsightsTest {
     /** insights R15, R17: a kind that needs two trackers is no kind of a product of one, and a kind that the profile hides is none. */
     @Test
     fun hidesTheKindsOfSeveralTrackers() {
-        assertEquals(setOf(InsightKind.K1, InsightKind.K2), InsightSettings().kinds(1))
+        assertEquals(InsightKind.entries.toSet() - InsightKind.K3, InsightSettings().kinds(1))
         assertEquals(InsightKind.entries.toSet(), InsightSettings().kinds(2))
-        assertEquals(setOf(InsightKind.K2), InsightSettings(hidden = listOf("K1", "K3")).kinds(2))
+        assertEquals(setOf(InsightKind.K2), InsightSettings(hidden = listOf("K1", "K3", "K4")).kinds(2))
+    }
+
+    /** insights R18: each kind that predicts has a control, and what it was worth on public projects passes the gate for every chance that it is shown for. */
+    @Test
+    fun everyPredictingKindHasAControl() {
+        assertEquals(listOf(InsightKind.K4), InsightKind.entries.filter { it.predicts })
+        assertEquals(emptyList(), (0 until UNLIKELY).filterNot { publicLate(it).passes })
+        assertEquals(listOf(Right(75, 100), Right(55, 100), Right(30, 100)), listOf(publicLate(32).sign, publicLate(33).sign, publicLate(33).control))
     }
 
     /** insights R17: without the headings of the blocked-by section, or on a GitHub repository where HERMES does not write it, what holds what is not known. */

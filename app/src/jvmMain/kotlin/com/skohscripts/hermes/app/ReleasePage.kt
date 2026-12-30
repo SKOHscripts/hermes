@@ -53,7 +53,7 @@ internal fun Application.releasePages(
         }
         val dashboard = shown?.first
         dashboard?.added?.takeUnless { it.by.trial.verdict == Verdict.REFUSED }?.let { of?.record?.showed(ADDITIONS, title, Json.encodeToString(Additions.serializer(), it.range)) }
-        val block = dashboard?.let { insights.block(call, store) { insight -> insight.items.any { it.ref.tracker == of?.name && it.item.milestone == title } } }
+        val block = dashboard?.let { insights.block(call, store) { insight -> insight.release?.let { it.tracker == of?.name && it.title == title } ?: insight.items.any { it.ref.tracker == of?.name && it.item.milestone == title } } }
         val said = notice.take()
         val address = releaseAddress(title, of?.name)
         val heading = message("dashboard.heading", title).let { of?.named(it) ?: it }

@@ -16,7 +16,7 @@ fun facts(items: List<InsightItem>, today: String, holdsAtLeast: Int = 3, kinds:
     val contradictions = if (InsightKind.K2 in kinds) links.contradictions(holders.map { it.about.single().ref }.toSet()) else emptyList()
     val twins = if (InsightKind.K3 in kinds) doneElsewhere(items, same, today) else emptyList()
     val place = items.withIndex().associate { (index, one) -> one.ref to index }
-    return (holders + contradictions + twins).sortedWith(compareByDescending<Insight> { it.figure }.thenBy { it.fact }.thenBy { place.getValue(it.about.first().ref) })
+    return byWeight((holders + contradictions + twins).sortedBy { place.getValue(it.about.first().ref) })
 }
 
 /** What waits for what among the [items] of the product (dependencies R6, R7). */

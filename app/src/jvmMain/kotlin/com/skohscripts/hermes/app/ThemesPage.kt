@@ -244,7 +244,7 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
                 val report = themes?.let { themeReport(it.plan, name, it.rules) }
                 // The work items of the theme, open and closed (insights § Where an insight is shown).
                 val numbers = report?.let { (it.openItems + it.closedItems).toSet() }.orEmpty()
-                val block = insights.block(call, store) { insight -> insight.items.any { it.ref.tracker == one.name && it.ref.number in numbers } }
+                val block = insights.block(call, store) { insight -> insight.release == null && insight.items.any { it.ref.tracker == one.name && it.ref.number in numbers } }
                 call.respondHtml {
                     pageHead(message("theme.pageTitle", one.named(label)))
                     page("/themes", call.viewer) {

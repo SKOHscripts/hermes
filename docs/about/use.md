@@ -585,7 +585,13 @@ Try it on invented data with `hermes --demo`; the rules are in the
 
 The "What HERMES sees" page points out what your links and your plan say and no list shows: a work item that holds three
 others or more, directly or by a chain; one planned in a release that ends before the one of its blocker; one that waits
-for a work item put off, or closed without being done; work items that wait for each other in a circle. Each insight
+for a work item put off, or closed without being done; work items that wait for each other in a circle. It also points out what will
+probably go wrong: a release with less than one chance in two to be done by its due date, by what your past releases
+really took. HERMES then names the fewest work items to move to the next release for a chance of 85 %, from the end of
+"To do", when half of the work left is enough, and the date to give the release otherwise. This one needs a delivered
+release and 60 work items in the history that HERMES records. It says how often such a sign was right, on your project
+once HERMES has seen 20 cases there, on public projects before; it is not shown where it is right less than once in two,
+or no more often than without the sign. Each insight
 gives the fact with its figure, what it changes, what HERMES suggests, and the work items that it comes from. Its button
 opens the form that makes the change, filled in: nothing is written until you save. "Put aside" hides it for four weeks
 ("Later"), or until its figure grows by half ("Not useful"), with a reason if you like, which stays on your machine. The
