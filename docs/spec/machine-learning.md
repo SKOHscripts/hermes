@@ -816,9 +816,8 @@ near-final state and the day it is closed, each next to the due date. The requir
 - **Reach**: the projects whose past a project may read (R67).
 - **Pack**: a text model that HERMES would offer without containing it (R59, not built).
 - **Subject label**: a label that says what a work item is about, most often the part of the software it touches: a
-  theme of the profile or one of its sub-themes (`dependencies.themes`), or a label that `learning.subjectLabels`
-  names. A label that the profile reads as a workflow state, a priority or a blocked state is never one, even when it
-  is named: it says where the work item stands, not what it is about.
+  theme of the profile or one of its sub-themes (`dependencies.themes`). A label that the profile reads as a workflow
+  state, a priority or a blocked state is never one: it says where the work item stands, not what it is about.
 - **Resolved case**: an example whose outcome is known: a stay that ended, a release that was delivered, a
   categorised work item, a recorded link, a declared blocker, a proposal that a person applied or refused (R47).
 - **Mention**: a text of a work item that names another work item or a request (R40).
@@ -1544,7 +1543,6 @@ nothing is not accepted.
 | `unselected` | projects that teach nothing to the others (R67), each "<host of the tracker>/<path>", the host with its port when its address has one | none | 200 at most |
 | `datesReach` | reach of the dates (R67) | `selected` | `project`, `product`, `tracker`, `selected` |
 | `textModel` | use the packs in place (R59, not built, nor is this key) | `true` | |
-| `subjectLabels` | labels that say a subject, besides the themes, each a label or a prefix that ends with a colon (§ Words) | none | 200 at most |
 | `load` | the load by person is on (R34) | `false` | |
 | `loadWeeks` | weeks of R33 | 4 | 1 to 12 |
 | `loadShares` | share of full time of a person (R33), each "<username>=<share>", the username without case; the smallest one for a person of several accounts | 1 for everyone | 0.1 to 1, 200 at most |
@@ -1991,8 +1989,6 @@ the others are planned.
 - R8, R42, R60: no copy holds the vectors, and what is forgotten takes them
   (`LearningBaseTest.kt::keepsWhatWasLearnedFromTheTextsApart`, `EncryptedCopiesTest.kt::aCopyIsCompressedThenEncrypted`).
 - R8, R11, R60, R61, R62, R63, R69: the pages, from the refresh to "Forget what was learned" (`SuggestionsPageTest.kt::learnsFromTheTextsOfTheProject`).
-- R60, the labels that a key names (planned): a workflow state is never a subject (`SubjectLabelsTest.kt::aWorkflowStateIsNoSubject`,
-  `SubjectLabelsTest.kt::readsTheThemesAndTheKey`).
 - R61: what was measured, one line for each use (`RemainingTimesTest.kt::showsWhatWasProvenHere`,
   `SuggestionsPageTest.kt::saysWhatItIsWorthHere`, `SuggestionsPageTest.kt::learnsFromTheTextsOfTheProject`).
 - R62: the last training of each day stays, and the last that failed until another ends, with its reason on the page
@@ -2480,7 +2476,7 @@ The first twenty rows exist; the others are planned, but for the packs (R58, R59
 | R67 and R68 (the other uses) | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt` |
 | R26 | `forecast/TeamFlow.kt`, `TeamFlowPanel.kt` | `TeamFlowTest.kt`, `RemainingTimesTest.kt` |
 | R32, R58 | `Resemblance.kt`, `Texts.kt`, `app` (packs) | `ResemblanceTest.kt`, `TextModelTest.kt` |
-| R59, R60 (from a pack) | `Packs.kt`, `AdjustedVectors.kt`, `SubjectLabels.kt`, `app` (learning page) | `PacksTest.kt`, `SubjectLabelsTest.kt` |
+| R59, R60 (from a pack) | `Packs.kt`, `AdjustedVectors.kt`, `app` (learning page) | `PacksTest.kt` |
 | R33, R34 | `core/learning/Load.kt`, `RemainingTime.kt`, `app/LoadPage.kt`, `RemainingTimes.kt`, `ToDoView.kt`, `RoleGate.kt`, `Roles.kt`, `Profile.kt` | `LoadRulesTest.kt`, `LoadTest.kt`, `RolesTest.kt`, `LaunchTest.kt`, `ProfileTest.kt` |
 | R35 to R37 | `app` (learning page), the profile | `LearningPagesTest.kt`, `ProfileTest.kt`, `GateTest.kt` |
 
@@ -2525,7 +2521,8 @@ The first twenty rows exist; the others are planned, but for the packs (R58, R59
     goes too, as nobody waits.
   - *What HERMES wrote is left out* (R32), and the gain stays: measured again on two of these projects, 600 cases, 12.7 good themes for 100 by the words and 30.5 with the training, the same vectors to the bit as before, as no work item there holds a text of HERMES.
     Of the comments, only the reminders are its own: a line "Related to <address>" there is a person's, and is read.
-  - *Not read yet*: the labels that a key `subjectLabels` would name beside the themes. Every figure here is with the themes alone.
+  - *Set aside*: a key `subjectLabels`, approved on 2026-12-26, for the labels that say a subject beside the themes. Its gain, +3.0 points [1.4; 4.7] of the known links found, was measured for the search, which reads no label today;
+    what it would bring to the suggested values was never measured. Every figure here is with the themes alone. A measure on the suggested values would reopen it.
 - **The two transformers are withdrawn, with their native runtime** (2026-12-30, #222, R59). The one for French or mixed texts does not beat the small model started from published vectors by the 5 % asked: type +2 % [-3; 9], theme -26 %. The English one
   does **for one use of three: the type, from 55.4 to 59.8 good suggestions of 100, +8 % [2; 20]**. The letter of point 6 of decision 0017 would then have it built. It is not: a native runtime for each system, 0.7 GB of memory, and last bits that may change with
   the processor (R16), for 4 more good types of 100 and in English alone. The owner may reopen it.
@@ -2851,7 +2848,9 @@ The first twenty rows exist; the others are planned, but for the packs (R58, R59
   day on the same trackers: the subject labels, as a score of their own, bring 3 points on the links without any
   model, and in the training they help the model find the subject of a work item that has none (69 % against 64 % by
   the words). All the labels together do worse than the subjects alone: "bug" or "to review" say nothing of what an
-  item is about. The profile therefore names the subjects, HERMES does not guess them.
+  item is about. The profile therefore names the subjects, HERMES does not guess them. Since 2026-12-30 the subjects are
+  the themes alone: the key that would name other labels is set aside; the reason is in the decision
+  on the training of the texts, above.
 - **The model is judged use by use** (2026-12-26): with the subject labels already read, the trained model passes the
   margin of R11 on the links for three trackers out of seven, and on the subject for the five that have subject
   labels. A single verdict would have hidden one or the other.
@@ -3490,7 +3489,7 @@ To report when a wave is implemented:
 - `roles-permissions.md`: done for `/learning`, `/learning/training`, `/learning/training/selection`,
   `/learning/training/contributions` and `/learning/switch`; the right `load.read`, the addresses `/load` and
   the new ones of § Interfaces, the inventory tests.
-- `settings.md`: the `learning` object and the sentences of its keys, `subjectLabels` included; done on 2026-12-30 for
+- `settings.md`: the `learning` object and the sentences of its keys; done on 2026-12-30 for
   the selection and the switch of learning, which serve at once, and for the page "Training" as a second place that saves keys of the profile
   (R67).
 - `categorisation.md`, `links.md`, `backlog.md`: the proposals. Done on 2026-12-30 in `backlog.md` R15 and R17 for the releases to close (R54), and
