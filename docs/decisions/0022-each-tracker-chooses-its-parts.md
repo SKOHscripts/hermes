@@ -4,7 +4,7 @@ Status: accepted on 2026-12-26. Issue: #257.
 
 Supersedes [0021](0021-requests-are-followed-not-planned.md) and completes
 [0019](0019-one-product-several-trackers.md). Specs: [`product.md`](../spec/product.md) R48,
-[`machine-learning.md`](../spec/machine-learning.md) R71 and R72.
+[`machine-learning.md`](../spec/machine-learning.md) R71 and R72, withdrawn on 2026-12-30.
 
 ## Context
 
@@ -35,3 +35,10 @@ is only followed.
 - A tracker that is to be planned needs a connector that lists its work items. The Redmine connector reads one request
   at a time today: until it can list them (#260), the profile refuses the parts it cannot feed, and says so.
 - The owner's installation needs no change: the defaults are its case.
+
+_Measured on 2026-12-30 (#282): the parts of each tracker stay as decided. The second need that came with them, when a work
+item that waits for another team can start, has no answer that holds. On public projects, the day by which 9 requests in 10
+should be closed held 67 % of the time, where 85 % was the least asked, and the day of a blocked work item could be given
+in 12 % of the cases. It is withdrawn, with what would reopen it. The links to propose from a work item to the requests go
+with it: they were not measured, and needed a list of requests that nothing else reads
+([`machine-learning.md`](../spec/machine-learning.md) R71, R72)._

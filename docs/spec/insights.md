@@ -855,7 +855,7 @@ a day, as `GET /product/releases/<id>` does. What the page does not offer is lef
 - **The dismissal has a memory, with a way back** (2026-12-26): a figure that grows by half is a new fact.
 - **Counts rather than models** (2026-12-26): K5 to K8 pass with means and proportions. A model would have
   to beat them.
-- **An insight is not a proposal.** A proposal fills a field of one work item (`machine-learning.md` R29, R72) and stays where the field is. An insight is about the steering.
+- **An insight is not a proposal.** A proposal fills a field of one work item (`machine-learning.md` R29) and stays where the field is. An insight is about the steering.
 - **A K1 is about the head of a chain** (2026-12-27, #273). Read literally, "holds 3 or more" gave three lines for one
   chain of the suite, hermes#257 (10), hermes#258 (6) and hermes#220 (5), and said "take it first" of two that cannot
   start. The one that waits for nothing speaks for them all.
