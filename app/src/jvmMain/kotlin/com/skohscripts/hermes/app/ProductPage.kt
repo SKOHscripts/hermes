@@ -160,9 +160,9 @@ internal fun FlowContent.waitingTable(rows: List<WaitingRow>, notHere: List<Stri
     val columns = listOf(
         column("product.column.item", Kind.MAIN) { far(FarItem(it.wait.item.webUrl, it.wait.item.title, ref = ItemRef(it.wait.tracker, it.wait.item.number)), titled = true) },
         column("product.column.blockedBy", Kind.TEXT) { far(it.wait.blocker, titled = true) },
-        column("product.column.state", Kind.TEXT, 2) { +it.state },
-        column("backlog.column.assignee", Kind.TEXT, 3) { +(it.blocker?.assignees?.joinToString(", ")?.ifEmpty { null } ?: NO_VALUE) },
-        column("product.column.release", Kind.TEXT, 2) { +(it.blocker?.let { item -> listOfNotNull(item.milestone, item.milestoneDueDate).joinToString(" · ") }?.ifEmpty { null } ?: NO_VALUE) },
+        column("product.waiting.state", Kind.TEXT, 2) { +it.state },
+        column("product.waiting.assignee", Kind.TEXT, 3) { +(it.blocker?.assignees?.joinToString(", ")?.ifEmpty { null } ?: NO_VALUE) },
+        column("product.waiting.release", Kind.TEXT, 2) { +(it.blocker?.let { item -> listOfNotNull(item.milestone, item.milestoneDueDate).joinToString(" · ") }?.ifEmpty { null } ?: NO_VALUE) },
         column("product.column.days", Kind.NUMBER) { +(it.wait.days?.toString() ?: NO_VALUE) },
     )
     leftOut()

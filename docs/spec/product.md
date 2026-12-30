@@ -537,14 +537,14 @@ taken alone.
   inside a block of code or a comment. Otherwise nothing is written, and the notice says which line to add by hand. The
   rest is as for any write of a description: the guard and the backup (`providers.md` R12, R13).
 - **R26.** (lot 1) When an open work item waits for a blocker in another tracker, the page "Product" lists it under
-  "Waiting for another tracker", the longest wait first: the item, the blocker, its state, its assignee, its release
-  with its due date, and the days waited.
+  "Waiting for another tracker", the longest wait first: the item, the blocker, the state of the blocker, its
+  assignee, its release with its due date, and the days waited.
   - One row for each open work item and each blocker of another tracker of the product that is not lifted
     (`dependencies.md` R6, R7). A blocker outside the product (R19) is no row: no tracker of the product says who has
     it, nor for when. It stays in the panel "Dependencies".
   - The rows come from the trackers whose parts hold both `backlog` and `links` (R48), so the page names no work item
     that the page of the work items does not list. The blocker is named whatever the parts of its tracker.
-  - The state, the assignees and the release are those of the blocker. The state is its workflow state, as its own
+  - The state, the assignees and the release are those of the blocker, and the heads of their columns say so. The state is its workflow state, as its own
     tracker writes it, else "Open"; "not read" when HERMES has not read it. A missing value is "–".
   - The days waited are counted from the day from which HERMES knows the work item blocked (`work-queues.md`
     "Blocked since"), by whatever blocks it, not this blocker alone. It is "–" when HERMES does not know it, which is so
