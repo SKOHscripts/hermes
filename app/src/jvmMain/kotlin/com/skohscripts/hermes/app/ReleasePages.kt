@@ -558,8 +558,8 @@ private fun FlowContent.roadmapBody(releases: Releases, of: Reached) {
                 val tone = if (row.late || row.excess > 0) "error" else tone(readiness.getValue(row.release).risk).takeIf { it != "watch" }
                 tr {
                     td { releaseName(row.release, of) }
-                    td { +if (row.declaredStart == null) message("roadmap.assumed", "${row.start}") else "${row.start}" }
-                    td { +if (row.dueDate == null) message("roadmap.assumed", "${row.end}") else "${row.end}" }
+                    td { dated(if (row.declaredStart == null) message("roadmap.assumed", "${row.start}") else "${row.start}") }
+                    td { dated(if (row.dueDate == null) message("roadmap.assumed", "${row.end}") else "${row.end}") }
                     td {
                         // Told by its strokes as the burn-up: a box for the plan, filled as far as the progress, dashes to a late projected end.
                         svg(tone?.let { "bar-$it" }) {

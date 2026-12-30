@@ -284,12 +284,13 @@ class ThemeTest {
         }
     }
 
-    /** application-theme R12: a text that starts with a day has that day alone in the monospace; any other text is written as it is. */
+    /** application-theme R12: a text that starts with a day has that day alone in the monospace, and each of its other days stays on one line; the rest is written as it is. */
     @Test
     fun writesTheDayOfATextInTheMonospace() {
         fun written(text: String) = flat(createHTML().p { dated(text) })
         assertEquals("<p><span class=\"$MONO\">2026-04-15</span> (in 28 days)</p>", written("2026-04-15 (in 28 days)"))
-        assertEquals("<p><span class=\"$MONO\">2026-04-16</span> (on time), from 2026-04-01</p>", written("2026-04-16 (on time), from 2026-04-01"))
+        assertEquals("<p><span class=\"$MONO\">2026-04-16</span> (on time), from <span class=\"day\">2026-04-01</span></p>", written("2026-04-16 (on time), from 2026-04-01"))
+        assertEquals("<p>corrected: <span class=\"day\">2026-04-20</span> (+4 d)</p>", written("corrected: 2026-04-20 (+4 d)"))
         assertEquals("<p>undetermined</p>", written("undetermined"))
         assertEquals("<p></p>", written(""))
     }

@@ -162,7 +162,7 @@ internal fun FlowContent.waitingTable(rows: List<WaitingRow>, notHere: List<Stri
         column("product.column.blockedBy", Kind.TEXT) { far(it.wait.blocker, titled = true) },
         column("product.waiting.state", Kind.TEXT, 2) { +it.state },
         column("product.waiting.assignee", Kind.TEXT, 3) { +(it.blocker?.assignees?.joinToString(", ")?.ifEmpty { null } ?: NO_VALUE) },
-        column("product.waiting.release", Kind.TEXT, 2) { +(it.blocker?.let { item -> listOfNotNull(item.milestone, item.milestoneDueDate).joinToString(" · ") }?.ifEmpty { null } ?: NO_VALUE) },
+        column("product.waiting.release", Kind.TEXT, 2) { dated(it.blocker?.let { item -> listOfNotNull(item.milestone, item.milestoneDueDate).joinToString(" · ") }?.ifEmpty { null } ?: NO_VALUE) },
         column("product.column.days", Kind.NUMBER) { +(it.wait.days?.toString() ?: NO_VALUE) },
     )
     leftOut()

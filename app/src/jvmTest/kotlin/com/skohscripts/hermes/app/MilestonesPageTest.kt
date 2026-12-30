@@ -137,7 +137,7 @@ class MilestonesPageTest {
             // A closed milestone says so in a green chip, before its risk; the days are in the monospace, the start date under the due date.
             "<td class=\"col-text fold-2\"><span class=\"chip chip-done\">closed</span> <span class=\"chip",
             "<td class=\"col-date fold-3\"><span class=\"mono\">2026-04-15</span> (in 28 days)</td>",
-            "<td class=\"col-date fold-3\"><span class=\"mono\">2026-06-30</span> (in 104 days)<br><span class=\"sub\">from 2026-04-01</span></td>",
+            "<td class=\"col-date fold-3\"><span class=\"mono\">2026-06-30</span> (in 104 days)<br><span class=\"sub\">from <span class=\"day\">2026-04-01</span></span></td>",
             // What is done stands under the bar.
             "<span class=\"bar-note muted\">0 of 0 done</span>",
             // The form of a row is a menu, which says its milestone to who does not see the row.

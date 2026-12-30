@@ -187,8 +187,8 @@ no value of its own and nothing fetched from elsewhere.
   the other filters are lists, then the search field when the page has one, then "Filter". On a phone, those of "Work
   items" are folded (R30).
   In a table of work items or of releases, a number, a version and a day are in the
-  monospace and stay on one line, a text that starts with a day has that day alone in the monospace, and each label
-  is a plain chip. "Work items" is the first page that does both (`backlog.md` R2, R4); "Releases" follows for its
+  monospace and stay on one line, a text that starts with a day has that day alone in the monospace, its other days
+  staying on one line too, and each label is a plain chip. "Work items" is the first page that does both (`backlog.md` R2, R4); "Releases" follows for its
   table (`backlog.md` R15), "Categorise" for both (`categorisation.md` R10), the pages of the themes for the labels
   and the numbers outside the block that is copied (`themes.md` R4, R5, R8), those of the release notes for the
   parents, the sections and the last save (`release-notes.md` R5, R7), and "Links" for both (`links.md` R3, R18):
@@ -596,7 +596,7 @@ no value of its own and nothing fetched from elsewhere.
   their opening, by the checks of `feature-guide.md` R2.
 - R12: the filters of "Work items" in one form, the state as a segmented row with its counts in the monospace, and
   the monospace and the chips of its table (`ThemeTest.kt::showsFiltersOnOneLine`); the day a text starts with in
-  the monospace, the rest as text (`ThemeTest.kt::writesTheDayOfATextInTheMonospace`); the stylesheet lets the line
+  the monospace, its other days on one line, the rest as text (`ThemeTest.kt::writesTheDayOfATextInTheMonospace`); the stylesheet lets the line
   and a row of segments wrap, keeps a day on one line, never shows a hidden button and takes the forms of a line of
   several forms as its pieces
   (`tools/test_application_theme.py::ApplicationThemeTest.test_filters_wrap`); the period of the report, by
