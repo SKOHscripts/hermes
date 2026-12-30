@@ -60,7 +60,7 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
     routing {
         val same = insights?.same ?: SameWorks(trackers, store, today)
         val written = ConfirmedLinks(trackers, store)
-        productReleasePages(trackers, store, notice, today)
+        productReleasePages(trackers, store, notice, insights, today)
         sameWorkPages(trackers, store, notice, same, written, today)
         peoplePages(trackers, store, notice, today)
         get("/product") {
@@ -68,7 +68,8 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
             val day = today()
             val items = withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) } }
             val (rows, waits) = withContext(Dispatchers.IO) { trackers.map { trackerRow(it, items.getValue(it), store, day) } to waitingRows(trackers, items, store, day) }
-            val (book, releases) = withContext(Dispatchers.IO) { store.releaseBook(trackers, items)!!.let { book -> book to book.counts.map { book.line(it, Day.parse("$day")) } } }
+            val (book, lines) = withContext(Dispatchers.IO) { store.releaseBook(trackers, items)!!.let { book -> book to book.counts.map { book.line(it, Day.parse("$day")) } } }
+            val releases = store.datedReleases(trackers, items, lines, Day.parse("$day"), call.viewer, waits)
             val links = withContext(Dispatchers.IO) { store.linksOf(trackers, items) }
             val proposals = same.proposals(items, links)
             val answers = withContext(Dispatchers.IO) { store.answersOf(trackers.map { it.profile }) }

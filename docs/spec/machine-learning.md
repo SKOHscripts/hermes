@@ -773,6 +773,8 @@ What R21, R24, R27, R64 and R65 read in the base. Implemented for R64 and R65 (#
   when what the replay reads of it has changed: its work items, their events, the start dates of its milestones, the
   near-final states and the two windows of its profile. What it gives is kept in memory, not in the base. A replay that
   fails is said on the error output, and leaves what the last one gave (R41).
+- **The product releases** (`product.md` R35) are replayed after the projects, and again once a person makes, changes, sets
+  aside or takes back one. They correct the dates of a product release alone.
 - **The weights**: a release weighs 1, shared between its cases, so that a long release counts no more than a short
   one. Those of the other projects of the base, of the product or not, weigh as much, and 5 in all at most; the public
   releases complete them up to 5 (R10). Only the
@@ -1717,6 +1719,8 @@ Settled on 2026-12-30, before the code of R48 and R49, and written here with tha
 this order: by when, really; what are my chances by a given day; what if. Whoever reads its first line and stops there
 has the right answer.
 
+- **A product release** (`product.md` R67) has the same blocks in the same order, with the dates of its trackers under the
+  card, its parts in place of the states, and no go / no-go.
 - **Order of the blocks**, on every screen:
   1. The line under the title: risk, dates of the milestone, way to the tracker; then the description.
   2. The card (`forecast.md` R17). First, **the answer**, in one or two sentences larger than the rest: "Probably done

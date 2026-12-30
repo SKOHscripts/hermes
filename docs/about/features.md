@@ -127,6 +127,8 @@ passwords, a role also needs the right that goes with a feature.
   Needs: several delivery trackers in the profile.
 - **Follow one release over several trackers** (since 1.3.0): Releases and parent work items of several trackers as one release, each work item counted once, with its burn-up and scope growth.\
   Needs: several delivery trackers in the profile.
+- **Know which tracker decides the end** (since 1.4.0): The probable and cautious dates of a release of several trackers, how often each one ends last, and the blockers planned later.\
+  Needs: several delivery trackers in the profile.
 - **Find the same work in several trackers** (since 1.3.0): HERMES finds the work items of two trackers that say the same work. Say what they are: the link is written where their teams can read it.\
   Needs: several delivery trackers in the profile.
 - **Count one person once** (since 1.3.0): Join the accounts that one person has in several trackers: the report then counts their work together.\

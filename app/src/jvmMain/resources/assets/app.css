@@ -485,6 +485,9 @@ td.col-main .folded .mono { white-space: nowrap; }
 /* What stood under a value follows it on its line. */
 .folded br { display: none; }
 .folded br + * { margin-left: var(--space-1); }
+/* A percentage has no bar at the width where it folds, and what the row adds follows it. */
+.folded :is(.bar, .bar-note) { display: inline; }
+.folded .bar-note { margin-left: var(--space-1); }
 /* The chips come last, on a line of their own. */
 .folded > .folded-labels { margin: var(--space-1) 0 0; }
 /* The widths are those of the card, and of the tokens fold-5 to fold-2: a query cannot read a custom property. */

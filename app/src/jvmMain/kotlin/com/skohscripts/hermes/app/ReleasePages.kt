@@ -117,12 +117,19 @@ internal class Releases(
     /** The release of [row] under a [change], and its end, of the kind of that of the page, [now], by the same [correction] (machine-learning R49). */
     fun scenario(row: Readiness, now: ReleaseEnd, correction: Correction?, change: Change): Scenario {
         val then = scenario(row, flow, change, readiness)
-        return Scenario(change, then, releaseEnd(then, correction?.let { corrected(then, it) }, now.kind))
+        return Scenario(change.without.size, change.due, then, releaseEnd(then, correction?.let { corrected(then, it) }, now.kind))
     }
 }
 
-/** What a release becomes under a [change] (machine-learning R49): its [row], and its [end], `null` once nothing remains. */
-internal class Scenario(val change: Change, val row: Readiness, val end: ReleaseEnd?)
+/** What a release becomes without [taken] of its work items and with another [due] date, `null` for its own (machine-learning R49): its [row], and its [end], `null` once nothing remains. */
+internal class Scenario(val taken: Int, val due: LocalDate?, val row: Readiness, val end: ReleaseEnd?)
+
+/** What the trials of every release of a team draw from on [today] (forecast R3, R29): its weekly [samples], the [costs] of its states, `null` without workflow, and the [holidays]. */
+internal class TeamPace(profile: Profile, flow: List<FlowItem>, today: LocalDate, durations: List<StateDuration>) {
+    val holidays: Set<LocalDate> = Workdays.holidaysFor(today, profile.forecast.holidayCountry, profile.forecast.extraHolidays.joinToString(","))
+    val samples: List<Int> = weeklyThroughputSamples(flow, profile.dependencies?.nearFinalStates.orEmpty(), today.toString(), profile.forecast.sampleWeeks)
+    val costs: StateCosts? = profile.dependencies?.workflowStates.orEmpty().let { states -> if (states.isEmpty()) null else stateCosts(durations, flow, states, today) }
+}
 
 /**
  * The readiness of the releases on [today], from the whole cache whatever a page filters (forecast R11, R16), the
@@ -133,11 +140,9 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
     val states = profile.dependencies?.workflowStates.orEmpty()
     val nearFinal = profile.dependencies?.nearFinalStates.orEmpty()
     val flow = flowItems(items, states)
-    val forecast = profile.forecast
-    val throughput = teamThroughput(flow, nearFinal, today.toString(), forecast.throughputWeeks)
-    val holidays = Workdays.holidaysFor(today, forecast.holidayCountry, forecast.extraHolidays.joinToString(","))
-    val samples = weeklyThroughputSamples(flow, nearFinal, today.toString(), forecast.sampleWeeks)
-    val costs = if (states.isEmpty()) null else stateCosts(durations, flow, states, today)
+    val throughput = teamThroughput(flow, nearFinal, today.toString(), profile.forecast.throughputWeeks)
+    val pace = TeamPace(profile, flow, today, durations)
+    val (holidays, samples, costs) = Triple(pace.holidays, pace.samples, pace.costs)
     val growth = if (historyRead) scopeGrowth(flow, milestones) else 0.0
     fun readiness(items: List<FlowItem>, milestones: List<Milestone>) =
         releaseReadiness(items, milestones, states, nearFinal, today, throughput.perWeek, holidays, samples, costs = costs?.costs, scopeGrowth = growth)
@@ -231,20 +236,15 @@ internal fun barState(risk: Risk) = when (risk) {
  * the past, `null` on a shared page (machine-learning R64).
  */
 internal class VersionDashboard(
-    val releases: Releases, val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?, val tracker: String? = null, val learned: Learned? = null, asked: Asked = Asked(),
-    /** The work items that remain, the least advanced first, each with its workflow state (machine-learning R49). */
-    val left: List<Pair<WorkItem, String?>> = emptyList(),
-) {
+    val releases: Releases, override val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?, val tracker: String? = null, val learned: Learned? = null, asked: Asked = Asked(),
+    override val left: List<Remaining> = emptyList(),
+) : Questioned {
     // Computed with the dashboard, off the request thread.
-    val corrected: CorrectedDates? = learned?.corrected(releases, row)
-
-    /** The share that ends each week, as far as the latest date of the page, and what the chance by the day asked was worth (machine-learning R48). */
-    val weeks: List<WeekShare> = corrected?.let { dates -> dates.byWeek(listOfNotNull(dates.p50, dates.p85, row.forecastP50, row.forecastP85, row.dueDate).max()) }.orEmpty()
-    val dayWorth: ChanceWorth? = corrected?.let { dates -> asked.day?.let { learned!!.replayed!!.past.worth(learned.project!!, dates, it) } }
-
-    /** The end that the page reads first, and what it becomes under the change that the address asks (machine-learning R49). */
-    val end: ReleaseEnd? = releaseEnd(row, corrected)
-    val scenario: Scenario? = end?.let { now -> asked.change(row, left.map { it.first.number })?.let { releases.scenario(row, now, corrected?.correction, it) } }
+    override val corrected: CorrectedDates? = learned?.corrected(releases, row)
+    override val weeks: List<WeekShare> = corrected?.weeks(row).orEmpty()
+    override val dayWorth: ChanceWorth? = corrected?.let { dates -> asked.day?.let { learned!!.replayed!!.past.worth(learned.project!!, dates, it) } }
+    override val end: ReleaseEnd? = releaseEnd(row, corrected)
+    override val scenario: Scenario? = end?.let { now -> asked.change(row, left.map { it.item.number })?.let { releases.scenario(row, now, corrected?.correction, it) } }
 }
 
 /** The dashboard of [release] on [today]; `null` when no milestone and no work item bears that title (forecast R17). */
@@ -258,7 +258,7 @@ internal fun versionDashboard(
     val series = burnSeries(reconstructBurn(flowItems(own, emptyList()), today), snapshots)
     val states = profile.dependencies?.workflowStates.orEmpty()
     val flow = flowItems(own, states).filterNot { isDone(it, profile.dependencies?.nearFinalStates.orEmpty()) }.associateBy { it.id }
-    val left = own.filter { it.number in flow }.map { it to flow.getValue(it.number).workflowState }.sortedWith(compareBy({ (_, state) -> states.indexOf(state) }, { (item) -> item.number }))
+    val left = own.filter { it.number in flow }.map { Remaining(it, flow.getValue(it.number).workflowState, ItemRef(tracker, it.number), "${it.number}") }.sortedWith(compareBy({ states.indexOf(it.state) }, { it.item.number }))
     val gate = profile.dependencies?.takeIf { it.workflowStates.isNotEmpty() && it.headings.isNotEmpty() }?.let { dependencies ->
         val all = gateItems(items, dependencies, profile.workQueues?.importance?.mustHave, profile.deliveryTracker.workItemLink, requestLink = profile.requestLink, links = links)
         val numbers = own.map { it.number }.toSet()
@@ -297,17 +297,34 @@ private fun answerText(dashboard: VersionDashboard): String {
         end.cautious == null -> message("dashboard.answer.half", "$median")
         else -> message("dashboard.answer.dates", "$median", "${end.cautious}")
     }
-    val due = row.dueDate ?: return dates
+    return listOfNotNull(dates, heldText(row, end)).joinToString(" ")
+}
+
+/** How the [end] that a page reads first stands to the due date of the release of [row] (forecast R17); `null` without a due date, or a date to compare with it. */
+internal fun heldText(row: Readiness, end: ReleaseEnd): String? {
+    val due = row.dueDate ?: return null
     val left = row.daysRemaining!!
-    val slip = row.slip(median)
-    val held = when {
+    val slip = row.slip(end.median)
+    return when {
         left < 0 -> message("dashboard.answer.passed", "$due", -left)
         end.chance != null -> message("dashboard.answer.chance", "${end.chance}", "$due")
         slip == null -> null
         slip > 0 -> message("dashboard.answer.late", slip, "$due")
         else -> message("dashboard.answer.inTime", "$due")
     }
-    return listOfNotNull(dates, held).joinToString(" ")
+}
+
+/** The dates that 50, 85 and 95 % of the trials of the release of [row] end by (forecast R17), on one line. */
+internal fun FlowContent.doneBy(row: Readiness) {
+    val percentiles = listOf(50 to row.forecastP50, 85 to row.forecastP85, 95 to row.forecastP95).filter { it.second != null }
+    if (percentiles.isEmpty()) return
+    p {
+        +message("dashboard.doneBy")
+        for ((index, percentile) in percentiles.withIndex()) {
+            +"${if (index == 0) " " else " · "}${message("readiness.percent", "${percentile.first}")} "
+            span(MONO) { +"${percentile.second}" }
+        }
+    }
 }
 
 /**
@@ -335,16 +352,7 @@ private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section(
     }
     div("method $SECONDARY") {
         dashboard.learned?.sentence(dashboard.corrected?.correction, row.forecastP50 != null)?.let { p { +it } }
-        val percentiles = listOf(50 to row.forecastP50, 85 to row.forecastP85, 95 to row.forecastP95).filter { it.second != null }
-        if (percentiles.isNotEmpty()) {
-            p {
-                +message("dashboard.doneBy")
-                for ((index, percentile) in percentiles.withIndex()) {
-                    +"${if (index == 0) " " else " · "}${message("readiness.percent", "${percentile.first}")} "
-                    span(MONO) { +"${percentile.second}" }
-                }
-            }
-        }
+        doneBy(row)
         if (row.projectedEnd != null && row.projectedFrom > releases.today) p { +message("dashboard.from", "${row.projectedFrom}") }
         row.projectedEndWithScopeMargin?.takeIf { it != row.projectedEnd }?.let { p { +message("dashboard.margin", "$it") } }
         details {

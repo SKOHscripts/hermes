@@ -293,6 +293,7 @@ the panel and leads to the first work item that waits.
 | "To do" | K1, K2 except a release that ends before, K3 |
 | "Releases" | K2, a release that ends before |
 | the page of a release (`forecast.md` R17) | those that are about a work item of this release, or concern one |
+| the page of a product release (`product.md` R67) | those that are about a work item that it counts, or concern one |
 | the report of a theme (`themes.md` R8) | those that are about a work item of this theme, or concern one |
 | the page of a subject (`product.md` R64) | those that are about a work item of this subject, or concern one |
 | "Themes" | none in lot 1: it holds the themes, which K7 and K8 are about |

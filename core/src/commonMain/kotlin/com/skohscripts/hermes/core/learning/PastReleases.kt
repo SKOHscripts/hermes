@@ -22,10 +22,10 @@ private const val MIN_DAYS = 14
 /** The days a release is replayed on: the first after its start, then every other week, while it has this many open work items. */
 private const val FIRST_DAY = 10
 private const val EVERY_DAYS = 14
-private const val MIN_OPEN = 3
+internal const val MIN_OPEN = 3
 
 /** The trials of a replayed forecast. */
-private const val REPLAY_TRIALS = 1_200
+internal const val REPLAY_TRIALS = 1_200
 
 /** The days of a week of throughput, on the calendar. */
 const val DAYS_PER_WEEK = 7
@@ -44,15 +44,15 @@ data class BaseProject(val tracker: String, val project: String) {
 
 /**
  * The forecast of a release made again for a past [day], in calendar days: to its P50, to its P85, `null` beyond the
- * horizon, and to the end that the throughput alone projects, and the days the release really [took].
+ * horizon, and to the end that the throughput alone projects, `null` for a product release (product R67), and the days the release really [took].
  */
-data class PastCase(val day: LocalDate, val p50: Int, val p85: Int?, val projected: Int, val took: Int)
+data class PastCase(val day: LocalDate, val p50: Int, val p85: Int?, val projected: Int?, val took: Int)
 
 /** A delivered release of the base with its replayed forecasts, oldest first, one at least. */
 data class PastRelease(val project: BaseProject, val title: String, val end: LocalDate, val cases: List<PastCase>)
 
 /** A work item on any past day (machine-learning R15): what it was from its creation, then from each day something happened to it. */
-private class Life(item: FlowItem, events: List<RecordedEvent>) {
+internal class Life(item: FlowItem, events: List<RecordedEvent>) {
     private val phases = mutableListOf<Pair<Long, FlowItem>>()
 
     init {
@@ -88,6 +88,23 @@ private class Life(item: FlowItem, events: List<RecordedEvent>) {
 }
 
 /**
+ * The release of a [project] that holds these work items, as they are now, when it is delivered (machine-learning § The past of
+ * the releases): [doneDay] gives the epoch day of one that is done, `null` when it is unknown, and [started] that of its
+ * milestone or of its first work item. It has the forecasts that [forecast] makes again for a past day, a release that took so many days from it.
+ */
+internal fun <T> delivered(project: BaseProject, title: String, items: List<T>, isDone: (T) -> Boolean, doneDay: (T) -> Long?, started: Long?, forecast: (day: LocalDate, took: Int) -> PastCase?): PastRelease? {
+    val done = items.filter(isDone)
+    val doneOn = done.mapNotNull(doneDay).sorted()
+    if (items.size < MIN_ITEMS || done.size * 100 < items.size * MIN_DONE_PERCENT || doneOn.isEmpty()) return null
+    fun doneAt(percent: Int) = doneOn[Percentiles.rank(doneOn.size, percent) - 1]
+    val end = doneAt(95)
+    val start = minOf(started ?: Long.MAX_VALUE, doneAt(5))
+    if (end - start < MIN_DAYS) return null
+    val cases = (start + FIRST_DAY..end step EVERY_DAYS.toLong()).mapNotNull { day -> forecast(LocalDate.fromEpochDays(day), maxOf(1, (end - day).toInt())) }
+    return if (cases.isEmpty()) null else PastRelease(project, title, LocalDate.fromEpochDays(end), cases)
+}
+
+/**
  * The delivered releases of a [project] and what its forecast gave on their past days (machine-learning § The past of the
  * releases), one after the other, from what the base holds of it: its [items], without those closed without being done,
  * and their [events] of [REPLAYED_KINDS]. The dates of a release are those of its milestone in [milestones], when it has
@@ -106,25 +123,16 @@ fun pastReleases(
     val lives = items.map { Life(it, byItem[it.id].orEmpty()) }
     val dated = milestones.associateBy { it.title }
     fun replayed(title: String, own: List<FlowItem>): PastRelease? {
-        val done = own.filter { isDone(it, nearFinalStates) }
-        val doneOn = done.mapNotNull { doneDay(it, nearFinalStates) }.sorted()
-        if (own.size < MIN_ITEMS || done.size * 100 < own.size * MIN_DONE_PERCENT || doneOn.isEmpty()) return null
-        fun doneAt(percent: Int) = doneOn[Percentiles.rank(doneOn.size, percent) - 1]
-        val end = doneAt(95)
         val started = epochDay(dated[title]?.startDate) ?: own.mapNotNull { epochDay(it.releaseSince) }.minOrNull()
-        val start = minOf(started ?: Long.MAX_VALUE, doneAt(5))
-        if (end - start < MIN_DAYS) return null
-        val cases = (start + FIRST_DAY..end step EVERY_DAYS.toLong()).mapNotNull { day ->
-            val known = lives.mapNotNull { it.on(day) }
+        return delivered(project, title, own, { isDone(it, nearFinalStates) }, { doneDay(it, nearFinalStates) }, started) { on, took ->
+            val known = lives.mapNotNull { it.on(on.toEpochDays()) }
             val left = known.count { it.release == title && !isDone(it, nearFinalStates) }
-            if (left < MIN_OPEN) return@mapNotNull null
-            val on = LocalDate.fromEpochDays(day)
+            if (left < MIN_OPEN) return@delivered null
             val forecast = monteCarloForecast(weeklyThroughputSamples(known, nearFinalStates, "$on", sampleWeeks), left.toDouble(), REPLAY_TRIALS)
-            val p50 = forecast.p50 ?: return@mapNotNull null
+            val p50 = forecast.p50 ?: return@delivered null
             val pace = teamThroughput(known, nearFinalStates, "$on", throughputWeeks).perWeek
-            PastCase(on, p50 * DAYS_PER_WEEK, forecast.p85?.times(DAYS_PER_WEEK), round(left / pace * DAYS_PER_WEEK).toInt(), maxOf(1, (end - day).toInt()))
+            PastCase(on, p50 * DAYS_PER_WEEK, forecast.p85?.times(DAYS_PER_WEEK), round(left / pace * DAYS_PER_WEEK).toInt(), took)
         }
-        return if (cases.isEmpty()) null else PastRelease(project, title, LocalDate.fromEpochDays(end), cases)
     }
     return lives.map { it.now }.filter { !it.release.isNullOrEmpty() }.groupBy { it.release!! }.asSequence().mapNotNull { (title, own) -> replayed(title, own) }
 }

@@ -43,13 +43,39 @@ internal class Asked(val by: String? = null, val due: String? = null, private va
     /** Whether the due date of the scenario is no day; an empty field leaves the release its own. */
     val badDue: Boolean get() = !due.isNullOrBlank() && typedDay(due) == null
 
-    /** Whether the address takes the work item [number] out. */
-    fun takesOut(number: Long): Boolean = "$number" in without
+    /** Whether the address takes out the work item that the page names by this [value]. */
+    fun takesOut(value: String): Boolean = value in without
+
+    /** The due date that the address gives to the release of [row], when it is another one. */
+    fun otherDue(row: Readiness): LocalDate? = due?.let(::typedDay)?.takeIf { it != row.dueDate }
 
     /** The change that the address asks of the release of [row], among the work items that are [left] in it; `null` when it changes nothing. */
-    fun change(row: Readiness, left: List<Long>): Change? =
-        if (badDue) null else Change(left.filter(::takesOut).toSet(), due?.let(::typedDay)?.takeIf { it != row.dueDate }).takeIf { it != Change() }
+    fun change(row: Readiness, left: List<Long>): Change? = if (badDue) null else Change(left.filter { takesOut("$it") }.toSet(), otherDue(row)).takeIf { it != Change() }
 }
+
+/** An [item] that remains in a release, in its workflow [state] (machine-learning R49): the page writes its [ref], and the address names it by its [value]. */
+internal class Remaining(val item: WorkItem, val state: String?, val ref: ItemRef, val value: String)
+
+/** What the panels "By when, really?" and "What if" read of a release, of one tracker or [ofProduct] (machine-learning R48, R49; product R67). */
+internal interface Questioned {
+    val row: Readiness
+    val corrected: CorrectedDates?
+
+    /** The share that ends each week, as far as the latest date of the page, and what the chance by the day asked was worth (machine-learning R48). */
+    val weeks: List<WeekShare>
+    val dayWorth: ChanceWorth?
+
+    /** The end that the page reads first, and what it becomes under the change that the address asks (machine-learning R49). */
+    val end: ReleaseEnd?
+    val scenario: Scenario?
+
+    /** The work items that remain, the least advanced first (machine-learning R49). */
+    val left: List<Remaining>
+    val ofProduct: Boolean get() = false
+}
+
+/** The share that ends each week, as far as the latest date that the page of the release of [row] gives (machine-learning R48). */
+internal fun CorrectedDates.weeks(row: Readiness): List<WeekShare> = byWeek(listOfNotNull(p50, p85, row.forecastP50, row.forecastP85, row.dueDate).max())
 
 /** A day that a person typed; `null` when it is not one. */
 private fun typedDay(text: String): LocalDate? = runCatching { LocalDate.parse(text.trim()) }.getOrNull()
@@ -86,7 +112,7 @@ private fun FlowContent.badDay() = p {
  * The panel "What if" of the release of [dashboard], at [address] (machine-learning R49): what the release becomes under the change that
  * the address [asked], in one sentence then beside what it is, and the form of a change. Nothing without a date to compare.
  */
-internal fun FlowContent.whatIf(address: String, dashboard: VersionDashboard, asked: Asked) {
+internal fun FlowContent.whatIf(address: String, dashboard: Questioned, asked: Asked) {
     val now = dashboard.end ?: return
     val row = dashboard.row
     fold("what-if", message("whatIf.heading"), message("whatIf.holds"), open = asked.whatIf) {
@@ -95,8 +121,8 @@ internal fun FlowContent.whatIf(address: String, dashboard: VersionDashboard, as
             asked.badDue -> badDay()
             scenario != null -> {
                 answered(whatIfAnswer(now, scenario))
-                compared(row, now, scenario)
-                note { +message("whatIf.reads.${now.kind.name.lowercase()}") }
+                compared(row, now, scenario, projected = !dashboard.ofProduct)
+                note { +message(if (dashboard.ofProduct && now.kind == EndKind.FORECAST) "whatIf.reads.forecast.product" else "whatIf.reads.${now.kind.name.lowercase()}") }
             }
             asked.whatIf -> answered(message("whatIf.unchanged"))
         }
@@ -104,16 +130,16 @@ internal fun FlowContent.whatIf(address: String, dashboard: VersionDashboard, as
             dayField("due", message("milestones.dueDate"), asked.due?.takeIf { it.isNotBlank() } ?: row.dueDate?.toString())
             dataTable(
                 listOf(
-                    Column<Pair<WorkItem, String?>>(message("whatIf.takeOut"), Kind.CHECK) { (item) ->
+                    Column<Remaining>(message("whatIf.takeOut"), Kind.CHECK) { one ->
                         input(type = InputType.checkBox, name = "without") {
-                            value = "${item.number}"
-                            checked = asked.takesOut(item.number)
-                            attributes["aria-label"] = message("whatIf.takeOut.one", "${ItemRef(dashboard.tracker, item.number)}")
+                            value = one.value
+                            checked = asked.takesOut(one.value)
+                            attributes["aria-label"] = message("whatIf.takeOut.one", "${one.ref}")
                         }
                     },
-                    Column(message("backlog.column.item"), Kind.KEY) { (item) -> span(MONO) { linked("${ItemRef(dashboard.tracker, item.number)}", item.webUrl) } },
-                    Column(message("backlog.column.title"), Kind.MAIN) { (item) -> +item.title },
-                    Column(message("backlog.column.state"), Kind.STATE, 2) { (_, state) -> if (state == null) absent() else valueChip(state) },
+                    Column(message("backlog.column.item"), Kind.KEY) { one -> span(MONO) { linked("${one.ref}", one.item.webUrl) } },
+                    Column(message("backlog.column.title"), Kind.MAIN) { one -> +one.item.title },
+                    Column(message("backlog.column.state"), Kind.STATE, 2) { one -> if (one.state == null) absent() else valueChip(one.state) },
                 ),
                 dashboard.left, caption = message("whatIf.items"),
             )
@@ -125,12 +151,11 @@ internal fun FlowContent.whatIf(address: String, dashboard: VersionDashboard, as
 
 /** What a [scenario] changes to the end that is given [now], in one sentence (machine-learning R49). */
 private fun whatIfAnswer(now: ReleaseEnd, scenario: Scenario): String {
-    val change = scenario.change
-    val taken = change.without.size
+    val taken = scenario.taken
     val said = when {
-        change.due == null -> message("whatIf.without", taken)
-        taken == 0 -> message("whatIf.due", "${change.due}")
-        else -> message("whatIf.both", taken, "${change.due}")
+        scenario.due == null -> message("whatIf.without", taken)
+        taken == 0 -> message("whatIf.due", "${scenario.due}")
+        else -> message("whatIf.both", taken, "${scenario.due}")
     }
     val then = scenario.end ?: return "$said${colon()}${message("whatIf.nothing")}"
     val before = now.median
@@ -144,7 +169,7 @@ private fun whatIfAnswer(now: ReleaseEnd, scenario: Scenario): String {
         else -> message("whatIf.same")
     }
     val chance = when {
-        then.chance == null -> change.due?.let { due -> after?.let { if (it > due) message("whatIf.late", due.daysUntil(it)) else message("whatIf.inTime") } }
+        then.chance == null -> scenario.due?.let { due -> after?.let { if (it > due) message("whatIf.late", due.daysUntil(it)) else message("whatIf.inTime") } }
         now.chance == null -> message("whatIf.chance", "${then.chance}")
         then.chance == now.chance -> message("whatIf.chance.same", "${then.chance}")
         else -> message("whatIf.chance.instead", "${then.chance}", "${now.chance}")
@@ -152,8 +177,8 @@ private fun whatIfAnswer(now: ReleaseEnd, scenario: Scenario): String {
     return "$said${colon()}${listOfNotNull(moved, chance).joinToString(", ")}."
 }
 
-/** The figures of a release as it is, [now], beside those of the [scenario] (machine-learning R49), all of one kind. */
-private fun FlowContent.compared(row: Readiness, now: ReleaseEnd, scenario: Scenario) {
+/** The figures of a release as it is, [now], beside those of the [scenario] (machine-learning R49), all of one kind; with its [projected] end, which a product release has not (product R67). */
+private fun FlowContent.compared(row: Readiness, now: ReleaseEnd, scenario: Scenario, projected: Boolean) {
     val then = scenario.row
     // Without a cautious date, that of the throughput alone, the median is the projected end of the line above.
     val dates = when (now.kind) {
@@ -165,8 +190,8 @@ private fun FlowContent.compared(row: Readiness, now: ReleaseEnd, scenario: Scen
     fun chance(end: ReleaseEnd?) = end?.chance?.let { message("readiness.percent", "$it") } ?: NO_VALUE
     val lines = listOfNotNull(
         Triple(message("whatIf.remaining"), "${row.remaining}", "${then.remaining}"),
-        Triple(message("milestones.dueDate"), row.dueDate?.toString() ?: NO_VALUE, then.dueDate?.toString() ?: NO_VALUE).takeIf { scenario.change.due != null },
-        Triple(message("readiness.projectedEnd"), row.projectedEnd?.toString() ?: NO_VALUE, then.projectedEnd?.toString() ?: NO_VALUE),
+        Triple(message("milestones.dueDate"), row.dueDate?.toString() ?: NO_VALUE, then.dueDate?.toString() ?: NO_VALUE).takeIf { scenario.due != null },
+        Triple(message("readiness.projectedEnd"), row.projectedEnd?.toString() ?: NO_VALUE, then.projectedEnd?.toString() ?: NO_VALUE).takeIf { projected },
         dates?.let { Triple(message(it.first), date(now, now.median), date(scenario.end, scenario.end?.median)) },
         dates?.let { Triple(message(it.second), date(now, now.cautious), date(scenario.end, scenario.end?.cautious)) },
         Triple(message("whatIf.onTime"), chance(now), chance(scenario.end)).takeIf { now.chance != null || scenario.end?.chance != null },
@@ -193,7 +218,7 @@ private const val CORRECTED = "stroke-width=\"2\""
  * The panel "By when, really?" of the release of [dashboard], at [address] (machine-learning R48): the three dates of its
  * range, the chance to be done by the day that the address [asked], and the share that ends each week, drawn then in a folded table.
  */
-internal fun FlowContent.byWhen(address: String, dashboard: VersionDashboard, asked: Asked) {
+internal fun FlowContent.byWhen(address: String, dashboard: Questioned, asked: Asked) {
     val dates = dashboard.corrected ?: return
     val row = dashboard.row
     fold("by-when", message("byWhen.heading"), message("byWhen.holds"), open = asked.by != null) {
@@ -205,7 +230,7 @@ internal fun FlowContent.byWhen(address: String, dashboard: VersionDashboard, as
             }
         }
         val weeks = dashboard.weeks
-        if (weeks.isEmpty()) return@fold empty(message("byWhen.young"))
+        if (weeks.isEmpty()) return@fold empty(message(if (dashboard.ofProduct) "byWhen.young.product" else "byWhen.young"))
         question(address, "by-when") {
             dayField("by", message("byWhen.day"), asked.by)
             send(message("byWhen.ask"))
@@ -219,7 +244,7 @@ internal fun FlowContent.byWhen(address: String, dashboard: VersionDashboard, as
                 dates.p50?.let { Mark(message("byWhen.mark.corrected", "P50"), it, CORRECTED) }, dates.p85?.let { Mark(message("byWhen.mark.corrected", "P85"), it, CORRECTED) },
             ),
         )
-        note { +listOfNotNull(message("byWhen.chart"), row.dueDate?.takeIf { it < weeks.first().from }?.let { message("byWhen.chart.past", "$it") }).joinToString(" ") }
+        note { +listOfNotNull(message(if (dashboard.ofProduct) "byWhen.chart.product" else "byWhen.chart"), row.dueDate?.takeIf { it < weeks.first().from }?.let { message("byWhen.chart.past", "$it") }).joinToString(" ") }
         details {
             summary { +message("byWhen.table") }
             dataTable(

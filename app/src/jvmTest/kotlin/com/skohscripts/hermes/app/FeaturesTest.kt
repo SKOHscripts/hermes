@@ -51,7 +51,7 @@ class FeaturesTest {
         assertEquals(listOf("tracker-parts"), FEATURES.filter { installation(severalTrackers = true).refuses(it, null) != null }.map { it.id })
         // With one tracker, the page "Product" is refused, and its feature is not listed at all (product R2).
         assertEquals("The profile has one delivery tracker" to null, reason("product", installation()))
-        assertEquals(listOf("one-list", "subjects", "product", "product-release", "same-work", "people", "tracker-parts"), FEATURES.map { it.id } - installation().listed(FEATURES).map { it.id }.toSet())
+        assertEquals(listOf("one-list", "subjects", "product", "product-release", "product-dates", "same-work", "people", "tracker-parts"), FEATURES.map { it.id } - installation().listed(FEATURES).map { it.id }.toSet())
 
         // Each installation has what the one above lacks, and lacks the rest.
         val steering = "steering-block"

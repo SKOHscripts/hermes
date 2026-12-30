@@ -126,6 +126,7 @@ internal fun Application.milestonesPage(
             val rows = shown.map { it.of.name }.toSet()
             val book = withContext(Dispatchers.IO) { store.keptReleases(trackers) }
             val lines = withContext(Dispatchers.IO) { book?.counts.orEmpty().filter { one -> one.parts.any { it.source?.name in rows } }.map { book!!.line(it, day) } }
+            val dated = if (lines.isEmpty()) emptyList() else store.datedReleases(trackers, withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) } }, lines, day, call.viewer)
             val block = insights.block(call, store) { insight -> insight.fact == Fact.RELEASE_ENDS_BEFORE && insight.about.any { it.ref.tracker in rows } }
             call.respondHtml {
                 pageHead(message("milestones.pageTitle"))
@@ -144,7 +145,7 @@ internal fun Application.milestonesPage(
                         empty(message(if (shown.any { it.refreshedAt == null }) "milestones.empty" else "milestones.none"), id = "releases")
                         for (one in shown) if (one.releases.throughput.basis != ThroughputBasis.NONE) p(SECONDARY) { +one.of.said(throughputText(one.releases.throughput)) }
                     } else {
-                        if (lines.isNotEmpty()) productReleaseTable(lines)
+                        if (dated.isNotEmpty()) productReleaseTable(dated)
                         figures(shown)
                         for (one in shown) one.learned?.sentence(one.correction, one.releases.rows.any { it.forecastP50 != null })?.let { p(SECONDARY) { +one.of.said(it) } }
                         releaseTable(shown, kept, book?.joined.orEmpty())

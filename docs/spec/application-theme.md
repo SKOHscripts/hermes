@@ -233,7 +233,7 @@ no value of its own and nothing fetched from elsewhere.
   | number | a figure to compare down the column | one line, right-aligned, tabular figures |
   | text | a name, a short free text | wraps; 9rem at least, no least width in a card under 56rem |
   | labels | chips | the chips wrap and never widen their column; 12rem at least; a chip longer than 16rem, or than its cell, is cut with an ellipsis, its whole text in its title; a state in the words of HERMES, "development done", takes two lines instead |
-  | progress | a bar and its percentage | the bar takes the room, 3rem at least, with its percentage beside it and what the row adds under them; 9rem at least, no least width in a card under 56rem; the percentage without its bar under 36rem |
+  | progress | a bar and its percentage | the bar takes the room, 3rem at least, with its percentage beside it and what the row adds under them; 9rem at least, no least width in a card under 56rem; the percentage without its bar under 36rem, on one line with what the row adds once folded |
   | actions | a link or the forms of the row | one line; the name is the word of its column, "Edit", with a label that says the row (R13); forms opened in the cell wrap, and closed they take no width |
   | controls | the fields of a row | the fields wrap in the cell, each under its name; 20rem, or half of the card when it is narrower; in a card under 36rem the row is a block, what names it then its fields, and the table shows no header |
   | check | the box of a row | the box alone |
@@ -264,6 +264,8 @@ no value of its own and nothing fetched from elsewhere.
   | "Categorise" | work item, fix | score | the tracker when the product has several | author, created | |
   | "Product", trackers | tracker, open | closed, next release | access, last reading | provider | |
   | "Product", waiting | item, blocked by, days | state, release | assignee | | |
+  | the releases of the product | name, probable end | progress, remaining, due date | scope growth | state | trackers |
+  | the trackers of a product release | tracker, cautious date, ends last | remaining, median date | | | |
 
   The other tables have no rank yet: they follow R15 and R17.
 - **R17.** No page scrolls sideways, at any width of the window from 360 to 1920 px, whatever its rows hold: a title

@@ -161,9 +161,14 @@ data class CorrectedDates(
 fun correctedDates(row: Readiness, samples: List<Int>, correction: Correction, holidays: Set<LocalDate> = emptySet()): CorrectedDates? {
     if (row.forecastP50 == null) return null
     val median = monteCarloForecast(samples, row.remaining.toDouble()).p50?.times(DAYS_PER_WEEK) ?: return null
-    fun after(miss: Double) = end(row.projectedFrom, median, miss, holidays)
-    val dates = CorrectedDates(after(correction.half), after(correction.cautious), null, median, correction, row.projectedFrom, holidays)
-    return dates.copy(chance = row.dueDate?.let(dates::chanceBy))
+    return correctedDates(median, row.projectedFrom, row.dueDate, correction, holidays)
+}
+
+/** The corrected dates of a release that half of the trials end in [median] calendar days, counted [from] a day, and the chance to hold its [due] date (machine-learning R64, R65). */
+fun correctedDates(median: Int, from: LocalDate, due: LocalDate?, correction: Correction, holidays: Set<LocalDate> = emptySet()): CorrectedDates {
+    fun after(miss: Double) = end(from, median, miss, holidays)
+    val dates = CorrectedDates(after(correction.half), after(correction.cautious), null, median, correction, from, holidays)
+    return dates.copy(chance = due?.let(dates::chanceBy))
 }
 
 /**
