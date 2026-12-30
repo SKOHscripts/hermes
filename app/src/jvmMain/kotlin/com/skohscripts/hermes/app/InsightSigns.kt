@@ -99,10 +99,7 @@ internal class Signs(all: List<Reached>, kinds: Set<InsightKind>, private val st
     private suspend fun late(of: Reached, known: List<InsightItem>, links: TrackerLinks?, day: kotlinx.datetime.LocalDate, worth: (Int) -> Reliability): List<Insight> {
         val delivery = of.profile.deliveryTracker
         val cached = known.map { it.item }
-        val (milestones, releases) = withContext(Dispatchers.IO) {
-            val milestones = store.milestones(delivery.apiUrl, delivery.project)
-            milestones to releases(of.profile, cached, milestones, day, store.stateDurations(delivery.apiUrl, delivery.project), store.historyReadAt(delivery.apiUrl, delivery.project) != null)
-        }
+        val (milestones, releases) = withContext(Dispatchers.IO) { store.milestones(delivery.apiUrl, delivery.project) to store.releasesOf(of, cached, day) }
         val learned = Learned(of.record?.project, of.record?.past)
         val places by lazy { toDoOrder(of, cached, links, "$day") }
         return releases.rows.mapNotNull { row ->
@@ -122,6 +119,11 @@ internal class Signs(all: List<Reached>, kinds: Set<InsightKind>, private val st
         val plan = OneList(listOf(toDoModel(of, cached, links, store, oneOffLimit = 0, day)), day).plan
         return (plan.queues.flatMap { queue -> queue.lines.map { it.line.item } } + plan.waiting.flatMap { it.group.items }).distinct().withIndex().associate { (place, item) -> item to place }
     }
+}
+
+/** The releases of the tracker [of] on [day], from its work items [cached], as their pages give them. */
+internal fun LocalStore.releasesOf(of: Reached, cached: List<WorkItem>, day: kotlinx.datetime.LocalDate): Releases = of.profile.deliveryTracker.let { delivery ->
+    releases(of.profile, cached, milestones(delivery.apiUrl, delivery.project), day, stateDurations(delivery.apiUrl, delivery.project), historyReadAt(delivery.apiUrl, delivery.project) != null)
 }
 
 /** What remains of the [release] of a tracker among its work items, as the facts read them (insights § The kinds). */

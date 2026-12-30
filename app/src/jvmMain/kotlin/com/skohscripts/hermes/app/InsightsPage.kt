@@ -8,6 +8,7 @@ import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.insights.ANSWERS_READ
 import com.skohscripts.hermes.core.insights.Answered
+import com.skohscripts.hermes.core.insights.Effect
 import com.skohscripts.hermes.core.insights.Fact
 import com.skohscripts.hermes.core.insights.Growth
 import com.skohscripts.hermes.core.insights.Insight
@@ -548,6 +549,14 @@ private fun FlowContent.insight(one: Pointed, sight: Sight) = section("card") {
         summary { +message("insights.origin") }
         insight.release?.let { chanceOrigin(it, insight.others, sight) }
         insight.trend?.let { for (line in it.origin()) p { +line } }
+        insight.effect?.takeIf { it.counts }?.let { effect ->
+            p {
+                +message("insight.effect.origin")
+                if (insight.fact == Fact.RELEASE_ENDS_BEFORE) +" ${message("insight.effect.moved")}"
+                +" "
+                whatIf(effect.link, effect.out)
+            }
+        }
         if (insight.items.isNotEmpty()) ul {
             for (item in insight.items.take(LISTED)) li {
                 div("actions") {
@@ -591,14 +600,17 @@ private fun Trend.origin(): List<String> {
 
 /** What the chance of a [release] that holds too much rests on (insights K4): its page explains it, and shows there what it becomes without the work items [moved]. */
 private fun FlowContent.chanceOrigin(release: LateRelease, moved: List<InsightItem>, sight: Sight) {
-    val page = releaseAddress(release.title, release.tracker)
     p {
         +message("insight.TOO_MUCH.origin")
         +" "
-        a(href = page + if (moved.isEmpty()) "" else moved.joinToString("&", "?", "#what-if") { "without=${it.ref.number}" }) { +message(if (moved.isEmpty()) "insight.openRelease" else "insight.TOO_MUCH.whatIf", release.named) }
+        whatIf(release.link, moved)
     }
     if (moved.isNotEmpty() && sight.found.unread.keys.any { it.name == release.tracker }) p { +message("insight.TOO_MUCH.unlinked") }
 }
+
+/** The link to the page of a [release], which compares it there with what it becomes without the work items [out], if any (machine-learning R49). */
+private fun FlowContent.whatIf(release: ReleaseLink, out: List<InsightItem>) =
+    a(href = release.address + if (out.isEmpty()) "" else out.joinToString("&", "?", "#what-if") { "without=${it.ref.number}" }) { +message(if (out.isEmpty()) "insight.openRelease" else "insight.TOO_MUCH.whatIf", release.name) }
 
 /** The button of [act], which a screen reader names [spoken] where several say the same; [orElse], the link to its work item in its tracker when nobody may send its form (insights R10). */
 private fun FlowContent.act(one: Pointed, act: Act, sight: Sight, spoken: String? = null, orElse: Boolean = false) {
@@ -650,7 +662,16 @@ private fun Insight.sentences(): List<List<Any>> {
     }
     val several = if (fact != Fact.HOLDS && who is Int) ".several" else ""
     val holds = if (fact != Fact.HOLDS) "" else (if (label.isEmpty()) "" else ".postponed") + if (byTracker.keys == setOf(subject.ref.tracker)) "" else ".trackers"
-    return listOf("insight.$fact$holds$several", "insight.$fact.changes$several", "insight.$fact.suggests$several").map { pieces(it, arguments) }
+    val (said, changes, suggests) = listOf("insight.$fact$holds$several", "insight.$fact.changes$several", "insight.$fact.suggests$several").map { pieces(it, arguments) }
+    return listOf(said, changes + effectSentence(), suggests)
+}
+
+/** What the suggestion changes to its release, at the end of what the insight changes; nothing when it is too little (insights R5). */
+private fun Insight.effectSentence(): List<Any> {
+    if (unweighed) return listOf(" " + message("insight.effect.unknown"))
+    val effect = effect?.takeIf { it.counts } ?: return emptyList()
+    val key = if (effect.after == null) "nothing" else if (effect.days <= 0) "chance" else if (effect.points > 0) "both" else "date"
+    return listOf(" ") + pieces("insight.effect.$key", listOf(effect.out, effect.link, effect.days, "${effect.date}", "${effect.before.chance}", "${effect.chance}"))
 }
 
 /** The sentences of what K5 to K8 counted, with the figure of each tracker of a product of several (insights § The sentences of the signs). */
@@ -673,7 +694,7 @@ private fun Trend.sentences(fact: Fact, byTracker: Map<String?, Int>): List<List
 
 /** The sentences of a release that holds too much, out of which HERMES suggests to move the work items [moved], when they are enough (insights § The sentences of the signs). */
 private fun LateRelease.sentences(moved: List<InsightItem>): List<List<Any>> {
-    val arguments: List<Any> = listOf(this, "$chance", "$due", spare, "$then", "${date ?: ""}", late, moved, next.orEmpty())
+    val arguments: List<Any> = listOf(link, "$chance", "$due", spare, "$then", "${date ?: ""}", late, moved, next.orEmpty())
     fun said(vararg keys: String?) = keys.filterNotNull().flatMapIndexed { index, key -> (if (index > 0) listOf(" ") else emptyList()) + pieces("insight.TOO_MUCH$key", arguments) }
     return listOf(
         said(""),
@@ -700,18 +721,22 @@ private fun namedOf(items: List<InsightItem>): List<Any> =
 
 private fun text(piece: Any): String = when (piece) {
     is InsightItem -> "${piece.ref}"
-    is LateRelease -> piece.named
+    is ReleaseLink -> piece.name
     else -> "$piece"
 }
 
-/** The release as the other pages name it: with its tracker, when the product has several (product R12). */
-private val LateRelease.named: String get() = listOfNotNull(title, tracker).joinToString(" · ")
+/** A release in a sentence: its [name], with its tracker when the product has several (product R12), and the [address] of its page. */
+private class ReleaseLink(val name: String, val address: String)
+
+private val LateRelease.link: ReleaseLink get() = ReleaseLink(listOfNotNull(title, tracker).joinToString(" · "), releaseAddress(title, tracker))
+private val LateRelease.named: String get() = link.name
+private val Effect.link: ReleaseLink get() = ReleaseLink(listOfNotNull(title, tracker).joinToString(" · "), releaseAddress(title, tracker))
 
 /** Writes the [pieces] of a sentence, each work item as a link to its tracker, and a release as a link to its page. */
 private fun FlowOrPhrasingContent.sentence(pieces: List<Any>) = pieces.forEach {
     when (it) {
         is InsightItem -> linked(text(it), it.item.webUrl)
-        is LateRelease -> a(href = releaseAddress(it.title, it.tracker)) { +text(it) }
+        is ReleaseLink -> a(href = it.address) { +text(it) }
         else -> +text(it)
     }
 }

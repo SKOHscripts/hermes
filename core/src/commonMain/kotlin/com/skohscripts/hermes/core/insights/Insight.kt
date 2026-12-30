@@ -53,6 +53,9 @@ data class Insight(
     val release: LateRelease? = null,
     val trend: Trend? = null,
     val reliability: Reliability? = null,
+    /** What the suggestion changes to the release that it takes work out of (R5): `null` when it takes none out, until it is computed, and when it could not be, [unweighed]. */
+    val effect: Effect? = null,
+    val unweighed: Boolean = false,
 ) {
     val items: List<InsightItem> get() = about + others
 
@@ -72,6 +75,14 @@ data class Insight(
 
     /** The open work items it concerns: its weight when it changes the chance of no release (R5). */
     val concerned: Int get() = release?.left?.size ?: trend?.weight ?: those.size
+
+    /** The open work items that the suggestion takes out of their release, by the tracker and the title of this one (insights § What a suggestion changes to a release). */
+    val leaving: Map<Pair<String?, String>, List<InsightItem>> get() = when (fact) {
+        Fact.DONE_ELSEWHERE -> about
+        // Of several, it is their blocker that moves.
+        Fact.RELEASE_ENDS_BEFORE -> others.takeIf { it.size == 1 }.orEmpty()
+        else -> emptyList()
+    }.filter { !it.lifted }.mapNotNull { one -> one.item.milestone?.let { (one.ref.tracker to it) to one } }.groupBy({ it.first }, { it.second })
 
     /** The figure whose growth brings back an insight that was put aside (R11): the work items it concerns, by how many days a release is late, or what a [trend] says. */
     val figure: Int get() = release?.late ?: trend?.figure ?: concerned
