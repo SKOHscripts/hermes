@@ -287,6 +287,13 @@ changes, what to do, and how often it was right. The person reads five lines, an
   - K5 to K8 and K10 need the work items of the cache alone: they are there with the learning and its record off. That of K5 to K8 says
     that a prediction needs 60 work items at least, in the whole product, or, until they are computed for the first time,
     that HERMES is computing it.
+  - Where the past of the product is too short for one of K5 to K8 (§ The kinds), its line says what is missing, then the first day
+    on which it may be checked, when the work items known today give one: "Not checked: this sign needs 30 weeks of past. It
+    can be checked from 2027-07-14 at the earliest." Such a kind is not counted among those that were checked (R4).
+    - K5: 12 weeks since the first work item. K7: 30 weeks since it.
+    - K6: 20 work items that were still open after 180 days, opened 360 days ago or more. A project of 360 days or more where
+      fewer than 10 open ones are 180 days old is checked without them: it has nothing of that age to point out.
+    - K8: a subject with 20 work items opened 90 days ago or more, in the 2 years that are read, and 20 without it.
   - K10 needs, in each tracker, what says its usual pace. The line names each tracker that lacks it: "Not checked: the usual pace
     needs 60 work items, and 29 weeks of past with work done in 4 of them at least." From 22 November to 23 January, it says "Not
     checked from 22 November to 23 January: this sign was not measured at the end of a year.", for a tracker alone when its
@@ -784,7 +791,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   `InsightsTest.kt::saysWhyTheLinksAreNotKnown`, `LateReleasesPageTest.kt::saysWhyNothingIsPredicted`,
   `LateProductReleasesPageTest.kt::saysWhyTheyAreNotChecked`,
   `LateProductReleasesPageTest.kt::namesThoseThatAreNotCountedWhole`, `TrendsPageTest.kt::saysWhyNothingIsPredicted`); the kinds
-  that the profile hides (`InsightsTest.kt::hidesTheKindsOfSeveralTrackers`); the keys and their bounds
+  whose past is too short, with the first day it may be checked (`TrendsTest.kt::saysFromWhichDayItCanBeChecked`,
+  `TrendsPageTest.kt::saysThatThePastIsTooShort`), and those that the profile hides (`InsightsTest.kt::hidesTheKindsOfSeveralTrackers`); the keys and their bounds
   (`ProfileTest.kt::readsWhatTheInsightsWatch`).
 - R18: each kind has one test where it holds and one just under its threshold: K1
   (`InsightKindsTest.kt::holdsTheOthers`, `InsightKindsTest.kt::leavesOutWhatWaits`), K2

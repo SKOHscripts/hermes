@@ -151,7 +151,7 @@ private class Sight(
         kind.needsLinks -> found.unread.toList()
         kind == InsightKind.K10 -> found.signed?.noPace?.toList() ?: listOf(null to SignUnread.COMPUTING)
         kind in publicWorth -> listOfNotNull(
-            if (kind.needsSubjects && insights.trackers.none { it.profile.namesSubjects() }) SignUnread.NO_SUBJECT else if (found.read < SIGN_ITEMS) SignUnread.YOUNG else if (found.signed == null) SignUnread.COMPUTING else null,
+            if (kind.needsSubjects && insights.trackers.none { it.profile.namesSubjects() }) SignUnread.NO_SUBJECT else if (found.read < SIGN_ITEMS) SignUnread.YOUNG else if (found.signed == null) SignUnread.COMPUTING else if (kind in found.signed.tooShort) SignUnread.TOO_SHORT else null,
         ).map { null to it }
         kind.predicts -> insights.signs.trackers.mapNotNull { one -> (if (one.record?.project == null) SignUnread.NOT_RECORDED else if (found.signed == null) SignUnread.READING else found.signed.unread[one])?.let { one to it } } +
             listOfNotNull(found.signed?.unread?.get(null)?.let { null to it })
@@ -552,7 +552,11 @@ private fun FlowContent.checks(sight: Sight) {
                     settingLink(insights.trackers.first().profile, "insights.postponed", sight.viewer)
                 }
                 for ((one, why) in sight.unchecked(kind)) under {
-                    +of(one, message("insight.unchecked.$why", "$SIGN_ITEMS"))
+                    if (why == SignUnread.TOO_SHORT) {
+                        +listOfNotNull(message("insight.unchecked.$why.$kind"), sight.found.signed!!.tooShort[kind]?.let { message("insight.unchecked.$why.from", "$it") }).joinToString(" ")
+                    } else {
+                        +of(one, message("insight.unchecked.$why", "$SIGN_ITEMS"))
+                    }
                     val key = when (why) {
                         LinksUnread.NOT_DESCRIBED -> "dependencies.headings"
                         SignUnread.NOT_RECORDED -> "learning.record"

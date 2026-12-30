@@ -19,6 +19,7 @@ import com.skohscripts.hermes.core.insights.isEndOfYear
 import com.skohscripts.hermes.core.insights.publicLate
 import com.skohscripts.hermes.core.insights.publicWorth
 import com.skohscripts.hermes.core.insights.reliability
+import com.skohscripts.hermes.core.insights.tooShort
 import com.skohscripts.hermes.core.insights.trendReplays
 import com.skohscripts.hermes.core.insights.trends
 import com.skohscripts.hermes.core.learning.Change
@@ -38,7 +39,7 @@ import kotlinx.datetime.minus
 import java.time.LocalDate
 
 /** Why a kind that predicts is not checked in a tracker, for the releases of the product or in the whole product (insights R17). */
-internal enum class SignUnread { NOT_RECORDED, READING, YOUNG, NO_PAST, NO_PRODUCT_PAST, COMPUTING, NO_SUBJECT, NO_PACE, END_OF_YEAR }
+internal enum class SignUnread { NOT_RECORDED, READING, YOUNG, NO_PAST, NO_PRODUCT_PAST, COMPUTING, NO_SUBJECT, TOO_SHORT, NO_PACE, END_OF_YEAR }
 
 /**
  * What the signs say of the product (insights § The kinds): the [insights], the trackers where K4 is [unread], each with the reason, those where
@@ -52,6 +53,8 @@ internal class Signed(
     val uncounted: List<ReleaseCount>,
     /** The trackers where K10 is not checked, each with the reason, `null` for all of them. */
     val noPace: Map<Reached?, SignUnread>,
+    /** The kinds of the whole product whose past is too short, each with the first day on which it may be checked, when one is known (R17). */
+    val tooShort: Map<InsightKind, kotlinx.datetime.LocalDate?>,
 )
 
 /**
@@ -122,12 +125,13 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
             insights += trends(items, day, worth.filterValues { it.passes }.keys).map { it.copy(reliability = worth.getValue(it.fact.kind)) }
             worth.filterValues { !it.passes }.toMutableMap()
         }
+        val tooShort = withContext(Dispatchers.Default) { tooShort(read.items.values.flatten(), day, trends) }
         val noPace = mutableMapOf<Reached?, SignUnread>()
         if (drops) {
             val (found, worth) = withContext(Dispatchers.Default) { drops(read, day, noPace) }
             if (worth.passes) insights += found else notRight[InsightKind.K10] = worth
         }
-        last = asked to Signed(insights, unread, hidden, notRight, chances, productChances, uncounted, noPace)
+        last = asked to Signed(insights, unread, hidden, notRight, chances, productChances, uncounted, noPace, tooShort)
     }
 
     /** K10 in each tracker that is [read], on the last whole day before it was: without what was done since, its pace would seem to drop. With what it was worth over all of them, and [noPace], where it is not checked [today]. */
