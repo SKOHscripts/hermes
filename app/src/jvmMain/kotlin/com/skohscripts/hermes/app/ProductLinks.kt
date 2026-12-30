@@ -272,9 +272,9 @@ internal fun FlowOrPhrasingContent.far(item: FarItem, titled: Boolean = item.ref
     if (titled && item.status == BlockerStatus.CLOSED) +" ${message("elsewhere.closed")}"
 }
 
-/** A blocker of another project, which says that its state is unknown (product R18, R19). */
+/** A blocker of another project, which says that its state is unknown (product R18, R19), and what it asks when it is a request (R77). */
 internal fun FlowOrPhrasingContent.farBlocker(item: FarItem, linkStyle: String? = null) {
-    far(item, linkStyle = linkStyle)
+    far(item, titled = item.ref == null || item.request, linkStyle)
     if (item.status == BlockerStatus.UNREAD && item.name.isNotEmpty()) +" ${message(if (item.ref == null) "elsewhere.stateUnknown" else "dependencyPanel.unread")}"
 }
 

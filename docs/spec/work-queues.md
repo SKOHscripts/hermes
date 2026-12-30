@@ -296,8 +296,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   the profile gives the address of a work item, and followed by "(further down its queue, not shown)" when its line is one that the
   limit leaves out of a queue (`plan-order.md` R4), a request as "<request word> #<number>", linked when the profile
   gives the address of a request, or a circle as "Circle: #a waits for #b, #b waits for #a" (`plan-order.md` R7), and under a work item of
-  another tracker or a request that HERMES read whole, for you alone, before which day it will probably not be closed (`machine-learning.md` R71). A request that
-  HERMES read whole (`product.md` R77) has its title after its number, "(closed)" when it is, and leads to its own address when the profile gives none; "Items
+  another tracker, a request that HERMES read whole among them, for you alone, before which day it will probably not be closed (`machine-learning.md` R71). Such a
+  request (`product.md` R77) is a blocker of another project: once a refresh found it in a text, it has its name, `desk#101`, then its title, and leads to its own address. Once closed, it blocks no more; "Items
   held", each as "#<number> <title>" on its line. Under it, "+ 1 more blocker." or "+ <h> more blockers." when groups
   are left out.
 - **R29.** When the plan has inconsistencies, the page lists them under "Inconsistencies to fix", each as "<kind>
@@ -588,7 +588,7 @@ the plan, where the product owner sets the initiatives and copies the list for t
   (`ToDoPageTest.kt::saysWhatEachLineStillWaitsFor`); a line after unblocking (`plan-order.md` R8).
 - R28: both headings, a cached blocker, an unknown one with and without the address, a request with and without the
   address, a blocker that the limit hides, a circle, the groups left out (`ToDoPageTest.kt::showsTheWaitingList`).
-- R27, R28: a request that HERMES read whole, with its title, its address and "(closed)", and one that it did not (`TakenTest.kt::namesTheRequestsThatAreReadWhole`).
+- R27, R28: a request that HERMES read whole, with its name, its title and its address, a closed one, which blocks no more, and one that it did not read (`TakenTest.kt::namesTheRequestsThatAreReadWhole`).
 - R29: the kinds with their counts and links (`ToDoPageTest.kt::listsTheInconsistenciesOnThePage`).
 - R30: the default, a limit kept, an input that changes nothing, the one-off parameter, both sentences
   (`ToDoPageTest.kt::keepsTheQueueLimit`).
@@ -766,7 +766,7 @@ least one character, and every list holds strings of at least one character:
 | R20 | `PlanItems.kt` | `WorkQueuesTest.kt` |
 | R21 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | Performance | `WorkQueues.kt`, `Initiatives.kt` | `WorkQueuesBudgetTest.kt` |
-| R22 to R34 | `ToDoPage.kt`, `ToDoView.kt`, `RefreshRoute.kt`, `Taken.kt` (`requestsOf`), `to-do.js` | `ToDoPageTest.kt`, `TakenTest.kt` |
+| R22 to R34 | `ToDoPage.kt`, `ToDoView.kt`, `RefreshRoute.kt`, `ProductLinks.kt` (`farBlocker`), `to-do.js` | `ToDoPageTest.kt`, `TakenTest.kt` |
 | R35 | `Texts.kt`, `messages.properties`, `messages_fr.properties` | `TextsTest.kt`, `LaunchTest.kt` |
 | R36, R37 | `ReleasePlan.kt`, `Themes.kt` (`processingOrder`) | `ReleasePlanTest.kt`, `ConformanceReplayTest.kt` |
 | R38, R39 | `ToDoPage.kt`, `ToDoView.kt`, `to-do.js` | `ToDoPageTest.kt` |
@@ -783,8 +783,7 @@ least one character, and every list holds strings of at least one character:
   "+ 7 more" and in no copy: the one work item that somebody had chosen by hand was the one that the list hid.
 - **A number alone is looked for in every tracker outside "To do"** (2026-12-30, #461, R43): a person knows a request by its number, and most often one tracker alone has it
   open. When several have it, HERMES does not choose.
-- **The title of a request that blocks** (2026-12-30, #461, R28): its number says nothing to who does not open the other tracker. It costs a reading by number, and
-  the copies take it, as the team that receives the list has no HERMES to look it up.
+- **The title of a request that blocks** (2026-12-30, #461, R28): its number says nothing to who does not open the other tracker. The copies take it, as the team that receives the list has no HERMES to look it up.
 - **Its inconsistencies are not listed, but one** (2026-12-30, #461, R43): "no priority" and "without assignee" ask for a change in the tracker of others. One that is
   blocked without a blocker is in no queue and in no waiting group: without that line, the list would lose it.
 - **A field in the panel** (2026-12-30, #461, R43): a tracker that HERMES only reads has no form for its work items (`backlog.md` R9), and may have

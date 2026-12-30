@@ -292,8 +292,8 @@ taken alone.
     no assignee and no day is ever sent. A **dry run** of its own holds back both, on when the tracker is new or gets that access (`dry-run.md` R2): it has its card on
     "Synchronise" as any other tracker (R4), and nothing there says that HERMES only reads this tracker.
   - An **address of one of its issues**, in a description or a comment, names that request, as the address of any work item of the product (R18, R20).
-    In a blocked-by section too: a request that HERMES holds is one blocker, with its title and its state, in place of a number, and blocks no more once
-    it is closed, once its status is one of the `solvableStatuses` or once its row says so. One that HERMES does not hold stays a number. What a synchronisation
+    In a blocked-by section too: a request that HERMES holds is one blocker of the product in place of a number, with its title on "To do" and in the panels
+    of the dependencies, and blocks no more once it is closed, once its status is one of the `solvableStatuses` or once its row says so. One that HERMES does not hold stays a number. What a synchronisation
     writes and what WALL-E reads do not change: for them, it is a request (`dependencies.md` R45).
   - A pair of the page **"Links"**, a request and its work item, is known: each is under "Mentioned with" on the row of the other, and HERMES never proposes the
     two as the same work.

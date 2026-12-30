@@ -74,6 +74,8 @@ data class FarItem(
     val followed: Boolean = false,
     /** Whether that move led back to the project of the text: a number of its own. */
     val mine: Boolean = false,
+    /** Whether it is a request of a tracker that HERMES reads whole (product R77): its number says nothing to who waits for it. */
+    val request: Boolean = false,
 ) {
     /** What the pages call it: `lib#7` in the product, its address outside. */
     val name: String get() = ref?.toString() ?: address
@@ -301,7 +303,7 @@ fun crossLinks(trackers: List<LinkedTracker>, same: List<Set<ItemRef>> = emptyLi
         val nearFinal = one.profile.dependencies?.nearFinalStates.orEmpty()
         one.items.map { item ->
             val ref = ItemRef(one.name, item.number)
-            ref to FarItem(item.webUrl, item.title, blockerStatus(DependencyItem(item.number, item.state == WorkItemState.OPEN, item.labels), nearFinal), ref)
+            ref to FarItem(item.webUrl, item.title, blockerStatus(DependencyItem(item.number, item.state == WorkItemState.OPEN, item.labels), nearFinal), ref, request = one.profile.deliveryTracker.followed)
         }
     }.toMap()
     // What the links say of a work item that no cache holds.
