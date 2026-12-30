@@ -670,6 +670,21 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 > the four waves of Phase 8. Take hermes#30 first, or remove the link if it no longer holds. _Read in the trackers on
 > 26 December._
 
+#### Read on the suite
+
+On 2026-12-30 (#256), HERMES read the 379 issues of the three repositories and pointed out nothing: no open issue held three others
+that day. Replayed on five days of December, with the links of 30 December, it had something to say on four of them. Six insights
+stood, all true once read in the trackers:
+
+- K1 on wip#23, hermes#114, wip#26, hermes#257 and hermes#220, which each held three open issues or more;
+- K3 on wip#73 and Kairos#388, still open while the same work was done in hermes#232.
+
+What this says of each kind:
+
+- **K1 and K3 are useful, judged by reading**, one by one, and not by a measure: nobody counted what would have been done without them.
+- **No kind that predicts has proved useful here yet.** The past of the suite is too short for K5 to K8 (R17), and K4 needs a due date, which no
+  open milestone has.
+
 ### Errors and edge cases
 
 - *First start, or a project of under 60 work items*: only the facts are computed. For K5 to K8, the 60 work items are
@@ -823,7 +838,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 Acceptance, by the owner:
 
 - **A1.** On the suite, the facts of the day are read one by one: each is true, and at least half of them were not
-  known.
+  known. Read on 2026-12-30 (§ Read on the suite): nothing that day; on five days of December replayed, six insights, each true. Whether
+  they were known is for the owner to say.
 - **A2.** After 4 weeks of use on the reference project, the owner says of each kind whether it stays.
 
 ### Out of scope / deferred
