@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.time.Clock
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -316,6 +317,77 @@ class CatchUpTest {
         }
         assertEquals(0, fake.writeAttempts)
         assertEquals(emptyList(), err)
+    }
+
+    /** A tracker that holds [history], with a comment of the last closed work item, and that notes what it is asked for: [events] and [comments], by work item; [then] runs once it gave either. */
+    private inner class Asked(val then: suspend (Asked) -> Unit = {}) {
+        val events = mutableListOf<Long>()
+        val comments = mutableListOf<Long>()
+        val fake = history().apply { setFamily(settings.project, WorkItemFamily(FamilyItem(3, "Three", comments = listOf(HumanComment("Ana Example", "Blocked by #1.", "2026-01-15T08:00:00Z"))))) }
+        val tracker = object : DeliveryTracker by tracker(fake) {
+            override suspend fun labelEvents(number: Long) = tracker(fake).labelEvents(number).also { events += number; then(this@Asked) }
+            override suspend fun family(number: Long) = tracker(fake).family(number).also { comments += number; then(this@Asked) }
+        }
+    }
+
+    private class Moving(private var time: Instant = Instant.parse("2026-03-18T10:00:00Z")) : Clock() {
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+        override fun withZone(zone: ZoneId) = this
+        override fun instant() = time
+        fun minute() { time = time.plusSeconds(60) }
+    }
+
+    /** The work items whose labels the base dates from the tracker. */
+    private fun dated() = base().use { base -> base.events(settings.apiUrl, settings.project).filter { it.kind == EventKind.LABEL_ADDED && it.fromTracker }.map { it.number }.toSet() }
+
+    /** machine-learning R57: a reading of the history that starts before the refresh is recorded in the base loses nothing of what it read: the base has it all when the reading ends, comments included, and the tracker is asked once. */
+    @Test
+    fun recordsWhatCameBeforeItsWorkItem() = runTest {
+        val moving = Moving()
+        LocalStore.open(dir.resolve("hermes.db"), moving).use { store ->
+            openRecord(example, dir, err::add, moving)!!.use { record ->
+                // The refresh is recorded a minute later, while the third one is read.
+                val asked = Asked { if (it.events.size == 3 && it.comments.size == 2) { moving.minute(); record.refreshed(tracker(it.fake).workItems(), null) } }
+                store.replaceProjectCache(settings.apiUrl, settings.project, tracker(asked.fake).workItems(), emptyList())
+                assertEquals(3, backfillHistory(asked.tracker, store, settings, example.dependencies, example.requestLink, record).items)
+                assertEquals(listOf(3L, 2L, 1L) to listOf(3L, 2L, 1L), asked.events to asked.comments)
+            }
+        }
+        assertEquals(setOf(1L, 3L), dated())
+        base().use { base ->
+            assertEquals(0, base.counts().waiting)
+            assertEquals(listOf("Blocked by #1."), base.comments(settings.apiUrl, settings.project)[3L]?.map { it.body })
+        }
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * machine-learning R57: a base that missed what was read, as the run was cut before the refresh was recorded, takes it in the first reading from the events that
+     * HERMES keeps: the tracker is asked for the older comments alone, and for the events of a work item that changed since. A refresh recorded meanwhile has nothing asked twice.
+     */
+    @Test
+    fun takesWhatTheBaseMissed() = runTest {
+        val moving = Moving()
+        var refresh: (suspend () -> Unit)? = null
+        val asked = Asked { refresh?.let { refresh = null; it() } }
+        val items = tracker(asked.fake).workItems()
+        LocalStore.open(dir.resolve("hermes.db"), moving).use { store ->
+            suspend fun run(does: suspend (Record) -> Unit) = openRecord(example, dir, err::add, moving)!!.use { does(it) }
+            store.replaceProjectCache(settings.apiUrl, settings.project, items, emptyList())
+            run { backfillHistory(asked.tracker, store, settings, example.dependencies, example.requestLink, it) }
+            assertEquals(listOf("learning base: the history read of 3 work item(s) is kept until a refresh has recorded them"), err)
+            store.replaceProjectCache(settings.apiUrl, settings.project, items.map { if (it.number == 1L) it.copy(labels = it.labels + "late") else it }, emptyList())
+            asked.comments.clear()
+            run { record ->
+                record.keepsHistory(asked.tracker) { numbers, at -> store.keptHistory(settings, example.dependencies, numbers, at) }
+                record.refreshed(items, null)
+                refresh = { moving.minute(); record.refreshed(items, null) }
+                assertEquals(FirstReading(3), record.readWaiting(asked.tracker))
+            }
+        }
+        assertEquals(listOf(3L, 2L, 1L, 1L) to listOf(3L, 2L, 1L), asked.events to asked.comments)
+        assertEquals(setOf(1L, 3L), dated())
+        base().use { base -> assertEquals(0 to setOf(3L), base.counts().waiting.toInt() to base.comments(settings.apiUrl, settings.project).keys) }
     }
 
     /** machine-learning R8: what is forgotten while a reading of the history runs stays so: the work items read after that bring no comment back. */

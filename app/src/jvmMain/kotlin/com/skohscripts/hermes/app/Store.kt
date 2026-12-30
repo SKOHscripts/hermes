@@ -106,8 +106,8 @@ internal suspend fun backfillHistory(
     val held = holding(dependencies, settings.workItemLink, requestLink)
     val states = dependencies?.workflowStates.orEmpty()
     val blockedLabel = dependencies?.blockedLabel?.ifEmpty { null }
-    // What was read of a work item stands as long as this is the same: a renamed milestone or label leaves the time of change alone.
-    fun seen(item: WorkItem) = "${item.updatedAt} ${item.milestone} ${item.labels.sorted()} $states $blockedLabel"
+    // What the base could not take when it was read, comments included: the refresh is still to be recorded there (machine-learning R57).
+    val missed = mutableMapOf<Long, ItemEvents>()
     // Each with whether it is for good: refused once, which may be a failure in passing, a work item is asked for again after the others.
     val refused = mutableMapOf<Long, Boolean>()
     val patience = Patience()
@@ -125,7 +125,7 @@ internal suspend fun backfillHistory(
     fun settle(): BackfillCounts? = store.transaction {
         // The history of tens of thousands of closed work items is a request for each: only the open ones are read (R38).
         items = store.workItems(settings.apiUrl, settings.project).filter { tracker.pages == null || it.state == WorkItemState.OPEN }
-        val current = items.associate { it.number to seen(it) }
+        val current = items.associate { it.number to dependencies.seen(it) }
         events.values.removeIf { current[it.number] != it.seen }
         left = items.filter { it.number !in events && refused[it.number] != true }.sortedByDescending { it.closedAt }
         if (left.isNotEmpty()) return@transaction null
@@ -162,9 +162,10 @@ internal suspend fun backfillHistory(
         val asked = record?.now() ?: Instant.now()
         val read = brought.remove(item.number)
             ?: patience.read { ItemEvents(item.number, tracker.milestoneEvents(item.number), tracker.labelEvents(item.number), asked) }
-        events[item.number] = KeptEvents(item.number, seen(item), read.milestoneEvents, read.labelEvents)
+        events[item.number] = KeptEvents(item.number, dependencies.seen(item), read.milestoneEvents, read.labelEvents)
+        missed -= item.number
         try {
-            record?.recordHistory(tracker, read)
+            record?.recordHistory(tracker, read)?.let { missed[item.number] = it }
         } catch (_: TrackerException) {
             // Its older comments were refused: the work item still waits in the base, which asks for them again (machine-learning R57).
         }
@@ -185,7 +186,12 @@ internal suspend fun backfillHistory(
 
     try {
         while (true) {
-            withContext(Dispatchers.IO) { settle() }?.let { return it }
+            val asked = record?.now() ?: Instant.now()
+            withContext(Dispatchers.IO) { settle() }?.let { counts ->
+                // Nothing of these changed until now: what was read of them stands as if it were asked now.
+                record?.recordMissed(missed.values.filter { it.number in events }.map { it.copy(askedAt = asked) })
+                return counts
+            }
             for ((index, item) in left.withIndex()) {
                 val ahead = index % READ_AHEAD == 0
                 at(events.size, items.size, ahead || item.number !in brought)
@@ -316,6 +322,18 @@ private suspend fun readHierarchy(tracker: DeliveryTracker, patience: Patience, 
 }
 
 private const val HIERARCHY_SETTING = "hierarchy"
+
+/** The events kept of the last reading of the history (storage R25), of the work items of [numbers] for which they stand [at] an instant, noted before this looks at the cache. */
+internal fun LocalStore.keptHistory(settings: DeliveryTrackerSettings, dependencies: DependencySettings?, numbers: Set<Long>, at: Instant): List<ItemEvents> {
+    val events = if (numbers.isEmpty()) emptyList() else kept<List<KeptEvents>>(settings, CUT_EVENTS).orEmpty().filter { it.number in numbers }
+    if (events.isEmpty()) return emptyList()
+    val current = workItems(settings.apiUrl, settings.project).associate { it.number to dependencies.seen(it) }
+    return events.filter { current[it.number] == it.seen }.map { ItemEvents(it.number, it.milestones, it.labels, at) }
+}
+
+/** What was read of the history of a work item stands as long as this is the same: a renamed milestone or label leaves the time of change alone. */
+private fun DependencySettings?.seen(item: WorkItem) =
+    "${item.updatedAt} ${item.milestone} ${item.labels.sorted()} ${this?.workflowStates.orEmpty()} ${this?.blockedLabel?.ifEmpty { null }}"
 
 /** Forgets the events read: the next reading of the history asks for every work item (storage R26). */
 internal fun LocalStore.forgetHistory(settings: DeliveryTrackerSettings) = saveSetting(settings.apiUrl, settings.project, CUT_EVENTS, "")

@@ -8,6 +8,7 @@ import com.skohscripts.hermes.conformance.RedmineRelation
 import com.skohscripts.hermes.conformance.RedmineVersion
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.learning.EventKind
 import com.skohscripts.hermes.core.learning.LEAVING
 import com.skohscripts.hermes.core.learning.SUGGESTIONS
 import com.skohscripts.hermes.core.product.LinkKind
@@ -15,6 +16,7 @@ import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.providers.redmine.RedmineProject
 import com.skohscripts.hermes.providers.requestLink
+import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -62,11 +64,12 @@ class PagedReadingTest {
     private var before: suspend (Int) -> FakeResponse? = { null }
     private var pages = 0
 
-    private val profile = parseProduct(
+    private val product = parseProduct(
         """{"name": "team", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "group/app"},
             {"name": "desk", "provider": "redmine", "apiUrl": "$API", "project": "desk", "role": "requests", "history": true, "parts": ["backlog"]}]},
             "dependencies": {"headings": ["Blocked by"], "workflowStates": ["status:New", "status:In progress"]}}""",
-    ).followed.single()
+    )
+    private val profile = product.followed.single()
     private val settings = profile.deliveryTracker
 
     @AfterTest
@@ -76,15 +79,15 @@ class PagedReadingTest {
         id, subject, "$updated", project = 7, status = if (id % 10 == 0L) 2 else 3, version = 3, parent = parent, createdOn = "2026-02-01T08:00:00Z", closedOn = if (id % 10 == 0L) null else "2026-03-01T09:00:00Z",
     )
 
-    private fun reached(hours: Int = 24, record: Record? = null): Reached {
-        val client = HttpClient(MockEngine { request ->
-            val query = request.url.parameters.names().associateWith { request.url.parameters[it]!! }
-            val listed = request.url.encodedPath == "/issues.json" && query["limit"] != "1"
-            val answer = (if (listed) before(++pages) else null) ?: fake.handle(request.method.value, request.url.encodedPath, query, request.headers["X-Redmine-API-Key"])
-            respond(answer.body, HttpStatusCode.fromValue(answer.status), headersOf(*answer.headers.map { (name, value) -> name to listOf(value) }.toTypedArray()))
-        })
-        return Reached(profile.copy(deliveryTracker = settings.copy(refreshAfterHours = hours)), RedmineProject(API, "desk", { TEST_TOKEN }, client, retries = 0), DryRun(store, settings), record, name = "desk")
-    }
+    private fun client() = HttpClient(MockEngine { request ->
+        val query = request.url.parameters.names().associateWith { request.url.parameters[it]!! }
+        val listed = request.url.encodedPath == "/issues.json" && query["limit"] != "1"
+        val answer = (if (listed) before(++pages) else null) ?: fake.handle(request.method.value, request.url.encodedPath, query, request.headers["X-Redmine-API-Key"])
+        respond(answer.body, HttpStatusCode.fromValue(answer.status), headersOf(*answer.headers.map { (name, value) -> name to listOf(value) }.toTypedArray()))
+    })
+
+    private fun reached(hours: Int = 24, record: Record? = null) =
+        Reached(profile.copy(deliveryTracker = settings.copy(refreshAfterHours = hours)), RedmineProject(API, "desk", { TEST_TOKEN }, client(), retries = 0), DryRun(store, settings), record, name = "desk")
 
     private fun auto(of: Reached, refreshing: Mutex = Mutex()) = AutoRefresh(listOf(of), store, err::add, listOf(refreshing), { TEST_TOKEN }, pause = { waited += it; delay(20) }) { time.now }
 
@@ -312,5 +315,32 @@ class PagedReadingTest {
         val counts = backfillHistory(one.tracker, store, one.profile.deliveryTracker, one.profile.dependencies, one.profile.requestLink, null)
         assertEquals(25, counts.items)
         assertEquals("2026-04-02", items().first { it.number == 20L }.stateSince)
+    }
+
+    /** machine-learning R57: a base that missed the past of the open work items, which nothing asks for again, takes it from what HERMES keeps before the replay of the start, and the tracker is asked for nothing. */
+    @Test
+    fun takesThePastThatTheBaseMissed() = runBlocking<Unit> {
+        fake.put(issue(20).copy(changes = listOf(RedmineChange("2026-04-02T08:00:00Z", "status_id", 1, 2))))
+        val one = reached()
+        auto(one).use { auto ->
+            auto.start()
+            until("the project is read") { wasRead() }
+        }
+        // The base is not there when the past is read.
+        backfillHistory(one.tracker, store, settings, profile.dependencies, profile.requestLink, null)
+        val directory = createTempDirectory("paged-missed")
+        fun <T> base(read: (LearningStore) -> T) = LearningStore.open(directory.resolve(LEARNING_FILE)).use(read)
+        fun waiting() = base { it.waiting(API, "desk", 500).size }
+        openRecord(product.recorded().first(), directory, err::add, time)!!.use { record ->
+            val asked = HttpClient(MockEngine { error("nothing is asked") })
+            val desk = reach(product, product.read.map { LiveSecret(TEST_TOKEN) }, product.read.map { DryRun(store, it.deliveryTracker) }, Stores(store, record, emptyList())) { asked }.last().record!!
+            desk.refreshed(items(), null)
+            assertEquals(250, waiting())
+            record.replay().join()
+            // The closed ones wait for ever.
+            assertEquals(225, waiting())
+            assertEquals(setOf("2026-02-01", "2026-04-02"), base { it.events(API, "desk") }.filter { it.number == 20L && it.kind == EventKind.STATE_ENTERED && it.fromTracker }.map { it.day }.toSet())
+        }
+        assertEquals(emptyList(), err.toList())
     }
 }
