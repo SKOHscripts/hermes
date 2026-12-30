@@ -150,14 +150,16 @@ no value of its own and nothing fetched from elsewhere.
   monospace over its name, a note beside the number when it has one, in a chip when it calls for attention (R8). A
   figure that is a day is never cut in two: on a narrow screen it takes the width of two figures. What the figures
   rest on is said under them in the same card, after a separator, in the secondary colour ("Releases",
-  `backlog.md` R15; the dashboard of a version, `forecast.md` R17). "Categorise" has its figures too
+  `backlog.md` R15; the dashboard of a version, `forecast.md` R17, whose card starts with its answer, in a larger text,
+  and names each of its rows). "Categorise" has its figures too
   (`categorisation.md` R10), as have the overview of the themes, which folds the form of a new theme at its end, and
   the report of a theme (`themes.md` R4, R8, R11). When a page folds a part, the part is a folded panel of the
   theme: a title, then a line in the secondary colour that says what the panel holds, and, but for the runs of
   "Sync log" and the sections of "Settings", an identifier by which an address leads to it (`feature-guide.md` R2). The
   folded panels come after the content ("To do", `work-queues.md` R22, R38 to R40; "Releases", `backlog.md` R15,
   `forecast.md` R28), or
-  under the figures it explains ("Where this comes from" on the page of a release, `machine-learning.md` R66), or
+  under the figures they explain ("By when, really?", "What if" and "Where this comes from" on the page of a release,
+  `machine-learning.md` R48, R49, R66), or
   above the list when the content is a list without an end in sight: between the filters and the list on "Work
   items" (`backlog.md` R1, R6), above the table on "Themes" (`dependencies.md` R37). Panels that follow one
   another above a list stand side by side on one row, each as wide as the others and never narrower than

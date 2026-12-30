@@ -48,9 +48,9 @@ class CorrectedDatesPageTest {
 
     /**
      * A project that did two work items a week, one of its release and one of none, for as many releases of ten weeks as
-     * [delivered], the last one ended the week before today; and the release 1.0, with eight open work items and its [due] date.
+     * [delivered], the last one ended the week before today; and the release 1.0, with the work items that are [left], eight or more, and its [due] date.
      */
-    private fun tracker(settings: DeliveryTrackerSettings, delivered: Int, due: String?): GitLabTracker {
+    private fun tracker(settings: DeliveryTrackerSettings, delivered: Int, due: String?, left: Long = 8): GitLabTracker {
         fun weeksAgo(weeks: Int) = "${LocalDate.parse(TODAY).minusWeeks(weeks.toLong())}"
         fun done(week: Int, number: Long, release: String?) =
             WorkItem(number, "Done $number", WorkItemState.CLOSED, "", milestone = release, createdAt = "${weeksAgo(400)}T09:00:00Z", closedAt = "${weeksAgo(week)}T09:00:00Z")
@@ -59,7 +59,7 @@ class CorrectedDatesPageTest {
             listOf(done(week, 1000L + week, null), done(week, 2000L + week, release))
         }
         val milestones = (0 until delivered).map { Milestone(LAST - it.toLong(), "0.${LAST - it}", false, weeksAgo(10 * (it + 1)), null) } + Milestone(50, "1.0", true, null, due)
-        val open = (1L..8L).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "", milestone = "1.0", createdAt = "${TODAY}T08:00:00Z") }
+        val open = (1L..left).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "", milestone = "1.0", createdAt = "${TODAY}T08:00:00Z") }
         val fake = FakeGitLab(TEST_TOKEN).apply { addProject(settings.project, done + open, milestones) }
         return GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake), retries = 0)
     }
@@ -68,7 +68,7 @@ class CorrectedDatesPageTest {
      * The [path] as it is served once the tracker was read, by a record or [recorded] by none, whose past was [replayed] or not
      * yet, on a new installation, to a view [shared] by a link or not; [libDelivered] says what a second tracker of the product delivered, when it has one.
      */
-    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null): String {
+    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null, left: Long = 8): String {
         val dir = createTempDirectory("corrected-dates-test")
         val store = LocalStore.open(dir.resolve("hermes.db"), clock)
         val roles = RoleStore(store, rounds = 1000)
@@ -76,7 +76,7 @@ class CorrectedDatesPageTest {
         val record = if (recorded) openRecord(profile, dir, err::add, clock, milestones = store::milestones) else null
         val several = libDelivered != null
         val trackers = listOfNotNull(
-            Reached(profile, tracker(delivery, delivered, due), writing(profile, store), record, "app".takeIf { several }),
+            Reached(profile, tracker(delivery, delivered, due, left), writing(profile, store), record, "app".takeIf { several }),
             libDelivered?.let { Reached(lib, tracker(lib.deliveryTracker, it, due), writing(lib, store), record?.of(lib), "lib") },
         )
         lateinit var html: String
@@ -134,6 +134,24 @@ class CorrectedDatesPageTest {
     }
 
     /**
+     * forecast R17: the card of a release starts with its answer, from its corrected dates and chance, and names each row of its
+     * figures. Beyond ten years, it gives no date, nor do the panels. Without a corrected chance, that of the trials does not stand beside a corrected date.
+     */
+    @Test
+    fun answersFromTheCorrectedDates() {
+        assertParts(
+            page("/milestones/1.0", delivered = 5), "With what past releases really took median date, corrected",
+            "Probably done around 2026-04-28, and by 2026-07-07 to be cautious. 82 % chance to be done by its due date, 2026-06-30. Today, at the pace of the team progress",
+        )
+        assertParts(page("/milestones/1.0", delivered = 5, left = 800), "; the cautious date is more than 10 years away. 0 % chance", "in half of them; in 15 out of 100, it takes more than 10 years.")
+        assertParts(
+            page("/milestones/1.0?without=1", delivered = 1, left = 1000), "No date within 10 years at this pace. 0 % chance to be done by its due date, 2026-06-30.",
+            "it takes more than 10 years in half of the cases.", "Without this work item: still more than 10 years away, still 0 % chance to be on time.",
+        )
+        assertParts(page("/milestones/1.0", delivered = 0), "Probably done around 2026-05-11, and by 2026-10-19 to be cautious. That holds its due date, 2026-06-30.")
+    }
+
+    /**
      * machine-learning R64: a project without a delivered release is corrected by public projects, 28 days times 1.89 and
      * times 7.68, and one plain sentence says so, and that its own past counts from its first release; it has no corrected
      * chance (R65). From that first one, both count, and the chance shows.
@@ -178,6 +196,90 @@ class CorrectedDatesPageTest {
         assertEquals("0 %", chance(page("/milestones/1.0", delivered = 12, due = "2026-03-10")))
     }
 
+    /** The panel [id] of a page, from its first tag to its end; empty without one. */
+    private fun fold(html: String, id: String) = html.substringAfter("<details class=\"fold\" id=\"$id\"", "").let { rest ->
+        // A panel may hold a folded table: its end is that of the last one opened in it.
+        var depth = 1
+        Regex("<details|</details>").findAll(rest).firstOrNull { tag -> depth += if (tag.value == "<details") 1 else -1; depth == 0 }?.let { rest.substring(0, it.range.first) }.orEmpty()
+    }
+
+    /**
+     * machine-learning R48: the panel "By when, really?" is closed when the page opens. It gives the days that 10, 50 and 85 % of
+     * the outcomes do not exceed, the share of each week, as bars and in a table that adds up to 100 %, and the chance to be done by a day
+     * that the address asks, with what it was worth: that of the due date is the corrected chance of the page.
+     */
+    @Test
+    fun saysByWhenReally() {
+        fun asked(by: String, delivered: Int = 5) = fold(page("/milestones/1.0?by=$by", delivered), "by-when")
+        val closed = fold(page("/milestones/1.0", delivered = 5), "by-when")
+        assertFalse(" open" in closed.substringBefore(">"), closed)
+        assertParts(closed, "If this release strays from its forecast as the past ones did, it ends by 2026-03-30 in 1 case out of 10, by 2026-04-28 in half of them, and by 2026-07-07 in 85 out of 100.", "Week of Ends that week Done by its end")
+        assertTrue("<form action=\"/milestones/1.0#by-when\" method=\"get\">" in closed && "role=\"status\"" !in closed, closed)
+        val weeks = rows(closed).drop(1)
+        assertEquals("2026-03-16", weeks.first()[0])
+        assertTrue(weeks.last()[0].endsWith(" and later") && weeks.last()[2] == "100 %", "${weeks.last()}")
+        assertEquals(100, weeks.sumOf { it[1].removeSuffix(" %").toInt() })
+        // The lines of the due date, of the two dates at the pace of the team and of the two corrected ones.
+        for (mark in listOf("due 2026-06-30", "P50 2026-04-16", "P85 2026-04-16", "P50 corrected 2026-04-28", "P85 corrected 2026-07-07")) assertTrue(">$mark</text>" in closed, "$mark\n$closed")
+
+        val due = asked("2026-06-30")
+        assertTrue(" open" in due.substringBefore(">") && "value=\"2026-06-30\"" in due, due)
+        assertParts(due, "82 % chance to be done by 2026-06-30. Too few past releases had such a chance to say what it is worth.")
+        assertParts(asked("2026-06-30", delivered = 12), "89 % chance to be done by 2026-06-30. Such chances held for 11 of 11 past releases.")
+        assertParts(asked("2026-03-18"), "No chance to be done by 2026-03-18: the forecast starts on 2026-03-18.")
+        assertTrue("<p role=\"alert\">A date is written YYYY-MM-DD.</p>" in asked("soon"))
+        // A due date that has passed is on no week.
+        val late = fold(page("/milestones/1.0", delivered = 5, due = "2026-03-10"), "by-when")
+        assertTrue(">due " !in late && "The due date, 2026-03-10, has passed." in late, late)
+        // No chance without a delivered release (R65), so neither shares nor question.
+        val young = fold(page("/milestones/1.0?by=2026-06-30", delivered = 0), "by-when")
+        assertParts(young, "by 2026-05-11 in half of them, and by 2026-10-19 in 85 out of 100.", "come with the first delivered release of this project")
+        assertFalse("<form" in young || "<svg" in young, young)
+        assertEquals("", fold(page("/milestones/1.0?by=2026-06-30", delivered = 5, recorded = false), "by-when"))
+    }
+
+    /**
+     * machine-learning R49: the panel "What if" is closed when the page opens. The address of a change opens it on one sentence, then the
+     * figures of the release as it is beside those of the change, all of the kind that the page reads first: the corrected
+     * ones, those of the trials without a record and on a shared page, which has the panel too. An address that changes nothing says so.
+     */
+    @Test
+    fun comparesWhatIf() {
+        fun asked(query: String, delivered: Int = 5, due: String? = "2026-06-30", recorded: Boolean = true, shared: Boolean = false) =
+            fold(page("/milestones/1.0$query", delivered, due, recorded, shared = shared), "what-if")
+        val closed = asked("")
+        assertTrue(" open" !in closed.substringBefore(">") && "role=\"status\"" !in closed, closed)
+        assertTrue("<form action=\"/milestones/1.0#what-if\" method=\"get\">" in closed, closed)
+        assertEquals((1..8).map { "Open $it" }, rows(closed).drop(1).map { it[2] })
+
+        val four = asked("?due=2026-06-30&without=1&without=2&without=3&without=4&without=99")
+        assertTrue(" open" in four.substringBefore(">"), four)
+        // Two weeks of work in place of four: their 14 days count for 24, so 36 days in place of 41.
+        assertParts(four, "Without these 4 work items: 5 days earlier, 85 % chance to be on time instead of 82 %.", "Both columns read the corrected dates")
+        assertEquals(
+            listOf(
+                listOf("Figure", "As it is", "With this change"), listOf("Work items remaining", "8", "4"), listOf("Projected end", "2026-04-16", "2026-04-01"),
+                listOf("Median date, corrected", "2026-04-28", "2026-04-23"), listOf("Cautious date, corrected", "2026-07-07", "2026-06-23"), listOf("Chance to be on time", "82 %", "85 %"),
+            ),
+            rows(four.substringBefore("<form")),
+        )
+        assertEquals(4, Regex("<input[^>]*checked").findAll(four).count())
+
+        assertParts(asked("?due=2026-09-30"), "Due on 2026-09-30: 90 % chance to be on time instead of 82 %.", "Due date 2026-06-30 2026-09-30", "Median date, corrected 2026-04-28 2026-04-28")
+        assertParts(asked("?due=2026-09-30", due = null), "Due on 2026-09-30: 90 % chance to be on time.")
+        assertParts(asked("?due=2026-09-30&without=8"), "Without this work item, and due on 2026-09-30: the date does not move, as the forecast counts whole weeks, 90 % chance to be on time instead of 82 %.")
+        assertParts(asked("?" + (1..8).joinToString("&") { "without=$it" }), "Without these 8 work items: nothing remains to do.")
+        for (same in listOf("?due=2026-06-30", "?due=", "?without=99")) assertParts(asked(same), "Nothing changes: tick a work item, or type another due date.")
+        assertTrue("<p role=\"alert\">A date is written YYYY-MM-DD.</p>" in asked("?due=soon&without=1"))
+        // Without a delivered release, no corrected chance: that of the trials does not stand beside corrected dates.
+        assertParts(asked("?due=2026-05-01", delivered = 0), "Due on 2026-05-01: the median date is 10 days after it.")
+
+        val query = "?without=1&without=2&without=3&without=4"
+        val alone = asked(query, recorded = false)
+        assertParts(alone, "Without these 4 work items: 15 days earlier, still 100 % chance to be on time.", "Median date (P50) 2026-04-16 2026-04-01", "Both columns read the dates at the pace of the team")
+        assertEquals(visible(alone), visible(asked(query, shared = true)))
+    }
+
     /**
      * machine-learning R66: the panel "Where this comes from" is closed when the page opens, and gives the four lines of each
      * figure of the page. Without a record, it says that nothing was measured.
@@ -212,7 +314,7 @@ class CorrectedDatesPageTest {
         for (path in listOf("/milestones/1.0", "/milestones")) {
             val html = page(path, delivered = 5, shared = true)
             assertParts(html, "Read-only view, shared by a link.", "2026-04-16")
-            assertFalse("orrected" in html || "id=\"origin\"" in html, html)
+            assertFalse("orrected" in html || "id=\"origin\"" in html || "id=\"by-when\"" in html, html)
         }
     }
 

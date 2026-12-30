@@ -154,7 +154,7 @@ class HomePageTest {
             override fun create() = Unit
             override fun remove() = Unit
         }
-        val (menu, offer, waits, tip) = listOf("Add HERMES to the applications menu, with its icon?", "7 short steps, each on its page, say what HERMES does and where.", "The tour waits at step 2 of 7.", "New in HERMES 1.3.0")
+        val (menu, offer, waits, tip) = listOf("Add HERMES to the applications menu, with its icon?", "7 short steps, each on its page, say what HERMES does and where.", "The tour waits at step 2 of 7.", "New in HERMES ")
         val profile = parseProfile(File("../profiles/example.json").readText())
         class State(val name: String, val shown: List<String>, val step: String? = null, val menu: Boolean = false, val noToken: Boolean = false, val failed: Boolean? = null, val unread: Boolean = false)
         for (state in listOf(

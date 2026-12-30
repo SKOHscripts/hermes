@@ -127,6 +127,32 @@ class CorrectedDatesTest {
     }
 
     /**
+     * machine-learning R48: the share that ends in each week is what the chance by its Sunday adds to that by the Sunday
+     * before, so that the bars add up to 100 and never contradict a chance. The last one holds what ends after the week of the
+     * latest day asked. Over 26 weeks, a bar holds several.
+     */
+    @Test
+    fun givesTheShareByWeek() {
+        val dates = correctedDates(row(), samples, correction(five, project, today))!!
+        val weeks = dates.byWeek(dates.p85!!)
+        // From the week of Monday 2 March to that of 22 June, then what ends later.
+        assertEquals(List(17) { today.plus(it, DateTimeUnit.WEEK) }, weeks.dropLast(1).map { it.from })
+        assertEquals(WeekShare(LocalDate(2026, 6, 29), null, 100 - weeks[16].by, 100), weeks.last())
+        assertEquals(100, weeks.sumOf { it.share })
+        for (week in weeks.dropLast(1)) assertEquals(listOf(1, dates.chanceBy(week.from.plus(6, DateTimeUnit.DAY))), listOf(week.weeks, week.by))
+        // Ten in all, the public misses a quarter each: three of them by 15 March, one more by the 22nd, two by the 29th, then
+        // one and the first of the five, on Monday 30 March: 7.5, 10, 15 and 27.5 %, rounded down.
+        assertEquals(listOf(0, 7, 3, 5, 12), weeks.take(5).map { it.share })
+        val long = dates.byWeek(today.plus(400, DateTimeUnit.DAY))
+        assertEquals(listOf(100, 20), listOf(long.sumOf { it.share }, long.size - 1))
+        assertTrue(long.dropLast(1).all { it.weeks == 3 })
+        // The first day that 10 % of the outcomes do not exceed.
+        assertTrue(dates.chanceBy(dates.p10!!)!! >= 10 && dates.chanceBy(dates.p10!!.plus(-1, DateTimeUnit.DAY))!! < 10)
+        // Without a delivered release of the project, no chance (R65), so no share.
+        assertEquals(emptyList(), correctedDates(row(), samples, correction(emptyList(), project, today))!!.byWeek(today))
+    }
+
+    /**
      * machine-learning R64: on histories drawn from one law, whatever its spread, the corrected cautious date holds for
      * 85 % of the releases that follow. Forty histories of 100 past releases, each followed by 100 more: the rank read is
      * about the 85th of 100, as the public ones weigh 5 beside them, whose expected share is 85/101; the standard error of the share of a history, 3.6 points, gives 0.6

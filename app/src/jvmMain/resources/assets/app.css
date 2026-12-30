@@ -184,9 +184,20 @@ html:has(.stay) { scroll-padding-bottom: calc(var(--target) + var(--space-5)); }
 /* A drawing takes its size here, as every length of a page (R5): the burn-up of a version, as wide as a text at
    most; the bar of a release on the roadmap, as wide as its column and as tall as a line. */
 .dashboard svg { width: 100%; max-width: var(--doc-measure); height: calc(var(--space-8) * 4); overflow: visible; }
+/* The share of the outcomes that end each week (docs/spec/machine-learning.md R48): 14 lines of a note high, one for the
+   name of each mark, so that its texts never meet. A name covers the lines that pass under it. */
+.dashboard .weeks { height: calc(var(--line-note) * 14); font-size: var(--type-body-s); }
+.weeks rect { fill: var(--text-2); }
+.weeks .later { fill: none; stroke: var(--text-2); }
+.weeks text { fill: var(--text); stroke: var(--card); stroke-width: var(--space-1); paint-order: stroke; font-variant-numeric: tabular-nums; }
+@media (max-width: 40rem) { .weeks .value { display: none; } }
 td > svg { width: 100%; min-width: var(--card-min); height: var(--line-body-m); overflow: visible; }
 /* A day as a figure is never cut in two (R11); the narrow screen gives it the room, with the tables below. */
 .figures .figure-day { white-space: nowrap; }
+/* The answer of a card, before its figures (docs/spec/forecast.md R17), and the name of the kind of dates of a row, close to it. */
+.answer { font-size: var(--type-headline-xs); line-height: var(--line-headline-xs); font-weight: var(--weight-medium); max-width: none; }
+.answer ~ .note { margin-top: var(--space-4); }
+.answer ~ .note + .figures { margin-top: var(--space-1); }
 /* What the figures of a card rest on, under them: quieter, after a separator (R11). */
 .method { margin-top: var(--space-4); padding-top: var(--space-3); border-top: var(--line-width) solid var(--separator); }
 .method p { margin: 0; max-width: var(--measure); }

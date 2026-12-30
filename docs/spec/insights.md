@@ -69,8 +69,10 @@ changes, what to do, and how often it was right. The person reads five lines, an
   - "Where this comes from" is a folded panel. Each work item has its title, its release, and what it waits for among
     those of the insight.
 - **R3.** When a page of HERMES holds the subject of an insight, it shows it above its list, 2 at most by page (key
-  `insights.perPage`), with a link to the others. "To do", "Releases", the page of a release, "Themes" and "Product"
-  do so. The weekly report proposes the 3 heaviest, which the person keeps or removes before sending.
+  `insights.perPage`), with a link to the others; the page of a release, which has no list, shows it under the card of
+  its figures, which starts with the answer that the insight qualifies (`forecast.md` R17). "To do", "Releases", the
+  page of a release, "Themes" and "Product" do so. The weekly report proposes the 3 heaviest, which the person keeps or
+  removes before sending.
   - § Where an insight is shown says which facts each page holds. The block, under the title "What HERMES sees", has
     the heaviest of them, then "<n> more" with the link to that page, <n> being those that the page holds beyond its
     bound. It stands outside what a button of the page copies. A page that holds none, and every page when

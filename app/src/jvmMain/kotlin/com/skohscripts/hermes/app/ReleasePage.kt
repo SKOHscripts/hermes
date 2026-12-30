@@ -29,6 +29,7 @@ internal fun Application.releasePages(
 ) {
     suspend fun respond(call: ApplicationCall, of: Reached?, title: String) {
         // Asked before the cache is read, as the page of work items does (storage R29).
+        val asked = Asked(call.parameters["by"], call.parameters["due"], call.parameters.getAll("without").orEmpty())
         val reading = (of?.let(::listOf) ?: covered).any { call.viewer?.reading?.invoke(it) == true }
         val shown = of?.let { one ->
             val delivery = one.profile.deliveryTracker
@@ -42,7 +43,7 @@ internal fun Application.releasePages(
                 val refreshedAt = store.refreshTime(delivery)
                 // The forecast is computed off the request thread (forecast § Non-functional requirements).
                 withContext(Dispatchers.Default) {
-                    versionDashboard(one.profile, title, items, milestones, LocalDate.parse(today()), durations, historyRead, snapshots, one.name, links, learned(one.record, call.viewer))
+                    versionDashboard(one.profile, title, items, milestones, LocalDate.parse(today()), durations, historyRead, snapshots, one.name, links, learned(one.record, call.viewer), asked)
                 } to refreshedAt
             }
         }
@@ -67,8 +68,7 @@ internal fun Application.releasePages(
                     p { +message(if (reading && shown?.second == null) "refresh.first" else "releasePage.unknown") }
                     return@page
                 }
-                block?.invoke(this)
-                versionDashboard(dashboard)
+                versionDashboard(address, dashboard, asked, block)
             }
         }
     }
