@@ -669,6 +669,19 @@ what `insights.perPage` says (0 for none), each with its fact, what HERMES sugge
 report proposes 3 of them, the four signs of version 1.5.0 after the others, each with a link "Remove": the choice is
 in the address of the report, and a shared view shows none.
 
+The "Load" page, from version 1.5.0, answers one question: can what is assigned fit in the next weeks, and if not, what can be
+taken out? It is off until you set `learning.load` to "yes" on the "Settings" page, with learning on, and it asks for a right of its own.
+Each person has one line, in alphabetical order: their open work items, the work that remains on them, in working days, and the
+working days they have in the next 4 weeks (`learning.loadWeeks`, from 1 to 12), without the holidays. Each work item
+counts for one ordinary stay in the state where somebody works on it, by the past ones of your project. "Above capacity" says
+that the middle goes past these days. Under the table, "What could wait" names the fewest work items without which the rest
+probably fits: those without a release first, then the last ones of "To do". The work without assignee has a line of its own.
+For who works part time, write their share under `learning.loadShares`, as `ana=0.5`. HERMES does not know the absences: lower the
+share of the person while one lasts. The days are an order of size: the work items count one after the other, and the time that one waits
+in its state counts too. HERMES never ranks people, gives no speed nor delay by person, suggests nobody, and shows nothing of
+this on another page, in an export or in a shared view. While the learned days are not there, the page
+counts the past stays of your project in place of them, from 20 in a state on, and says so. The rules are in the [machine learning specification](../spec/machine-learning.md).
+
 Until you set a password, anyone who reaches the application can do everything in it: a chip "No password", in the
 header of every page, says so and leads to the page that sets one, which creates the role "Admin". From then on,
 people sign in: they choose a role and enter its password, and stay signed in for 14 days. On the "Roles" page, the
@@ -676,7 +689,8 @@ administrator creates the other roles, each with its password and its rights, fr
 writer, links editor, delivery editor, full editor, administrator) or box by box. A page that a role may not read is
 greyed in the navigation and says which right it needs; a form that a role may not send is refused with the name of
 the missing right. Synchronising, the links included, writes in your trackers: it needs the right to manage the
-project. A role restricts HERMES only: give a person who must only read a tracker token that can only read.
+project. The right "Load by person" opens one page, which measures people: no preset gives it but the administrator's, and no
+role that you had before has it. A role restricts HERMES only: give a person who must only read a tracker token that can only read.
 The rules are in the [roles and permissions specification](../spec/roles-permissions.md).
 
 The "Settings" page changes your profile without an editor: one field per key, by sections, a box for each part
@@ -797,7 +811,8 @@ key of your profile or a right for example. You can search the table, or keep wh
 The navigation has two rows. The first holds "Today" and five headings: "Steer" (To do, What HERMES sees, Work
 items, Categorise, Themes), "Deliver" (Releases, Release notes), "Connect" (Links, Synchronise, Sync log), "Report" and
 "Set up" (Settings, Roles, Learning). A heading opens the first of its pages, and the second row shows the pages of
-the heading you are in. With several trackers, the heading "Report" is "Review" and holds "Report" and "Product". The cards and the tiles of "Today" stand under the same headings.
+the heading you are in. With several trackers, the heading "Report" is "Review" and holds "Report" and "Product"; it also
+holds "Load" while the load by person is on. The cards and the tiles of "Today" stand under the same headings.
 
 ## The CI robot
 

@@ -120,6 +120,12 @@ class StayCurve(stays: List<Stay>, day: Long, private val public: List<Double>, 
         return ((endedAt.getOrNull(age) ?: 0) + public) / ((there.getOrNull(age) ?: 0) + PUBLIC_STAYS)
     }
 
+    /** The chance that a new one lasts more than each number of days, from 0 to [days] (machine-learning § The load by person). */
+    fun lasting(days: Int): DoubleArray {
+        var still = 1.0
+        return DoubleArray(days + 1) { age -> if (age > 0) still *= 1 - chance(age); still }
+    }
+
     /** What remains of one that has lasted [age] days, to leave the [state] or to be closed (machine-learning R20). */
     fun remaining(age: Int, state: String? = null): Remaining {
         var still = 1.0

@@ -113,7 +113,8 @@ no value of its own and nothing fetched from elsewhere.
   and, on "Sync log", the outcome of an entry and the notes and failures of a run (green for "done", an outline
   for a note, red for a failure, `history.md` R5), and, on "Report", the state of a work item to raise (green when
   closed, `weekly-report.md` R9), and, on "Roles", a role that is not enabled (an outline, `roles-permissions.md`
-  R12), and, on "Learning", a base set aside and a restore that waits (amber, `machine-learning.md` R43, R44). The
+  R12), and, on "Learning", a base set aside and a restore that waits (amber, `machine-learning.md` R43, R44), and, on "Load", a
+  person above capacity (an outline, never a colour, `machine-learning.md` R33). The
   bar of a release on the roadmap is red when the release is late or overloaded, green when it is done, and of the
   colour of the text otherwise (parts of FCS-29 and RPT-07).
 - **R9.** A page has one main button at most, in the accent, for the action the page is there for: "Copy for the team"
@@ -437,7 +438,8 @@ no value of its own and nothing fetched from elsewhere.
   report and the documentation. A retired word comes back in a catalogue only in the keys that the table leaves to
   it.
 - **R33.** A heading of the navigation with several pages names an activity, never one of them. With several trackers
-  the heading "Report" is "Review" / "Faire le point" and holds "Report" and "Product".
+  the heading "Report" is "Review" / "Faire le point" and holds "Report" and "Product"; so it is while the load by person is on
+  (`machine-learning.md` R34), with "Load" / "Charge" last.
 
 ### Business rules and data
 
@@ -449,7 +451,7 @@ no value of its own and nothing fetched from elsewhere.
   | Steer / Piloter | To do, What HERMES sees, Work items, Categorise, Themes |
   | Deliver / Livrer | Releases, Release notes |
   | Connect / Relier | Links, Synchronise, Sync log |
-  | Report / Rapport | Report; for a product of several trackers (`product.md` R44) the heading is Review / Faire le point, with Report and Product / Produit |
+  | Report / Rapport | Report; for a product of several trackers (`product.md` R44) the heading is Review / Faire le point, with Report and Product / Produit; while the load by person is on, with Load / Charge last (R33) |
   | Set up / Configurer | Settings, Roles, Learning |
 
   Nothing opens under the pointer and no script is needed: the second row is always shown. The addresses of the

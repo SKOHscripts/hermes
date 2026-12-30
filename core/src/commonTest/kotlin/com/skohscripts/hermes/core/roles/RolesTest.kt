@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.roles.Permission.DELIVERY_READ
 import com.skohscripts.hermes.core.roles.Permission.HISTORY_READ
 import com.skohscripts.hermes.core.roles.Permission.LINKS_READ
 import com.skohscripts.hermes.core.roles.Permission.LINKS_WRITE
+import com.skohscripts.hermes.core.roles.Permission.LOAD_READ
 import com.skohscripts.hermes.core.roles.Permission.OWN_SETTINGS
 import com.skohscripts.hermes.core.roles.Permission.PROJECT_MANAGE
 import com.skohscripts.hermes.core.roles.Permission.RELEASE_NOTES_READ
@@ -24,6 +25,8 @@ class RolesTest {
         assertEquals(setOf(LINKS_WRITE, LINKS_READ, PROJECT_MANAGE, DELIVERY_READ, ADMIN_SETTINGS, OWN_SETTINGS), granted(listOf("links.write", "project.manage", "settings.admin", "everything")))
         assertEquals(setOf(WORK_ITEMS_WRITE, DELIVERY_READ, RELEASE_NOTES_WRITE, RELEASE_NOTES_READ, HISTORY_READ), granted(listOf("workItems.write", "releaseNotes.write", "history.read")))
         assertEquals(emptySet(), granted(listOf("view", "")))
+        // What measures people comes with no other right (machine-learning R34).
+        assertFalse(LOAD_READ in granted(Permission.entries.filter { it != LOAD_READ }.map { it.key }))
 
         val roles = mapOf("Editor" to role("links.write"), "Off" to role("settings.admin", enabled = false))
         assertEquals(setOf(LINKS_WRITE, LINKS_READ), permissionsOf("Editor", roles))

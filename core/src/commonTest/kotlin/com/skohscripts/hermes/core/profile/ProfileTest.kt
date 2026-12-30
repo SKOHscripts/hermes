@@ -425,6 +425,20 @@ class ProfileTest {
         )
     }
 
+    /** machine-learning R33, R34, R36: the load by person is off without its key and covers 4 weeks, from 1 to 12; a share of full time goes from 0.1 to 1, the smallest one for a person of several usernames, whatever the case, and 1 for the others. */
+    @Test
+    fun readsTheLoadByPerson() {
+        fun with(keys: String) = valid.dropLast(1) + ", \"learning\": {$keys}}"
+        assertEquals(listOf(false, 4, emptyList<String>()), parseProfile(with("")).learning!!.let { listOf(it.load, it.loadWeeks, it.loadShares) })
+        val read = parseProfile(with(""""load": true, "loadWeeks": 12, "loadShares": ["ana=0.5", "Bo = 1.0", "bo-m=0.25"]""")).learning!!
+        assertEquals(listOf(true, 12), listOf(read.load, read.loadWeeks))
+        assertEquals(listOf(0.5, 0.25, 1.0, 1.0), listOf(setOf("Ana"), setOf("bo", "bo-m"), setOf("bo"), setOf("cy")).map(read::shareOf))
+        assertEquals(
+            listOf("learning.loadWeeks: expected a whole number from 1 to 12") + (0..4).map { "learning.loadShares[$it]: expected a username, = and a share of full time from 0.1 to 1, as ana=0.5" },
+            assertFailsWith<ProfileException> { parseProfile(with(""""loadWeeks": 13, "loadShares": ["ana", "ana=0.05", "ana=1.5", "ana=half", "=0.5"]""")) }.problems,
+        )
+    }
+
     /**
      * machine-learning R36, R38: the `learning` object of a profile is optional; its keys have their defaults, the record
      * on, learning off, which needs the record, no project excluded, no learning source, the comments read and the copies of 7 days and 4 weeks, and a

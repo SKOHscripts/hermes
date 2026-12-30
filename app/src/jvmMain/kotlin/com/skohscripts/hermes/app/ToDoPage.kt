@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.forecast.Throughput
 import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.product.FarItem
+import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.SubjectSource
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.product.numberOf
@@ -109,6 +110,11 @@ internal class OneList(val models: List<ToDoModel>, day: String) {
 
     /** The tracker of the work item that [key] stands for in the plan. */
     fun of(key: Long): ToDoModel = models[placeOf(key)]
+
+    /** The place of each open work item in the whole list, when no limit cuts it: what waits comes after what can start, and what a label leaves out of the list has none. */
+    val places: Map<ItemRef, Int> by lazy {
+        (plan.queues.flatMap { queue -> queue.lines.map { it.line.item } } + plan.waiting.flatMap { it.group.items }).distinct().withIndex().associate { (place, key) -> of(key).of.ref(numberOf(key)) to place }
+    }
 
     /** The time until each line in progress leaves its state (machine-learning R20). */
     val remaining: Map<Long, ItemTime> by lazy {

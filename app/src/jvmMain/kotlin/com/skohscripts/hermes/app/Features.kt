@@ -33,6 +33,9 @@ internal enum class Need(val key: String? = null) {
     CRITERIA("categorisation"),
     RECORD("learning.record"),
 
+    /** The load by person, off by default (machine-learning R34). */
+    LOAD("learning.load"),
+
     /** The form of the profile, which a profile that lists its trackers does not have (settings R2). */
     FORM,
     REQUEST_KEY,
@@ -70,7 +73,7 @@ private val OF_A_TRACKER = setOf(Need.WRITES, Need.HISTORY, Need.DEPENDENCIES, N
 /** The part of the steering that a page is about (product R48), which a tracker may be left out of. */
 private val PART_OF_PAGE = mapOf(
     "/to-do" to Part.QUEUES, INSIGHTS_PAGE to Part.BACKLOG, "/work-items" to Part.BACKLOG, "/categorisation" to Part.BACKLOG, "/themes" to Part.BACKLOG,
-    "/milestones" to Part.RELEASES, "/release-notes" to Part.RELEASES, "/report" to Part.REPORT,
+    "/milestones" to Part.RELEASES, "/release-notes" to Part.RELEASES, "/report" to Part.REPORT, LOAD_PAGE to Part.LOAD,
 )
 
 /** The buttons that read every tracker, whatever the page where they stand covers. */
@@ -118,6 +121,7 @@ internal class Here(
         Need.ANY_WRITES -> trackers.any { it.tracker.writes } || requests?.writes == true
         Need.REQUESTS -> profile.requestTracker != null
         Need.RECORD -> profile.learning?.record != false
+        Need.LOAD -> profile.learning?.load == true
         // A tracker has a name when the profile lists it in "product" (product R3).
         Need.FORM -> !demo && profile.deliveryTracker.name.isEmpty()
         Need.REQUEST_KEY -> requests != null
@@ -171,7 +175,7 @@ internal class Here(
         Need.RECORD -> message("feature.lacks.record")
         Need.FORM -> message("settings.product")
         Need.REQUEST_KEY -> message(if (keyWaits) "links.keyWaits" else if (keyElsewhere) "links.keyElsewhere" else "feature.lacks.requestKey")
-        Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA -> message("feature.lacks.key", need.key!!)
+        Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA, Need.LOAD -> message("feature.lacks.key", need.key!!)
         Need.SEVERAL_TRACKERS, Need.LISTED -> message("feature.lacks.product")
     }
 }
@@ -315,6 +319,8 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("product-dates", "/product", "product-releases", setOf(Need.SEVERAL_TRACKERS), since = "1.4.0"),
     Feature("same-work", "/product", "same-work", setOf(Need.SEVERAL_TRACKERS), "POST /product/same-work", setOf("GET /product/closest"), since = "1.3.0"),
     Feature("people", "/product", "people", setOf(Need.SEVERAL_TRACKERS), "POST /product/people", since = "1.3.0"),
+
+    Feature("load", LOAD_PAGE, "load", BASE + Need.LOAD, since = "1.5.0"),
 
     Feature("profile", "/settings", "profile", setOf(Need.NOT_A_DEMO, Need.FORM), "POST /settings/profile"),
     Feature("label-words", "/settings", "labels", setOf(Need.NOT_A_DEMO, Need.FORM), "POST /settings/labels", setOf("GET /settings/labels"), since = "1.2.0"),

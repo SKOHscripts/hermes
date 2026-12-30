@@ -130,6 +130,8 @@ internal data class Viewer(
     val reading: (Reached?) -> Boolean = { false }, val unread: () -> Said? = { null }, val tour: Walk? = null,
     /** Whether the product has several delivery trackers, which gives it the page "Product" (product R44). */
     val severalTrackers: Boolean = false,
+    /** Whether the load by person is on, which gives the page "Load" (machine-learning R34). */
+    val load: Boolean = false,
 ) {
     /** Whether "Refresh" is for them (work-queues R25), and with it what HERMES reads by itself (storage R28, R29). */
     val mayRefresh: Boolean get() = !shared && Permission.DELIVERY_READ in permissions
@@ -171,6 +173,7 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
         under("/work-items", "/categorisation", "/to-do", "/report", INSIGHTS_PAGE, "/product") || path == "/work-items.csv" -> if (read) Permission.DELIVERY_READ else Permission.WORK_ITEMS_WRITE
         path == "/settings" || path == "/settings/secrets" || path == "/settings/menu-entry" -> Permission.OWN_SETTINGS
         path == "/history" && read -> Permission.HISTORY_READ
+        path == LOAD_PAGE && read -> Permission.LOAD_READ
         // What the base holds is read with the delivery; what changes it is the administrator's (machine-learning R35).
         (path == "/learning" || path == TRAINING_PAGE) && read -> Permission.DELIVERY_READ
         (path == "/quit" || path == "/demo") && !read || path == "/restart" -> Permission.OWN_SETTINGS
@@ -193,6 +196,9 @@ internal class RoleGateSettings {
 
     /** Whether the product has several delivery trackers (product R44). */
     var severalTrackers = false
+
+    /** Whether the load by person is on (machine-learning R34), which the switch of learning changes while HERMES runs. */
+    var load: () -> Boolean = { false }
 
     /** What every page says of the dry run, `null` while it holds nothing back (dry-run R5). */
     var dryRun: suspend () -> Pair<String, String>? = { null }
@@ -232,6 +238,7 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
     val dryRun = pluginConfig.dryRun
     val demo = pluginConfig.demo
     val severalTrackers = pluginConfig.severalTrackers
+    val load = pluginConfig.load
     val reading = pluginConfig.reading
     val unread = pluginConfig.unread
     val tour = pluginConfig.tour
@@ -262,7 +269,7 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
                     Viewer(name, permissionsOf(name, roles), open = false, window = window, dryRun = dryRun(), reading = reading, unread = unread)
                 }
             }
-        }.let { it.copy(demo = demo, severalTrackers = severalTrackers, tour = tour?.onPage(call, it)) }
+        }.let { it.copy(demo = demo, severalTrackers = severalTrackers, load = load(), tour = tour?.onPage(call, it)) }
         call.attributes.put(VIEWER, viewer)
         // Everybody can do everything on the machine itself only (exports-and-sharing R14).
         if (viewer.open && fromAnotherMachine(call)) return@onCall call.respondText(message("share.setAdminFirst"), status = HttpStatusCode.Forbidden)

@@ -870,6 +870,24 @@
             "tracker",
             "selected"
           ]
+        },
+        "load": {
+          "type": "boolean"
+        },
+        "loadWeeks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "loadShares": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^=\\s]+\\s*=\\s*(0\\.[1-9][0-9]*|1(\\.0+)?)$"
+          },
+          "minItems": 0,
+          "maxItems": 200
         }
       }
     },

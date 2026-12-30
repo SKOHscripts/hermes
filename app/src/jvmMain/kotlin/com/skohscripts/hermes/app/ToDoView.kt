@@ -111,13 +111,16 @@ internal val PAGES = HEADINGS.flatMap { it.pages }
 /** The page that only a product of several trackers has (product R44): not one of [PAGES], which every installation has. */
 private val PRODUCT_PAGE = "/product" to "nav.product"
 
+/** The page of the load by person, which the navigation has only while it is on (machine-learning R34). */
+internal const val LOAD_PAGE = "/load"
+
 /** The key of the name of every page, by its address. */
-internal val PAGE_NAMES = (PAGES + PRODUCT_PAGE).toMap()
+internal val PAGE_NAMES = (PAGES + PRODUCT_PAGE + (LOAD_PAGE to "nav.load")).toMap()
 
 /**
  * The headings that the navigation shows to [viewer], each with its pages: all of them, or those of a shared view
- * under the headings that still hold one (exports-and-sharing R11); with several trackers, "Product" beside "Report",
- * under the heading "Review" (application-theme R33).
+ * under the headings that still hold one (exports-and-sharing R11); with several trackers, "Product" beside "Report", and
+ * "Load" while the load by person is on, under the heading "Review" (application-theme R33).
  */
 internal fun headingsFor(viewer: Viewer?): List<Heading> {
     val headings = if (viewer?.shared != true) {
@@ -125,7 +128,8 @@ internal fun headingsFor(viewer: Viewer?): List<Heading> {
     } else {
         HEADINGS.map { Heading(it.key, it.pages.filter { (address, _) -> address == "/" || address in SHARED_PAGES }) }.filter { it.pages.isNotEmpty() }
     }
-    return if (viewer?.severalTrackers != true) headings else headings.map { if (it.key == "nav.report") Heading("nav.heading.report", it.pages + PRODUCT_PAGE) else it }
+    val more = listOfNotNull(PRODUCT_PAGE.takeIf { viewer?.severalTrackers == true }, (LOAD_PAGE to "nav.load").takeIf { viewer?.load == true && !viewer.shared })
+    return if (more.isEmpty()) headings else headings.map { if (it.key == "nav.report") Heading("nav.heading.report", it.pages + more) else it }
 }
 
 /** The pages that the navigation shows to [viewer], in its order. */

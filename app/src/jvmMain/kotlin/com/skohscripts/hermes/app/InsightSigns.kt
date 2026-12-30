@@ -24,7 +24,6 @@ import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.PRODUCT
 import com.skohscripts.hermes.core.product.ReleaseCount
 import com.skohscripts.hermes.core.product.TrackerRelease
-import com.skohscripts.hermes.core.product.numberOf
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.storage.LocalStore
 import kotlinx.coroutines.Dispatchers
@@ -167,11 +166,8 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
     }
 
     /** The place of each open work item in the whole list of "To do" of these trackers [of], together: what waits comes after what can start, and what a label leaves out of the list has none. */
-    private fun toDoOrder(of: List<Reached>, read: ItemsRead, day: String): Map<ItemRef, Int> {
-        val list = OneList(of.map { toDoModel(it, read.cached.getValue(it), read.links[it], store, oneOffLimit = 0, day) }, day)
-        val keys = (list.plan.queues.flatMap { queue -> queue.lines.map { it.line.item } } + list.plan.waiting.flatMap { it.group.items }).distinct()
-        return keys.withIndex().associate { (place, key) -> ItemRef(list.of(key).of.name, numberOf(key)) to place }
-    }
+    private fun toDoOrder(of: List<Reached>, read: ItemsRead, day: String): Map<ItemRef, Int> =
+        OneList(of.map { toDoModel(it, read.cached.getValue(it), read.links[it], store, oneOffLimit = 0, day) }, day).places
 }
 
 /** The releases of the tracker [of] on [day], from its work items [cached], as their pages give them. */

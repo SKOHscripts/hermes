@@ -130,7 +130,7 @@ internal fun Reached.showed(times: Collection<ItemTime>) = times.filterNot { it.
 /** What the measure on the project, or on the public projects while it has too few cases, says of the days of a [key] (machine-learning R11, R12). */
 internal fun publicDays(key: String, trial: StayTrial) = message("$key.public", minOf(trial.cases, FEWEST_CASES), FEWEST_CASES, minOf(trial.items, FEWEST_JUDGED), FEWEST_JUDGED)
 
-private fun worthText(key: String, by: LearnedStays): String {
+internal fun worthText(key: String, by: LearnedStays): String {
     val trial = by.trial
     return when {
         by.settled != null -> message("remaining.settled", by.settled.held, by.settled.releases)
@@ -144,7 +144,7 @@ private fun worthText(key: String, by: LearnedStays): String {
 private fun ItemTime.rests() = message("$key.rests", by.curve(remaining.state?.lowercase()).ended, PUBLIC_STAYS)
 
 /** Why the days of a [key] are not shown (machine-learning R11): the second one first, then their gap to the simple counts. */
-private fun refusedText(key: String, trial: StayTrial): String {
+internal fun refusedText(key: String, trial: StayTrial): String {
     val held = trial.second
     return if (held != null && held < LEAST_HELD) message("remaining.refused.held", message("$key.name"), held, LEAST_HELD)
     else message("remaining.refused", message("$key.name"), score(trial.scores!!.with), score(trial.scores!!.without), trial.cases)

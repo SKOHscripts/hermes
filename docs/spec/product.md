@@ -22,8 +22,9 @@ dates of the releases of the product, on 2026-12-30 (#259), are R33 to R36, what
 R67 do. The past releases in one form, the same day, are what R29, R44 and R68 say of them.
 The same day, what the dates of the releases of a tracker learn from the rest of the product: R37 to R39 for this
 use, the only one that reads the past of other projects today (the time that remains, `machine-learning.md` R20, and the suggested values, R29, read their
-own project alone), and what R42 says of it; and the label suggested for a criterion (R40, #222). R37 to R39 for the other uses, the rest of R40,
-R41 and R42 for the other figures are still to come, and the acceptance step A3 is still to run.
+own project alone), and what R42 says of it; the label suggested for a criterion (R40, #222); and the load by person over the trackers
+(R41, #223). R37 to R39 for the other uses, the rest of R40, and R42 for the other figures are still to come, and the acceptance
+step A3 is still to run.
 The seventh, on 2026-12-29 (#258): the people of the product, one person for several accounts (R32, R74, R75, and what R44
 and R46 say of them). The sixth, on 2026-12-29 (#258): what a person confirmed is written where the teams read it (R24,
 R72, R73, and what R18, R20, R23, R70 and R71 say of it). The fifth, on 2026-12-29 (#258): the same work in several
@@ -716,7 +717,7 @@ taken alone.
   - A person is written with the username of their first account, in the order of the trackers shown then of the
     alphabet, followed in brackets by the other usernames of their accounts there: "ana (ana-m)". A username that two
     people have in the report is followed by the trackers of its address: "ana · app".
-  - Nothing else counts by person: the lists, "To do", what waits for another tracker (R26), the exports, the insights
+  - Nothing else counts by person but the page "Load" (R41): the lists, "To do", what waits for another tracker (R26), the exports, the insights
     and the learning base keep the account of each tracker, and a write names the account of the tracker it goes to.
   - A shared view joins what has the same username at the same address, and nothing else: that two accounts are one
     person stays between those who sign in.
@@ -905,9 +906,11 @@ taken alone.
   tracker, in the words of that tracker. The examples of the others count through the common scale (R16, R27). The
   label suggested for a criterion (`machine-learning.md` R29) is learned from the work items of the tracker alone: weights common to
   the product were not measured, so none are used. A theme or a release suggested otherwise is to come.
-- **R41.** When the load by person is on (`machine-learning.md` R33 and R34), a person has one line, with their open
-  items and the work that remains over every tracker, and the part of each tracker. HERMES suggests no assignee, and
-  ranks no one.
+- **R41.** When the load by person is on (`machine-learning.md` R33 and R34), a person has one line, whatever their accounts
+  (R32, R74), written as in the report (R75), with their open items and the work that remains over every tracker, and the part of each
+  tracker: its number of open items and the middle of their work. A work item assigned to two accounts of one person counts once. The
+  working days are those of the person, never added up over the trackers; each tracker teaches its own stays. A tracker left out of the
+  part "load" (R48) is named and not counted. HERMES suggests no assignee, and ranks no one.
 - **R42.** When "Where this comes from" is opened on a figure of the product (`machine-learning.md` R66), it has one
   line by tracker: the number of items, the day it was read, the pace taken, and the share of the trials in which it
   ended last.
@@ -1506,7 +1509,10 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   product of 20 trackers and 2,000 releases in time (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`).
 - R38, R39: for the texts and the other uses, `ProductLearningTest.kt::reachesTheProductForTheTexts`,
   `::goesBackToItsOwnHistoryWhenTheProductHarms`.
-- R40, R41: `SuggestionsPageTest.kt::suggestsTheLabelsOfEachTracker`, `LoadTest.kt::joinsTheTrackersOfAPerson`.
+- R40: `SuggestionsPageTest.kt::suggestsTheLabelsOfEachTracker`.
+- R41, R75: a person of three accounts on one line with the part of each tracker, their days once, a work item of two of them once,
+  a tracker left out of the part "load" named and not counted
+  (`LoadTest.kt::joinsTheTrackersOfAPerson`).
 - R48: the defaults of each role (`ProductProfileTest.kt::readsThePartsOfEachTracker`), a part refused with its
   connector (`ProductProfileTest.kt::refusesAPartTheConnectorLacks`), a delivery tracker left out of a page and the
   line that names it (`ProductPagesTest.kt::coversTheTrackersOfEachPart`), a blocker still named when its tracker is
@@ -1858,7 +1864,8 @@ repeated for several.
 | R33, R34, R36 | `core/product/ProductForecast.kt`, `app/ProductDates.kt` | `ProductForecastTest.kt`, `ProductReleasesPageTest.kt` |
 | R35, R42 | `core/product/ProductLearning.kt`, `core/learning/PastReleases.kt`, `app/ProductDates.kt`, `app/OriginPanel.kt`, `app/Record.kt` | `ProductLearningTest.kt`, `CorrectedDatesPageTest.kt`, `ProductReleasesPageTest.kt` |
 | R37 to R39 (the dates) | `core/learning/CorrectedDates.kt`, `core/learning/Selection.kt`, `app/Record.kt`, `app/TrainingPage.kt`, `app/OriginPanel.kt`, `storage/LearningStore.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `CorrectedDatesPageTest.kt`, `LearningBaseTest.kt`, `PastBudgetTest.kt` |
-| R37 to R41 (the other uses) | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt` |
+| R41 | `app/LoadPage.kt`, `core/learning/Load.kt`, `core/product/People.kt` | `LoadTest.kt` |
+| R37 to R40 (the other uses) | `core/learning/` | `ProductLearningTest.kt` |
 | R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ToDoPage.kt`, `app/ToDoView.kt`, `app/ReportPage.kt`, `app/SyncPage.kt`, `app/HistoryPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `app/Insights.kt`, `app/InsightsPage.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt`, `InsightsPageTest.kt` |
 | R26, R44 to R47 | `core/product/Waiting.kt`, `app/ProductPage.kt` and the current pages | `WaitingTest.kt`, `ProductPagesTest.kt` |
 | R62, R63 | `app/ReleaseNotesPage.kt` | `ProductPagesTest.kt` |
@@ -2329,7 +2336,7 @@ repeated for several.
 - **"The administrator" is the right `settings.admin`** (2026-12-29, #258, R74), which exists: what is said there changes
   the report of everyone. Who has it not sees neither the proposals nor the displayed names.
 - **One place counts by person** (2026-12-29, #258, R75): the distribution by assignee of the report, the only count by
-  assignee over several trackers. Set aside: the person beside the account in what waits for another tracker, where the
+  assignee over several trackers. The page "Load" is the second one since 2026-12-30 (R41, #223), as its lines are people. Set aside: the person beside the account in what waits for another tracker, where the
   reader looks for the account to write to in that tracker.
 - **A shared view does not join** (2026-12-29, #258, R75): who receives a link sees what it showed before, and not who is
   behind an account.

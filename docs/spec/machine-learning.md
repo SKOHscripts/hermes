@@ -29,6 +29,8 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Additions.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/RemainingTimes.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SuggestionsPage.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Load.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LoadPage.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LearningSwitch.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/TrainingPage.kt`; § Design names the planned ones. Tests:
 `RecordRulesTest.kt`, `CopyRulesTest.kt`, `TextRulesTest.kt`, `LearningBaseTest.kt`, `LearningCopiesTest.kt`,
@@ -37,7 +39,7 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 `CorrectedDatesTest.kt`, `OriginTest.kt`, `ScenarioTest.kt`, `CorrectedDatesPageTest.kt`, `SelectionTest.kt`,
 `SelectionPageTest.kt`, `ScopeGrowthTest.kt`, `AdditionsParityTest.kt`, `LearnedAdditionsTest.kt`,
 `RemainingTimeTest.kt`, `RemainingParityTest.kt`, `RemainingTimesTest.kt`, `SuggestionsTest.kt`,
-`SuggestionsParityTest.kt`, `SuggestionsPageTest.kt`; § Success criteria names the planned ones._
+`SuggestionsParityTest.kt`, `SuggestionsPageTest.kt`, `LoadRulesTest.kt`, `LoadTest.kt`; § Success criteria names the planned ones._
 
 Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the corrected dates, the switch of
 learning with its first figure, and the record of a refresh with the history of the tracker. The first, on 2026-12-29 (#220): the corrected dates and chance of a
@@ -57,7 +59,9 @@ learn from its other trackers first, the reach "the projects of the product" (R6
 own past being `product.md` R37 to R39 (#259); and, once measured, the work items that a release waits for, the chance
 of being late and the suggested order are withdrawn (R22, R56, R70); and the page "Releases" says which releases are to
 close, learning on or off (R54); and what moved, on the home page, in the weekly report and on the page of a release
-(R50, #221); and the age of a work item judged beside the past stays in its state, learning on or off, the learned chance to leave it being withdrawn (R26, #221). The second, on 2026-12-24 (#218): the base in its own
+(R50, #221); and the age of a work item judged beside the past stays in its state, learning on or off, the learned chance to leave it
+being withdrawn (R26, #221); and the load by person, on a page of its own (R33, R34, #223, the keys `load`, `loadWeeks` and
+`loadShares`), where R33 changed: a work item counts for one ordinary stay, not for the days it stays open (§ Decisions and pitfalls). The second, on 2026-12-24 (#218): the base in its own
 file (R41), the work items and the events that a refresh shows (R5, R6), the history of the tracker with its real days
 and its first reading in the background, the closed work items first (R6, R57), the comments people wrote and what the
 texts mention (R39, R40), the learning sources (R7), the forecast of each open release at each refresh (the second
@@ -721,16 +725,37 @@ near-final state and the day it is closed, each next to the due date. The two re
 
 #### Load by person (fourth wave)
 
-- **R33.** (ML12) When the load by person is on and the reader has the right "load by person", `GET /load` answers
-  the page "Load · HERMES": for each assignee of open work items, in alphabetical order, the number of these items
-  and the learned work that remains in the next 4 weeks (by default, 1 to 12), in working days, as a range (R20),
-  next to the working days the person has in that time (full time by default; a share from 0.1 to 1 by person in
-  the settings). A P50 above the days available is outlined with an icon and "above capacity". Work without
-  assignee has its own line.
-- **R34.** The load by person is off by default, even when learning is on. It appears on no other page, in no
-  export and on no shared page. HERMES ranks no one and gives no speed, throughput or delay by person, and the
-  identity of an assignee, an author or a participant is never a factor of a learned figure or of a proposal: only
-  the number of open work items of the assignee is.
+- **R33.** (ML12) The page "Load" answers one question: can what is assigned fit in the next weeks, and if not, what can be
+  taken out? When the load by person is on (R34) and the reader has the right "load by person" (`roles-permissions.md` R1),
+  `GET /load` answers the page "Load · HERMES". Each person that an open work item is assigned to has one line, in the
+  alphabetical order of their names, never by load:
+  - the number of these work items, and how many of them have no figure;
+  - the work that remains on them (§ The load by person), in working days: its middle (P50), and the range from P10 to P90;
+  - the working days that the person has in the next 4 weeks (`loadWeeks`, 1 to 12), today included: without the week-ends and the
+    holidays of the profile (`forecast.md` R15), times their share of full time (`loadShares`, 1 by default, from 0.1 to 1);
+  - "above capacity", with an icon, in an outlined chip, when the middle goes past these days.
+
+  The work without assignee has its own line, the last one, without days nor chip. Under the table, for each person above
+  capacity, "What could wait" gives the fewest of their work items without which the middle of the rest fits in their days:
+  those that no release holds first, then the others from the end of "To do" (`work-queues.md` R1), each with its release and a
+  link to its form, or to the tracker when HERMES only reads it or the reader may not open the form, the 10 first and the number of the
+  others. HERMES changes nothing there, and suggests nobody.
+  - Above the table, one line for each tracker says what its figures are drawn from: marked "learned", "From 60 past stays in
+    state::doing." and how often the cautious day of such a stay held here (R12, R13); the rest is in "Where this comes from" (R66).
+  - **When a tracker has no learned time to leave a state** (R20: its gate refused it, or it waits for its first training), its
+    stays are drawn by the plain count of `forecast.md` R23, which asks for 20 past ones in a state: "Counted from 261
+    past stays in state::doing, 199 in state::review.", without the mark "learned". "Where this comes from" says why the learned time is not there.
+  - **When a tracker has neither**, for want of past stays or of a state of development in the profile, its line says why, and its
+    work items have no figure. When no tracker has any, the page keeps the open work items and the days, without the work
+    that remains nor "above capacity".
+  - In a product, a person has one line over every tracker (`product.md` R41).
+- **R34.** The load by person is off by default, even when learning is on (`learning.load`): `GET /load` then says what the page
+  would show, that it is off, and where to turn it on. The navigation has the page only while learning and the load are both
+  on (`application-theme.md` R33). It appears on no other page, in no export and on no shared page: with the load on, every other
+  page and every export is what it is without it, but for that entry of the navigation, its tile on "Today", the line of "Features"
+  and the settings themselves. HERMES ranks no one and gives no speed, throughput or delay by person, and the identity of an assignee, an author or a participant is
+  never a factor of a learned figure or of a proposal: only the number of open work items of the assignee is. What is assigned
+  to a person changes the sum of their line, never what a work item counts for.
 
 #### Settings and the learning page
 
@@ -1046,6 +1071,35 @@ projects set aside (§ Decisions and pitfalls).
   (`categorisation.md` R8).
 - **Under them**, on both pages and for each tracker, the line of R63 with the link "Training", and the folded panel of R66.
 
+#### The load by person
+
+What R33 gives. Implemented (#223), in `Load.kt` of `core/learning/`.
+
+- **What a work item counts for**: one ordinary stay in a state where somebody works on it, drawn from the curve of that state in
+  its project (§ The time that remains) at the age of 0, or, without a learned curve, from that of `forecast.md` R23, whatever its age. Its own state counts when it is in "to integrate",
+  "control and monitoring" or "development" (`work-queues.md` R2), or in its acceptance. One that is not started counts for a
+  stay in the first state of development of the profile that past work items left. One that is almost finished, integrated
+  or whose acceptance is validated counts for nothing: nothing remains to do on it. A blocked work item counts as the others.
+- **The sum**: 2,000 trials with the seed 1234 (R16), each drawing one stay for each work item, that the window cuts: no work item takes
+  more than every day of the next weeks. The calendar days are turned into working days by the share of working days in the
+  window. The work items are counted one after the other, and what waits inside a state counts too: the page says so, as the real
+  work is less.
+- **Several assignees**: a work item counts whole for each, as nobody knows how they share it. The account of a robot is nobody
+  (`product.md` R32): a work item that only a robot has is without assignee.
+- **A work item without a figure** (its state is not known, or no past stay ended there, fewer than 20 where they are counted) is counted in the number of open work items
+  and said on the line; the days are those of the others.
+- **What the page says of it**: that it is one ordinary stay each, how often the cautious day of these stays held (R13), and, in "Where
+  this comes from" (R66), the method, the past stays it rests on, and what it does not know: what was already done on a work item,
+  and an absence. These are not days given for a work item: nothing is recorded of them (R19).
+- **On public projects**, on the 15 of § The time that remains that have a state where somebody works, people were drawn with 2, 3 and
+  5 of the work items open on a day. Adding the days that each stays open (its time until the closing), 89, 93 and 99 in 100 of them
+  were above 20 working days; the days until each one in progress leaves its state, and a new stay for the others, 69, 72 and 80
+  in 100; one ordinary stay each, 46, 53 and 65 in 100. This says how much each reading tells apart, not which one is right: no public
+  project gives the days that somebody worked.
+- **Counted stays give what learned ones do**: on the 13 of these projects that have 20 past stays, people with 2, 3 and 5 work items
+  were above 20 working days 45, 46 and 55 times in 100 by the count, and 45, 46 and 58 by the learned curve. The stays that go on make
+  it so: without them, the count gives 16, 23 and 31, as the longest are missing.
+
 #### What a refresh records
 
 Implemented (#218). The rules are pure, in `Record.kt` of `core/learning/`; the base applies them in one transaction
@@ -1346,7 +1400,9 @@ The keys of the `learning` object of the profile. Read today: `record`, `enabled
 ("learning.enabled: needs learning.record"), `excluded`, a list of texts of 1 character or
 more, `sources`, such a list of 50 paths at most ("must hold from 0 to 50 items"), `comments`, `backupDays` and
 `backupWeeks`, the last two refused out of their bounds with "expected a whole number from <min> to <max>",
-`unselected`, refused beyond 200 items and for a text that is not a host, "/" and a path, and `datesReach`. The page
+`unselected`, refused beyond 200 items and for a text that is not a host, "/" and a path, `datesReach`, and the three of the load by
+person: `load`, `loadWeeks`, a whole number, and `loadShares`, a list of 200 texts at most, each "<username>=<share>", refused otherwise with
+"expected a username, = and a share of full time from 0.1 to 1". The page
 "Training" writes these last two (R67), and the switch of R1 writes `enabled`; the one that says its default is left out,
 as a WALL-E older than them does not know it. The cases replayed, the margin, the seed and the fewest cases of R11 are at
 their defaults, without a key yet. The others arrive with the wave that reads them, and are unknown keys until then: a key that changes
@@ -1374,7 +1430,7 @@ nothing is not accepted.
 | `subjectLabels` | labels that say a subject, besides the themes, each a label or a prefix that ends with a colon (§ Words) | none | 200 at most |
 | `load` | the load by person is on (R34) | `false` | |
 | `loadWeeks` | weeks of R33 | 4 | 1 to 12 |
-| `loadShares` | share of full time by person (R33) | 1 for everyone | 0.1 to 1 |
+| `loadShares` | share of full time of a person (R33), each "<username>=<share>", the username without case; the smallest one for a person of several accounts | 1 for everyone | 0.1 to 1, 200 at most |
 
 ### Errors and edge cases
 
@@ -1504,6 +1560,11 @@ nothing is not accepted.
 - **A project both excluded and unselected**: excluded wins, it is not in the base (R8).
 - **A new tracker whose workflow states have no counterpart in the profile**: its work items give their creation and
   their closing (R9); its releases count all the same.
+- **The load on, learning off or nothing recorded, as in a demo**: the page "Load" says so in place of its table, and where to turn it
+  on. A profile with `load` and without `enabled` is not refused: learning turned off in one click (R1) would give one.
+- **A person above capacity whose work items without a figure are many**: the mark stays right, as those would only add to the sum.
+- **No open work item**: "No open work item." in place of the table.
+- **An absence**: HERMES knows of none. `loadShares` is the way to say it, and applies once HERMES restarts.
 - **Every trial beyond the horizon** (520 weeks, as `forecast.md` R6): "beyond the horizon", with the number of
   trials that hit the bound.
 
@@ -1802,8 +1863,17 @@ the others are planned.
 - R54: which releases are to close, then the line, its buttons and the form, with learning off
   (`ReadinessTest.kt::saysWhichReleasesToClose`, `MilestonesPageTest.kt::proposesToCloseADoneRelease`,
   `ProductPagesTest.kt::closesAReleaseInItsTracker`).
-- R33, R34: the page, its right, and the absence of any figure by person elsewhere (`LoadTest.kt::givesTheLoad`,
-  `LoadTest.kt::neverUsesAPersonAsAFactor`, `RolesTest.kt`, the inventory tests of the rights).
+- R33: the lines in alphabetical order, the days with a holiday and a share, the work that remains, "above capacity" and what could
+  wait (`LoadTest.kt::givesTheLoad`); the past stays counted in place of a curve that its gate refused, or that waits
+  (`LoadTest.kt::countsThePastStays`); why there is no figure (`LoadTest.kt::saysWhatItKnowsWithoutTheFigure`).
+- R16, R33: the sum on stays that are known, cut by the window, the same twice, and the fewest work items to take out
+  (`LoadRulesTest.kt::addsOrdinaryStays`, `LoadRulesTest.kt::takesOutTheFewest`); what each step of the plan counts for
+  (`LoadRulesTest.kt::countsTheStatesWhereSomebodyWorks`).
+- R34: off by default, with learning on too, and in no navigation (`LoadTest.kt::isOffByDefault`); every other page and export the
+  same with the load on (`LoadTest.kt::staysOnItsPage`); the assignees exchanged, each work item
+  counting for the same (`LoadTest.kt::neverUsesAPersonAsAFactor`); the right that no role has by itself, and a
+  shared view refused (`LoadTest.kt::asksForItsOwnRight`, `RolesTest.kt::givesTheRightsOfARole`, `LaunchTest.kt::everyAddressAsksForARight`).
+- R33, R34, R36: the three keys and their bounds (`ProfileTest.kt::readsTheLoadByPerson`).
 - R35: the record, the base in all and project by project, the learning sources, the copies, and why nothing is recorded
   (`LearningPageTest.kt::showsTheRecordAndTheBase`, `LearningPageTest.kt::saysWhyNothingIsRecorded`,
   `LearningPageTest.kt::listsTheLearningSources`, `LearningBaseTest.kt::countsEachProject`,
@@ -1914,6 +1984,13 @@ planned.
   what was said. In "To do", `OneList.remaining` holds those of the lines in progress, in an element that bears
   the marks of both copies, `data-full-only` and `data-brief-only`: each takes out what the other says alone.
   The card is a mail, light in both themes, and so are that line and its chip.
+- `Load.kt` of `core/learning/`: `statesOfWork(item, rules)` says in which states a stay counts as the work of an item, `null` when nothing
+  remains to do; `StayCurve.lasting(days)` gives the chance that a new stay goes past each day; `load(stays, days)` adds them up over
+  `LoadDays`, the window with its working days; `takenOut` gives how many must leave, from the first one on, for the middle to fit.
+- `LoadPage.kt` of `app` serves `GET /load`: `loadsOf` reads the open work items of the trackers, makes a line for each person from
+  `People` (`product.md` R75) and one for the work without assignee, and puts those of a person above capacity in the order of "What could wait",
+  from the places in "To do" (`OneList.places`, which the insights read too). `RoleGateSettings.load` tells the navigation whether the
+  page is on.
 
 ### The suggested values, as built
 
@@ -2260,7 +2337,7 @@ The first nineteen rows exist; the others are planned.
 | R59, R60 | `Packs.kt`, `AdjustedVectors.kt`, `SubjectLabels.kt`, `app` (learning page) | `PacksTest.kt`, `AdjustedVectorsTest.kt`, `SubjectLabelsTest.kt` |
 | R61 to R63 | `TrainingPage.kt`, `LearningStore.kt`, the pages of the proposals | `TrainingPageTest.kt`, `TrainingRecordTest.kt`, `ProposalsTest.kt` |
 | R53 | `Finished.kt`, `app` (work items, "To do") | `FinishedTest.kt` |
-| R33, R34 | `Load.kt`, `app` (load page), the roles | `LoadTest.kt`, `RolesTest.kt` |
+| R33, R34 | `core/learning/Load.kt`, `RemainingTime.kt`, `app/LoadPage.kt`, `RemainingTimes.kt`, `ToDoView.kt`, `RoleGate.kt`, `Roles.kt`, `Profile.kt` | `LoadRulesTest.kt`, `LoadTest.kt`, `RolesTest.kt`, `LaunchTest.kt`, `ProfileTest.kt` |
 | R35 to R37 | `app` (learning page), the profile | `LearningPagesTest.kt`, `ProfileTest.kt`, `GateTest.kt` |
 
 ### Decisions and pitfalls
@@ -2520,6 +2597,21 @@ The first nineteen rows exist; the others are planned.
   person hidden from the pages.
 - **The load compares with days available, not with a learned capacity** (2026-12-24): a capacity learned from a
   person's past would be a speed by person. The share of full time is entered in the settings.
+- **R33 changed: one ordinary stay for each open work item, cut by the window, not the days it stays open** (2026-12-30, #223): the text
+  had "the learned work that remains", which, read word for word, adds up the days that each work item stays open. Read so, 87 to 89
+  people in 100 are above capacity as soon as they have two work items (two draws on the 15 public projects), and 99 in 100 with five;
+  one ordinary stay each gives 46 and 65. Most of the work items wait, and the older one is, the longer R20 says it stays. A mark that everybody bears helps nobody to choose. The age is left out for that reason. Set aside too: to divide
+  by the work items that somebody usually has at once, which compares people and says that 50 work items of one person fit; and the
+  work items that the project closes for each person, which is a throughput. The work of a started one is
+  counted whole, as nobody knows what is done of it. To judge on the first real use; what is missing to measure it is the
+  history of the assignees of public projects.
+- **A refused curve gives way to the count, not to an empty page** (2026-12-30, #223, R33): the gate of R20 refuses a curve that is not
+  clearly better than a simple count, and a simple count is enough to say whether the work fits. Set aside: the table of the median and
+  the 85 % day by state, which left the sum to the reader; and the stays that are over alone, which say "it fits" too often (§ The load by
+  person gives the figures). Under 20 past stays nothing is drawn.
+- **What could wait, with its number** (2026-12-30, #223, R33): the page would otherwise name a problem and leave the person to
+  look for the way out. The work items that no release holds come first, as nobody is promised them.
+- **The right is in the administrator's preset, in no role that exists** (2026-12-30, #223, R34): `roles-permissions.md` says why.
 - **Other projects weigh half, below the minimum only** (2026-12-24): a project with enough history of its own is
   not diluted by the others. The 0.5 and the minimum of 300 (decision 0008) are starting values, to measure on the
   reference base by replay.

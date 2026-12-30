@@ -246,7 +246,8 @@ changes without opening a specification.
   form: `record` turns the record of the history off, `excluded` keeps a project out of it, `sources` lists the other
   projects read for it, `comments` keeps the comments out, `backupDays` and `backupWeeks` say which automatic copies
   are kept, `unselected` and `datesReach` say what the corrected dates learn from, which the page "Training" saves too,
-  in a profile that lists its trackers as well (`machine-learning.md` R67). The sentence of each (R7) says what is
+  in a profile that lists its trackers as well (`machine-learning.md` R67), and `load`, `loadWeeks` and `loadShares` turn on the page
+  "Load", say how many weeks it covers and who does not work full time (`machine-learning.md` R33, R34). The sentence of each (R7) says what is
   recorded and what its absence means; the learning page shows what the base holds (`machine-learning.md` R35).
 - **The file written** is JSON, indented, its keys in the order of the rule table.
 - **The accounts of the keyring** are those of `skeleton.md` R8, `product.md` R6 and `links.md` R7, each with that of its
