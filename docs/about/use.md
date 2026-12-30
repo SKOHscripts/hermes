@@ -469,6 +469,13 @@ six goes past the second day: it is not a promise. "Where this comes from", on t
 after a longer stay. As above, HERMES says how often such days held, and shows none where a simple count does as well: the count of the
 past stays, which needs no learning, stays there.
 
+**Before when a work item will probably not end.** For most of the work items that wait for long, above all those of another team, no day
+holds. HERMES then says before which day the work item will probably not be closed: "Probably not closed before 2027-06-28: 91 in 100
+like it were still open six months later." It says so on its form, and in "To do" beside your work item that waits for it, for you
+alone. It needs a tracker whose first 500 work items are closed, and shows nothing where this sentence was wrong more than 20 times in 100
+on the past of that tracker: the form then says why. A closing counts whatever its reason, a refusal included. To see the other end of
+the list, press "See first those that have the best chance to be closed within 6 months" on the page "Work items".
+
 **How far to trust these figures.** Each one says what it was worth on your own past, beside it or in "Where this comes from". For a date,
 "It was usually within 18 % of the time that the release took (P85: 41 %)" compares, for each past release, the date that HERMES
 would have given halfway with the real end. Half of the releases ended closer than the first number, and 85 in 100 closer

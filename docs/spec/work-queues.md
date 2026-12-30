@@ -284,14 +284,16 @@ the plan, where the product owner sets the initiatives and copies the list for t
   separated by " · ": "unblocks #a, #b"; "priority for #x" when its urgency comes from an item it does not unblock
   directly; and "blocked by" with all that the item still waits for whatever its state, its work items then its requests
   (R9), written as the blockers of R28, or, in "after unblocking", "after #a, #b" in its place (`plan-order.md` R8). The
-  work items of other projects follow those of the tracker (`product.md` R18). The cell of an item tied to no other is
+  work items of other projects follow those of the tracker (`product.md` R18), and for you alone, under them, before which day each will
+  probably not be closed (`machine-learning.md` R71). The cell of an item tied to no other is
   empty. Under the table, "+ <h> more, in the same order." when lines are left out by the limit.
 - **R28.** When the plan has waiting groups, the page shows "Waiting (<count>): by blocker, " followed by "the first
   initiative first" when initiatives are kept and "the most penalising first" otherwise, then a table (QUE-30):
   "Initiative", only when initiatives are kept; "Blocker", a work item as in R27, linked when it is cached or when
   the profile gives the address of a work item, and followed by "(further down its queue, not shown)" when its line is one that the
   limit leaves out of a queue (`plan-order.md` R4), a request as "<request word> #<number>", linked when the profile
-  gives the address of a request, or a circle as "Circle: #a waits for #b, #b waits for #a" (`plan-order.md` R7); "Items
+  gives the address of a request, or a circle as "Circle: #a waits for #b, #b waits for #a" (`plan-order.md` R7), and under a work item of
+  another tracker, for you alone, before which day it will probably not be closed (`machine-learning.md` R71); "Items
   held", each as "#<number> <title>" on its line. Under it, "+ 1 more blocker." or "+ <h> more blockers." when groups
   are left out.
 - **R29.** When the plan has inconsistencies, the page lists them under "Inconsistencies to fix", each as "<kind>
@@ -327,7 +329,7 @@ the plan, where the product owner sets the initiatives and copies the list for t
   suite theme (`application-theme.md` R14): its links in the accent, what is quieter in the secondary colour, what is
   wrong in red. The button says "Copied" for two seconds; when the clipboard refuses, the browser falls back to
   copying the selected list, and the button says "Copy failed: select the list and copy it." when that fails too
-  (QUE-26). Neither copy takes what was learned (`machine-learning.md` R20).
+  (QUE-26). Neither copy takes what was learned (`machine-learning.md` R20, R71).
 - **R34.** When a form of the page (R25, R30, R31) reaches HERMES with an `Origin` header that names another origin than
   the one it was sent to, HERMES answers 403 and does nothing, so that another site open in the user's browser cannot
   change the settings or start a refresh. A site that passes for the application's own origin by its name is

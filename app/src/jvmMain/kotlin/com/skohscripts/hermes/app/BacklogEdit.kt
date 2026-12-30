@@ -22,6 +22,7 @@ import com.skohscripts.hermes.core.product.FarItem
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.asksForState
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.providers.requestLink
@@ -234,9 +235,13 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
         }
         val elsewhere = across?.blockers?.get(item.number)?.elsewhere.orEmpty()
         val day = kotlinx.datetime.LocalDate.parse(today())
-        val times = times(of, call.viewer, day)?.let { withContext(Dispatchers.Default) { it.of(item) } }.orEmpty()
+        val learned = times(of, call.viewer, day)
+        val times = learned?.let { withContext(Dispatchers.Default) { it.of(item) } }.orEmpty()
+        // The days of a tracker where the team works say more; those of another team's states do not say when it ends (machine-learning R71).
+        val word = learned?.word(item)?.takeIf { Part.QUEUES !in delivery.parts || times.all { time -> time.by.refused } }
         val stay = withContext(Dispatchers.IO) { stayText(profile, item, cached, store.stateDurations(delivery.apiUrl, delivery.project), day) }
         of.showed(times)
+        of.said(listOfNotNull(word))
         val searched = similar?.takeIf { of in it.trackers }
         val title = searched?.sameTitles()?.get(of.ref(item.number))?.takeIf { item.state == WorkItemState.OPEN }
         val taking = call.taking(product, store)
@@ -261,7 +266,7 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
                 }
                 lastNotice(said, call.viewer)
                 searched?.let { similarWork(of.ref(item.number), title, it.links.takeIf { call.writes }) }
-                timeThatRemains(times, of, stay)
+                timeThatRemains(times, of, stay, word)
                 val filled = call.request.queryParameters.filled(profile, item, milestones, blockers)
                 if (filled.isNotEmpty()) note { +message("insights.filled") }
                 editForm(profile, "${of.workItems}/${item.number}", item, milestones, members, membersError, known, blockers, elsewhere, back, filled)

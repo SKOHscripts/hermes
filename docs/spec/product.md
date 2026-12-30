@@ -253,7 +253,7 @@ taken alone.
     "product.trackers[0].history: a tracker of role delivery is always read whole". For one of the role "requests" it is `false`
     without the key: HERMES reads one request at a time (`providers.md` R17).
   - `dates` is `true` without the key, for a tracker that is read whole. When it is `false`, no page gives the days by which a work item of
-    this tracker will probably leave its state or be closed (`machine-learning.md` R20), and HERMES records none. The rest stays:
+    this tracker will probably leave its state or be closed, or before which it will probably not be (`machine-learning.md` R20, R71), and HERMES records none. The rest stays:
     its releases keep their dates and the load by person its figures, which have their own parts (R48).
   - What the connector of the tracker cannot do is refused. The connectors of GitLab and of GitHub list the work items of a project; that
     of Redmine does not, so `true` is refused for both keys: "product.trackers[1].history: the redmine connector does not list its work
@@ -575,6 +575,8 @@ taken alone.
     when only the link with another tracker blocks it and the profile has no blocked label. The longest wait comes
     first, the unknown ones last; then the order of the trackers in the profile and the numbers. Under the table: "Days
     since HERMES knows the work item blocked; “–” when it does not know."
+  - With learning on, a last column gives the chance that the blocker is closed within 6 months, where it is shown for its tracker
+    (`machine-learning.md` R71), and "–" elsewhere; there is no such column when no blocker has one, nor in the report, which shows the same table.
   - Without a row, the section says "No work item waits for another tracker."
   - The section names the trackers whose work items it leaves out, by the parts they have not: "Not in this list, by
     the profile: <names>."
@@ -1575,7 +1577,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   refused for the role and for the connector (`ProductProfileTest.kt::refusesAHistoryTheConnectorLacks`), and what the boxes know
   (`ProductProfileTest.kt::saysWhatTheConnectorLists`); the project that a tracker needs, or not
   (`TrackerFileTest.kt::asksForAProjectWhereOneIsRead`); no day on the form, in the list nor in "To do", and none recorded
-  (`RemainingTimesTest.kt::saysNothingWithoutTheDates`); the load as it was (`LoadTest.kt::keepsTheLoadWithoutTheDates`).
+  (`RemainingTimesTest.kt::saysNothingWithoutTheDates`), nor the word on the closing, nor its chances (`NotBeforeTest.kt::saysNothingWithoutTheDates`); the load as it was (`LoadTest.kt::keepsTheLoadWithoutTheDates`).
 - R43: the page of the work items, with equal numbers, a parent, a task, a link and a priority scale that one tracker
   only has (`ProductPagesTest.kt::listsTheItemsOfEveryTracker`), its filter and its export
   (`ProductPagesTest.kt::filtersByTracker`), its counts (`BacklogTest.kt::addsUpTheCounters`); the trackers that a
@@ -1947,7 +1949,7 @@ repeated for several.
 | R49, R50 | `core/product/Product.kt` (`linked`, `served`, `single`), `app/Main.kt`, `app/ProductReader.kt`, `app/SyncPage.kt`, `app/DryRun.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `ProductLaunchTest.kt` |
 | R51, R52 | `app/Features.kt` (`Here`), `app/FeaturesPage.kt`, `app/Tips.kt`, `app/AutoRefresh.kt`, `app/RoleGate.kt`, `app/ToDoPage.kt`, `app/BacklogPage.kt` | `FeaturesTest.kt`, `HomePageTest.kt`, `TipsTest.kt`, `AutoRefreshTest.kt`, `ProductPagesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
-| R76 | `core/product/Product.kt` (`trackerBoxes`), `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/RemainingTimes.kt` (`times`), `app/LoadPage.kt` | `ProductProfileTest.kt`, `ProfileFilesTest.kt`, `RemainingTimesTest.kt`, `LoadTest.kt` |
+| R76 | `core/product/Product.kt` (`trackerBoxes`), `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/RemainingTimes.kt` (`times`), `app/LoadPage.kt` | `ProductProfileTest.kt`, `ProfileFilesTest.kt`, `RemainingTimesTest.kt`, `NotBeforeTest.kt`, `LoadTest.kt` |
 
 ### Decisions and pitfalls
 

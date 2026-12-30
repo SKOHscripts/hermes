@@ -23,6 +23,8 @@ data class BacklogFilter(
     val search: String? = null,
     /** The names of the trackers to list, all when empty (product R43): a list holds the items of one, so its caller applies it. */
     val trackers: List<String> = emptyList(),
+    /** Whether the list begins with those that have the best chance to be closed soon (machine-learning R71): an order, which filters nothing. */
+    val soonest: Boolean = false,
 )
 
 /** Whether [item] passes the [search] of a filter (backlog R2): the number is compared whole, so that "12" does not find #120. */

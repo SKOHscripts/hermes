@@ -41,4 +41,5 @@ item that waits for another team can start, has no answer that holds. On public 
 should be closed held 67 % of the time, where 85 % was the least asked, and the day of a blocked work item could be given
 in 12 % of the cases. It is withdrawn, with what would reopen it. The links to propose from a work item to the requests go
 with it: they were not measured, and needed a list of requests that nothing else reads
-([`machine-learning.md`](../spec/machine-learning.md) R71, R72)._
+([`machine-learning.md`](../spec/machine-learning.md) R71, R72). Since that same day, on long histories, R71 says before which day such a
+work item will probably not be closed, never by which day it will ([0024](0024-a-tracker-is-added-from-the-settings.md))._

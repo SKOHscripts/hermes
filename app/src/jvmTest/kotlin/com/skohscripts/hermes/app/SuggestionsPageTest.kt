@@ -309,7 +309,7 @@ class SuggestionsPageTest {
             // What the public projects say is said once, whatever the number of trackers and of criteria.
             for (page in listOf("/categorisation", SUGGESTIONS_PAGE, TRAINING_PAGE)) assertEquals(1, said(page).split(elsewhere).size - 1, page)
             // "Training" folds the measures of each tracker, under a line that counts them.
-            for (name in listOf("app", "lib")) assertParts(said(TRAINING_PAGE), "Measures · $name 4 measures · shown: 4 shown Work items still to be added to a release: measured on 26 public projects, not here yet: ")
+            for (name in listOf("app", "lib")) assertParts(said(TRAINING_PAGE), "Measures · $name 6 measures · shown: 4 · not shown: 2 shown Work items still to be added to a release: measured on 26 public projects, not here yet: ")
             assertEquals(2, Regex("<details class=\"fold\" id=\"measured-(app|lib)\">").findAll(html(TRAINING_PAGE)).count())
             assertEquals(listOf("lib#1 type::defect", "lib#2 type::defect"), boxes(html("$SUGGESTIONS_PAGE?tick=lib+type%3A%3Adefect")).filter { it.second }.map { it.first }.sorted())
             send(SUGGESTIONS_PAGE, "suggestion" to "lib#1 type::defect", "answer" to "applied")

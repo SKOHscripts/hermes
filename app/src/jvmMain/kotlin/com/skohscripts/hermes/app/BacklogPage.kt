@@ -65,6 +65,7 @@ import kotlinx.html.fieldSet
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.hidden
+import kotlinx.html.hiddenInput
 import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
@@ -115,6 +116,8 @@ private class BacklogModel(
     /** What its work items have with those of other projects (product R18 to R20), and why the last refresh could not read it; `null` in a product of one. */
     val links: TrackerLinks?,
     val linksFailure: String?,
+    /** What was learned of its work items (machine-learning R20, R71), `null` when nothing learned shows. */
+    val times: Times?,
 ) {
     /** Whether HERMES writes to the tracker: without it, no form that would (product R7). */
     val writes: Boolean = of.tracker.writes
@@ -163,9 +166,14 @@ private class Inventory(
     /** What an insight asks of the form of the selection (insights R10); `null` when none opened the page. */
     val filled: Filled? = null,
 ) {
+    /** The chance in 100 of each open work item to be closed within six months, for the order that asks for it (machine-learning R71). */
+    val chances: Map<ItemRef, Int> = if (!filter.soonest) emptyMap() else shown.flatMap { one -> one.items.mapNotNull { item -> one.times?.closesSoon(item)?.let { one.of.ref(item.number) to it } } }.toMap()
+
     /** The items of the trackers shown, one tracker after the other, a child under its parent whichever tracker holds it (backlog R20, product R18). */
     val order = run {
         val items = shown.flatMap { one -> one.items.map { InventoryRow(one, it) } }
+        // An order of its own: a child is not under its parent.
+        if (filter.soonest) return@run inventoryOrder(items.sortedByDescending { chances[it.ref] ?: -1 }, emptyMap()) { it.ref }
         val parents = shown.flatMap { one ->
             one.hierarchy?.parents.orEmpty().map { (child, parent) -> one.of.ref(child) to one.of.ref(parent) } +
                 one.links?.parents.orEmpty().mapNotNull { (child, parent) -> parent.ref?.let { one.of.ref(child) to it } }
@@ -206,7 +214,11 @@ internal fun Parameters.backlogFilter() = BacklogFilter(
     },
     search = this["search"]?.trim()?.takeIf { it.isNotEmpty() },
     trackers = getAll("tracker").orEmpty().filter { it.isNotEmpty() },
+    soonest = this["order"] == SOONEST,
 )
+
+/** The value of `order` that lists first the work items that have the best chance to be closed soon (machine-learning R71). */
+private const val SOONEST = "chances"
 
 /** This filter over the trackers of those [names] (product R43). */
 private fun BacklogFilter.over(names: List<String>) = copy(trackers = keptTrackers(trackers, names))
@@ -232,7 +244,7 @@ private fun trackedNumbers(store: LocalStore, delivery: DeliveryTrackerSettings)
 internal fun address(filter: BacklogFilter, path: String = "/work-items"): String {
     val query = listOfNotNull(
         filter.state.let { state -> if (state == WorkItemState.OPEN) null else "state" to stateWord(state) }, filter.milestone?.let { "milestone" to it }, filter.label?.let { "label" to it }, filter.type?.let { "type" to it.word() },
-        filter.search?.let { "search" to it },
+        filter.search?.let { "search" to it }, if (filter.soonest) "order" to SOONEST else null,
     ).plus(filter.trackers.map { "tracker" to it }).formUrlEncode()
     return if (query.isEmpty()) path else "$path?$query"
 }
@@ -251,12 +263,13 @@ private suspend fun modelOf(of: Reached, cached: List<WorkItem>, links: TrackerL
     val (milestones, tracked, hierarchy) = withContext(Dispatchers.IO) { Triple(store.milestones(delivery.apiUrl, delivery.project), trackedNumbers(store, delivery), store.hierarchy(delivery)) }
     val durations = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) }
     val items = filterBacklog(cached, filter, tracked)
+    val times = times(of, viewer, day)
     val release = filter.milestone?.takeIf { title -> Part.RELEASES in delivery.parts && (milestones.any { it.title == title } || cached.any { it.milestone == title }) }
     return BacklogModel(
         of, withContext(Dispatchers.IO) { store.refreshTime(delivery) }, cached, items, backlogHygiene(items, "$day", profile.backlog.staleDays, profile.backlog.listLength), milestones.filter { it.open }.map { it.title }, release,
-        withContext(Dispatchers.Default) { teamFlow(profile, cached, items, durations, day, of.name, times(of, viewer, day)) },
+        withContext(Dispatchers.Default) { teamFlow(profile, cached, items, durations, day, of.name, times) },
         withContext(Dispatchers.Default) { dependencyPanels(cached, profile.dependencies, delivery.workItemLink, requestLink = profile.requestLink, of.name, links) },
-        tracked, hierarchy, links, if (of.takesLinks) withContext(Dispatchers.IO) { store.linksFailure(delivery) } else null,
+        tracked, hierarchy, links, if (of.takesLinks) withContext(Dispatchers.IO) { store.linksFailure(delivery) } else null, times,
     )
 }
 
@@ -272,13 +285,14 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
         get("/work-items") {
             // Asked before the cache is read: a reading that ends in between is in the page, or the page comes back (storage R29).
             val reading = covered.any { call.viewer?.reading?.invoke(it) == true }
-            val filter = call.request.queryParameters.backlogFilter().over(names)
+            val asked = call.request.queryParameters.backlogFilter().over(names)
             val day = today()
             val (cached, links) = withContext(Dispatchers.IO) { covered.map { it to store.workItemsOf(it) }.let { it to store.linksOf(trackers, it.toMap()) } }
-            val shown = cached.filter { (one) -> one.keptBy(filter.trackers) }.map { (one, items) -> modelOf(one, items, links[one], filter, store, day, call.viewer) }
+            val shown = cached.filter { (one) -> one.keptBy(asked.trackers) }.map { (one, items) -> modelOf(one, items, links[one], asked, store, day, call.viewer) }
+            val filter = asked.copy(soonest = asked.soonest && shown.any { it.times?.givesChances == true })
             for (one in shown) one.of.showed(one.flow.remaining.values)
             val model = Inventory(notice.take(), filter, names, notHere, cached.flatMap { it.second }, shown, reading, withContext(Dispatchers.IO) { store.oldReadings(shown.map { it.of }) },
-                call.request.queryParameters.let { asked -> if (asked["from"] == FROM_INSIGHTS) Filled(asked.getAll("select").orEmpty(), asked["fill-milestone"]) else null })
+                call.request.queryParameters.let { given -> if (given["from"] == FROM_INSIGHTS) Filled(given.getAll("select").orEmpty(), given["fill-milestone"]) else null })
             // Nobody types in a page without a work item: it comes back until there are some, but not over a notice, shown once,
             // nor over the card of the tour, whose buttons would lose the focus (storage R29).
             val reloads = reading && model.cached.isEmpty() && model.notice == null && call.viewer?.tour == null
@@ -345,6 +359,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
     filterForm(model, fields.size)
     // The state is a filter to drop when it widens the list: the page opens on the open items (backlog R2).
     val active = listOfNotNull(
+        if (filter.soonest) Triple("filter.order", message("filter.order.chances"), filter.copy(soonest = false)) else null,
         if (filter.state == WorkItemState.OPEN) null else Triple("filter.state", message(if (filter.state == null) "filter.all" else "state.closed"), filter.copy(state = WorkItemState.OPEN)),
     ) + fields
     if (active.isNotEmpty()) {
@@ -385,6 +400,10 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
         val whole = message("backlog.total", model.cached.size)
         +(if (counters.total == model.cached.size) whole else message("backlog.total.part", counters.total, whole))
         if (counters.tracked > 0) +" · ${message("backlog.total.tracked", counters.tracked, counters.trackedPercent)}"
+    }
+    if (!filter.soonest && filter.state != WorkItemState.CLOSED && shown.any { it.times?.givesChances == true }) p {
+        id = "chances"
+        a(href = address(filter.copy(soonest = true))) { +message("filter.order.see") }
     }
     // The trackers that a form of this page may write to (product R7).
     val written = shown.filter { it.writes }
@@ -475,6 +494,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
                     if (own.isEmpty()) lacking(one, item, "theme") else own.forEach { name -> span("line") { span(one.dots?.of(name)) { +name } } }
                 })
             },
+            Column<InventoryRow>(message("notBefore.chances"), Kind.NUMBER, 2, cell = ofItem { one, item -> model.chances[one.of.ref(item.number)]?.let { +message("notBefore.chance", it) } ?: absent() }).takeIf { filter.soonest },
             column("milestone", Kind.KEY, 3, cell = ofItem { one, item -> item.milestone?.takeIf(String::isNotEmpty)?.let { span(MONO) { +it } } ?: lacking(one, item, "milestone") }),
             column("assignee", Kind.TEXT, 4, cell = ofItem { one, item -> if (item.assignees.isEmpty()) lacking(one, item, "assignee") else +item.assignees.joinToString(", ") }),
             column("otherLabels", Kind.LABELS, 5, cell = ofItem { one, item ->
@@ -487,6 +507,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
             }).takeIf { written.isNotEmpty() },
         )
         dataTable(columns, model.rows, caption = message("backlog.caption", shown.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }))
+        if (filter.soonest) chancesNote()
         // The form of the selection: a folded panel that stays at the bottom of the window while the list scrolls (backlog R11, application-theme R28).
         if (written.isNotEmpty()) details("fold stay") {
             id = "bulk-edit"
@@ -585,6 +606,7 @@ private fun FlowContent.filterForm(model: Inventory, on: Int) = form(action = "/
         hidden = true
         value = stateWord(model.filter.state)
     }
+    if (model.filter.soonest) hiddenInput(name = "order") { value = SOONEST }
     // The counts of the row: what each state would list with the other filters as they are.
     val others = model.shown.flatMap { filterBacklog(it.cached, model.filter.copy(state = null), it.tracked) }
     div("segmented") {

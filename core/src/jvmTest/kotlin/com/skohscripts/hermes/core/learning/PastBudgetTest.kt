@@ -124,13 +124,13 @@ class PastBudgetTest {
         assertTrue(reading < 60.seconds && again < 5.seconds && held < 100 && slowest < 300.milliseconds, "$held MB in $reading, $again after an edit, then $slowest")
     }
 
-    /** machine-learning R18, R20: the time that remains is trained on 100,000 work items that went through four states in under 20 s, and given for 10,000 open ones in under 1 s. */
+    /** machine-learning R18, R20: the time that remains, with the word on the closing (R71), is trained on 100,000 work items that went through four states in under 20 s, and given for 10,000 open ones in under 1 s. */
     @Test
     fun trainsTheTimeThatRemains() {
         val today = LocalDate(2026, 3, 1).toEpochDays()
         fun of(state: Int) = (0 until 100_000).map { item -> (today - 3_000 + item * 3_000L / 100_000 + state * 5).let { start -> (start + 1 + item * 7 % (if (item % 10 == 0) 400 else 20)).let { Stay(item.toLong(), start, it.takeIf { end -> end <= today }) } } }
         val stays = Stays((1..4).associate { "state $it" to of(it) }, of(0))
-        val (trials, time) = measureTimedValue { leavingTrial(stays, today) to closingTrial(stays, today) }
+        val (trials, time) = measureTimedValue { Triple(leavingTrial(stays, today), closingTrial(stays, today), notBeforeTrials(stays, today)) }
         assertTrue(trials.first.items in 1..300 && time < 20.seconds, "$trials in $time")
         val (given, reading) = measureTimedValue { stays.states.getValue("state 1").let { StayCurve(it, today, PUBLIC_LEAVING) }.let { curve -> (0 until 10_000).map { curve.remaining(it % 700) } } }
         assertTrue(given.size == 10_000 && reading < 1.seconds, "$reading")

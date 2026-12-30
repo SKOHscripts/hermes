@@ -305,7 +305,7 @@ internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null, insights: (FlowCo
         toDo.list?.let {
             figures(it.plan)
             leftOut(it.models, viewer)
-            p("$SECONDARY sheet-label") { +message(if (it.remaining.isEmpty()) "list.sheet" else "list.sheet.learned", message("copy.full")) }
+            p("$SECONDARY sheet-label") { +message(if (it.remaining.isEmpty() && it.words.isEmpty()) "list.sheet" else "list.sheet.learned", message("copy.full")) }
             list(it, toDo.today)
         }
         takenPanel()
@@ -856,13 +856,15 @@ private fun FlowContent.plan(list: OneList) {
                                 val (kind, blocker, items, elsewhere) = group.group
                                 val notShown = kind == WaitingKind.WORK_ITEM && blocker in hiddenLines
                                 // A reference stays on one line, a sentence wraps, and so do an address and its title.
-                                style = if (kind == WaitingKind.CIRCLE || notShown || elsewhere != null && elsewhere.ref == null) TD else NARROW
+                                val word = elsewhere?.ref?.let(list.words::get)
+                                style = if (kind == WaitingKind.CIRCLE || notShown || word != null || elsewhere != null && elsewhere.ref == null) TD else NARROW
                                 when (kind) {
                                     WaitingKind.WORK_ITEM -> if (elsewhere == null) item(list, blocker, WARNING) else farBlocker(elsewhere, WARNING)
                                     WaitingKind.REQUEST -> request(list.of(items.first()), blocker)
                                     WaitingKind.CIRCLE -> circle(list, items)
                                 }
                                 if (notShown) +" ${message("waiting.notShown")}"
+                                word?.let { learned(it.text) }
                             }
                             td {
                                 style = TD
@@ -977,18 +979,7 @@ private fun TABLE.queueRows(list: OneList, queue: InitiativeQueue, named: Boolea
                             +one.said()
                         }
                     }
-                    list.remaining[number]?.let { time ->
-                        span {
-                            // Each copy leaves out what the other says alone, and so what was learned here (machine-learning R20).
-                            for (mark in listOf("data-full-only", "data-brief-only")) attributes[mark] = ""
-                            // The card is a mail, light in both themes: so are the line and its chip.
-                            style = listOf("fill", "text-2").joinToString(" ") { "--$it: ${lightColour(it)};" }
-                            under {
-                                chip(message("additions.learned"))
-                                +" ${time.text()}"
-                            }
-                        }
-                    }
+                    list.remaining[number]?.let { learned(it.text()) }
                 }
                 if (queue.solvableColumn) {
                     td {
@@ -1018,6 +1009,18 @@ private fun TABLE.queueRows(list: OneList, queue: InitiativeQueue, named: Boolea
                 }
             }
         }
+    }
+}
+
+/** A line that says what was learned here (machine-learning R20, R71), and that no copy takes. */
+private fun FlowContent.learned(text: String) = span {
+    // Each copy leaves out what the other says alone.
+    for (mark in listOf("data-full-only", "data-brief-only")) attributes[mark] = ""
+    // The card is a mail, light in both themes: so are the line and its chip.
+    style = listOf("fill", "text-2").joinToString(" ") { "--$it: ${lightColour(it)};" }
+    under {
+        chip(message("additions.learned"))
+        +" $text"
     }
 }
 
@@ -1060,6 +1063,9 @@ private fun FlowContent.dependencies(list: OneList, line: InitiativeLine) {
         if (index > 0) +" · "
         part()
     }
+    // Before when what it waits for elsewhere will probably not be closed (machine-learning R71), by its name when there are several.
+    val waited = if (line.blockedBy.isEmpty()) of.planned.getValue(number).blockedElsewhere.mapNotNull { far -> far.ref?.let { list.words[it] }?.let { far.name to it.text } } else emptyList()
+    for ((name, text) in waited) learned(if (waited.size == 1) text else "$name${colon()}$text")
 }
 
 /** "blocked by" and all that [number] still waits for, work items, those of other projects (product R18), then requests (work-queues R27, R39); `null` when it waits for nothing. */

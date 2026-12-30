@@ -17,6 +17,8 @@ import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.learning.ADDITIONS
 import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.learning.CLOSING
+import com.skohscripts.hermes.core.learning.NOT_BEFORE
+import com.skohscripts.hermes.core.learning.NotBeforeTrial
 import com.skohscripts.hermes.core.learning.EventKind
 import com.skohscripts.hermes.core.learning.LEAVING
 import com.skohscripts.hermes.core.learning.LearnedCriterion
@@ -36,6 +38,7 @@ import com.skohscripts.hermes.core.learning.Timeline
 import com.skohscripts.hermes.core.learning.Trial
 import com.skohscripts.hermes.core.learning.additionsTrial
 import com.skohscripts.hermes.core.learning.closingTrial
+import com.skohscripts.hermes.core.learning.notBeforeTrials
 import com.skohscripts.hermes.core.learning.contributions
 import com.skohscripts.hermes.core.learning.copiesToKeep
 import com.skohscripts.hermes.core.learning.copyIsDue
@@ -105,6 +108,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /** The file of the learning base in the data directory, apart from the cache (machine-learning R41). */
@@ -254,13 +258,14 @@ private class SharedBase(
     val trained = ConcurrentHashMap<BaseProject, Trained>()
     val leaving = ConcurrentHashMap<BaseProject, LearnedStays>()
     val closing = ConcurrentHashMap<BaseProject, LearnedStays>()
+    val words = ConcurrentHashMap<BaseProject, LearnedWords>()
     val suggested = ConcurrentHashMap<BaseProject, LearnedValues>()
 
     /** What the base holds of each followed project over time (machine-learning R50), as last read. */
     val timelines = ConcurrentHashMap<BaseProject, Timeline>()
 
     /** Nothing that a training gave serves any more, once the base is another one. */
-    fun untrain() = listOf(trained, leaving, closing, suggested).forEach { it.clear() }
+    fun untrain() = listOf(trained, leaving, closing, words, suggested).forEach { it.clear() }
 
     /** The last training of the suggestions, apart from the replay that starts it: it reads every text, and nothing waits for it (machine-learning R18). */
     @Volatile
@@ -393,6 +398,9 @@ internal class Record private constructor(
     val learns: Boolean get() = shared.learns
     val trained: Trained? get() = if (learns) project?.let(shared.trained::get) else null
     val remaining: Pair<LearnedStays?, LearnedStays?>? get() = if (learns) project?.let { shared.leaving[it] to shared.closing[it] } else null
+
+    /** What the last training of the word on the closing gave (machine-learning R71), beside [remaining], whose curve it reads. */
+    val words: LearnedWords? get() = if (learns) project?.let(shared.words::get) else null
 
     /** What the base holds of the project over time (machine-learning R50), with learning on or off; `null` until it was read, and when it has no forecast. */
     val timeline: Timeline? get() = project?.let(shared.timelines::get)
@@ -669,7 +677,7 @@ internal class Record private constructor(
     private fun LearningStore.holds(project: BaseProject): Boolean = projects().any { it.tracker == project.tracker && it.project == project.project }
 
     /**
-     * Trains the time that remains of the work items of a [learner] (machine-learning R20) on its [events]: until they are closed, and with
+     * Trains the time that remains of the work items of a [learner] (machine-learning R20) on its [events]: until they are closed, with the word on it (R71), and with
      * [states] until they leave theirs. While the history of the tracker is half read ([waits]), those that are still in a state are missing: the last
      * training serves on, and none runs before a stay has ended.
      */
@@ -681,6 +689,7 @@ internal class Record private constructor(
         val halfRead = waits && (events.any { it.fromTracker && it.kind == EventKind.STATE_ENTERED } || stays.states.values.flatten().none { it.end != null })
         if (states && !halfRead) train(LEAVING, shared.leaving, ::leavingTrial)
         train(CLOSING, shared.closing, ::closingTrial)
+        train(learner, NOT_BEFORE, cause, ListSerializer(NotBeforeTrial.serializer()), { notBeforeTrials(stays, day.toEpochDays()) }, { whatCame(it, stays, day) }) { trials, said -> shared.words[learner] = LearnedWords(trials, worthOfWords(said)) }
     }
 
     /**

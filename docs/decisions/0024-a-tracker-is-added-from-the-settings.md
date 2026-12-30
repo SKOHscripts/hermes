@@ -56,6 +56,7 @@ Four things stand in the way:
    the work item is closed or given back.
 8. **Learned figures keep their rule.** The day when a followed work item ends is measured again, on long histories and project by
    project. It is shown where it held on the past of that tracker, and nowhere else (decision [0008](0008-ml-forecasting.md)).
+   Measured on 2026-12-30: no day holds, and a word does, "probably not before six months" or "three months" (`machine-learning.md` R71).
 
 ## Rejected
 

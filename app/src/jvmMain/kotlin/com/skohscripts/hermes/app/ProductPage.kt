@@ -49,8 +49,8 @@ internal val LACKS: Map<Capability, Pair<String, (Reached) -> Boolean>> = mapOf(
 /** A row of the trackers (product R44); [open], [closed] and [next] are `null` when the page does not say them. */
 private class TrackerRow(val of: Reached, val refreshedAt: String?, val open: Int?, val closed: Int?, val next: String?)
 
-/** A row of the waits (product R26): the [wait], the [blocker] as its tracker has it, `null` when not read, and its [state]. */
-internal class WaitingRow(val wait: Waiting, val blocker: WorkItem?, val state: String)
+/** A row of the waits (product R26): the [wait], the [blocker] as its tracker has it, `null` when not read, its [state], and its chance in 100 to be closed within six months (machine-learning R71). */
+internal class WaitingRow(val wait: Waiting, val blocker: WorkItem?, val state: String, val closesSoon: Int? = null)
 
 /**
  * The page "Product" of a product of several trackers (product R44): its trackers, what waits for another tracker (R26),
@@ -67,7 +67,7 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
             if (trackers.size < 2) return@get call.respond(HttpStatusCode.NotFound)
             val day = today()
             val items = withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) } }
-            val (rows, waits) = withContext(Dispatchers.IO) { trackers.map { trackerRow(it, items.getValue(it), store, day) } to waitingRows(trackers, items, store, day) }
+            val (rows, waits) = withContext(Dispatchers.IO) { trackers.map { trackerRow(it, items.getValue(it), store, day) } to waitingRows(trackers, items, store, day) { times(it, call.viewer, Day.parse("$day")) } }
             val (book, lines) = withContext(Dispatchers.IO) { store.releaseBook(trackers, items)!!.let { book -> book to book.counts.map { book.line(it, Day.parse("$day")) } } }
             val releases = store.datedReleases(trackers, items, lines, Day.parse("$day"), call.viewer, waits)
             val links = withContext(Dispatchers.IO) { store.linksOf(trackers, items) }
@@ -123,14 +123,15 @@ private fun trackerRow(of: Reached, items: List<WorkItem>, store: LocalStore, to
     )
 }
 
-internal fun waitingRows(trackers: List<Reached>, items: Map<Reached, List<WorkItem>>, store: LocalStore, today: LocalDate): List<WaitingRow> {
+internal fun waitingRows(trackers: List<Reached>, items: Map<Reached, List<WorkItem>>, store: LocalStore, today: LocalDate, times: (Reached) -> Times? = { null }): List<WaitingRow> {
+    val learned = trackers.associateWith(times)
     val links = store.linksOf(trackers, items)
     val byRef = trackers.flatMap { one -> items.getValue(one).map { ItemRef(one.name, it.number) to (one to it) } }.toMap()
     return waitingElsewhere(listed(trackers).map { WaitingTracker(it.name!!, items.getValue(it), links.getValue(it).blockers) }, Day.parse("$today")).map { wait ->
         val (of, item) = byRef[wait.blocker.ref] ?: (null to null)
         val state = item?.let { workflowState(it.labels, of!!.profile.dependencies?.workflowStates.orEmpty()) }
             ?: message(if (wait.blocker.status == BlockerStatus.UNREAD) "product.state.unread" else "product.state.open")
-        WaitingRow(wait, item, state)
+        WaitingRow(wait, item, state, item?.let { learned[of]?.closesSoon(it) })
     }
 }
 
@@ -159,15 +160,18 @@ internal fun FlowContent.waitingTable(rows: List<WaitingRow>, notHere: List<Stri
         empty(message("product.waiting.none"), id = "waiting")
         return
     }
-    val columns = listOf(
+    val chances = rows.any { it.closesSoon != null }
+    val columns = listOfNotNull(
         column("product.column.item", Kind.MAIN) { far(FarItem(it.wait.item.webUrl, it.wait.item.title, ref = ItemRef(it.wait.tracker, it.wait.item.number)), titled = true) },
         column("product.column.blockedBy", Kind.TEXT) { far(it.wait.blocker, titled = true) },
         column("product.waiting.state", Kind.TEXT, 2) { +it.state },
         column("product.waiting.assignee", Kind.TEXT, 3) { +(it.blocker?.assignees?.joinToString(", ")?.ifEmpty { null } ?: NO_VALUE) },
         column("product.waiting.release", Kind.TEXT, 2) { dated(it.blocker?.let { item -> listOfNotNull(item.milestone, item.milestoneDueDate).joinToString(" · ") }?.ifEmpty { null } ?: NO_VALUE) },
         column("product.column.days", Kind.NUMBER) { +(it.wait.days?.toString() ?: NO_VALUE) },
+        column("notBefore.chances", Kind.NUMBER, 2) { +(it.closesSoon?.let { chance -> message("notBefore.chance", chance) } ?: NO_VALUE) }.takeIf { chances },
     )
     leftOut()
     dataTable(columns, rows, caption = message("product.waiting"), id = "waiting")
+    if (chances) chancesNote()
     note { +message("product.waiting.note") }
 }

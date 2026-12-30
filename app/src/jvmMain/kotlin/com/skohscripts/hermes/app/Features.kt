@@ -264,6 +264,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("close-item", "/work-items", "work-items", WRITES, "POST /work-items/{number}", since = "1.1.0"),
     Feature("team-flow", "/work-items", "team-flow"),
     Feature("usual-stay", "/work-items", "team-flow", since = "1.5.0"),
+    Feature("closing-chances", "/work-items", needs = BASE, since = "1.5.0"),
     Feature("blockers", "/work-items", "dependencies", setOf(Need.HEADINGS)),
     Feature("hygiene", "/work-items", "hygiene"),
     Feature("backlog-csv", "/work-items", "export", action = "GET /work-items.csv"),

@@ -8,6 +8,8 @@ import com.skohscripts.hermes.core.forecast.Risk
 import com.skohscripts.hermes.core.learning.ADDITIONS
 import com.skohscripts.hermes.core.learning.Additions
 import com.skohscripts.hermes.core.learning.CLOSING
+import com.skohscripts.hermes.core.learning.NOT_BEFORE
+import com.skohscripts.hermes.core.learning.NotBeforeTrial
 import com.skohscripts.hermes.core.learning.FEWEST_CASES
 import com.skohscripts.hermes.core.learning.FEWEST_JUDGED
 import com.skohscripts.hermes.core.learning.FEW_RELEASES
@@ -32,6 +34,7 @@ import kotlinx.html.FlowContent
 import kotlinx.html.h2
 import kotlinx.html.id
 import kotlinx.html.p
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /** The training that serves (machine-learning R11, R18): its [day], what its replay gave, and what the ranges once shown were worth, `null` while they are too few (R13). */
@@ -125,6 +128,10 @@ private fun measured(use: String, report: String): List<TrainingSaid> = runCatch
     if (use == SUGGESTIONS) return@runCatching Json.decodeFromString(SuggestionTrials.serializer(), report).criteria.map {
         TrainingSaid(message("suggest.name", it.name), it.verdict, listOfNotNull(suggestionsWorth(it), suggestionsAnswered(it)).joinToString(" "))
     }
+    // "shown", not "better here": it is compared with nothing.
+    if (use == NOT_BEFORE) return@runCatching Json.decodeFromString(ListSerializer(NotBeforeTrial.serializer()), report).map {
+        TrainingSaid(nameOf(use), if (it.holds) Verdict.PUBLIC else Verdict.REFUSED, wordWorth(it))
+    }
     if (use == ADDITIONS) {
         val trial = Json.decodeFromString(Trial.serializer(), report)
         return@runCatching listOf(TrainingSaid(
@@ -145,7 +152,7 @@ private fun measured(use: String, report: String): List<TrainingSaid> = runCatch
 }.getOrDefault(emptyList())
 
 /** The uses that "Training" lists, each with the start of the keys of its messages, in its order (machine-learning § The training page). */
-internal val USES = linkedMapOf(ADDITIONS to "additions", LEAVING to "remaining.leaves", CLOSING to "remaining.closes", SUGGESTIONS to "suggest")
+internal val USES = linkedMapOf(ADDITIONS to "additions", LEAVING to "remaining.leaves", CLOSING to "remaining.closes", NOT_BEFORE to "notBefore", SUGGESTIONS to "suggest")
 
 /** Why a [use] of the tracker [of] has no measure yet (machine-learning § Errors and edge cases). */
 private fun waits(of: Reached, use: String): String = when {

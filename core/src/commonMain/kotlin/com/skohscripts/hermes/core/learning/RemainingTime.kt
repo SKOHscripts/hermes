@@ -7,9 +7,10 @@ import com.skohscripts.wip.forecast.Percentiles
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 
-/** The names of these uses in the base (machine-learning § Data model): until a work item leaves its state, and until it is closed. */
+/** The names of these uses in the base (machine-learning § Data model): until a work item leaves its state, until it is closed, and before when it will probably not be. */
 const val LEAVING = "ML1"
 const val CLOSING = "ML1 closing"
+const val NOT_BEFORE = "ML18"
 
 /** The days that a page looks ahead (machine-learning § The time that remains): the methods were judged up to there. */
 const val AHEAD = 180
@@ -125,6 +126,9 @@ class StayCurve(stays: List<Stay>, day: Long, private val public: List<Double>, 
         var still = 1.0
         return DoubleArray(days + 1) { age -> if (age > 0) still *= 1 - chance(age); still }
     }
+
+    /** The chance that one that has lasted [age] days goes on for [days] more (machine-learning R71). */
+    fun goesOn(age: Int, days: Int): Double = (1..days).fold(1.0) { still, day -> still * (1 - chance(age + day)) }
 
     /** What remains of one that has lasted [age] days, to leave the [state] or to be closed (machine-learning R20). */
     fun remaining(age: Int, state: String? = null): Remaining {
@@ -246,4 +250,45 @@ fun outcome(said: Remaining, day: Long, stays: List<Stay>, today: Long): String?
     if (by > today) return null
     val stay = stays.firstOrNull { it.start <= day && (it.end == null || it.end >= day) } ?: return null
     return if (stay.end != null && stay.end <= by) "${stay.end - day}" else NOT_YET
+}
+
+/** The days within which HERMES says that a work item will probably not be closed (machine-learning R71): the longest that applies is said. */
+enum class NotBefore(val days: Int) { SIX_MONTHS(180), THREE_MONTHS(90) }
+
+/** The word is said when the chance to be closed by then is this one or less (machine-learning R71). Measured once, on 2026-12-30: to change it is to measure again. */
+private const val MOST_CLOSED = 0.2
+
+/** Whether the word is said of a work item that has this chance to be [open] still (machine-learning R71). */
+fun saysNotBefore(open: Double): Boolean = 1 - open <= MOST_CLOSED
+
+/** A word is shown where it was right so many times in 100, over so many cases of so many work items (machine-learning R71). */
+const val WORD_RIGHT = 80
+const val WORD_CASES = 100
+const val WORD_ITEMS = 30
+
+/** A word is judged on a day every so many days, on so many of them before the last one, four years, and once so many work items were closed: where it was measured (machine-learning R71). */
+private const val JUDGED_EVERY = 28L
+private const val JUDGED_TIMES = 52
+const val FEWEST_CLOSED = 500
+
+/** What a [word] was worth on the past of a project (machine-learning R71): said over so many [cases], each a work item open on a past day, of [items], and [right] in how many %, `null` without a case. */
+@Serializable
+data class NotBeforeTrial(val word: NotBefore, val cases: Int, val items: Int, val right: Int?) {
+    val enough: Boolean get() = cases >= WORD_CASES && items >= WORD_ITEMS
+    val holds: Boolean get() = enough && right!! >= WORD_RIGHT
+}
+
+/**
+ * Replays each word on the [stays] of a project until the closing (machine-learning R71), on the days of the last four years whose outcome is known on
+ * the epoch day [today]: each work item then open of which it would have been said. These days are the same ones until the next, 28 days later.
+ */
+fun notBeforeTrials(stays: Stays, today: Long): List<NotBeforeTrial> = NotBefore.entries.map { word ->
+    val last = (today - word.days).floorDiv(JUDGED_EVERY) * JUDGED_EVERY
+    val from = stays.closing.mapNotNull { it.end }.sorted().getOrNull(FEWEST_CLOSED - 1) ?: Long.MAX_VALUE
+    val cases = (0..JUDGED_TIMES).map { last - it * JUDGED_EVERY }.filter { it >= from }.flatMap { day ->
+        val open = stays.closing.filter { it.openOn(day) }.ifEmpty { return@flatMap emptyList() }
+        val lasting = StayCurve(stays.closing, day, PUBLIC_CLOSING).lasting((day - open.minOf { it.start }).toInt() + word.days)
+        open.filter { stay -> (day - stay.start).toInt().let { age -> saysNotBefore(lasting[age + word.days] / lasting[age]) } }.map { it.item to (it.from(day, word.days + 1) > word.days) }
+    }
+    NotBeforeTrial(word, cases.size, cases.distinctBy { it.first }.size, if (cases.isEmpty()) null else 100 * cases.count { it.second } / cases.size)
 }
