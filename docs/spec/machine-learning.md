@@ -58,7 +58,7 @@ predictions (R19) and what they were worth (R13): § What will still be added sa
 remains of a work item (R20), with the same gate, trainings and predictions: § The time that remains says exactly
 what; and the value suggested for a criterion that a work item lacks (R29, with what R47, R63 and R66 say of it, #222), the
 first figure read from the texts: § The suggested values says exactly what; and what the texts of the project teach these values (R60, R69, for 1.6.0, #222), without a download:
-§ What the texts of the project teach says exactly what, the pack that would start it from published vectors not being built (R58, R59: § The packs); and the search of similar work that a person asks for,
+§ What the texts of the project teach says exactly what, the pack that would start it from published vectors being withdrawn (R58, R59: § The packs); and the search of similar work that a person asks for,
 with "Same title as #n", learning on or off (R30, R31, #222): § Similar work, and the same title says exactly what, the blocker read in a
 mention and the work item that looks finished being withdrawn (R51, R53). The same day too, the corrected dates read the open work items of the release, its age and what it finished
 lately (R64), in place of its forecast, and the learned end of a release is withdrawn (R21); in a product, they
@@ -518,23 +518,12 @@ and a person applies.
   of R30 never reads them: on French projects it found fewer known links with them (41.1 % against 42.5 %). The scores give an
   order, and no level from which two texts would be called similar or duplicates. HERMES writes no text of its own: what it
   shows of a text is a sentence quoted from a work item.
-- **R58.** (not built, it waits for the owner: § The packs) When HERMES offers a pack, it comes with its **source record**, which is in the package of HERMES: its name
-  and its publisher, the address it was fetched from, the exact revision, the day it was fetched, its licence with the
-  licence text, its description as the publisher wrote it on that day (its card), the dimensions kept, its size and
-  the SHA-256 of each file. The learning page shows the record, and the card in full, before the download and after
-  it, without a request: they stay readable when the address changes or disappears. A pack that does not match its
-  record is not loaded: the resemblance by words is used, and the learning page says so (R32). A HERMES that changes
-  a pack changes its record with it.
-- **R59.** (not built, it waits for the owner: § The packs) When learning is on, the learning page offers the administrator the **packs** (§ The packs), each with its
-  use, its size, its licence and its record. "Download" makes one request, to the address written in the package,
-  which names the pack and nothing of the installation, and follows the proxy of the installation as the other
-  requests do; "Use a file" takes the same pack from a file. HERMES checks every SHA-256 before it puts the pack in
-  place; a download that fails or does not match leaves nothing behind, and the page gives the reason. "Remove"
-  deletes a pack, and what was adjusted from it, after a confirmation. HERMES downloads nothing by itself, at the
-  start, at an update or at a training, and no page but the learning page speaks of a pack that is not in place.
+- **R58.** (withdrawn on 2026-12-30: the source record of a pack; HERMES offers none: § The packs)
+- **R59.** (withdrawn on 2026-12-30: the packs to download. For 100 new work items, a person would have seen 0.3 more known duplicate and 0.9 more
+  known link: § The packs)
 - **R60.** When learning is on and a criterion has 50 past cases to be judged on (R11), HERMES **learns from the texts of the project** which
   words go together: a vector of 256 numbers for each word. A training starts **from nothing**, without any download,
-  each word from the 256 signs that its own letters give; a start from published vectors is not built (§ The packs). It reads the 5,000 latest work items of the project, open or closed: their **titles**, their **descriptions**, their
+  each word from the 256 signs that its own letters give; a start from published vectors is withdrawn (§ The packs). It reads the 5,000 latest work items of the project, open or closed: their **titles**, their **descriptions**, their
   **comments** (R39), the **links** between them (a work item and one that it mentions, R40, the blockers that a description
   declares among them) and their **themes**. Two linked work items come closer than two others; a title and its own description
   too; a work item and what was said on it too; and two work items of one theme. A training starts again from the same place, never from the last
@@ -814,7 +803,7 @@ near-final state and the day it is closed, each next to the due date. The requir
 - **Corrected**: said of a date or a chance that HERMES reads on what past releases really took, and not on the pace of
   the team.
 - **Reach**: the projects whose past a project may read (R67).
-- **Pack**: a text model that HERMES would offer without containing it (R59, not built).
+- **Pack**: a text model that HERMES would have offered without containing it (R59, withdrawn).
 - **Subject label**: a label that says what a work item is about, most often the part of the software it touches: a
   theme of the profile or one of its sub-themes (`dependencies.themes`). A label that the profile reads as a workflow
   state, a priority or a blocked state is never one: it says where the work item stands, not what it is about.
@@ -826,16 +815,16 @@ near-final state and the day it is closed, each next to the due date. The requir
 
 #### The packs
 
-HERMES offers no pack. One was planned (#222), and **is not built: it waits for the owner** (R58, R59, 2026-12-30).
+HERMES offers no pack. One was planned (#222), and **the owner refused it on 2026-12-30: its gain is too small** (R58, R59).
 
 | Pack | Model | Licence | Download | For |
 |---|---|---|---|---|
 | Adjusted on your history | `minishlab/blink-multilingual-64M`, 256 dimensions, one byte each | MIT by its card, see below | 66 MB | the search of R30, any language |
 
-- **Why not now**: for 100 new work items, a person would see 0.3 more known duplicate and 0.9 more known link in the five lines of the search. For the suggested values, the training from nothing (R60) already
+- **Why not**: for 100 new work items, a person would see 0.3 more known duplicate and 0.9 more known link in the five lines of the search. For the suggested values, the training from nothing (R60) already
   gives most of what the pack would. It asks for a file to download, a tokenizer, and a gate that does not exist for the search; and its training pairs hold data whose terms say "non-commercial". The cost, the licences and
   the way to publish it are in [decision 0017](../decisions/0017-resemblance-of-texts.md).
-- **What would reopen it**: the owner's answer on that licence, and a measure of what it brings from one tracker to another, which nobody has made. Both are needed.
+- **What would reopen it**: a measure that shows a clear gain from one tracker to another, which nobody has made, with vectors whose licence raises no question.
 - **The best design known** keeps no vector of a text: the search ranks again the 100 closest by their words, by the mean of the words, the characters and the vectors, and reads those 100 texts each time. On 27 public projects,
   known duplicates in the five lines go from 58.0 to 63.0 %, and known links from 42.9 to 45.7 %: 85 and 90 % of the gain with the vectors of every text. The vectors have to be adjusted on the history: as published, over every
   text, they add 2.1 and 0.3 points. Two texts compare only by the same vectors, so a product of several trackers would need one adjusting for all. No project of this measure has more than 4,900 work items.
@@ -1542,7 +1531,6 @@ nothing is not accepted.
 | `backupWeeks` | weeks whose first copy is kept (R42) | 4 | 0 to 52 |
 | `unselected` | projects that teach nothing to the others (R67), each "<host of the tracker>/<path>", the host with its port when its address has one | none | 200 at most |
 | `datesReach` | reach of the dates (R67) | `selected` | `project`, `product`, `tracker`, `selected` |
-| `textModel` | use the packs in place (R59, not built, nor is this key) | `true` | |
 | `load` | the load by person is on (R34) | `false` | |
 | `loadWeeks` | weeks of R33 | 4 | 1 to 12 |
 | `loadShares` | share of full time of a person (R33), each "<username>=<share>", the username without case; the smallest one for a person of several accounts | 1 for everyone | 0.1 to 1, 200 at most |
@@ -1587,10 +1575,6 @@ nothing is not accepted.
 - **Reopened work items**: a reopening ends the "done"; the earlier closing stays an event, and the item counts as
   open again.
 - **Duplicates in the base** (a learning source that is also a followed project): the project is read once.
-- **A pack unreadable or not matching its source record** (not built): the resemblance by words is used, and the learning page
-  says so (R32, R58).
-- **A download refused by the network, cut short or altered** (not built): nothing is put in place, the learning page gives the
-  reason and the address, and "Use a file" stays possible (R59).
 - **A criterion with fewer than 50 past cases** (R11): the words alone suggest its values, and "Training" says what is needed.
 - **No comment, no link or no theme**: the training of the texts reads the rest, and "Training" gives the counts (R69).
 - **A label renamed, added or removed**: the next training reads the labels as they are; the replay reads those of the
@@ -1970,13 +1954,6 @@ the others are planned.
   (`ResemblanceTest.kt::leavesOutWhatHermesWrote`, `SimilarWorkTest.kt::leavesOutWhatHermesWrote`), in the requests too
   (`RequestLinksTest.kt::comparesNothingThatItWrote`), and not learned from (`SuggestionsTest.kt::suggestsWhatTheWordsTell`,
   `TrainedTextsTest.kt::learnsNothingThatHermesWrote`).
-- R58 (not built): the learning page shows the source record of a pack from the package, before its download, and a pack that does
-  not match it is not loaded (`TextModelTest.kt::showsTheSourceRecordOfAPack`,
-  `TextModelTest.kt::refusesAFileThatDoesNotMatchItsRecord`).
-- R59 (not built): nothing is downloaded without the click; the request names the pack alone; a file does as well; a failed or
-  altered download leaves nothing (`PacksTest.kt::downloadsNothingByItself`,
-  `PacksTest.kt::theRequestSaysNothingOfTheInstallation`, `PacksTest.kt::takesAPackFromAFile`,
-  `PacksTest.kt::aFailedDownloadLeavesNothing`, `PacksTest.kt::removesAPack`).
 - R16, R60: the same words, starts, batches and closeness as the measure that chose the method
   (`AdjustedParityTest.kt::startsFromTheSignsOfTheWords`, `AdjustedParityTest.kt::adjustsAsTheMeasureDid`); the same base gives the same vectors
   to the bit (`TrainedTextsTest.kt::sameHistorySameModel`).
@@ -2309,8 +2286,6 @@ planned.
   releases, `Examples.kt`, planned, for the others), never by the uses.
 - **Resemblance of texts** (R32): by words and sequences of characters, in common code (`Resemblance.kt`), as the plain mean of the two cosines;
   the vectors of R60 add their own, for the suggested values.
-- **Packs** (R59, not built), on the JVM, in `app` (`Packs.kt`): the download, the check and the files, in `packs/` of the data
-  directory. They hold public files only and are not encrypted.
 - **Adjusted vectors** (R60), in common code (`AdjustedVectors.kt`), without a native runtime: § What the texts of the project
   teach.
 - **Storage** in `storage`: the base in its own database file, with its copies, their check and the restore
@@ -2415,9 +2390,7 @@ its format.
   `POST /learning/restore/file` (the file `file`), `GET /learning/restore`, `POST /learning/restore/open` (the
   field `passphrase`), `POST /learning/restore/confirm` (the field `confirm`) and
   `POST /learning/restore/give-up`, and `POST /learning/switch` (R1: `on`, `yes` or anything else, and `from`, the page to come
-  back to). `POST /learning/train` is planned. With the packs, which are not built (R59), would come `POST /learning/packs/download`,
-  `POST /learning/packs/file` (the file `file`) and `POST /learning/packs/remove` (the field `confirm`), each with the
-  field `pack`.
+  back to). `POST /learning/train` is planned.
 - `GET /learning/training` (the right "delivery") exists, as do, for "settings and roles", `POST
   /learning/training/selection` (R67: `shown`, the identifier of each project with a box; `teaches`, those ticked;
   `tracker`, the hosts whose box is ticked, and `was`, those whose box was; `reach`) and `POST
@@ -2441,7 +2414,7 @@ its format.
 
 ### Traceability
 
-The first twenty rows exist; the others are planned, but for the packs (R58, R59), which are not built.
+The first twenty rows exist; the others are planned.
 
 | Req. | Code | Tests |
 |------|------|-------|
@@ -2475,8 +2448,7 @@ The first twenty rows exist; the others are planned, but for the packs (R58, R59
 | R60, R69, R11, R15, R16 and R62 (the training of the texts), R8 and R42 (its vectors) | `AdjustedVectors.kt`, `TrainedTexts.kt`, `Suggestions.kt`, `Learning.sq`, `LearningStore.kt`, `app/Record.kt`, `Additions.kt`, `SuggestionsPage.kt` | `AdjustedParityTest.kt`, `TrainedTextsTest.kt`, `PastBudgetTest.kt`, `LearningBaseTest.kt`, `EncryptedCopiesTest.kt`, `SuggestionsPageTest.kt` |
 | R67 and R68 (the other uses) | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt` |
 | R26 | `forecast/TeamFlow.kt`, `TeamFlowPanel.kt` | `TeamFlowTest.kt`, `RemainingTimesTest.kt` |
-| R32, R58 | `Resemblance.kt`, `Texts.kt`, `app` (packs) | `ResemblanceTest.kt`, `TextModelTest.kt` |
-| R59, R60 (from a pack) | `Packs.kt`, `AdjustedVectors.kt`, `app` (learning page) | `PacksTest.kt` |
+| R32 | `Resemblance.kt` | `ResemblanceTest.kt` |
 | R33, R34 | `core/learning/Load.kt`, `RemainingTime.kt`, `app/LoadPage.kt`, `RemainingTimes.kt`, `ToDoView.kt`, `RoleGate.kt`, `Roles.kt`, `Profile.kt` | `LoadRulesTest.kt`, `LoadTest.kt`, `RolesTest.kt`, `LaunchTest.kt`, `ProfileTest.kt` |
 | R35 to R37 | `app` (learning page), the profile | `LearningPagesTest.kt`, `ProfileTest.kt`, `GateTest.kt` |
 
@@ -2525,7 +2497,7 @@ The first twenty rows exist; the others are planned, but for the packs (R58, R59
     what it would bring to the suggested values was never measured. Every figure here is with the themes alone. A measure on the suggested values would reopen it.
 - **The two transformers are withdrawn, with their native runtime** (2026-12-30, #222, R59). The one for French or mixed texts does not beat the small model started from published vectors by the 5 % asked: type +2 % [-3; 9], theme -26 %. The English one
   does **for one use of three: the type, from 55.4 to 59.8 good suggestions of 100, +8 % [2; 20]**. The letter of point 6 of decision 0017 would then have it built. It is not: a native runtime for each system, 0.7 GB of memory, and last bits that may change with
-  the processor (R16), for 4 more good types of 100 and in English alone. The owner may reopen it.
+  the processor (R16), for 4 more good types of 100 and in English alone.
 - **The missing type and theme are suggested, by the words** (2026-12-30, #222, R29). The rule was written first: right 80 % of the time,
   on 20 % of the work items or more, and better than the most frequent value on the same ones, its interval above 0. It was read once on 15
   public projects by criterion that no earlier measure names, on the last 300 work items of each that a person labelled after
@@ -2958,7 +2930,7 @@ The first twenty rows exist; the others are planned, but for the packs (R58, R59
   day are withdrawn (2026-12-26): by words, almost no linked pair reaches 0.6; with one of the models measured, every
   pair drawn at random passes it. The levels then set for each method, "similar" and "probable duplicate", are withdrawn
   too (2026-12-30): neither was right often enough (#222), R30 and R31 ask for none, and nothing else reads them since
-  R51, R53 and R72 are withdrawn.
+  R51, R53, R58, R59 and R72 are withdrawn.
 
 - **The record of a refresh, built first** (#218, 2026-12-24). What must not be decided again:
   - *The state and the blocked state are recorded as the profile reads them on the day*, beside the raw label
@@ -3499,6 +3471,5 @@ To report when a wave is implemented:
   drawings.
 - `conformance.md`: the outputs frozen with learning off, the record on (R1, R38). The corrected dates change no
   frozen output: they are a figure of their own (R64).
-- `build.md`, if the pack is built: its source record in the package, and the release that publishes it (R58, R59, decision 0017).
-- `encryption.md`: `packs/`, if it is built, holds public files, left in clear; the adjusted vectors are in the base, encrypted with it.
+- `encryption.md`: the adjusted vectors are in the base, encrypted with it.
 - `docs/about/`: the user pages of each wave, the first saying what the record holds and how to turn it off.

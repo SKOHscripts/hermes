@@ -275,8 +275,9 @@ then shadow run with zero difference, then done.
   [`insights.md`](../spec/insights.md). Done on 2026-12-30: the release that will probably miss its date, and what to do
   about it (#433), what grows, rises, slows or will not be done (#441), what to move out of a release (#449), what came of
   the suggestions (#453), and what moved since last time (#442).
-- [HERMES and Kairos working together](../decisions/0007-kairos-integration.md) (#200), once the contract is in
-  SKOHscripts/wip.
+- [HERMES and Kairos working together](../decisions/0007-kairos-integration.md) (#200): cut on 2026-12-30 in four slices
+  (#482 to #485). The contract is in SKOHscripts/wip; the packs (#483) wait for "Share the time spent" in a published Kairos
+  (SKOHscripts/Kairos#409).
 - [Machine-learning forecasts](../decisions/0008-ml-forecasting.md) (#30), on the code shared with Kairos (#277).
 - [Machine learning across steering](../decisions/0012-machine-learning-across-steering.md) (#215): one learning
   base for every project of an installation, and the uses beyond forecasts, specified in
@@ -287,8 +288,8 @@ then shadow run with zero difference, then done.
   one wave by issue, in the order of
   [decision 0018](../decisions/0018-corrected-dates-and-origin-of-figures.md): the forecasts, with the corrected
   dates and the usual additions (#220), the proposals from the texts (#222), the flow and the pace that drops (#221),
-  the load by person (#223). All are done on 2026-12-30, the values learned from the texts of the project last (#466). One
-  choice of the owner stays in #222: the pack of vectors to download. Closing and reopening a work item from HERMES, on its own, is done (#224).
+  the load by person (#223). All are done on 2026-12-30, the values learned from the texts of the project last (#466). Closing
+  and reopening a work item from HERMES, on its own, is done (#224).
 
 ## Risks
 

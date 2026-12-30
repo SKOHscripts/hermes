@@ -9,16 +9,16 @@ points 3 and 4 are kept, one part of the fourth reopened (§ Changes to earlier 
 
 - **The training starts without a pack** (points 2 and 3, and "Set aside"). Measured for the values suggested on a work item, and no longer for the links alone, vectors trained from nothing on the project give 27.4
   good themes for 100 work items, against 19.4 by the words: +42 % [15; 103], right 85 % of the time, on 19 public projects. This start was tried after the projects of the measure had been opened; its own rule was written before its
-  figures were read. It serves the suggested values, never the search. The pack "Adjusted on your history", a second start of the same training, is not built for now: see below.
+  figures were read. It serves the suggested values, never the search. The pack "Adjusted on your history", a second start of the same training, is withdrawn: see below.
 - **The two transformers are withdrawn, with the native runtime** (points 3 and 6). In English, one of them passes the letter of point 6 for the type: 59.8 good suggestions of 100 against 55.4, +8 % [2; 20]. It costs a native runtime
-  for each system, 0.7 GB of memory and bits that may change with the processor. The owner may reopen it.
-- **The pack "Adjusted on your history" is not built for now. It waits for the owner** (points 2 to 5, and "The release workflow publishes the packs" of § Consequences). HERMES offers nothing to download.
+  for each system, 0.7 GB of memory and bits that may change with the processor.
+- **The pack "Adjusted on your history" is withdrawn** (owner, 2026-12-30: its gain is too small; points 2 to 5, and "The release workflow publishes the packs" of § Consequences). HERMES offers nothing to download.
   - *What a person would see*: for 100 new work items, 0.3 more known duplicate and 0.9 more known link in the five lines of the search. The search across two trackers, the use that would need it most, was never measured.
   - *What it would cost*, in Kotlin, on one thread, for 2,293, 10,178 and 50,000 work items of public projects: 8 to 18 s for one adjusting on the 5,000 latest, up to 5 times more with a gate as in point 5, and 3.7 to 6.6 MB in the
     base; about 4 ms more for a search that takes 16 to 48 ms; 0.3 s and 7 MB of memory to open the file. A gate for the search is not designed.
   - *The licences*, read on 2026-12-30: the [card of the model](https://huggingface.co/minishlab/blink-multilingual-64M) says MIT for the vectors and the tokenizer, without a licence file nor a copyright line. The same card names mMARCO
-    among its training pairs, a translation of MS MARCO, whose [terms](https://microsoft.github.io/msmarco/) say "non-commercial research purposes only". Whether HERMES may publish these vectors is the owner's decision.
-  - *How it would be published*: by hand, once, in a release of its own, tag `pack-history-1`, marked as a pre-release and never as the latest, since the installation lines of the user guide read `releases/latest/download`;
+    among its training pairs, a translation of MS MARCO, whose [terms](https://microsoft.github.io/msmarco/) say "non-commercial research purposes only". Whether HERMES may publish these vectors was not settled, as the pack is refused for its gain.
+  - *How it would have been published*: by hand, once, in a release of its own, tag `pack-history-1`, marked as a pre-release and never as the latest, since the installation lines of the user guide read `releases/latest/download`;
     `release.yml` would not change. One file of 66 MB (47 MB with gzip), made by a script from the pinned revision, with the licence at its head; its address, its size and its SHA-256 in the package. The download needs two hosts,
     `github.com` and `release-assets.githubusercontent.com`; without them, the page gives the address and the SHA-256, and takes the file.
   - *What would reopen it*, and the best design known: § The packs of [`machine-learning.md`](../spec/machine-learning.md).
