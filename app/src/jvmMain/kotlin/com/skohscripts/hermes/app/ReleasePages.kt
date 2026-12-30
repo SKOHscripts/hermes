@@ -48,6 +48,7 @@ import com.skohscripts.hermes.core.learning.EndKind
 import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.ReleaseEnd
 import com.skohscripts.hermes.core.learning.Selection
+import com.skohscripts.hermes.core.learning.Standing
 import com.skohscripts.hermes.core.learning.Verdict
 import com.skohscripts.hermes.core.learning.WeekShare
 import com.skohscripts.hermes.core.learning.correctedDates
@@ -55,6 +56,8 @@ import com.skohscripts.hermes.core.learning.correction
 import com.skohscripts.hermes.core.learning.figuresOf
 import com.skohscripts.hermes.core.learning.releaseEnd
 import com.skohscripts.hermes.core.learning.scenario
+import com.skohscripts.hermes.core.learning.standing
+import com.skohscripts.hermes.core.learning.withEntryDays
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.ExampleWord
@@ -104,7 +107,7 @@ internal val RELEASE_ORDER: Comparator<Readiness> = compareBy({ it.milestone?.op
 internal class Releases(
     val throughput: Throughput, val rows: List<Readiness>, val overlaps: Map<String, Overlap>, val today: LocalDate, private val samples: List<Int>, val roadmap: Roadmap?,
     val costs: StateCosts?, val scopeGrowth: Double, private val holidays: Set<LocalDate>, val exampleDays: List<ExampleWord>,
-    private val flow: List<FlowItem>, private val readiness: (List<FlowItem>, List<Milestone>) -> List<Readiness>,
+    private val flow: List<FlowItem>, private val standing: (Readiness) -> Standing, private val readiness: (List<FlowItem>, List<Milestone>) -> List<Readiness>,
 ) {
     val sampleWeeks: Int get() = samples.size
     val activeWeeks: Int get() = samples.count { it > 0 }
@@ -113,12 +116,13 @@ internal class Releases(
     fun corrected(row: Readiness, past: Past, project: BaseProject, selection: Selection = past.selection): CorrectedDates? =
         corrected(row, correction(selection.read(past.releases, project), project, today, row.release))
 
-    private fun corrected(row: Readiness, correction: Correction): CorrectedDates? = correctedDates(row, samples, correction, holidays)
+    private fun corrected(row: Readiness, correction: Correction, standing: Standing = standing(row)): CorrectedDates? = correctedDates(row, standing, correction, holidays)
 
     /** The release of [row] under a [change], and its end, of the kind of that of the page, [now], by the same [correction] (machine-learning R49). */
     fun scenario(row: Readiness, now: ReleaseEnd, correction: Correction?, change: Change): Scenario {
         val then = scenario(row, flow, change, readiness)
-        return Scenario(change.without.size, change.due, then, releaseEnd(then, correction?.let { corrected(then, it) }, now.kind))
+        // Its age and what it finished stay those of today: a change only takes work out.
+        return Scenario(change.without.size, change.due, then, releaseEnd(then, correction?.let { corrected(then, it, standing(row).copy(open = then.remaining)) }, now.kind))
     }
 }
 
@@ -135,7 +139,7 @@ internal class TeamPace(profile: Profile, flow: List<FlowItem>, today: LocalDate
 /**
  * The readiness of the releases on [today], from the whole cache whatever a page filters (forecast R11, R16), the
  * remaining effort weighed by the recorded [durations] of the states (forecast R29). The scope grows only once the
- * history was read ([historyRead], forecast R32): before, the entry days are too often a creation day.
+ * history was read ([historyRead], forecast R32): before, the entry days are too often a creation day, and say no more when a release started.
  */
 internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate, durations: List<StateDuration>, historyRead: Boolean): Releases {
     val states = profile.dependencies?.workflowStates.orEmpty()
@@ -147,9 +151,11 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
     val growth = if (historyRead) scopeGrowth(flow, milestones) else 0.0
     fun readiness(items: List<FlowItem>, milestones: List<Milestone>) =
         releaseReadiness(items, milestones, states, nearFinal, today, throughput.perWeek, holidays, samples, costs = costs?.costs, scopeGrowth = growth)
+    val held by lazy { flow.withEntryDays(historyRead).groupBy { it.release } }
+    fun standing(row: Readiness) = standing(held[row.release].orEmpty(), nearFinal, row.startDate?.toEpochDays(), today)
     val rows = readiness(flow, milestones)
     val spans = rows.map { it.span }
-    return Releases(throughput, rows.sortedWith(RELEASE_ORDER), versionOverlaps(spans), today, samples, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth, holidays, profile.exampleWords().filter { it.key.startsWith("forecast.") }, flow, ::readiness)
+    return Releases(throughput, rows.sortedWith(RELEASE_ORDER), versionOverlaps(spans), today, samples, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth, holidays, profile.exampleWords().filter { it.key.startsWith("forecast.") }, flow, ::standing, ::readiness)
 }
 
 /** The team throughput with its measurement period (forecast R16). */

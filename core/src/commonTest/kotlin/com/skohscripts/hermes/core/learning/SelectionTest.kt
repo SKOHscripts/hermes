@@ -15,11 +15,11 @@ class SelectionTest {
     private val far = BaseProject("https://other.example:8443/api/v4", "group/app")
     private val start = LocalDate(2024, 1, 1)
 
-    /** The release [number] of [project], ten days after the one before, which took [miss] times its forecast of 28 days, which counts for 28. */
+    /** The release [number] of [project], ten days after the one before, which took [miss] times 28 days, about what such a release usually takes. */
     private fun past(project: BaseProject, number: Int, miss: Double, from: LocalDate = start): PastRelease {
         val day = from.plus(10 * number, DateTimeUnit.DAY)
         val took = round(28 * miss).toInt()
-        return PastRelease(project, "$number", day.plus(took, DateTimeUnit.DAY), listOf(PastCase(day, 28, 42, 22, took)))
+        return PastRelease(project, "$number", day.plus(took, DateTimeUnit.DAY), listOf(PastCase(day, 28, 42, 22, took, Standing(8, 0, 1))))
     }
 
     private fun delivered(project: BaseProject, count: Int, miss: Double): List<PastRelease> = (1..count).map { past(project, it, miss) }

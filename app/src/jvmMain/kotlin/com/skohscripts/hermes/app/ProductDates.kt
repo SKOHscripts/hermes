@@ -13,10 +13,10 @@ import com.skohscripts.hermes.core.forecast.StateCosts
 import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.learning.ChanceWorth
 import com.skohscripts.hermes.core.learning.CorrectedDates
-import com.skohscripts.hermes.core.learning.Correction
 import com.skohscripts.hermes.core.learning.ReleaseEnd
 import com.skohscripts.hermes.core.learning.ReleaseFigure
 import com.skohscripts.hermes.core.learning.WeekShare
+import com.skohscripts.hermes.core.learning.correctedDates
 import com.skohscripts.hermes.core.learning.figuresOf
 import com.skohscripts.hermes.core.learning.releaseEnd
 import com.skohscripts.hermes.core.product.CountedItem
@@ -29,10 +29,10 @@ import com.skohscripts.hermes.core.product.TrackerEnd
 import com.skohscripts.hermes.core.product.TrackerPace
 import com.skohscripts.hermes.core.product.Unheld
 import com.skohscripts.hermes.core.product.Waiting
-import com.skohscripts.hermes.core.product.correctedDates
 import com.skohscripts.hermes.core.product.productCorrection
 import com.skohscripts.hermes.core.product.readiness
 import com.skohscripts.hermes.core.product.releaseEnds
+import com.skohscripts.hermes.core.product.standing
 import com.skohscripts.hermes.core.product.unheld
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.storage.LocalStore
@@ -87,8 +87,9 @@ internal class ProductDates(store: LocalStore, trackers: List<Reached>, items: M
         val row = readiness(count, ends, line.risk, today)
         val learned = if (shared) null else learned(count)
         val correction = learned?.replayed?.takeIf { learned.project != null }?.let { productCorrection(count, it.past.readBy(PRODUCT), today) }
-        val corrected = correction?.let { correctedDates(ends, it, row.dueDate, holidays) }
-        return DatedRelease(line, ends, row, learned, corrected, asked, { now -> scenario(count, row, now, correction, asked) }) { cautious -> unheld(count, waits.keys.toList(), cautious, ::planned) }
+        val standing by lazy { standing(count, today) { readings.getValue(it.name).historyRead } }
+        val corrected = correction?.let { correctedDates(row, standing, it, holidays) }
+        return DatedRelease(line, ends, row, learned, corrected, asked, { now -> scenario(count, row, now, corrected, asked) }) { cautious -> unheld(count, waits.keys.toList(), cautious, ::planned) }
     }
 
     /** What the past gives to the product release of [count], once every tracker of it is in the record (product R35). */
@@ -100,15 +101,15 @@ internal class ProductDates(store: LocalStore, trackers: List<Reached>, items: M
         return Learned(PRODUCT.takeIf { projects.isNotEmpty() && null !in projects }, replayed, ofProduct = true)
     }
 
-    /** What the address [asked] makes of the release (machine-learning R49), at the same paces and with the same [correction]. */
-    private fun scenario(count: ReleaseCount, row: Readiness, now: ReleaseEnd, correction: Correction?, asked: Asked): Scenario? {
+    /** What the address [asked] makes of the release (machine-learning R49), at the same paces and with the correction of its [corrected] dates. */
+    private fun scenario(count: ReleaseCount, row: Readiness, now: ReleaseEnd, corrected: CorrectedDates?, asked: Asked): Scenario? {
         val (out, kept) = count.items.partition { !it.done && asked.takesOut("${it.ref}") }
         val other = asked.otherDue(row)
         if (asked.badDue || out.isEmpty() && other == null) return null
         val due = other ?: row.dueDate
         val ends = releaseEnds(count, today, holidays, kept, due) { measured(it.name).pace }
         val then = readiness(count, ends, row.risk, today, kept, due)
-        return Scenario(out.size, other, then, releaseEnd(then, correction?.let { correctedDates(ends, it, due, holidays) }, now.kind))
+        return Scenario(out.size, other, then, releaseEnd(then, corrected?.let { correctedDates(then, it.standing.copy(open = then.remaining), it.correction, holidays) }, now.kind))
     }
 
     /** The day that the blocker of a [wait] is planned on (product R36): the cautious date that the page of its release gives first, else its due date, else that of its release. */

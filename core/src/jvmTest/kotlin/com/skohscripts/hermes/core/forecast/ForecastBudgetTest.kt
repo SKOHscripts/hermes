@@ -3,6 +3,7 @@ package com.skohscripts.hermes.core.forecast
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.learning.Change
+import com.skohscripts.hermes.core.learning.Standing
 import com.skohscripts.hermes.core.learning.correctedDates
 import com.skohscripts.hermes.core.learning.correction
 import com.skohscripts.hermes.core.learning.scenario
@@ -37,7 +38,7 @@ class ForecastBudgetTest {
             val readiness = { own: List<FlowItem>, milestones: List<Milestone> -> releaseReadiness(own, milestones, emptyList(), emptyList(), today, samples.average(), samples = samples) }
             val row = readiness(items, listOf(Milestone(1, "0.9", true, dueDate = "2027-03-02"))).single()
             val correction = correction(emptyList(), BaseProject("https://tracker.example/api/v4", "group/app"), today)
-            val times = (1..5).map { left -> measureTime { correctedDates(scenario(row, items, Change(setOf(left.toLong())), readiness), samples, correction)!! } }
+            val times = (1..5).map { left -> measureTime { correctedDates(scenario(row, items, Change(setOf(left.toLong())), readiness), Standing(500, 0, 0), correction)!! } }
             // The first runs are those of a cold machine: the budget is that of the median.
             assertTrue(times.sorted()[2] < 200.milliseconds, "scenarios in $times")
         }

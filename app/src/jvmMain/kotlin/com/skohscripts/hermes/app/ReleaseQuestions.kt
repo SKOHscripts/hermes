@@ -166,7 +166,7 @@ private fun whatIfAnswer(now: ReleaseEnd, scenario: Scenario): String {
         after == null -> message("whatIf.far")
         before == null -> message("whatIf.around", "$after")
         after < before -> message("whatIf.earlier", after.daysUntil(before))
-        else -> message("whatIf.same")
+        else -> message(if (then.kind == EndKind.CORRECTED) "whatIf.same.corrected" else "whatIf.same")
     }
     val chance = when {
         then.chance == null -> scenario.due?.let { due -> after?.let { if (it > due) message("whatIf.late", due.daysUntil(it)) else message("whatIf.inTime") } }

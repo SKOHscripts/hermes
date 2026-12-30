@@ -96,7 +96,7 @@ class InsightsTest {
     fun everyPredictingKindHasAControl() {
         assertEquals(listOf(InsightKind.K4), InsightKind.entries.filter { it.predicts })
         assertEquals(emptyList(), (0 until UNLIKELY).filterNot { publicLate(it).passes })
-        assertEquals(listOf(Right(75, 100), Right(55, 100), Right(30, 100)), listOf(publicLate(32).sign, publicLate(33).sign, publicLate(33).control))
+        assertEquals(listOf(Right(69, 100), Right(52, 100), Right(34, 100)), listOf(publicLate(32).sign, publicLate(33).sign, publicLate(33).control))
     }
 
     /** insights R17: without the headings of the blocked-by section, or on a GitHub repository where HERMES does not write it, what holds what is not known. */

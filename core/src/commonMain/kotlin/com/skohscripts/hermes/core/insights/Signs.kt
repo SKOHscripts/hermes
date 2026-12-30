@@ -47,7 +47,7 @@ fun holdsTooMuch(late: LateRelease, left: List<InsightItem>, chance: (Set<Long>)
 }
 
 /**
- * What K4 was worth on public projects, by the third that the [chance] of the release falls in (decision 0018): on their due dates, 25 of 100
- * releases held under 33 %, 45 from 33 to 66 %, and 70 from 67 %, which stand for those without the sign.
+ * What K4 was worth on public projects, for the [chance] of the release (insights § The kinds): of 100 releases, 69 were late under
+ * 33 %, 52 from there to [UNLIKELY], and 34 without the sign. Measured with the corrected dates: another formula is another measure.
  */
-fun publicLate(chance: Int): Reliability = Reliability(Right(if (chance < 33) 75 else 55, 100), Right(30, 100))
+fun publicLate(chance: Int): Reliability = Reliability(Right(if (chance < 33) 69 else 52, 100), Right(34, 100))

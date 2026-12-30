@@ -391,12 +391,13 @@ differs, and a sentence under the figures says what it rests on. Once the histor
 when work items entered releases after the start date of their milestone, the projected end is followed by a second one,
 with a scope margin that counts on as much growth again. A milestone without a start date, as on GitHub, has no such end.
 Teams often finish later than these forecasts say. HERMES therefore looks at the releases you already delivered, works
-out what their forecasts would have said while they were open, and gives under the cautious date a **corrected** one: the
-days that the forecast gives, corrected so that 85 % of the past releases would have held it. A short forecast is moved
-further than a long one, as releases go beyond it far more. The current dates stay as they are.
+out how long they still took while they were open, and gives under the cautious date a **corrected** one, that 85 % of
+the past releases would have held. It reads how many work items are left, how old the release is and how many work items
+it finished over the last 4 weeks, then how long releases in that state really took. The current dates stay as they are.
 Your own releases count from the first one, beside those of public projects, which count as much as 5 of yours in all,
 and a sentence says so. As public projects often run very late, the cautious date can land far away while you have few releases:
-it comes closer as yours add up. The releases of your other projects, and those of your learning sources, help too: they
+it comes closer as yours add up. For a project without a delivered release, the cautious date held only 74 times out of
+100, not 85, and the page says so. The releases of your other projects, and those of your learning sources, help too: they
 take the place of the public ones, and together count for no more than 5 of the project's own. The page "Training",
 under "Learning", lists these projects with a box each, and shows what a change does to your open releases as soon as you
 save it: leave out a project that works in another way, or keep to those of the same tracker. Once your project has 15
@@ -434,8 +435,9 @@ done by it, counted on the same simulations as the cautious date. A second row, 
 of the past releases held, and the cautious one, and the chance that they give, with how many past releases that had such a
 chance did end in as many days. Three folded panels follow. "By when, really?" shows the share of the outcomes that ends each
 week, and tells your chances to be done by a day that you type. "What if" compares the release with itself without the work
-items that you tick, or with another due date: nothing is written, and you can send the address of the comparison. "Where
-this comes from" explains each figure. Then come the open items by workflow state, a
+items that you tick, or with another due date: nothing is written, and you can send the address of the comparison.
+It follows what past releases of that size took: without half of its work, a release of up to 81 open work items comes
+about a fifth earlier. "Where this comes from" explains each figure. Then come the open items by workflow state, a
 burn-up chart of the scope and of what is delivered with the projection, drawn from what
 each refresh saw of the release from the first one on, and a go/no-go list of six checks before the release. The panel
 "Team flow" of the page of work items gives the pace of the team, its delivery time (the days within which 85 % of the
@@ -588,8 +590,8 @@ others or more, directly or by a chain; one planned in a release that ends befor
 for a work item put off, or closed without being done; work items that wait for each other in a circle. It also points out what will
 probably go wrong: a release with less than one chance in two to be done by its due date, by what your past releases
 really took. HERMES then names the fewest work items to move to the next release for a chance of 85 %, from the end of
-"To do", when half of the work left is enough, and the date to give the release otherwise. This one needs a delivered
-release and 60 work items in the history that HERMES records. It says how often such a sign was right, on your project
+"To do", when half of the work left is enough, which is rare, and the date to give the release otherwise. This one needs
+a delivered release and 60 work items in the history that HERMES records. It says how often such a sign was right, on your project
 once HERMES has seen 20 cases there, on public projects before; it is not shown where it is right less than once in two,
 or no more often than without the sign. Each insight
 gives the fact with its figure, what it changes, what HERMES suggests, and the work items that it comes from. Its button

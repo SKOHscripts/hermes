@@ -17,14 +17,14 @@ class OriginTest {
     ).single()
 
     /** Releases whose P50 gave 7 days and whose P85 gave 14, and that took 12, 13, and so on. */
-    private fun past(count: Int) = Past((1..count).map { PastRelease(project, "0.$it", LocalDate(2025, 1, it), listOf(PastCase(LocalDate(2024, 12, 20), 7, 14, 6, 11 + it))) })
+    private fun past(count: Int) = Past((1..count).map { PastRelease(project, "0.$it", LocalDate(2025, 1, it), listOf(PastCase(LocalDate(2024, 12, 20), 7, 14, 6, 11 + it, Standing(8, 0, 1)))) })
 
     /** machine-learning R66: every figure that a page shows for a release has its origin, and a figure it does not have has none. */
     @Test
     fun everyFigureHasItsOrigin() {
         fun figures(open: Int, due: String? = "2026-12-31", past: Past? = null): List<ReleaseFigure> {
             val row = row(open, due)
-            val figures = figuresOf(row, past?.let { correctedDates(row, samples, correction(it.releases, project, today)) })
+            val figures = figuresOf(row, past?.let { correctedDates(row, Standing(open, 0, 1), correction(it.releases, project, today)) })
             assertEquals(figures, origins(figures, past, project, noPast = false).map { it.figure })
             return figures
         }

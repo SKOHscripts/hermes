@@ -148,7 +148,7 @@ changes, what to do, and how often it was right. The person reads five lines, an
     would have given is under 50 %; the statement, "it will be late", came true when the release ended after that day.
 - **R8.** When the project has 20 past cases or more of a kind, its gate and its reliability come from them: "right 31
   times of 40 here, 14 of 40 without the sign". Below 20, they come from the measures on public projects, and HERMES
-  says so: "right 75 times of 100 on public projects, 30 of 100 without the sign: not measured here yet". A fact says
+  says so: "right 69 times of 100 on public projects, 34 of 100 without the sign: not measured here yet". A fact says
   "read in the trackers on <day>".
   - With 20 cases with the sign and fewer than 20 without, the control stays the public one, and HERMES says so.
 - **R9.** When a kind fails its gate here, it is no longer shown for this project, and its line under "What HERMES
@@ -239,7 +239,7 @@ Bounds in brackets are the lowest values accepted; the figures are those of deci
 | K1. Holds the others | fact | 1 | An open work item that is not in progress, and that nothing holds itself, holds 3 (≥ 2) open work items or more, directly or by a chain of blockers | "Take <item> first, or remove the link if it no longer holds." | |
 | K2. The plan contradicts itself | fact | 1 | A work item is planned in a release that ends before the one of its open blocker; or its blocker is marked as postponed and it is not; or its blocker was closed without being done (`product.md` R12); or open work items wait for each other | "Move <item> after <blocker>, or remove the link." for the first; § The sentences of the facts gives the others | |
 | K3. Already done elsewhere | fact | 1 | Two work items of two trackers are the same work (`product.md` R21), one is done for a day or more, the other is open | "Take what was done in <item>, or close this one." | open 90 days later: 34 of 100 |
-| K4. The release holds too much | predicts | 2 | The corrected chance of the due date (`machine-learning.md` R65) is under 50 % | "Move <n> work items to the next release, or the date to <P85>": the smallest number that brings the chance to 85 %, taken from the end of the order of "To do", among those that hold nothing in this release | late 75 of 100 under 33 %, 55 from 33 to 66 %, 30 above (0018) |
+| K4. The release holds too much | predicts | 2 | The corrected chance of the due date (`machine-learning.md` R65) is under 50 % | "Move <n> work items to the next release, or the date to <P85>": the smallest number that brings the chance to 85 %, taken from the end of the order of "To do", among those that hold nothing in this release | late 69 of 100 under 33 %, 52 from 33 to 49 %, 34 from 50 % on |
 | K5. The open work grows | predicts | 2 | Over 12 weeks, the mean of what is opened minus what is closed, by week, is 2 standard errors or more above 0 | "Sort what comes in, or close what will not be done." | 89 of 100, 67 |
 | K6. Will not be done | predicts | 2 | 10 open work items or more have an age at which 15 % or fewer were closed within 180 days here; one insight for all | "Go through these <n> work items: close, or give them a release." | 94 of 100, 72 |
 | K7. A subject rises | predicts | 2 | A theme or a type has 4 new work items or more in 4 weeks, twice its mean of the 26 weeks before or more, with a probability under 1 % for that mean | "Look for one cause behind these <n> work items." | 71 of 100, 35 |
@@ -278,10 +278,11 @@ Bounds in brackets are the lowest values accepted; the figures are those of deci
   comes next. Without any, HERMES suggests to take the work items out of the release.
 - **The figure of a K4**, which "Not useful" watches (R11), is the number of days between the due date and the corrected
   cautious date: 3,650 when that date is beyond the 10 years of the forecasts.
-- The three measures of K4 are those of 129 public releases, on their real due dates, by thirds of the chance given
-  (decision 0018): what held was 25, 45 and 70 of 100. The last third stands for the releases without the sign. HERMES
-  gives the measure of the third that the chance falls in. The middle one is the least sure: on due dates that nobody
-  moved, two other measures (`machine-learning.md` § Decisions and pitfalls) have it late 43 and 58 times of 100.
+- The three measures of K4 are those of 737 releases of 49 public projects, none of which gave a constant of the
+  corrected dates, asked the question of R7: late 69 times of 100 [63; 76] under 33 % (183 releases), 52 [46; 59] from
+  33 to 49 % (209), and 34 [30; 38] from 50 % on (345), which is the measure without the sign. HERMES gives the measure
+  of the band that the chance falls in. The band from 33 to 49 % is the least sure. On the due dates that GitHub gives
+  today, which some projects moved since, the same three are 53, 42 and 33 times of 100 (335 releases of 38 projects).
 - K5 and K6 are not computed for a project whose oldest work items were not read.
 - K8 warns, in its origin, that the labels are those of today: a label put on because the work dragged on makes its
   subject look slower than it is.
@@ -597,17 +598,24 @@ left out, and the form sent brings back to `/insights`.
   insight. The look reads a counter, and the page computes at once when it is opened first.
 - **The page opens for every role** (R14), so the heading "Steer" of a role that may not read the work items is a
   link to it, no longer greyed (`application-theme.md` R4).
-- **Moving a few work items is rarely enough** (2026-12-30, #256). Over 108 invented histories, a chance of 30 to 50 %
-  seldom reached 85 % by moving work: for a forecast of under ten weeks, hardly ever, even with all the work but one
-  item out, as a short forecast counts for much more than its days (`machine-learning.md` R64); for one of 26 weeks, it
-  took 40 to 75 % of the work, less only where the releases were very regular. The first idea, "move these 4 work items:
-  31 % becomes 86 %", is an exception. So HERMES suggests a move only when half of the work left is enough; otherwise it
-  says what half would give, and the date.
+- **Moving a few work items is rarely enough** (2026-12-30, #256; measured again the same day, #220). The days that a
+  release usually takes grow slowly with its open work items (`machine-learning.md` R64): without half of its work, a
+  release of up to 81 open work items comes about a fifth earlier. Of 392 public releases with a chance under 50 %,
+  moving half of the work brought none to 85 %; the chance gained 6 points in the median. The dates read from the
+  forecast, which R64 used before, did no better: none of 251. It is enough only where the past releases of a project
+  are very regular. The first idea, "move these 4 work items: 31 % becomes 86 %", is an exception. So HERMES suggests a
+  move only when half of the work left is enough; otherwise it says what half would give, and the date.
+- **The measures of K4 changed with the corrected dates** (2026-12-30, #220). Those of decision 0018, 25, 45 and 70 of
+  100 held over 129 releases, were made with the first correction. With the dates of R64 as they are now, on the
+  question that R7 asks, the sign tells more: late 60 times of 100 with it and 34 without, 26 points apart [19; 34], for
+  4 [-1; 10] with the dates of the day before, and a squared gap of 0.230 for 0.263, -0.033 [-0.047; -0.022]. On the due
+  dates of today, neither is better for certain: +0.022 [-0.007; 0.048]. The middle third gave way to two bands cut at
+  50 %, where the sign starts, so that "without the sign" is what was measured without it.
 - **One due date to replay K4** (2026-12-30, #256): the real due dates of past releases were often moved as they
   slipped, and few projects keep the first one. The median of the days that they took asks the same question of all of
   them, about half of which held it, so that the sign and its control both have cases.
-- **The sign and its control, not their thirds, on the project** (2026-12-30, #256): by thirds, 20 cases each would ask
-  for 60 past releases. On public projects the thirds were measured, and are kept.
+- **The sign and its control, not their bands, on the project** (2026-12-30, #256): by bands, 20 cases each would ask
+  for 60 past releases. On public projects the bands were measured, and are kept.
 - **The page does not wait for a prediction** (2026-12-30, #256): each number of work items that K4 tries is a forecast.
   A release already pointed out is dropped at once when its work or its date changes, since the figure would no longer
   be true. On a tracker of 5,000 work items, with 500 left in one release and 90 past releases, the signs took 0.2 s.

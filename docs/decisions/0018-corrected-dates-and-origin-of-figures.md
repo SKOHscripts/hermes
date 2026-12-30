@@ -36,6 +36,9 @@ chance and what happened, lower is better.
 | How often the past releases held theirs | 0.234 [0.209; 0.263] | 29 → 31, 38 → 48 |
 | Read on the corrected dates | 0.224 [0.189; 0.262] | 14 → 25, 51 → 45, **80 → 70** |
 
+_Since 2026-12-30, the insight that a release will be late no longer quotes these thirds, made with the first
+correction: its measures are in [`insights.md`](../spec/insights.md) (K4)._
+
 **The other figures.**
 
 | Use | Without learning | Learned |
@@ -106,9 +109,17 @@ forecasts, which public trackers do not give. Only the base of an installation c
    of the project counts from its first release, beside public releases that weigh 5 in all, and a short forecast is
    corrected more than a long one ([`machine-learning.md`](../spec/machine-learning.md) R10, R64 and its "Decisions and
    pitfalls")._
+   _Changed again on 2026-12-30 (#220): the misses are measured against the days that such a release usually takes, read
+   from its open work items, its age and what it finished over the last 28 days, and no longer against its P50. On 26
+   new public projects, 335 releases, the loss is 11.5 % lower [8.3; 14.9] and the cautious date holds 85 times out of
+   100 [81; 88]; 74 [65; 82] for a project without a delivered release, which the page says._
 2. **The end of a release is learned on releases, not item by item** (ML2): from the current forecast, the items open
    and known, the age of the release and its due date. The trials by work item stay for what they alone can say,
    which item a release waits for, and never give a date.
+   _Withdrawn on 2026-12-30 (#220) as a model that an installation trains: what it was to read is in the corrected dates
+   of point 1, with constants measured on public projects, and training them on the spot added nothing, +9.1 % of loss
+   [-2.6; 20.8] alone and +2.2 % [-1.1; 5.7] beside 3 other projects
+   ([`machine-learning.md`](../spec/machine-learning.md) R21)._
 3. **A classifier joins the similar items for the labels** (ML8): a logistic regression on the words, with the
    trained model where there is one. The replay chooses the method criterion by criterion.
 4. **No text is read for a duration** (ML1, ML2, ML4, ML5): the state, the age and the project.
