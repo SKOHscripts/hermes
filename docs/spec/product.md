@@ -214,9 +214,9 @@ taken alone.
     - They are in the counts of the list (`backlog.md` R3), which are those of these trackers alone when no other is shown, and in no panel, alert nor line of the hierarchy. The share of
       the tracked requests is that of the other trackers. They miss nothing (`backlog.md` R5), as another team keeps them, and
       have neither box nor "Edit", even where HERMES may write.
-    - Each has its chance to be closed within 6 months, with the short word (`machine-learning.md` R71), and "Put in “To do”" in a column "To do", when its tracker is not
-      there (`work-queues.md` R43); under its title when the list also has the column "Edit", as the two would not hold in the window (`application-theme.md` R16).
-      "Similar work", under its title, leads to its search (`machine-learning.md` R30) for who may open it, when this tracker is searched.
+    - Each has its chance to be closed within 6 months, with the short word (`machine-learning.md` R71), and "Put in “To do”" under its title, when its tracker is not
+      there (`work-queues.md` R43): a column of its own would not hold in the window (`application-theme.md` R16).
+      "Similar work", under its title too, leads to its search (`machine-learning.md` R30) for who may open it, when this tracker is searched.
     - A shared view does not offer it: who shares a page shows what the profile put there.
   - The past of a tracker feeds what its parts say and no more: its past releases correct dates with the part `releases` only (R37).
   - What a person takes in "To do" from a tracker that is not in it is there, on the home page, in "What HERMES sees" and in "Load", and

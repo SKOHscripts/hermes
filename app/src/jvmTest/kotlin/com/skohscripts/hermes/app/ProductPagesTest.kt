@@ -1597,7 +1597,8 @@ class ProductPagesTest {
                 assertTrue(picked in visible(alone) && "Not in this page" !in visible(alone) && "Tracker: site" in visible(alone), visible(alone))
                 assertEquals(listOf("app" to false, "lib" to false, "site" to true), boxes(alone))
                 for (none in listOf("class=\"insights\"", "class=\"segmented\"", "missing", "/edit", "id=\"bulk-edit\"", "name=\"item\" value=\"site#12\" aria-label=\"Select")) assertFalse(none in alone, "$none\n$alone")
-                assertEquals(listOf("Put in “To do”", "Put in “To do”"), list(alone).map { it.getValue("To do") })
+                // No column of its own: the card would scroll sideways.
+                assertTrue(list(alone).all { "To do" !in it && "Put in “To do”" in it.getValue("Title") }, alone)
                 assertTrue("href=\"/work-items/similar?item=site%2312\" aria-label=\"Look for work similar to site#12\"" in alone && "similar?item=" !in plain, alone)
             }
 
@@ -1616,7 +1617,8 @@ class ProductPagesTest {
             assertEquals(1, Regex("<form action=\"/to-do/taken\"").findAll(both).count())
             assertEquals(listOf("/work-items/app/12/edit", "/work-items/app/13/edit", "/work-items/app/14/edit"), Regex("href=\"([^\"?]*/edit)").findAll(both).map { it.groupValues[1] }.distinct().toList())
             assertEquals(HttpStatusCode.SeeOther, client.form("/to-do/taken", "answer" to "take", "back" to "/work-items?tracker=site", "item" to "site#12").status)
-            assertEquals(listOf("in “To do”", "Put in “To do”"), list(client.page("?tracker=site")).map { it.getValue("To do") })
+            assertEquals(listOf(false, true), list(client.page("?tracker=site")).map { "Put in “To do”" in it.getValue("Title") })
+            assertTrue("in “To do”" in list(client.page("?tracker=site"))[0].getValue("Title"))
 
             val all = "?tracker=app&tracker=lib&tracker=site"
             assertTrue("Tracker: all" in visible(client.page(all)) && items(client.page(all)).size == 6)
