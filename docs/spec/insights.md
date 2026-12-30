@@ -522,7 +522,7 @@ closes one.
 |---|---|
 | "To do" | K1, K2 except a release that ends before, K3 |
 | "Releases" | K2, a release that ends before; K4 |
-| the page of a release (`forecast.md` R17) | its own K4, that of a release of the product that it is a part of, and the facts that are about a work item of this release, or concern one |
+| the page of a release (`forecast.md` R17) | its own K4, that of a release of the product that it is a part of, and the facts that are about a work item of this release, or concern one; its go/no-go (R20 there) says the fact of the first of these K4 under its checks |
 | the page of a product release (`product.md` R67) | its own K4; K1 to K3 that are about a work item that it counts, or concern one |
 | the report of a theme (`themes.md` R8) | K1 to K3 that are about a work item of this theme, or concern one; its own K7 and K8 |
 | the page of a subject (`product.md` R64) | K1 to K3 that are about a work item of this subject, or concern one; its own K7 and K8 |
@@ -585,9 +585,10 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   (`TrendsPageTest.kt::saysWhatItCounted`, `TrendsPageTest.kt::saysItInFrench`).
 - R3: two at most by page, three in the report (`InsightsPageTest.kt::showsTwoOnAPage`,
   `InsightsPageTest.kt::showsOnAPageWhatItHolds`, `InsightsPageTest.kt::showsNoBlockToWhoMayNotSee`,
-  `InsightsPageTest.kt::showsTheTrackersOfThePage`, `InsightsPageTest.kt::keepsThePageWithoutTheBlock`), the pages of a
-  subject that rises or takes longer (`TrendsPageTest.kt::showsASubjectWhereItIs`; in the report, `InsightsPageTest.kt::proposesThreeInsights`);
-  what is counted comes after the facts on "Today" and in the report (`TrendsPageTest.kt::saysAFactBeforeATrend`).
+  `InsightsPageTest.kt::showsTheTrackersOfThePage`, `InsightsPageTest.kt::keepsThePageWithoutTheBlock`), under the
+  go/no-go (`LateReleasesPageTest.kt::saysItUnderTheGoNoGo`), the pages of a subject that rises or takes longer
+  (`TrendsPageTest.kt::showsASubjectWhereItIs`; in the report, `InsightsPageTest.kt::proposesThreeInsights`); what is
+  counted comes after the facts on "Today" and in the report (`TrendsPageTest.kt::saysAFactBeforeATrend`).
 - R5: the heaviest first on the page (`InsightsPageTest.kt::showsTheHeaviestFirst`); the order by the number of work
   items, the same twice (`InsightWeightTest.kt::ordersByWhatItChanges`, `InsightWeightTest.kt::isReproducible`); what
   changes the chance of a release first (`InsightWeightTest.kt::putsTheChancesFirst`), then its cautious date, in working
@@ -886,6 +887,9 @@ a day, as `GET /product/releases/<id>` does. What the page does not offer is lef
   work items (`machine-learning.md` R64), one work item less moves a large release by less than that.
 - **The page of insights, not "To do"** (2026-12-30, #256): K5 and K6 weigh tens of work items, and would take the two lines
   that "To do" has from the work item to take first.
+- **The go/no-go says the K4, and does not count it** (2026-12-30, #256): a check is a state that anyone can read in the
+  tracker, and what HERMES predicts is right 52 to 69 times of 100. A seventh check would say "NO GO" of releases that
+  were on time. The page says the fact twice, in its block and there: the block may fold it behind two heavier insights.
 - **The demo holds an insight** (2026-12-27, #273): its work item 8 holds three others. A page that says "Nothing to
   point out" shows nobody what it is for.
 
@@ -901,7 +905,6 @@ built). Still to come:
 
 - [`machine-learning.md`](machine-learning.md): R28 (its reasons feed K10, and its list leaves the report and "To do"),
   R50 (the drift is a reason), R66 (the panel of an insight).
-- [`forecast.md`](forecast.md): R22 to R24 (the panel "Team flow" links to the insights), R20 (the go/no-go says the K4
-  of its release).
+- [`forecast.md`](forecast.md): R22 to R24 (the panel "Team flow" links to the insights).
 - [`product.md`](product.md): R21 (K3 by the closeness of the
   texts).

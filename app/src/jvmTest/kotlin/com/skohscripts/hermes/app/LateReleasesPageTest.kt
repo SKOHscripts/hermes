@@ -134,6 +134,24 @@ class LateReleasesPageTest {
         assertFalse("What HERMES sees" in visible(client.page("/to-do").substringAfter("<main")))
     }
 
+    /**
+     * insights R3: the go/no-go of a release says under its checks that it holds too much, with the link to the insights, and its answer stays that of the checks; it says nothing of it
+     * once the insight is put aside, nor on the page of another release.
+     */
+    @Test
+    fun saysItUnderTheGoNoGo() = pages(more = waiting) { client, insights ->
+        suspend fun gate(release: String) = client.page("/milestones/$release").substringAfter("Go / no-go</h2>").substringBefore("</main>")
+        val said = "Beside these checks, HERMES sees: 1.0 has a chance of "
+        val gate = gate("1.0")
+        assertParts(gate, "NO GO", "no projected slip", said)
+        assertTrue("<a href=\"/insights\">What HERMES sees</a>" in gate, gate)
+        assertParts(gate("1.1"), "NO GO")
+        assertFalse(said in visible(gate("1.1")))
+        val late = insights.current().insights.single { it.insight.release != null }
+        client.form("/insights/answer", "insight" to "${late.kind} ${late.subject}", "answer" to "later")
+        assertFalse(said in visible(gate("1.0")))
+    }
+
     /** insights R15, R18: in a product of several trackers, two releases of the same name are told apart by their tracker, on the insight and on its buttons; the release is a link to its page. */
     @Test
     fun namesTheTrackerOfARelease() = pages(name = "shop") { client, _ ->

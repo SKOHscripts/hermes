@@ -216,6 +216,8 @@ class LateProductReleasesPageTest {
             assertEquals(setOf<Pair<String, String?>>("Spring" to null), late(insights))
             for (path in listOf("/milestones", "/milestones/app/1.0", "/milestones/lib/1.0", "/product", "/product/releases/${insights.current().insights.single().insight.release!!.product!!.id}")) assertParts(client.page(path), late)
             assertFalse(late in visible(client.page("/milestones/app/1.1")))
+            // The go/no-go of a part says it too.
+            assertParts(client.page("/milestones/lib/1.0").substringAfter("Go / no-go</h2>"), "Beside these checks, HERMES sees: $late")
         }
         pages(dues = listOf("2026-04-20", DUE)) { _, insights, _ -> assertEquals(setOf("Spring" to null, "1.0" to "app"), late(insights)) }
     }

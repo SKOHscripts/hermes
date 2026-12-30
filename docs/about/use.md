@@ -469,7 +469,9 @@ items that you tick, or with another due date: nothing is written, and you can s
 It follows what past releases of that size took: without half of its work, a release of up to 81 open work items comes
 about a fifth earlier. "Where this comes from" explains each figure. Then come the open items by workflow state, a
 burn-up chart of the scope and of what is delivered with the projection, drawn from what
-each refresh saw of the release from the first one on, and a go/no-go list of six checks before the release. The panel
+each refresh saw of the release from the first one on, and a go/no-go list of six checks before the release. From
+version 1.5.0, when HERMES sees that the release holds too much, it says so under these checks, whose answer stays the
+same. The panel
 "Team flow" of the page of work items gives the pace of the team, its delivery time (the days within which 85 % of the
 closed work items were delivered) and the stuck work items, each judged by its days in its state: "state::doing, 23 d, unusually
 long: 9 past stays in 10 were over by day 14". It lists the least usual ones first, and compares with the delivery time a state that has fewer

@@ -315,6 +315,25 @@ internal suspend fun Insights?.block(call: ApplicationCall, store: LocalStore, h
 }
 
 /**
+ * What the go/no-go of a release says beside its checks (forecast R20): the fact of the insight that this release holds too much, or else the one of a release of the product
+ * that it is a part of, among those that it [holds], with the link to the insights; `null` without one, and as for a [block].
+ */
+internal suspend fun Insights?.tooMuch(call: ApplicationCall, store: LocalStore, holds: (LateRelease) -> Boolean): (FlowContent.() -> Unit)? {
+    if (this == null || settings.perPage == 0) return null
+    val (_, held) = held(call, store) { insight -> insight.release?.let(holds) == true } ?: return null
+    val late = held.minByOrNull { it.insight.ofSeveralTrackers } ?: return null
+    return {
+        p {
+            +message("gate.insight")
+            +" "
+            sentence(late.insight.sentences().first())
+            +" "
+            a(href = INSIGHTS_PAGE) { +message("insights.heading") }
+        }
+    }
+}
+
+/**
  * The insights that the weekly report proposes (insights R3): the first [PROPOSED] of those that it [holds], less those that its
  * address [removed], each with the link that removes it, at the address that [without] gives for its name; `null` as for a [block].
  */
