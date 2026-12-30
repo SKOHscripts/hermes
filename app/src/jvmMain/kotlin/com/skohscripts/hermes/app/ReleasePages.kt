@@ -353,7 +353,7 @@ private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section(
     if (row.forecastP50 != null && releases.activeWeeks < MIN_ACTIVE_WEEKS) p(SECONDARY) { +message("dashboard.answer.unreliable", "$MIN_ACTIVE_WEEKS", "${releases.sampleWeeks}") }
     note { +message("dashboard.kind.pace") }
     dl("figures") {
-        figure(message("dashboard.figure.progress"), message("readiness.percent", "${row.progressPercent}"), message("dashboard.figure.done", "${row.done}", "${row.total}"))
+        figure(message("dashboard.figure.progress"), message("readiness.percent", "${row.progressPercent}"), message("dashboard.figure.done", "${row.done}", "${row.total}", row.done - row.closed))
         val units = "%.1f".format(Locale.ROOT, row.remainingEffort)
         figure(message("dashboard.figure.remaining", row.remaining), "${row.remaining}", message("readiness.effort", units).takeIf { units != "${row.remaining}.0" })
         dateFigure("dashboard.figure.projectedEnd", row, row.projectedEnd, message("readiness.undetermined").takeIf { row.remaining > 0 })

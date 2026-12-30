@@ -205,7 +205,7 @@ class ReleasePageTest {
         assertEquals(3, inTime)
         assertEquals(
             listOf(
-                "progress: 60 % (3 of 5 done)", "work items remaining: 2 (≈ 1.8 units)", "projected end: $end [+${due.daysUntil(end)} d]",
+                "progress: 60 % (3 of 5 done, 1 of them still open)", "work items remaining: 2 (≈ 1.8 units)", "projected end: $end [+${due.daysUntil(end)} d]",
                 "cautious date (P85): $cautious [+${due.daysUntil(cautious)} d]", "chance to be done by 2026-04-15: ${forecast.chance} %",
             ),
             dashboardFigures(section),

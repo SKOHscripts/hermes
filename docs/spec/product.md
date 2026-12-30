@@ -740,8 +740,8 @@ taken alone.
     fewer than 4 weeks with work done in the window, "<name>: fewer than 4 of the last 26 weeks had work done: do not trust
     these dates yet."
   - Then the figures, under the words "Today, each tracker at its own pace": the progress and what remains, each with the
-    part of each tracker beside it ("app 3 of 5 done · lib 0 of 2 done"), the scope growth (R69), the median date and the
-    cautious date of the trials, and the chance to hold the due date. The dates of R34 bear "at the earliest". A second row
+    part of each tracker beside it ("app 3 of 5 done · lib 0 of 2 done", with what is done and still open as in
+    `forecast.md` R17), the scope growth (R69), the median date and the cautious date of the trials, and the chance to hold the due date. The dates of R34 bear "at the earliest". A second row
     gives the corrected dates and chance (R35), as on the page of a release of one tracker. There is no projected end, and
     no risk that rests on a date.
   - Under the figures: what the correction rests on, the dates at 50, 85 and 95 %, how a work item is counted, and,

@@ -270,9 +270,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   - When the trials give a P50 and fewer than 4 of their weeks had work done, "Fewer than 4 of the last 26 weeks had
     work done: do not trust these dates yet." stands under it.
   - Then the figures, under the words "Today, at the pace of the team": "progress", the percentage of R10, with "<done>
-    of <total> done"; "work items remaining" ("work item remaining" for one), with "≈ N units" when the effort is not
-    the count (R32); "projected end", the day of R11, or a dash, with "undetermined" when items remain; "cautious date
-    (P85)", the day of R12, or a dash; and, when the release has one, "chance to be done by <due date>", the percentage
+    of <total> done", followed by ", N of them still open" for those that are done without being closed (R1), which the
+    burn-up (R19) and the go/no-go (R20) of the same page count as open; "work items remaining" ("work item
+    remaining" for one), with "≈ N units" when the effort is not the count (R32); "projected end", the day of R11, or a
+    dash, with "undetermined" when items remain; "cautious date (P85)", the day of R12, or a dash; and, when the release has one, "chance to be done by <due date>", the percentage
     of R34. A day that has a slip is followed by "+N d" in an amber chip when it is late, by "on time" otherwise. A
     second row gives the corrected dates and chance (`machine-learning.md` R64, R65).
   - Under the figures, after a separator and in the secondary colour: what the correction rests on

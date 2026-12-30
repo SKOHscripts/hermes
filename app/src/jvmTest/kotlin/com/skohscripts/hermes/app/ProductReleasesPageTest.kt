@@ -138,7 +138,7 @@ class ProductReleasesPageTest {
             // app: 2 is done, 3 is near its end; lib: 1 and 2 remain. The epic gives way, and 4 was never delivered.
             for (said in listOf(
                 "in progress · due on 2026-04-01 · the latest of its trackers, that of 2.0 · app · without due date: v2.0.0 · lib",
-                "app 2 of 2 done · lib 0 of 2 done", "work items remaining 2 app 0 · lib 2",
+                "app 2 of 2 done, 1 of them still open · lib 0 of 2 done", "work items remaining 2 app 0 · lib 2",
                 "The parts bring 5 work items, 1 of them by several parts: 4 are counted. 1 work item closed without being done is left out.",
                 "No date yet, without lib: fewer than 2 work items done in the last 26 weeks.", "Open work items (3)", "the next refresh begins its record",
             )) assertTrue(said in text, "$said\n$text")
