@@ -62,6 +62,8 @@ passwords, a role also needs the right that goes with a feature.
   Needs: `categorisation`.
 - **Give the work items what they lack**: Choose the missing labels in a list, one work item after the other: HERMES writes them in the tracker.\
   Needs: a tracker that HERMES may write to, `categorisation`.
+- **Sort many work items at once** (since 1.5.0): HERMES suggests the missing type or theme from the words of those already sorted, and how often it was right here. You apply, or refuse.\
+  Needs: your own project (not the demo), a tracker that HERMES may write to, `categorisation`, the record of the history (on by default).
 
 ## Themes
 

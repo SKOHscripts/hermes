@@ -74,6 +74,12 @@ fun closeness(one: ComparedText, other: ComparedText): Double = ((one.words cosi
 /** The text of a work item that is compared: its title and its description, without code, comments of a template, addresses nor references. */
 fun comparedText(item: WorkItem): String = item.title + "\n" + LEFT_OUT.fold(item.description) { text, (part, by) -> part.replace(text, by) }.take(COMPARED_LENGTH)
 
+/** What more work items of one tracker bear, a title or a line of their texts, is a habit, not a work (product § Errors and edge cases). */
+internal const val HABIT = 5
+
+/** The lines of a [text] that say something. */
+internal fun linesOf(text: String): Sequence<String> = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }
+
 // What repeats is bounded, or a single class of characters: anybody writes in a public project (product R20).
 private val LEFT_OUT = listOf(
     Regex("```[\\s\\S]*?(?:```|$)|<!--[\\s\\S]*?(?:-->|$)|`[^`\n]{1,300}`") to " ",

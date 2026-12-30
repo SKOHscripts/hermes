@@ -19,15 +19,19 @@ import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.learning.CLOSING
 import com.skohscripts.hermes.core.learning.EventKind
 import com.skohscripts.hermes.core.learning.LEAVING
+import com.skohscripts.hermes.core.learning.LearnedCriterion
 import com.skohscripts.hermes.core.learning.Measure
 import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.PastRelease
 import com.skohscripts.hermes.core.learning.REPLAYED_KINDS
 import com.skohscripts.hermes.core.learning.Reading
 import com.skohscripts.hermes.core.learning.RecordedEvent
+import com.skohscripts.hermes.core.learning.SUGGESTIONS
 import com.skohscripts.hermes.core.learning.Selection
 import com.skohscripts.hermes.core.learning.StayTrial
 import com.skohscripts.hermes.core.learning.Stays
+import com.skohscripts.hermes.core.learning.Suggestion
+import com.skohscripts.hermes.core.learning.SuggestionTrials
 import com.skohscripts.hermes.core.learning.Timeline
 import com.skohscripts.hermes.core.learning.Trial
 import com.skohscripts.hermes.core.learning.additionsTrial
@@ -42,6 +46,7 @@ import com.skohscripts.hermes.core.learning.pastReleases
 import com.skohscripts.hermes.core.learning.recording
 import com.skohscripts.hermes.core.learning.selection
 import com.skohscripts.hermes.core.learning.stays
+import com.skohscripts.hermes.core.learning.suggestions
 import com.skohscripts.hermes.core.learning.trackerHistory
 import com.skohscripts.hermes.core.product.FarReader
 import com.skohscripts.hermes.core.product.PartKind
@@ -249,12 +254,17 @@ private class SharedBase(
     val trained = ConcurrentHashMap<BaseProject, Trained>()
     val leaving = ConcurrentHashMap<BaseProject, LearnedStays>()
     val closing = ConcurrentHashMap<BaseProject, LearnedStays>()
+    val suggested = ConcurrentHashMap<BaseProject, LearnedValues>()
 
     /** What the base holds of each followed project over time (machine-learning R50), as last read. */
     val timelines = ConcurrentHashMap<BaseProject, Timeline>()
 
     /** Nothing that a training gave serves any more, once the base is another one. */
-    fun untrain() = listOf(trained, leaving, closing).forEach { it.clear() }
+    fun untrain() = listOf(trained, leaving, closing, suggested).forEach { it.clear() }
+
+    /** The last training of the suggestions, apart from the replay that starts it: it reads every text, and nothing waits for it (machine-learning R18). */
+    @Volatile
+    var suggesting: Job? = null
 
     /** What the last replay gave, `null` until the first one of the run ends, and the one that runs. */
     @Volatile
@@ -390,6 +400,19 @@ internal class Record private constructor(
     /** Reads again what moved in a followed project, in the turn of the caller: no page waits for the base. */
     private fun follow(one: BaseProject) {
         base.timeline(one.tracker, one.project)?.let { shared.timelines[one] = it } ?: shared.timelines.remove(one)
+    }
+
+    /** What HERMES suggests for what the work items of the project lack (machine-learning R29), `null` without learning or before a training of the run; and the job of the last training. */
+    val suggested: LearnedValues? get() = if (learns) project?.let(shared.suggested::get) else null
+    val suggesting: Job? get() = shared.suggesting
+
+    /** Notes that a person refused these suggestions, by subject (machine-learning R47): they are not made again. */
+    suspend fun refused(suggested: Map<String, Suggestion>) = writing {
+        val own = project!!
+        val made = base.predictions(own.tracker, own.project, SUGGESTIONS).filter { it.outcome == null }.associateBy { it.subject }
+        for ((subject, one) in suggested) base.recordPrediction(own.tracker, own.project, SUGGESTIONS, subject, made[subject]?.day ?: today(), Json.encodeToString(Suggestion.serializer(), one))
+        base.settle(own.tracker, own.project, SUGGESTIONS, suggested.map { (subject, one) -> Prediction(subject, made[subject]?.day ?: today(), "", REFUSED) }, today())
+        shared.suggested.computeIfPresent(own) { _, learned -> learned.without(suggested.keys) }
     }
 
     /** Has learning [on] or off from now on (machine-learning R1): the job of the training that starts at once, on the releases already replayed, `null` without one. */
@@ -615,6 +638,32 @@ internal class Record private constructor(
             ) { trial, said -> shared.trained[one.project] = Trained(today(), trial, worthOf(said)) }
             trainStays(one.project, one.events, one.waits, dependencies?.workflowStates.orEmpty().isNotEmpty(), cause)
         }
+        val learning = held.filter { it.project in shared.learners && shared.profiles[it.project]?.categorisation != null }
+        val before = shared.suggesting
+        if (shared.learns && learning.isNotEmpty()) shared.suggesting = background.launch {
+            before?.join()
+            for (one in learning) trainSuggestions(one.project, one.waits, cause)
+        }
+    }
+
+    /**
+     * Trains the suggestions of the values that the work items of a [learner] lack (machine-learning R29), unless nothing that they are read from changed since the
+     * last training of the run. While the history of the tracker is half read ([waits]), the day of most labels is not known: the last training serves on.
+     */
+    private suspend fun trainSuggestions(learner: BaseProject, waits: Boolean, cause: String) {
+        val (tracker, path) = learner
+        val profile = shared.profiles.getValue(learner)
+        val (items, added, said) = turn.withLock { io { Triple(base.items(tracker, path), base.events(tracker, path, listOf(EventKind.LABEL_ADDED)), base.predictions(tracker, path, SUGGESTIONS)) } }
+        if (waits && added.any { it.fromTracker }) return
+        val from = listOf(items.map { listOf(it.number, it.title, it.description, it.state, it.labels, it.createdAt) }, added, said.filter { it.outcome != null }, profile.categorisation, profile.dependencies).hashCode()
+        if (shared.suggested[learner]?.from == from) return
+        val context = currentCoroutineContext()
+        var learned = emptyList<LearnedCriterion>()
+        train(
+            learner, SUGGESTIONS, cause, SuggestionTrials.serializer(),
+            { learned = suggestions(items, added, profile, said.map { it.made() }) { context.ensureActive() }; SuggestionTrials(learned.map { it.trial }) },
+            { answered(it, learned) },
+        ) { _, now -> shared.suggested[learner] = LearnedValues(from, today(), learned, now) }
     }
 
     private fun LearningStore.holds(project: BaseProject): Boolean = projects().any { it.tracker == project.tracker && it.project == project.project }

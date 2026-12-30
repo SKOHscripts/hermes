@@ -97,7 +97,7 @@ main > .title-row + :is(form, section, p, details, div, ul, dl) { margin-top: va
 .actions > form { margin: 0; }
 /* The buttons of a card stand under its text as one text under another. */
 :is(p, label) + .actions { margin-top: var(--space-3); }
-.actions button + button, .controls button + button { margin-left: 0; }
+.actions button + button, .controls button + button, .stay button + button { margin-left: 0; }
 
 /* ---- Flow: the shared components set the margins to zero ------------------------------------------------------- */
 h1 { margin-top: var(--space-6); }
@@ -167,6 +167,8 @@ p.stay {
   display: flex; align-items: center; gap: var(--space-3); max-width: none; padding: var(--space-3) var(--space-5);
   border-radius: var(--radius-card);
 }
+/* Two answers in the bar: on a phone, one under the other. */
+p.stay:has(button + button) { flex-wrap: wrap; }
 /* The fields of a panel in the bar need no card of their own: the panel is the card. */
 .stay > fieldset { padding: 0; background: none; box-shadow: none; }
 /* A field that takes the focus is scrolled clear of the bar. */
@@ -474,6 +476,9 @@ td details:not([open]) > :not(summary) { display: none; }
   color: var(--text-2); font-size: var(--type-label-m); line-height: var(--line-label-m); font-weight: var(--weight-semibold);
 }
 .controls > form { margin: 0; }
+/* A value suggested for what a row lacks, over the list of the others: the fields of such a row start together. */
+.offered { display: grid; gap: var(--space-1); }
+.controls:has(.offered) > .control { align-self: flex-start; }
 
 /* ---- The ranks of the columns (R16): a column that lacks room folds into the cell that names the row ----------- */
 /* The value of each column that folds is written twice, in its cell and here, and drawn once: the queries below

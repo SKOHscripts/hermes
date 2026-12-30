@@ -37,6 +37,7 @@ import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
 import kotlinx.html.ThScope
+import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.caption
@@ -95,8 +96,9 @@ private fun Map<Reached, List<Criterion>>.joined(): List<PageCriterion> = flatMa
 }.groupBy({ it.first }, { it.second }).map { (key, ranks) -> PageCriterion(key.first, ranks.toMap()) }
 
 /** What the page shows of the tracker [of]: its [criteria], and the [view] of its [items], whose labels are offered to them alone (product R4, R43). */
-private class Triage(val of: Reached, val criteria: List<Criterion>, val items: List<WorkItem>, val view: TriageView, val rows: List<Categorised>) {
+internal class Triage(val of: Reached, val criteria: List<Criterion>, val items: List<WorkItem>, val view: TriageView, val rows: List<Categorised>) {
     val dots = themeDots(items, of.profile.dependencies?.themes)
+    val byNumber by lazy { items.associateBy { it.number } }
 }
 
 /** A row of the table: a work item with the criteria [of] its tracker. */
@@ -104,18 +106,24 @@ private data class TriageRow(val of: Triage, val row: Categorised)
 
 /** What the page shows of the tracker [of] on [today], for the criterion [chosen] of the page if any. */
 private fun triage(of: Reached, criteria: List<Criterion>, items: List<WorkItem>, chosen: PageCriterion?, query: TriageQuery, today: String): Triage {
-    val themes = of.profile.dependencies?.themes?.takeIf { of.profile.categorisation?.preciseThemes != false }
     val rank = chosen?.ranks?.get(of)
-    val view = triageView(items, criteria, themes, query.copy(missing = rank), today)
+    val shown = triage(of, criteria, items, query.copy(missing = rank), today)
     // The view lists every row when it is given no rank: a criterion that the tracker has not is missing on none of them.
-    return Triage(of, criteria, items, view, if (chosen != null && rank == null) emptyList() else view.rows)
+    return if (chosen != null && rank == null) Triage(of, criteria, items, shown.view, emptyList()) else shown
+}
+
+/** The rows of the tracker [of] on [today], for this [query]. */
+internal fun triage(of: Reached, criteria: List<Criterion>, items: List<WorkItem>, query: TriageQuery, today: String): Triage {
+    val themes = of.profile.dependencies?.themes?.takeIf { of.profile.categorisation?.preciseThemes != false }
+    val view = triageView(items, criteria, themes, query, today)
+    return Triage(of, criteria, items, view, view.rows)
 }
 
 /** Those of these trackers whose profile has criteria: an empty list, which the page of the labels may leave, is a profile without. */
 internal fun List<Reached>.withCriteria(): Map<Reached, List<Criterion>> = mapNotNull { one -> one.profile.categorisation?.criteria()?.takeIf { it.isNotEmpty() }?.let { one to it } }.toMap()
 
 /** How many of the [items] of the tracker [of] the page lists as it opens on [today] (skeleton R36). */
-internal fun toCategorise(of: Reached, criteria: List<Criterion>, items: List<WorkItem>, today: String): Int = triage(of, criteria, items, null, TriageQuery(), today).rows.size
+internal fun toCategorise(of: Reached, criteria: List<Criterion>, items: List<WorkItem>, today: String): Int = triage(of, criteria, items, TriageQuery(), today).rows.size
 
 /**
  * The page of the categorisation and the fix of one row (categorisation R10, R11): the view of the cache in [store] of
@@ -145,6 +153,10 @@ internal fun Application.categorisationPage(
                 criteria.filterKeys { it.keptBy(query.trackers) }.map { (one, own) -> triage(one, own, store.workItemsOf(one), query.missing?.let(joined::getOrNull), query, day) }
             }
             val old = withContext(Dispatchers.IO) { store.oldReadings(triages.map { it.of }) }
+            val learned = triages.mapNotNull { one -> call.learnedFor(one.of)?.let { one to it } }
+            val offers = learned.flatMap { (one, by) -> one.offers(by).also(one.of::showed) }
+            // The rows follow the filters of the page; the link counts all that its page has.
+            val suggested = learned.sumOf { (one, by) -> triage(one.of, one.criteria, one.items, TriageQuery(), day).offers(by).size }
             call.respondHtml {
                 pageHead(message("categorise.pageTitle"))
                 page("/categorisation", call.viewer) {
@@ -166,18 +178,25 @@ internal fun Application.categorisationPage(
                     }
                     figures(counts, joined)
                     choices(counts, joined, query, names)
+                    if (suggested > 0) p {
+                        chip(message("additions.learned"))
+                        +" ${message("suggest.count", suggested)} "
+                        a(href = SUGGESTIONS_PAGE) { +message("suggest.see") }
+                    }
                     val rows = triages.flatMap { one -> one.rows.map { TriageRow(one, it) } }.sortedWith(compareBy(triageOrder(query.leastFilled)) { it.row })
-                    if (rows.isEmpty()) empty(message("categorise.empty"), id = "to-categorise".takeIf { triages.any { it.of.tracker.writes } }) else rowsTable(rows, triages.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }, query)
+                    if (rows.isEmpty()) empty(message("categorise.empty"), id = "to-categorise".takeIf { triages.any { it.of.tracker.writes } }) else rowsTable(rows, triages.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }, query, offers.associateBy { it.of.of.value(it.item.number) to it.criterion })
                     for (one in triages) {
                         val unfilled = one.criteria.filterIndexed { rank, _ -> one.view.choices[rank].isEmpty() }
                         if (unfilled.isNotEmpty()) p { +one.of.said(message("categorise.noLabel", unfilled.joinToString(", ") { it.prefix })) }
                         val states = one.of.profile.dependencies?.let { unknownStateLabels(one.items, statePrefix(it.workflowStates), it.workflowStates, it.blockedLabel) }.orEmpty()
                         if (states.isNotEmpty()) p { +one.of.said(message("categorise.unknownStates", states.joinToString(", ") { (label, count) -> "$label ($count)" })) }
                     }
+                    for ((one, _) in learned) suggestionsOrigin(one.of)
                 }
             }
         }
         for (one in covered) fix(one, criteria[one], names, store, notice, err)
+        suggestedValues(criteria, store, notice, err, today) { parseQueryString(it).triageQuery(names).address }
     }
 }
 
@@ -191,8 +210,9 @@ private fun Route.fix(of: Reached, criteria: List<Criterion>?, names: List<Strin
     } ?: return@post call.respond(HttpStatusCode.NotFound)
     val ref = "${of.ref(item.number)}"
     val form = call.receiveParameters()
-    // Only the values of a criterion: the form is not a way to set any label.
-    val wanted = form.getAll("label").orEmpty().filter { label -> criteria.any { it.fills(label) } }
+    // Only the values of a criterion: the form is not a way to set any label. "Apply" sends the one suggested, for a criterion that is still empty, whatever its list says.
+    val suggested = form["suggested"]?.let { label -> criteria.find { it.fills(label) && item.labels.none(it::fills) }?.to(label) }
+    val wanted = form.getAll("label").orEmpty().filter { label -> criteria.any { it.fills(label) } && suggested?.first?.fills(label) != true } + listOfNotNull(suggested?.second)
     val change = scopedLabelChange(item.labels, wanted, criteria.filter { it.exclusive }.map { it.prefix }, of.profile.dependencies?.themes)
     try {
         if (change.add.isEmpty() && change.remove.isEmpty()) {
@@ -275,9 +295,10 @@ private fun FlowContent.choices(counts: TriageCounts, criteria: List<PageCriteri
 /**
  * The rows, each with its form (categorisation R10, R11): the criteria share the cell of the fields, each under its
  * name with one list when it has a value to offer, so that the other columns fold (application-theme R16). Nothing is
- * offered for a tracker that HERMES only reads (product R7). [title] names what the rows are of.
+ * offered for a tracker that HERMES only reads (product R7). [title] names what the rows are of; [offers] are the values
+ * suggested for what they lack, by work item and criterion (machine-learning R29).
  */
-private fun FlowContent.rowsTable(rows: List<TriageRow>, title: String, query: TriageQuery) {
+private fun FlowContent.rowsTable(rows: List<TriageRow>, title: String, query: TriageQuery, offers: Map<Pair<String, Criterion>, Offer>) {
     fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(TriageRow) -> Unit) = Column(message("categorise.column.$name"), kind, rank, cell = cell)
     val writes = rows.any { it.of.of.tracker.writes }
     val columns = listOfNotNull(
@@ -298,7 +319,7 @@ private fun FlowContent.rowsTable(rows: List<TriageRow>, title: String, query: T
                 one.criteria.forEachIndexed { rank, criterion ->
                     span("control") {
                         span("control-name") { +criterion.name }
-                        cell(row, rank, criterion, offered[rank], one.dots, formId, ref)
+                        cell(row, rank, criterion, offered[rank], offers[one.of.value(row.item.number) to criterion], one.dots, formId, ref)
                     }
                 }
                 if (offered.any { it.isNotEmpty() }) {
@@ -317,8 +338,8 @@ private fun FlowContent.rowsTable(rows: List<TriageRow>, title: String, query: T
     dataTable(columns, rows, caption = message("categorise.caption", title), id = "to-categorise".takeIf { writes })
 }
 
-/** What a row has for one criterion, and the list of the values it could get, sent with the form [formId]; [ref] names the work item. */
-private fun FlowContent.cell(row: Categorised, rank: Int, criterion: Criterion, offered: List<String>, dots: ThemeDots?, formId: String, ref: String) {
+/** What a row has for one criterion, the value suggested for what it lacks, and the list of the values it could get, sent with the form [formId]; [ref] names the work item. */
+private fun FlowContent.cell(row: Categorised, rank: Int, criterion: Criterion, offered: List<String>, offer: Offer?, dots: ThemeDots?, formId: String, ref: String) {
     val values = row.values[rank]
     // What the row has, each value in a chip; what it lacks stands out in an outlined one (application-theme R8).
     span("chips") {
@@ -328,6 +349,7 @@ private fun FlowContent.cell(row: Categorised, rank: Int, criterion: Criterion, 
             if (value in row.imprecise) chip(message("categorise.toSpecify"), "short")
         }
     }
+    if (offer != null) suggested(offer, formId)
     if (offered.isEmpty()) return
     +" "
     select {

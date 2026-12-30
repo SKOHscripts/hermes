@@ -20,8 +20,8 @@ ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt
 Status: approved by the owner on 2026-12-26; lot 3 is not implemented but for dates, the seven slices of lot 2 are. The
 dates of the releases of the product, on 2026-12-30 (#259), are R33 to R36, what R42 says of them, and what R44, R46 and
 R67 do. The same day, what the dates of the releases of a tracker learn from the rest of the product: R37 to R39 for this
-use, the only one that reads the past of other projects today (the time that remains, `machine-learning.md` R20, reads its
-own project alone), and what R42 says of it. R37 to R39 for the other uses, R40,
+use, the only one that reads the past of other projects today (the time that remains, `machine-learning.md` R20, and the suggested values, R29, read their
+own project alone), and what R42 says of it; and the label suggested for a criterion (R40, #222). R37 to R39 for the other uses, the rest of R40,
 R41 and R42 for the other figures are still to come, and the acceptance step A3 is still to run.
 The seventh, on 2026-12-29 (#258): the people of the product, one person for several accounts (R32, R74, R75, and what R44
 and R46 say of them). The sixth, on 2026-12-29 (#258): what a person confirmed is written where the teams read it (R24,
@@ -893,7 +893,8 @@ taken alone.
     (`machine-learning.md` R68).
 - **R40.** When HERMES suggests a label, a theme or a release for a work item, the value is one that exists in its
   tracker, in the words of that tracker. The examples of the others count through the common scale (R16, R27). The
-  classifier has weights common to the product and weights of the tracker.
+  label suggested for a criterion (`machine-learning.md` R29) is learned from the work items of the tracker alone: weights common to
+  the product were not measured, so none are used. A theme or a release suggested otherwise is to come.
 - **R41.** When the load by person is on (`machine-learning.md` R33 and R34), a person has one line, with their open
   items and the work that remains over every tracker, and the part of each tracker. HERMES suggests no assignee, and
   ranks no one.
@@ -1492,7 +1493,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   product of 20 trackers and 2,000 releases in time (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`).
 - R38, R39: for the texts and the other uses, `ProductLearningTest.kt::reachesTheProductForTheTexts`,
   `::goesBackToItsOwnHistoryWhenTheProductHarms`.
-- R40, R41: `ProductLearningTest.kt::suggestsTheWordsOfTheTracker`, `LoadTest.kt::joinsTheTrackersOfAPerson`.
+- R40, R41: `SuggestionsPageTest.kt::suggestsTheLabelsOfEachTracker`, `LoadTest.kt::joinsTheTrackersOfAPerson`.
 - R48: the defaults of each role (`ProductProfileTest.kt::readsThePartsOfEachTracker`), a part refused with its
   connector (`ProductProfileTest.kt::refusesAPartTheConnectorLacks`), a delivery tracker left out of a page and the
   line that names it (`ProductPagesTest.kt::coversTheTrackersOfEachPart`), a blocker still named when its tracker is

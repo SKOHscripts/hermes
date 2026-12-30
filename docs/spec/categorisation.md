@@ -11,7 +11,8 @@ and fixes one work item at a time. Files covered:
 Status: implemented on 2026-12-19 (#119); the author reminders of WALL-E, which read the same criteria, are in
 `ci-robot.md` (#120); the figures of the page, its choices on one line and the chips of its table (#204) on
 2026-12-24; the link to the setting that lacks (#349) and the column of a tracker only read (#353), parts of R10,
-on 2026-12-27. Tickets: #14, #119, #204, #349, #353.
+on 2026-12-27; the values suggested for what a row lacks, parts of R10 and R11, on 2026-12-30 (#222), whose rules are in
+`machine-learning.md` § The suggested values. Tickets: #14, #119, #204, #222, #349, #353.
 
 ## 1. Business need
 
@@ -100,11 +101,16 @@ fixing a row each need their right (`roles-permissions.md` R10).
   <label> (<n>), …" (TRI-06). When the profile has no `categorisation` object, the page says "The profile has no
   categorisation criteria.", followed by the link to the setting (`settings.md` R10), and nothing else (TRI-18).
   A profile whose list of criteria is empty, which the page of the labels may leave, is shown as one without criteria.
+  With learning on, HERMES suggests a value for a criterion that a row lacks, between its chips and its list, says over the table how
+  many it suggests, with the link to the page that answers them value by value, and under the table where they come from
+  (`machine-learning.md` R29 and § The suggested values); with learning off, the page is what this requirement says.
 - **R11.** When `POST /categorisation/<number>` is requested for an open work item of the cache, HERMES takes the
   labels the form gives, one list per criterion on the row, which offers the values of R7 that the item lacks
   after "no change" for an exclusive criterion and "add none" for another, a criterion with nothing to offer
   having no list; it keeps those that are values of a criterion (R2), plans the change of R8 with the prefixes of the exclusive
-  criteria, so that an exclusive criterion replaces its value and another one gains one (TRI-05), sends it to the
+  criteria, so that an exclusive criterion replaces its value and another one gains one (TRI-05). "Apply", beside a suggested value, sends the same form
+  with that value (`suggested`), taken in place of what the list of its criterion says, and only while the work item has no value for it.
+  HERMES sends the change to the
   delivery tracker, keeps the answer in the cache, and says "Work item #<number> categorised.", or "Nothing to
   change on work item #<number>." when the plan is empty, without writing. A write that fails says "Work item
   #<number> not changed: <error>", also written on the standard error after "categorise: ". While the dry run is on,
@@ -161,6 +167,7 @@ fixing a row each need their right (`roles-permissions.md` R10).
   of the last column on a tracker only read (`CategorisationPageTest.kt::namesWhatItCannotFix`).
 - R11: an exclusive value replaced, a value added, a theme and its parents in one write, nothing to change, a label that is no value, a failure, the
   return address, 404 and 403 (`CategorisationPageTest.kt::fixesARow`).
+- R10, R11, the suggested values: `machine-learning.md` § Success criteria (`SuggestionsPageTest.kt::suggestsInTheRows`).
 
 ### Out of scope / deferred
 
@@ -174,7 +181,7 @@ fixing a row each need their right (`roles-permissions.md` R10).
   documentation site.
 - **The author reminders** of WALL-E, which read these criteria: `ci-robot.md` R8 to R17 (#120).
 - **The bulk bar on this page** and the capabilities (TRI-15): the inventory has the bulk change (`backlog.md`
-  R12); who may read or fix is `roles-permissions.md` R10.
+  R12), and the suggested values are answered several at a time on their page (`machine-learning.md` R29); who may read or fix is `roles-permissions.md` R10.
 
 ## 2. Technical solution
 
@@ -206,7 +213,8 @@ No table. The profile gains:
 | Request | Answer |
 |---|---|
 | `GET /categorisation[?days=&missing=&complete=&sort=&tracker=]` | 200, the page (R10). |
-| `POST /categorisation/<number>`, or `/categorisation/<name>/<number>` with several trackers | 303 to the page; 404; 403 (R11). Fields: `label` (one per list, empty for none), `back`. |
+| `POST /categorisation/<number>`, or `/categorisation/<name>/<number>` with several trackers | 303 to the page; 404; 403 (R11). Fields: `label` (one per list, empty for none), `suggested` (the value applied, if any), `back`. |
+| `GET` and `POST /categorisation/suggestions` | the page "Suggested values" and its answers (`machine-learning.md` § Interfaces). |
 
 ```kotlin
 data class Criterion(val name: String, val prefix: String) { val exclusive: Boolean; val labels: List<String>; fun fills(label: String): Boolean }
@@ -228,7 +236,7 @@ fun unknownStateLabels(items: List<WorkItem>, prefix: String?, workflowStates: L
 |---|---|---|
 | R1 | `Categorisation.kt`, `Profile.kt` | `ProfileTest.kt` |
 | R2 to R9 | `Categorisation.kt` | `CategorisationTest.kt`, `ConformanceReplayTest.kt` |
-| R10, R11 | `CategorisationPage.kt`, `ToDoView.kt` | `CategorisationPageTest.kt` |
+| R10, R11 | `CategorisationPage.kt`, `SuggestionsPage.kt`, `ToDoView.kt` | `CategorisationPageTest.kt`, `SuggestionsPageTest.kt` |
 
 ### Decisions and pitfalls
 

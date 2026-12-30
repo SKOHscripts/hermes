@@ -305,7 +305,7 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
 }
 
 /** What the form of several work items asks of those of one tracker: the change [planned] for each, and what that tracker [lacks] of it, said when the product has others. */
-private class BulkPlan(val of: Reached, val edit: ItemEdit, val planned: List<Pair<WorkItem, WorkItemChange>>, val lacks: List<String>) {
+internal class BulkPlan(val of: Reached, val planned: List<Pair<WorkItem, WorkItemChange>>, val lacks: List<String> = emptyList()) {
     val changes = planned.filterNot { it.second.isEmpty() }
 
     /** An item that its tracker could not give what was asked is not as asked. */
@@ -318,16 +318,19 @@ private fun Route.bulkEdit(trackers: List<Reached>, store: LocalStore, notice: N
     val back = call.request.queryParameters.comesBackTo()
     val form = call.receiveParameters()
     val selected = form.getAll("item").orEmpty().mapNotNull(ItemRef::parse).toSet()
-    val plans = withContext(Dispatchers.IO) { trackers.map { it.bulkPlan(form, selected, store) } }
-        .filter { it.planned.isNotEmpty() && (it.edit != ItemEdit() || it.lacks.isNotEmpty()) }
+    val plans = withContext(Dispatchers.IO) { trackers.mapNotNull { it.bulkPlan(form, selected, store) } }
     if (plans.isEmpty()) {
         notice.set(message("bulk.nothing"))
         return@post call.seeOther(back)
     }
-    val operation = Operation(message("bulk.heading"), back)
+    call.seeOther(plans.send(Operation(message("bulk.heading"), back), store, notice, err))
+}
+
+/** Writes these plans of one [operation], each to its own tracker, or holds back those of a tracker whose dry run is on; answers the page that follows. */
+internal suspend fun List<BulkPlan>.send(operation: Operation, store: LocalStore, notice: Notice, err: (String) -> Unit): String {
     val sent = mutableListOf<BulkPlan>()
     val failed = mutableListOf<String>()
-    for (plan in plans) {
+    for (plan in this) {
         val of = plan.of
         val delivery = of.profile.deliveryTracker
         val planning = of.dryRun.planning(of.tracker)
@@ -355,11 +358,11 @@ private fun Route.bulkEdit(trackers: List<Reached>, store: LocalStore, notice: N
             listOfNotNull(failed.takeIf { it.isNotEmpty() }?.let { message("bulk.failed", it.joinToString(", ")) })
         notice.set(said.joinToString(" "), failed = failed.isNotEmpty() || lacks.isNotEmpty())
     }
-    call.seeOther(if (sent.size < plans.size) HELD_PAGE else back)
+    return if (sent.size < size) HELD_PAGE else operation.back
 }
 
-/** What [form] asks of the [selected] work items of this tracker, with its own milestones and themes (backlog R12). */
-private fun Reached.bulkPlan(form: Parameters, selected: Set<ItemRef>, store: LocalStore): BulkPlan {
+/** What [form] asks of the [selected] work items of this tracker, with its own milestones and themes (backlog R12); `null` when it asks nothing of it. */
+private fun Reached.bulkPlan(form: Parameters, selected: Set<ItemRef>, store: LocalStore): BulkPlan? {
     val delivery = profile.deliveryTracker
     val themes = profile.dependencies?.themes
     fun asked(name: String) = form[name]?.takeIf { it.isNotEmpty() }
@@ -378,7 +381,7 @@ private fun Reached.bulkPlan(form: Parameters, selected: Set<ItemRef>, store: Lo
             message("bulk.noThemes", it).takeIf { themes == null && (asked("addTheme") ?: asked("removeTheme")) != null },
         )
     }.orEmpty()
-    return BulkPlan(this, edit, planned, lacks)
+    return BulkPlan(this, planned, lacks).takeIf { planned.isNotEmpty() && (edit != ItemEdit() || lacks.isNotEmpty()) }
 }
 
 /** The themes a work item carries, without the prefix (work-queues R20). */
