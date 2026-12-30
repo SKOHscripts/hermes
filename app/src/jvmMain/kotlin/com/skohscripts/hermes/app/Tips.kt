@@ -43,6 +43,9 @@ internal const val TIPS = "/features/tips"
 /** The tip that says what a version brought (feature-guide R19). */
 private const val NEW = "new"
 
+/** The tip that says what HERMES would know of the requests if it read their tracker whole (product R77). */
+private const val FOLLOWED = "followed-requests"
+
 /** What a tip that was answered for good keeps in the place of its day. */
 private const val ENDED = "over"
 
@@ -121,7 +124,7 @@ internal class Tips(
             // Read once, by the first sign that needs them.
             val items = lazy { counted(delivery) }
             // Read in turn: a sign costs nothing while a tip before it shows.
-            sequenceOf(NEW to { news(answers, here, viewer) }, "dry-run" to ::dryRun, "release-note" to { releaseNote(items) }, "workbook" to ::workbook, "initiatives" to { initiatives(items) }, "learning" to ::learning)
+            sequenceOf(NEW to { news(answers, here, viewer) }, "dry-run" to ::dryRun, "release-note" to { releaseNote(items) }, "workbook" to ::workbook, "initiatives" to { initiatives(items) }, "learning" to ::learning, FOLLOWED to ::followed)
                 .filterNot { (id) -> kept?.text(id)?.let { it == ENDED || date(it)?.let { day -> today() < day } == true } == true }
                 // A feature that is not available has no tip.
                 .filter { (id) -> id == NEW || features.find { it.id == id }?.let { here.refuses(it, viewer) == null } == true }
@@ -218,6 +221,12 @@ internal class Tips(
         }
     }
 
+    /** The requests that are linked, while HERMES reads them one at a time and nothing else of their tracker (product R77). */
+    private fun followed(): Tip? {
+        if (profile.requestTracker == null || trackers.any { it.profile.deliveryTracker.followed }) return null
+        return links.all().size.takeIf { it > 0 }?.let { tip(FOLLOWED, message("tip.followed-requests", it)) }
+    }
+
     /** The lines that the queues of "To do" leave out for the tracker of this [profile]; none while fewer than two themes have open work items. */
     private fun linesLeftOut(profile: Profile, items: Lazy<List<WorkItem>>, settings: ToDoSettings): Int {
         val of = profile.deliveryTracker
@@ -247,7 +256,7 @@ internal class Tips(
         }
         val id = fields["tip"]
         val answer = fields["answer"]
-        if (id !in listOf(NEW, "dry-run", "release-note", "workbook", "initiatives", "learning") || answer !in listOf("show", "later", "over")) return "/"
+        if (id !in listOf(NEW, "dry-run", "release-note", "workbook", "initiatives", "learning", FOLLOWED) || answer !in listOf("show", "later", "over")) return "/"
         val here = here(call)
         return withContext(Dispatchers.IO) {
             val before = store.guide(viewer?.role)

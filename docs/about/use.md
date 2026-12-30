@@ -286,6 +286,11 @@ the others, which you read, search and count.
 2. Tick "History", and the uses that you want: "Work items" lists the requests and counts them, "To do" puts them in your queues,
    "Links" shows which of them your work items answer. Press "Save this tracker", then "Restart HERMES".
 3. Press "Change" again: "Its own conventions" now has the states of the requests, as `status:New` or `status:In progress`.
+4. Go on working: the lists have the requests once all of them are read for the first time. Until then, "Links" is as it was.
+5. Open "Links". Beside each open request that HERMES has read, "Put in “To do”" takes it in your list when your team does this one
+   itself. The column "Closed within 6 months" gives its chance, where the past of this Redmine showed that such a word holds; "Training"
+   says why when it does not.
+6. If you want this Redmine on "What HERMES sees" too, tick "Work items": the choice "We follow it" leaves it out.
 
 - HERMES reads the requests of the project and of those under it, 100 at a time, while you work. The page "Product" says how
   far it is. If you quit, it goes on at the next start. It then asks only for what changed.
