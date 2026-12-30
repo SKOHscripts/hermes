@@ -44,6 +44,7 @@ import com.skohscripts.hermes.core.report.REPORT_DAYS
 import com.skohscripts.hermes.core.report.REPORT_DAYS_RANGE
 import com.skohscripts.hermes.core.report.ReportWindow
 import com.skohscripts.hermes.core.report.Share
+import com.skohscripts.hermes.core.report.Slice
 import com.skohscripts.hermes.core.report.flaggedItems
 import com.skohscripts.hermes.core.report.reportPeriodStats
 import com.skohscripts.hermes.core.report.reportWindow
@@ -77,7 +78,6 @@ import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.li
 import kotlinx.html.p
-import kotlinx.html.progress
 import kotlinx.html.role
 import kotlinx.html.section
 import kotlinx.html.span
@@ -486,26 +486,23 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
     }
 
     blockHeading(tracker, message("report.statistics"))
-    cardTable(named(message("report.statistics.caption", "${stats.previousSince}", "${stats.previousUntil}"))) {
-        thead { tr { for (column in listOf("indicator", "value", "previous", "change")) th(ThScope.col) { +message("report.column.$column") } } }
-        tbody {
-            stats.indicators.forEachIndexed { index, indicator ->
-                tr {
-                    th(ThScope.row) { +message("report.indicator.${indicator.key}") }
-                    for (previous in listOf(false, true)) {
-                        fun of(it: Indicator) = if (previous) it.previous else it.value
-                        td {
-                            span(MONO) { +figure(indicator, of(indicator)) }
-                            // A tracker without lead time has no part in the median.
-                            parts(split { place -> product!!.parts[place].stats.indicators[index].let { part -> figure(part, of(part)).takeUnless { of(part) == null && part.key == "lead" } } })
-                        }
-                    }
-                    // A change for the worse is the one to look at (application-theme R8).
-                    td { change(indicator).let { if (it.endsWith(message("report.change.worse"))) chip(it, "watch") else +it } }
-                }
-            }
-        }
+    fun <R> column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(R) -> Unit) = Column(message("report.column.$name"), kind, rank, cell = cell)
+    // The parts of the trackers need the whole row of a phone.
+    val parted = 2.takeIf { product != null }
+    fun value(name: String, rank: Int?, of: (Indicator) -> Double?) = column<IndexedValue<Indicator>>(name, Kind.TEXT, rank) { (index, indicator) ->
+        span(MONO) { +figure(indicator, of(indicator)) }
+        // A tracker without lead time has no part in the median.
+        parts(split { place -> product!!.parts[place].stats.indicators[index].let { part -> figure(part, of(part)).takeUnless { of(part) == null && part.key == "lead" } } })
     }
+    dataTable(
+        listOf(
+            column("indicator", Kind.MAIN) { (_, indicator) -> +message("report.indicator.${indicator.key}") },
+            value("value", parted) { it.value }, value("previous", 2) { it.previous },
+            // A change for the worse is the one to look at (application-theme R8).
+            column("change", Kind.TEXT) { (_, indicator) -> change(indicator).let { if (it.endsWith(message("report.change.worse"))) chip(it, "watch") else +it } },
+        ),
+        stats.indicators.withIndex(), caption = named(message("report.statistics.caption", "${stats.previousSince}", "${stats.previousUntil}")),
+    )
     val lines = listOfNotNull(
         stats.leadTimeP85?.let { message("report.leadTime", stats.leadTimeCount, figure(stats.indicators.last(), stats.indicators.last().value), "$it") },
         stats.newBlockageAverageAge?.let { message("report.blockageAge", "$it") },
@@ -515,29 +512,24 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
     product?.let { weights(it) }
 
     blockHeading(tracker, message("report.throughput"))
-    cardTable(named(message("report.throughput")), captioned = false) {
-        thead { tr { for (column in listOf("slice", "created", "closed")) th(ThScope.col) { +message("report.column.$column") } } }
-        tbody {
-            stats.slices.forEachIndexed { index, slice ->
-                tr {
-                    // The days of a slice stay on one line, as the days of the other tables do.
-                    td { span(MONO) { +if (slice.start == slice.end) "${slice.start}" else message("report.slice", "${slice.start}", "${slice.end}") } }
-                    for ((name, count) in listOf("created" to slice.created, "closed" to slice.closed)) {
-                        td {
-                            progress {
-                                max = "${stats.slicePeak}"
-                                value = "$count"
-                                attributes["aria-label"] = message("report.column.$name")
-                            }
-                            +" "
-                            span(MONO) { +"$count" }
-                            parts(split { place -> product!!.parts[place].stats.slices[index].let { "${if (name == "created") it.created else it.closed}" } })
-                        }
-                    }
-                }
-            }
-        }
+    fun bars(name: String, of: (Slice) -> Int) = column<IndexedValue<Slice>>(name, Kind.PROGRESS, parted) { (index, slice) ->
+        bar(100 * of(slice) / stats.slicePeak, "${of(slice)}", message("report.column.$name"))
+        parts(split { place -> "${of(product!!.parts[place].stats.slices[index])}" })
     }
+    dataTable(
+        listOf(
+            column("slice", Kind.MAIN) { (_, slice) ->
+                // Each day stays on one line, which a name does not.
+                span("$MONO day") { +"${slice.start}" }
+                if (slice.end != slice.start) {
+                    +" "
+                    span("$MONO day") { +message("report.slice", "${slice.end}") }
+                }
+            },
+            bars("created") { it.created }, bars("closed") { it.closed },
+        ),
+        stats.slices.withIndex(), name = named(message("report.throughput")),
+    )
 
     blockHeading(tracker, message("report.active", "${stats.activeCount}"))
     if (stats.activeCount == 0) {
@@ -614,37 +606,25 @@ private fun FlowContent.weights(product: ProductReport) {
 
 /** The [ongoing] releases (weekly-report R10) of the tracker [alone], with their corrected dates; without it, those of the product, each with its tracker (product R46). */
 private fun FlowContent.releases(alone: Reached?, ongoing: List<Triple<Reached, Readiness, CorrectedDates?>>, today: LocalDate, exampleDays: List<ExampleWord>) {
-    val column = alone == null
     blockHeading(alone?.name, message("report.releases"))
     if (ongoing.isEmpty()) return empty(message("report.releases.none"))
-    val label = alone?.named(message("report.releases")) ?: message("report.releases")
-    cardTable(label, captioned = false) {
-        thead {
-            tr {
-                if (column) th(ThScope.col) { +message("backlog.column.tracker") }
-                for (column in listOf("report.column.release", "milestones.dueDate", "readiness.projectedEnd", "readiness.cautiousDate", "readiness.remaining", "readiness.risk")) th(ThScope.col) { +message(column) }
-            }
-        }
-        tbody {
-            for ((of, row, corrected) in ongoing) {
-                tr {
-                    if (column) td { span(MONO) { +of.name.orEmpty() } }
-                    // The row counts what remains: its link lists the open items (backlog R2).
-                    td { span(MONO) { releaseName(row.release, of) { inventory(row.release, of) } } }
-                    td { dated(dueText(row)) }
-                    td { dated(projectedText(row, today)) }
-                    td {
-                        dated(cautiousText(row))
-                        corrected?.let { under { dated(message("corrected.under", correctedDate(it.p85) + slipText(row.slip(it.p85)))) } }
-                    }
-                    td { span(MONO) { +"${row.remaining}" } }
-                    td {
-                        risk(row, corrected, null)
-                        corrected?.chance?.takeIf { row.daysRemaining!! >= 0 }?.let { under { +message("report.chance", "$it") } }
-                    }
-                }
-            }
-        }
-    }
+    fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(Triple<Reached, Readiness, CorrectedDates?>) -> Unit) = Column(message(name), kind, rank, cell = cell)
+    val columns = listOfNotNull(
+        // The row counts what remains: its link lists the open items (backlog R2).
+        column("report.column.release", Kind.MAIN) { (of, row) -> span(MONO) { releaseName(row.release, of) { inventory(row.release, of) } } },
+        column("backlog.column.tracker", Kind.KEY, 3) { (of) -> span(MONO) { +of.name.orEmpty() } }.takeIf { alone == null },
+        column("milestones.dueDate", Kind.DATE, 3) { (_, row) -> dated(dueText(row)) },
+        column("readiness.projectedEnd", Kind.DATE, 2) { (_, row) -> dated(projectedText(row, today)) },
+        column("readiness.cautiousDate", Kind.DATE, 3) { (_, row, corrected) ->
+            dated(cautiousText(row))
+            corrected?.let { under { dated(message("corrected.under", correctedDate(it.p85) + slipText(row.slip(it.p85)))) } }
+        },
+        column("readiness.remaining", Kind.NUMBER, 3) { (_, row) -> +"${row.remaining}" },
+        column("readiness.risk", Kind.TEXT) { (_, row, corrected) ->
+            risk(row, corrected, null)
+            corrected?.chance?.takeIf { row.daysRemaining!! >= 0 }?.let { under { +message("report.chance", "$it") } }
+        },
+    )
+    dataTable(columns, ongoing, name = alone?.named(message("report.releases")) ?: message("report.releases"))
     if (ongoing.any { it.second.projectedEnd != null }) exampleDaysOff(exampleDays)
 }

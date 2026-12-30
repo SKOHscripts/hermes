@@ -150,7 +150,7 @@ class CorrectedDatesPageTest {
     }
 
     /** The row of the release 1.0 in the table "Ongoing releases" of a report, from its due date on. */
-    private fun ongoing(report: String) = rows(report.substringAfter(">Ongoing releases</h2>")).first { "1.0" in it }.let { it.drop(it.indexOf("1.0") + 1) }
+    private fun ongoing(report: String) = rows(report.substringAfter(">Ongoing releases</h2>")).first { "1.0" in it }.takeLast(5)
 
     /**
      * forecast R13: for a due date that the pace holds and the past does not, the page of the release, the list, the report and the home page

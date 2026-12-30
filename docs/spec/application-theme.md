@@ -227,7 +227,7 @@ no value of its own and nothing fetched from elsewhere.
 
   | Kind | What it holds | Rule |
   |---|---|---|
-  | main | the title or the name that says what the row is, with its secondary lines | wraps anywhere; takes the room the others leave; 16rem at least, 12rem in a card under 56rem, 8rem under 36rem |
+  | main | the title or the name that says what the row is, with its secondary lines | wraps anywhere, except inside a day; takes the room the others leave; 16rem at least, 12rem in a card under 56rem, 8rem under 36rem |
   | key | a number, a version, an identifier | one line, as wide as its contents |
   | date | a day, or a day and what follows it | the day on one line, 6rem at least, even while the column is empty; words wrap under it |
   | state | one chip | one line |
@@ -254,8 +254,8 @@ no value of its own and nothing fetched from elsewhere.
   a value that a row lacks (`backlog.md` R5), nor a value that the row always says elsewhere: the tracker of a work
   item, which its number names (`product.md` R43). The main column, a
   column of controls and the box of a row never fold: a field cannot be written twice. The widths are those of the
-  card, not of the window, so that a table in a folded panel follows its own room. The ranks of the four widest
-  tables:
+  card, not of the window, so that a table in a folded panel follows its own room. The ranks of the tables
+  that fold:
 
   | Table | Always | Rank 2 | Rank 3 | Rank 4 | Rank 5 |
   |---|---|---|---|---|---|
@@ -269,6 +269,9 @@ no value of its own and nothing fetched from elsewhere.
   | "Product", waiting | item, blocked by, days | state, release | assignee | | |
   | the releases of the product | name, probable end | progress, remaining, due date | scope growth | state | trackers |
   | the trackers of a product release | tracker, cautious date, ends last | remaining, median date | | | |
+  | "Report", period statistics | indicator, change; this period when the product has one tracker | previous period; this period, with the part of each tracker, when it has several | | | |
+  | "Report", slices | days; created and closed when the product has one tracker | created and closed, with the part of each tracker, when it has several | | | |
+  | "Report", ongoing releases | release, risk | projected end | due date, cautious date, remaining, the tracker when the product has several | | |
 
   The other tables have no rank yet: they follow R15 and R17.
 - **R17.** No page scrolls sideways, at any width of the window from 360 to 1920 px, whatever its rows hold: a title
@@ -282,7 +285,7 @@ no value of its own and nothing fetched from elsewhere.
   opens every page of the navigation of the demo, and the form of a blocked work item (`backlog.md` R13), in a browser
   at 360, 683, 960, 1280 and 1920 px, as the demo gives them, with the long contents above written into their tables,
   then with every menu and every form of a row opened, and fails when a page, or the card of a table that folds (R16) on
-  "Work items", "Releases", "Themes" and "Categorise", scrolls sideways, a card in a closed panel being measured with its
+  "Work items", "Releases", "Themes", "Categorise" and "Report", scrolls sideways, a card in a closed panel being measured with its
   panel open; a form opened in a row may scroll its card, never the page. It opens the table of the
   features at the same widths, and follows each of its links to an element of a page (`feature-guide.md` R1, R2). It
   takes the guided tour from its first step to its last at 360 and 1280 px, by the buttons of its cards
@@ -615,9 +618,10 @@ no value of its own and nothing fetched from elsewhere.
   tokens, lets a header wrap and cuts a long chip
   (`tools/test_application_theme.py::ApplicationThemeTest.test_columns_by_kind`).
 - R16: a column with a rank and the line of its value in the main cell, the chips of the labels last, no line for
-  an empty value, none for controls (`TablesTest.kt::writesAFoldedValueInTheMainCell`); the ranks of the four tables
-  on their pages, each ranked column with its line in every row, and no line that holds a field, a form or an
-  identifier (`TablesTest.kt::ranksTheColumnsOfTheWidestTables`);
+  an empty value, none for controls (`TablesTest.kt::writesAFoldedValueInTheMainCell`); the ranks of the four widest
+  tables on their pages, each ranked column with its line in every row, and no line that holds a field, a form or an
+  identifier (`TablesTest.kt::ranksTheColumnsOfTheWidestTables`); those of the report, for one tracker
+  (`ReportPageTest.kt::foldsItsTables`) and for several (`ProductPagesTest.kt::foldsThePartsOfTheTrackers`);
   the stylesheet folds each rank under the width of its token, hides the column and shows the line, and never both
   (`tools/test_application_theme.py::ApplicationThemeTest.test_columns_fold_under_the_widths_of_the_tokens`).
 - R17: every table of data of the pages of the demo in its card, a named region that the keyboard reaches, and a table
@@ -887,7 +891,7 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R13 | `Theme.kt` (`menu`), `LinksPage.kt`, `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R14 | `Theme.kt` (`lightColour`), `ToDoView.kt`, `LinkExports.kt`, `ReleaseNotePdf.kt` (`PRINT_COLOURS`) | `tools/test_application_theme.py`, `ToDoPageTest.kt`, `LinkExportsTest.kt` |
 | R15 | `Tables.kt` (`Kind`, `Column`, `dataTable`, `labelChip`, `bar`, `rowAction`), the pages that write a table, `assets/app.css` | `TablesTest.kt`, `tools/test_application_theme.py` |
-| R16 | `Tables.kt` (`dataTable`), `BacklogPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`, `CategorisationPage.kt`, `assets/app.css` | `TablesTest.kt`, `tools/test_application_theme.py` |
+| R16 | `Tables.kt` (`dataTable`), `BacklogPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`, `CategorisationPage.kt`, `ReportPage.kt`, `assets/app.css` | `TablesTest.kt`, `ReportPageTest.kt`, `ProductPagesTest.kt`, `tools/test_application_theme.py` |
 | R17 | `Tables.kt` (`dataTable`, `cardTable`, `tableCard`), the pages that write a table, `assets/app.css`, `assets/app.js`, `tools/layout_check.mjs`, `tools/package.json`, `tools/package-lock.json`, `.github/workflows/checks.yml` | `TablesTest.kt`, `tools/test_application_theme.py`, `tools/test_ci.py` |
 | R18 | `Tables.kt` (`WIDE`), `BacklogPage.kt`, `MilestonesPage.kt`, `ThemesPage.kt`, `assets/app.css` | `TablesTest.kt`, `tools/test_application_theme.py` |
 | R19 | `assets/app.css`, `BacklogPage.kt`, `BacklogEdit.kt`, `SettingsPage.kt` | `tools/test_application_theme.py`, `ThemeTest.kt` |
@@ -1278,6 +1282,10 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   "Work items" are laid out at 261 px, narrower than any card that someone sees, and the check refused there a table that
   fits at every width once its panel is open. Rejected: to leave out what is closed, since the table of the stuck work
   items would then be measured with the long contents only.
+- **The tables of the report fold too** (2026-12-30, #220, R16): at 360 px the ongoing releases scrolled sideways, and
+  the risk, the column to look at, was out of sight. The release and its risk stay, as the change of an indicator does.
+  In a product, the figures that carry the part of each tracker fold as well: in columns, their parts took a line a word.
+  The browser check measures the cards of the report from now on, in the demo, which has one tracker.
 
 ### Open questions
 

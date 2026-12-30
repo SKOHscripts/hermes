@@ -442,6 +442,7 @@ tr:hover .chip-label { background: var(--card); }
 /* The cell that names the row takes the room the others leave, and wraps anywhere. */
 :is(th, td).col-main { min-width: var(--col-main-min); overflow-wrap: anywhere; }
 td.col-main .mono { white-space: normal; }
+td.col-main .day { white-space: nowrap; }
 /* A number, a version, a state, an action, a box: one line, as wide as its contents. */
 .col-check, .col-key, .col-state, .col-number, .col-actions { width: 1%; white-space: nowrap; }
 .col-check { width: var(--col-check); }
