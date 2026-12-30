@@ -91,6 +91,9 @@ class FakeGitLab(private val token: String) {
     /** Set by a test to make every request fail one way; null answers normally. */
     var fault: Fault? = null
 
+    /** The scope of the token (settings R20). */
+    var scope: String = "api"
+
     /** Every request, whatever its method and its token: a tracker that must be asked nothing has 0 (settings R17). */
     var received: Int = 0
         private set
@@ -348,6 +351,7 @@ class FakeGitLab(private val token: String) {
             if (paged != null) return FakeResponse(200, body = paged(variable("fullPath").orEmpty(), paged.key, paged.value, variable("after")).toString())
             return FakeResponse(200, body = family(variable("fullPath").orEmpty(), variable("iid")?.toLongOrNull() ?: 0).toString())
         }
+        if (path.endsWith("/personal_access_tokens/self") && method == "GET") return FakeResponse(200, body = """{"scopes":["$scope"]}""")
         val route = routes.firstNotNullOfOrNull { (name, regex) -> regex.find(path)?.let { name to it.groupValues } }
         val allowed = when (route?.first) {
             "item" -> setOf("GET", "PUT")
@@ -364,6 +368,9 @@ class FakeGitLab(private val token: String) {
         val project = route.second[1].decodeURLPart()
         val items = projects[project] ?: return error(404, "404 Project Not Found")
         if (route.first == "upload") return uploads[project to "/uploads/${route.second[2].decodeURLPart()}"]?.let { FakeResponse(200, bytes = it) } ?: error(404, "404 Not Found")
+        // The rights of the token and the size of a project (settings R20).
+        if (route.first == "project") return FakeResponse(200, body = """{"id":1,"name_with_namespace":"${project.replace("/", " / ")}","permissions":{"project_access":{"access_level":30},"group_access":null}}""")
+        if (route.first == "statistics") return FakeResponse(200, body = """{"statistics":{"counts":{"all":${items.size}}}}""")
         if (route.first == "issues") return page(items.values.filter { query["state"] == null || query["state"] == "all" || state(it) == query["state"] }, query) { issue(it) }
         if (route.first == "milestones" && method == "GET") return page(milestones.getValue(project), query) { milestone(it) }
         if (route.first == "milestones" || route.first == "milestone") {
@@ -586,6 +593,8 @@ class FakeGitLab(private val token: String) {
             "labels" to Regex("/projects/([^/]+)/labels$"),
             "label" to Regex("/projects/([^/]+)/labels/([^/]+)$"),
             "members" to Regex("/projects/([^/]+)/members/all$"),
+            "project" to Regex("/projects/([^/]+)$"),
+            "statistics" to Regex("/projects/([^/]+)/issues_statistics$"),
         )
         val LINK_TYPES = mapOf("relates_to" to LinkType.RELATES_TO, "blocks" to LinkType.BLOCKS, "is_blocked_by" to LinkType.IS_BLOCKED_BY)
         val REVERSE = mapOf(LinkType.RELATES_TO to LinkType.RELATES_TO, LinkType.BLOCKS to LinkType.IS_BLOCKED_BY, LinkType.IS_BLOCKED_BY to LinkType.BLOCKS)

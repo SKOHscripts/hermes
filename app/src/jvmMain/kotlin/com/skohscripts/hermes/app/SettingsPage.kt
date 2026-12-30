@@ -3,11 +3,7 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.product.NAMED_TRACKERS
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.product.parseProduct
-import com.skohscripts.hermes.core.product.trackerBoxes
-import com.skohscripts.hermes.core.product.trackersIn
-import com.skohscripts.hermes.core.product.withTrackers
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
-import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.InsightSettings
 import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.PROFILE_RULES
@@ -32,6 +28,8 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
@@ -45,7 +43,6 @@ import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.code
 import kotlinx.html.details
-import kotlinx.html.fieldSet
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
@@ -54,9 +51,8 @@ import kotlinx.html.hiddenInput
 import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
-import kotlinx.html.legend
-import kotlinx.html.strong
 import kotlinx.html.option
+import kotlinx.html.P
 import kotlinx.html.p
 import kotlinx.html.passwordInput
 import kotlinx.html.role
@@ -83,21 +79,24 @@ private val RULES = PROFILE_RULES.associateBy { it.key }
 /** The identifier of the field of [key] on the page: its box when the key holds others, its value otherwise. */
 internal fun fieldOf(key: String): String = (if (RULES[key]?.type == ValueType.OBJECT) "has:" else "v:") + key
 
-/** The place of the trackers of a profile that lists them (settings R14). */
-private const val TRACKERS = "trackers"
+/** The place of the trackers on the page (settings R14). */
+internal const val TRACKERS = "trackers"
 
 /** Whether the profile [json] lists its trackers in `product` (product R1). */
 private val JsonObject.listsTrackers get() = "product" in this
 
 /**
  * The address of the setting [key] of this profile (settings R10): its field, or the box of the object around it when the profile
- * leaves this object out, since the form drops what is under a box that is not ticked (settings R2). A profile that lists its
- * trackers has them in a place of their own.
+ * leaves this object out, since the form drops what is under a box that is not ticked (settings R2). A tracker of a
+ * list has a page of its own (settings R22).
  */
 internal fun Profile.settingAddress(key: String): String {
     val around = key.substringBefore('.')
     // A tracker has a name when the profile lists it in "product" (product R3).
-    if (deliveryTracker.name.isNotEmpty() && around in NAMED_TRACKERS) return "/settings#$TRACKERS"
+    if (deliveryTracker.name.isNotEmpty() && around in NAMED_TRACKERS) {
+        val name = if (around == "deliveryTracker") deliveryTracker.name else requestTracker?.name ?: return "/settings#$TRACKERS"
+        return "${trackerPage(name)}#${ownFieldOf(key)}"
+    }
     val closed = (around == "dependencies" && dependencies == null) || (around == "workQueues" && workQueues == null) || (around == "insights" && insights == InsightSettings())
     return "/settings#" + fieldOf(if (closed) around else key)
 }
@@ -155,6 +154,15 @@ private fun sharedOf(was: JsonObject, fields: Parameters): JsonObject {
     return JsonObject((was.keys + said.keys).filter(said::containsKey).associateWith(said::getValue))
 }
 
+/** What the [text] of the field of this rule writes, `null` for one left blank: a number typed wrong goes to the check as it is, which says so with the words of any problem. */
+internal fun ProfileRule.typed(text: String): JsonElement? = when (type) {
+    ValueType.OBJECT -> null
+    ValueType.STRING -> text.takeIf(String::isNotBlank)?.let(::JsonPrimitive)
+    ValueType.STRINGS -> text.lines().map(String::trim).filter(String::isNotEmpty).takeIf { it.isNotEmpty() || mayBeEmpty }?.let { JsonArray(it.map(::JsonPrimitive)) }
+    ValueType.INTEGER -> text.trim().takeIf(String::isNotEmpty)?.let { it.toIntOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(it) }
+    ValueType.BOOLEAN -> text.toBooleanStrictOrNull()?.let(::JsonPrimitive)
+}
+
 /**
  * The profile that the form [fields] of the keys of these [rules] describes (settings R2): `v:<key>` is the value of a key and
  * `has:<key>` the box of an object that a profile may leave out, whose keys count only when it is ticked.
@@ -165,15 +173,7 @@ internal fun profileOf(fields: Parameters, rules: List<ProfileRule> = PROFILE_RU
     for (rule in rules) {
         val path = rule.key.split('.')
         if ((1 until path.size).any { depth -> RULES[path.take(depth).joinToString(".")]?.let(::kept) == false }) continue
-        val text = fields["v:${rule.key}"].orEmpty()
-        val value: Any = when (rule.type) {
-            ValueType.OBJECT -> if (kept(rule)) LinkedHashMap<String, Any>() else null
-            ValueType.STRING -> text.takeIf(String::isNotBlank)?.let(::JsonPrimitive)
-            ValueType.STRINGS -> text.lines().map(String::trim).filter(String::isNotEmpty).takeIf { it.isNotEmpty() || rule.mayBeEmpty }?.let { JsonArray(it.map(::JsonPrimitive)) }
-            // A number typed wrong goes to the check as it is, which says so with the words of any problem.
-            ValueType.INTEGER -> text.trim().takeIf(String::isNotEmpty)?.let { it.toIntOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(it) }
-            ValueType.BOOLEAN -> text.toBooleanStrictOrNull()?.let(::JsonPrimitive)
-        } ?: continue
+        val value: Any = if (rule.type == ValueType.OBJECT) { if (kept(rule)) LinkedHashMap<String, Any>() else continue } else rule.typed(fields["v:${rule.key}"].orEmpty()) ?: continue
         @Suppress("UNCHECKED_CAST")
         val parent = path.dropLast(1).fold(root) { node, part -> node.getOrPut(part) { LinkedHashMap<String, Any>() } as LinkedHashMap<String, Any> }
         parent.putIfAbsent(path.last(), value)
@@ -181,25 +181,6 @@ internal fun profileOf(fields: Parameters, rules: List<ProfileRule> = PROFILE_RU
     @Suppress("UNCHECKED_CAST")
     fun json(node: Map<String, Any>): JsonObject = JsonObject(node.mapValues { (_, value) -> if (value is JsonElement) value else json(value as Map<String, Any>) })
     return json(root)
-}
-
-/**
- * The profile [json] with the parts that the boxes of [fields] tick (settings R14): `parts:<name>` holds the key of each
- * box of a tracker. Nothing else changes; a tracker whose set stays as it was keeps what it wrote.
- */
-internal fun withParts(json: JsonObject, fields: Parameters): JsonObject {
-    val trackers = trackersIn(json).map { tracker ->
-        val boxes = trackerBoxes(tracker)
-        val sent = fields.getAll("parts:${boxes.name}").orEmpty().toSet()
-        // A key that is no part stays, for the reading of the profile to refuse it.
-        val keys = Part.entries.map { it.key }.filter(sent::contains) + (sent - Part.entries.map { it.key }.toSet())
-        when (sent) {
-            boxes.role.map { it.key }.toSet() -> JsonObject(tracker - "parts")
-            boxes.ticked.map { it.key }.toSet() -> tracker
-            else -> JsonObject(tracker + ("parts" to JsonArray(keys.map(::JsonPrimitive))))
-        }
-    }
-    return withTrackers(json, trackers)
 }
 
 /**
@@ -270,16 +251,17 @@ internal fun tokenOf(product: Product, name: String): Secret {
 }
 
 /**
- * Copies the secrets [before] a change of the profile to their accounts [after] it, when its name changed (settings
- * R3), each with its address (R18). An account that holds one keeps it, and what the keyring refuses shows on the page as not defined.
+ * Copies each secret that [moves] with a change of the profile, from its account before to that after it (settings R3, R24), with its address
+ * (R18). An account that holds one for the same address keeps it, and what the keyring refuses shows on the page as not defined.
  */
-private fun Keyring.carry(before: List<Secret>, after: List<Secret>) {
+private fun Keyring.carry(moves: List<Pair<Secret, Secret>>) {
     // The keyring of the system throws for a secret it does not have.
     fun held(secret: Secret) = runCatching { given(secret) }.getOrNull()
-    for (secret in before) {
-        val next = after.find { it.field == secret.field && it.account != secret.account } ?: continue
+    for ((secret, next) in moves) {
+        if (next.account == secret.account) continue
         val given = held(secret) ?: continue
-        if (held(next) == null) runCatching {
+        // One that a tracker of this name left there, for another address, serves nobody.
+        if (held(next)?.goesTo(next.address) != true) runCatching {
             // The address goes first: a secret copied without it would take that of the next start.
             keepAddress(next, given.address)
             set(next.account, given.secret)
@@ -377,8 +359,8 @@ private fun CommonAttributeGroupFacade.describedByHelp(rule: ProfileRule) {
     attributes["aria-describedby"] = "help:${rule.key}"
 }
 
-/** The field of one key (settings R2), its sentence under its name (R7) and its [problems] under it (R3). */
-private fun FlowContent.field(rule: ProfileRule, value: String, problems: List<String>) {
+/** The field of one key (settings R2), its sentence under its name (R7) and its [problems] under it (R3); a choice left [blank] says what applies then, and what stands [under] the field is of a tracker (R22). */
+internal fun FlowContent.field(rule: ProfileRule, value: String, problems: List<String>, blank: String = message("settings.default"), under: P.() -> Unit = {}) {
     val name = "v:${rule.key}"
     p("setting") {
         label {
@@ -400,7 +382,7 @@ private fun FlowContent.field(rule: ProfileRule, value: String, problems: List<S
                     option {
                         this.value = ""
                         selected = value.isEmpty()
-                        +message("settings.default")
+                        +blank
                     }
                 }
                 for ((choice, text) in choices) {
@@ -424,6 +406,7 @@ private fun FlowContent.field(rule: ProfileRule, value: String, problems: List<S
                 describedByHelp(rule)
             }
         }
+        under()
     }
     for (problem in problems) {
         p {
@@ -438,66 +421,6 @@ private const val PROFILE_FORM = "profile"
 
 /** The field that only the form of a profile that lists its trackers has (settings R2). */
 private const val LISTED = "listed"
-
-/**
- * The form of the parts (settings R14): what each part does, once, then one group of boxes for each tracker of [json],
- * ticked as it says, with the [problems] of each under it.
- */
-private fun FlowContent.partsForm(json: JsonObject, problems: Map<String, List<String>>) {
-    form(action = "/settings/parts", method = FormMethod.post) {
-        id = "parts"
-        p {
-            // Where the list of what was refused leads for what is of no tracker in particular.
-            if ("product" in problems) id = fieldOf("product")
-            +message("settings.parts.intro")
-        }
-        ul {
-            for (part in Part.entries) {
-                li {
-                    id = "help:part:${part.key}"
-                    strong { +message("settings.part.${part.key}") }
-                    +" · ${message("settings.part.${part.key}.help")}"
-                }
-            }
-        }
-        trackersIn(json).map(::trackerBoxes).forEachIndexed { index, boxes ->
-            val key = "product.trackers[$index].parts"
-            fieldSet {
-                id = fieldOf(key)
-                legend { code { +boxes.name } }
-                input(type = InputType.hidden, name = "tracker") { value = boxes.name }
-                // The paragraph of labels that the other forms have: each box stands nearer its own name than the next one.
-                p {
-                    for (part in Part.entries) {
-                        label {
-                            input(type = InputType.checkBox, name = "parts:${boxes.name}") {
-                                value = part.key
-                                checked = part in boxes.ticked
-                                disabled = part !in boxes.fed
-                                attributes["aria-describedby"] = if (part in boxes.fed) "help:part:${part.key}" else "unfed:$index"
-                            }
-                            +" ${message("settings.part.${part.key}")}"
-                        }
-                    }
-                }
-                if (boxes.fed.size < Part.entries.size) {
-                    p("qualifier") {
-                        id = "unfed:$index"
-                        +message("settings.parts.unfed")
-                    }
-                }
-                for (problem in problems[key].orEmpty()) {
-                    p {
-                        role = "alert"
-                        +problem
-                    }
-                }
-            }
-        }
-        // A plain button: the main one of the page saves the settings (application-theme R9).
-        p { button(type = ButtonType.submit) { +message("settings.parts.save") } }
-    }
-}
 
 /** The addresses that the secrets of [states] are typed for, which a form without a field for them sends back (settings R18). */
 private fun FlowContent.secretAddresses(states: List<Pair<Secret, SecretState>>) {
@@ -556,10 +479,128 @@ private fun FlowContent.secretFields(states: List<Pair<Secret, SecretState>>) {
     }
 }
 
+/** What became of a profile to write (settings R3): whether it was [written], the [problems] of its keys that a start would refuse, or [why] its file could not be. */
+internal class Kept(val written: Boolean = false, val problems: List<String> = emptyList(), val why: String? = null)
+
+/**
+ * What the pages that change the profile of [file] share (settings R3, R5, R22): the file, the secrets of its trackers in [keyring], and
+ * what HERMES runs with, [product] and the secrets that are [live], by their field. What is written of the learning base is [serve]d at once.
+ */
+internal class Saving(
+    val product: Product, val file: Path?, val env: Map<String, String>, val keyring: Keyring?, private val live: Map<String, LiveSecret>, private val serve: (LearningSettings?) -> Unit = {},
+) {
+    /** Held from the reading of the file to its writing: two people may save at once (R25). */
+    val turn = Mutex()
+
+    /** The product of the file, which the next start reads; `null` when it cannot be. */
+    fun saved(): Product? = savedProduct(file, product)
+
+    /** Whether HERMES runs with something else than what was [saved], until it restarts (R4). */
+    fun late(saved: Product?) = saved != product || live.values.any(LiveSecret::waits)
+
+    /** The secrets under the name that the file gives, where the next start looks for them (R5). */
+    fun secrets(): List<Secret> = secretsOf(saved() ?: product)
+
+    /** The file as JSON, or `null` when it cannot be read. */
+    fun stored(): JsonObject? = file?.let { runCatching { Json.parseToJsonElement(Files.readString(it)) as? JsonObject }.getOrNull() }
+
+    /** Where each secret comes from, for the trackers of the file, or for those that a refused form names, which the page shows again. */
+    fun states(fields: Parameters? = null) = if (keyring == null) emptyList() else secrets().map { secret -> (fields?.let(secret::askedBy) ?: secret).let { it to stateOf(it, env, keyring) } }
+
+    /** Writes [sent] in the file once a start would accept it (R3, product R50). */
+    fun keep(sent: JsonObject): Kept = try {
+        val text = profileText(sent)
+        val read = parseProduct(text).served()
+        // Writing again what the file says would lose the copy before the last change, the only way back.
+        if (sent == stored()) Kept() else {
+            writeProfile(file!!, text)
+            serve(read.trackers.first().learning)
+            Kept(written = true)
+        }
+    } catch (e: ProfileException) {
+        Kept(problems = e.problems)
+    } catch (e: java.io.IOException) {
+        Kept(why = message("settings.notWritten", "$file", e.message ?: e::class.java.simpleName))
+    }
+
+    /**
+     * Does what the form [fields] asks of the secrets, those of the page [before] the save, and says all that was saved (R3, R5):
+     * [written] when the profile was, [refusal] when it could not be, told whether a secret was. The secrets ticked are cleared
+     * first, the others follow a change of name, and those typed come last, over what the new name already held. A change of
+     * the trackers says which secret each one becomes, its [moves], the fields then being those of the file once it is saved, and what to say of it, [done] (R24).
+     */
+    fun save(
+        fields: Parameters, before: List<Secret>, written: Boolean = false, refusal: ((Boolean) -> String)? = null, moves: List<Pair<Secret, Secret>>? = null,
+        done: (Boolean) -> String = { late -> message(if (late) "settings.saved" else "settings.saved.inUse") },
+    ): Said {
+        val keyring = keyring!!
+        var refused = 0
+        var withoutAddress = 0
+        var answer = ""
+        // The trackers whose address changed since the page was shown: their token was typed for the former one (R16).
+        val moved = mutableListOf<String>()
+        // The variables that give the secrets typed and refused (R12).
+        val variables = mutableListOf<String>()
+        fun tried(action: () -> Unit): Int = try {
+            action()
+            1
+        } catch (e: KeyringException) {
+            refused++
+            answer = e.message.orEmpty()
+            0
+        }
+        // One that a variable gives stays the one that runs, as at the next start.
+        fun running(secret: Secret) = live[secret.field]?.takeIf { env[secret.variable].asSecret() == null }
+        val (ticked, others) = before.partition { fields["clear:${it.field}"] != null }
+        val cleared = ticked.sumOf { tried { keyring.forget(it).also { _ -> running(it)?.clear() } } }
+        val after = secrets()
+        keyring.carry(moves ?: others.mapNotNull { secret -> after.find { it.field == secret.field }?.let { secret to it } })
+        val stored = (if (moves == null) others else after).sumOf { secret ->
+            val typed = fields[secret.field].asSecret()
+            // The key of a tracker that the same form takes out of the profile keeps its place.
+            if (typed == null) return@sumOf 0
+            if (secret.of != null && fields["for:${secret.field}"] != secret.place) return@sumOf 0.also { moved += secret.of.name }
+            val next = after.find { it.field == secret.field } ?: secret
+            val address = next.askedBy(fields).kept
+            val kept = tried {
+                keyring.set(next.account, typed)
+                running(secret)?.store(Given(typed, address))
+            }
+            if (kept == 0) {
+                variables += secret.variable
+            } else {
+                // After the secret (R18): the former one never stays beside the new address.
+                try {
+                    keyring.keepAddress(next, address)
+                } catch (e: KeyringException) {
+                    withoutAddress++
+                    answer = e.message.orEmpty()
+                }
+            }
+            kept
+        }
+        // A secret goes to the tracker it was typed for and to no other (R9, R17): never to the one that runs when the file names
+        // another, nor when what came with it was refused.
+        val saved = saved()
+        if (refusal == null && saved != null) for (secret in after) {
+            live[secret.field]?.settle(secret, runs = saved.opened(secret.field) == product.opened(secret.field))
+            // One typed beside an address that was refused takes the one saved now; what the keyring refuses, the next start says.
+            runCatching { keyring.given(secret)?.let { keyring.keepMissingAddress(secret, it) } }
+        }
+        val changed = stored + cleared > 0
+        val failures = listOfNotNull(refusal?.invoke(changed), message("settings.secrets.moved", moved.joinToString()).takeIf { moved.isNotEmpty() }, message("settings.secrets.refused", refused, answer).takeIf { refused > 0 }, message("settings.secrets.variable", variables.size, variables.joinToString()).takeIf { variables.isNotEmpty() }, message("settings.secrets.withoutAddress", withoutAddress, answer).takeIf { withoutAddress > 0 })
+        val successes = listOfNotNull(
+            if (refusal == null && (written || changed)) done(late(saved)) else null,
+            message("settings.secrets.done", stored, cleared).takeIf { changed },
+        )
+        return Said((failures + successes).joinToString(" ").ifEmpty { message("settings.unchanged") }, failures.isNotEmpty())
+    }
+}
+
 /**
  * The settings page (settings R1 to R5, R9, R16): the profile of [file] and the secrets of [product] in [keyring] as one form.
  * HERMES runs with [product] and with the secrets that are [live], by their field; it [restarts] from its window
- * (desktop R13). A demo has no [file]: it shows no form.
+ * (desktop R13). A demo has no [file]: it shows no form. The pages of the trackers follow, with what they know of those that run, [here] (R19 to R25).
  */
 internal fun Application.settingsPage(
     product: Product,
@@ -572,16 +613,10 @@ internal fun Application.settingsPage(
     menu: MenuOffer? = null,
     live: Map<String, LiveSecret> = emptyMap(),
     restarts: Boolean = false,
+    here: TrackersHere = TrackersHere(),
     serve: (LearningSettings?) -> Unit = {},
 ) {
-    /** The product of the file, which the next start reads; `null` when it cannot be. */
-    fun saved(): Product? = savedProduct(file, product)
-
-    /** Whether HERMES runs with something else than what was [saved], until it restarts (R4). */
-    fun late(saved: Product?) = saved != product || live.values.any(LiveSecret::waits)
-
-    /** The secrets under the name that the file gives, where the next start looks for them (R5). */
-    fun secrets(): List<Secret> = secretsOf(saved() ?: product)
+    val saving = Saving(product, file, env, keyring, live, serve)
     fun sections(rules: List<ProfileRule>) = listOf("" to rules.filter { '.' !in it.key && it.type != ValueType.OBJECT }) +
         rules.filter { '.' !in it.key && it.type == ValueType.OBJECT }.map { top -> top.key to rules.filter { it.key == top.key || it.key.startsWith("${top.key}.") } }
 
@@ -640,7 +675,7 @@ internal fun Application.settingsPage(
     }
 
     /** The page; [json] is the profile of the file, or a form that was refused, with the [problems] of each key (R3). It offers to [restart] (R4). */
-    fun HTML.settings(viewer: Viewer?, shown: Said?, json: JsonObject?, ticked: (String) -> Boolean, problems: Map<String, List<String>>, states: List<Pair<Secret, SecretState>>, entry: EntryState?, restart: Boolean = false) {
+    fun HTML.settings(viewer: Viewer?, shown: Said?, json: JsonObject?, ticked: (String) -> Boolean, problems: Map<String, List<String>>, states: List<Pair<Secret, SecretState>>, cards: List<TrackerCard>?, entry: EntryState?, restart: Boolean = false) {
         pageHead(message("settings.pageTitle"))
         page("/settings", viewer, top = true) {
             h1 { +message("settings.heading") }
@@ -655,8 +690,8 @@ internal fun Application.settingsPage(
                 ul {
                     for ((key, found) in problems) {
                         li {
-                            // What is wrong in the context of a tracker has no field here.
-                            a(href = "#${if (key.startsWith("product.") && !key.endsWith(".parts")) TRACKERS else fieldOf(key)}") { code { +key } }
+                            // What is wrong in a tracker of the list is changed on its page.
+                            a(href = "#${if (key.startsWith("product.")) TRACKERS else fieldOf(key)}") { code { +key } }
                             +": ${found.map { it.substringAfter(": ") }.distinct().joinToString("; ")}"
                         }
                     }
@@ -666,22 +701,10 @@ internal fun Application.settingsPage(
                 p { +message("settings.demo") }
                 return@page
             }
-            p { +message("settings.restart") }
-            p { +message("settings.where", "$file", "$dataFolder") }
             val administers = viewer == null || Permission.ADMIN_SETTINGS in viewer.permissions
-            if (administers && json?.listsTrackers == true) {
-                h2 {
-                    id = TRACKERS
-                    +message("settings.trackers")
-                }
-                // Not for a list that cannot be read.
-                if (runCatching { trackersIn(json).map(::trackerBoxes) }.isSuccess) {
-                    partsForm(json, problems)
-                    p { +message("settings.trackers.rest") }
-                } else {
-                    p { +message("settings.product") }
-                }
-            }
+            // First what a person comes for: their trackers, and the way to add one (R19).
+            if (administers && json != null) trackerSection(cards)
+            p { +message("settings.restart") }
             if (administers && json != null) {
                 // One form holds all that its button saves (R1).
                 form(action = "/settings/profile", method = FormMethod.post) {
@@ -716,164 +739,69 @@ internal fun Application.settingsPage(
                 }
             }
             entry?.let { menuSettings(it) }
-            if (!administers) return@page
-            door?.let { encryption(it) }
-            p { a(href = "/roles") { +message("nav.roles") } }
+            if (administers) {
+                door?.let { encryption(it) }
+                p { a(href = "/roles") { +message("nav.roles") } }
+            }
+            p(SECONDARY) { +message("settings.where", "$file", "$dataFolder") }
         }
     }
 
-    /**
-     * Does what the form [fields] asks of the secrets, those of the page [before] the save, and says all that was saved (R3, R5):
-     * [written] when the profile was, [refusal] when it could not be, told whether a secret was. The secrets ticked are cleared
-     * first, the others follow a change of name, and those typed come last, over what the new name already held.
-     */
-    fun Keyring.save(fields: Parameters, before: List<Secret>, written: Boolean = false, refusal: ((Boolean) -> String)? = null): Said {
-        var refused = 0
-        var withoutAddress = 0
-        var answer = ""
-        // The trackers whose address changed since the page was shown: their token was typed for the former one (R16).
-        val moved = mutableListOf<String>()
-        // The variables that give the secrets typed and refused (R12).
-        val variables = mutableListOf<String>()
-        fun done(action: () -> Unit): Int = try {
-            action()
-            1
-        } catch (e: KeyringException) {
-            refused++
-            answer = e.message.orEmpty()
-            0
-        }
-        // One that a variable gives stays the one that runs, as at the next start.
-        fun running(secret: Secret) = live[secret.field]?.takeIf { env[secret.variable].asSecret() == null }
-        val (ticked, others) = before.partition { fields["clear:${it.field}"] != null }
-        val cleared = ticked.sumOf { done { forget(it).also { _ -> running(it)?.clear() } } }
-        val after = secrets()
-        carry(before, after)
-        val stored = others.sumOf { secret ->
-            val typed = fields[secret.field].asSecret()
-            // The key of a tracker that the same form takes out of the profile keeps its place.
-            if (typed == null) return@sumOf 0
-            if (secret.of != null && fields["for:${secret.field}"] != secret.place) return@sumOf 0.also { moved += secret.of.name }
-            val next = after.find { it.field == secret.field } ?: secret
-            val address = next.askedBy(fields).kept
-            val kept = done {
-                set(next.account, typed)
-                running(secret)?.store(Given(typed, address))
-            }
-            if (kept == 0) {
-                variables += secret.variable
-            } else {
-                // After the secret (R18): the former one never stays beside the new address.
-                try {
-                    keepAddress(next, address)
-                } catch (e: KeyringException) {
-                    withoutAddress++
-                    answer = e.message.orEmpty()
-                }
-            }
-            kept
-        }
-        // A secret goes to the tracker it was typed for and to no other (R9, R17): never to the one that runs when the file names
-        // another, nor when what came with it was refused.
-        val saved = saved()
-        if (refusal == null && saved != null) for (secret in after) {
-            live[secret.field]?.settle(secret, runs = saved.opened(secret.field) == product.opened(secret.field))
-            // One typed beside an address that was refused takes the one saved now; what the keyring refuses, the next start says.
-            runCatching { given(secret)?.let { keepMissingAddress(secret, it) } }
-        }
-        val changed = stored + cleared > 0
-        val failures = listOfNotNull(refusal?.invoke(changed), message("settings.secrets.moved", moved.joinToString()).takeIf { moved.isNotEmpty() }, message("settings.secrets.refused", refused, answer).takeIf { refused > 0 }, message("settings.secrets.variable", variables.size, variables.joinToString()).takeIf { variables.isNotEmpty() }, message("settings.secrets.withoutAddress", withoutAddress, answer).takeIf { withoutAddress > 0 })
-        val successes = listOfNotNull(
-            message(if (late(saved)) "settings.saved" else "settings.saved.inUse").takeIf { refusal == null && (written || changed) },
-            message("settings.secrets.done", stored, cleared).takeIf { changed },
-        )
-        return Said((failures + successes).joinToString(" ").ifEmpty { message("settings.unchanged") }, failures.isNotEmpty())
-    }
-
-    fun stored(): JsonObject? = file?.let { runCatching { Json.parseToJsonElement(Files.readString(it)) as? JsonObject }.getOrNull() }
-
-    /** Where each secret comes from, for the trackers of the file, or for those that a refused form names, which the page shows again. */
-    fun states(fields: Parameters? = null) = if (keyring == null) emptyList() else secrets().map { secret -> (fields?.let(secret::askedBy) ?: secret).let { it to stateOf(it, env, keyring) } }
     suspend fun entry(call: ApplicationCall) = withContext(Dispatchers.IO) { menu?.takeUnless { fromAnotherMachine(call) }?.entry?.state() }
 
     /**
-     * Writes [text], the file of [sent], once [check] accepts it (R3, R14), then does what [fields] asks of the secrets.
-     * The page follows with the notice, or the form comes back as it was sent, its boxes [ticked], with its problems.
+     * Writes [sent], then does what [fields] asks of the secrets (R3). The page follows with the notice, or the form comes back as it was sent, its boxes [ticked], with its problems.
      */
-    suspend fun Keyring.saves(
-        call: ApplicationCall, fields: Parameters, sent: JsonObject, text: String, check: () -> Unit,
-        advice: () -> List<Advice> = { emptyList() }, ticked: (String) -> Boolean,
-    ) {
-        val target = file!!
+    suspend fun saves(call: ApplicationCall, fields: Parameters, sent: JsonObject, ticked: (String) -> Boolean) {
         var problems = emptyMap<String, List<String>>()
-        var refusal: ((Boolean) -> String)? = null
+        var refused = false
         val said = withContext(Dispatchers.IO) {
-            val before = secrets()
-            var written = false
-            try {
-                check()
-                // Writing again what the file says would lose the copy before the last change, the only way back.
-                if (sent != stored()) {
-                    writeProfile(target, text)
-                    written = true
-                    serve(parseProduct(text).trackers.first().learning)
-                }
-            } catch (e: ProfileException) {
-                // An item of a list that is refused is a problem of the list.
-                problems = e.problems.groupBy { it.substringBefore(": ").replace(Regex("\\[\\d+]$"), "") }
-                refusal = { others -> message(if (others) "settings.profileRefused" else "settings.refused", problems.size) }
-            } catch (e: java.io.IOException) {
-                refusal = { message("settings.notWritten", "$target", e.message ?: e::class.java.simpleName) }
-            }
-            save(fields, before, written, refusal)
+            val before = saving.secrets()
+            val kept = saving.keep(sent)
+            // An item of a list that is refused is a problem of the list.
+            problems = kept.problems.groupBy { it.substringBefore(": ").replace(Regex("\\[\\d+]$"), "") }
+            val why: (Boolean) -> String = { others -> kept.why ?: message(if (others) "settings.profileRefused" else "settings.refused", problems.size) }
+            refused = kept.why != null || problems.isNotEmpty()
+            saving.save(fields, before, kept.written, why.takeIf { refused })
         }
-        if (refusal == null) {
-            notice.set(Said(said.text, said.failed, advice()))
+        if (!refused) {
+            notice.set(Said(said.text, said.failed, addressAdvice(parseProduct("$sent"))))
             return call.seeOther("/settings")
         }
-        val found = withContext(Dispatchers.IO) { states(fields) }
+        val (found, cards) = withContext(Dispatchers.IO) { saving.states(fields) to saving.trackerCards(here) }
         val entry = entry(call)
-        call.respondHtml(HttpStatusCode.BadRequest) { settings(call.viewer, said, sent, ticked, problems, found, entry) }
+        call.respondHtml(HttpStatusCode.BadRequest) { settings(call.viewer, said, sent, ticked, problems, found, cards, entry) }
     }
 
     routing {
         get("/settings") {
-            val (json, found) = withContext(Dispatchers.IO) { stored() to states() }
+            val (json, found) = withContext(Dispatchers.IO) { saving.stored() to saving.states() }
+            val cards = withContext(Dispatchers.IO) { saving.trackerCards(here) }
             // Not with a file that cannot be read: HERMES would not start again.
-            val restart = restarts && !fromAnotherMachine(call) && withContext(Dispatchers.IO) { saved() }?.let(::late) == true
+            val restart = restarts && !fromAnotherMachine(call) && withContext(Dispatchers.IO) { saving.saved() }?.let(saving::late) == true
             val entry = entry(call)
             val shown = notice.take()
-            call.respondHtml { settings(call.viewer, shown, json, { json?.at(it) != null }, emptyMap(), found, entry, restart) }
+            call.respondHtml { settings(call.viewer, shown, json, { json?.at(it) != null }, emptyMap(), found, cards, entry, restart) }
         }
         post("/settings/profile") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             if (file == null || keyring == null) return@post call.respond(HttpStatusCode.NotFound)
             val fields = call.receiveParameters()
-            val was = withContext(Dispatchers.IO) { stored() }
-            // The page was shown for the other form of the profile: this one would name trackers that the file lists now, or drop the only one it names (product R1).
-            if ((was?.listsTrackers == true) != (LISTED in fields)) return@post call.respond(HttpStatusCode.Conflict)
-            val sent = if (was?.listsTrackers == true) sharedOf(was, fields) else profileOf(fields)
-            val text = profileText(sent)
-            keyring.saves(call, fields, sent, text, { parseProduct(text).served() }, { addressAdvice(parseProduct(text)) }) { fields["has:$it"] != null || RULES[it]?.required == true }
-        }
-        post("/settings/parts") {
-            if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            if (file == null || keyring == null) return@post call.respond(HttpStatusCode.NotFound)
-            val fields = call.receiveParameters()
-            // The boxes are those of the trackers that the page showed: the file may list others since, or none.
-            val was = withContext(Dispatchers.IO) { stored()?.takeIf { "product" in it && runCatching { parseProduct("$it") }.isSuccess } }
-            if (was == null || trackersIn(was).map { trackerBoxes(it).name } != fields.getAll("tracker")) return@post call.respond(HttpStatusCode.Conflict)
-            val sent = withParts(was, fields)
-            val text = profileText(sent)
-            // As a start reads it (product R50): HERMES would not come back from the restart that follows.
-            keyring.saves(call, fields, sent, text, { parseProduct(text).served() }) { sent.at(it) != null }
+            saving.turn.withLock {
+                val was = withContext(Dispatchers.IO) { saving.stored() }
+                // The page was shown for the other form of the profile: this one would name trackers that the file lists now, or drop the only one it names (product R1).
+                if ((was?.listsTrackers == true) != (LISTED in fields)) return@post call.respond(HttpStatusCode.Conflict)
+                val sent = if (was?.listsTrackers == true) sharedOf(was, fields) else profileOf(fields)
+                saves(call, fields, sent) { fields["has:$it"] != null || RULES[it]?.required == true }
+            }
         }
         post("/settings/secrets") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             if (keyring == null) return@post call.respond(HttpStatusCode.NotFound)
             val fields = call.receiveParameters()
-            notice.set(withContext(Dispatchers.IO) { keyring.save(fields, secrets()) })
+            notice.set(withContext(Dispatchers.IO) { saving.save(fields, saving.secrets()) })
             call.seeOther("/settings")
         }
     }
+    trackerPages(saving, notice, here)
 }

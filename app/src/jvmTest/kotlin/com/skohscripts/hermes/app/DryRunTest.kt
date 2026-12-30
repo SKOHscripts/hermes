@@ -170,7 +170,7 @@ class DryRunTest {
             Form("/release-notes/{name}/{id}", false, "title" to "Version 0.1", sentTo = "/release-notes/demo/1"), Form("/release-notes/{name}/{id}/refresh", false, sentTo = "/release-notes/demo/1/refresh"),
             Form("/release-notes/{name}/{id}/delete", false, sentTo = "/release-notes/demo/1/delete"),
             Form("/links/{request}/delete", false, "confirm" to "on", sentTo = "/links/4021/delete"),
-            Form("/settings/parts", false), Form("/settings/profile", false), Form("/settings/labels", false), Form("/settings/secrets", false), Form("/roles/share", false), Form("/roles", false), Form("/roles/delete", false),
+            Form("/settings/add-tracker", false), Form("/settings/trackers/{name}", false), Form("/settings/trackers/{name}/take-out", false), Form("/settings/profile", false), Form("/settings/labels", false), Form("/settings/secrets", false), Form("/roles/share", false), Form("/roles", false), Form("/roles/delete", false),
             // A demo has no base to forget, to save or to restore, and the base is never the tracker.
             Form("/learning/forget", false, "confirm" to "on"),
             Form("/learning/save", false), Form("/learning/restore", false, "copy" to "2026-03-17"), Form("/learning/restore/file", false),

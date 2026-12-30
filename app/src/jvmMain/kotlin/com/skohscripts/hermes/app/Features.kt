@@ -36,10 +36,6 @@ internal enum class Need(val key: String? = null) {
     /** The load by person, off by default (machine-learning R34). */
     LOAD("learning.load"),
     REQUEST_KEY,
-
-    /** A profile that lists its trackers in `product`: without the list, the feature is not listed at all (product R2). */
-    LISTED,
-
     /** A product of several delivery trackers: with one, the feature is not listed at all (product R2). */
     SEVERAL_TRACKERS,
 }
@@ -110,7 +106,7 @@ internal class Here(
     val neverRead = trackers.all { it.neverRead }
 
     /** The features that the table lists for this installation: those of a product only there (product R2). */
-    fun listed(features: List<Feature>): List<Feature> = features.filter { (Need.SEVERAL_TRACKERS !in it.needs || severalTrackers) && (Need.LISTED !in it.needs || Need.LISTED in this) }
+    fun listed(features: List<Feature>): List<Feature> = features.filter { Need.SEVERAL_TRACKERS !in it.needs || severalTrackers }
 
     operator fun contains(need: Need): Boolean = when (need) {
         Need.NOT_A_DEMO -> !demo
@@ -121,8 +117,6 @@ internal class Here(
         Need.LOAD -> profile.learning?.load == true
         Need.REQUEST_KEY -> requests != null
         Need.SEVERAL_TRACKERS -> severalTrackers
-        // A tracker has a name when the profile lists it in "product" (product R3).
-        Need.LISTED -> profile.deliveryTracker.name.isNotEmpty()
         else -> trackers.any { it.gives(need) }
     }
 
@@ -173,7 +167,7 @@ internal class Here(
         Need.RECORD -> message("feature.lacks.record")
         Need.REQUEST_KEY -> message(if (keyWaits) "links.keyWaits" else if (keyElsewhere) "links.keyElsewhere" else "feature.lacks.requestKey")
         Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA, Need.LOAD -> message("feature.lacks.key", need.key!!)
-        Need.SEVERAL_TRACKERS, Need.LISTED -> message("feature.lacks.product")
+        Need.SEVERAL_TRACKERS -> message("feature.lacks.product")
     }
 }
 
@@ -323,7 +317,8 @@ internal val FEATURES: List<Feature> = listOf(
 
     Feature("profile", "/settings", "profile", setOf(Need.NOT_A_DEMO), "POST /settings/profile"),
     Feature("label-words", "/settings", "labels", setOf(Need.NOT_A_DEMO), "POST /settings/labels", setOf("GET /settings/labels"), since = "1.2.0"),
-    Feature("tracker-parts", "/settings", "trackers", setOf(Need.NOT_A_DEMO, Need.LISTED), "POST /settings/parts", since = "1.2.0"),
+    Feature("add-tracker", "/settings", "trackers", setOf(Need.NOT_A_DEMO), "POST /settings/add-tracker", setOf("GET /settings/add-tracker"), since = "1.5.0"),
+    Feature("tracker-parts", "/settings", "trackers", setOf(Need.NOT_A_DEMO), "POST /settings/trackers/{name}", setOf("GET /settings/trackers/{name}", "GET /settings/trackers/{name}/take-out", "POST /settings/trackers/{name}/take-out"), since = "1.2.0"),
     Feature("tokens", "/settings", "secrets", setOf(Need.NOT_A_DEMO), "POST /settings/secrets"),
     Feature("encryption", "/settings", "encryption", setOf(Need.NOT_A_DEMO), "POST /protect", setOf("GET /protect", "POST /settings/passphrase")),
     Feature("menu-entry", "/settings", "menu-entry", setOf(Need.NOT_A_DEMO, Need.MENU), "POST /settings/menu-entry"),

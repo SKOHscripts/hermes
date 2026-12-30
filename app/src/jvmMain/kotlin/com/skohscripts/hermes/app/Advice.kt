@@ -3,6 +3,7 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.NoAnswer
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.product.Product
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.addressToWrite
 import com.skohscripts.hermes.providers.tokenScope
@@ -20,12 +21,15 @@ internal fun addressAdvice(product: Product): List<Advice> = product.trackers.ma
 }
 
 /** What to do about the [error] that stopped a reading of this tracker (providers R46), `null` for one that nothing here repairs. */
-internal fun Reached.whatToDo(error: TrackerError): Advice? {
-    val settings = profile.deliveryTracker
-    fun advice(key: String, vararg of: Any, place: String? = null, right: Permission? = null) = Advice(said(message(key, *of)), place, right)
+internal fun Reached.whatToDo(error: TrackerError): Advice? =
+    whatToDo(profile.deliveryTracker, error) { profile.settingAddress("deliveryTracker.$it") }?.let { Advice(said(it.text), it.place, it.right, it.link) }
+
+/** What to do about the [error] of a tracker of these [settings], whose field of each key is at the address [settingOf]. */
+internal fun whatToDo(settings: DeliveryTrackerSettings, error: TrackerError, settingOf: (String) -> String): Advice? {
+    fun advice(key: String, vararg of: Any, place: String? = null, right: Permission? = null) = Advice(message(key, *of), place, right)
     fun token(key: String, vararg of: Any) = advice(key, *of, place = "/settings#secrets", right = Permission.OWN_SETTINGS)
     fun variables(key: String, vararg of: Any) = advice(key, *of, place = NETWORK_PAGE)
-    fun field(name: String, key: String, vararg of: Any) = advice(key, *of, place = profile.settingAddress("deliveryTracker.$name"), right = Permission.ADMIN_SETTINGS)
+    fun field(name: String, key: String, vararg of: Any) = advice(key, *of, place = settingOf(name), right = Permission.ADMIN_SETTINGS)
     val webPages = settings.addressToWrite?.let { field("apiUrl", "advice.address", it) }
     return when (error) {
         is TrackerError.NoToken -> token("advice.noToken")

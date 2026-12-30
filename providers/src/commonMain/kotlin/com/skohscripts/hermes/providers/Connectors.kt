@@ -37,6 +37,7 @@ private val GITLAB_PAGES = setOf("-", "api", "dashboard", "explore", "groups", "
  */
 val DeliveryTrackerSettings.addressToWrite: String?
     get() {
+        if (provider == "redmine") return null // Its pages and its API have one address.
         val url = Url(apiUrl)
         val host = url.host.lowercase().removePrefix("www.")
         if (provider == GITHUB) return "https://api.github.com".takeIf { host == "github.com" }
@@ -47,8 +48,8 @@ val DeliveryTrackerSettings.addressToWrite: String?
         return url.protocolWithAuthority + path.singleOrNull()?.let { "/$it" }.orEmpty() + "/api/v4"
     }
 
-/** The scope that a token needs to read a project, `null` for a provider that has several kinds of tokens (providers R46). */
-val DeliveryTrackerSettings.tokenScope: String? get() = if (provider == GITHUB) null else "api"
+/** The scope that a token needs to read a project, `null` for a provider that has several kinds of tokens, or none that has a scope (providers R46). */
+val DeliveryTrackerSettings.tokenScope: String? get() = "api".takeIf { provider == "gitlab" }
 
 /** The link to a work item in a text of this project, its number in the first group (dependencies § Business rules). */
 val DeliveryTrackerSettings.workItemLink: Regex get() = workItemLink(listOf(project))

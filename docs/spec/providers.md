@@ -446,7 +446,8 @@ configured address.
   same abstraction tests run on it and on the Redmine connector.
 - **R23.** HERMES has a synthetic Redmine for the tests and the demo: a handler that answers the requests of R17, R18
   and R40 the way Redmine does, over invented requests and their trees, only to its key. It answers 401 to another key
-  or none, 404 to a request it does not hold and to any other path. A `PUT` of the description alone answers 204 without
+  or none, 404 to a request it does not hold and to any other path but those of the test of a tracker (`settings.md`
+  R20): the number of its requests, and a project, known by the name of its batch. A `PUT` of the description alone answers 204 without
   a body and moves the time of the last update; any other content answers 422, and any other method 405; each is counted
   as a write attempt. A request's children are in its answer only when the read asks for them and it has some;
   a test can make it fail as the synthetic GitLab does (`skeleton.md` R18: a status, a body, a redirection) (PRV-13,
@@ -520,7 +521,8 @@ configured address.
   | Any other status, or an answer that HERMES cannot read | "HERMES does not understand what this address answers. Check that it is that of the API of the tracker." | the address |
 
   In a product of several trackers, the sentence starts with the name of its tracker. In a profile that lists its
-  trackers, the link of an address or of a project leads to them on the page "Settings" (`settings.md` R10). The other
+  trackers, the link of an address or of a project leads to its field on the page of this tracker (`settings.md` R10, R22). The test of a
+  tracker says the same sentences (`settings.md` R20). The other
   failures have nothing after their message: a work item, a milestone, a label or a request that
   was not found, a bound of R2, what the connector does not support, and what HERMES itself refuses to write.
 - **R47.** When the address of the delivery tracker is that of web pages, HERMES knows it from its text alone, asks

@@ -590,7 +590,12 @@ private suspend fun serve(
         sharePages(link, notice)
         // The secrets that run, by the field of the page that stores each.
         val live = product.trackers.map { tokenOf(product, it.deliveryTracker.name).field }.zip(tokens).toMap() + (REQUEST_KEY to requestKey)
-        settingsPage(product, profileFile, dataFolder, env, keyring, notice, door, menu, live, restarts = desktop.window) { record?.serve(it) }
+        val trackersHere = TrackersHere(
+            client = { outbound.client(it, err) },
+            read = { store.refreshTime(it) },
+            refused = { of -> ready.trackers.find { it.profile.deliveryTracker.run { apiUrl == of.apiUrl && project == of.project } }?.let { auto?.refused(it) } == true },
+        )
+        settingsPage(product, profileFile, dataFolder, env, keyring, notice, door, menu, live, restarts = desktop.window, trackersHere) { record?.serve(it) }
         labelWordsPage(ready.trackers, product, profileFile, store, notice, restarts = desktop.window)
         val history = HistoryReading(ready.trackers, store, err)
         refreshRoute(ready.trackers, store, notice, err, refreshing, auto, history)

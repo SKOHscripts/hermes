@@ -67,8 +67,8 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   link opens the page. A folded panel opens by the script of the page; without script it stays closed, with its outline.
   A feature of the terminal has no link: its line gives the command. A feature of the page "Product", and the one list
   of "To do", are listed for a product of several delivery trackers only (`product.md` R2, R44 and R45): elsewhere they
-  are absent from the table, not unavailable. So is the feature of the boxes of the parts (`settings.md` R14) for a
-  profile that does not list its trackers in `product`.
+  are absent from the table, not unavailable. "Add a tracker" and the uses of each tracker (`settings.md` R19) are listed
+  for every profile, and lead to the list of the trackers.
 - **R3.** When a feature is not available, its name is not a link, and its line gives the first of these reasons that
   holds, in the words of its page when the page gives one:
   - the start: "Not in a demo", or "Only in the window of the installed HERMES, on Linux";
@@ -76,7 +76,7 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
     <provider> connector does not give the history";
   - the profile: "The profile names no request tracker", "The profile has no <key>" or "The record is off", with a link
     to the field of the key on "Settings" for whoever may change the profile, or to the box of the object around it when
-    the profile leaves this object out, or to the trackers for a key of theirs in a profile that lists them
+    the profile leaves this object out, or to the page of the tracker for a key of its own in a profile that lists them
     (`settings.md` R10); then, for a request tracker without a key, "No key for the request tracker",
     or that the key is stored and waits for a restart (`settings.md` R9), or that it was given for another address
     (`settings.md` R17), with a link to the secrets for whoever may give one;

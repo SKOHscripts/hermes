@@ -100,6 +100,9 @@ internal class AutoRefresh(
     fun tell(): Said? = trackers.mapNotNull { one -> unread[one]?.let { left -> left.unsaid.getAndSet(null)?.takeIf { left.data == dataOf(one) && left.token == token(one) } } }
         .distinctBy { it.text }.takeIf { it.isNotEmpty() }?.let { all -> Said(all.joinToString(" ") { it.text }, failed = true, all.flatMap { it.advice }) }
 
+    /** Whether the tracker [one] refused the token that HERMES has now, the last time that it was read (settings R19). */
+    fun refused(one: Reached): Boolean = unread[one]?.let { it.why == TrackerError.TokenRefused::class && it.data == dataOf(one) && it.token == token(one) } == true
+
     /** Ends the reading, if any, for a restart (desktop R13): a page starts it again. */
     suspend fun cut() = background.coroutineContext.job.children.forEach { it.cancelAndJoin() }
 
