@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.6.0](https://github.com/SKOHscripts/hermes/compare/v1.5.0...v1.6.0) (2026-12-30)
+
+
+### Features
+
+* **app:** suggest more values from the texts of the project [[#222](https://github.com/SKOHscripts/hermes/issues/222)] ([5b046f4](https://github.com/SKOHscripts/hermes/commit/5b046f4214e8eeb9463b1593237b59fac7b35046))
+* **app:** suggest more values from the texts of the project [[#222](https://github.com/SKOHscripts/hermes/issues/222)] ([58e0615](https://github.com/SKOHscripts/hermes/commit/58e061599772c982f5dcaec9a8caa956dfab4498))
+
+
+### Specs and documentation
+
+* **decisions:** set the pack to download aside for now [[#222](https://github.com/SKOHscripts/hermes/issues/222)] ([ab3c53e](https://github.com/SKOHscripts/hermes/commit/ab3c53e1082717755d94e1f513266753f8e9256b))
+* **decisions:** start the training of the texts without a pack [[#222](https://github.com/SKOHscripts/hermes/issues/222)] ([d71b0e1](https://github.com/SKOHscripts/hermes/commit/d71b0e127f7aaeea246fb2c5d231f884c94266f2))
+* **pages:** say how to go back from version 1.6.0 to 1.5.0 [[#222](https://github.com/SKOHscripts/hermes/issues/222)] ([aede2bd](https://github.com/SKOHscripts/hermes/commit/aede2bdbec49160a04daf71d5a7de28dab7bf1d7))
+* **spec:** set the key of the other subject labels aside [[#222](https://github.com/SKOHscripts/hermes/issues/222)] ([7f27487](https://github.com/SKOHscripts/hermes/commit/7f2748701d7f2ad60fc2c919d5398aca1a07f843))
+
 ## [1.5.0](https://github.com/SKOHscripts/hermes/compare/v1.4.0...v1.5.0) (2026-12-30)
 
 
