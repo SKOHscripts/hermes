@@ -111,7 +111,9 @@ private fun trackerRow(of: Reached, items: List<WorkItem>, store: LocalStore, to
     val refreshedAt = store.refreshTime(delivery)
     val counted = Part.BACKLOG in delivery.parts && refreshedAt != null
     val since = today.minusDays(CLOSED_DAYS - 1).toString()
-    val next = store.milestones(delivery.apiUrl, delivery.project).filter { Part.RELEASES in delivery.parts && it.open }
+    // What is all closed is to close, not to come.
+    val done = items.groupBy { it.milestone }.filterValues { own -> own.none { it.state == WorkItemState.OPEN } }.keys
+    val next = store.milestones(delivery.apiUrl, delivery.project).filter { Part.RELEASES in delivery.parts && it.open && it.title !in done }
         .minWithOrNull(compareBy({ it.dueDate == null }, { it.dueDate }, { it.title }))
     return TrackerRow(
         of, refreshedAt,

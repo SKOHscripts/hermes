@@ -2683,6 +2683,25 @@ class ProductPagesTest {
         }
     }
 
+    /** product R44: the next release of a tracker is the first that still has work: one whose work items are all closed is to close, not to come; one without any work item yet stays. */
+    @Test
+    fun passesOverAReleaseThatIsDone() {
+        fun next(client: HttpClient, name: String) = runBlocking { table(client.get("/product").bodyAsText(), "Trackers").single { it[0] == name }.last() }
+        fun item(number: Long, release: String, closed: String? = null) = WorkItem(number, "Item $number", if (closed == null) WorkItemState.OPEN else WorkItemState.CLOSED, "", milestone = release, closedAt = closed)
+        val done = item(1, "1.0", "2026-03-02T09:00:00Z")
+        val releases = listOf(Milestone(1, "1.0", true, dueDate = "2026-03-05"), Milestone(2, "1.1", true, dueDate = "2026-04-05"))
+        pages { client ->
+            hold("app", listOf(done, item(2, "1.1")), releases)
+            assertEquals("1.1 · 2026-04-05", next(client, "app"))
+            hold("app", listOf(done, item(2, "1.0")), releases)
+            assertEquals("1.0 · 2026-03-05", next(client, "app"))
+            hold("app", listOf(done), releases)
+            assertEquals("1.1 · 2026-04-05", next(client, "app"))
+            hold("app", listOf(done), releases.take(1))
+            assertEquals("–", next(client, "app"))
+        }
+    }
+
     /** product R47: what the provider of a tracker does not give, where it hides something; what the access takes away is no lack of the provider. */
     @Test
     fun saysWhatAProviderLacks() {

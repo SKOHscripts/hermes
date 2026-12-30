@@ -1082,7 +1082,8 @@ taken alone.
   - The trackers are the delivery trackers, in the order of the profile. "Open" counts the open work items of the
     cache. "Closed, 4 weeks" counts those closed in the last 28 days, today included, whether they were delivered or not
     (R12). "Next release" is the open milestone that comes first by due date, an overdue one included, those without a
-    due date last, with its due date. A tracker never read says "never refreshed" and "–" for the counts and the release. A tracker whose
+    due date last, with its due date; one whose work items are all closed has nothing left to deliver and is passed over: "Releases
+    to close" lists it (`machine-learning.md` R54). Without another one, it is "–". A tracker never read says "never refreshed" and "–" for the counts and the release. A tracker whose
     parts have no `backlog` has "–" for the two counts, and one without `releases` for the next release (R48).
   - The page is under the heading "Review" of the navigation ("Report" with one tracker, `application-theme.md` R33), for a product of several trackers only. It opens to who
     may read the work items, has the button "Refresh" (`work-queues.md` R25), reads nothing from a tracker, and a
@@ -1594,7 +1595,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R44, R46: the probable end of a product release on "Product", on "Releases" and in the report
   (`ProductReleasesPageTest.kt::givesTheDatesOfAProductRelease`).
 - R44: the place of the past releases (`ProductReleasesPageTest.kt::makesThePastReleases`); the page, its trackers, what
-  it proposes and who it opens to (`ProductPagesTest.kt::showsTheProduct`,
+  it proposes and who it opens to (`ProductPagesTest.kt::showsTheProduct`, `ProductPagesTest.kt::passesOverAReleaseThatIsDone`,
   `SameWorkPagesTest.kt::proposesTheSameWork`, `PeoplePagesTest.kt::answersAProposal`,
   `PeoplePagesTest.kt::opensToTheAdministrator`, `ProductPagesTest.kt::hasNoProductPageWithOneTracker`, `ProductPagesTest.kt::opensTheProductToWhoReadsTheWorkItems`).
 - R47: the lacks of the providers (`ProductPagesTest.kt::saysWhatAProviderLacks`).
