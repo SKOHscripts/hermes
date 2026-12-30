@@ -351,7 +351,9 @@ random computation owes its reader: the number of trials, the seed, the history 
   age, oldest age and oldest work item, linked, or "Bottlenecks: no open work item listed below has the day it
   entered its state, tracking has not started yet."; and the stuck work items of the whole cache (R23): their counts
   by level with the two thresholds, "The <n> oldest of <total> are listed." when some are not, and a table of work
-  item, linked, state, milestone, age and level, or "Stuck work items: no open work item is in an upstream state.".
+  item, linked, state, milestone, age and level, or "Stuck work items: no open work item is in an upstream state.". With learning
+  on, the table gains the two days when each will probably have left its state, and says under it what they were worth, or why
+  they are not there (`machine-learning.md` R20).
   The day an item entered its state is the one the cache recorded (`storage.md` R19).
 
 #### The roadmap
@@ -560,6 +562,7 @@ random computation owes its reader: the number of trials, the seed, the history 
   two equal medians, ages of 0, no row (`TeamFlowTest.kt::findsTheBottlenecks`).
 - R23: the ages from the entry day and from the creation, the items left out, the three levels, an age equal to
   a threshold, the number listed, one threshold, none (`TeamFlowTest.kt::ratesTheStuckItems`).
+- R24: with learning on, the two days of the stuck items, by the tests of `machine-learning.md` R20.
 - R24: the panel with its sentences and the table of stuck items, the same under a filter, no delivery time, no
   upstream item (`BacklogPageTest.kt::showsTheTeamFlow`); a profile without `dependencies`, and one that names no state
   (`BacklogPageTest.kt::showsTheTeamFlowWithoutWorkflow`).

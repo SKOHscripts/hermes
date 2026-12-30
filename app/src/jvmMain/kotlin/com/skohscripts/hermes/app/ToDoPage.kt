@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.product.FarItem
 import com.skohscripts.hermes.core.product.SubjectSource
 import com.skohscripts.hermes.core.product.TrackerLinks
+import com.skohscripts.hermes.core.product.numberOf
 import com.skohscripts.hermes.core.product.onCommonScale
 import com.skohscripts.hermes.core.product.placeOf
 import com.skohscripts.hermes.core.product.subjectsBorne
@@ -83,6 +84,8 @@ internal class ToDoModel(
     val planned: Map<Long, PlanItem>,
     /** Those that a person confirmed as the same work, by number, itself included (product R25). */
     val same: Map<Long, List<FarItem>> = emptyMap(),
+    /** The time that remains of its work items (machine-learning R20), `null` when nothing learned shows. */
+    val times: Times? = null,
 )
 
 /**
@@ -106,6 +109,13 @@ internal class OneList(val models: List<ToDoModel>, day: String) {
 
     /** The tracker of the work item that [key] stands for in the plan. */
     fun of(key: Long): ToDoModel = models[placeOf(key)]
+
+    /** The time until each line in progress leaves its state (machine-learning R20). */
+    val remaining: Map<Long, ItemTime> by lazy {
+        plan.queues.filterNot { it.queue.notStarted }.flatMap { it.lines }.map { it.line.item }.mapNotNull { key ->
+            of(key).let { it.times?.leaving(it.items.getValue(numberOf(key))) }?.takeUnless { it.by.refused }?.let { key to it }
+        }.toMap()
+    }
 
     /** Those of the [others] that the work item [key] waits for. */
     fun waitsFor(key: Long, others: List<Long>): List<Long> = planned.getValue(key).blockedBy.filter { it != key && it in others }
@@ -133,9 +143,9 @@ internal fun orderedRows(ranks: List<String>, names: List<String>, themes: List<
 
 /**
  * What "To do" shows of the [cached] work items of the tracker [of] on that [day], with their [links] to other projects (product R18) and its settings
- * kept in [store]; [oneOffLimit] takes the place of its limit (work-queues R30).
+ * kept in [store]; [oneOffLimit] takes the place of its limit (work-queues R30), and [times] is what was learned of them (machine-learning R20).
  */
-internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?, store: LocalStore, oneOffLimit: Int?, day: String): ToDoModel {
+internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?, store: LocalStore, oneOffLimit: Int?, day: String, times: Times? = null): ToDoModel {
     val profile = of.profile
     val delivery = profile.deliveryTracker
     val settings = ToDoSettings(store, delivery.apiUrl, delivery.project)
@@ -167,6 +177,7 @@ internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?
         throughput = throughput,
         planned = planned.associateBy { it.id },
         same = links?.same.orEmpty(),
+        times = times,
     )
 }
 
@@ -187,9 +198,10 @@ internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, no
             val page = withContext(Dispatchers.IO) {
                 val cached = covered.filter { it.keptBy(kept) }.associateWith { store.workItemsOf(it) }
                 val links = store.linksOf(trackers, cached)
-                val shown = cached.map { (one, items) -> toDoModel(one, items, links[one], store, oneOff, day) }
+                val shown = cached.map { (one, items) -> toDoModel(one, items, links[one], store, oneOff, day, times(one, call.viewer, kotlinx.datetime.LocalDate.parse(day))) }
                 ToDo(shown, oneList(shown, day), names, kept, notHere, store.oldReadings(shown.map { it.of }), notice.take(), reading, day)
             }
+            page.list?.let { list -> list.remaining.entries.groupBy({ list.of(it.key).of }) { it.value }.forEach { (of, times) -> of.showed(times) } }
             val rows = page.shown.map { it.of.name }.toSet()
             // A release that ends before the one that waits is for "Releases" (insights § Where an insight is shown).
             val block = insights.block(call, store) { insight -> !insight.ofReleases && insight.trackers.any { it in rows } }

@@ -268,9 +268,9 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
             )
         }.executeAsList()
 
-    /** The work items of a project as the forecasts read them, without those closed without being done nor those that left the tracker (machine-learning R64). */
-    fun flow(tracker: String, project: String): List<FlowItem> =
-        database.learningQueries.flowOfProject(tracker, project) { number, state, closedAt, workflowState, release, createdAt ->
+    /** The work items of a project as the forecasts read them, without those that left the tracker nor, unless [refused], those closed without being done (machine-learning R20, R64). */
+    fun flow(tracker: String, project: String, refused: Boolean = false): List<FlowItem> =
+        database.learningQueries.flowOfProject(tracker, project, if (refused) 1 else 0) { number, state, closedAt, workflowState, release, createdAt ->
             FlowItem(number, WorkItemState.valueOf(state) == WorkItemState.OPEN, closedAt, workflowState, release = release, createdAt = createdAt)
         }.executeAsList()
 

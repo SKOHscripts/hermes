@@ -244,7 +244,7 @@ internal fun LocalStore.workItemsOf(one: Reached): List<WorkItem> = one.counted(
 internal fun LocalStore.cachedItems(one: Reached): List<WorkItem> = one.profile.deliveryTracker.let { workItems(it.apiUrl, it.project) }
 
 /** What the page shows of the tracker [of], whose [cached] work items pass or not the [filter], on [today], with their [links] in a product of several. */
-private suspend fun modelOf(of: Reached, cached: List<WorkItem>, links: TrackerLinks?, filter: BacklogFilter, store: LocalStore, today: LocalDate): BacklogModel {
+private suspend fun modelOf(of: Reached, cached: List<WorkItem>, links: TrackerLinks?, filter: BacklogFilter, store: LocalStore, today: LocalDate, viewer: Viewer?): BacklogModel {
     val profile = of.profile
     val delivery = profile.deliveryTracker
     val day = kotlinx.datetime.LocalDate.parse("$today")
@@ -253,7 +253,7 @@ private suspend fun modelOf(of: Reached, cached: List<WorkItem>, links: TrackerL
     val release = filter.milestone?.takeIf { title -> Part.RELEASES in delivery.parts && (milestones.any { it.title == title } || cached.any { it.milestone == title }) }
     return BacklogModel(
         of, withContext(Dispatchers.IO) { store.refreshTime(delivery) }, cached, items, backlogHygiene(items, "$day", profile.backlog.staleDays, profile.backlog.listLength), milestones.filter { it.open }.map { it.title }, release,
-        withContext(Dispatchers.Default) { teamFlow(profile, cached, items, day, of.name) },
+        withContext(Dispatchers.Default) { teamFlow(profile, cached, items, day, of.name, times(of, viewer, day)) },
         withContext(Dispatchers.Default) { dependencyPanels(cached, profile.dependencies, delivery.workItemLink, requestLink = profile.requestLink, of.name, links) },
         tracked, hierarchy, links, if (of.takesLinks) withContext(Dispatchers.IO) { store.linksFailure(delivery) } else null,
     )
@@ -274,7 +274,8 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
             val filter = call.request.queryParameters.backlogFilter().over(names)
             val day = today()
             val (cached, links) = withContext(Dispatchers.IO) { covered.map { it to store.workItemsOf(it) }.let { it to store.linksOf(trackers, it.toMap()) } }
-            val shown = cached.filter { (one) -> one.keptBy(filter.trackers) }.map { (one, items) -> modelOf(one, items, links[one], filter, store, day) }
+            val shown = cached.filter { (one) -> one.keptBy(filter.trackers) }.map { (one, items) -> modelOf(one, items, links[one], filter, store, day, call.viewer) }
+            for (one in shown) one.of.showed(one.flow.remaining.values)
             val model = Inventory(notice.take(), filter, names, notHere, cached.flatMap { it.second }, shown, reading, withContext(Dispatchers.IO) { store.oldReadings(shown.map { it.of }) },
                 call.request.queryParameters.let { asked -> if (asked["from"] == FROM_INSIGHTS) Filled(asked.getAll("select").orEmpty(), asked["fill-milestone"]) else null })
             // Nobody types in a page without a work item: it comes back until there are some, but not over a notice, shown once,

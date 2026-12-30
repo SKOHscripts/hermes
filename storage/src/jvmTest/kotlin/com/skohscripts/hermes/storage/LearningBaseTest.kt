@@ -369,9 +369,9 @@ class LearningBaseTest {
     }
 
     /**
-     * machine-learning R64: the replay of the past reads the work items of a project without their texts, nor those
+     * machine-learning R20, R64: the replay of the past reads the work items of a project without their texts, nor those
      * closed without being done, and the events of the kinds it asks; a refresh that says a work item was refused after
-     * all takes it out, and so does one that no longer lists it.
+     * all takes it out, and so does one that no longer lists it. The time that remains asks for those closed without being done too.
      */
     @Test
     fun givesWhatTheReplayReads() {
@@ -385,6 +385,7 @@ class LearningBaseTest {
                 listOf(FlowItem(1, createdAt = created), FlowItem(2, open = false, closedAt = "2026-03-01T10:00:00Z", workflowState = "state::review", release = "0.3", createdAt = created)),
                 base.flow(tracker, project),
             )
+            assertEquals(listOf(1L, 2L, 3L), base.flow(tracker, project, refused = true).map { it.id })
             base.refresh(tracker, project, listOf(item(1, WorkItemState.OPEN, "a").copy(release = "0.4"), done.copy(notDelivered = true)), "2026-03-11")
             assertEquals(listOf(1L), base.flow(tracker, project).map { it.id })
             assertEquals(listOf(EventKind.CLOSED, EventKind.RELEASE_ENTERED), base.events(tracker, project, REPLAYED_KINDS).map { it.kind })

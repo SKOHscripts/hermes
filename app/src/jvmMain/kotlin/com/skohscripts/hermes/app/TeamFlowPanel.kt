@@ -10,6 +10,7 @@ import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.stateBottlenecks
 import com.skohscripts.hermes.core.forecast.stuckItems
 import com.skohscripts.hermes.core.forecast.teamThroughput
+import com.skohscripts.hermes.core.learning.AHEAD
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.Profile
 import kotlinx.datetime.LocalDate
@@ -35,21 +36,29 @@ internal class TeamFlow(
     val items: Map<Long, WorkItem>,
     /** The name of its tracker, when the product has several (product R3). */
     val tracker: String? = null,
+    /** What was learned of the time to leave a state, and that time for each of the stuck work items (machine-learning R20). */
+    val learned: LearnedStays? = null,
+    val remaining: Map<Long, ItemTime> = emptyMap(),
 )
 
-/** The team flow on [today]: the bottlenecks over the [listed] work items, the rest over the whole cache (forecast R24). */
-internal fun teamFlow(profile: Profile, cached: List<WorkItem>, listed: List<WorkItem>, today: LocalDate, tracker: String? = null): TeamFlow {
+/** The team flow on [today]: the bottlenecks over the [listed] work items, the rest over the whole cache (forecast R24), with what was learned of their [times]. */
+internal fun teamFlow(profile: Profile, cached: List<WorkItem>, listed: List<WorkItem>, today: LocalDate, tracker: String? = null, times: Times? = null): TeamFlow {
     val states = profile.dependencies?.workflowStates.orEmpty()
     val nearFinal = profile.dependencies?.nearFinalStates.orEmpty()
     val flow = flowItems(cached, states)
     val delivery = deliveryTime(flow)
+    // The correction of the reference: the 85th percentile is the delivery time itself (forecast R23).
+    val stuck = if (states.isEmpty()) null else stuckItems(flow, nearFinal, today, delivery.medianDays, delivery.days, profile.backlog.listLength)
+    val learned = times?.leaving
+    val rows = stuck?.rows.orEmpty().map { it.item }.toSet()
     return TeamFlow(
         teamThroughput(flow, nearFinal, today.toString(), profile.forecast.throughputWeeks), delivery,
         if (states.isEmpty()) null else stateBottlenecks(flowItems(listed, states), states, nearFinal, today),
-        // The correction of the reference: the 85th percentile is the delivery time itself (forecast R23).
-        if (states.isEmpty()) null else stuckItems(flow, nearFinal, today, delivery.medianDays, delivery.days, profile.backlog.listLength),
+        stuck,
         cached.associateBy { it.number },
         tracker,
+        learned,
+        if (learned?.refused != false) emptyMap() else flow.filter { it.id in rows }.mapNotNull(times::leaving).associateBy { it.item },
     )
 }
 
@@ -109,7 +118,8 @@ private fun FlowContent.flowOf(flow: TeamFlow) {
             if (stuck.total > stuck.rows.size) +" ${message("flow.stuck.listed", "${stuck.rows.size}", "${stuck.total}")}"
         }
         cardTable(message("flow.stuck")) {
-            thead { tr { for (column in listOf("item", "state", "milestone", "age", "level")) th(ThScope.col) { +message("flow.column.$column") } } }
+            val days = flow.remaining.isNotEmpty()
+            thead { tr { for (column in listOf("item", "state", "milestone", "age", "level") + if (days) listOf("first", "second") else emptyList()) th(ThScope.col) { +message("flow.column.$column") } } }
             tbody {
                 for (row in stuck.rows) {
                     tr {
@@ -118,9 +128,13 @@ private fun FlowContent.flowOf(flow: TeamFlow) {
                         td { +row.release.orEmpty() }
                         td { +days(row.ageDays) }
                         td { +message("flow.level.${row.level.name.lowercase()}") }
+                        if (days) for (day in flow.remaining[row.item].let { time -> listOf(time?.first, time?.second) }) td {
+                            if (row.item in flow.remaining) +(day?.toString() ?: message("remaining.beyond", AHEAD))
+                        }
                     }
                 }
             }
         }
+        flow.learned?.takeIf { it.refused || flow.remaining.isNotEmpty() }?.let { stuckDays(it) }
     }
 }

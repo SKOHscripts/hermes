@@ -368,7 +368,7 @@ internal class Ordering(items: List<PlanItem>, today: String, queueLimit: Int, p
 private val DAY = Regex("(\\d{4})-(\\d{2})-(\\d{2})")
 
 /** The day of the first ten characters of [text], counted from 1970-01-01; `null` when it is not a real day. */
-internal fun epochDay(text: String?): Long? {
+fun epochDay(text: String?): Long? {
     val (year, month, day) = DAY.matchEntire(text?.take(10) ?: return null)?.destructured?.toList()?.map(String::toInt) ?: return null
     val leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
     val length = when (month) {

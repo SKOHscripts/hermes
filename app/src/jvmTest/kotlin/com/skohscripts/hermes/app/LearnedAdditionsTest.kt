@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.learning.ADDITIONS
+import com.skohscripts.hermes.core.learning.Trial
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
@@ -152,7 +153,7 @@ class LearnedAdditionsTest {
             assertEquals(emptyList(), trainings())
             for (from in listOf("/learning", TRAINING_PAGE)) {
                 assertEquals(HttpStatusCode.SeeOther, turn(true, from))
-                assertParts(get(from), "Learning is on: the page of a release now says what will probably be added to it.", "Learning is on.", "Turn learning off", *lines.toTypedArray())
+                assertParts(get(from), "Learning is on: the page of a release now says what will probably be added to it, and a work item when it will probably leave its state.", "Learning is on.", "Turn learning off", *lines.toTypedArray())
                 assertTrue(parseProfile(Files.readString(file)).learning!!.enabled)
                 assertParts(get(), "more work items will probably be added before its end")
                 assertEquals(HttpStatusCode.SeeOther, turn(false, from))
@@ -223,6 +224,8 @@ class LearnedAdditionsTest {
             assertFalse("Work items still to be added" in visible(refused))
             assertParts(get(TRAINING_PAGE), "not shown Work items still to be added to a release", "after a refresh")
         }
+        // Enough releases, too few cases.
+        assertTrue("21 of 50 cases, 10 of 10 releases" in publicText(Trial(21, 13, 0, 0, null)))
         assertEquals(1, base { it.predictions(settings.apiUrl, settings.project, ADDITIONS) }.size)
         assertEquals(emptyList(), err)
     }

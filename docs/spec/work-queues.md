@@ -239,7 +239,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   initiatives are kept and the queue holds items of several, the count of each (R19); then a table with one column per
   datum (QUE-14): "Initiative", only when initiatives are kept, the name of the line's initiative or "Other themes",
   followed by "via #<n>" when it comes from an unblocked item that the line does not name already (R14); "Item",
-  "#<number>" linking to its web address; "Title", as text; "Solvable", only in a queue that shows the solvable column
+  "#<number>" linking to its web address; "Title", as text, with under it, for an item in progress and with learning on, the time that
+  remains until it leaves its state (`machine-learning.md` R20); "Solvable", only in a queue that shows the solvable column
   (R19), saying "Solvable" for the lines in that state (QUE-12); "Due date", the day, in bold and followed by
   "(overdue)" when passed; "Dependencies", what ties the item to others and nothing else (the display of QUE-03),
   separated by " · ": "unblocks #a, #b"; "priority for #x" when its urgency comes from an item it does not unblock
@@ -288,7 +289,7 @@ the plan, where the product owner sets the initiatives and copies the list for t
   suite theme (`application-theme.md` R14): its links in the accent, what is quieter in the secondary colour, what is
   wrong in red. The button says "Copied" for two seconds; when the clipboard refuses, the browser falls back to
   copying the selected list, and the button says "Copy failed: select the list and copy it." when that fails too
-  (QUE-26).
+  (QUE-26). Neither copy takes what was learned (`machine-learning.md` R20).
 - **R34.** When a form of the page (R25, R30, R31) reaches HERMES with an `Origin` header that names another origin than
   the one it was sent to, HERMES answers 403 and does nothing, so that another site open in the user's browser cannot
   change the settings or start a refresh. A site that passes for the application's own origin by its name is
@@ -349,7 +350,7 @@ the plan, where the product owner sets the initiatives and copies the list for t
   list. A
   copy leaves out the places these links lead to, as it leaves out the one of the list itself. They are the counts
   of the summary line of R26, and no copy takes them. Between the card and the list, a line in the secondary colour says 'What "Copy for the team" takes,
-  as a mail shows it:'.
+  as a mail shows it:', or, when some lines have what was learned (`machine-learning.md` R20), '…, without the lines marked "learned":'.
 
 ### Business rules and data
 
@@ -525,6 +526,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   items and to no other address (`ToDoPageTest.kt::refreshesTheCacheFromThePage`).
 - R26: the title with today, the summary with and without optional items
   (`ToDoPageTest.kt::summarisesThePlan`).
+- R27, R33: with learning on, the time that remains under the title, out of both copies, by the tests of
+  `machine-learning.md` R20.
 - R27: each column, the initiative column only with initiatives, "via", the solvable column, an overdue date, each
   part of the dependencies cell, an empty one although the day it entered its state is known, the lines left out, markup
   in a title shown as text (`ToDoPageTest.kt::showsEachQueueAsATable`); an item in progress that waits for a work item

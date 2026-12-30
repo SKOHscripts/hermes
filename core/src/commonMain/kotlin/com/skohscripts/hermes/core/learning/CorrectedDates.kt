@@ -136,8 +136,11 @@ private fun end(from: LocalDate, standing: Standing, miss: Double, holidays: Set
     val days = corrected(standing, miss)
     if (days > HORIZON_WEEKS * DAYS_PER_WEEK) return null
     val day = from.plus(days, DateTimeUnit.DAY)
-    return if (Workdays.isWorkday(day, holidays)) day else Workdays.addBusinessDays(day, 1, holidays)
+    return workdayFrom(day, holidays)
 }
+
+/** [day], or the next working day when it is a day off (machine-learning R20, R64). */
+fun workdayFrom(day: LocalDate, holidays: Set<LocalDate>): LocalDate = if (Workdays.isWorkday(day, holidays)) day else Workdays.addBusinessDays(day, 1, holidays)
 
 /** The most bars that show the share of each week: over as many weeks, a bar holds several (machine-learning R48). */
 const val WEEK_BARS = 26

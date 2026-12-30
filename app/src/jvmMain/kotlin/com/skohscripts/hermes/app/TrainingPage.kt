@@ -1,6 +1,5 @@
 package com.skohscripts.hermes.app
 
-import com.skohscripts.hermes.core.learning.ADDITIONS
 import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.learning.Brings
 import com.skohscripts.hermes.core.learning.Contribution
@@ -82,8 +81,8 @@ private class Listed(val id: String, val project: BaseProject?, val delivered: I
 /** An open release with its corrected dates, [now] and [before] the last change of the selection. */
 private class Moved(val release: String, val now: CorrectedDates, val before: CorrectedDates?)
 
-/** What the page knows of a project of the profile, which learns: [of] it, its [project] in the base, its open releases, the last measure, how many releases it delivered and, with learning on, its trainings. */
-private class Learner(val of: Reached, val project: BaseProject, val moved: List<Moved>, val measure: Measure?, val delivered: Int, val rests: String, val trainings: List<TrainingRun>) {
+/** What the page knows of a project of the profile, which learns: [of] it, its [project] in the base, its open releases, the last measure, how many releases it delivered and, with learning on, its trainings by use. */
+private class Learner(val of: Reached, val project: BaseProject, val moved: List<Moved>, val measure: Measure?, val delivered: Int, val rests: String, val trainings: Map<String, List<TrainingRun>>) {
     val record get() = of.record!!
 }
 
@@ -166,7 +165,7 @@ internal fun Application.trainingPage(trackers: List<Reached>, store: LocalStore
                 }.take(RELEASES_SHOWN).toList()
             }
             val rests = correctionText(correction(replayed.past.readBy(project), project, kotlinx.datetime.LocalDate.parse(today())))
-            Learner(of, project, moved, of.record.measured(), delivered[project] ?: 0, rests, if (record.learns) of.record.trainings(ADDITIONS) else emptyList())
+            Learner(of, project, moved, of.record.measured(), delivered[project] ?: 0, rests, if (record.learns) USES.keys.associateWith { of.record.trainings(it) } else emptyMap())
         }
         val known = held.map { one ->
             // The only project that learns has no box: it always reads its own past, and nobody else does.

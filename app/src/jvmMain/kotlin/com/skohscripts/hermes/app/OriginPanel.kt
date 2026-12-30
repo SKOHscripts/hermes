@@ -120,7 +120,7 @@ private fun chanceText(worth: ChanceWorth) =
     if (worth.releases < WORTH_RELEASES) message("origin.right.worth.few", worth.releases) else message("origin.right.worth", worth.releases, message("origin.third.${worth.third}"), worth.held)
 
 /** One of the four lines of a figure in the panel (machine-learning R66). */
-private fun DL.line(name: String, sentences: List<String>) = div {
+internal fun DL.line(name: String, sentences: List<String>) = div {
     this@line.dt { +message("origin.$name") }
     this@line.dd { for (sentence in sentences) p { +sentence } }
 }

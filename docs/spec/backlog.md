@@ -199,7 +199,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   its row says it (R4) and, when the item has a web address, the link "Open in the tracker"; beside the title
   stands "Back to the work items", a neutral button, which returns to the inventory with the filters of the page
   (`application-theme.md` R10); a form that an insight opened has "Back to what HERMES sees" instead, and what HERMES
-  filled in (`insights.md` R10). The form then gives, each under its label and each saying what the item has: the
+  filled in (`insights.md` R10). With learning on, an open item then has the time that remains until it leaves its state and until it is
+  closed (`machine-learning.md` R20). The form then gives, each under its label and each saying what the item has: the
   workflow state and the priority, each a list of the values of the profile after "unchanged: <value of the item>",
   or "unchanged: none" when the item has none, each when the profile names some; the milestone, a list
   of the open cached milestones after "unchanged: <its milestone>" or "unchanged: none"; the assignee, a list of
@@ -489,6 +490,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
 - R7: the header line, each column, the type, the quoting, the neutralised formula, the blockers
   (`BacklogTest.kt::writesTheCsv`); the answer's type, name and byte-order mark, the filters, the type of each line,
   the link of the page (`BacklogPageTest.kt::exportsTheFilteredListAsCsv`); the fixture `backlogCsv` replays.
+- R8: with learning on, the time that remains, by the tests of `machine-learning.md` R20.
 - R8: the link of an open row and of a closed one, the form with each list, the ticked themes, a profile
   without `dependencies` or without themes, members that cannot be read, 404 for an unknown item
   (`BacklogEditTest.kt::showsTheEditForm`); the title block with the state, the link to the tracker and the way

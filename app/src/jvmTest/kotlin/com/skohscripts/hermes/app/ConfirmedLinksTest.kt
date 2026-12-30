@@ -153,7 +153,7 @@ class ConfirmedLinksTest {
             application {
                 val insights = Insights(reached, store) { today }
                 backlogPage(reached, store, notice) { today }
-                backlogEdit(reached, store, notice) {}
+                backlogEdit(reached, store, notice, {})
                 toDoPage(reached, store, notice, insights = insights) { today }
                 refreshRoute(reached, store, notice, {})
                 productPage(reached, store, notice, insights) { today }
