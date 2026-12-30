@@ -216,7 +216,7 @@ class RemainingTimesTest {
         // One chance in 20 to be closed each day, whatever the age: what the others still took says as much.
         val random = Random(7)
         pages(open + past(140) { 1 + (ln(1 - random.nextDouble()) / ln(0.95)).toInt() }) {
-            val refused = "Time until a work item leaves its state: not shown, as a simple count does as well on your past work items (mean loss: "
+            val refused = "Time until a work item leaves its state: not shown. On your past work items, it did not come clearly closer to what happened than a simple count (average error: "
             assertTrue(form(said("/work-items/1/edit")).startsWith(refused), said("/work-items/1/edit"))
             assertParts(said("/work-items"), "within bounds $refused")
             assertFalse("learned" in said("/to-do"))

@@ -251,9 +251,10 @@ a person applies.
   project (300 by default, at least 50), oldest first, each time with what was known before that case only, and
   compares it with the current method on the measure of the use (§ Measures). The learned figure is shown only when
   it is better by the margin (5 % by default, at least 0) and its ranges hold (R13). Otherwise the page shows the
-  current figure alone, with "Learned figure not shown: it does not beat the current method on your past
-  releases, or work items (<measure>: <learned> against <current>, over <n> cases)." or "Learned figure not shown: its ranges held <x> % of the
-  <n> past cases, under the 70 % asked." **With fewer cases than the minimum**, a use whose method was measured on public
+  current figure alone, with "Learned figure not shown: over <n> past cases, it did not come clearly closer to what
+  happened than the current method (average error: <learned> against <current>).", where "clearly" is the margin and the
+  average error the measure of the use, or "Learned figure not shown: its ranges held <x> % of the <n> past cases, under
+  the 70 % asked." **With fewer cases than the minimum**, a use whose method was measured on public
   projects that gave it none of its constants is shown, and says so: "Measured on 26 public projects, not here yet: <n>
   of <minimum> cases, <r> of 10 releases."; from both minimums on, the measure made here decides alone. Any other use then says "Learned figure
   not shown: not enough history (<n> of <minimum> examples)."
@@ -349,9 +350,9 @@ a person applies.
   - **Three dates**, in one sentence: those that 10 %, 50 % and 85 % of the outcomes do not exceed (P10, P50, P85). A date
     beyond the horizon (R64) is said "more than 10 years".
   - **The chance to be done by a day** that the person types: the corrected chance of R65 for that day, with what such
-    chances were worth: "71 % chance to be done by 2026-05-20. Such chances held for 11 of 13 past releases.", or "Too few
-    past releases had such a chance to say what it is worth." under 5 of them. The day is in the address of the page, which
-    opens on the panel, and is kept nowhere. A day that is not after the one the forecast starts from gives "No chance to
+    chances were worth: "71 % chance to be done by 2026-05-20. Of 13 past releases given 67 % or more, 11 ended
+    in time.", or "Too few past releases had such a chance to say what it is worth." under 5 of them. The day is in the
+    address of the page, which opens on the panel, and is kept nowhere. A day that is not after the one the forecast starts from gives "No chance to
     be done by <day>: the forecast starts on <day>."; a text that is no day, "A date is written YYYY-MM-DD.".
   - **The share of the outcomes that end in each week**, a week being named by its Monday: bars with their value written,
     from the week the forecast starts in to that of the latest date of the page, among the P50 and the P85, current and
@@ -582,8 +583,8 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
   releases usually took from such a point (R64), end on or before it, as a whole percentage, rounded down. Beside it
   stands what such chances were worth, by thirds (under 33 %, 33 to 66 %, 67 % or more): of the past releases that the
   project learns from, its own and those within its reach (R67), to which their own past gave a chance of the same third
-  to end **in as many days**, how many did: "such chances held for <k> of <n> past releases", or "too few past releases
-  to say what it is worth" under 5 of them. A due date that has passed gives 0 %, and nothing beside it. A project
+  to end **in as many days**, how many did: "of <n> past releases given under 33 %, <k> ended in time",
+  "none" for 0, or "too few past releases to say what it is worth" under 5 of them. A due date that has passed gives 0 %, and nothing beside it. A project
   without a delivered release has no corrected chance, whatever the other projects of its base. The risk of
   `forecast.md` R13 reads neither.
 

@@ -89,7 +89,7 @@ internal fun FlowContent.correctedFigures(row: Readiness, corrected: CorrectedDa
     dateFigure("corrected.figure.cautious", row, corrected.p85, message("corrected.far"))
     corrected.chance?.let { chance ->
         val worth = chanceWorth(row, corrected, past, project)
-        val note = worth?.let { if (it.releases < WORTH_RELEASES) message("corrected.chance.few") else message("corrected.chance.worth", it.held, it.releases) }
+        val note = worth?.let { if (it.releases < WORTH_RELEASES) message("corrected.chance.few") else message("corrected.chance.worth", it.held, it.releases, message("origin.third.${it.third}")) }
         figure(message("corrected.figure.chance", "${row.dueDate}"), message("readiness.percent", "$chance"), note)
     }
 }

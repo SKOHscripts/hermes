@@ -52,6 +52,8 @@ class TextsTest {
             // The colon that a page composes between a name and its value, and a count of one in the singular.
             assertEquals("$narrow: ", colon())
             assertEquals(listOf(", dont 1 optionnelle", ", dont 3 optionnelles"), listOf(1, 3).map { message("list.optional", it) })
+            // The thousands of a count, and "aucune" for none.
+            assertEquals("sur 1${narrow}756 versions passées qui avaient moins de 33 % de chances, aucune n’a fini à temps", message("corrected.chance.worth", 0, 1756, message("origin.third.0")))
             // What the profile and the tracker bring is written as it is.
             assertEquals("l'équipe : « nous » n’a pas pu être lu$narrow: a ?.", message("product.unread", "l'équipe : « nous »", "a ?"))
             // A file and a terminal get the text of the catalogue, and so do the words of the workbook, which an import reads back.

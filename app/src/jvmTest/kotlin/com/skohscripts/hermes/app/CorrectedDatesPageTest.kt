@@ -202,7 +202,7 @@ class CorrectedDatesPageTest {
         fun chance(html: String) = figures(html)[1].substringAfterLast("corrected ")
         // The first of the twelve releases had none before it: no chance was given to it.
         val html = page("/milestones/1.0", delivered = 12)
-        assertEquals("92 % such chances held for 11 of 11 past releases", chance(html))
+        assertEquals("92 % of 11 past releases given 67 % or more, 11 ended in time", chance(html))
         assertTrue("Of 11 past releases given 67 % or more to end in as many days, 11 did." in panel(html), panel(html))
         assertEquals("87 % too few past releases to say what it is worth", chance(page("/milestones/1.0", delivered = 5)))
         assertEquals("0 %", chance(page("/milestones/1.0", delivered = 12, due = "2026-03-10")))
@@ -237,7 +237,7 @@ class CorrectedDatesPageTest {
         val due = asked("2026-06-30")
         assertTrue(" open" in due.substringBefore(">") && "value=\"2026-06-30\"" in due, due)
         assertParts(due, "87 % chance to be done by 2026-06-30. Too few past releases had such a chance to say what it is worth.")
-        assertParts(asked("2026-06-30", delivered = 12), "92 % chance to be done by 2026-06-30. Such chances held for 11 of 11 past releases.")
+        assertParts(asked("2026-06-30", delivered = 12), "92 % chance to be done by 2026-06-30. Of 11 past releases given 67 % or more, 11 ended in time.")
         assertParts(asked("2026-03-18"), "No chance to be done by 2026-03-18: the forecast starts on 2026-03-18.")
         assertTrue("<p role=\"alert\">A date is written YYYY-MM-DD.</p>" in asked("soon"))
         // A due date that has passed is on no week.

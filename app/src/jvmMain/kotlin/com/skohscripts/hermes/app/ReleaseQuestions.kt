@@ -262,7 +262,7 @@ internal fun FlowContent.byWhen(address: String, dashboard: Questioned, asked: A
 /** The chance to be done by a [day] and what such chances were [worth] (machine-learning R48, R65), or why there is none. */
 private fun dayAnswer(dates: CorrectedDates, day: LocalDate, worth: ChanceWorth?): String {
     if (worth == null) return message("byWhen.answer.none", "$day", "${dates.from}")
-    val held = if (worth.releases < WORTH_RELEASES) message("byWhen.answer.few") else message("byWhen.answer.worth", worth.held, worth.releases)
+    val held = if (worth.releases < WORTH_RELEASES) message("byWhen.answer.few") else message("byWhen.answer.worth", worth.held, worth.releases, message("origin.third.${worth.third}"))
     return "${message("byWhen.answer", "${dates.chanceBy(day)}", "$day")} $held"
 }
 

@@ -117,7 +117,7 @@ class LateReleasesPageTest {
         assertParts(
             html, "1.0 has a chance of 38 % to be done by its due date, 2026-06-12.", "As planned, its cautious date is 2026-07-01, 19 days late.",
             "Move #34 , #35 , #36 , #37 , #38 and 22 more to 1.1: its chance becomes 86 %. Or move its due date to 2026-07-01.",
-            "Right 52 times of 100 on public projects, 34 of 100 without the sign: not measured here yet", "Move 27 work items to 1.1", "Move the due date of 1.0 to 2026-07-01",
+            "Right 52 times of 100 on public projects; without this sign, the same came true 34 times of 100: not measured here yet", "Move 27 work items to 1.1", "Move the due date of 1.0 to 2026-07-01",
         )
         assertEquals((34L..60).toList(), insights.current().insights.single().insight.others.map { it.ref.number })
         assertTrue(checked(html).startsWith("A prediction. On public projects, ") && checked(html).endsWith(" 1 now."), checked(html))
