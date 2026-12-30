@@ -542,8 +542,9 @@ taken alone.
     name one yet.
 
   And then:
-  - The page says the place **before the click**, in each choice of the answer: "written in <a>, <b>", the two trackers,
-    "written in the description of <item>" or "known to HERMES only". For three work items or more, a line above the
+  - The page says the place **before the click**, in each choice of the answer that a tracker would hold: "written in <a>, <b>", the two trackers,
+    or "written in the description of <item>". One line under the list says it of the rest: "the others are known to HERMES only", or "known to
+    HERMES only" when no choice is written. For three work items or more, a line above the
     button says it of each pair that is written. The notice, then "Answers given" (R70), say it after.
   - HERMES reads both work items and their links again before it writes. The link that is there already is not sent again,
     and is no error: "already written in …". When a link of another kind ties the two, which the tracker would refuse,

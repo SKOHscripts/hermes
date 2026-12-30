@@ -391,7 +391,8 @@ the reason. On public projects, 9 proposals in 10 were right, and it does not se
 good. The answer counts at once: "Work items" then shows the same work together, each work item still counted, and one
 that you said is blocked waits in "To do".
 
-HERMES writes the link where the teams of the two trackers read it, and each choice says where before you confirm:
+HERMES writes the link where the teams of the two trackers read it. The list says where before you confirm, in each choice
+that is written, and under it for the others:
 
 - **"written in lib, app"**: as a link of the trackers themselves, when both are on the same GitLab and HERMES writes to
   both. Between two repositories of GitHub, only "blocks" is written.
