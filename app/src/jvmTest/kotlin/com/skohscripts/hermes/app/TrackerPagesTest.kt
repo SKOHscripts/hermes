@@ -329,18 +329,21 @@ class TrackerPagesTest {
         }
     }
 
-    /** settings R19, R22: a tracker of requests that is read whole has on its card its history, its days and its last reading, and on its page the age of a refresh and the conventions of a tracker of work items beside its own; without its history, what serves it only is refused at its field, once emptied it goes. */
+    /** settings R19, R22: a tracker of requests that is read whole has on its card its history, its chances and its last reading, and on its page what these give and what HERMES writes there, the age of a refresh and the conventions of a tracker of work items beside its own; without its history, what serves it only is refused at its field, once emptied it goes. */
     @Test
     fun changesAFollowedTracker() {
         val whole = listed.replace(""""apiUrl": "$DESK", "context"""", """"apiUrl": "$DESK", "project": "help-desk", "history": true, "context"""")
         pages(whole, here = TrackersHere(reading = { "200 of 5,000 read" })) { client ->
             val card = client.page("/settings").substringAfter("<h3>desk</h3>").substringBefore("</section>")
-            assertParts(card, "Used for: Links, History, End dates", "200 of 5,000 read")
+            assertParts(card, "Used for: Links, History, Chances to be closed", "200 of 5,000 read")
             assertFalse("waits for the restart" in card, card)
 
             val page = client.page(trackerPage("desk"))
             assertParts(page, "v:requestTracker.followedFields", "v:refreshAfterHours", "v:dependencies.workflowStates", "As the product: blocked", "v:notDelivered")
             assertFalse("instead of" in page, page)
+            // Of a request, HERMES gives a chance and no end, and it writes its links beside the steering section.
+            assertParts(page, "the chance of each open request to be closed within 6 months", "The links that you confirm, as a relation or a line in the description of the request, and the steering section")
+            assertFalse("End dates" in page || "will probably end" in page, page)
             // An address of the product is that of another tracker.
             assertFalse("As the product: http" in page, page)
             // Its labels are its own: it has their page as the others do (label-words R8).
@@ -377,7 +380,7 @@ class TrackerPagesTest {
             assertParts(said("app", "$WEB/app/-/issues"), "10,001 work items.", "HERMES reads 10,000 work items at most in a project of GitLab or GitHub: it cannot read this one.")
             assertEquals(null, beyondMemory(50_000, memory = 1_020L shl 20))
             assertEquals(
-                "With the memory that it has here, 1.0 GB, HERMES holds about 50,000 requests on its lists, and twice as many that are only followed: \"Links\", \"History\" and \"End dates\". " +
+                "With the memory that it has here, 1.0 GB, HERMES holds about 50,000 requests on its lists, and twice as many that are only followed: \"Links\", \"History\" and \"Chances to be closed\". " +
                     "With more, pages fail. To give it 2 GB, start it with the variable JAVA_TOOL_OPTIONS=-Xmx2g.",
                 beyondMemory(50_001, memory = 1L shl 30),
             )

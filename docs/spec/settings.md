@@ -142,7 +142,7 @@ of the profile for that.
   - the name of the tracker, or its project while the profile lists none, and its provider when it has no project;
   - its provider, its project and the address of its API;
   - "Used for:", then what HERMES does with it, in words: the parts (`product.md` R48), "History" for the requests
-    that are all read, "End dates" (`product.md` R76);
+    that are all read, "End dates", or "Chances to be closed" for requests (`product.md` R76);
   - "HERMES writes there" or "read only";
   - its token: "token defined", "token missing", "token of another address" (R17), or "token refused" when the last
     reading that HERMES started by itself was refused with the token that it still has;
@@ -185,7 +185,7 @@ of the profile for that.
     or of GitHub are said to be more than HERMES reads there (`providers.md` R2, R35). The reading of a Redmine project has
     no bound (`providers.md` R58): with more than 50,000 requests for each GB of memory that Java has here, "With the memory that it has here,
     1.0 GB, HERMES holds about 50,000 requests on its lists, and twice as many that are only followed: "Links", "History" and
-    "End dates". With more, pages fail. To give it 2 GB, start it with the variable JAVA_TOOL_OPTIONS=-Xmx2g."
+    "Chances to be closed". With more, pages fail. To give it 2 GB, start it with the variable JAVA_TOOL_OPTIONS=-Xmx2g."
     (`storage.md` § Performance). The card of the tracker (R19) says it too during its first reading. When the reading fails, the page says "HERMES cannot read this
     tracker.", then the sentence that a refresh would give (`providers.md` R46), with the answer of the tracker, whose
     fields are on this page.
@@ -202,10 +202,12 @@ of the profile for that.
     the history of the requests and the end dates, and nothing is written there. The boxes are at first those of "We work in it" for the first tracker of work items of a profile, the
     one of the example left aside, and those of "We follow it" for any other;
   - *the uses*, one box each, with one sentence under it that says what HERMES then does: the six parts (`product.md`
-    R48), "History" for a tracker of requests, "End dates" (`product.md` R76). No box is greyed: a use other than the
+    R48), "History" for a tracker of requests, "End dates" (`product.md` R76), which a tracker of requests has as "Chances to be closed":
+    the chance of each open request to be closed within 6 months, and "probably not before" (`machine-learning.md` R71). No box is greyed: a use other than the
     links that is ticked for requests without "History" is refused at the boxes, "These uses need all the requests of
     the project: tick "History", or keep "Links" alone.";
-  - *"HERMES may write there"*, a box of its own (`product.md` R7);
+  - *"HERMES may write there"*, a box of its own (`product.md` R7), which says what: in a request, the links that a person confirms, as a
+    relation or a line of its description, and the steering section when one is set (`product.md` R77);
   - *"Add this tracker"*, then what the person must know first: the name that the tracker they already have takes
     (R24), the variable to rename (R24), and, without a token, "HERMES will read this tracker once it has a token:
     type it above, or start HERMES with the variable <name>."
@@ -732,7 +734,7 @@ None: the profile file, its copy ".bak" next to it, and the keyring, where each 
   the page says which one to tick rather than taking the others away. A connector that lists no work items would bring
   the greying back.
 - **"We work in it" is offered for a Redmine too** (2026-12-30, #461): a team may steer there what HERMES only reads. It ticks every
-  use, and not "HERMES may write there", which concerns the steering section alone.
+  use, and not "HERMES may write there", as the requests are those of another team.
 - **The pages of the trackers change the JSON of the file, not a model of it** (2026-12-28, #284; the boxes first,
   every key of a tracker since 2026-12-30, #461): the file is read, the keys of one tracker set or removed, and
   written back, so no key that HERMES does not know of is lost. Rejected: writing the profile from what was read,

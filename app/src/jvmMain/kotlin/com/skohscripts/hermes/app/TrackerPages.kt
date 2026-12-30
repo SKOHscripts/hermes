@@ -169,7 +169,7 @@ internal fun Saving.trackerCards(here: TrackersHere): List<TrackerCard>? = track
         val boxes = trackerBoxes(tracker)
         val example = isExample(tracker)
         val runs = (if (boxes.history) settings.place else settings.place.first to "") in running
-        val used = Part.entries.filter { it in boxes.ticked }.map { message("settings.part.${it.key}") } + listOfNotNull(message("trackers.history").takeIf { !delivers(tracker) && boxes.history }, message("trackers.dates").takeIf { boxes.dates })
+        val used = Part.entries.filter { it in boxes.ticked }.map { message("settings.part.${it.key}") } + listOfNotNull(message("trackers.history").takeIf { !delivers(tracker) && boxes.history }, message(datesOf(tracker)).takeIf { boxes.dates })
         val state = listOfNotNull(
             message(if (tracker.writes) "trackers.access.write" else "trackers.access.read") to null,
             if (here.refused(settings)) message("trackers.token.refused") to "error" else when (val state = stateOf(trackers.secretOf(tracker), env, keyring!!)) {
@@ -425,6 +425,9 @@ internal fun beyondMemory(requests: Int, memory: Long = Runtime.getRuntime().max
     return if (requests <= held) null else message("trackers.test.long", held, decimal(gigabytes, 1), ceil(requests / REQUESTS_PER_GB.toDouble()).toInt())
 }
 
+/** What HERMES calls the `dates` of [tracker] (settings R19, R21). */
+private fun datesOf(tracker: JsonObject) = if (delivers(tracker)) "trackers.dates" else "trackers.dates.requests"
+
 /** The boxes of the uses of [tracker] (settings R21), ticked as [uses] says. */
 private fun FlowContent.usesFields(tracker: JsonObject, uses: Uses) {
     fieldSet {
@@ -435,7 +438,9 @@ private fun FlowContent.usesFields(tracker: JsonObject, uses: Uses) {
         val first = if (delivers(tracker)) Part.entries else listOf(Part.LINKS)
         first.forEach(::part)
         if (!delivers(tracker)) box("history", "yes", message("trackers.history"), message("trackers.history.help"), uses.history)
-        box("dates", "yes", message("trackers.dates"), message("trackers.dates.help"), uses.dates)
+        // What a request gets is a chance and a "probably not before", never an end (machine-learning R71).
+        val dates = datesOf(tracker)
+        box("dates", "yes", message(dates), message("$dates.help"), uses.dates)
         (Part.entries - first.toSet()).forEach(::part)
     }
     fieldSet {
