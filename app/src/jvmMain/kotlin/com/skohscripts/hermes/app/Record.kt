@@ -12,7 +12,9 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.backlog.Hierarchy
 import com.skohscripts.hermes.core.backlog.projectHierarchy
+import com.skohscripts.hermes.core.forecast.FORECAST_SEED
 import com.skohscripts.hermes.core.forecast.FlowItem
+import com.skohscripts.hermes.core.learning.ADDITIONS
 import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.learning.Measure
 import com.skohscripts.hermes.core.learning.Past
@@ -20,6 +22,8 @@ import com.skohscripts.hermes.core.learning.PastRelease
 import com.skohscripts.hermes.core.learning.REPLAYED_KINDS
 import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.Selection
+import com.skohscripts.hermes.core.learning.Trial
+import com.skohscripts.hermes.core.learning.additionsTrial
 import com.skohscripts.hermes.core.learning.contributions
 import com.skohscripts.hermes.core.learning.copiesToKeep
 import com.skohscripts.hermes.core.learning.copyIsDue
@@ -51,18 +55,21 @@ import com.skohscripts.hermes.storage.LearningCopies
 import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.NewerStoreException
+import com.skohscripts.hermes.storage.NotUpgradedException
 import com.skohscripts.hermes.storage.ProjectCounts
 import com.skohscripts.hermes.storage.RecordCounts
 import com.skohscripts.hermes.storage.SavedBase
 import com.skohscripts.hermes.storage.SavedForm
 import com.skohscripts.hermes.storage.Sealed
 import com.skohscripts.hermes.storage.StoreFiles
+import com.skohscripts.hermes.storage.TrainingRun
 import com.skohscripts.hermes.storage.notInClear
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -178,6 +185,12 @@ internal fun deleteRestoreLeftovers(directory: Path) {
     Files.deleteIfExists(directory.resolve(GIVEN_FILE))
 }
 
+/** What starts a training (machine-learning R62), as the base keeps it. */
+private const val REFRESHED = "refresh"
+private const val SWITCHED_ON = "switch"
+private const val RESTORED = "restore"
+internal const val STARTED = "start"
+
 /**
  * What the replay of the past of the releases gave (machine-learning R64): their [past], and the projects of the base whose history [waits] to be read in part;
  * [ofProduct] adds the delivered product releases, for the dates of a product release alone (product R35).
@@ -193,9 +206,12 @@ private class ReplayedProject(val from: Int, val releases: List<PastRelease>, va
 /**
  * What the records of a product share, one for each tracker (product R8): the base, the turn of its writes, its copies, its
  * restore and the replay of its past, which reads the start dates of the releases in the [milestones] of the cache, and the
- * [selection] of the projects that teach the others (R67), that of the profile until one is saved.
+ * [selection] of the projects that teach the others (R67), that of the profile until one is saved, and whether learning is on
+ * ([learns], R1), as the profile says until it is turned on or off.
  */
-private class SharedBase(opened: LearningStore, val copies: LearningCopies, @Volatile var selection: Selection, val milestones: (apiUrl: String, project: String) -> List<Milestone>) {
+private class SharedBase(
+    opened: LearningStore, val copies: LearningCopies, @Volatile var selection: Selection, @Volatile var learns: Boolean, val milestones: (apiUrl: String, project: String) -> List<Milestone>,
+) {
     // Replaced by a restore, in its turn (machine-learning R44).
     @Volatile
     var base: LearningStore = opened
@@ -215,6 +231,10 @@ private class SharedBase(opened: LearningStore, val copies: LearningCopies, @Vol
 
     /** The profile that each project of the base is followed or read for: its near-final states and its windows are those of the pages. */
     val profiles = ConcurrentHashMap<BaseProject, Profile>()
+
+    /** The followed projects, each with a training of its own, and what the last one of the run gave each (machine-learning R18). */
+    val learners: MutableSet<BaseProject> = ConcurrentHashMap.newKeySet()
+    val trained = ConcurrentHashMap<BaseProject, Trained>()
 
     /** What the last replay gave, `null` until the first one of the run ends, and the one that runs. */
     @Volatile
@@ -269,7 +289,7 @@ internal class Record private constructor(
     constructor(
         opened: LearningStore, profile: Profile, directory: Path, err: (String) -> Unit, clock: Clock = Clock.systemUTC(), keys: CopyKeys? = null,
         milestones: (apiUrl: String, project: String) -> List<Milestone> = { _, _ -> emptyList() },
-    ) : this(SharedBase(opened, LearningCopies(directory.resolve(COPIES_DIRECTORY), keys), profile.learning.selection(), milestones), profile, directory, err, clock, keys) {
+    ) : this(SharedBase(opened, LearningCopies(directory.resolve(COPIES_DIRECTORY), keys), profile.learning.selection(), profile.learning?.enabled == true, milestones), profile, directory, err, clock, keys) {
         // What a copy or a file on request left when HERMES stopped: nothing is being written at a start.
         runCatching { copies.tidy() }
     }
@@ -304,7 +324,10 @@ internal class Record private constructor(
 
     init {
         for (path in sources) shared.profiles.putIfAbsent(BaseProject(delivery.apiUrl, path), profile)
-        project?.let { shared.profiles[it] = profile }
+        project?.let {
+            shared.profiles[it] = profile
+            shared.learners += it
+        }
     }
 
     /** What the last replay of the past of the releases gave (machine-learning R64); `null` until the first one of the run ends. */
@@ -322,6 +345,33 @@ internal class Record private constructor(
             shared.past = shared.past?.let { shared.replayed(it.past.releases, it.waits) }
         }
     }
+
+    /** Whether learning is on (machine-learning R1), and then what the last training of the run gave the project, `null` before it. */
+    val learns: Boolean get() = shared.learns
+    val trained: Trained? get() = if (learns) project?.let(shared.trained::get) else null
+
+    /** Has learning [on] or off from now on (machine-learning R1): the job of the training that starts at once, on the releases already replayed, `null` without one. */
+    fun learn(on: Boolean): Job? = synchronized(shared) {
+        if (on == shared.learns) return null
+        shared.learns = on
+        if (on) replay(SWITCHED_ON) else null
+    }
+
+    /** Has the pages follow the [settings] that were saved, without a restart (machine-learning R1, R67). */
+    fun serve(settings: LearningSettings?) {
+        select(settings.selection())
+        learn(settings?.enabled == true)
+    }
+
+    /** Records in the background what a page [said] of a [subject] today by a learned [use] (machine-learning R19): no page waits for it. */
+    fun showed(use: String, subject: String, said: String) {
+        val own = project ?: return
+        val day = today()
+        background.launch { writing { if (base.holds(own)) base.recordPrediction(own.tracker, own.project, use, subject, day, said) } }
+    }
+
+    /** The trainings of a [use] for the project that the base keeps, the last first (machine-learning R62). */
+    suspend fun trainings(use: String): List<TrainingRun> = project?.let { own -> turn.withLock { io { base.trainings(own.tracker, own.project, use) } } }.orEmpty()
 
     /** Gives the connector of a learning source, which reads and never writes (R7); set once the trackers are known. */
     @Volatile
@@ -429,14 +479,15 @@ internal class Record private constructor(
 
     /**
      * Starts the replay of the past of the releases in the background (machine-learning R64), once the one that runs has
-     * ended, and answers its job: no page waits for it. A failure is said and leaves what the last one gave (R41).
+     * ended, and answers its job: no page waits for it. A failure is said and leaves what the last one gave (R41). With learning on,
+     * the trainings follow, which bear the [cause] (R18, R62).
      */
-    fun replay(): Job = synchronized(shared) {
+    fun replay(cause: String = REFRESHED): Job = synchronized(shared) {
         val before = shared.replaying
         background.launch {
             before?.join()
             try {
-                replayPast()
+                replayPast(cause)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -447,7 +498,7 @@ internal class Record private constructor(
     }
 
     /** Replays each project of the base whose content changed since it was last replayed, with the settings of the pages. */
-    private suspend fun replayPast() {
+    private suspend fun replayPast(cause: String) {
         class Held(val project: BaseProject, val waits: Boolean, val items: List<FlowItem>, val events: List<RecordedEvent>, val milestones: List<Milestone>)
         val held = turn.withLock {
             io {
@@ -496,6 +547,40 @@ internal class Record private constructor(
         // Under the lock of [select]: a selection saved meanwhile is the one that serves.
         synchronized(shared) {
             shared.past = shared.replayed(past, held.filter { it.waits }.map { it.project }.toSet())
+        }
+        if (shared.learns) for (one in held) if (one.project in shared.learners) {
+            train(one.project, one.items, one.events, one.milestones, shared.profiles[one.project]?.dependencies?.nearFinalStates.orEmpty(), cause)
+        }
+    }
+
+    private fun LearningStore.holds(project: BaseProject): Boolean = projects().any { it.tracker == project.tracker && it.project == project.project }
+
+    /**
+     * Trains the additions of a [learner] (machine-learning R11, R18, R27): their replay on its past, what became of the ranges
+     * that the pages showed (R19), and the record of the training (R62), of one that fails too.
+     */
+    private suspend fun train(learner: BaseProject, items: List<FlowItem>, events: List<RecordedEvent>, milestones: List<Milestone>, nearFinal: List<String>, cause: String) {
+        val at = now()
+        fun run(report: String?, failure: String? = null) = TrainingRun("$at", Duration.between(at, now()).toMillis(), cause, FORECAST_SEED.toLong(), report, failure)
+        val (tracker, path) = learner
+        try {
+            val trial = additionsTrial(past!!.past.releases.filter { it.project == learner })
+            val over = outcomes(turn.withLock { io { base.predictions(tracker, path, ADDITIONS) } }, items, events, milestones, nearFinal)
+            turn.withLock {
+                io {
+                    // What was forgotten meanwhile stays so (R8), here and on a failure.
+                    if (!base.holds(learner)) return@io
+                    base.settle(tracker, path, ADDITIONS, over, today())
+                    base.recordTraining(tracker, path, ADDITIONS, run(Json.encodeToString(Trial.serializer(), trial)))
+                    shared.trained[learner] = Trained(today(), trial, worthOf(base.predictions(tracker, path, ADDITIONS)))
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val failure = e.message ?: e::class.java.simpleName
+            err("learning base: the training failed: $failure")
+            writing { if (base.holds(learner)) base.recordTraining(tracker, path, ADDITIONS, run(null, failure)) }
         }
     }
 
@@ -905,7 +990,8 @@ internal class Record private constructor(
         failing = false
         copyFailure = null
         shared.past = null
-        replay()
+        shared.trained.clear()
+        replay(RESTORED)
         Restored(ready.from, content, kept)
     }
 
@@ -922,11 +1008,12 @@ internal class Record private constructor(
         val deleted = turn.withLock {
             io {
                 base.forget()
-                copies.clear().size
+                copies.clear()
             }
         }
         copyFailure = null
         shared.past = null
+        shared.trained.clear()
         replay()
         return deleted
     }
@@ -983,8 +1070,8 @@ private fun setAside(file: Path, day: String, seal: ByteArray? = null): Path {
 /**
  * Opens the record of [profile] in the data [directory] (machine-learning R38, R41, R43): `null` for a profile that
  * turns the record off, whose base is then left as it is. A base that a newer HERMES wrote is left as it is too,
- * and nothing is recorded during the run. A base that does not open otherwise, or that fails its check, is set
- * aside, unchanged, and an empty one records in its place. Each case is said on the error output. On an encrypted
+ * and nothing is recorded during the run; so is a sound base of an older version that cannot be copied or upgraded (R41). A base
+ * that does not open otherwise, or that fails its check, is set aside, unchanged, and an empty one records in its place. Each case is said on the error output. On an encrypted
  * installation the base opens with its key, drawn from the [key] of the installation, and a base set aside stays
  * encrypted as it was (encryption R7). The [milestones] of the cache say when the releases of the past started (R64).
  */
@@ -1002,15 +1089,18 @@ internal fun openRecord(
         return null
     }
     val baseKey = key?.of(KeyUse.LEARNING)
+    val today = LocalDate.now(clock.withZone(ZoneId.systemDefault()))
     val base = try {
         createDataDirectory(directory)
-        LearningStore.open(file, baseKey)
+        LearningStore.open(file, baseKey, keeps = today)
     } catch (e: NewerStoreException) {
+        return notRecorded(e).also { LearningStore.copyBefore(file, baseKey)?.let { err("To go back to this HERMES, put the copy $it in the place of that file: what was recorded since that copy is lost.") } }
+    } catch (e: NotUpgradedException) {
         return notRecorded(e)
     } catch (e: Exception) {
         if (!Files.isRegularFile(file)) return notRecorded(e)
         try {
-            val aside = setAside(file, LocalDate.now(clock.withZone(ZoneId.systemDefault())).toString(), key?.of(KeyUse.COPIES))
+            val aside = setAside(file, "$today", key?.of(KeyUse.COPIES))
             err("learning base $file: ${e.message}")
             err("The base was set aside as ${aside.fileName}, and an empty one records again; the copies of $COPIES_DIRECTORY/ are kept until it is dealt with.")
             LearningStore.open(file, baseKey)

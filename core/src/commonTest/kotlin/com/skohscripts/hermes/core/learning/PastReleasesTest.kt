@@ -42,7 +42,7 @@ class PastReleasesTest {
         val found = replay(others + release, milestones = listOf(milestone)).single()
         assertEquals(LocalDate.parse(day(84)), found.end)
         fun case(offset: Int, forecast: Int, projected: Int, took: Int) = PastCase(LocalDate.parse(day(offset)), forecast, forecast, projected, took)
-        assertEquals(listOf(case(10, 42, 38, 74), case(24, 35, 32, 60), case(38, 28, 24, 46), case(52, 21, 18, 32), case(66, 14, 10, 18)), found.cases)
+        assertEquals(listOf(case(10, 42, 38, 74), case(24, 35, 32, 60), case(38, 28, 24, 46), case(52, 21, 18, 32), case(66, 14, 10, 18)), found.cases.map { it.copy(open = 0, total = 0) })
         // Without a milestone, the release starts on the first day a work item entered it.
         assertEquals(found.cases, replay(others + release).single().cases)
     }
@@ -65,6 +65,24 @@ class PastReleasesTest {
         // Of twenty-one, the last one is done a year later: the release ended with the twentieth.
         val slow = (1..20).map { closed(it.toLong(), 3 * it, "0.2") } + closed(21, 400, "0.2")
         assertEquals(listOf(day(60)), ends(slow))
+    }
+
+    /**
+     * machine-learning R27: what a release gains after a day is what enters it later and is in it at its end: closed before it
+     * entered or not, but neither what entered on that day nor what left since. The same count settles a range that a page showed.
+     */
+    @Test
+    fun countsWhatIsAdded() {
+        val late = listOf(closed(560, 70, "0.2") to 20, closed(563, 5, "0.2") to 30, closed(564, 75, "0.2") to 24)
+        val gone = closed(562, 300)
+        val items = others + release + late.map { it.first } + gone
+        val events = (others + release).flatMap { events(it) } + late.flatMap { (item, entered) -> events(item, entered) } + events(gone) +
+            RecordedEvent(562, day(20), EventKind.RELEASE_ENTERED, "0.2") + RecordedEvent(562, day(60), EventKind.RELEASE_LEFT, "0.2")
+        val cases = replay(items, events).single().cases
+        assertEquals(listOf(10, 24, 38, 52, 66).map { day(it) }, cases.map { "${it.day}" })
+        assertEquals(listOf(Triple(11, 12, 3), Triple(12, 15, 1), Triple(10, 16, 0), Triple(8, 16, 0), Triple(5, 15, 0)), cases.map { Triple(it.open, it.total, it.added) })
+        val days = listOf(10, 24, 66, 85).map { LocalDate.parse(day(it)) }
+        assertEquals(mapOf("0.2" to mapOf(days[0] to 3, days[1] to 1, days[2] to 0), "0.3" to emptyMap()), gained(items, events, mapOf("0.2" to days, "0.3" to days)))
     }
 
     /** machine-learning R15: a case reads the events of its day and before; what happens after it changes what the release took, and nothing of what was forecast. */

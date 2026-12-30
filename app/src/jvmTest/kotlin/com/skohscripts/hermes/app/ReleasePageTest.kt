@@ -147,6 +147,12 @@ class ReleasePageTest {
         )) assertTrue(part in section, "$part\n$section")
         assertEquals(listOf("work items remaining: 2 (≈ 1.7 units)", "projected end: $end [+${due.daysUntil(end)} d]"), dashboardFigures(section).subList(1, 3))
         assertTrue("<p>Projected end with scope margin: ${Workdays.addBusinessDays(today, 67, holidays)}.</p>" in section, section)
+
+        // Without a start date, as on GitHub, nothing says what was added: neither the growth nor that end.
+        store.replaceProjectCache(API, PROJECT, items, listOf(milestone.copy(startDate = null)))
+        val undated = section()
+        assertFalse("cope growth" in undated || "scope margin" in undated, undated)
+        assertTrue("projected end: $end [+${due.daysUntil(end)} d]" in dashboardFigures(undated), undated)
     }
 
     /**

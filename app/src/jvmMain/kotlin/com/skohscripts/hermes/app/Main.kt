@@ -524,7 +524,7 @@ private suspend fun serve(
         val dryRun = dryRuns[ofLinks]
         val trackers = reach(product, tokens, dryRuns, stores) { outbound.client(it, err) }
         // Once the record of each tracker is known: the corrected dates are there before the first refresh (machine-learning R64).
-        stores.record?.replay()
+        stores.record?.replay(STARTED)
         val requests = profile.requestTracker?.let { tracker ->
             dryRun.lock(RedmineTracker(tracker.apiUrl, requestKey::give, outbound.client(tracker.apiUrl, err), descriptionWrites = sectionWrites(profile, stores.store)))
         }
@@ -589,7 +589,7 @@ private suspend fun serve(
         sharePages(link, notice)
         // The secrets that run, by the field of the page that stores each.
         val live = product.trackers.map { tokenOf(product, it.deliveryTracker.name).field }.zip(tokens).toMap() + (REQUEST_KEY to requestKey)
-        settingsPage(product, profileFile, dataFolder, env, keyring, notice, door, menu, live, restarts = desktop.window) { record?.select(it) }
+        settingsPage(product, profileFile, dataFolder, env, keyring, notice, door, menu, live, restarts = desktop.window) { record?.serve(it) }
         labelWordsPage(ready.trackers, product, profileFile, store, notice, restarts = desktop.window)
         val history = HistoryReading(ready.trackers, store, err)
         refreshRoute(ready.trackers, store, notice, err, refreshing, auto, history)
@@ -608,6 +608,7 @@ private suspend fun serve(
         productPage(ready.trackers, store, notice, insights)
         learningPage(profile, record, dataFolder, saidOfTheBase, notice, door?.elsewhere ?: { false })
         trainingPage(ready.trackers, store, profileFile, notice)
+        learningSwitch(record, profileFile, notice)
         toDoPage(ready.trackers, store, notice, product.without(Part.QUEUES), insights)
         reportPage(ready.trackers, store, notice, product.without(Part.REPORT), insights)
         themesPages(ready.trackers, store, notice, err, product.without(Part.BACKLOG), insights)

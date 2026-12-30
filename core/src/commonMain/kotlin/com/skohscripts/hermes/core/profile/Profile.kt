@@ -108,7 +108,7 @@ data class WeeklyReportSettings(val flagLabel: String? = null)
 
 /**
  * What the learning base reads of a profile (machine-learning R36, R38, R42): whether the history of the project is
- * recorded, which it is without the key, the projects kept out of the base, each by its path, whether the
+ * recorded, which it is without the key, whether learning is [enabled] (R1), which it is not without the key, the projects kept out of the base, each by its path, whether the
  * [comments] people wrote are read (R39), which they are without the key, the learning [sources], other projects of
  * the delivery tracker read for the base only (R7), and the automatic copies kept: those of [backupDays] days and
  * the first one of [backupWeeks] weeks; the projects [unselected], which teach nothing to the others, and how far the
@@ -124,6 +124,7 @@ data class LearningSettings(
     val sources: List<String> = emptyList(),
     val unselected: List<String> = emptyList(),
     val datesReach: String = Reach.SELECTED.key,
+    val enabled: Boolean = false,
 )
 
 /**
@@ -522,6 +523,7 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("insights.hidden", ValueType.STRINGS, required = false, minLength = 1, minItems = 0, allowed = InsightKind.entries.map { it.name }),
     ProfileRule("learning", ValueType.OBJECT, required = false),
     ProfileRule("learning.record", ValueType.BOOLEAN, required = false),
+    ProfileRule("learning.enabled", ValueType.BOOLEAN, required = false),
     ProfileRule("learning.excluded", ValueType.STRINGS, required = false, minLength = 1, minItems = 0),
     ProfileRule("learning.sources", ValueType.STRINGS, required = false, minLength = 1, minItems = 0, maxItems = 50),
     ProfileRule("learning.comments", ValueType.BOOLEAN, required = false),
@@ -592,6 +594,7 @@ internal fun decodeProfile(root: JsonElement): Profile {
     profile.priorities?.let { problems += stakeholderProblems(it) }
     if (profile.deliveryTracker.provider == GITHUB && !GITHUB_PROJECT.matches(profile.deliveryTracker.project)) problems += "deliveryTracker.project: a GitHub project is written owner/repository"
     if (profile.priorities?.steeringBlock != null && profile.dependencies == null) problems += "priorities.steeringBlock: needs dependencies.steeringMarkers"
+    if (profile.learning?.enabled == true && !profile.learning.record) problems += "learning.enabled: needs learning.record"
     if (problems.isNotEmpty()) throw ProfileException(problems)
     val country = profile.forecast.holidayCountry
     if (country != null && !PublicHolidays.isSupported(country)) throw ProfileException(listOf("forecast.holidayCountry: no holiday calendar for $country"))

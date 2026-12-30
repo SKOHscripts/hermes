@@ -249,10 +249,11 @@ cannot know it is not made (R16).
 | `release-note` | a release was finished: a closed milestone with 3 closed work items or more, delivered ones (`product.md` R12), the last of which was closed within the last 14 days; of several, the last one finished | the project has a draft; with several trackers, one of them has | ""<milestone>" ended with <n> work items delivered: a release note can be drafted from them." |
 | `workbook` | the profile names other stakeholders than `priorities.owner`, and 5 requests or more, linked with a work item and not finished (closed, or of a status that ends one, `links.md` R27), have no rating from any of them | a workbook was imported once | "<n> requests wait for the rating of other stakeholders: a workbook collects the ratings in one file." |
 | `initiatives` | 2 themes or more have open work items, and the queues of "To do" leave out 20 lines or more | the project has initiatives | ""To do" leaves out <n> lines: initiatives say which themes come first." |
+| `learning` | a milestone is open, and the record knows 5 delivered releases of the project or more (`machine-learning.md` § The past of the releases) | learning is on (`machine-learning.md` R1) | "HERMES knows <n> past releases of this project: it can learn from them how many work items will still be added to the next ones." |
 
 The figure of `dry-run` counts synchronisations. `workbook` reads the tracker of the page "Links" (`product.md` R49).
-`dry-run` reads each tracker, `release-note` each one that takes part in the releases and `initiatives` each one that
-takes part in the queues (`product.md` R48); these three name, in a product of several, the first where the sign holds.
+`dry-run` and `learning` read each tracker, `release-note` each one that takes part in the releases and `initiatives` each
+one that takes part in the queues (`product.md` R48); these four name, in a product of several, the first where the sign holds.
 The lines that `initiatives` counts are those that the list of this tracker alone leaves out, which the filter of "To
 do" shows. The version of "New in HERMES <version>" is the latest that brought one of the features it names; a role
 whose version HERMES does not know, as it never answered the tour, is told nothing new. An answer to a tip counts only
@@ -331,7 +332,8 @@ The bounds of these texts, the four names of a tile, the 7 days and the 4 weeks,
   (`TipsTest.kt::onlyTheHomePageShowsATip`).
 - R16: for each tip, one test where it shows, one just under its sign, one where the feature was used; that of the
   initiatives also with a profile that names themes and no queue (`TipsTest.kt::everyTipHasASignAndAProof`); that of the
-  release note with three trackers, one of them out of the releases (`TipsTest.kt::namesTheTrackerOfTheRelease`).
+  release note with three trackers, one of them out of the releases (`TipsTest.kt::namesTheTrackerOfTheRelease`);
+  that of learning (`TipsTest.kt::namesWhatLearningWouldAdd`).
 - R17: `TipsTest.kt::answersATip`.
 - R18: `TipsTest.kt::waitsBetweenTwoTips`, `TipsTest.kt::staysUntilItIsAnswered`.
 - R19: `TipsTest.kt::namesWhatCameSinceTheVersionSeen`, for an administrator and a reader; `TipsTest.kt::announcesTheNextVersion`,
@@ -533,6 +535,8 @@ Chosen while building the tips (#339), on 2026-12-27:
 - **Which tip was shown is not kept** (R18): opening a page writes nothing, so the order alone chooses.
 - **The history is read in the language in use**: after a change of language, the runs held back before count for
   nothing, and the tip `dry-run` comes 3 synchronisations later.
+- **The tip `learning` asks for 5 releases** (2026-12-30, #220), and not for one: below, what HERMES would show rests more on
+  public projects than on this one, and the tip promises to learn from its own past.
 - **What the signs of `release-note` and `initiatives` count is kept** for one reading of the project and one day, as
   reading 10,000 work items at each opening is slow. A work item changed by a form counts at the next one.
 

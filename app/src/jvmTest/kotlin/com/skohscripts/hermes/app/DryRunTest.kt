@@ -171,7 +171,7 @@ class DryRunTest {
             Form("/learning/save", false), Form("/learning/restore", false, "copy" to "2026-03-17"), Form("/learning/restore/file", false),
             Form("/learning/restore/open", false, "passphrase" to "the passphrase of a file"), Form("/learning/restore/confirm", false, "confirm" to "on"),
             Form("/learning/restore/give-up", false),
-            Form("/learning/training/selection", false, "reach" to "tracker"), Form("/learning/training/contributions", false),
+            Form("/learning/switch", false, "on" to "yes"), Form("/learning/training/selection", false, "reach" to "tracker"), Form("/learning/training/contributions", false),
             // Turning the mode off changes nothing under the option.
             Form("/sync/dry-run", false, "state" to "off"),
             Form("/login/setup", false), Form("/login", false), Form("/logout", false),

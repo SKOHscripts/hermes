@@ -52,6 +52,9 @@ class Readiness(
 
     val span: ReleaseSpan get() = ReleaseSpan(release, startDate, projectedEnd, dueDate, remaining, risk == Risk.EMPTY)
 
+    /** The end with the scope margin as the pages show it (forecast R32): for a release with a start date, when it is another day. */
+    val shownMargin: LocalDate? get() = projectedEndWithScopeMargin?.takeIf { startDate != null && it != projectedEnd }
+
     /** The days from the due date to [end], negative when early; `null` without one of them. */
     fun slip(end: LocalDate?): Int? = if (end == null) null else dueDate?.daysUntil(end)
 }
@@ -107,7 +110,7 @@ fun stateCosts(durations: List<StateDuration>, items: List<FlowItem>, workflowSt
 /**
  * How much the releases grow after they start (forecast R30): the [items] that entered their release after its
  * start, over those that were there, all releases together; 0 when none was there. A release starts on the start
- * date of its milestone, else on the earliest day one of its items entered it.
+ * date of its milestone; without one it is left out, as nothing says what was planned from what was added.
  */
 fun scopeGrowth(items: List<FlowItem>, milestones: List<Milestone>): Double {
     val starts = milestones.associate { it.title to day(it.startDate) }
@@ -115,7 +118,7 @@ fun scopeGrowth(items: List<FlowItem>, milestones: List<Milestone>): Double {
     var initial = 0
     for ((release, own) in items.filter { !it.release.isNullOrEmpty() }.groupBy { it.release!! }) {
         val entries = own.mapNotNull { day(it.releaseSince) }
-        val start = starts[release] ?: entries.minOrNull() ?: continue
+        val start = starts[release] ?: continue
         added += entries.count { it > start }
         initial += entries.count { it <= start }
     }

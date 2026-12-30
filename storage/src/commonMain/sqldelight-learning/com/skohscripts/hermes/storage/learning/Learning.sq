@@ -171,3 +171,41 @@ DELETE FROM learning_meta WHERE key = ?;
 
 metaKeys:
 SELECT key FROM learning_meta WHERE instr(key, ?) = 1 ORDER BY key;
+
+-- The predictions (R19): the first of a day stays.
+insertPrediction:
+INSERT OR IGNORE INTO learning_prediction (tracker, project, use, subject, day, said) VALUES (?, ?, ?, ?, ?, ?);
+
+changes:
+SELECT changes();
+
+predictionsOfUse:
+SELECT subject, day, said, outcome FROM learning_prediction WHERE tracker = ? AND project = ? AND use = ? ORDER BY day, subject;
+
+settlePrediction:
+UPDATE learning_prediction SET outcome = ?, settled = ? WHERE tracker = ? AND project = ? AND use = ? AND subject = ? AND day = ?;
+
+countPredictions:
+SELECT count(*) FROM learning_prediction;
+
+deletePredictionsOfProject:
+DELETE FROM learning_prediction WHERE tracker = ? AND project = ?;
+
+deleteAllPredictions:
+DELETE FROM learning_prediction;
+
+-- The trainings (R62), the last first.
+insertTraining:
+INSERT OR REPLACE INTO learning_training (tracker, project, use, at, took, cause, seed, report, failure) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+trainingsOfUse:
+SELECT at, took, cause, seed, report, failure FROM learning_training WHERE tracker = ? AND project = ? AND use = ? ORDER BY at DESC;
+
+deleteTraining:
+DELETE FROM learning_training WHERE tracker = ? AND project = ? AND use = ? AND at = ?;
+
+deleteTrainingsOfProject:
+DELETE FROM learning_training WHERE tracker = ? AND project = ?;
+
+deleteAllTrainings:
+DELETE FROM learning_training;

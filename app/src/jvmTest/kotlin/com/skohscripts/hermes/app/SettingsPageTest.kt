@@ -5,6 +5,8 @@ import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.learning.Reach
 import com.skohscripts.hermes.core.learning.Selection
+import com.skohscripts.hermes.core.learning.selection
+import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.PROFILE_RULES
 import com.skohscripts.hermes.core.profile.RETIRED_KEYS
 import com.skohscripts.hermes.core.profile.SteeringBlockSettings
@@ -51,9 +53,9 @@ class SettingsPageTest {
 
     private fun pages(
         file: Path? = this.file, env: Map<String, String> = emptyMap(), keyring: Keyring = this.keyring, live: Map<String, LiveSecret> = emptyMap(), restarts: Boolean = false,
-        product: Product = productOf(example), select: (Selection) -> Unit = {}, check: suspend (HttpClient) -> Unit,
+        product: Product = productOf(example), serve: (LearningSettings?) -> Unit = {}, check: suspend (HttpClient) -> Unit,
     ) = testApplication {
-        application { settingsPage(product, file, folder, env, keyring.takeIf { file != null }, Notice(), live = live, restarts = restarts, select = select) }
+        application { settingsPage(product, file, folder, env, keyring.takeIf { file != null }, Notice(), live = live, restarts = restarts, serve = serve) }
         check(createClient { followRedirects = false })
     }
 
@@ -476,21 +478,24 @@ class SettingsPageTest {
         assertParts(client.form("/settings/profile", edited(stored(), "v:dependencies.requestContext.columns" to "")).bodyAsText(), "<p role=\"alert\">dependencies.requestContext.columns: required key missing</p>")
     }
 
-    /** settings R4: what the dates learn from serves at once (machine-learning R67), whatever is saved with it: it is given to the record, and only another change waits for a restart. */
+    /** settings R4: what the dates learn from and the switch of learning serve at once (machine-learning R1, R67), whatever is saved with them: they are given to the record, and only another change waits for a restart. */
     @Test
     fun usesTheSelectionAtOnce() {
-        val given = mutableListOf<Selection>()
-        pages(select = given::add, restarts = true) { client ->
+        val given = mutableListOf<LearningSettings?>()
+        pages(serve = given::add, restarts = true) { client ->
             assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", edited(stored(), "v:learning.unselected" to "tracker.example.com/group/lib\n", "v:learning.datesReach" to "tracker")).status)
             assertEquals("Settings saved, and in use.", client.notice())
             assertFalse("action=\"/restart\"" in client.get("/settings").bodyAsText())
-            val refused = client.form("/settings/profile", edited(stored(), "v:learning.unselected" to "lib"))
-            assertEquals(HttpStatusCode.BadRequest, refused.status)
+            for (wrong in listOf(arrayOf("v:learning.unselected" to "lib"), arrayOf("v:learning.enabled" to "true", "v:learning.record" to "false"))) {
+                assertEquals(HttpStatusCode.BadRequest, client.form("/settings/profile", edited(stored(), *wrong)).status)
+            }
+            client.form("/settings/profile", edited(stored(), "v:learning.enabled" to "true"))
+            assertEquals("Settings saved, and in use.", client.notice())
             client.form("/settings/profile", edited(stored(), "v:learning.datesReach" to "", "v:learning.backupDays" to "3"))
             assertEquals("Settings saved: restart HERMES to apply them.", client.notice())
         }
         val left = setOf("tracker.example.com/group/lib")
-        assertEquals(listOf(Selection(left, Reach.TRACKER), Selection(left)), given)
+        assertEquals(listOf(Selection(left, Reach.TRACKER) to false, Selection(left, Reach.TRACKER) to true, Selection(left) to true), given.map { it.selection() to it!!.enabled })
     }
 
     /** settings R2: a list whose texts are known is typed one by line as any other, and a text that is not one of them is refused with those that are. */

@@ -27,6 +27,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.LocalDate
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -54,6 +55,12 @@ data class BaseCounts(
 
 /** What the learning base holds of one project: its work items, the [closed] ones among them, and those [waiting] for the first reading of their history. */
 data class ProjectCounts(val tracker: String, val project: String, val items: Long, val closed: Long, val waiting: Long)
+
+/** What a page [said] of a [subject], a release by its title or a work item by its number, on a [day], as JSON, and its [outcome] once it is known (machine-learning R19). */
+data class Prediction(val subject: String, val day: String, val said: String, val outcome: String? = null)
+
+/** A training (machine-learning R62): its instant, how long it [took] in milliseconds, what started it, its seed, and its [report] as JSON, or why it failed. */
+data class TrainingRun(val at: String, val took: Long, val cause: String, val seed: Long, val report: String?, val failure: String? = null)
 
 /**
  * The learning base, one SQLite file apart from the cache (docs/spec/machine-learning.md R5, R41): what is known of
@@ -278,6 +285,8 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         val held = database.learningQueries.itemsOfProject(tracker, project).executeAsList().size
         database.learningQueries.deleteEventsOfProject(tracker, project)
         database.learningQueries.deleteForecastsOfProject(tracker, project)
+        database.learningQueries.deletePredictionsOfProject(tracker, project)
+        database.learningQueries.deleteTrainingsOfProject(tracker, project)
         database.learningQueries.deleteCommentsOfProject(tracker, project)
         database.learningQueries.deleteMentionsOfProject(tracker, project)
         database.learningQueries.deleteMeta("$DESCRIPTIONS_READ $tracker $project")
@@ -354,6 +363,38 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
             RecordedForecast(release, day, p50, p85, p95, scope.toInt(), done.toInt(), dueDate, correctedP50, correctedP85)
         }.executeAsList()
 
+    /** Records what a page [said] of a [subject] on a [day] by a learned [use], as JSON, unless the base holds what it said first that day (machine-learning R19). */
+    fun recordPrediction(tracker: String, project: String, use: String, subject: String, day: String, said: String) = database.transaction {
+        database.learningQueries.insertPrediction(tracker, project, use, subject, day, said)
+        if (database.learningQueries.changes().executeAsOne() > 0) changed()
+    }
+
+    /** What the pages said by a [use] for a project, by day (machine-learning R19). */
+    fun predictions(tracker: String, project: String, use: String): List<Prediction> = database.learningQueries.predictionsOfUse(tracker, project, use, ::Prediction).executeAsList()
+
+    /** Notes on the day [on] what happened to what the pages said by a [use] (machine-learning R19): [settled] holds each prediction with its outcome. */
+    fun settle(tracker: String, project: String, use: String, settled: List<Prediction>, on: String) = database.transaction {
+        for (one in settled) database.learningQueries.settlePrediction(one.outcome, on, tracker, project, use, one.subject, one.day)
+        if (settled.isNotEmpty()) changed()
+    }
+
+    /**
+     * Records a [training] of a [use] for a project (machine-learning R62). The base keeps the last one that ended on each of the
+     * [TRAINING_DAYS] most recent days, and the last one that failed until another ends.
+     */
+    fun recordTraining(tracker: String, project: String, use: String, training: TrainingRun) = database.transaction {
+        val days = mutableSetOf(training.at.take(10))
+        for (one in trainings(tracker, project, use)) {
+            val goes = if (training.failure != null) one.failure != null else one.failure != null || !days.add(one.at.take(10)) || days.size > TRAINING_DAYS
+            if (goes) database.learningQueries.deleteTraining(tracker, project, use, one.at)
+        }
+        database.learningQueries.insertTraining(tracker, project, use, training.at, training.took, training.cause, training.seed, training.report, training.failure)
+        changed()
+    }
+
+    /** The trainings of a [use] for a project that the base keeps, the last first (machine-learning R62). */
+    fun trainings(tracker: String, project: String, use: String): List<TrainingRun> = database.learningQueries.trainingsOfUse(tracker, project, use, ::TrainingRun).executeAsList()
+
     /** What the base holds, for the learning page (machine-learning R35). */
     fun counts(): BaseCounts {
         val q = database.learningQueries
@@ -375,6 +416,8 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         database.transaction {
             database.learningQueries.deleteAllEvents()
             database.learningQueries.deleteAllForecasts()
+            database.learningQueries.deleteAllPredictions()
+            database.learningQueries.deleteAllTrainings()
             database.learningQueries.deleteAllComments()
             database.learningQueries.deleteAllMentions()
             database.learningQueries.deleteAllItems()
@@ -396,7 +439,7 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         val q = database.learningQueries
         return BaseContent(
             q.countItems().executeAsOne(), q.countEvents().executeAsOne(), q.countForecasts().executeAsOne(),
-            q.meta(SINCE).executeAsOneOrNull(), q.meta(LAST).executeAsOneOrNull(), q.countComments().executeAsOne(),
+            q.meta(SINCE).executeAsOneOrNull(), q.meta(LAST).executeAsOneOrNull(), q.countComments().executeAsOne(), q.countPredictions().executeAsOne(),
         )
     }
 
@@ -445,6 +488,9 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
     override fun close() = driver.close()
 
     companion object {
+        /** The most recent days that keep their training (machine-learning R62). */
+        private const val TRAINING_DAYS = 730
+
         /** The day the record began, kept in the base itself. */
         private const val SINCE = "recordSince"
 
@@ -476,13 +522,24 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
          * base of a newer HERMES ([NewerStoreException]), a file that is no learning base (the rules of
          * [LocalStore.open], storage R1 to R4), or a base that fails the check of SQLite (machine-learning R43). With
          * a [key], 32 bytes, the file is encrypted with it, and only so (encryption R7).
+         *
+         * The base of the installation is opened on the day [keeps]: a copy of what an older version held is kept before its
+         * upgrade (R41), and a base that is sound but cannot be copied or upgraded is left as it is ([NotUpgradedException]).
          */
-        fun open(file: Path, key: ByteArray? = null): LearningStore {
+        fun open(file: Path, key: ByteArray? = null, keeps: LocalDate? = null): LearningStore {
             val driver = storeDriver(file, key)
             try {
                 val database = LearningDatabase(driver)
                 val schema = LearningDatabase.Schema
-                database.transaction {
+                val held = driver.long("PRAGMA user_version")
+                val copy = if (keeps != null && held in 1 until schema.version) {
+                    // Damaged, it is set aside (R43): it is not one that waits for room on the disk.
+                    driver.check(file)
+                    UpgradeCopies.keep(file, held, key, keeps)
+                } else {
+                    null
+                }
+                fun upgraded() = database.transaction {
                     val version = driver.long("PRAGMA user_version")
                     when {
                         version > schema.version -> throw NewerStoreException(
@@ -498,14 +555,28 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
                         }
                     }
                 }
-                // SQLite's own check of the file, which reads it once: a quarter of a second for 100,000 work items.
-                val check = driver.text("PRAGMA quick_check(1)")
-                if (check != "ok") throw StoreOpenException("The learning base $file fails the check of SQLite: $check")
+                try {
+                    upgraded()
+                } catch (e: Exception) {
+                    if (copy == null) throw e
+                    throw NotUpgradedException("The learning base $file was not upgraded: ${e.message ?: e::class.java.simpleName}. Nothing was changed in it, and the copy $copy holds the same.")
+                }
+                driver.check(file)
+                if (copy != null) UpgradeCopies.prune(file, copy)
                 return LearningStore(driver, database)
             } catch (e: Throwable) {
                 driver.close()
                 throw e
             }
+        }
+
+        /** The copy that this HERMES can go back to when a newer one upgraded the base [file] (machine-learning R41); `null` when none did, or no copy is left. */
+        fun copyBefore(file: Path, key: ByteArray? = null): Path? = UpgradeCopies.before(file, LearningDatabase.Schema.version, key)
+
+        /** SQLite's own check of the [file], which reads it once: a quarter of a second for 100,000 work items. */
+        private fun JdbcSqliteDriver.check(file: Path) {
+            val check = text("PRAGMA quick_check(1)")
+            if (check != "ok") throw StoreOpenException("The learning base $file fails the check of SQLite: $check")
         }
 
         /**

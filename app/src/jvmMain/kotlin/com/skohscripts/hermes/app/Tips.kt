@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.guards.isFinishedStatus
 import com.skohscripts.hermes.core.history.HistoryEntry
+import com.skohscripts.hermes.core.learning.WORTH_RELEASES
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
@@ -120,10 +121,10 @@ internal class Tips(
             // Read once, by the first sign that needs them.
             val items = lazy { counted(delivery) }
             // Read in turn: a sign costs nothing while a tip before it shows.
-            sequenceOf(NEW to { news(answers, here, viewer) }, "dry-run" to ::dryRun, "release-note" to { releaseNote(items) }, "workbook" to ::workbook, "initiatives" to { initiatives(items) })
+            sequenceOf(NEW to { news(answers, here, viewer) }, "dry-run" to ::dryRun, "release-note" to { releaseNote(items) }, "workbook" to ::workbook, "initiatives" to { initiatives(items) }, "learning" to ::learning)
                 .filterNot { (id) -> kept?.text(id)?.let { it == ENDED || date(it)?.let { day -> today() < day } == true } == true }
                 // A feature that is not available has no tip.
-                .filter { (id) -> id == NEW || here.refuses(feature(id), viewer) == null }
+                .filter { (id) -> id == NEW || features.find { it.id == id }?.let { here.refuses(it, viewer) == null } == true }
                 // A sign that cannot be read gives no tip, and never breaks the page.
                 .firstNotNullOfOrNull { (_, sign) -> runCatching(sign).getOrNull() }
         }
@@ -207,6 +208,16 @@ internal class Tips(
         return tip("initiatives", one.said(message("tip.initiatives", cut)))
     }
 
+    /** Learning is off while the past of a project could teach what its next releases will gain (machine-learning R1, R27). */
+    private fun learning(): Tip? {
+        if (trackers.any { it.record?.learns == true }) return null
+        return trackers.firstNotNullOfOrNull { one ->
+            val known = one.record?.past?.past?.releases.orEmpty().count { it.project == one.record?.project }
+            val settings = one.profile.deliveryTracker
+            if (known < WORTH_RELEASES || store.milestones(settings.apiUrl, settings.project).none { it.open }) null else tip("learning", one.said(message("tip.learning", known)))
+        }
+    }
+
     /** The lines that the queues of "To do" leave out for the tracker of this [profile]; none while fewer than two themes have open work items. */
     private fun linesLeftOut(profile: Profile, items: Lazy<List<WorkItem>>, settings: ToDoSettings): Int {
         val of = profile.deliveryTracker
@@ -236,7 +247,7 @@ internal class Tips(
         }
         val id = fields["tip"]
         val answer = fields["answer"]
-        if (id !in listOf(NEW, "dry-run", "release-note", "workbook", "initiatives") || answer !in listOf("show", "later", "over")) return "/"
+        if (id !in listOf(NEW, "dry-run", "release-note", "workbook", "initiatives", "learning") || answer !in listOf("show", "later", "over")) return "/"
         val here = here(call)
         return withContext(Dispatchers.IO) {
             val before = store.guide(viewer?.role)

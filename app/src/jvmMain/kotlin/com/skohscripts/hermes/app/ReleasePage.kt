@@ -1,6 +1,9 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.backlog.BacklogFilter
+import com.skohscripts.hermes.core.learning.ADDITIONS
+import com.skohscripts.hermes.core.learning.Additions
+import com.skohscripts.hermes.core.learning.Verdict
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -14,6 +17,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.html.a
 import kotlinx.html.p
+import kotlinx.serialization.json.Json
 
 /**
  * The page of one release (forecast R35), one for each tracker [covered] whose releases the application shows;
@@ -48,6 +52,7 @@ internal fun Application.releasePages(
             }
         }
         val dashboard = shown?.first
+        dashboard?.added?.takeUnless { it.by.trial.verdict == Verdict.REFUSED }?.let { of?.record?.showed(ADDITIONS, title, Json.encodeToString(Additions.serializer(), it.range)) }
         val block = dashboard?.let { insights.block(call, store) { insight -> insight.items.any { it.ref.tracker == of?.name && it.item.milestone == title } } }
         val said = notice.take()
         val address = releaseAddress(title, of?.name)

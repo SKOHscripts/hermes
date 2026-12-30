@@ -82,7 +82,7 @@ private fun baseFiles(directory: Path) = listOf("", "-journal", "-wal", "-shm").
 internal fun forgetFiles(directory: Path): Int {
     baseFiles(directory).forEach(Files::deleteIfExists)
     deleteRestoreLeftovers(directory)
-    return LearningCopies(directory.resolve(COPIES_DIRECTORY)).clear().size
+    return LearningCopies(directory.resolve(COPIES_DIRECTORY)).clear()
 }
 
 /** Where a base to restore comes from, in words (machine-learning R44). */
@@ -134,7 +134,10 @@ internal fun Application.learningPage(
             val state = record?.let { open -> runCatching { open.state() } }
             // The day each learning source was last read (R7); a base that cannot be read is said above.
             val sourcesRead = record?.takeIf { it.sources.isNotEmpty() }?.let { open -> runCatching { open.sourcesRead() }.getOrNull() }
-            val copies: List<BaseCopy> = dataFolder?.let { withContext(Dispatchers.IO) { LearningCopies(it.resolve(COPIES_DIRECTORY)).list() } }.orEmpty()
+            val kept = dataFolder?.let { LearningCopies(it.resolve(COPIES_DIRECTORY)) }
+            val copies: List<BaseCopy> = kept?.let { withContext(Dispatchers.IO) { it.list() } }.orEmpty()
+            // Those kept before an upgrade are deleted with the others (R8, R41).
+            val deleted = copies.size + (kept?.let { withContext(Dispatchers.IO) { it.beforeUpgrades().size } } ?: 0)
             val aside = dataFolder?.let { withContext(Dispatchers.IO) { basesSetAside(it).map { file -> file.fileName.toString() } } }.orEmpty()
             val baseBytes = dataFolder?.resolve(LEARNING_FILE)?.let { file -> withContext(Dispatchers.IO) { if (Files.isRegularFile(file)) Files.size(file) else null } }
             val viewer = call.viewer
@@ -300,9 +303,10 @@ internal fun Application.learningPage(
                             +message("learning.models.heading")
                         }
                         p {
-                            +"${message("learning.models.none")} "
+                            +"${message(if (record?.learns == true) "learning.models.on" else "learning.models.none")} "
                             a(href = TRAINING_PAGE) { +message("training.heading") }
                         }
+                        if (record != null) learningSwitch(record.learns, administers, "/learning")
 
                         if (record != null && held != null && administers) {
                             h2 {
@@ -361,9 +365,9 @@ internal fun Application.learningPage(
                                         input(type = InputType.checkBox, name = "confirm") { required = true }
                                         +" "
                                         if (held != null) {
-                                            +message("learning.forget.confirm", held.counts.items, held.counts.events, held.counts.comments, held.content.forecasts, copies.size)
+                                            +message("learning.forget.confirm", held.counts.items, held.counts.events, held.counts.comments, held.content.forecasts, deleted, held.content.predictions)
                                         } else {
-                                            +message("learning.forget.confirm.files", copies.size)
+                                            +message("learning.forget.confirm.files", deleted)
                                         }
                                     }
                                 }

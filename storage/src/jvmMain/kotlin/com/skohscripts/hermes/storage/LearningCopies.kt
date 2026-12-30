@@ -8,12 +8,12 @@ import java.util.zip.GZIPInputStream
 import kotlin.io.path.name
 
 /**
- * What a learning base holds of what cannot be computed again: its work items, its events, its recorded forecasts,
- * the day its record began and the day of its last refresh (machine-learning R42, R44).
+ * What a learning base holds of what cannot be computed again: its work items, its events, its recorded forecasts and
+ * predictions, the day its record began and the day of its last refresh (machine-learning R42, R44).
  */
-data class BaseContent(val items: Long, val events: Long, val forecasts: Long, val firstDay: String?, val lastDay: String?, val comments: Long = 0) {
+data class BaseContent(val items: Long, val events: Long, val forecasts: Long, val firstDay: String?, val lastDay: String?, val comments: Long = 0, val predictions: Long = 0) {
     /** The counts a copy must share with its base, in words. */
-    fun counts() = "$items work items, $events events, $comments comments and $forecasts forecasts"
+    fun counts() = "$items work items, $events events, $comments comments, $forecasts forecasts and $predictions predictions"
 }
 
 /**
@@ -128,14 +128,19 @@ class LearningCopies(private val directory: Path, private val keys: CopyKeys? = 
     /** Deletes the copies of the days that are not in [keep], and nothing else; the days deleted. */
     fun prune(keep: Set<String>): List<String> = list().filter { it.day !in keep }.map { Files.delete(it.file); it.day }.distinct()
 
+    /** The copies of the base kept before an upgrade (machine-learning R41). */
+    fun beforeUpgrades(): List<Path> = UpgradeCopies.list(directory, StoreFiles.LEARNING).map { it.file }
+
     /**
-     * Deletes every copy, and what a copy that did not end left beside them: its snapshot, with the journal SQLite
-     * may have left, and its compressed file (machine-learning R8). No other file of the directory is touched; the
-     * days of the copies deleted.
+     * Deletes every copy, those kept before an upgrade included, and what a copy that did not end left beside them: its
+     * snapshot, with the journal SQLite may have left, and its compressed file (machine-learning R8). No other file of the
+     * directory is touched; the number of copies deleted.
      */
-    fun clear(): List<String> {
+    fun clear(): Int {
         tidy()
-        return prune(emptySet())
+        val all = list().map { it.file } + beforeUpgrades()
+        all.forEach(Files::delete)
+        return all.size
     }
 
     /**
