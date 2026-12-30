@@ -389,7 +389,9 @@ open item that declares a blocker, what still blocks it and what is already lift
 item waits for an item planned for a later release.
 
 The "Releases" page lists the releases of the project and lets you create one and, from the menu "Edit" of its row,
-change its dates and its description, close it or reopen it. For each release it shows where it stands: the progress,
+change its dates and its description, close it or reopen it. When every work item of a release is closed and the release
+is still open, a line above the list says so, with a button that opens its form, ready to close it: once no work item
+was added to it for 7 days, or once its due date has passed. For each release it shows where it stands: the progress,
 what is done and what remains, the end projected from the pace of the team, counted in working days, and how late or
 early that is against the due date; a cautious date, which 85 % of the simulated futures meet; a risk; and a warning
 when a version would still be running at the start of the next one. The figures above the table give the pace of the

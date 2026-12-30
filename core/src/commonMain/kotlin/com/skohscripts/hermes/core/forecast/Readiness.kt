@@ -16,6 +16,9 @@ const val WORKING_DAYS_PER_WEEK = 5
 /** Under this many days to the due date, a release with items remaining is at risk (forecast R13). */
 const val NEAR_DUE_DAYS = 7
 
+/** For this many days after a work item entered it, a release may still be filling up (machine-learning R54). */
+private const val SETTLED_DAYS = 7
+
 /** The risk of a release (forecast R13). */
 enum class Risk { EMPTY, DONE, OVERDUE, AT_RISK, OK }
 
@@ -44,6 +47,8 @@ class Readiness(
     /** The chance to be done by the due date, a whole percentage (forecast R34); `null` without due date or without trial. */
     val onTimeChance: Int?,
     val risk: Risk,
+    /** Whether its milestone is still open once every work item is closed, and nothing says that more will come (machine-learning R54). */
+    val toClose: Boolean = false,
 ) {
     val total: Int get() = open + closed
     val remaining: Int get() = total - done
@@ -198,6 +203,8 @@ fun releaseReadiness(
                 left.isNotEmpty() && throughput <= 0 && due != null -> Risk.AT_RISK
                 else -> Risk.OK
             },
+            toClose = milestone?.open == true && own.isNotEmpty() && opened.isEmpty() &&
+                (due != null && due < today || own.none { item -> day(item.releaseSince)?.let { it.daysUntil(today) < SETTLED_DAYS } == true }),
         )
     }.sortedWith(compareBy<Readiness>({ it.dueDate == null }, { it.dueDate }, { it.release }))
 }

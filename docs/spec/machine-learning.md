@@ -49,7 +49,8 @@ what. The same day too, the corrected dates read the open work items of the rele
 lately (R64), in place of its forecast, and the learned end of a release is withdrawn (R21); in a product, they
 learn from its other trackers first, the reach "the projects of the product" (R67) and the return of a tracker to its
 own past being `product.md` R37 to R39 (#259); and, once measured, the work items that a release waits for, the chance
-of being late and the suggested order are withdrawn (R22, R56, R70). The second, on 2026-12-24 (#218): the base in its own
+of being late and the suggested order are withdrawn (R22, R56, R70); and the page "Releases" says which releases are to
+close, learning on or off (R54). The second, on 2026-12-24 (#218): the base in its own
 file (R41), the work items and the events that a refresh shows (R5, R6), the history of the tracker with its real days
 and its first reading in the background, the closed work items first (R6, R57), the comments people wrote and what the
 texts mention (R39, R40), the learning sources (R7), the forecast of each open release at each refresh (the second
@@ -121,8 +122,9 @@ a person applies.
 
 - **R1.** When the profile does not turn learning on, HERMES trains nothing, loads no text model, shows no learned
   figure and no proposal, and every page, export and conformance output is what it is without this spec. The record
-  of the base has a switch of its own (R38). Three things show on the pages all the same: the corrected dates of a
-  release (R64, R65), where a current figure comes from (R66), and what these dates learn from (R67, R68). "Learning"
+  of the base has a switch of its own (R38). Four things show on the pages all the same: the corrected dates of a
+  release (R64, R65), where a current figure comes from (R66), what these dates learn from (R67, R68), and the releases to
+  close, which are a fact (R54). "Learning"
   and "Training" say what learning would change, in three lines: what it shows, what it computes and when, and that
   nothing leaves the machine. The administrator turns it on there with one click, and off the same way. It serves at
   once, as a saved selection does (R67), and stays in the profile (`learning.enabled`); turned on, the first training
@@ -674,10 +676,19 @@ near-final state and the day it is closed, each next to the due date. The two re
   work items. The proposal gives its sign, the wait and "right <x> times out of <y> on your history". "Move to
   <state>" and "Close" send the form of the work item (`backlog.md` R9, R22), once the person presses them: HERMES
   closes nothing by itself.
-- **R54.** When every work item of an open milestone is done (`forecast.md` R1), and none entered it for 7 days or
-  its due date has passed, HERMES proposes to close it, on the page "Releases" and in "To do". "Close" sends the
-  form of the milestone (`backlog.md` R17). This is a rule and not a learned figure: it has no gate, and shows with
-  learning on only (R1).
+- **R54.** When every work item of an open milestone is closed, and none entered it for 7 days or its due date has
+  passed, HERMES says it on the page "Releases", in one line above the list: "Every work item of this release is closed,
+  and the release is still open.", or "Every work item of <n> releases is closed, and these releases are still open.". A
+  button follows for each, "Close <title>", 5 at most, in the order of the list; closing one leaves its place to the next.
+  It opens the form of the release above the list (`backlog.md` R17), with "close" chosen and "HERMES filled this form
+  in: nothing is written until you save.". In a product of several trackers, the buttons go tracker by tracker, each ends
+  with the name of its own, and the page that it opens shows this one alone.
+  - This is a fact, read in the cache: it needs neither the gate (R11), nor a training, nor learning on (R1).
+  - The day a work item entered its release is that of the cache (`storage.md` R19); a day that is not known does not hold
+    the line back. One closed without being done
+    (`product.md` R12) does not count: a release that holds nothing else is empty, and has no line. Nor has a release whose
+    last work items are open in a near-final state.
+  - Whoever may not send the form has no line, nor has a tracker that HERMES does not write to.
 
 #### Load by person (fourth wave)
 
@@ -1651,8 +1662,10 @@ the others are planned.
   (`TrainingRecordTest.kt::recordsATraining`, `TrainingRecordTest.kt::recordsAFailure`,
   `TrainingRecordTest.kt::holdsNoText`, `TrainingRecordTest.kt::keepsTheLastOfEachDay`).
 - R63: the line under the proposals (`SuggestionsTest.kt::saysWhatTheMethodIsWorth`).
-- R53, R54: `FinishedTest.kt::proposesTheNextStep`, `FinishedTest.kt::closesThroughTheForm`,
-  `FinishedTest.kt::proposesToCloseADoneMilestone`.
+- R53: `FinishedTest.kt::proposesTheNextStep`, `FinishedTest.kt::closesThroughTheForm`.
+- R54: which releases are to close, then the line, its buttons and the form, with learning off
+  (`ReadinessTest.kt::saysWhichReleasesToClose`, `MilestonesPageTest.kt::proposesToCloseADoneRelease`,
+  `ProductPagesTest.kt::closesAReleaseInItsTracker`).
 - R33, R34: the page, its right, and the absence of any figure by person elsewhere (`LoadTest.kt::givesTheLoad`,
   `LoadTest.kt::neverUsesAPersonAsAFactor`, `RolesTest.kt`, the inventory tests of the rights).
 - R35: the record, the base in all and project by project, the learning sources, the copies, and why nothing is recorded
@@ -2025,13 +2038,15 @@ its format.
   `without`, the number of a work item, as many times as there are some to take out (R49): a read.
 - `POST /work-items/<number>/blockers` (the right to write the work items), for "Add as blocker" (R51): the one
   new write, which plans the link the mirror already plans (`dependencies.md` R17).
-- The other proposals use the existing `POST /categorisation/<number>`, `POST /links`, `POST /work-items/<number>`,
-  `POST /milestones/<id>` and `POST /to-do/initiatives`.
+- `GET /milestones` ("delivery", `backlog.md` R15) takes `edit`, the number of a milestone, and `fill-state=close` (R54): a
+  read. Its form is that of `POST /milestones/<id>`.
+- The other proposals use the existing `POST /categorisation/<number>`, `POST /links`, `POST /work-items/<number>` and
+  `POST /to-do/initiatives`.
 - The profile: the `learning` object (§ Settings).
 
 ### Traceability
 
-The first seventeen rows exist; the others are planned.
+The first eighteen rows exist; the others are planned.
 
 | Req. | Code | Tests |
 |------|------|-------|
@@ -2040,6 +2055,7 @@ The first seventeen rows exist; the others are planned.
 | R64, R65, R10 (the weights of the releases) | `PastReleases.kt`, `CorrectedDates.kt`, `Learning.sq`, `2.sqm`, `LearningStore.kt`, `app/Record.kt`, `OriginPanel.kt`, `ReleasePages.kt`, `ReleasePage.kt`, `MilestonesPage.kt` | `PastReleasesTest.kt`, `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt`, `LearningBaseTest.kt` |
 | R48 | `CorrectedDates.kt`, `ReleaseQuestions.kt`, `ReleasePages.kt`, `ReleasePage.kt` | `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt` |
 | R49 | `Scenario.kt`, `ReleaseQuestions.kt`, `ReleasePages.kt`, `ReleasePage.kt` | `ScenarioTest.kt`, `ForecastBudgetTest.kt`, `CorrectedDatesPageTest.kt` |
+| R54 | `Readiness.kt`, `MilestonesPage.kt` | `ReadinessTest.kt`, `MilestonesPageTest.kt`, `ProductPagesTest.kt` |
 | R66 (the figures of a release), R45 (their error) | `Origin.kt`, `OriginPanel.kt`, `Features.kt` | `OriginTest.kt`, `CorrectedDatesPageTest.kt` |
 | R67, R68 (the dates), R36 (the keys `unselected` and `datesReach`) | `Selection.kt`, `CorrectedDates.kt`, `Origin.kt`, `Profile.kt`, `LearningStore.kt`, `app/Record.kt`, `TrainingPage.kt`, `SettingsPage.kt`, `RoleGate.kt`, `Features.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `LearningBaseTest.kt`, `ProfileTest.kt`, `SettingsPageTest.kt` |
 | R35 (the record, the base and its copies on the page), R8 ("Forget what was learned") | `LearningPage.kt`, `app/Record.kt`, `LearningStore.kt`, `Learning.sq`, `RoleGate.kt`, `ToDoView.kt`, `Main.kt` | `LearningPageTest.kt`, `LearningBaseTest.kt` |
@@ -2064,7 +2080,7 @@ The first seventeen rows exist; the others are planned.
 | R29 to R32, R51, R52, R58, R72 | `Suggestions.kt`, `Classifier.kt`, `Resemblance.kt`, `Texts.kt`, `app` (packs) | `SuggestionsTest.kt`, `ClassifierTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
 | R59, R60 | `Packs.kt`, `AdjustedVectors.kt`, `SubjectLabels.kt`, `app` (learning page) | `PacksTest.kt`, `AdjustedVectorsTest.kt`, `SubjectLabelsTest.kt` |
 | R61 to R63 | `TrainingPage.kt`, `LearningStore.kt`, the pages of the proposals | `TrainingPageTest.kt`, `TrainingRecordTest.kt`, `SuggestionsTest.kt` |
-| R53, R54 | `Finished.kt`, `app` (work items, milestones, "To do") | `FinishedTest.kt` |
+| R53 | `Finished.kt`, `app` (work items, "To do") | `FinishedTest.kt` |
 | R33, R34 | `Load.kt`, `app` (load page), the roles | `LoadTest.kt`, `RolesTest.kt` |
 | R35 to R37 | `app` (learning page), the profile | `LearningPagesTest.kt`, `ProfileTest.kt`, `GateTest.kt` |
 
@@ -2097,6 +2113,11 @@ The first seventeen rows exist; the others are planned.
   - The number of work items done by the due date, as a range, was not judged, and nothing gives it any more.
 - **The chance of being late said R65 again** (2026-12-30, R22): 100 % less the corrected chance. R52 reads R65, as the insight
   on a release that holds too much does (`insights.md` K4).
+- **The releases to close are said in one place** (2026-12-30, #220, R54): the page "Releases", where the form is. Nothing said it
+  before: a release bore the chip "done" there, its own page says "Nothing remains to do in this release.", and neither the
+  insights nor the tips speak of it. Set aside: "To do", which the text asked for and which holds work items, not releases; an
+  insight, whose answers and weight a fact with one button does not need; and "done" as `forecast.md` R1 says it, which counts
+  near-final states and would close a release over open work items.
 - **The time that remains is in calendar days, and stops at two events** (2026-12-30, #220, R20): the text had it in working days, until
   a near-final state, a chosen one and the closing. Calendar days are what was measured. "Until a near-final state" was not measured:
   only leaving the current state, 27 % better than the best simple count, and the closing were, and a figure that was not

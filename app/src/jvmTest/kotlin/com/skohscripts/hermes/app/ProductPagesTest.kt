@@ -713,6 +713,24 @@ class ProductPagesTest {
         }
     }
 
+    /** machine-learning R54: in a product of several trackers, the releases to close go tracker by tracker, whatever their due dates; the button of each names its own, and opens its form on the page of that one alone. */
+    @Test
+    fun closesAReleaseInItsTracker() {
+        for (name in names) hold(name, listOf(WorkItem(12, "Twelve of $name", WorkItemState.CLOSED, "", milestone = "1.0", closedAt = "2026-03-02T10:00:00Z")), listOf(Milestone(1, "1.0", true, null, if (name == "lib") "2026-04-15" else null)))
+        pages { client ->
+            val line = client.get("/milestones").bodyAsText().substringAfter(" id=\"to-close\"").substringBefore("</p>")
+            assertTrue("Every work item of 2 releases is closed" in line, line)
+            assertEquals(
+                listOf("app", "lib").map { "/milestones?tracker=$it&amp;edit=1&amp;fill-state=close#filled" to "Close 1.0 · $it" },
+                Regex("<a href=\"([^\"]+)\"[^>]*>([^<]*)</a>").findAll(line).map { it.groupValues[1] to it.groupValues[2] }.toList(),
+            )
+            val html = client.get("/milestones?tracker=lib&edit=1&fill-state=close").bodyAsText()
+            val form = html.substringAfter(" id=\"filled\"").substringBefore("</form>")
+            for (part in listOf("<form action=\"/milestones/lib/1?tracker=lib\"", "<option value=\"close\" selected=\"selected\">", "value=\"2026-04-15\"")) assertTrue(part in form, "$part\n$form")
+            assertFalse("group/app on" in visible(html), html)
+        }
+    }
+
     /** product R43: "Milestones" lists the releases of every tracker in one table, each forecast and overlapped in its tracker alone; what leads to work items names the tracker, what writes is there for each one that HERMES writes to, and the figures of several trackers are never added up. */
     @Test
     fun listsTheMilestonesOfEveryTracker() {

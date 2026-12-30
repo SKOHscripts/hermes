@@ -2,6 +2,7 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.Fault
+import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HistoryEvent
 import com.skohscripts.hermes.core.Milestone
@@ -14,6 +15,7 @@ import com.skohscripts.hermes.core.profile.ForecastSettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.wip.holidays.Workdays
@@ -28,6 +30,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.server.application.install
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -66,8 +69,9 @@ class MilestonesPageTest {
 
     private fun cached() = store.milestones(API, PROJECT).sortedBy { it.id }
 
-    private fun pages(profile: Profile = this.profile, tracker: DeliveryTracker = this.tracker, check: suspend (HttpClient) -> Unit) = testApplication {
+    private fun pages(profile: Profile = this.profile, tracker: DeliveryTracker = this.tracker, roles: RoleStore? = null, check: suspend (HttpClient) -> Unit) = testApplication {
         application {
+            if (roles != null) install(RoleGate) { this.roles = roles }
             val notice = Notice()
             refreshRoute(profile, tracker, store, notice, errors::add)
             milestonesPage(profile, tracker, store, notice, errors::add, writing(profile, store)) { "2026-03-18" }
@@ -515,6 +519,44 @@ class MilestonesPageTest {
         assertEquals("Release 0.2 changed.", said(2))
         assertEquals("Release 0.3 changed.", said(1, "state" to "close"))
         assertEquals("Release 0.2 changed.<br>1 work item of this release is still open. <a href=\"/work-items?milestone=0.2\">See them</a>", said(2, "state" to "close"))
+    }
+
+    /** machine-learning R54: the open releases whose work items are all closed are said above the list, learning off, 5 at most; the button of each opens its form, which closes it once sent. */
+    @Test
+    fun proposesToCloseADoneRelease() {
+        fun closed(number: Long, milestone: String) = WorkItem(number, "Title $number", WorkItemState.CLOSED, "", milestone = milestone, closedAt = "2026-01-05T10:00:00Z", createdAt = "2026-01-02T10:00:00Z")
+        fun line(html: String) = Regex("<p class=\"actions\" id=\"to-close\">(.*?)</p>").find(flat(html))?.groupValues?.get(1)
+        val done = (2L..3L).map { closed(it, "0.1.1") } + closed(4, "0.1")
+        store.replaceProjectCache(API, PROJECT, items + done, milestones)
+        val button = "<a href=\"/milestones?edit=4&amp;fill-state=close#filled\" class=\"$LINK_BUTTON\">Close 0.1.1</a>"
+        pages { client ->
+            assertEquals("<span>Every work item of this release is closed, and the release is still open.</span>$button", line(client.get("/milestones").bodyAsText()))
+            val form = client.get("/milestones?edit=4&fill-state=close").bodyAsText().substringAfter(" id=\"filled\"").substringBefore("</form>")
+            for (part in listOf("Edit 0.1.1", "HERMES filled this form in: nothing is written until you save.", "<form action=\"/milestones/4\"", "<option value=\"close\" selected=\"selected\">", "value=\"2026-04-15\"")) assertTrue(part in form, "$part\n$form")
+            assertFalse("Back to" in form, form)
+            // A release already closed has its form, and nothing chosen in it; without "close", there is no form.
+            assertFalse("selected=" in client.get("/milestones?edit=3&fill-state=close").bodyAsText().substringAfter(" id=\"filled\"").substringBefore("</form>"))
+            assertFalse(" id=\"filled\"" in client.get("/milestones?edit=4&fill-state=reopen").bodyAsText())
+        }
+        // A tracker that HERMES does not write to has nothing to send.
+        val read = object : DeliveryTracker by tracker {
+            override val capabilities = tracker.capabilities - Capability.WRITES
+        }
+        pages(tracker = read) { client -> assertEquals(null, line(client.get("/milestones").bodyAsText())) }
+        // Whoever may not send the form reads the page without the line.
+        val roles = RoleStore(store, rounds = 1)
+        roles.save(mapOf("Admin" to roles.role(Permission.entries, "a"), "Reader" to roles.role(listOf(Permission.DELIVERY_READ), "r")))
+        pages(roles = roles) { client ->
+            val seen = listOf("Admin", "Reader").map { role -> client.get("/milestones") { header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie(role)}") }.let { it.status to (line(it.bodyAsText()) != null) } }
+            assertEquals(listOf(HttpStatusCode.OK to true, HttpStatusCode.OK to false), seen)
+        }
+        val many = (10L..15L).map { Milestone(it, "2.$it", true, null, null, "") }
+        store.replaceProjectCache(API, PROJECT, items + many.map { closed(it.id, it.title) }, milestones + many)
+        pages { client ->
+            val said = line(client.get("/milestones").bodyAsText())!!
+            assertTrue(said.startsWith("<span>Every work item of 6 releases is closed, and these releases are still open."), said)
+            assertEquals((10..14).map { "Close 2.$it" }, Regex(">(Close [^<]*)</a>").findAll(said).map { it.groupValues[1] }.toList())
+        }
     }
 
     /** backlog R17: a tracker whose parts hold no backlog has the count without the list. */
