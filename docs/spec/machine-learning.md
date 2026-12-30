@@ -213,6 +213,10 @@ and a person applies.
   items only is read, and nothing after a refresh (`storage.md` R38). A training reads every closed work item of
   the base, whatever its age: its stays in each workflow state for the durations, its weight for the effort, its labels,
   its release, its priority, its blockers and its links for the proposals, its texts for the resemblance.
+  - A base that missed some of what was read, as a run cut before its refresh was recorded leaves it, takes the events of the work items that
+    still wait from those that HERMES keeps of the last reading (`storage.md` R25), as long as they stand: the tracker is not asked for them
+    again. It takes them before each replay of the past (R64), that of the start included, so that the dates move once. Where the older
+    comments are read too, the first reading takes them, and asks the tracker for these comments alone.
 - **R9.** When work items of several projects are compared, a workflow state counts by its rank among the workflow
   states of the profile, and a criterion (theme, type, priority) by its name in the profile (`categorisation.md`
   R1). A work item whose labels match no workflow state gives its creation and its closing only.
@@ -1775,7 +1779,9 @@ the others are planned.
   `LearningBaseTest.kt::theLastClosedWaitFirst`, `CatchUpTest.kt::readsClosedItemsFirstAndOnce`,
   `CatchUpTest.kt::stopsWhenTheTrackerRefuses`, `CatchUpTest.kt::leavesAFifthOfTheLimit`,
   `CatchUpTest.kt::readsTheOlderCommentsWithTheHistory`, `ExamplesTest.kt::trainsOnClosedItemsWhateverTheirAge`, the
-  last one planned).
+  last one planned); what was read before the base had the work items, in the same run and after a start
+  (`CatchUpTest.kt::recordsWhatCameBeforeItsWorkItem`, `PagedReadingTest.kt::takesThePastThatTheBaseMissed`,
+  `CatchUpTest.kt::takesWhatTheBaseMissed`).
 - R9, R10: states compared by rank, other projects weighing half (`ExamplesTest.kt::poolsProjectsBelowTheMinimum`, planned,
   #222). The weights of the releases are tested with R64.
 - R41: the base is a file of its own, which the cache takes nothing from; a file it cannot read is refused
@@ -3116,6 +3122,10 @@ The first twenty rows exist; the others are planned.
 - **Forgetting does not stop the reading of the history** (2026-12-27, #238, R8), as it stops the first reading: it also
   corrects the figures of the pages, which are not forgotten. The base passes over the work items it no longer holds.
   Before, only their events were passed over: their comments, texts that people wrote, came back.
+- **What the base passes over is given to it again** (2026-12-30, #461, R57). A reading of the history starts as soon as the cache has the
+  work items, a moment before the base has them, and its first batch could come back in between: on a tracker read page after page (`storage.md`
+  R38), whose waiting work items nothing reads again, that past was lost for good. Set aside: no reading before the refresh is recorded, which
+  leaves out a run that was cut between the two and the bases that lack some past already.
 - **A base set aside is not forgotten**: HERMES cannot read it, so it cannot say what it would delete, and it may
   be the only trace of a history the administrator wants back. The form says that it stays, and the page names
   the file to delete.

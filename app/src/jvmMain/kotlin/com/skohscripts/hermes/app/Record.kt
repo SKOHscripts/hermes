@@ -131,7 +131,7 @@ internal data class FirstReading(val read: Int, val refused: String? = null)
  * The label and milestone events of a work item, as the tracker gives them (providers R8), and the instant just
  * before it was asked for them, [askedAt], on the clock of the record ([Record.now]).
  */
-internal class ItemEvents(
+internal data class ItemEvents(
     val number: Long, val milestoneEvents: List<HistoryEvent>, val labelEvents: List<HistoryEvent>, val askedAt: Instant,
     /** Those that came with the events (providers R55), `null` when they are still to ask for. */
     val comments: List<HumanComment>? = null,
@@ -265,6 +265,9 @@ private class SharedBase(
 
     /** Says of each followed project whether its history is still to be read to its end for the first time (product R37). */
     val unread = ConcurrentHashMap<BaseProject, () -> Boolean>()
+
+    /** Has the base take what it misses of the history of a project from the events that HERMES keeps, before each replay (machine-learning R57). */
+    val missed = ConcurrentHashMap<BaseProject, suspend () -> Unit>()
     val trained = ConcurrentHashMap<BaseProject, Trained>()
     val leaving = ConcurrentHashMap<BaseProject, LearnedStays>()
     val closing = ConcurrentHashMap<BaseProject, LearnedStays>()
@@ -473,6 +476,25 @@ internal class Record private constructor(
         project?.let(shared.paged::add)
     }
 
+    /**
+     * Has the base take what it misses of the history (machine-learning R57) from the events that HERMES keeps, which [kept] gives for some work items, as they stand
+     * at an instant: before each replay, or, where [tracker] has comments to read too, in the first reading, which asks for them.
+     */
+    fun keepsHistory(tracker: DeliveryTracker, kept: (Set<Long>, Instant) -> List<ItemEvents>) {
+        this.kept = kept
+        if (!readsOlderComments(tracker)) project?.let { shared.missed[it] = { histories(waiting(it.project, Int.MAX_VALUE).second) } }
+    }
+
+    @Volatile
+    private var kept: (Set<Long>, Instant) -> List<ItemEvents> = { _, _ -> emptyList() }
+
+    /** The work items of [project] that wait for their history, [limit] at most, and what HERMES keeps of it. */
+    private suspend fun waiting(project: String, limit: Int): Pair<List<Long>, List<ItemEvents>> {
+        val at = now()
+        val waiting = turn.withLock { io { base.waiting(delivery.apiUrl, project, limit) } }
+        return waiting to if (project == delivery.project) io { kept(waiting.toSet(), at) } else emptyList()
+    }
+
     /** Has the past of its tracker wait until its history was read to its end once (product R37), as long as [unread] says that it was not; said with [connect]. */
     fun waitsForHistory(unread: () -> Boolean) {
         project?.let { shared.unread[it] = unread }
@@ -619,6 +641,7 @@ internal class Record private constructor(
 
     /** Replays each project of the base whose content changed since it was last replayed, with the settings of the pages. */
     private suspend fun replayPast(cause: String) {
+        for (take in shared.missed.values) take()
         class Held(val project: BaseProject, val waits: Boolean, val items: List<FlowItem>, val events: List<RecordedEvent>, val milestones: List<Milestone>)
         val (held, apart, unread) = turn.withLock {
             io {
@@ -817,15 +840,24 @@ internal class Record private constructor(
      * Records what the history of the tracker gives for work items (machine-learning R6): each event with its real
      * day, in place of those a refresh dated, up to the last refresh that listed the work item. A work item that
      * the base does not hold is passed over, and so is one that a refresh listed after the tracker was asked: the
-     * history read may lack what that refresh recorded, so the work item waits for another reading. A base that
+     * history read may lack what that refresh recorded, so the work item waits for another reading. Answers those passed over. A base that
      * fails stops nothing (R41).
      */
-    suspend fun histories(read: List<ItemEvents>, project: String = delivery.project) = writing {
-        for (item in read) {
-            base.recordHistory(delivery.apiUrl, project, item.number, today()) { seenAt ->
-                if (Instant.parse(seenAt) > item.askedAt) null else trackerHistory(item.number, item.milestoneEvents, item.labelEvents, states, blockedLabel, seenAt)
+    suspend fun histories(read: List<ItemEvents>, project: String = delivery.project): List<ItemEvents> = buildList {
+        writing {
+            for (item in read) {
+                val recorded = base.recordHistory(delivery.apiUrl, project, item.number, today()) { seenAt ->
+                    if (Instant.parse(seenAt) > item.askedAt) null else trackerHistory(item.number, item.milestoneEvents, item.labelEvents, states, blockedLabel, seenAt)
+                }
+                if (!recorded) add(item)
             }
         }
+    }
+
+    /** Records again what the base passed over during a reading that ends (R57), and says how many it still cannot take: what HERMES keeps serves later. */
+    suspend fun recordMissed(missed: List<ItemEvents>) {
+        val late = missed.count { record(it, delivery.project) != null }
+        if (late > 0) err("learning base: the history read of $late work item(s) is kept until a refresh has recorded them")
     }
 
     /** Runs [write] on the base in its turn, off the caller's thread, unless the project is excluded; a failure is said and stops nothing. */
@@ -858,20 +890,26 @@ internal class Record private constructor(
     /** The first reading of [project], the one of the profile or one of its sources, whose connector is [tracker]. */
     private suspend fun readWaiting(tracker: DeliveryTracker, project: String, limit: Int): FirstReading {
         if (Capability.HISTORY !in tracker.capabilities || delivery.project in excluded || limit <= 0) return FirstReading(0)
-        val waiting = try {
-            turn.withLock { withContext(Dispatchers.IO) { base.waiting(delivery.apiUrl, project, limit) } }
+        val (waiting, kept) = try {
+            waiting(project, limit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             err("learning base: ${e.message}")
             return FirstReading(0)
         }
+        var held = kept.associateBy { it.number }
         var read = 0
         for (number in waiting) {
             if (tracker.sparedUntil(now()) != null) break
             try {
                 val asked = now()
-                recordHistory(tracker, ItemEvents(number, tracker.milestoneEvents(number), tracker.labelEvents(number), asked), project)
+                val passed = recordHistory(tracker, held[number] ?: ItemEvents(number, tracker.milestoneEvents(number), tracker.labelEvents(number), asked), project)
+                if (passed != null && number in held) {
+                    // A refresh was recorded since HERMES looked at what it keeps: it looks again, and the comments are not asked for twice.
+                    held = waiting(project, limit).second.associateBy { it.number }
+                    held[number]?.let { record(it.copy(comments = passed.comments), project) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -889,15 +927,19 @@ internal class Record private constructor(
 
     /**
      * Records the [history] of a work item of [project] with its older comments (machine-learning R39), which come with it, by the
-     * request that reads a work item with its comments.
+     * request that reads a work item with its comments. Answers both when the base passed the work item over, `null` once they are recorded.
      */
-    suspend fun recordHistory(tracker: DeliveryTracker, history: ItemEvents, project: String = delivery.project) {
-        val withComments = readsComments && Capability.COMMENTS in tracker.capabilities && Capability.HIERARCHY in tracker.capabilities
+    suspend fun recordHistory(tracker: DeliveryTracker, history: ItemEvents, project: String = delivery.project): ItemEvents? =
         // Asked before the history is recorded: a refusal leaves the work item waiting for both.
-        val older = if (withComments) history.comments ?: olderComments(tracker, history.number) else null
-        histories(listOf(history), project)
+        record(history.copy(comments = if (readsOlderComments(tracker)) history.comments ?: olderComments(tracker, history.number) else null), project)
+
+    private fun readsOlderComments(tracker: DeliveryTracker) = readsComments && Capability.COMMENTS in tracker.capabilities && Capability.HIERARCHY in tracker.capabilities
+
+    private suspend fun record(history: ItemEvents, project: String): ItemEvents? {
+        val passed = histories(listOf(history), project)
         val named = if (project == delivery.project) mentions else rules(project)
-        if (older != null) writing { base.recordOlderComments(delivery.apiUrl, project, history.number, older, today(), named) }
+        history.comments?.let { older -> writing { base.recordOlderComments(delivery.apiUrl, project, history.number, older, today(), named) } }
+        return passed.firstOrNull()
     }
 
     /**

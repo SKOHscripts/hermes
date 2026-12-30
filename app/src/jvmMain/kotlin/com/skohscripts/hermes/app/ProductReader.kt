@@ -169,6 +169,7 @@ internal fun reach(product: Product, tokens: List<LiveSecret>, dryRuns: List<Dry
         val connector = deliveryTracker(settings, tokens[index]::give, client(settings.apiUrl), descriptionWrites = descriptionWrites(one, stores.store))
         if (connector.pages != null) record?.isPaged()
         if (Capability.HISTORY in connector.capabilities) record?.waitsForHistory { stores.store.historyReadAt(settings.apiUrl, settings.project) == null }
+        record?.keepsHistory(connector) { numbers, at -> stores.store.keptHistory(settings, one.dependencies, numbers, at) }
         // The access of the profile stands first: a read-only tracker says so, whatever the dry run says (product R7).
         Reached(
             one, behindAccess(settings, dryRuns[index].lock(connector)), dryRuns[index], record, settings.name.takeIf { all.size > 1 },

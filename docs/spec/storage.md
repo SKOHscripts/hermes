@@ -325,7 +325,10 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   - A reading that stops leaves the entry days, the state durations and the time of the last reading as they were.
     HERMES keeps how far it is, and goes on from there (R30).
   - The events read also go to the record of the learning base, when there is one, as each work item is read: it keeps
-    them with their real days (`machine-learning.md` R6, R57) and never fails the reading.
+    them with their real days (`machine-learning.md` R6, R57) and never fails the reading. The reading may start before the base
+    has recorded the refresh: what the base cannot take yet is given to it again when the reading ends, with its comments, and the
+    tracker is not asked again. HERMES says on its error output how many the base still cannot take, and takes them later from the events
+    it keeps (`machine-learning.md` R57).
 - **R30.** When the pages open, at the start of HERMES or at its unlock (`encryption.md` R3), when a refresh that HERMES
   made by itself ends (R28), and each time somebody who may refresh (`work-queues.md` R25) opens a page, HERMES reads by
   itself the history (R25) of each tracker that has one and where it is due. It reads in the background: no page, no
@@ -564,7 +567,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   leaves the store of one reading in one go, and one that follows (`StoreTest.kt::goesOnFromACutReading`); the order of
   the work items, one refused once then twice, one gone with the one read last, a tracker that is down, and what is kept
   after every 100 (`StoreTest.kt::tellsARefusedItemFromATrackerThatIsDown`); what changed while the reading went on
-  (`HistoryReadingTest.kt::letsTheRefreshPass`).
+  (`HistoryReadingTest.kt::letsTheRefreshPass`); what the base cannot take yet, by the tests of R57 (`machine-learning.md`).
 - R26: the three sentences of the line, the button, the notice of a reading, of a failure and of an empty cache, what to
   do about it, the error logged, the form of another site (`MilestonesPageTest.kt::readsTheHistoryOfTheTracker`); the
   sentence of a reading that an earlier start left (`MilestonesPageTest.kt::saysWhereTheReadingStopped`); how far a
