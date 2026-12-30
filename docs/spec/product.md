@@ -923,6 +923,10 @@ taken alone.
   - For the corrected dates of a release of one tracker, "Data" names each other tracker of the product with the number of
     its releases that count; a project from elsewhere is counted and never named. When the tracker learns alone (R39), it
     says so, with how much further the dates were with the others and over how many releases.
+  - A figure that a tracker learns from its own past alone names this tracker. The days of a work item
+    (`machine-learning.md` R20) say "Only the past work items of <name> count, not those of the other trackers of the
+    product.". The load (R41) and the suggested values (`machine-learning.md` R29) have a part for each tracker, with the
+    number of past stays, or of categorised work items, that it read.
 
 #### The pages (lots 1 and 2)
 
@@ -1512,6 +1516,9 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R38, R39: for the texts and the other uses, `ProductLearningTest.kt::reachesTheProductForTheTexts`,
   `::goesBackToItsOwnHistoryWhenTheProductHarms`.
 - R40: `SuggestionsPageTest.kt::suggestsTheLabelsOfEachTracker`.
+- R42: the days of a work item name their tracker (`RemainingTimesTest.kt::namesTheTrackerThatTeaches`), the load and the
+  suggested values have a part for each (`LoadTest.kt::joinsTheTrackersOfAPerson`,
+  `SuggestionsPageTest.kt::suggestsTheLabelsOfEachTracker`).
 - R41, R75: a person of three accounts on one line with the part of each tracker, their days once, a work item of two of them once,
   a tracker left out of the part "load" named and not counted
   (`LoadTest.kt::joinsTheTrackersOfAPerson`).

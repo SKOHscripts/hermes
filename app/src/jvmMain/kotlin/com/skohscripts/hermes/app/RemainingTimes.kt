@@ -200,7 +200,7 @@ internal fun FlowContent.timeThatRemains(times: List<ItemTime>, of: Reached, sta
             h3 { +message("${time.key}.name") }
             dl("origin") {
                 line("method", listOf(message("${time.key}.method", SEEN_DAYS), message("remaining.trained", "${time.by.day}", "$FORECAST_SEED")))
-                line("data", listOfNotNull(time.rests(), comparable(time, of)))
+                line("data", listOfNotNull(time.rests(), of.name?.let { message("remaining.ofTracker", it) }, comparable(time, of)))
                 line("right", listOfNotNull(worthText(time.key, time.by), time.by.trial.scores?.takeIf { time.by.trial.verdict == Verdict.PROVEN }?.let { message("remaining.closer", it.closer) }))
                 line("unknown", listOfNotNull(message("remaining.unknown"), if (waiting) message("origin.unknown.history_waits") else null))
             }
