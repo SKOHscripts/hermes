@@ -52,7 +52,7 @@ private class Counted(val workItems: List<TodayLine>, val releases: List<TodayLi
  * links of [sync] and the [insights]. What they count in the work items is kept until the cache of [store], the past of the releases, the
  * settings of "To do" or the day changes.
  */
-internal class Today(val trackers: List<Reached>, private val store: LocalStore, private val sync: LinkSync, private val insights: Insights, private val err: (String) -> Unit, private val today: () -> LocalDate = LocalDate::now) {
+internal class Today(val trackers: List<Reached>, private val store: LocalStore, private val sync: LinkSync, private val insights: Insights, private val err: (String) -> Unit, private val history: HistoryReading? = null, private val today: () -> LocalDate = LocalDate::now) {
     private val counting = Mutex()
     private var kept: Pair<List<Any?>, Counted>? = null
 
@@ -61,8 +61,8 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
     /** When the last refresh of the tracker [one] was, as the line under the title says it (skeleton R11). */
     suspend fun refreshedAt(one: Reached): String? = withContext(Dispatchers.IO) { store.refreshTime(one.profile.deliveryTracker) }
 
-    /** How far the first reading of the tracker [one] is, `null` for one that has none (storage R38). */
-    suspend fun reading(one: Reached): String? = withContext(Dispatchers.IO) { store.firstReading(one.profile.deliveryTracker, "refresh.whole.short") }
+    /** How far the first reading of the tracker [one] is, then that of its history, `null` when none runs (storage R30, R38). */
+    suspend fun reading(one: Reached): String? = withContext(Dispatchers.IO) { store.firstReading(one.profile.deliveryTracker, "refresh.whole.short") ?: history?.progress(one) }
 
     /** The trackers that were read long before the others (product R10). */
     suspend fun oldReadings(): List<String> = withContext(Dispatchers.IO) { store.oldReadings(trackers) }

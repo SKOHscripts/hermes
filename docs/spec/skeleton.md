@@ -138,7 +138,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   tile of a page that the role
   may not read is not a link and names the right it needs (`roles-permissions.md` R11); a shared view has the tiles
   of its pages only (`exports-and-sharing.md` R11). Under the title, who may read the work items reads the project, its
-  tracker and the last refresh (`application-theme.md` R10), or how far its first reading is (`storage.md` R38), one line for each tracker of a product, then those read long
+  tracker and the last refresh (`application-theme.md` R10), or how far its first reading is (`storage.md` R38), then how far that of its history is (`storage.md` R26), one line for each tracker of a product, then those read long
   before the others (`product.md` R10). Beside the title stands a link to the table of all the features
   (`feature-guide.md` R1), and above the cards what moved (R35), then the banner of `desktop.md` R5, when it applies, then
   the card of the guided tour, when it is offered or waits, or a tip (`feature-guide.md` R15).

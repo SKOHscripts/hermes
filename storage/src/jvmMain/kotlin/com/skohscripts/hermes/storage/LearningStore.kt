@@ -56,8 +56,8 @@ data class BaseCounts(
     val mentions: Long = 0,
 )
 
-/** What the learning base holds of one project: its work items, the [closed] ones among them, and those [waiting] for the first reading of their history. */
-data class ProjectCounts(val tracker: String, val project: String, val items: Long, val closed: Long, val waiting: Long)
+/** What the learning base holds of one project: its work items, the [closed] ones among them, and those [waiting] for the first reading of their history, [waitingClosed] of which are closed. */
+data class ProjectCounts(val tracker: String, val project: String, val items: Long, val closed: Long, val waiting: Long, val waitingClosed: Long)
 
 /** What a page [said] of a [subject], a release by its title or a work item by its number, on a [day], as JSON, and its [outcome] once it is known (machine-learning R19). */
 data class Prediction(val subject: String, val day: String, val said: String, val outcome: String? = null)

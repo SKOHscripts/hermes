@@ -4,6 +4,7 @@ import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.learning.RecordedItem
 import com.skohscripts.hermes.core.profile.parseProfile
@@ -71,14 +72,15 @@ class LearningPageTest {
         keeps: Profile = profile,
         start: List<String> = emptyList(),
         key: InstallationKey? = null,
-        paged: List<String> = emptyList(),
+        paged: Map<BaseProject, String> = emptyMap(),
+        readings: List<String> = emptyList(),
         check: suspend (HttpClient, Record, LocalStore) -> Unit,
     ) = testApplication {
         LocalStore.open(dir.resolve("hermes.db"), key = key?.of(KeyUse.CACHE)).use { store ->
             openRecord(keeps, dir, {}, noon, key)!!.use { record ->
                 refreshCache(InMemoryTracker(items), store, settings, keeps.tracking(), record)
                 record.backUp().join()
-                application { learningPage(keeps, record, dir, start, Notice(), paged) { away } }
+                application { learningPage(keeps, record, dir, start, Notice(), paged, { readings }) { away } }
                 check(createClient { followRedirects = false }, record, store)
             }
         }
@@ -134,10 +136,14 @@ class LearningPageTest {
         assertParts(client.get("/learning").bodyAsText(), "Comments 0 not read: learning.comments is false in the settings", "Mentions 0")
     }
 
-    /** machine-learning R35: the learning page names the tracker whose closed work items keep their past, which HERMES never reads (storage R38). */
+    /** machine-learning R35: the learning page names the tracker whose closed work items keep their past, which HERMES never reads and does not count (storage R38), and says how far the reading that runs is. */
     @Test
-    fun saysWhichPastIsNotRead() = recorded(paged = listOf("desk")) { client, _, _ ->
-        assertParts(client.get("/learning").bodyAsText(), "History to read 3 read from the tracker in the background, but for the closed work items of desk: HERMES does not ask for their past")
+    fun saysWhichPastIsNotRead() = recorded(paged = mapOf(BaseProject(settings.apiUrl, settings.project) to "desk"), readings = listOf("desk: past read for 1 of its 2 open work items")) { client, record, _ ->
+        val html = client.get("/learning").bodyAsText()
+        assertParts(html, "History to read 2 read from the tracker in the background, without the closed work items of desk: HERMES does not ask for their past", "desk: past read for 1 of its 2 open work items")
+        assertTrue(listOf("example-group/example-project", "gitlab.example.org", "3", "1", "2") in rows(html))
+        for (item in items.filter { it.state == WorkItemState.OPEN }) record.recordHistory(InMemoryTracker(items), ItemEvents(item.number, emptyList(), emptyList(), noon.instant()))
+        assertParts(client.get("/learning").bodyAsText(), "History to read 0 without the closed work items of desk: HERMES does not ask for their past")
     }
 
     /**

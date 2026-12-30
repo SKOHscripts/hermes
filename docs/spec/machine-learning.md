@@ -784,7 +784,8 @@ near-final state and the day it is closed, each next to the due date. The requir
 
 - **R35.** When `GET /learning` is requested, HERMES answers the page "Learning · HERMES": the state of the record
   (on or off, since when) and of the base (projects and sources, work items of which closed, events, comments, oldest
-  day, size, and the work items whose first reading still waits, R57, with those that HERMES never reads, `storage.md` R38), its automatic copies with their day and size
+  day, size, and the work items whose first reading still waits, R57, without those that HERMES never reads, which it names, `storage.md` R38, and how far the
+  reading that runs is, `storage.md` R26), its automatic copies with their day and size
   (R42), the packs, in place or offered, with their source records (R58, R59) and the method each project uses (R32),
   and, with learning on, for each use its state ("shown", "not shown" with the sentence of R11, "unreliable",
   "waiting for history"), with a link to "Training" (R61), which gives its measures, its reliability (R13),

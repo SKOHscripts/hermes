@@ -5,6 +5,9 @@ import com.skohscripts.hermes.core.Allowance
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.ItemPage
+import com.skohscripts.hermes.core.ItemPages
+import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.ReadHistory
 import com.skohscripts.hermes.core.NoAnswer
 import com.skohscripts.hermes.core.TrackerError
@@ -84,6 +87,7 @@ class HistoryReadingTest {
 
         @Volatile
         override var allowance: Allowance? = null
+        override var pages: ItemPages? = null
 
         /** Whether it gives the histories of several work items at once, noted in [given] too. */
         @Volatile
@@ -531,6 +535,38 @@ class HistoryReadingTest {
             assertEquals(settled(1, 3, 4), figures())
         }
         assertEquals(emptyList(), err)
+    }
+
+    /** storage R26: the home page says after the last refresh how far the first reading of the history is, of the open work items alone for a tracker read page after page, and nothing once it has ended, nor when it starts again. */
+    @Test
+    fun saysTheFirstReadingElsewhere() = testApplication {
+        val gate = CompletableDeferred<Unit>()
+        val whole = Past((1L..3L).map(::item)) { if (it == 3L) gate.await() }
+        val open = Past(listOf(item(1), item(2), item(3).copy(state = WorkItemState.CLOSED))) { if (it == 2L) gate.await() }.apply {
+            pages = object : ItemPages {
+                override suspend fun page(place: String?): ItemPage = fail("no page is read")
+                override suspend fun count() = 3
+                override suspend fun milestones(projects: Set<Long>) = emptyList<Milestone>()
+            }
+        }
+        val ones = listOf(refreshed(whole), refreshed(open, name = "desk", api = elsewhere))
+        val history = reading(*ones.toTypedArray())
+        application {
+            val first = ones.first()
+            homePage({ installation() }, today = Today(ones, store, LinkSync(first.profile, store, first.dryRun, tracker = first.tracker), Insights(ones, store), err::add, history))
+        }
+        assertEquals(listOf(null, null), ones.map(history::progress))
+        history.start()
+        until("the third and the second") { history.of(ones[0])?.read == 2 && history.of(ones[1])?.read == 1 }
+        client.get("/").bodyAsText().let { for (part in listOf("past read for 2 of its 3 work items, about ", "past read for 1 of its 2 open work items, about ")) assertTrue(part in it, "$part, $it") }
+        gate.complete(Unit)
+        until("the end of both") { ones.all { history.of(it) == null } }
+        assertTrue("past read" !in client.get("/").bodyAsText())
+        whole.before = { awaitCancellation() }
+        withTimeoutOrNull(100) { history.ask() }
+        until("the second reading") { history.of(ones[0]) != null }
+        assertNull(history.progress(ones[0]))
+        history.close()
     }
 
     /**

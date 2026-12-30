@@ -324,7 +324,7 @@ class LearningBaseTest {
             base.refresh(tracker, "group/other", listOf(item(1)), "2026-03-10")
             base.recordHistory(tracker, project, 2, "2026-03-11") { TrackerHistory(emptyList(), emptySet()) }
             assertEquals(
-                listOf(ProjectCounts(tracker, project, items = 3, closed = 2, waiting = 2), ProjectCounts(tracker, "group/other", items = 1, closed = 0, waiting = 1)),
+                listOf(ProjectCounts(tracker, project, items = 3, closed = 2, waiting = 2, waitingClosed = 1), ProjectCounts(tracker, "group/other", items = 1, closed = 0, waiting = 1, waitingClosed = 0)),
                 base.projects(),
             )
         }
@@ -434,7 +434,7 @@ class LearningBaseTest {
             base.compact()
             assertFalse(holds(file(), "The plan of the excluded project"))
             assertTrue(holds(file(), "The plan of the project kept"))
-            assertEquals(listOf(ProjectCounts(tracker, "group/kept", 1, 0, 1)), base.projects())
+            assertEquals(listOf(ProjectCounts(tracker, "group/kept", 1, 0, 1, 0)), base.projects())
         }
     }
 

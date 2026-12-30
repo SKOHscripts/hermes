@@ -146,7 +146,7 @@ of the profile for that.
   - its token: "token defined", "token missing", "token of another address" (R17), or "token refused" when the last
     reading that HERMES started by itself was refused with the token that it still has;
   - for a tracker that is read whole, requests with their history included, when it was last read, or how far its first
-    reading is, "12,400 of 48,000 read" (`storage.md` R38);
+    reading is, "12,400 of 48,000 read" (`storage.md` R38), then how far that of its history is (`storage.md` R26);
   - "waits for the restart" when HERMES does not run with the tracker that the file gives;
   - "Change", which leads to its page.
 

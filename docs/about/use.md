@@ -307,7 +307,7 @@ the others, which you read, search and count.
 - Your work items get the name of their tracker, `app#12`: open the pages from HERMES again, as your bookmarks of one work item no
   longer lead to it. The page "Links" and the key of the request tracker stay as they were.
 - HERMES writes nothing in this Redmine but the steering section of the requests that you link, as before. It reads the past of the open
-  requests only.
+  requests only, for some minutes after the first reading: the home page, the card of the tracker on "Settings" and "Learning" say how far it is.
 - A request deleted in Redmine leaves the pages a week later.
 - A large project needs memory: about 1 GB for 50,000 requests on the lists, or for 100,000 that are only followed. Java takes a quarter of
   the memory of the computer. When it is short, "Test" on the page of the tracker says so, and how to give HERMES more.

@@ -84,6 +84,11 @@ internal class HistoryReading(
     /** Where the reading of [one] stands, `null` when none runs or waits. */
     fun of(one: Reached): Standing? = standings[one]
 
+    /** How far the history of [one] is, while it is read to its end for the first time (storage R30): what the pages without its releases say of it, `null` at any other time. */
+    fun progress(one: Reached): String? = of(one)?.takeIf { it.items > 0 && one.profile.deliveryTracker.run { store.historyReadAt(apiUrl, project) } == null }?.let { stands ->
+        message(if (one.tracker.pages == null) "backfill.past" else "backfill.past.open", stands.read, stands.items, stands.seconds?.let { message("backfill.left", spell(it)) }.orEmpty())
+    }
+
     /** Starts what is due, beside the caller. */
     fun start() {
         background.launch { for (one in trackers) read(one) { due(one) } }
