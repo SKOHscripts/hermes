@@ -1,10 +1,15 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.conformance.FakeGitLab
+import com.skohscripts.hermes.conformance.Fault
+import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.product.ItemLink
+import com.skohscripts.hermes.core.product.LinkKind
 import com.skohscripts.hermes.core.product.PartKind
 import com.skohscripts.hermes.core.product.ProductRelease
 import com.skohscripts.hermes.core.product.ReleasePart
@@ -18,6 +23,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.application.install
 import io.ktor.server.testing.testApplication
@@ -34,6 +40,7 @@ import kotlin.test.assertTrue
 
 private const val TODAY = "2026-03-18"
 private const val DUE = "2026-05-08"
+private const val LIB_WORK = "https://gitlab.example.org/group/lib/-/issues"
 
 /** The releases of the product that hold too much (insights K4), over two trackers, app and lib. */
 class LateProductReleasesPageTest {
@@ -44,18 +51,19 @@ class LateProductReleasesPageTest {
     private val clock = Clock.fixed(Instant.parse("${TODAY}T09:00:00Z"), ZoneOffset.UTC)
 
     private var day = LocalDate.parse(TODAY)
+    private val fakes = mutableMapOf<String, FakeGitLab>()
 
     private fun weeksAgo(weeks: Int) = "${LocalDate.parse(TODAY).minusWeeks(weeks.toLong())}"
     private fun part(name: String, number: Long, title: String, kind: PartKind = PartKind.MILESTONE) = ReleasePart(example.deliveryTracker.apiUrl, "group/$name", kind, number, title)
 
     /**
      * An application on a product whose release Spring is made of 1.0 in app, with [app] work items to do, and in lib, with [lib], due on the [dues] of each, or [by] hand on another day; only app has a
-     * release that follows, 1.1. Each tracker did a work item of no release a week, and those of its [releases], [aWeek] of them for [weeks]; the ones of the same rank, for those [delivered], make a
+     * release that follows, 1.1. HERMES only reads the trackers [readOnly], and work item 8 of app waits for one of lib of a later release when it [waits]. Each tracker did a work item of no release a week, and those of its [releases], [aWeek] of them for [weeks]; the ones of the same rank, for those [delivered], make a
      * release of the product.
      */
     private fun pages(
         app: Int = 8, lib: Int = 2, dues: List<String> = listOf(DUE, DUE), by: String? = null, delivered: List<Int> = (1..23 step 2).toList(), releases: Int = 24, weeks: (Int) -> Int = { 10 },
-        aWeek: (Int) -> Int = { 1 }, more: List<ReleasePart> = emptyList(), roles: (LocalStore) -> RoleStore? = { null },
+        aWeek: (Int) -> Int = { 1 }, more: List<ReleasePart> = emptyList(), roles: (LocalStore) -> RoleStore? = { null }, readOnly: Set<String> = emptySet(), waits: Boolean = false,
         check: suspend (HttpClient, Insights, LocalStore) -> Unit,
     ) {
         val dir = createTempDirectory("late-product-releases-test")
@@ -71,12 +79,14 @@ class LateProductReleasesPageTest {
                 val release = ends.indexOfLast { it <= week }
                 listOf(item(1000L + week, false, null, weeksAgo(900), weeksAgo(week))) + (1..aWeek(release)).map { item(10_000L * it + week, false, "0.${100 - release}", weeksAgo(900), weeksAgo(week)) }
             }
-            val open = (1L..left).map { item(it, true, "1.0", TODAY).copy(milestoneDueDate = dues[index]) }
-            val milestones = (0 until releases).map { Milestone(100L - it, "0.${100 - it}", false, weeksAgo(ends[it + 1] - 1), null) } + Milestone(300, "1.0", true, null, dues[index]) +
-                listOfNotNull(Milestone(301, "1.1", true, null, "2027-06-30").takeIf { index == 0 })
+            val open = (1L..left).map { item(it, true, "1.0", TODAY).copy(milestoneDueDate = dues[index]) } + listOfNotNull(item(500, true, "2.0", TODAY).copy(milestoneDueDate = "2026-12-18", webUrl = "$LIB_WORK/500").takeIf { waits && index == 1 })
+            val milestones = (0 until releases).map { Milestone(100L - it, "0.${100 - it}", false, weeksAgo(ends[it + 1] - 1), null) } + Milestone(300, "1.0", true, null, dues[index], "What it holds") +
+                listOfNotNull(Milestone(301, "1.1", true, null, "2027-06-30").takeIf { index == 0 }, Milestone(302, "2.0", true, "2026-10-01", "2026-12-18").takeIf { waits && index == 1 })
             val delivery = profile.deliveryTracker
             val fake = FakeGitLab(TEST_TOKEN).apply { addProject(delivery.project, done + open, milestones, listOf(Member(1, "ana", "Ana Example"))) }
-            val tracker = GitLabTracker(delivery.apiUrl, delivery.project, TEST_TOKEN, mockClient(fake), descriptionWrites(profile, store), retries = 0)
+            val connector = GitLabTracker(delivery.apiUrl, delivery.project, TEST_TOKEN, mockClient(fake), descriptionWrites(profile, store), retries = 0)
+            val tracker = if (delivery.name in readOnly) object : DeliveryTracker by connector { override val capabilities = connector.capabilities - Capability.WRITES } else connector
+            fakes[delivery.name] = fake
             Reached(profile, tracker, writing(profile, store), if (index == 0) record else record.of(profile), delivery.name)
         }
         for (one in delivered) store.saveProductRelease(ProductRelease(0, "Old ${100 - one}", listOf("app", "lib").map { part(it, 100L - one, "0.${100 - one}") }))
@@ -91,11 +101,12 @@ class LateProductReleasesPageTest {
                 backlogEdit(trackers, store, notice, errors::add)
                 milestonesPage(trackers, store, notice, errors::add, insights = insights, today = { TODAY })
                 backlogPage(trackers, store, notice) { LocalDate.parse(TODAY) }
-                productPage(trackers, store, notice, insights) { LocalDate.parse(TODAY) }
+                productPage(trackers, store, notice, insights, errors::add) { LocalDate.parse(TODAY) }
             }
             for (one in trackers) refreshCache(one.tracker, store, one.profile.deliveryTracker, one.tracking(), one.record)
             // The first readings end with a replay, which would draw the signs again at any moment.
             for (one in trackers) one.record!!.catchUp(one.tracker, store).join()
+            if (waits) store.replaceItemLinks(example.deliveryTracker.apiUrl, "group/app", listOf(ItemLink(8, LinkKind.BLOCKED_BY, "$LIB_WORK/500")))
             insights.signs.compute()
             check(createClient { followRedirects = false }, insights, store)
         }
@@ -185,17 +196,17 @@ class LateProductReleasesPageTest {
         }
     }
 
-    /** insights R10: each tracker has its button, on its own list, then the form that holds the due date: that of the release of the tracker that gives it, or that of the release of the product when it was given by hand, which comes back to the insights. */
+    /** insights R10: each tracker has its button, on its own list, then the form that holds the due dates: that of its milestones, or that of the release of the product when it was given by hand and no other moves, which comes back to the insights. */
     @Test
     fun fillsTheFormsOfEachTracker() {
-        pages { client, _, _ ->
+        pages { client, _, store ->
             val html = client.page()
-            assertParts(html, "Move 3 work items to 1.1 · app", "Take 2 work items out of 1.0 · lib", "Move the due date of 1.0 · app to 2026-05-18")
+            assertParts(html, "Move 3 work items to 1.1 · app", "Take 2 work items out of 1.0 · lib", "Move the due dates of Spring to 2026-05-18")
             assertEquals(
                 listOf(
                     "/work-items?milestone=1.0&tracker=app&from=insights&select=app%236&select=app%237&select=app%238&fill-milestone=1.1#bulk-edit",
                     "/work-items?milestone=1.0&tracker=lib&from=insights&select=lib%231&select=lib%232&fill-milestone=-#bulk-edit",
-                    "/milestones?tracker=app&from=insights&edit=300&fill-dueDate=2026-05-18#filled",
+                    "/product/releases/${store.productReleases().single { it.name == "Spring" }.id}?from=insights&fill-dueDate=2026-05-18#dates",
                 ), opened(html),
             )
         }
@@ -216,6 +227,106 @@ class LateProductReleasesPageTest {
             assertEquals(release.copy(dueDate = "2026-05-18"), store.productReleases().single { it.name == "Spring" })
             assertParts(client.page(), "Nothing to point out.")
         }
+    }
+
+    /** The form of the due dates in a page: its address, and its fields as it shows them. */
+    private fun dates(html: String): Pair<String, List<Pair<String, String>>> {
+        val form = html.substringAfter(" id=\"dates\"").substringBefore("</form>")
+        fun fields(pattern: String) = Regex(pattern).findAll(form).map { it.groupValues[1] to it.groupValues[2] }.toList()
+        return Regex("action=\"([^\"]*)\"").find(form)!!.groupValues[1] to fields("name=\"(move)\" value=\"([^\"]*)\" checked") + fields("name=\"(due-[^\"]*)\" value=\"([^\"]*)\"")
+    }
+
+    private fun LocalStore.due(name: String) = milestones(example.deliveryTracker.apiUrl, "group/$name").single { it.title == "1.0" }
+
+    /**
+     * insights R10: the due dates of the milestones that hold a release of the product move in one press, and nothing else of them; HERMES then has nothing left to point out, and the page
+     * of the release says on time. One given by hand moves with them, and a milestone due before that is late by itself goes to its own cautious date (product R68).
+     */
+    @Test
+    fun movesEveryDateAtOnce() {
+        pages { client, insights, store ->
+            val before = listOf("app", "lib").associateWith { store.due(it) }
+            val html = client.page(opened(client.page()).last())
+            assertParts(html, "Move the due dates of Spring HERMES filled this form in: nothing is written until you save.", "1.0 · app, due on 2026-05-08: move it to", "1.0 · lib, due on 2026-05-08: move it to")
+            val (address, fields) = dates(html)
+            assertEquals(HttpStatusCode.Forbidden, client.submitForm(address, Parameters.build { append("move", "hand") }) { header(HttpHeaders.Origin, "https://elsewhere.example.org") }.status)
+            assertEquals(HttpStatusCode.NotFound, client.form("/product/releases/999/dates", *fields.toTypedArray()).status)
+            for ((wrong, said) in listOf(
+                fields.filter { it.first != "move" } to "No date is ticked: nothing was changed.", fields.map { if (it.first == "move") it else it.first to "soon" } to "A date is written YYYY-MM-DD.",
+                listOf("move" to "MILESTONE 7", "due-MILESTONE%207" to "2026-05-18") to "A release of the form is no longer offered: nothing was changed.",
+            )) {
+                assertEquals("/insights", client.form(address, *wrong.toTypedArray()).headers[HttpHeaders.Location])
+                assertEquals(said, notice.take()?.text)
+            }
+            assertEquals(before, before.mapValues { store.due(it.key) })
+
+            assertEquals("/insights", client.form(address, *fields.toTypedArray()).headers[HttpHeaders.Location])
+            assertEquals("app: Release 1.0 changed. lib: Release 1.0 changed.", notice.take()?.text)
+            assertEquals(before.mapValues { it.value.copy(dueDate = "2026-05-18") }, before.mapValues { store.due(it.key) })
+            insights.signs.compute()
+            assertParts(client.page(), "Nothing to point out.")
+            val page = visible(client.page(address.removeSuffix("/dates")))
+            assertTrue("on time" in page && "does not hold" !in page && " d late" !in page, page)
+        }
+        pages(by = DUE) { client, insights, store ->
+            val (address, fields) = dates(client.page(opened(client.page()).last()))
+            assertEquals(3, fields.count { it.first == "move" })
+            client.form(address, *fields.toTypedArray())
+            assertEquals("The due date of Spring is 2026-05-18, in HERMES. app: Release 1.0 changed. lib: Release 1.0 changed.", notice.take()?.text)
+            assertEquals("2026-05-18", store.productReleases().single { it.name == "Spring" }.dueDate)
+            insights.signs.compute()
+            assertParts(client.page(), "Nothing to point out.")
+        }
+        pages(dues = listOf("2026-04-20", DUE)) { client, insights, store ->
+            val own = insights.current().insights.map { it.insight.release!! }.single { it.product == null }.date
+            val html = client.page()
+            val (address, fields) = dates(client.page(opened(html).single { "/product/releases/" in it }))
+            client.form(address, *fields.toTypedArray())
+            assertEquals(listOf("$own", "2026-05-18"), listOf("app", "lib").map { store.due(it).dueDate })
+            insights.signs.compute()
+            assertParts(client.page(), "Nothing to point out.")
+        }
+    }
+
+    /** insights R10: a milestone of a tracker that HERMES only reads has no box, and the insight and the form say what to ask for; what fails or is held back in a tracker stops nothing in the others, and the notice says each. */
+    @Test
+    fun asksForTheDatesItCannotChange() {
+        val ask = "HERMES cannot change the due date of 1.0 · lib: ask its team to move it to 2026-05-18."
+        pages(readOnly = setOf("lib")) { client, _, store ->
+            val html = client.page()
+            assertParts(html, ask)
+            val form = client.page(opened(html).last())
+            assertParts(form.substringAfter(" id=\"dates\"").substringBefore("</section>"), ask)
+            val (address, fields) = dates(form)
+            assertEquals(1, fields.count { it.first == "move" })
+            client.form(address, *fields.toTypedArray())
+            assertEquals(listOf("2026-05-18", DUE), listOf("app", "lib").map { store.due(it).dueDate })
+        }
+        pages(readOnly = setOf("app", "lib")) { client, _, _ -> client.page().let { html -> assertTrue(opened(html).isEmpty() && "Open Spring" in visible(html), visible(html)) } }
+        pages { client, _, store ->
+            val (address, fields) = dates(client.page(opened(client.page()).last()))
+            fakes.getValue("app").fault = Fault.Status(500)
+            writing(profiles[1], store).turn(true)
+            client.form(address, *fields.toTypedArray())
+            val said = notice.take()!!
+            assertTrue(said.failed && said.text.startsWith("app: The release could not be saved: ") && " lib: " in said.text && "2026-05-18" in said.text, said.text)
+            assertEquals(listOf(DUE, DUE), listOf("app", "lib").map { store.due(it).dueDate })
+            assertEquals(1, errors.size)
+            errors.clear()
+        }
+    }
+
+    /** insights R18: the suggestion names the work item that waits for a later release of another tracker, which no date of this one holds; the page of the release gives its dates and its chance as the best case (product R36). */
+    @Test
+    fun namesTheWorkThatWaits() = pages(waits = true) { client, insights, _ ->
+        assertParts(client.page(), "Or move its due date to 2026-05-18. On that day, app#8 would still wait for another tracker: move it to a later release too.")
+        val (address, fields) = dates(client.page(opened(client.page()).last()))
+        client.form(address, *fields.toTypedArray())
+        val waits = "Neither the due date nor the cautious date holds: app#8 Work 8 waits for lib#500 Work 500, planned on "
+        insights.signs.compute()
+        val page = visible(client.page(address.removeSuffix("/dates")))
+        assertTrue(waits in page && "At most " in page && "they are the best case" in page, page)
+        assertFalse("on time" in page.substringBefore("What if"), page)
     }
 
     /** insights R10: the due date of a release of the product given by hand asks for the right to change the work items, as its own form does; that of a tracker asks for the right on its releases. */

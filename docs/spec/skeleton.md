@@ -151,7 +151,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   The home page then has a card for each heading of the navigation that has something to say, in the order of the
   navigation and named as it is, with the figures of R36, four at most. Each figure is a link to the place that shows the
   items it counts, and that place counts as many. A figure of zero is said in words under the figures of its card: "Nothing
-  is late or at risk.". What the profile or the project cannot tell is neither a figure nor a sentence, and a heading that
+  is overdue or at risk.". What the profile or the project cannot tell is neither a figure nor a sentence, and a heading that
   has neither has no card: "Report" and "Set up" have none.
 - **R36.** The figures are, by card:
 
@@ -164,7 +164,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   | | "without a state" | in place of "to categorise", when the profile names states and asks for one, and an open work item bears one | the queue "To qualify" of "To do" |
   | | "not updated for <n> days" | in place of the two before, when neither is there | the panel "Backlog hygiene" of "Work items" (`backlog.md` R6) |
   | | "seen by HERMES" | the work items were read | "What HERMES sees" (`insights.md` R1) |
-  | Deliver | "late" and "at risk" | an open release that has work left has a due date | the page of the release (`forecast.md` R17) when it is alone, else "Releases" |
+  | Deliver | "overdue" and "at risk" | an open release that has work left has a due date | the page of the release (`forecast.md` R17) when it is alone, else "Releases" |
   | | the next due date, with the name of its release | an open release that has work left is due today or later | the page of that release |
   | Connect | "writes held back" | an operation of this start was held back or waits to be confirmed, and no synchronisation started since | the page of what was held back (`dry-run.md` R8) |
   | | "requests without my rating" | a request of "Links" has a rating of the owner | "Links", on the requests that remain and that the owner did not rate |
@@ -176,7 +176,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   - Under the figures of "Steer", the fact of the first insight is said in one sentence, as "What HERMES sees" says
     it, one that counts over many work items only when there is no other (`insights.md` R3). Who may not read the work
     items has neither this figure nor this fact (`insights.md` R14).
-  - "late" and "at risk" say the names of their releases, three at most, and leave out a closed release. The risk is the
+  - "overdue" and "at risk", the words of the risk on every page (`forecast.md` R13), say the names of their releases, three at most, and leave out a closed release. The risk is the
     one that the page of the release says: read on the corrected dates when there are any, never on a shared view
     (`forecast.md` R13).
   - The next due date says what the page of the release reads first (`forecast.md` R17): the corrected cautious date with
@@ -409,7 +409,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - R35, R36: the link of every figure is followed, and the place it names counts as many: on a profile that says
   everything (`TodayTest.kt::everyFigureIsTheOneOfItsPage`) and on one of a name and a tracker
   (`TodayTest.kt::aShortProfileHasItsFigures`); zero in words, and what is not said without a due date or before the
-  first refresh (`TodayTest.kt::saysInWordsThatNothingWaits`); several releases late or at risk, a closed one aside
+  first refresh (`TodayTest.kt::saysInWordsThatNothingWaits`); several releases overdue or at risk, a closed one aside
   (`TodayTest.kt::severalReleasesLeadToTheirList`).
 - R36: what waits after unblocking counted as blocked, in its own block or with the waiting list
   (`TodayTest.kt::countsWhatIsAfterUnblockingAsBlocked`, `TodayTest.kt::followsTheSettingsOfToDo`); the next due date with
@@ -775,7 +775,7 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 - **What moved comes first** (2026-12-30, #221): the cards say how things are, which one knows already; what changed is why one
   comes back. It is a card of its own and no figure of "Deliver": it holds blocked work items too.
 - **Zero is said in words, and what the profile cannot tell is not said**: a card of zeros says nothing, and "no states
-  in your profile" every morning is a reproach. "Nothing is late" asks for a release that has work left and a due date.
+  in your profile" every morning is a reproach. "Nothing is overdue" asks for a release that has work left and a due date.
 - **The sentence about the labels gives way to a tip**: a tip is answered once, the sentence stays until the labels are
   dealt with. It is one of the things of which only one is asked at a time.
 - **The figures of the links are counted at each opening**: a link, a rating, a synchronisation and what was held back

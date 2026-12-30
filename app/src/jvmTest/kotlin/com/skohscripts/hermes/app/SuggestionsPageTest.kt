@@ -80,6 +80,9 @@ class SuggestionsPageTest {
         return GitLabTracker(project.apiUrl, project.project, TEST_TOKEN, mockClient(fake), retries = 0)
     }
 
+    /** The start of what "Categorise", the suggested values and "Training" say of the public projects. */
+    private val elsewhere = "On 15 public projects, a suggested type was right 86 times out of 100"
+
     private inner class Pages(val client: HttpClient, private val trackers: List<Reached>, private val store: LocalStore) {
         val record get() = trackers.first().record!!
 
@@ -163,10 +166,11 @@ class SuggestionsPageTest {
             val shown = said("/categorisation")
             assertParts(
                 shown, "learned HERMES suggests 3 values for what the open work items lack. Go through them, value by value",
-                "Not measured here yet. Apply Not this", "Found by the words of the titles and of the descriptions. Type: not measured here yet: 30 of the 50 past work items needed. On 15 public projects, a suggested type was right 86 times out of 100", "Training",
+                "Not measured here yet. Apply Not this", "Found by the words of the titles and of the descriptions. Type: not measured here yet: 30 of the 50 past work items needed. Training",
                 "Where this comes from", "Trained on 2026-03-18.", "Type: 130 categorised. Suggested from a share of 80\u00A0% on.", "Theme: 0 of the 200 categorised work items needed.",
             )
             assertTrue(Regex("#1 [a-z ]+ page .{10,90} Type missing learned type::bug \\d\\d.%, as #\\d+ , #\\d+ , #\\d+ \\. Not measured here yet\\. Apply Not this no change").containsMatchIn(shown), shown)
+            for (page in listOf(shown, said(SUGGESTIONS_PAGE), said(TRAINING_PAGE))) assertEquals(1, page.split(elsewhere).size - 1, page)
             // Nothing for the one whose words say nothing.
             assertEquals(3, Regex(" Apply Not this ").findAll(shown).count(), shown)
             assertEquals(mapOf<String, String?>("1 type::bug" to null, "2 type::bug" to null, "3 type::feature" to null), outcomes())
@@ -302,6 +306,11 @@ class SuggestionsPageTest {
             assertParts(html, "value=\"app#1 type::bug\"", "value=\"lib#1 type::defect\"", "value=\"lib#3 type::evolution\"")
             assertFalse("app#1 type::defect" in html || "lib#1 type::bug" in html, html)
             assertParts(said(SUGGESTIONS_PAGE), "Where this comes from · app", "Where this comes from · lib")
+            // What the public projects say is said once, whatever the number of trackers and of criteria.
+            for (page in listOf("/categorisation", SUGGESTIONS_PAGE, TRAINING_PAGE)) assertEquals(1, said(page).split(elsewhere).size - 1, page)
+            // "Training" folds the measures of each tracker, under a line that counts them.
+            for (name in listOf("app", "lib")) assertParts(said(TRAINING_PAGE), "Measures · $name 4 measures · shown: 4 shown Work items still to be added to a release: measured on 26 public projects, not here yet: ")
+            assertEquals(2, Regex("<details class=\"fold\" id=\"measured-(app|lib)\">").findAll(html(TRAINING_PAGE)).count())
             assertEquals(listOf("lib#1 type::defect", "lib#2 type::defect"), boxes(html("$SUGGESTIONS_PAGE?tick=lib+type%3A%3Adefect")).filter { it.second }.map { it.first }.sorted())
             send(SUGGESTIONS_PAGE, "suggestion" to "lib#1 type::defect", "answer" to "applied")
             assertEquals(listOf(emptyList(), listOf("type::defect")), listOf(labels(1), labels(1, "example-group/lib")))

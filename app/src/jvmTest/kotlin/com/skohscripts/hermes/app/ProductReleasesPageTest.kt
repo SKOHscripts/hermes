@@ -388,6 +388,29 @@ class ProductReleasesPageTest {
         pages { client -> assertFalse("product-releases" in client.get("/milestones").bodyAsText()) }
     }
 
+    /** product R44: on "Product" and on "Releases", the finished releases are folded under the others, with their number; when all of them are, they are the table. */
+    @Test
+    fun foldsTheFinishedReleases() {
+        val titles = listOf("1.0", "1.1", "2.0")
+        hold("app", titles.mapIndexed { index, title -> item("app", index + 1L, title, closed = "2026-02-02".takeIf { title != "2.0" }) }, titles.mapIndexed { index, title -> Milestone(11L + index, title, title == "2.0") })
+        titles.forEachIndexed { index, title -> release(title, milestone("app", 11L + index, title)) }
+        pages { client ->
+            for (page in listOf("/product", "/milestones")) {
+                val html = client.get(page).bodyAsText()
+                assertEquals(listOf("2.0"), table(html, "product-releases").map { it[0] }, page)
+                val panel = html.substringAfter("<details class=\"fold\" id=\"product-releases-done\">").substringBefore("</details>")
+                assertTrue(visible(panel).startsWith("Finished releases of the product (2) no open work item is left in them Name "), visible(panel))
+                assertEquals(listOf("1.0", "1.1"), rows(panel).drop(1).map { it[0] }, page)
+            }
+        }
+        store.productReleases().single { it.name == "2.0" }.let { store.saveProductRelease(it.copy(aside = true)) }
+        pages { client ->
+            val html = client.get("/product").bodyAsText()
+            assertEquals(listOf("1.0", "1.1"), table(html, "product-releases").map { it[0] })
+            assertFalse("product-releases-done" in html, html)
+        }
+    }
+
     /** product R46: the milestones of one product release are one line of the weekly report, the others keep the name of their tracker. */
     @Test
     fun joinsTheReleasesInTheReport() {
@@ -403,11 +426,11 @@ class ProductReleasesPageTest {
         }
     }
 
-    /** A version 2.0 with 4 work items left in app, which did two a week over the last 26, and 5 in lib, which did one a week over the last [weeks]. */
-    private fun holdThePaces(weeks: Int = 26) {
-        fun done(name: String, weeks: Int, each: Int) = (1..weeks).flatMap { week -> List(each) { item(name, 100L * it + 100 + week, closed = "${LocalDate.parse(today).minusDays(7L * week - 3)}", created = "2025-01-05") } }
+    /** A version 2.0 with 4 work items left in app, which did two a week over the last 26, and 5 in lib, which did one a week over the last [weeks] and dates from [since]. */
+    private fun holdThePaces(weeks: Int = 26, since: String = "2025-01-05") {
+        fun done(name: String, weeks: Int, each: Int, since: String = "2025-01-05") = (1..weeks).flatMap { week -> List(each) { item(name, 100L * it + 100 + week, closed = "${LocalDate.parse(today).minusDays(7L * week - 3)}", created = since) } }
         hold("app", (1L..4L).map { item("app", it, "2.0") } + done("app", 26, 2), listOf(Milestone(11, "2.0", true, dueDate = "2026-04-30")))
-        hold("lib", (1L..5L).map { item("lib", it, "2.0") } + done("lib", weeks, 1), listOf(Milestone(21, "2.0", true)))
+        hold("lib", (1L..5L).map { item("lib", it, "2.0") } + done("lib", weeks, 1, since), listOf(Milestone(21, "2.0", true)))
         hold("site", listOf(item("site", 1), item("site", 2, "Autumn"), item("site", 3)), listOf(Milestone(31, "Autumn", true, dueDate = "2026-09-30")))
     }
 
@@ -426,7 +449,7 @@ class ProductReleasesPageTest {
             for (said in listOf(
                 "Probably done around 2026-04-23, and by 2026-04-23 to be cautious; it is lib that decides, last in 100 % of the trials. 100 % chance to be done by its due date, 2026-04-30.",
                 "Today, each tracker at its own pace progress 0 %", "median date (P50) 2026-04-23 on time cautious date (P85) 2026-04-23 on time chance to be done by 2026-04-30 100 %",
-                "50 % 2026-04-23 · 85 % 2026-04-23 · 95 % 2026-04-23", "Each draws the same past weeks for every tracker", "lib: The last 26 weeks, 26 of them with work done.",
+                "50 % 2026-04-23 · 85 % 2026-04-23 · 95 % 2026-04-23", "Each draws the same past weeks for every tracker", "app: The last 26 weeks, 26 of them with work done. lib: The last 26 weeks, 26 of them with work done. ",
             )) assertTrue(said in card, "$said\n$card")
             assertTrue("it is <strong>lib</strong> that decides" in html, html)
             assertFalse("projected end" in visible(html))
@@ -454,16 +477,18 @@ class ProductReleasesPageTest {
         }
     }
 
-    /** product R34, R67: with work left in a tracker that did fewer than 2 work items in the window, the page gives the dates of the others "at the earliest" and says who is missing and why; no chance, no scenario, no tracker that decides. */
+    /** product R34, R67: with work left in a tracker that did fewer than 2 work items in the window, the page gives the dates of the others "at the earliest" and says who is missing and why; no chance, no scenario, no tracker that decides; a young tracker gives the day of its first work item, an older one does not. */
     @Test
     fun saysWhichTrackerHasNoDate() {
-        holdThePaces(weeks = 1)
+        holdThePaces(weeks = 1, since = "2026-01-05")
         val id = release("Spring", milestone("app", 11, "2.0"), milestone("lib", 21, "2.0"))
         pages { client ->
             val html = client.read("/product/releases/$id")
             val card = card(html)
             val why = "fewer than 2 work items done in the last 26 weeks"
             for (said in listOf("At the earliest around 2026-04-01, and by 2026-04-01 to be cautious, without lib: $why.", "median date (P50) 2026-04-01 at the earliest cautious date (P85) 2026-04-01 at the earliest")) assertTrue(said in card, "$said\n$card")
+            val young = "app: The last 26 weeks, 26 of them with work done. lib: The last 26 weeks, 1 of them with work done. The first work item dates from 2026-01-05: of the weeks counted here, those before it count as weeks without work done."
+            assertTrue(young in card, "$young\n$card")
             for (none in listOf("chance to be done", "decides", "corrected")) assertFalse(none in card, "$none\n$card")
             assertFalse("id=\"what-if\"" in html || "id=\"by-when\"" in html, html)
             assertEquals(listOf(listOf("app", "4", "2026-04-01", "2026-04-01", "–"), listOf("lib $why", "5", "–", "–", "–")), table(html, "trackers"))
@@ -477,7 +502,7 @@ class ProductReleasesPageTest {
         pages(unread, reached(unread)) { client -> assertTrue("without new: never read." in card(client.read("/product/releases/$other"))) }
     }
 
-    /** product R36, R67: the page says beside its date the work items that wait for a blocker of another tracker planned later, by the page of its release or its due date, or without a date, with a link to each; the tables bear a mark; one planned before is not said. */
+    /** product R36, R67: the page says beside its date the work items that wait for a blocker of another tracker planned later, by the page of its release or its due date, or without a date, with a link to each; its dates and its chance are then the best case; the tables bear a mark; one planned before is not said. */
     @Test
     fun saysTheDateThatDoesNotHold() {
         holdThePaces()
@@ -488,10 +513,17 @@ class ProductReleasesPageTest {
             waits(1L to 2L, 2L to 1L)
             val html = client.read("/product/releases/$id")
             val card = card(html)
-            val held = "This date does not hold: app#1 Item 1 of app waits for site#2 Item 2 of site, planned on 2026-09-30."
-            assertTrue(card.substringAfter("2026-04-30.").trim().startsWith("$held app#2 Item 2 of app waits for site#1 Item 1 of site, which has no date. Today"), card)
+            val held = "Neither the due date nor the cautious date holds: app#1 Item 1 of app waits for site#2 Item 2 of site, planned on 2026-09-30."
+            assertTrue(card.substringAfter("2026-04-30.").trim().startsWith("$held app#2 Item 2 of app waits for site#1 Item 1 of site, which has no date. The dates and the chances of this page count the work left, not this wait: they are the best case. Today"), card)
+            assertTrue("At most 100 % chance to be done by its due date, 2026-04-30. Neither" in card && "at the earliest" in card && "at most 100 %" in card && "on time" !in card, card)
             assertTrue("href=\"${at("site", 2)}\"" in html.substringBefore("Today, each tracker"), html)
             assertTrue("does not hold" in table(client.read("/product"), "product-releases").single()[5])
+
+            // Planned before the due date, it changes nothing of the chance.
+            hold("site", listOf(item("site", 2, "Autumn")), listOf(Milestone(31, "Autumn", true, dueDate = "2026-04-27")))
+            waits(1L to 2L)
+            val cautious = card(client.read("/product/releases/$id"))
+            assertTrue("The cautious date does not hold: app#1 Item 1 of app waits for site#2 Item 2 of site, planned on 2026-04-27." in cautious && "at the earliest" in cautious && "t most" !in cautious, cautious)
 
             // The page of its release gives a date before this one.
             hold("site", listOf(item("site", 2, "Autumn")) + (1..26).map { week -> item("site", 100L + week, closed = "${LocalDate.parse(today).minusDays(7L * week - 3)}", created = "2025-01-05") }, listOf(Milestone(31, "Autumn", true, dueDate = "2026-09-30")))

@@ -1156,6 +1156,8 @@ class ProductPagesTest {
             assertEquals(listOf(listOf("bug", "3 app 1 · lib 2", "75 %"), listOf("enhancement", "2 app 1 · lib 1", "50 %")), table("By Type"))
             assertEquals(listOf(listOf("none", "2 app 2", "100 %")), table("By Area"))
             assertTrue("Not counted here, without this criterion: lib." in seen, seen)
+            // No group has 5 work items: the distributions are folded, under a line that names them.
+            assertTrue("Small groups (5) no group of 5 work items or more: By queue, By release, By assignee, By Type, By Area" in seen, seen)
             assertTrue("Weight of the closed work items, by tracker: app 3 points · lib 5 hours." in seen, seen)
             assertTrue("No work item waits for another tracker." in seen, seen)
             assertTrue("app#12" in seen && "lib#12" in seen && "<h2><span class=\"mono\">" !in html, html)
@@ -1264,6 +1266,9 @@ class ProductPagesTest {
                     checked++
                 }
                 assertTrue(checked > 3, "seed $seed $all")
+                val panel = pageOf.first().substringAfter("id=\"small-groups\"", "").substringBefore("</details>")
+                for ((name, table) in all) if (name.startsWith("By ")) assertEquals(table.all { it[1].substringBefore(" ").toInt() < 5 }, "aria-label=\"$name\"" in panel, "seed $seed $name $table")
+                assertFalse("small-groups" in pageOf[1] + pageOf[2], "seed $seed")
                 val median = expected.indicators.last().value?.let { "%.1f".format(Locale.ROOT, it) } ?: "n/a"
                 assertEquals(median, all.values.first { table -> table.any { it.first().startsWith("Median") } }.last()[1].substringBefore(" "), "seed $seed")
                 expected.leadTimeP85?.let { assertTrue("85th percentile $it days" in visible(pageOf.first()), "seed $seed ${visible(pageOf.first())}") }
@@ -2680,6 +2685,25 @@ class ProductPagesTest {
             assertEquals(listOf("3", "1", "2.0 · 2026-04-01"), rows[1].drop(4))
             // lib takes no part in the links, and app lists no work item: neither has its waits here.
             assertTrue("No work item waits for another tracker." in visible(html) && "Not in this list, by the profile: app, lib." in visible(html), visible(html))
+        }
+    }
+
+    /** product R44: the next release of a tracker is the first that still has work: one whose work items are all closed is to close, not to come; one without any work item yet stays. */
+    @Test
+    fun passesOverAReleaseThatIsDone() {
+        fun next(client: HttpClient, name: String) = runBlocking { table(client.get("/product").bodyAsText(), "Trackers").single { it[0] == name }.last() }
+        fun item(number: Long, release: String, closed: String? = null) = WorkItem(number, "Item $number", if (closed == null) WorkItemState.OPEN else WorkItemState.CLOSED, "", milestone = release, closedAt = closed)
+        val done = item(1, "1.0", "2026-03-02T09:00:00Z")
+        val releases = listOf(Milestone(1, "1.0", true, dueDate = "2026-03-05"), Milestone(2, "1.1", true, dueDate = "2026-04-05"))
+        pages { client ->
+            hold("app", listOf(done, item(2, "1.1")), releases)
+            assertEquals("1.1 · 2026-04-05", next(client, "app"))
+            hold("app", listOf(done, item(2, "1.0")), releases)
+            assertEquals("1.0 · 2026-03-05", next(client, "app"))
+            hold("app", listOf(done), releases)
+            assertEquals("1.1 · 2026-04-05", next(client, "app"))
+            hold("app", listOf(done), releases.take(1))
+            assertEquals("–", next(client, "app"))
         }
     }
 

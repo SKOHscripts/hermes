@@ -30,6 +30,7 @@
         <div class="method muted">
           <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
           <p>Cautious dates: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>
+          <p>The first work item dates from 2026-01-05: of the weeks counted here, those before it count as weeks without work done.</p>
         </div>
       </section>
       <div class="table-card" id="releases" role="region" tabIndex="0" aria-label="Releases of example-group/example-project">
@@ -110,34 +111,54 @@
               <td class="col-date fold-4"><span class="mono">2026-09-18</span></td>
               <td class="col-actions"></td>
             </tr>
-            <tr>
-              <td class="col-main"><span class="mono"><a href="/milestones/0.1" data-local="true">0.1</a></span><br><span class="sub">First</span>
-                <div class="folded"><span class="folded-2"><span class="folded-name">Risk</span> <span class="chip chip-done">closed</span> <span class="chip chip-done">done</span></span><span class="folded-4"><span class="folded-name">Remaining</span> 0</span><span class="folded-3"><span class="folded-name">Due date</span> <span class="mono">2026-03-10</span> (8 days ago)<br><span class="sub">from <span class="day">2026-01-01</span></span></span></div>
-              </td>
-              <td class="col-text fold-2"><span class="chip chip-done">closed</span> <span class="chip chip-done">done</span></td>
-              <td class="col-progress"><span class="bar"><progress class="done" max="100" value="100" aria-label="Progress"></progress><span class="bar-value">100 %</span></span><span class="bar-note muted">8 of 8 done</span></td>
-              <td class="col-key fold-4">0</td>
-              <td class="col-date fold-3"><span class="mono">2026-03-10</span> (8 days ago)<br><span class="sub">from <span class="day">2026-01-01</span></span></td>
-              <td class="col-date fold-2"></td>
-              <td class="col-date fold-4"></td>
-              <td class="col-actions">
-                <details class="menu menu-end" name="menu"><summary aria-label="Edit 0.1">Edit</summary>
-                  <div>
-                    <form action="/milestones/1" method="post">
-                      <p><label>Title <input type="text" name="title" value="0.1"></label></p>
-                      <p><label>Start date <input type="date" name="startDate" value="2026-01-01" placeholder="YYYY-MM-DD"></label></p>
-                      <p><label>Due date <input type="date" name="dueDate" value="2026-03-10" placeholder="YYYY-MM-DD"></label></p>
-                      <p><label>Description <textarea rows="3" name="description">First</textarea></label></p>
-                      <p><label>State <select name="state"><option value="">unchanged</option><option value="reopen">reopen</option></select></label></p>
-                      <p><button type="submit">Save</button></p>
-                    </form>
-                  </div>
-                </details>
-              </td>
-            </tr>
           </tbody>
         </table>
       </div>
+      <details class="fold" id="releases-done"><summary>Finished releases (1) <span class="muted">no open work item is left in them</span></summary>
+        <div class="table-card" role="region" tabIndex="0" aria-label="Finished releases (1)">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="col-main">Title</th>
+                <th scope="col" class="col-text fold-2">Risk</th>
+                <th scope="col" class="col-progress">Progress</th>
+                <th scope="col" class="col-key fold-4">Remaining</th>
+                <th scope="col" class="col-date fold-3">Due date</th>
+                <th scope="col" class="col-date fold-2">Projected end</th>
+                <th scope="col" class="col-date fold-4">Cautious date (P85)</th>
+                <th scope="col" class="col-actions">Edit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="col-main"><span class="mono"><a href="/milestones/0.1" data-local="true">0.1</a></span><br><span class="sub">First</span>
+                  <div class="folded"><span class="folded-2"><span class="folded-name">Risk</span> <span class="chip chip-done">closed</span> <span class="chip chip-done">done</span></span><span class="folded-4"><span class="folded-name">Remaining</span> 0</span><span class="folded-3"><span class="folded-name">Due date</span> <span class="mono">2026-03-10</span> (8 days ago)<br><span class="sub">from <span class="day">2026-01-01</span></span></span></div>
+                </td>
+                <td class="col-text fold-2"><span class="chip chip-done">closed</span> <span class="chip chip-done">done</span></td>
+                <td class="col-progress"><span class="bar"><progress class="done" max="100" value="100" aria-label="Progress"></progress><span class="bar-value">100 %</span></span><span class="bar-note muted">8 of 8 done</span></td>
+                <td class="col-key fold-4">0</td>
+                <td class="col-date fold-3"><span class="mono">2026-03-10</span> (8 days ago)<br><span class="sub">from <span class="day">2026-01-01</span></span></td>
+                <td class="col-date fold-2"></td>
+                <td class="col-date fold-4"></td>
+                <td class="col-actions">
+                  <details class="menu menu-end" name="menu"><summary aria-label="Edit 0.1">Edit</summary>
+                    <div>
+                      <form action="/milestones/1" method="post">
+                        <p><label>Title <input type="text" name="title" value="0.1"></label></p>
+                        <p><label>Start date <input type="date" name="startDate" value="2026-01-01" placeholder="YYYY-MM-DD"></label></p>
+                        <p><label>Due date <input type="date" name="dueDate" value="2026-03-10" placeholder="YYYY-MM-DD"></label></p>
+                        <p><label>Description <textarea rows="3" name="description">First</textarea></label></p>
+                        <p><label>State <select name="state"><option value="">unchanged</option><option value="reopen">reopen</option></select></label></p>
+                        <p><button type="submit">Save</button></p>
+                      </form>
+                    </div>
+                  </details>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
       <details class="fold" id="origin"><summary>Where this comes from <span class="muted">the method, the data, how often it was right here, and what it does not know</span></summary>
         <h3>Projected end</h3>
         <dl class="origin">
@@ -196,7 +217,7 @@
           </div>
         </dl>
       </details>
-      <details class="fold" id="roadmap"><summary>Roadmap <span class="muted">3 releases, from 2026-01-01 to 2026-04-23 · 1 late</span></summary>
+      <details class="fold" id="roadmap"><summary>Roadmap <span class="muted">3 releases, from 2026-01-01 to 2026-04-23 · 1 at risk</span></summary>
         <p>From 2026-01-01 to 2026-04-23. In each bar, the box is the plan of the release, filled as far as its progress; a dashed line runs from its due date to a later projected end; the vertical line is the current day, 2026-03-18.</p>
         <div class="table-card" role="region" tabIndex="0" aria-label="Roadmap of example-group/example-project">
           <table>
@@ -302,6 +323,7 @@
             <details><summary>How these figures are computed</summary>
               <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
               <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
+              <p>The first work item dates from 2026-01-05: of the weeks counted here, those before it count as weeks without work done.</p>
             </details>
           </div>
         </section>
@@ -368,6 +390,7 @@
               <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
               <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
               <p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>
+              <p>The first work item dates from 2026-01-05: of the weeks counted here, those before it count as weeks without work done.</p>
             </details>
           </div>
         </section>
@@ -567,6 +590,7 @@
               <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
               <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
               <p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>
+              <p>The first work item dates from 2026-01-05: of the weeks counted here, those before it count as weeks without work done.</p>
             </details>
           </div>
         </section>

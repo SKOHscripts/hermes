@@ -420,6 +420,28 @@ class TrendsPageTest {
         pages(reached(quiet()), computed = false) { client -> assertInOrder(checked(client.page(), "The pace drops"), "Not checked yet: HERMES is computing this prediction.") }
     }
 
+    /** insights R17: a sign that the past is too short for is not said to have nothing now: the page says what it needs, and from which day it can be, and does not count it among what was checked. */
+    @Test
+    fun saysThatThePastIsTooShort() {
+        val young = many(60) { work(1 + it, 1) }
+        fun kinds(html: String) = Regex("([0-9]+) kinds? checked on").find(visible(html))!!.groupValues[1].toInt()
+        var all = 0
+        pages(reached(quiet() + slow().map { it.copy(closedAt = it.closedAt ?: it.createdAt, state = WorkItemState.CLOSED) })) { client -> all = kinds(client.page()) }
+        pages(reached(young)) { client ->
+            val html = client.page()
+            for ((name, said) in listOf(
+                "The open work grows" to "Not checked: this sign needs 12 weeks of past. It can be checked from 2027-01-21 at the earliest.",
+                "Will not be done" to "Not checked: this sign needs 20 work items that were still open after 180 days, opened 360 days ago or more. It can be checked from 2027-10-24 at the earliest.",
+                "A subject rises" to "Not checked: this sign needs 30 weeks of past. It can be checked from 2027-05-27 at the earliest.",
+                "A subject takes longer" to "Not checked: this sign needs a subject with 20 work items opened 90 days ago or more, and 20 without it.",
+            )) checked(html, name).let { line ->
+                assertInOrder(line, said)
+                assertFalse("None now" in line, line)
+            }
+            assertEquals(all - 4, kinds(html))
+        }
+    }
+
     /** insights R7, R9: a kind that was wrong on the past of the product is not shown, and the page says what it was worth there. */
     @Test
     fun hidesTheKindThatIsNotRight() {

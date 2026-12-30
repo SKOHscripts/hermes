@@ -580,7 +580,7 @@ request without work item to the search of similar work (R31); the form of a blo
     releases really took", gives "median date, corrected", "cautious date, corrected", each with its slip, and the
     chance of R65; the first line under the figures says what the correction rests on. **In the list "Releases"**
     (`forecast.md` R16), "corrected: <day>" stands under the cautious date, and the same sentence under the card of the
-    figures, by tracker when the product has several (`product.md` R43). **In the weekly report**, it stands under the
+    figures, or in the panel of the figures, with those of its tracker, when the page shows several (`product.md` R43). **In the weekly report**, it stands under the
     cautious date of each ongoing release with its slip, and the chance of R65 under the risk (`weekly-report.md` R10).
   - **The past of the project counts from its first delivered release**, beside the other projects of the base and the
     public releases that HERMES ships (R10). There is no number of releases from which one replaces the other: a release
@@ -849,7 +849,8 @@ dates of the releases learn, from the time that past releases really took."); th
 was measured here"**; then "What the models learn from" (R67), with what was decided for each tracker of a product
 (`product.md` R39), the corrected dates of the open releases, 5 at most for each
 project, "What each project brings" (R68), and their figures in a folded panel. "What was measured here" has one line for
-each use and tracker, from its last training (R62): the verdict in words ("better here", "not shown", or "shown" while the
+each use, from its last training (R62), and, when several trackers learn, a folded panel for each tracker, whose line says how many
+measures it holds and how many have each verdict, open when a training failed: the verdict in words ("better here", "not shown", or "shown" while the
 measure is that of public projects), the releases and the cases, how much closer the learned figure was than the current
 one, with its interval, and for how many releases its range held; for the time that remains (R20), the past work items, and how often
 its second day held; for the suggested values (R29), one line for each criterion: how often they were right on the past work
@@ -1023,8 +1024,8 @@ projects set aside (§ Decisions and pitfalls).
   day and with the level of that moment; HERMES learns again every 25 cases, or every twentieth of what was learned when that is
   more. The verdict compares how often the suggestions were wrong with how often the most frequent value was, on the same work items.
   With fewer than 50 cases, the values are shown at the fixed level of 80 %, and the row says "Not measured here yet."; under the
-  table and in "Training", the page gives what the type and the theme were worth on the public projects, and says that little was
-  measured there for another criterion.
+  table and in "Training", the page says how many cases each criterion has, then, once for the whole page, what the type and the theme
+  were worth on the public projects, and that little was measured there for another criterion.
 - **What is never suggested**: a workflow state, which says where the work stands and not what it is about; a theme that has
   sub-themes, unless `categorisation.preciseThemes` is `false`; a value refused for that work item; a label that no work item of
   the tracker bears any more.

@@ -200,7 +200,8 @@ class ReleasePageTest {
             "</dl><div class=\"method muted\"><p>Chance to be done by a date: 50 % <span class=\"mono\">${after(forecast.p50!!)}</span> · 85 % <span class=\"mono\">$cautious</span> · " +
                 "95 % <span class=\"mono\">${after(forecast.p95!!)}</span></p><details><summary>How these figures are computed</summary><p>Team throughput: 0.17 work items a week, over the last 12 weeks.</p>",
             "<p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>",
-            "<p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p></details></div></section>",
+            "<p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>" +
+                "<p>The first work item dates from 2026-01-05: of the weeks counted here, those before it count as weeks without work done.</p></details></div></section>",
         )) assertTrue(part in flat, "$part\n$flat")
         assertEquals(3, inTime)
         assertEquals(

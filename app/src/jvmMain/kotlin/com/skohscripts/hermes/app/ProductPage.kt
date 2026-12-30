@@ -56,11 +56,11 @@ internal class WaitingRow(val wait: Waiting, val blocker: WorkItem?, val state: 
  * The page "Product" of a product of several trackers (product R44): its trackers, what waits for another tracker (R26),
  * its releases (R29) and what the providers lack (R47), from the cache alone. A product of one tracker has none (R2).
  */
-internal fun Application.productPage(trackers: List<Reached>, store: LocalStore, notice: Notice, insights: Insights? = null, today: () -> LocalDate = LocalDate::now) {
+internal fun Application.productPage(trackers: List<Reached>, store: LocalStore, notice: Notice, insights: Insights? = null, err: (String) -> Unit = {}, today: () -> LocalDate = LocalDate::now) {
     routing {
         val same = insights?.same ?: SameWorks(trackers, store, today)
         val written = ConfirmedLinks(trackers, store)
-        productReleasePages(trackers, store, notice, insights, today)
+        productReleasePages(trackers, store, notice, insights, err, today)
         sameWorkPages(trackers, store, notice, same, written, today)
         peoplePages(trackers, store, notice, today)
         get("/product") {
@@ -111,7 +111,9 @@ private fun trackerRow(of: Reached, items: List<WorkItem>, store: LocalStore, to
     val refreshedAt = store.refreshTime(delivery)
     val counted = Part.BACKLOG in delivery.parts && refreshedAt != null
     val since = today.minusDays(CLOSED_DAYS - 1).toString()
-    val next = store.milestones(delivery.apiUrl, delivery.project).filter { Part.RELEASES in delivery.parts && it.open }
+    // What is all closed is to close, not to come.
+    val done = items.groupBy { it.milestone }.filterValues { own -> own.none { it.state == WorkItemState.OPEN } }.keys
+    val next = store.milestones(delivery.apiUrl, delivery.project).filter { Part.RELEASES in delivery.parts && it.open && it.title !in done }
         .minWithOrNull(compareBy({ it.dueDate == null }, { it.dueDate }, { it.title }))
     return TrackerRow(
         of, refreshedAt,

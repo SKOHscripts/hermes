@@ -192,6 +192,10 @@ changes, what to do, and how often it was right. The person reads five lines, an
     Without one of them, the link to the work item in its tracker takes its place. The button that changes the due date
     of a release asks for the right `project.manage` too; without any button, K4 has the link to the page of its
     release.
+  - The due dates of a release of the product have one form, for all the milestones that must move (`product.md` R68). A
+    milestone whose date HERMES cannot change, because it only reads its tracker or because the tracker does not list it, is
+    named by the insight and by the form, with the day to ask for: "HERMES cannot change the due date of 2.0 · lib: ask its
+    team to move it to 2027-04-11."
   - Where no form makes the change, for K5, K7, K8 and K10, the button opens the list of the work items to look at. It asks
     for the right to answer only; who may not answer has the link to that list in its place.
   - Pressing the button is the answer "applied" (R12). It does not hide the insight, which leaves when it no longer
@@ -283,6 +287,13 @@ changes, what to do, and how often it was right. The person reads five lines, an
   - K5 to K8 and K10 need the work items of the cache alone: they are there with the learning and its record off. That of K5 to K8 says
     that a prediction needs 60 work items at least, in the whole product, or, until they are computed for the first time,
     that HERMES is computing it.
+  - Where the past of the product is too short for one of K5 to K8 (§ The kinds), its line says what is missing, then the first day
+    on which it may be checked, when the work items known today give one: "Not checked: this sign needs 30 weeks of past. It
+    can be checked from 2027-07-14 at the earliest." Such a kind is not counted among those that were checked (R4).
+    - K5: 12 weeks since the first work item. K7: 30 weeks since it.
+    - K6: 20 work items that were still open after 180 days, opened 360 days ago or more. A project of 360 days or more where
+      fewer than 10 open ones are 180 days old is checked without them: it has nothing of that age to point out.
+    - K8: a subject with 20 work items opened 90 days ago or more, in the 2 years that are read, and 20 without it.
   - K10 needs, in each tracker, what says its usual pace. The line names each tracker that lacks it: "Not checked: the usual pace
     needs 60 work items, and 29 weeks of past with work done in 4 of them at least." From 22 November to 23 January, it says "Not
     checked from 22 November to 23 January: this sign was not measured at the end of a year.", for a tracker alone when its
@@ -359,6 +370,13 @@ measured with the conditions written here.
   - **The same trouble is said once.** A release of a tracker that a release of the product is made of, due on the same
     day, is not pointed out beside it, and the pages of the first one show the insight of the second. Due on another
     day, it asks another question, and both are said.
+  - **The date moves everywhere at once.** A milestone of the release moves with it when it is open in its tracker, has work
+    left and is due on the same day: to the cautious date of the whole. One due on another day moves too while its own K4
+    stands: to its own cautious date, that of the whole at the latest. Without them, the same trouble would come back
+    as one insight for each tracker left behind.
+  - **What waits for another tracker is named.** The chance counts the work left, not what waits for what. When a work item
+    of the release waits for one of another tracker planned after the cautious date (`product.md` R36), the suggestion ends with it:
+    no date of this release holds while it stays there.
 - **The figure of a K4**, which "Not useful" watches (R11), is the number of days between the due date and the corrected
   cautious date: 3,650 when that date is beyond the 10 years of the forecasts.
 - The three measures of K4 are those of 737 releases of 49 public projects, none of which gave a constant of the
@@ -553,6 +571,7 @@ HERMES does not compute."
 | K4, no release follows | the same | the same | Take #12, #15 out of it: its chance becomes 85 %. Or move its due date to 2027-04-11. |
 | K4, half of the work is not enough | the same | … Taking work out is not enough: without the 4 work items that could move, its chance would be 46 %. | Move its due date to 2027-04-11. |
 | K4, a release of the product | The product release Spring has a chance of 41 % to be done by its due date, 2027-02-15. | the same | Move app#12, app#15 to 1.5.0 · app. Move lib#3 to 2.1 · lib. Its chance becomes 85 %. Or move its due date to 2027-04-11. "Take lib#3 out of Spring." where no release follows. With one tracker to move from, the sentence is that of a tracker: "Move app#12, app#15 to 1.5.0 · app: its chance becomes 85 %." |
+| K4, a release of the product with work that waits for another tracker beyond its cautious date | the same | the same | … On that day, app#4 would still wait for another tracker: move it to a later release too. |
 | K4, no date within 10 years | the same | As planned, its cautious date is more than 10 years away. | Take work out of it, or give it another due date. |
 | K5 | The open work grows: 38 work items opened in 12 weeks, 21 closed. | At this pace, 142 work items will be open in 12 weeks, for 125 today. | Sort what comes in, or close what will not be done. |
 | K6 | 34 open work items that nobody planned are 14 months old or more: at that age, 6 of 100 were done within the next 6 months here. | They are 41 % of the open work. | Go through them: close them, or give them a release. |
@@ -608,7 +627,8 @@ wait for: one change then ends the insight for all of them.
 | K4 | "Move 4 work items to 1.5.0", or "Move #12 to 1.5.0"; "Take 4 work items out of 1.4.0" | on "Work items", the list of the release, those work items ticked, and the release of the form of the selection (`backlog.md` R11) |
 | K4 | "Move the due date of 1.4.0 to 2027-04-11" | on "Releases", the form of the release, above the list, with this due date (`backlog.md` R17) |
 | K4, a release of the product | the first one for each tracker and release that work items leave: "Move 3 work items to 1.5.0 · app", "Take lib#3 out of 2.0 · lib" | the same, on the list of that release |
-| K4, a release of the product | "Move the due date of 2.0 · app to 2027-04-11", the release of the tracker that gives its date (`product.md` R30); "Move the due date of Spring to 2027-04-11" when it was given by hand | the form of the release, as above; the form "Change this release" of its page, with this due date (`product.md` R68) |
+| K4, a release of the product | "Move the due dates of Spring to 2027-04-11" | on its page, the form of the due dates: a box ticked and a day for each milestone that must move, and for the due date given by hand (`product.md` R68) |
+| K4, a release of the product of which one date alone moves | "Move the due date of 2.0 · app to 2027-04-11", the release of the tracker that gives its date (`product.md` R30); "Move the due date of Spring to 2027-04-11" when it was given by hand, and for who may not change the releases of the trackers | the form of the release, as above; the form "Change this release" of its page, with this due date (`product.md` R68) |
 | K5 | "Open the open work items" | nothing: on "Work items", the open ones |
 | K6 | "Tick these 34 work items", or "Tick the 50 oldest" from 51 on | on "Work items", the open ones, with these ticked, for the release of the form of the selection (`backlog.md` R11), left to choose |
 | K7, K8 | 'Open the work items "login"', for each tracker that has some | nothing: on "Work items", the open ones with this label |
@@ -649,6 +669,21 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 > **hermes#30 holds 4 open issues, and is marked "deferred".** It holds hermes#220 directly, then #221, #222 and #223:
 > the four waves of Phase 8. Take hermes#30 first, or remove the link if it no longer holds. _Read in the trackers on
 > 26 December._
+
+#### Read on the suite
+
+On 2026-12-30 (#256), HERMES read the 379 issues of the three repositories and pointed out nothing: no open issue held three others
+that day. Replayed on five days of December, with the links of 30 December, it had something to say on four of them. Six insights
+stood, all true once read in the trackers:
+
+- K1 on wip#23, hermes#114, wip#26, hermes#257 and hermes#220, which each held three open issues or more;
+- K3 on wip#73 and Kairos#388, still open while the same work was done in hermes#232.
+
+What this says of each kind:
+
+- **K1 and K3 are useful, judged by reading**, one by one, and not by a measure: nobody counted what would have been done without them.
+- **No kind that predicts has proved useful here yet.** The past of the suite is too short for K5 to K8 (R17), and K4 needs a due date, which no
+  open milestone has.
 
 ### Errors and edge cases
 
@@ -739,7 +774,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   forms of K4, and the right that each asks for (`LateReleasesPageTest.kt::fillsTheFormsOfARelease`,
   `LateReleasesPageTest.kt::givesTheButtonsOfTheRole`), and those of a release of the product
   (`LateProductReleasesPageTest.kt::fillsTheFormsOfEachTracker`,
-  `LateProductReleasesPageTest.kt::givesTheButtonsOfTheRole`); the lists and the ticks of K5 to K8
+  `LateProductReleasesPageTest.kt::givesTheButtonsOfTheRole`), whose dates move at once and leave nothing to point out
+  (`LateProductReleasesPageTest.kt::movesEveryDateAtOnce`, `LateProductReleasesPageTest.kt::asksForTheDatesItCannotChange`); the lists and the ticks of K5 to K8
   (`TrendsPageTest.kt::opensTheWorkItemsToLookAt`), and the list of K10 (`TrendsPageTest.kt::saysThatThePaceDrops`).
 - R11, R12: the three answers, the kind that folds (`InsightAnswerTest.kt::comesBackAfterFourWeeks`,
   `InsightAnswerTest.kt::neverRepeatsADismissal`, `InsightAnswerTest.kt::foldsAKindRarelyFollowed`); the last answer to
@@ -770,7 +806,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   `InsightsTest.kt::saysWhyTheLinksAreNotKnown`, `LateReleasesPageTest.kt::saysWhyNothingIsPredicted`,
   `LateProductReleasesPageTest.kt::saysWhyTheyAreNotChecked`,
   `LateProductReleasesPageTest.kt::namesThoseThatAreNotCountedWhole`, `TrendsPageTest.kt::saysWhyNothingIsPredicted`); the kinds
-  that the profile hides (`InsightsTest.kt::hidesTheKindsOfSeveralTrackers`); the keys and their bounds
+  whose past is too short, with the first day it may be checked (`TrendsTest.kt::saysFromWhichDayItCanBeChecked`,
+  `TrendsPageTest.kt::saysThatThePastIsTooShort`), and those that the profile hides (`InsightsTest.kt::hidesTheKindsOfSeveralTrackers`); the keys and their bounds
   (`ProfileTest.kt::readsWhatTheInsightsWatch`).
 - R18: each kind has one test where it holds and one just under its threshold: K1
   (`InsightKindsTest.kt::holdsTheOthers`, `InsightKindsTest.kt::leavesOutWhatWaits`), K2
@@ -785,7 +822,7 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   (`LateReleasesPageTest.kt::saysWhenMovingIsNotEnough`), with the tracker of the release
   (`LateReleasesPageTest.kt::namesTheTrackerOfARelease`); a release of the product
   (`LateProductReleasesPageTest.kt::saysWhatToMoveInEachTracker`, `LateProductReleasesPageTest.kt::saysItInFrench`),
-  what stays in it (`LateProductReleasesPageTest.kt::leavesWhatAParentBrings`,
+  the work item that waits for another tracker (`LateProductReleasesPageTest.kt::namesTheWorkThatWaits`), what stays in it (`LateProductReleasesPageTest.kt::leavesWhatAParentBrings`,
   `SignsTest.kt::movesOutOfTheTrackersThatDecide`), said once and on the pages of its parts
   (`LateProductReleasesPageTest.kt::saysTheSameTroubleOnce`). `InsightsTest.kt::everyPredictingKindHasAControl`. K5
   (`TrendsTest.kt::saysThatTheOpenWorkGrows`), K6 (`TrendsTest.kt::saysWhatWillNotBeDone`,
@@ -801,7 +838,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 Acceptance, by the owner:
 
 - **A1.** On the suite, the facts of the day are read one by one: each is true, and at least half of them were not
-  known.
+  known. Read on 2026-12-30 (§ Read on the suite): nothing that day; on five days of December replayed, six insights, each true. Whether
+  they were known is for the owner to say.
 - **A2.** After 4 weeks of use on the reference project, the owner says of each kind whether it stays.
 
 ### Out of scope / deferred
@@ -1066,6 +1104,12 @@ a day, as `GET /product/releases/<id>` does. What the page does not offer is lef
   Tuesday would seem to drop on a Tuesday morning, with two of its three Tuesdays. The measure read whole days.
 - **A trend is judged once its trackers were read again** (2026-12-30, #221, R13): HERMES opened after a month away would have judged the
   4 weeks on what it knew before them.
+- **A date of the product moves in every tracker** (2026-12-30, #220, K4): the button moved the milestone that gave the due
+  date, one of three. The insight of the whole left, and those of the two other trackers, which it had said for them, came back. Set
+  aside: a button for each tracker, three presses for one decision, and moving every milestone to the day of the whole, those that hold
+  their own date too.
+- **The work that waits is named, not counted** (2026-12-30, #220, K4): a date that waits for the later release of another tracker would
+  put a whole release off for one work item. Moving that one is the other way, and it is a K2 already.
 - **"To do" for what is in progress** (2026-12-30, #221, K10): "Work items" has no filter for it, and "To do" starts with it.
 - **The demo holds an insight** (2026-12-27, #273): its work item 8 holds three others. A page that says "Nothing to
   point out" shows nobody what it is for.

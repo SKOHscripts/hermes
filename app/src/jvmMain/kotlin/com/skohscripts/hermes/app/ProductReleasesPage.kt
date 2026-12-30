@@ -1,6 +1,8 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.MilestoneChange
+import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.forecast.BurnPoint
 import com.skohscripts.hermes.core.forecast.FlowItem
@@ -9,6 +11,7 @@ import com.skohscripts.hermes.core.forecast.burnSeries
 import com.skohscripts.hermes.core.forecast.burnupChart
 import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.reconstructBurn
+import com.skohscripts.hermes.core.insights.LateRelease
 import com.skohscripts.hermes.core.product.CountedItem
 import com.skohscripts.hermes.core.product.CountedPart
 import com.skohscripts.hermes.core.product.FarItem
@@ -29,9 +32,11 @@ import com.skohscripts.hermes.core.product.releaseProposals
 import com.skohscripts.hermes.core.product.sharedMilestones
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.roles.Permission
+import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.http.encodeURLParameter
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
@@ -179,8 +184,8 @@ private fun ReleasePart.value() = "${kind.name} $number $tracker $project $title
 /** The value of a past release in its form (product R68): one whose milestones changed since is another one. */
 private fun ReleaseProposal.value() = parts.joinToString(" + ") { it.value() }
 
-/** The page of a product release (product R67) and the forms that make, answer for and change one (product R68), which write in [store] only. */
-internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStore, notice: Notice, insights: Insights?, today: () -> LocalDate) {
+/** The page of a product release (product R67) and the forms that make, answer for and change one (product R68), which write in [store] only, but for that of its due dates. */
+internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStore, notice: Notice, insights: Insights?, err: (String) -> Unit, today: () -> LocalDate) {
     fun day() = Day.parse("${today()}")
     // Two clicks at once would both find the proposal, and make two releases that nothing deletes.
     val writing = Mutex()
@@ -198,6 +203,9 @@ internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStor
         val block = insights.block(call, store) { insight -> insight.release?.product?.id == release.id || insight.ofWorkItems && insight.items.any { it.ref in counted } }
         val shown = line.count.parts.mapNotNull { it.source }.plus(line.count.byTracker.map { it.first }).map { it.name }.toSet().let { names -> trackers.filter { it.name in names } }
         val (lines, old) = withContext(Dispatchers.IO) { shown.map { it to store.refreshTime(it.profile.deliveryTracker) } to store.oldReadings(shown) }
+        val filled = call.request.queryParameters.filledDue()
+        // The insight names the milestones that move: an address that asks for another day has no such form.
+        val late = if (filled == null || insights == null || !call.manages) null else insights.current().insights.firstNotNullOfOrNull { one -> one.insight.release?.takeIf { it.product?.id == release.id && "${it.date}" == filled } }
         val said = notice.take()
         call.respondHtml {
             pageHead(message("productRelease.pageTitle", release.name))
@@ -208,8 +216,9 @@ internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStor
                 }
                 lastNotice(said, call.viewer)
                 oldReadingsLine(old)
+                late?.let { datesForm(it, line.count, trackers) }
                 releaseBody(dated, dates, book, asked, block, day())
-                if (call.writes) changeForms(release, line.count, book, call.request.queryParameters.filledDue())
+                if (call.writes) changeForms(release, line.count, book, filled)
             }
         }
     }
@@ -241,6 +250,35 @@ internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStor
             notice.set(message("productRelease.past.made", chosen.size))
         }
         return "/product"
+    }
+
+    /** Moves the due dates that a [form] ticks among those of what [count] counts (product R68), and says what came of each: one that fails stops none of the others. */
+    suspend fun moveDates(form: Parameters, count: ReleaseCount): Said {
+        val offered = count.milestones.mapNotNull { part -> trackers.first { it.name == part.source!!.name }.takeIf { of -> of.tracker.writes && part.release!!.let { it.open && it.number != 0L } }?.let { part.part.value() to (it to part) } }.toMap()
+        val dates = form.getAll("move").orEmpty().distinct().associateWith { form[dueField(it)].orEmpty().trim() }
+        val wrong = when {
+            dates.isEmpty() -> "productRelease.dates.none"
+            dates.keys.any { it != BY_HAND && it !in offered } -> "productRelease.gone"
+            dates.values.any { runCatching { Day.parse(it) }.isFailure } -> "milestones.badDate"
+            else -> null
+        }
+        if (wrong != null) return Said(message(wrong), failed = true)
+        var failed = false
+        val said = dates.map { (which, date) ->
+            if (which == BY_HAND) {
+                withContext(Dispatchers.IO) { save(listOf(count.release.copy(dueDate = date))) }
+                return@map message("productRelease.dates.kept", count.release.name, date)
+            }
+            val (of, part) = offered.getValue(which)
+            try {
+                val (saved, held) = of.writeMilestone(store) { updateMilestone(part.release!!.number, MilestoneChange(dueDate = date)) }
+                of.said(held ?: message("milestones.changed", saved.title))
+            } catch (e: TrackerException) {
+                failed = true
+                of.said(message("milestones.failed", e.message.orEmpty())).also { err("milestones: $it") }
+            }
+        }
+        return Said(said.joinToString(" "), failed)
     }
 
     /** The product release that a [form] asks for, over [before] when it changes one; `null`, with a notice, when something of it is wrong. */
@@ -305,6 +343,15 @@ internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStor
             if (kept != null && call.request.queryParameters["from"] == FROM_INSIGHTS) INSIGHTS_PAGE else kept ?: productReleaseAddress(release.id)
         }
     }
+    post("$PRODUCT_RELEASES/{id}/dates") {
+        if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+        val form = call.receiveParameters()
+        val done = writing.withLock {
+            val count = withContext(Dispatchers.IO) { store.releaseBook(trackers)?.let { book -> book.known.firstOrNull { "${it.id}" == call.parameters["id"] }?.let(book::count) } }
+            count?.let { notice.set(moveDates(form, it)) }
+        }
+        if (done == null) call.respond(HttpStatusCode.NotFound) else call.seeOther(INSIGHTS_PAGE)
+    }
     post("$PRODUCT_RELEASES/{id}/aside") {
         call.answer { form, _, release -> (form["aside"] == "yes").let { aside -> keep(release!!.copy(aside = aside), if (aside) "productRelease.setAside" else "productRelease.back") } }
     }
@@ -312,6 +359,50 @@ internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStor
 
 /** Whether the viewer of this call may make and change a product release (product R68). */
 internal val ApplicationCall.writes: Boolean get() = viewer.let { it == null || Permission.WORK_ITEMS_WRITE in it.permissions }
+
+/** Whether the viewer of this call may change the milestones of the trackers (product R68). */
+private val ApplicationCall.manages: Boolean get() = viewer.let { it == null || Permission.PROJECT_MANAGE in it.permissions }
+
+/** The value of the due date given by hand, in the form of the due dates (product R68). */
+private const val BY_HAND = "hand"
+
+/** The name of the field that holds the new due date of [which]: encoded, as the server leaves the "+" that a browser writes for a space in a name. */
+private fun dueField(which: String) = "due-${which.encodeURLParameter()}"
+
+/** The form that moves the due dates of a product release as its insight asks (product R68): that of each milestone, and the one given by hand; what HERMES cannot change is asked for (insights R10). */
+private fun FlowContent.datesForm(late: LateRelease, count: ReleaseCount, trackers: List<Reached>) = section("card") {
+    id = "dates"
+    h2 { +message("productRelease.dates", late.title) }
+    note {
+        +message("insights.filled")
+        +" "
+        a(href = INSIGHTS_PAGE) { +message("insights.back") }
+    }
+    val asked = late.asked(trackers)
+    val parts = count.milestones.associateBy { it.source!!.name to it.title }
+    form(action = "${productReleaseAddress(count.release.id)}/dates", method = FormMethod.post) {
+        fun row(which: String, name: String, due: Day, to: Day) = p {
+            label {
+                input(type = InputType.checkBox, name = "move") {
+                    value = which
+                    checked = true
+                }
+                +" ${message("productRelease.dates.one", name, "$due")}"
+            }
+            +" "
+            input(type = InputType.date, name = dueField(which)) {
+                value = "$to"
+                // For the window of HERMES, whose engine shows a day as a text (desktop R10).
+                placeholder = "YYYY-MM-DD"
+                attributes["aria-label"] = message("productRelease.dates.new", name)
+            }
+        }
+        if (late.dated == null) row(BY_HAND, message("productRelease.dates.hand", late.title), late.due, late.date!!)
+        for (one in late.product!!.moves - asked.toSet()) row(parts.getValue(one.tracker to one.title).part.value(), "${one.title} · ${one.tracker}", one.due, one.to)
+        p { button(type = ButtonType.submit) { +message("edit.save") } }
+    }
+    for (one in asked) p { +one.askText() }
+}
 
 /** The chip that says how a product release stands (product R67). */
 private fun FlowOrPhrasingContent.state(line: ReleaseLine) {
@@ -369,7 +460,7 @@ private fun FlowContent.releaseBody(dated: DatedRelease, dates: ProductDates, bo
         }
         dated.corrected?.let {
             note { +message("dashboard.kind.corrected") }
-            correctedFigures(dated.row, it, dated.learned!!.replayed!!.past, PRODUCT)
+            correctedFigures(dated.row, it, dated.learned!!.replayed!!.past, PRODUCT, dated.onTime, dated.percent)
         }
         productMethod(dated, dates)
     }
@@ -434,7 +525,7 @@ internal fun FlowOrPhrasingContent.releaseLinks(releases: List<ProductRelease>) 
     a(href = productReleaseAddress(one.id)) { +one.name }
 }
 
-/** The table "Releases of the product" (product R43, R44, R46): the [releases], the open ones first, then by due date and by name. */
+/** The table "Releases of the product" (product R43, R44, R46): the [releases], by due date and by name, the finished ones folded under the others. */
 internal fun FlowContent.productReleaseTable(releases: List<DatedRelease>) {
     fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(ReleaseLine) -> Unit) = Column<DatedRelease>(message(name), kind, rank) { cell(it.line) }
     val columns = listOf(
@@ -447,8 +538,8 @@ internal fun FlowContent.productReleaseTable(releases: List<DatedRelease>) {
         column("productRelease.column.growth", Kind.NUMBER, 3) { +growthText(it.growth, it.unread) },
         column("milestones.dueDate", Kind.DATE, 2) { +(it.count.due?.date?.toString() ?: NO_VALUE) },
     )
-    val order = compareBy<ReleaseLine>({ it.risk == Risk.DONE }, { it.count.due == null }, { it.count.due?.date }, { it.release.name }, { it.release.id })
-    dataTable(columns, releases.sortedWith(compareBy(order) { it.line }), caption = message("productRelease.table"), id = "product-releases")
+    val order = compareBy<ReleaseLine>({ it.count.due == null }, { it.count.due?.date }, { it.release.name }, { it.release.id })
+    releasesTable(columns, releases.sortedWith(compareBy(order) { it.line }), message("productRelease.table"), "product-releases", "productRelease.finished") { it.line.risk == Risk.DONE }
 }
 
 /** What "Product" shows of the releases (product R44, R68): those of the product, what HERMES proposes to join, and to who [writes] the forms that answer, make one, and take one back. */

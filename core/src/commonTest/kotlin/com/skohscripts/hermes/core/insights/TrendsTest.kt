@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.DateTimeUnit
 
@@ -182,6 +183,20 @@ class TrendsTest {
         // 455, 820 and 1,185 days ago; 1,550 days ago, the first work item was not 90 days old.
         assertEquals(listOf(3 to 3, 0 to 0), cases(years { it % 4 != 0 }, InsightKind.K8))
         assertEquals(listOf(0 to 0, 3 to 3), cases(years { it % 5 < 2 }, InsightKind.K8))
+    }
+
+    /** insights R17: where the past is too short for a sign, HERMES knows it, and the first day on which it may be checked, when the work items known today give one. */
+    @Test
+    fun saysFromWhichDayItCanBeChecked() {
+        fun from(items: List<InsightItem>) = tooShort(items, DAY, TRENDS).mapValues { (_, day) -> day?.let { DAY.daysUntil(it) } }
+        // The first work item is 60 days old, and one in two bears the subject.
+        val young = many(60) { if (it % 2 == 0) work(it + 1, 1, "reports") else work(it + 1, 1) }
+        assertEquals(mapOf(InsightKind.K5 to 24, InsightKind.K6 to 300, InsightKind.K7 to 150, InsightKind.K8 to 69), from(young))
+        assertEquals(mapOf(InsightKind.K8 to null), from(quiet()))
+        // 9 work items of that age are too few to point out; from 10, it takes 20 to say what became of them.
+        assertEquals(listOf(null, null, 160), listOf(9, 10, 20).map { open -> from(quiet() + many(open) { work(200 + it) })[InsightKind.K6] })
+        assertEquals(listOf(false, true, true), listOf(9, 10, 20).map { open -> InsightKind.K6 in from(quiet() + many(open) { work(200 + it) }) })
+        assertEquals(emptyMap(), from(quiet() + old(1, 9) + paces(8)))
     }
 
     /** insights R18: what one account opens in a burst counts neither in K5 nor in K7, and the day is said; 29 work items, or 30 in two hours, are no burst. */

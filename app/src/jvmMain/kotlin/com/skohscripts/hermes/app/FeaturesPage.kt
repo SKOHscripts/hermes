@@ -44,7 +44,7 @@ private val MARKS = Regex("""\p{M}+""")
 /** [text] as the search compares it (feature-guide R4): without case nor accent, with plain spaces and apostrophes. */
 private fun plain(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFKD).replace(MARKS, "").replace('’', '\'').lowercase()
 
-/** The place of a [heading] of the table, which the home page leads to (feature-guide R5). */
+/** The place of the panel of a [heading] of the table, which the home page leads to (feature-guide R5). */
 internal fun headingAnchor(heading: String): String = heading.removePrefix("/")
 
 /**
@@ -96,11 +96,9 @@ internal fun Application.featuresPage(notice: Notice? = null, tips: Tips? = null
                     }
                     if (shown.isEmpty()) empty(message("features.none"))
                     for ((heading, features) in shown.groupBy { it.heading }) {
-                        h2 {
-                            id = headingAnchor(heading)
-                            +message(PAGE_NAMES[heading] ?: "features.$heading")
+                        fold(headingAnchor(heading), message(PAGE_NAMES[heading] ?: "features.$heading"), message("features.count", features.size), open = words.isNotEmpty() || since != null) {
+                            dl("card features") { for (feature in features) line(feature, installation.placeOf(feature), installation.refuses(feature, viewer), installation.notFor(feature)) }
                         }
-                        dl("card features") { for (feature in features) line(feature, installation.placeOf(feature), installation.refuses(feature, viewer), installation.notFor(feature)) }
                     }
                 }
             }

@@ -326,12 +326,14 @@ same past weeks for every tracker, and the release ends with the last of them. T
 
 - when a tracker did fewer than 2 work items in the last 26 weeks, or could not be read whole, the dates are "at the
   earliest": HERMES names this tracker and says why;
-- "This date does not hold" names a work item that waits for another tracker, where its blocker is planned later. Move
-  one of the two, or remove the link if it no longer holds;
+- "The cautious date does not hold" names a work item that waits for another tracker, where its blocker is planned later,
+  and "Neither the due date nor the cautious date holds" says that it is planned after the due date too. The dates and the chance
+  count the work left, not this wait: read them as the best case. Move one of the two, or remove the link if it no longer holds;
 - the dates are corrected by what past releases really took: those of the product from the first one delivered, those of
   its trackers and of public projects until then.
 
-"Product", "Releases" and the report give the same dates, in the table "Releases of the product".
+"Product", "Releases" and the report give the same dates, in the table "Releases of the product". What is finished is folded
+under each table of releases, with its number.
 
 From version 1.4.0, a young tracker learns from the rest of the product: the corrected dates of its releases read its own
 past first, then that of the other trackers of the product, then that of your other projects, then public projects. All
@@ -474,7 +476,7 @@ a work item, the mark comes over 95 in 100. The figure stays there: read it as a
 Under the table, the folded panel "Roadmap" places the dated releases on one time axis
 and tells which ones overlap, as the table does, where a gap is left between two, and which release holds more than the
 team delivers in its window, with what to carry over to the next one; its line says how many releases are placed, and
-how many are overloaded or late. "New release", folded under it, creates one. The title of a release opens its
+how many are overloaded, overdue or at risk. "New release", folded under it, creates one. The title of a release opens its
 page, as its name does wherever HERMES says it, and the list of work items filtered on a release has a line that leads
 there. The page says its risk and its dates under its title, then answers in one sentence: when the release is probably
 done, the cautious date, and the chance to hold its due date. Under it stand the figures at the pace of the team: the
@@ -832,7 +834,7 @@ aside those of a version that counted them in another way, and says since when i
 
 Each heading of the navigation that has something to say has a card there: how
 many work items you can start, how many are blocked or not categorised, and the first thing that HERMES sees; the releases
-that are late or at risk, and the next due date with the cautious date and the chance that the page of its release gives;
+that are overdue or at risk, and the next due date with the cautious date and the chance that the page of its release gives;
 what a synchronisation in dry run would write, the requests that you have not rated, and the last synchronisation. Press a figure to open the page that shows
 these very items. When nothing waits, the card says it in words, and what your profile does not name is not there.
 

@@ -156,6 +156,11 @@ fun trendReplays(items: List<InsightItem>, day: LocalDate, kinds: Set<InsightKin
     }
 }
 
+/** The [kinds] K5 to K8 that the past of the [items] of a product is too short to check on [day] (insights R17), each with the first day on which it may be, `null` when these work items do not give one. */
+fun tooShort(items: List<InsightItem>, day: LocalDate, kinds: Set<InsightKind>): Map<InsightKind, LocalDate?> = Past(items).let { past ->
+    kinds.associateWith { past.readFrom(it, day.toEpochDays()) }.filterValues { it > day.toEpochDays() }.mapValues { (_, from) -> from.takeIf { it < Long.MAX_VALUE }?.let(LocalDate::fromEpochDays) }
+}
+
 /** The days after which HERMES reads what came of an insight of this [kind] (insights R13): those that its replay reads, else those in which a work item is done soon. */
 internal fun daysRead(kind: InsightKind): Int = when (kind) {
     InsightKind.K5 -> GROWTH_DAYS
@@ -228,6 +233,26 @@ private class Past(items: List<InsightItem>, private val product: List<InsightIt
     /** The days of a burst after [after] and up to [upTo], among those of the work items [those]. */
     private fun bursts(after: Long, upTo: Long, those: (InsightItem) -> Boolean = { true }) =
         all.filter { it.inBurst() && it.opened > after && it.opened <= upTo && those(it.of) }.map { it.opened }.distinct().sorted().map { LocalDate.fromEpochDays(it) }
+
+    /** The first day on which [kind] may be checked with what is known on [day], a day already past when it can be; [Long.MAX_VALUE] when nothing known gives one. */
+    fun readFrom(kind: InsightKind, day: Long): Long = when (kind) {
+        InsightKind.K5 -> first + GROWTH_DAYS
+        InsightKind.K6 -> {
+            val old = all.filter { it.closed == null || it.closed - it.opened > DONE_WITHIN }
+            val aYear = first + 2 * DONE_WITHIN
+            val few = old.count { it.openOn(day) && day - it.opened >= DONE_WITHIN } < OLD_ITEMS
+            if (few && aYear <= day) day else old.map { it.opened + 2 * DONE_WITHIN }.sorted().getOrNull(AGE_CASES - 1) ?: aYear.takeIf { it > day } ?: Long.MAX_VALUE
+        }
+        InsightKind.K7 -> first + RISE_DAYS + USUAL_DAYS
+        InsightKind.K8 -> {
+            val kept = all.filter { it.opened > day - SOON_DAYS - SLOW_DAYS && (it.closed == null || it.delivered) }.sortedBy { it.opened }
+            subjects.values.mapNotNull { lives ->
+                val (own, others) = lives.toSet().let { subject -> kept.partition { it in subject } }
+                if (own.size < SLOW_ITEMS || others.size < SLOW_ITEMS) null else maxOf(own[SLOW_ITEMS - 1].opened, others[SLOW_ITEMS - 1].opened) + SOON_DAYS
+            }.minOrNull() ?: Long.MAX_VALUE
+        }
+        else -> day
+    }
 
     fun signs(day: Long, kinds: Set<InsightKind>): List<Insight> {
         if (!knows(day)) return emptyList()

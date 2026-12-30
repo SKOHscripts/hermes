@@ -216,6 +216,18 @@ internal fun FlowContent.bar(percent: Int, text: String, name: String, note: Str
 }
 
 /**
+ * A table of releases, those that are [finished] folded under the others, as nothing is left to decide there (backlog R15, product R44): the panel, and the
+ * table that it holds, are named by the message [folded]. With finished rows only, or none, there is one table.
+ */
+internal fun <R> FlowContent.releasesTable(columns: List<Column<R>>, rows: List<R>, caption: String, id: String, folded: String, finished: (R) -> Boolean) {
+    val (done, going) = rows.partition(finished)
+    if (done.isEmpty() || going.isEmpty()) return dataTable(columns, rows, caption = caption, id = id)
+    dataTable(columns, going, caption = caption, id = id)
+    val title = message(folded, done.size)
+    fold("$id-done", title, message("milestones.finished.holds")) { dataTable(columns, done, name = title) }
+}
+
+/**
  * The name of the action of a row (application-theme R13, R15): the short [word] that its column shows, with the
  * [label] that says the row for who does not see what is around it.
  */

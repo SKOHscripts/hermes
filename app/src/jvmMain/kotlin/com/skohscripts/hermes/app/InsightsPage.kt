@@ -8,6 +8,7 @@ import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.insights.ANSWERS_READ
 import com.skohscripts.hermes.core.insights.Answered
+import com.skohscripts.hermes.core.insights.DateMove
 import com.skohscripts.hermes.core.insights.Drop
 import com.skohscripts.hermes.core.insights.Effect
 import com.skohscripts.hermes.core.insights.Fact
@@ -150,7 +151,7 @@ private class Sight(
         kind.needsLinks -> found.unread.toList()
         kind == InsightKind.K10 -> found.signed?.noPace?.toList() ?: listOf(null to SignUnread.COMPUTING)
         kind in publicWorth -> listOfNotNull(
-            if (kind.needsSubjects && insights.trackers.none { it.profile.namesSubjects() }) SignUnread.NO_SUBJECT else if (found.read < SIGN_ITEMS) SignUnread.YOUNG else if (found.signed == null) SignUnread.COMPUTING else null,
+            if (kind.needsSubjects && insights.trackers.none { it.profile.namesSubjects() }) SignUnread.NO_SUBJECT else if (found.read < SIGN_ITEMS) SignUnread.YOUNG else if (found.signed == null) SignUnread.COMPUTING else if (kind in found.signed.tooShort) SignUnread.TOO_SHORT else null,
         ).map { null to it }
         kind.predicts -> insights.signs.trackers.mapNotNull { one -> (if (one.record?.project == null) SignUnread.NOT_RECORDED else if (found.signed == null) SignUnread.READING else found.signed.unread[one])?.let { one to it } } +
             listOfNotNull(found.signed?.unread?.get(null)?.let { null to it })
@@ -218,7 +219,14 @@ private class Sight(
             val label = if (from.first in release.next) message("insight.do.move", names, release.nextNamed(from.first)) else message("insight.do.takeOut", names, of.named(from.second))
             Act(label, null, items.map { "select" to of.value(it.ref.number) } + listOf("fill-milestone" to (release.next[from.first] ?: REMOVE_MILESTONE)), FormPage(of, address(BacklogFilter(WorkItemState.OPEN, from.second, trackers = listOfNotNull(of.name))), "bulk-edit", Permission.WORK_ITEMS_WRITE))
         }
+        val dates = release.product?.moves.orEmpty()
+        val manages = viewer == null || Permission.PROJECT_MANAGE in viewer.permissions
         val date = release.date?.let { day ->
+            // One date left behind in another tracker would be the next insight (§ The kinds).
+            if (dates.any { (it.tracker to it.title) != release.dated } && (release.dated != null || manages)) {
+                val filled = listOf("fill-dueDate" to "$day").takeIf { release.dated == null || dates.size > release.asked(insights.trackers).size }
+                return@let Act(message("insight.do.dates", release.named, "$day"), null, filled, FormPage(null, release.link.address, "dates", Permission.PROJECT_MANAGE))
+            }
             val (name, title) = release.dated ?: return@let Act(message("insight.do.date", release.named, "$day"), null, listOf("fill-dueDate" to "$day"), FormPage(null, release.link.address, "change", Permission.WORK_ITEMS_WRITE))
             val of = tracker(name)
             val milestone = releases[name].orEmpty().firstOrNull { it.title == title }
@@ -544,7 +552,11 @@ private fun FlowContent.checks(sight: Sight) {
                     settingLink(insights.trackers.first().profile, "insights.postponed", sight.viewer)
                 }
                 for ((one, why) in sight.unchecked(kind)) under {
-                    +of(one, message("insight.unchecked.$why", "$SIGN_ITEMS"))
+                    if (why == SignUnread.TOO_SHORT) {
+                        +listOfNotNull(message("insight.unchecked.$why.$kind"), sight.found.signed!!.tooShort[kind]?.let { message("insight.unchecked.$why.from", "$it") }).joinToString(" ")
+                    } else {
+                        +of(one, message("insight.unchecked.$why", "$SIGN_ITEMS"))
+                    }
                     val key = when (why) {
                         LinksUnread.NOT_DESCRIBED -> "dependencies.headings"
                         SignUnread.NOT_RECORDED -> "learning.record"
@@ -571,6 +583,7 @@ private fun FlowContent.insight(one: Pointed, sight: Sight) = section("card") {
     insight.about.singleOrNull()?.let { p(SECONDARY) { sentence(listOf(it, " ${it.item.title}")) } }
     p { sentence(changes) }
     p { sentence(suggests) }
+    insight.release?.asked(sight.insights.trackers).orEmpty().forEach { p { +it.askText() } }
     val measured = insight.reliability?.let { worth -> worthText(worth) + if (insight.release?.product == null || worth.signHere) "" else ", " + message("insight.worth.ofTracker") }
     p(SECONDARY) { +listOfNotNull(measured ?: message("insights.read", sight.readOn(insight.items.map(sight.insights::of).toSet())), sight.age(one)).joinToString(" · ") }
     val acts = sight.acts(insight)
@@ -695,6 +708,12 @@ private fun FlowContent.answers(label: String, answer: InsightAnswer, spoken: St
     +label
 }
 
+/** The milestones that move with this release and whose date HERMES cannot change in one of the [trackers] (insights R10). */
+internal fun LateRelease.asked(trackers: List<Reached>): List<DateMove> = product?.moves.orEmpty().filter { move -> move.number == 0L || !trackers.first { it.name == move.tracker }.tracker.writes }
+
+/** What to ask for a due date that HERMES cannot change (insights R10). */
+internal fun DateMove.askText(): String = message("productRelease.dates.ask", "$title · $tracker", "$to")
+
 /** What this insight says, what it changes, and what HERMES suggests (insights § The sentences of the facts), each in pieces: texts, and work items to link. */
 private fun Insight.sentences(): List<List<Any>> {
     release?.let { return it.sentences(others) }
@@ -756,7 +775,7 @@ private fun Drop.sentences(): List<List<Any>> = listOf(
 private fun LateRelease.sentences(moved: List<InsightItem>): List<List<Any>> {
     // Those of a same tracker go to a same release.
     val moves = moved.groupBy { it.ref.tracker }
-    val arguments: List<Any> = listOf(link, "$chance", "$due", spare, "$then", "${date ?: ""}", late, moved, moves.keys.singleOrNull().let { if (it in next) nextNamed(it) else "" })
+    val arguments: List<Any> = listOf(link, "$chance", "$due", spare, "$then", "${date ?: ""}", late, moved, moves.keys.singleOrNull().let { if (it in next) nextNamed(it) else "" }, waiting, waiting.size)
     fun said(vararg keys: String?) = keys.filterNotNull().flatMapIndexed { index, key -> (if (index > 0) listOf(" ") else emptyList()) + pieces("insight.TOO_MUCH$key", arguments) }
     val byTracker = moves.takeIf { it.size > 1 }.orEmpty().flatMap { (tracker, items) ->
         (if (tracker in next) pieces("insight.TOO_MUCH.suggests.move", listOf(items, nextNamed(tracker))) else pieces("insight.TOO_MUCH.suggests.takeOut", listOf(items, title))) + " "
@@ -765,7 +784,7 @@ private fun LateRelease.sentences(moved: List<InsightItem>): List<List<Any>> {
     return listOf(
         said(if (product == null) "" else ".product"),
         said(if (date == null) ".changes.far" else ".changes", if (moved.isEmpty() && spare > 0) ".changes.notEnough" else null),
-        byTracker + said(enough.takeIf { moved.isNotEmpty() }, if (date == null) ".suggests.cut".takeIf { moved.isEmpty() } else if (moved.isEmpty()) ".suggests.date" else ".suggests.orDate"),
+        byTracker + said(enough.takeIf { moved.isNotEmpty() }, if (date == null) ".suggests.cut".takeIf { moved.isEmpty() } else if (moved.isEmpty()) ".suggests.date" else ".suggests.orDate", ".suggests.waits".takeIf { waiting.isNotEmpty() }),
     )
 }
 

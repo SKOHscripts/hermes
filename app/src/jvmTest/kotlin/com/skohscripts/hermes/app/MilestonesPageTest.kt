@@ -91,6 +91,9 @@ class MilestonesPageTest {
     /** The rows of the table of the releases, the first of the page. */
     private fun releaseRows(html: String) = rows(html.substringBefore("</table>"))
 
+    /** The rows of the finished releases, folded under the others, the header first. */
+    private fun finishedRows(html: String) = rows(html.substringAfter(" id=\"releases-done\"").substringBefore("</table>"))
+
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/milestones").bodyAsText())?.groupValues?.get(1)
 
     /** The notice of an action that failed (application-theme R27). */
@@ -116,6 +119,26 @@ class MilestonesPageTest {
         assertEquals(List(2) { "2026-05-15$yours" }, texts(ForecastSettings("BE", listOf("2026-05-15"))))
         assertEquals(listOf(null, null), texts(ForecastSettings("FR")))
         assertEquals(listOf(null, null), texts(profile.forecast, example = null))
+    }
+
+    /** forecast R16: when the first work item is younger than the weeks that the trials draw from, "Releases" and the page of a release say so; an older one, open or closed since, is not named. */
+    @Test
+    fun saysSinceWhenThePaceIsCounted() {
+        fun said(vararg first: WorkItem): List<String?> {
+            val texts = mutableListOf<String?>()
+            store.replaceProjectCache(API, PROJECT, items + first, milestones)
+            pages { client -> for (page in listOf("/milestones", "/milestones/0.2")) texts += Regex("The first work item dates from .*? without work done\\.").find(visible(client.get(page).bodyAsText()))?.value }
+            return texts
+        }
+        fun done(created: String, closed: String = "2026-03-02") = WorkItem(9, "Title 9", WorkItemState.CLOSED, "", milestone = "0.1", createdAt = "${created}T10:00:00Z", closedAt = "${closed}T10:00:00Z")
+        fun young(day: String) = List(2) { "The first work item dates from $day: of the weeks counted here, those before it count as weeks without work done." }
+        assertEquals(young("2026-02-18"), said(done("2026-02-18")))
+        // The oldest of the 26 weeks starts on 2025-09-18 and ends on 2025-09-24.
+        assertEquals(List(2) { null }, said(done("2025-09-24")))
+        // The 12 weeks of the pace are all after it: the sentence names no window.
+        assertEquals(young("2025-09-25"), said(done("2025-09-25")))
+        // One that was closed before its tracker created it, as after a move, is as old as its closing.
+        assertEquals(List(2) { null }, said(done("2026-02-18", closed = "2025-09-01")))
     }
 
     /** backlog R15: the page lists the cached milestones in eight columns, open first then by due date, each with the menu of its edit form, and the creation form; an empty cache says so. */
@@ -156,12 +179,17 @@ class MilestonesPageTest {
         assertEquals(
             listOf(
                 listOf("0.1.1", "2026-04-15 (in 28 days)"), listOf("0.2 Second <b> release", "2026-06-30 (in 104 days) from 2026-04-01"),
-                listOf("0.3", ""), listOf("0.1 First", "2026-03-31 (in 13 days) from 2026-01-01"),
+                listOf("0.3", ""),
             ),
             releaseRows(html).drop(1).map { listOf(it[0], it[4]) },
         )
-        // Only the closed milestone says its state, and one menu per milestone, none open.
-        assertEquals(listOf(false, false, false, true), releaseRows(html).drop(1).map { it[1].startsWith("closed ") })
+        // The finished release is folded under the others, with the same columns, and says that it is closed.
+        assertTrue("<details class=\"fold\" id=\"releases-done\"><summary>Finished releases (1) <span class=\"muted\">no open work item is left in them</span></summary>" in html, html)
+        val (columns, closed) = finishedRows(html)
+        assertEquals(releaseRows(html).first(), columns)
+        assertEquals(listOf("0.1 First", "2026-03-31 (in 13 days) from 2026-01-01"), listOf(closed[0], closed[4]))
+        assertTrue(closed[1].startsWith("closed ") && releaseRows(html).drop(1).none { it[1].startsWith("closed ") })
+        // One menu per milestone, none open.
         assertEquals(4, Regex("<td class=\"col-actions\"><details class=\"menu menu-end\" name=\"menu\">").findAll(flat(html)).count())
         assertFalse("open" in releaseRows(html).drop(1).joinToString { it[1] })
         fun states(id: Int) = Regex("<option value=\"([^\"]*)\">([^<]*)</option>").findAll(html.substringAfter("<form action=\"/milestones/$id\"").substringBefore("</form>")).map { it.groupValues[1] to it.groupValues[2] }.toList()
@@ -258,10 +286,10 @@ class MilestonesPageTest {
                 listOf("0.3", "0 % 0 of 0 done", "0", "", "", "empty"),
                 // A release that only a work item names: no state, no form.
                 listOf("Later", "0 % 0 of 1 done", "1", "2026-04-01", cautious(1.0, LocalDate(2026, 3, 18), null), "ok"),
-                listOf("0.1", "100 % 6 of 6 done", "0", "", "", "closed done"),
             ),
             releaseRows(html).drop(1).map(::cells),
         )
+        assertEquals(listOf(listOf("0.1", "100 % 6 of 6 done", "0", "", "", "closed done")), finishedRows(html).drop(1).map(::cells))
         assertEquals(listOf("", ""), releaseRows(html).single { it[0] == "Later" }.let { listOf(it[4], it[7]) })
 
         // Nothing done yet: the throughput is undetermined and no end is projected.
@@ -285,8 +313,9 @@ class MilestonesPageTest {
         val past = Milestone(5, "0.0", true, null, "2026-03-01", "")
         val done = (2L..7L).map { item(it, "0.1", closed = "2026-03-02T10:00:00Z") }
         store.replaceProjectCache(API, PROJECT, done + item(1, "0.0") + (8L..9L).map { item(it, "0.1.1") } + item(10, "0.2"), milestones + past)
-        val html = client.get("/milestones").bodyAsText().replace(Regex(">\\s+<"), "><").substringBefore("</table>")
-        val bars = Regex("<tr>(.*?)</tr>").findAll(html.substringAfter("<tbody>")).associate { row ->
+        val html = flat(client.get("/milestones").bodyAsText()).substringBefore(" id=\"origin\"")
+        // The finished release is in the second table.
+        val bars = Regex("<tr>(<td.*?)</tr>").findAll(html).associate { row ->
             val bar = Regex("<progress( class=\"([a-z]+)\")? max=\"100\" value=\"(\\d+)\" aria-label=\"Progress\">").find(row.groupValues[1])
             Regex("milestones/([0-9.]+)\"").find(row.groupValues[1])!!.groupValues[1] to bar?.let { it.groupValues[2] to it.groupValues[3] }
         }
@@ -388,7 +417,7 @@ class MilestonesPageTest {
         fun capacity(start: LocalDate, due: LocalDate) = Math.round(0.5 * Workdays.businessDaysBetween(start, due, holidays) / 5)
         val html = roadmap()
         // The line of the folded panel says what it holds: the placed releases, the ends of the axis, and what calls for attention.
-        assertTrue(html.trimStart().startsWith("<span class=\"muted\">3 releases, from 2026-01-01 to 2026-06-30 · 1 late</span></summary>"), html.take(200))
+        assertTrue(html.trimStart().startsWith("<span class=\"muted\">3 releases, from 2026-01-01 to 2026-06-30 · 1 at risk</span></summary>"), html.take(200))
         for (part in listOf(
             "<p>From 2026-01-01 to 2026-06-30. In each bar, the box is the plan of the release, filled as far as its progress; a dashed line runs from its due date to a later projected end; " +
                 "the vertical line is the current day, 2026-03-18.</p>",
