@@ -231,11 +231,7 @@ internal fun FlowOrPhrasingContent.risk(row: Readiness, corrected: CorrectedDate
     overlap?.previous?.let { +" · ${message("readiness.overlapsPrevious", it, overlap.previousDays!!)}" }
 }
 
-/** The bar of a release, in the colour of its risk (application-theme R23, forecast R16): done, overdue, at risk; neutral otherwise. */
-internal fun FlowContent.progressBar(row: Readiness) =
-    bar(row.progressPercent, message("readiness.percent", "${row.progressPercent}"), message("readiness.progress"), state = barState(row.risk))
-
-/** The colour of the bar of a release at that [risk]. */
+/** The colour of the bar of a release at that [risk] (application-theme R23, forecast R16): done, overdue, at risk; neutral otherwise. */
 internal fun barState(risk: Risk) = when (risk) {
     Risk.DONE -> BarState.DONE
     Risk.OVERDUE -> BarState.LATE
@@ -562,8 +558,8 @@ private fun FlowContent.roadmapBody(releases: Releases, of: Reached) {
                 val tone = if (row.late || row.excess > 0) "error" else tone(readiness.getValue(row.release).risk).takeIf { it != "watch" }
                 tr {
                     td { releaseName(row.release, of) }
-                    td { +if (row.declaredStart == null) message("roadmap.assumed", "${row.start}") else "${row.start}" }
-                    td { +if (row.dueDate == null) message("roadmap.assumed", "${row.end}") else "${row.end}" }
+                    td { dated(if (row.declaredStart == null) message("roadmap.assumed", "${row.start}") else "${row.start}") }
+                    td { dated(if (row.dueDate == null) message("roadmap.assumed", "${row.end}") else "${row.end}") }
                     td {
                         // Told by its strokes as the burn-up: a box for the plan, filled as far as the progress, dashes to a late projected end.
                         svg(tone?.let { "bar-$it" }) {

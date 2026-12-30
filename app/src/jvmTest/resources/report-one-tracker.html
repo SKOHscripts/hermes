@@ -85,48 +85,60 @@
           <caption>Against the previous period, from 2026-03-03 to 2026-03-10</caption>
           <thead>
             <tr>
-              <th scope="col">Indicator</th>
-              <th scope="col">This period</th>
-              <th scope="col">Previous period</th>
-              <th scope="col">Change</th>
+              <th scope="col" class="col-main">Indicator</th>
+              <th scope="col" class="col-text">This period</th>
+              <th scope="col" class="col-text fold-2">Previous period</th>
+              <th scope="col" class="col-text">Change</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <th scope="row">Created</th>
-              <td><span class="mono">16</span></td>
-              <td><span class="mono">2</span></td>
-              <td>↑ +14</td>
+              <td class="col-main">Created
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">2</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">16</span></td>
+              <td class="col-text fold-2"><span class="mono">2</span></td>
+              <td class="col-text">↑ +14</td>
             </tr>
             <tr>
-              <th scope="row">Closed</th>
-              <td><span class="mono">2</span></td>
-              <td><span class="mono">1</span></td>
-              <td>↑ +1, better</td>
+              <td class="col-main">Closed
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">1</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">2</span></td>
+              <td class="col-text fold-2"><span class="mono">1</span></td>
+              <td class="col-text">↑ +1, better</td>
             </tr>
             <tr>
-              <th scope="row">Net balance (created − closed)</th>
-              <td><span class="mono">14</span></td>
-              <td><span class="mono">1</span></td>
-              <td><span class="chip chip-watch">↑ +13, worse</span></td>
+              <td class="col-main">Net balance (created − closed)
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">1</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">14</span></td>
+              <td class="col-text fold-2"><span class="mono">1</span></td>
+              <td class="col-text"><span class="chip chip-watch">↑ +13, worse</span></td>
             </tr>
             <tr>
-              <th scope="row">New blockages</th>
-              <td><span class="mono">1</span></td>
-              <td><span class="mono">1</span></td>
-              <td>=</td>
+              <td class="col-main">New blockages
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">1</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">1</span></td>
+              <td class="col-text fold-2"><span class="mono">1</span></td>
+              <td class="col-text">=</td>
             </tr>
             <tr>
-              <th scope="row">Release entries</th>
-              <td><span class="mono">1</span></td>
-              <td><span class="mono">1</span></td>
-              <td>=</td>
+              <td class="col-main">Release entries
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">1</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">1</span></td>
+              <td class="col-text fold-2"><span class="mono">1</span></td>
+              <td class="col-text">=</td>
             </tr>
             <tr>
-              <th scope="row">Median delivery time (days)</th>
-              <td><span class="mono">10.2</span></td>
-              <td><span class="mono">3.0</span></td>
-              <td><span class="chip chip-watch">↑ +7.2, worse</span></td>
+              <td class="col-main">Median delivery time (days)
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">3.0</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">10.2</span></td>
+              <td class="col-text fold-2"><span class="mono">3.0</span></td>
+              <td class="col-text"><span class="chip chip-watch">↑ +7.2, worse</span></td>
             </tr>
           </tbody>
         </table>
@@ -137,21 +149,21 @@
         <table>
           <thead>
             <tr>
-              <th scope="col">Days</th>
-              <th scope="col">Created</th>
-              <th scope="col">Closed</th>
+              <th scope="col" class="col-main">Days</th>
+              <th scope="col" class="col-progress">Created</th>
+              <th scope="col" class="col-progress">Closed</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><span class="mono">2026-03-11 to 2026-03-17</span></td>
-              <td><progress max="16" value="16" aria-label="Created"></progress> <span class="mono">16</span></td>
-              <td><progress max="16" value="2" aria-label="Closed"></progress> <span class="mono">2</span></td>
+              <td class="col-main"><span class="mono day">2026-03-11</span> <span class="mono day">to 2026-03-17</span></td>
+              <td class="col-progress"><span class="bar"><progress max="100" value="100" aria-label="Created"></progress><span class="bar-value">16</span></span></td>
+              <td class="col-progress"><span class="bar"><progress max="100" value="12" aria-label="Closed"></progress><span class="bar-value">2</span></span></td>
             </tr>
             <tr>
-              <td><span class="mono">2026-03-18</span></td>
-              <td><progress max="16" value="0" aria-label="Created"></progress> <span class="mono">0</span></td>
-              <td><progress max="16" value="0" aria-label="Closed"></progress> <span class="mono">0</span></td>
+              <td class="col-main"><span class="mono day">2026-03-18</span></td>
+              <td class="col-progress"><span class="bar zero"><progress max="100" value="0" aria-label="Created"></progress><span class="bar-value">0</span></span></td>
+              <td class="col-progress"><span class="bar zero"><progress max="100" value="0" aria-label="Closed"></progress><span class="bar-value">0</span></span></td>
             </tr>
           </tbody>
         </table>
@@ -264,33 +276,35 @@
       </ul>
       <h2>New blockages (1)</h2>
       <ul>
-        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt; · blocked since 2026-03-16</li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt; · blocked since <span class="day">2026-03-16</span></li>
       </ul>
       <h2>Release entries (1)</h2>
       <ul>
-        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt; · entered 0.2 on 2026-03-13</li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt; · entered 0.2 on <span class="day">2026-03-13</span></li>
       </ul>
       <h2>Ongoing releases</h2>
       <div class="table-card" role="region" tabIndex="0" aria-label="Ongoing releases">
         <table>
           <thead>
             <tr>
-              <th scope="col">Release</th>
-              <th scope="col">Due date</th>
-              <th scope="col">Projected end</th>
-              <th scope="col">Cautious date (P85)</th>
-              <th scope="col">Remaining</th>
-              <th scope="col">Risk</th>
+              <th scope="col" class="col-main">Release</th>
+              <th scope="col" class="col-date fold-3">Due date</th>
+              <th scope="col" class="col-date fold-2">Projected end</th>
+              <th scope="col" class="col-date fold-3">Cautious date (P85)</th>
+              <th scope="col" class="col-number fold-3">Remaining</th>
+              <th scope="col" class="col-text">Risk</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
-              <td><span class="mono">2026-06-30</span> (in 104 days)</td>
-              <td><span class="mono">2026-05-11</span> (on time)</td>
-              <td><span class="mono">2026-12-07</span> (+160 d)</td>
-              <td><span class="mono">2</span></td>
-              <td><span class="chip">ok</span></td>
+              <td class="col-main"><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span>
+                <div class="folded"><span class="folded-3"><span class="folded-name">Due date</span> <span class="mono">2026-06-30</span> (in 104 days)</span><span class="folded-2"><span class="folded-name">Projected end</span> <span class="mono">2026-05-11</span> (on time)</span><span class="folded-3"><span class="folded-name">Cautious date (P85)</span> <span class="mono">2026-12-07</span> (+160 d)</span><span class="folded-3"><span class="folded-name">Remaining</span> 2</span></div>
+              </td>
+              <td class="col-date fold-3"><span class="mono">2026-06-30</span> (in 104 days)</td>
+              <td class="col-date fold-2"><span class="mono">2026-05-11</span> (on time)</td>
+              <td class="col-date fold-3"><span class="mono">2026-12-07</span> (+160 d)</td>
+              <td class="col-number fold-3">2</td>
+              <td class="col-text"><span class="chip">ok</span></td>
             </tr>
           </tbody>
         </table>
@@ -384,48 +398,60 @@
           <caption>Against the previous period, from 2026-02-17 to 2026-03-03</caption>
           <thead>
             <tr>
-              <th scope="col">Indicator</th>
-              <th scope="col">This period</th>
-              <th scope="col">Previous period</th>
-              <th scope="col">Change</th>
+              <th scope="col" class="col-main">Indicator</th>
+              <th scope="col" class="col-text">This period</th>
+              <th scope="col" class="col-text fold-2">Previous period</th>
+              <th scope="col" class="col-text">Change</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <th scope="row">Created</th>
-              <td><span class="mono">18</span></td>
-              <td><span class="mono">1</span></td>
-              <td>↑ +17</td>
+              <td class="col-main">Created
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">1</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">18</span></td>
+              <td class="col-text fold-2"><span class="mono">1</span></td>
+              <td class="col-text">↑ +17</td>
             </tr>
             <tr>
-              <th scope="row">Closed</th>
-              <td><span class="mono">3</span></td>
-              <td><span class="mono">0</span></td>
-              <td>↑ +3, better</td>
+              <td class="col-main">Closed
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">0</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">3</span></td>
+              <td class="col-text fold-2"><span class="mono">0</span></td>
+              <td class="col-text">↑ +3, better</td>
             </tr>
             <tr>
-              <th scope="row">Net balance (created − closed)</th>
-              <td><span class="mono">15</span></td>
-              <td><span class="mono">1</span></td>
-              <td><span class="chip chip-watch">↑ +14, worse</span></td>
+              <td class="col-main">Net balance (created − closed)
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">1</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">15</span></td>
+              <td class="col-text fold-2"><span class="mono">1</span></td>
+              <td class="col-text"><span class="chip chip-watch">↑ +14, worse</span></td>
             </tr>
             <tr>
-              <th scope="row">New blockages</th>
-              <td><span class="mono">2</span></td>
-              <td><span class="mono">0</span></td>
-              <td><span class="chip chip-watch">↑ +2, worse</span></td>
+              <td class="col-main">New blockages
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">0</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">2</span></td>
+              <td class="col-text fold-2"><span class="mono">0</span></td>
+              <td class="col-text"><span class="chip chip-watch">↑ +2, worse</span></td>
             </tr>
             <tr>
-              <th scope="row">Release entries</th>
-              <td><span class="mono">2</span></td>
-              <td><span class="mono">0</span></td>
-              <td>↑ +2</td>
+              <td class="col-main">Release entries
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">0</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">2</span></td>
+              <td class="col-text fold-2"><span class="mono">0</span></td>
+              <td class="col-text">↑ +2</td>
             </tr>
             <tr>
-              <th scope="row">Median delivery time (days)</th>
-              <td><span class="mono">6.5</span></td>
-              <td><span class="mono">n/a</span></td>
-              <td>n/a</td>
+              <td class="col-main">Median delivery time (days)
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">n/a</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">6.5</span></td>
+              <td class="col-text fold-2"><span class="mono">n/a</span></td>
+              <td class="col-text">n/a</td>
             </tr>
           </tbody>
         </table>
@@ -436,26 +462,26 @@
         <table>
           <thead>
             <tr>
-              <th scope="col">Days</th>
-              <th scope="col">Created</th>
-              <th scope="col">Closed</th>
+              <th scope="col" class="col-main">Days</th>
+              <th scope="col" class="col-progress">Created</th>
+              <th scope="col" class="col-progress">Closed</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><span class="mono">2026-03-04 to 2026-03-10</span></td>
-              <td><progress max="16" value="2" aria-label="Created"></progress> <span class="mono">2</span></td>
-              <td><progress max="16" value="1" aria-label="Closed"></progress> <span class="mono">1</span></td>
+              <td class="col-main"><span class="mono day">2026-03-04</span> <span class="mono day">to 2026-03-10</span></td>
+              <td class="col-progress"><span class="bar"><progress max="100" value="12" aria-label="Created"></progress><span class="bar-value">2</span></span></td>
+              <td class="col-progress"><span class="bar"><progress max="100" value="6" aria-label="Closed"></progress><span class="bar-value">1</span></span></td>
             </tr>
             <tr>
-              <td><span class="mono">2026-03-11 to 2026-03-17</span></td>
-              <td><progress max="16" value="16" aria-label="Created"></progress> <span class="mono">16</span></td>
-              <td><progress max="16" value="2" aria-label="Closed"></progress> <span class="mono">2</span></td>
+              <td class="col-main"><span class="mono day">2026-03-11</span> <span class="mono day">to 2026-03-17</span></td>
+              <td class="col-progress"><span class="bar"><progress max="100" value="100" aria-label="Created"></progress><span class="bar-value">16</span></span></td>
+              <td class="col-progress"><span class="bar"><progress max="100" value="12" aria-label="Closed"></progress><span class="bar-value">2</span></span></td>
             </tr>
             <tr>
-              <td><span class="mono">2026-03-18</span></td>
-              <td><progress max="16" value="0" aria-label="Created"></progress> <span class="mono">0</span></td>
-              <td><progress max="16" value="0" aria-label="Closed"></progress> <span class="mono">0</span></td>
+              <td class="col-main"><span class="mono day">2026-03-18</span></td>
+              <td class="col-progress"><span class="bar zero"><progress max="100" value="0" aria-label="Created"></progress><span class="bar-value">0</span></span></td>
+              <td class="col-progress"><span class="bar zero"><progress max="100" value="0" aria-label="Closed"></progress><span class="bar-value">0</span></span></td>
             </tr>
           </tbody>
         </table>
@@ -569,35 +595,37 @@
       </ul>
       <h2>New blockages (2)</h2>
       <ul>
-        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt; · blocked since 2026-03-16</li>
-        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span> Title &lt;5&gt; · blocked since 2026-03-05</li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt; · blocked since <span class="day">2026-03-16</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span> Title &lt;5&gt; · blocked since <span class="day">2026-03-05</span></li>
       </ul>
       <h2>Release entries (2)</h2>
       <ul>
-        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt; · entered 0.2 on 2026-03-13</li>
-        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span> Title &lt;5&gt; · entered 0.2 on 2026-03-04</li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/1">#1</a></span> Title &lt;1&gt; · entered 0.2 on <span class="day">2026-03-13</span></li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span> Title &lt;5&gt; · entered 0.2 on <span class="day">2026-03-04</span></li>
       </ul>
       <h2>Ongoing releases</h2>
       <div class="table-card" role="region" tabIndex="0" aria-label="Ongoing releases">
         <table>
           <thead>
             <tr>
-              <th scope="col">Release</th>
-              <th scope="col">Due date</th>
-              <th scope="col">Projected end</th>
-              <th scope="col">Cautious date (P85)</th>
-              <th scope="col">Remaining</th>
-              <th scope="col">Risk</th>
+              <th scope="col" class="col-main">Release</th>
+              <th scope="col" class="col-date fold-3">Due date</th>
+              <th scope="col" class="col-date fold-2">Projected end</th>
+              <th scope="col" class="col-date fold-3">Cautious date (P85)</th>
+              <th scope="col" class="col-number fold-3">Remaining</th>
+              <th scope="col" class="col-text">Risk</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
-              <td><span class="mono">2026-06-30</span> (in 104 days)</td>
-              <td><span class="mono">2026-05-11</span> (on time)</td>
-              <td><span class="mono">2026-12-07</span> (+160 d)</td>
-              <td><span class="mono">2</span></td>
-              <td><span class="chip">ok</span></td>
+              <td class="col-main"><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span>
+                <div class="folded"><span class="folded-3"><span class="folded-name">Due date</span> <span class="mono">2026-06-30</span> (in 104 days)</span><span class="folded-2"><span class="folded-name">Projected end</span> <span class="mono">2026-05-11</span> (on time)</span><span class="folded-3"><span class="folded-name">Cautious date (P85)</span> <span class="mono">2026-12-07</span> (+160 d)</span><span class="folded-3"><span class="folded-name">Remaining</span> 2</span></div>
+              </td>
+              <td class="col-date fold-3"><span class="mono">2026-06-30</span> (in 104 days)</td>
+              <td class="col-date fold-2"><span class="mono">2026-05-11</span> (on time)</td>
+              <td class="col-date fold-3"><span class="mono">2026-12-07</span> (+160 d)</td>
+              <td class="col-number fold-3">2</td>
+              <td class="col-text"><span class="chip">ok</span></td>
             </tr>
           </tbody>
         </table>
@@ -691,48 +719,60 @@
           <caption>Against the previous period, from 2026-02-26 to 2026-03-04</caption>
           <thead>
             <tr>
-              <th scope="col">Indicator</th>
-              <th scope="col">This period</th>
-              <th scope="col">Previous period</th>
-              <th scope="col">Change</th>
+              <th scope="col" class="col-main">Indicator</th>
+              <th scope="col" class="col-text">This period</th>
+              <th scope="col" class="col-text fold-2">Previous period</th>
+              <th scope="col" class="col-text">Change</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <th scope="row">Created</th>
-              <td><span class="mono">2</span></td>
-              <td><span class="mono">1</span></td>
-              <td>↑ +1</td>
+              <td class="col-main">Created
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">1</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">2</span></td>
+              <td class="col-text fold-2"><span class="mono">1</span></td>
+              <td class="col-text">↑ +1</td>
             </tr>
             <tr>
-              <th scope="row">Closed</th>
-              <td><span class="mono">1</span></td>
-              <td><span class="mono">0</span></td>
-              <td>↑ +1, better</td>
+              <td class="col-main">Closed
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">0</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">1</span></td>
+              <td class="col-text fold-2"><span class="mono">0</span></td>
+              <td class="col-text">↑ +1, better</td>
             </tr>
             <tr>
-              <th scope="row">Net balance (created − closed)</th>
-              <td><span class="mono">1</span></td>
-              <td><span class="mono">1</span></td>
-              <td>=</td>
+              <td class="col-main">Net balance (created − closed)
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">1</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">1</span></td>
+              <td class="col-text fold-2"><span class="mono">1</span></td>
+              <td class="col-text">=</td>
             </tr>
             <tr>
-              <th scope="row">New blockages</th>
-              <td><span class="mono">1</span></td>
-              <td><span class="mono">0</span></td>
-              <td><span class="chip chip-watch">↑ +1, worse</span></td>
+              <td class="col-main">New blockages
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">0</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">1</span></td>
+              <td class="col-text fold-2"><span class="mono">0</span></td>
+              <td class="col-text"><span class="chip chip-watch">↑ +1, worse</span></td>
             </tr>
             <tr>
-              <th scope="row">Release entries</th>
-              <td><span class="mono">0</span></td>
-              <td><span class="mono">1</span></td>
-              <td>↓ -1</td>
+              <td class="col-main">Release entries
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">1</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">0</span></td>
+              <td class="col-text fold-2"><span class="mono">1</span></td>
+              <td class="col-text">↓ -1</td>
             </tr>
             <tr>
-              <th scope="row">Median delivery time (days)</th>
-              <td><span class="mono">3.0</span></td>
-              <td><span class="mono">n/a</span></td>
-              <td>n/a</td>
+              <td class="col-main">Median delivery time (days)
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">n/a</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">3.0</span></td>
+              <td class="col-text fold-2"><span class="mono">n/a</span></td>
+              <td class="col-text">n/a</td>
             </tr>
           </tbody>
         </table>
@@ -743,16 +783,16 @@
         <table>
           <thead>
             <tr>
-              <th scope="col">Days</th>
-              <th scope="col">Created</th>
-              <th scope="col">Closed</th>
+              <th scope="col" class="col-main">Days</th>
+              <th scope="col" class="col-progress">Created</th>
+              <th scope="col" class="col-progress">Closed</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><span class="mono">2026-03-05 to 2026-03-11</span></td>
-              <td><progress max="2" value="2" aria-label="Created"></progress> <span class="mono">2</span></td>
-              <td><progress max="2" value="1" aria-label="Closed"></progress> <span class="mono">1</span></td>
+              <td class="col-main"><span class="mono day">2026-03-05</span> <span class="mono day">to 2026-03-11</span></td>
+              <td class="col-progress"><span class="bar"><progress max="100" value="100" aria-label="Created"></progress><span class="bar-value">2</span></span></td>
+              <td class="col-progress"><span class="bar"><progress max="100" value="50" aria-label="Closed"></progress><span class="bar-value">1</span></span></td>
             </tr>
           </tbody>
         </table>
@@ -823,7 +863,7 @@
       </ul>
       <h2>New blockages (1)</h2>
       <ul>
-        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span> Title &lt;5&gt; · blocked since 2026-03-05</li>
+        <li><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/5">#5</a></span> Title &lt;5&gt; · blocked since <span class="day">2026-03-05</span></li>
       </ul>
       <h2>Release entries (0)</h2>
       <p class="empty">None.</p>
@@ -832,22 +872,24 @@
         <table>
           <thead>
             <tr>
-              <th scope="col">Release</th>
-              <th scope="col">Due date</th>
-              <th scope="col">Projected end</th>
-              <th scope="col">Cautious date (P85)</th>
-              <th scope="col">Remaining</th>
-              <th scope="col">Risk</th>
+              <th scope="col" class="col-main">Release</th>
+              <th scope="col" class="col-date fold-3">Due date</th>
+              <th scope="col" class="col-date fold-2">Projected end</th>
+              <th scope="col" class="col-date fold-3">Cautious date (P85)</th>
+              <th scope="col" class="col-number fold-3">Remaining</th>
+              <th scope="col" class="col-text">Risk</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
-              <td><span class="mono">2026-06-30</span> (in 104 days)</td>
-              <td><span class="mono">2026-05-11</span> (on time)</td>
-              <td><span class="mono">2026-12-07</span> (+160 d)</td>
-              <td><span class="mono">2</span></td>
-              <td><span class="chip">ok</span></td>
+              <td class="col-main"><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span>
+                <div class="folded"><span class="folded-3"><span class="folded-name">Due date</span> <span class="mono">2026-06-30</span> (in 104 days)</span><span class="folded-2"><span class="folded-name">Projected end</span> <span class="mono">2026-05-11</span> (on time)</span><span class="folded-3"><span class="folded-name">Cautious date (P85)</span> <span class="mono">2026-12-07</span> (+160 d)</span><span class="folded-3"><span class="folded-name">Remaining</span> 2</span></div>
+              </td>
+              <td class="col-date fold-3"><span class="mono">2026-06-30</span> (in 104 days)</td>
+              <td class="col-date fold-2"><span class="mono">2026-05-11</span> (on time)</td>
+              <td class="col-date fold-3"><span class="mono">2026-12-07</span> (+160 d)</td>
+              <td class="col-number fold-3">2</td>
+              <td class="col-text"><span class="chip">ok</span></td>
             </tr>
           </tbody>
         </table>
@@ -941,48 +983,60 @@
           <caption>Against the previous period, from 2024-12-30 to 2024-12-31</caption>
           <thead>
             <tr>
-              <th scope="col">Indicator</th>
-              <th scope="col">This period</th>
-              <th scope="col">Previous period</th>
-              <th scope="col">Change</th>
+              <th scope="col" class="col-main">Indicator</th>
+              <th scope="col" class="col-text">This period</th>
+              <th scope="col" class="col-text fold-2">Previous period</th>
+              <th scope="col" class="col-text">Change</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <th scope="row">Created</th>
-              <td><span class="mono">0</span></td>
-              <td><span class="mono">0</span></td>
-              <td>=</td>
+              <td class="col-main">Created
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">0</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">0</span></td>
+              <td class="col-text fold-2"><span class="mono">0</span></td>
+              <td class="col-text">=</td>
             </tr>
             <tr>
-              <th scope="row">Closed</th>
-              <td><span class="mono">0</span></td>
-              <td><span class="mono">0</span></td>
-              <td>=</td>
+              <td class="col-main">Closed
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">0</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">0</span></td>
+              <td class="col-text fold-2"><span class="mono">0</span></td>
+              <td class="col-text">=</td>
             </tr>
             <tr>
-              <th scope="row">Net balance (created − closed)</th>
-              <td><span class="mono">0</span></td>
-              <td><span class="mono">0</span></td>
-              <td>=</td>
+              <td class="col-main">Net balance (created − closed)
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">0</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">0</span></td>
+              <td class="col-text fold-2"><span class="mono">0</span></td>
+              <td class="col-text">=</td>
             </tr>
             <tr>
-              <th scope="row">New blockages</th>
-              <td><span class="mono">0</span></td>
-              <td><span class="mono">0</span></td>
-              <td>=</td>
+              <td class="col-main">New blockages
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">0</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">0</span></td>
+              <td class="col-text fold-2"><span class="mono">0</span></td>
+              <td class="col-text">=</td>
             </tr>
             <tr>
-              <th scope="row">Release entries</th>
-              <td><span class="mono">0</span></td>
-              <td><span class="mono">0</span></td>
-              <td>=</td>
+              <td class="col-main">Release entries
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">0</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">0</span></td>
+              <td class="col-text fold-2"><span class="mono">0</span></td>
+              <td class="col-text">=</td>
             </tr>
             <tr>
-              <th scope="row">Median delivery time (days)</th>
-              <td><span class="mono">n/a</span></td>
-              <td><span class="mono">n/a</span></td>
-              <td>n/a</td>
+              <td class="col-main">Median delivery time (days)
+                <div class="folded"><span class="folded-2"><span class="folded-name">Previous period</span> <span class="mono">n/a</span></span></div>
+              </td>
+              <td class="col-text"><span class="mono">n/a</span></td>
+              <td class="col-text fold-2"><span class="mono">n/a</span></td>
+              <td class="col-text">n/a</td>
             </tr>
           </tbody>
         </table>
@@ -992,16 +1046,16 @@
         <table>
           <thead>
             <tr>
-              <th scope="col">Days</th>
-              <th scope="col">Created</th>
-              <th scope="col">Closed</th>
+              <th scope="col" class="col-main">Days</th>
+              <th scope="col" class="col-progress">Created</th>
+              <th scope="col" class="col-progress">Closed</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><span class="mono">2025-01-01 to 2025-01-02</span></td>
-              <td><progress max="1" value="0" aria-label="Created"></progress> <span class="mono">0</span></td>
-              <td><progress max="1" value="0" aria-label="Closed"></progress> <span class="mono">0</span></td>
+              <td class="col-main"><span class="mono day">2025-01-01</span> <span class="mono day">to 2025-01-02</span></td>
+              <td class="col-progress"><span class="bar zero"><progress max="100" value="0" aria-label="Created"></progress><span class="bar-value">0</span></span></td>
+              <td class="col-progress"><span class="bar zero"><progress max="100" value="0" aria-label="Closed"></progress><span class="bar-value">0</span></span></td>
             </tr>
           </tbody>
         </table>
@@ -1021,22 +1075,24 @@
         <table>
           <thead>
             <tr>
-              <th scope="col">Release</th>
-              <th scope="col">Due date</th>
-              <th scope="col">Projected end</th>
-              <th scope="col">Cautious date (P85)</th>
-              <th scope="col">Remaining</th>
-              <th scope="col">Risk</th>
+              <th scope="col" class="col-main">Release</th>
+              <th scope="col" class="col-date fold-3">Due date</th>
+              <th scope="col" class="col-date fold-2">Projected end</th>
+              <th scope="col" class="col-date fold-3">Cautious date (P85)</th>
+              <th scope="col" class="col-number fold-3">Remaining</th>
+              <th scope="col" class="col-text">Risk</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span></td>
-              <td><span class="mono">2026-06-30</span> (in 104 days)</td>
-              <td><span class="mono">2026-05-11</span> (on time)</td>
-              <td><span class="mono">2026-12-07</span> (+160 d)</td>
-              <td><span class="mono">2</span></td>
-              <td><span class="chip">ok</span></td>
+              <td class="col-main"><span class="mono"><a href="/milestones/0.2" data-local="true">0.2</a></span>
+                <div class="folded"><span class="folded-3"><span class="folded-name">Due date</span> <span class="mono">2026-06-30</span> (in 104 days)</span><span class="folded-2"><span class="folded-name">Projected end</span> <span class="mono">2026-05-11</span> (on time)</span><span class="folded-3"><span class="folded-name">Cautious date (P85)</span> <span class="mono">2026-12-07</span> (+160 d)</span><span class="folded-3"><span class="folded-name">Remaining</span> 2</span></div>
+              </td>
+              <td class="col-date fold-3"><span class="mono">2026-06-30</span> (in 104 days)</td>
+              <td class="col-date fold-2"><span class="mono">2026-05-11</span> (on time)</td>
+              <td class="col-date fold-3"><span class="mono">2026-12-07</span> (+160 d)</td>
+              <td class="col-number fold-3">2</td>
+              <td class="col-text"><span class="chip">ok</span></td>
             </tr>
           </tbody>
         </table>

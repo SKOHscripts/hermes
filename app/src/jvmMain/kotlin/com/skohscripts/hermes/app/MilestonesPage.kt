@@ -325,12 +325,12 @@ private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<St
             val due = dueText(row)
             val start = row.milestone?.startDate?.takeIf { it.isNotEmpty() }?.let { message("readiness.from", it) }
             dated(due)
-            if (start != null) if (due.isEmpty()) span(SECONDARY) { +start } else under { +start }
+            if (start != null) if (due.isEmpty()) span(SECONDARY) { dated(start) } else under { dated(start) }
         },
         column("readiness.projectedEnd", Kind.DATE, 2) { (one, row) -> dated(projectedWithMargin(row, one.releases.today)) },
         column("readiness.cautiousDate", Kind.DATE, 4) { (one, row) ->
             dated(cautiousText(row))
-            one.corrected[row.release]?.let { under { +message("corrected.under", correctedDate(it.p85)) } }
+            one.corrected[row.release]?.let { under { dated(message("corrected.under", correctedDate(it.p85))) } }
         },
         column("milestones.edit", Kind.ACTIONS) { (one, row) ->
             row.milestone?.takeIf { one.of.tracker.writes }?.let { milestone ->

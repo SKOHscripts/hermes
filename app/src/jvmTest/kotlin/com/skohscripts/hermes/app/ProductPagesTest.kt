@@ -1208,6 +1208,17 @@ class ProductPagesTest {
         assertTrue("Release entries (–)" in none && "HERMES first read app" in visible(none), visible(none))
     }
 
+    /** application-theme R16: in the report of several trackers, the figures that carry the part of each one fold on a phone, and the change, the release and its risk stay. */
+    @Test
+    fun foldsThePartsOfTheTrackers() = pages { client ->
+        hold("app", listOf(WorkItem(1, "One", WorkItemState.OPEN, "", milestone = "1.0")), listOf(Milestone(1, "1.0", true)))
+        val html = client.get("/report?tracker=app&tracker=lib").bodyAsText()
+        fun folded(heading: String) = Regex("<th[^>]* class=\"[^\"]*(fold-\\d)\"[^>]*>([^<]*)</th>").findAll(html.substringAfter("<h2>$heading").substringBefore("</thead>")).map { "${it.groupValues[2]}: ${it.groupValues[1]}" }.toList()
+        assertEquals(listOf("This period: fold-2", "Previous period: fold-2"), folded("Period statistics"))
+        assertEquals(listOf("Created: fold-2", "Closed: fold-2"), folded("Created and closed, by slice of 7 days"))
+        assertEquals(listOf("Tracker: fold-3", "Due date: fold-3", "Projected end: fold-2", "Cautious date (P85): fold-3", "Remaining: fold-3"), folded("Ongoing releases"))
+    }
+
     /** product R46: on products drawn at random, each total is the sum of its parts, the part of a tracker is what its own report says, and the medians are those of all the work items. */
     @Test
     fun addsUpTheReport() {

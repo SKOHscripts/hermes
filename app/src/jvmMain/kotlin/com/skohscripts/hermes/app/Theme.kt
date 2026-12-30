@@ -101,7 +101,7 @@ internal fun DL.figure(name: String, value: String, note: String? = null, tone: 
         figures.dt { if (href == null) +name else a(href = href) { +name } }
         figures.dd {
             // A day is never cut in two: the stylesheet gives it the room (application-theme R11).
-            span(if (LEADING_DAY.matchEntire(value) != null) "figure figure-day" else if (recedes(value)) "figure $ZERO" else "figure") { +value }
+            span(if (DAY.matchEntire(value) != null) "figure figure-day" else if (recedes(value)) "figure $ZERO" else "figure") { +value }
             if (note != null) if (tone != null) chip(note, tone) else span(SECONDARY) { +note }
         }
     }
@@ -204,13 +204,17 @@ internal fun FlowContent.empty(text: String, id: String? = null) = p("empty") {
 /** The class of what qualifies the name of a field, "(required)" (application-theme R20). */
 internal const val QUALIFIER = "qualifier"
 
-private val LEADING_DAY = Regex("""^\d{4}-\d{2}-\d{2}""")
+private val DAY = Regex("""\d{4}-\d{2}-\d{2}""")
 
-/** [text] with the day it starts with in the monospace (application-theme R12): "2026-04-15 (in 28 days)". */
+/** [text] with the day it starts with in the monospace and its other days on one line each (application-theme R12): "2026-04-15 (in 28 days)". */
 internal fun FlowOrPhrasingContent.dated(text: String) {
-    val day = LEADING_DAY.find(text)?.value ?: return +text
-    span(MONO) { +day }
-    +text.substring(day.length)
+    var from = 0
+    for (day in DAY.findAll(text)) {
+        +text.substring(from, day.range.first)
+        span(if (day.range.first == 0) MONO else "day") { +day.value }
+        from = day.range.last + 1
+    }
+    +text.substring(from)
 }
 
 /**

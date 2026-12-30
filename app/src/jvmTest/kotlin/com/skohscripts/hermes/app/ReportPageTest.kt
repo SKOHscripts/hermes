@@ -198,7 +198,7 @@ class ReportPageTest {
     /** application-theme R8: a change for the worse is an outlined chip with its word, a change for the better stays a text. */
     @Test
     fun chipsAChangeForTheWorse() = page("/report") { html ->
-        assertParts(html, "<td><span class=\"chip chip-watch\">↑ +7.2, worse</span></td>", "<td>↑ +1, better</td>")
+        assertParts(html, "<td class=\"col-text\"><span class=\"chip chip-watch\">↑ +7.2, worse</span></td>", "<td class=\"col-text\">↑ +1, better</td>")
     }
 
     /** weekly-report R3, R4, R5, R6: the indicators against the previous period with their change, the line of the delivery time, the slices and the three distributions. */
@@ -219,8 +219,8 @@ class ReportPageTest {
             tableRows(html, "Created and closed, by slice of 7 days"),
         )
         assertParts(
-            html, "<progress max=\"2\" value=\"1\" aria-label=\"Created\"></progress> <span class=\"mono\">1</span>",
-            "<progress max=\"2\" value=\"2\" aria-label=\"Closed\"></progress> <span class=\"mono\">2</span>", "<td><span class=\"mono\">2026-03-11 to 2026-03-17</span></td>",
+            html, "<progress max=\"100\" value=\"50\" aria-label=\"Created\"></progress><span class=\"bar-value\">1</span>",
+            "<progress max=\"100\" value=\"100\" aria-label=\"Closed\"></progress><span class=\"bar-value\">2</span>", "<td class=\"col-main\"><span class=\"mono day\">2026-03-11</span> <span class=\"mono day\">to 2026-03-17</span></td>",
         )
         assertEquals(
             listOf(
@@ -289,6 +289,18 @@ class ReportPageTest {
         page("/report") { html -> assertEquals("None.", section(html, "To raise (0): the work items labelled to-raise")) }
     }
 
+    /** application-theme R16: on a phone the statistics keep the indicator, the period and the change, and the ongoing releases their name and their risk; the slices have nothing to fold, their bars leave. */
+    @Test
+    fun foldsItsTables() = page("/report") { html ->
+        fun columns(heading: String) = Regex("<th[^>]* class=\"([^\"]*)\"[^>]*>([^<]*)</th>").findAll(html.substringAfter("<h2>$heading").substringBefore("</thead>")).map { "${it.groupValues[2]}: ${it.groupValues[1]}" }.toList()
+        assertEquals(listOf("Indicator: col-main", "This period: col-text", "Previous period: col-text fold-2", "Change: col-text"), columns("Period statistics"))
+        assertEquals(listOf("Days: col-main", "Created: col-progress", "Closed: col-progress"), columns("Created and closed, by slice of 7 days"))
+        assertEquals(
+            listOf("Release: col-main", "Due date: col-date fold-3", "Projected end: col-date fold-2", "Cautious date (P85): col-date fold-3", "Remaining: col-number fold-3", "Risk: col-text"),
+            columns("Ongoing releases"),
+        )
+    }
+
     /** weekly-report R10: the releases that are neither done nor empty, with their dates, what remains and their risk, each linked to its work items; then the days off of the example that their projected ends skip. */
     @Test
     fun showsTheOngoingReleases() {
@@ -297,7 +309,7 @@ class ReportPageTest {
             assertEquals(listOf("Release", "Due date", "Projected end", "Cautious date (P85)", "Remaining", "Risk"), rows.first())
             // 0.1 is closed and 0.3 holds nothing.
             assertEquals(listOf(listOf("0.2", "2026-06-30 (in 104 days)", "2")), rows.drop(1).map { listOf(it[0], it[1], it[4]) })
-            assertParts(html, "<td><span class=\"mono\"><a href=\"/milestones/0.2\" data-local=\"true\">0.2</a></span></td>", "<td><span class=\"mono\">2026-06-30</span> (in 104 days)</td>")
+            assertParts(html, "<span class=\"mono\"><a href=\"/milestones/0.2\" data-local=\"true\">0.2</a></span>", "<td class=\"col-date fold-3\"><span class=\"mono\">2026-06-30</span> (in 104 days)</td>")
             assertFalse("example profile" in html)
         }
         val first = profile.copy(example = profile)

@@ -38,7 +38,7 @@ import { createRequire } from "node:module";
 const WIDTHS = [360, 683, 960, 1280, 1920];
 const HEIGHT = 900;
 // The pages whose tables fold their columns: their card must not scroll either.
-const FOLDING = ["/work-items", "/milestones", "/themes", "/categorisation"];
+const FOLDING = ["/work-items", "/milestones", "/themes", "/categorisation", "/report"];
 // The form of a work item of the demo that another blocks: its card "Blocked by" has a box (docs/spec/backlog.md R13).
 const BLOCKED = "/work-items/9/edit";
 // The windows of the first screen (R28): a laptop, and half of a wide screen.
@@ -286,7 +286,7 @@ try {
         failures.push(`${path} at ${width} px: the application answered with ${landed}`);
         continue;
       }
-      // A table that folds and shows no row measures nothing: the demo fills the four of them.
+      // A table that folds and shows no row measures nothing: the demo fills all of them.
       if (FOLDING.includes(path) && !(await page.evaluate(() => document.querySelector('.table-card tbody [class*="fold-"]') !== null))) {
         failures.push(`${path} at ${width} px: no row in a table whose columns fold`);
         continue;

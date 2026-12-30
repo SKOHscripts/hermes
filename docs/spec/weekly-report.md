@@ -70,8 +70,9 @@ look back at an old period. The reference is the report of the Python HERMES, in
   being done (`product.md` R12) is among the closed of the period, but has no delivery time here nor in R3.
 - **R5.** When the page shows a period, HERMES cuts it in slices of 7 days from its first day, the last one possibly
   shorter, and shows for each, in a table "Created and closed, by slice of 7 days", its days and the work items
-  created and closed in it, each count with a bar scaled to the highest count of the period (RPT-09); the days and
-  the counts are in the monospace (`application-theme.md` R12).
+  created and closed in it, each count with a bar scaled to the highest count of the period (RPT-09), the bar alone
+  leaving a narrow card (`application-theme.md` R15); the days are in the monospace (R12 there). This table, that of R3
+  and that of R10 fold their columns on a phone (R16 there).
 - **R6.** When work items were created or closed in the period, the active ones, each counted once, HERMES shows
   under "Active work items (<n>): created or closed in the period" three tables of groups with their count and
   their share of the active items in percent: by state, "closed" for a closed item, else its workflow state
@@ -322,7 +323,7 @@ None: the report reads the cache of `storage.md`, with the entry days and the da
   figure of the period and one of the whole cache, the second says "over all time".
 - **The releases ahead say what their page says** (2026-12-30, #220, R10): the table said "ok" and "on time" of a release
   that the insight above it gave a chance of 24 %. The corrected date and the chance stand under values that were there:
-  the table already scrolls sideways on a phone, and a column more would push the risk further out.
+  a column more would take room from the others.
 - **Pitfall: a sliding window of 7 days has two slices**, since it covers 8 days: the second holds the last day.
 
 - **A report of several trackers had no total** (2026-12-28, #257, R11); replaced on 2026-12-29 by the report of the

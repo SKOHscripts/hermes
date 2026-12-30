@@ -68,7 +68,7 @@ class RemainingTimeTest {
         }
     }
 
-    /** machine-learning R17, R20: what is still there counts up to today, and makes what remains longer; a stay older than two years says nothing of its first days. */
+    /** machine-learning R15, R17, R20: what is still there counts up to today, and makes what remains longer; a stay older than two years says nothing of its first days; what happens after the day is not read. */
     @Test
     fun countsWhatIsStillThere() {
         val past = ended(20, 10)
@@ -78,7 +78,6 @@ class RemainingTimeTest {
         val old = curve((1..50L).map { Stay(it, today - 800, today - 780) })
         assertEquals(curve(emptyList()).remaining(0) to 0, old.remaining(0) to old.ended)
         assertEquals(listOf(1, 0), listOf(Stay(1, today - 800, today - 720), Stay(1, today - 5, today - 5)).map { curve(listOf(it)).ended })
-        // What happens after the day is not read (R15).
         assertEquals(curve(emptyList()).remaining(0), curve(past, today - 60).remaining(0))
         assertEquals(0, curve(past, today - 60).ended)
     }
