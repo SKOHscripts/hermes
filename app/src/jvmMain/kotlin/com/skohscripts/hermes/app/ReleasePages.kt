@@ -231,11 +231,7 @@ internal fun FlowOrPhrasingContent.risk(row: Readiness, corrected: CorrectedDate
     overlap?.previous?.let { +" · ${message("readiness.overlapsPrevious", it, overlap.previousDays!!)}" }
 }
 
-/** The bar of a release, in the colour of its risk (application-theme R23, forecast R16): done, overdue, at risk; neutral otherwise. */
-internal fun FlowContent.progressBar(row: Readiness) =
-    bar(row.progressPercent, message("readiness.percent", "${row.progressPercent}"), message("readiness.progress"), state = barState(row.risk))
-
-/** The colour of the bar of a release at that [risk]. */
+/** The colour of the bar of a release at that [risk] (application-theme R23, forecast R16): done, overdue, at risk; neutral otherwise. */
 internal fun barState(risk: Risk) = when (risk) {
     Risk.DONE -> BarState.DONE
     Risk.OVERDUE -> BarState.LATE

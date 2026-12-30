@@ -792,7 +792,7 @@ no value of its own and nothing fetched from elsewhere.
   its label (`labelChip`, its `kind`). `assets/app.css` draws the dot before the name, `dot` wide, in the secondary
   colour, then in `kind-1` to `kind-5`.
 - The bars (R23): `bar` (`Tables.kt`) takes the state of its row, a `BarState`, "done", "late" or "watch", as the
-  class of its `progress`; `progressBar` (`ReleasePages.kt`) gives it from the risk of a release, the overview of
+  class of its `progress`; `barState` (`ReleasePages.kt`) gives it from the risk of a release, the overview of
   the themes at 100 %. `assets/app.css` draws the track and the value with the two engines' pseudo-elements, each
   in a rule of its own, and gives the bar back to the browser when the colours of the system are forced.
 - The band (R24): `pagesNav` (`ToDoView.kt`) wraps the first row in a `div` of class `app-band`, which holds the
