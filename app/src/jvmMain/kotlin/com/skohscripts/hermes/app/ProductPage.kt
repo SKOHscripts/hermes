@@ -47,7 +47,7 @@ internal val LACKS: Map<Capability, Pair<String, (Reached) -> Boolean>> = mapOf(
 )
 
 /** A row of the trackers (product R44); [open], [closed] and [next] are `null` when the page does not say them. */
-private class TrackerRow(val of: Reached, val refreshedAt: String?, val open: Int?, val closed: Int?, val next: String?)
+private class TrackerRow(val of: Reached, val refreshedAt: String, val open: Int?, val closed: Int?, val next: String?)
 
 /** A row of the waits (product R26): the [wait], the [blocker] as its tracker has it, `null` when not read, its [state], and its chance in 100 to be closed within six months (machine-learning R71). */
 internal class WaitingRow(val wait: Waiting, val blocker: WorkItem?, val state: String, val closesSoon: Int? = null)
@@ -77,7 +77,8 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
             val held = withContext(Dispatchers.IO) { written.held(answers, items.flatMap { (one, all) -> all.map { one.ref(it.number) to it } }.toMap()) }
             val lacks = trackers.flatMap { one ->
                 LACKS.filter { (capability, lack) -> capability !in one.tracker.capabilities && lack.second(one) }
-                    .map { one.said(message(it.value.first, one.profile.deliveryTracker.provider)) }
+                    .map { one.said(message(it.value.first, one.profile.deliveryTracker.provider)) } +
+                    listOfNotNull(one.tracker.pages?.let { one.said(message("product.lacks.paged", one.profile.deliveryTracker.provider)) })
             }
             val said = notice.take()
             // What one tracker alone cannot show: the insights about two or more (insights § Where an insight is shown).
@@ -92,6 +93,7 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
                     waitingTable(waits, (trackers - listed(trackers).toSet()).mapNotNull { it.name })
                     productReleases(book, releases, call.writes)
                     sameWorks(proposals, answers, held, items, written.takeIf { call.writes })
+                    leftOut(same.older)
                     who?.let { whoIsWho(it) }
                     if (lacks.isNotEmpty()) {
                         h2 { +message("product.lacks") }
@@ -116,7 +118,7 @@ private fun trackerRow(of: Reached, items: List<WorkItem>, store: LocalStore, to
     val next = store.milestones(delivery.apiUrl, delivery.project).filter { Part.RELEASES in delivery.parts && it.open && it.title !in done }
         .minWithOrNull(compareBy({ it.dueDate == null }, { it.dueDate }, { it.title }))
     return TrackerRow(
-        of, refreshedAt,
+        of, refreshedAt ?: store.firstReading(delivery, "refresh.whole.short") ?: message("refresh.never"),
         items.count { it.state == WorkItemState.OPEN }.takeIf { counted },
         items.count { it.state == WorkItemState.CLOSED && it.closedAt.orEmpty().take(10) >= since }.takeIf { counted },
         next?.let { listOfNotNull(it.title, it.dueDate).joinToString(" · ") },
@@ -141,7 +143,7 @@ private fun FlowContent.trackerTable(rows: List<TrackerRow>) {
         column("backlog.column.tracker", Kind.MAIN) { span(MONO) { +it.of.name.orEmpty() } },
         column("product.column.provider", Kind.TEXT, 4) { +it.of.profile.deliveryTracker.provider },
         column("product.column.access", Kind.TEXT, 3) { +message(if (it.of.profile.deliveryTracker.access == Access.WRITE) "product.access.write" else "product.access.read") },
-        column("product.column.read", Kind.DATE, 3) { +(it.refreshedAt ?: message("refresh.never")) },
+        column("product.column.read", Kind.DATE, 3) { +it.refreshedAt },
         column("product.column.open", Kind.NUMBER) { +(it.open?.toString() ?: NO_VALUE) },
         column("product.column.closed", Kind.NUMBER, 2) { +(it.closed?.toString() ?: NO_VALUE) },
         column("product.column.next", Kind.TEXT, 2) { +(it.next ?: NO_VALUE) },

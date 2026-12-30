@@ -108,7 +108,8 @@ class TrackerFileTest {
             e.problems
         }
         assertEquals(emptyList(), problems("""{"name": "desk", "provider": "redmine", "apiUrl": "https://requests.example.org", "role": "requests"}"""))
-        assertEquals(listOf("product.trackers[1].project: required key missing"), problems("""{"name": "lib", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4"}"""))
+        for (whole in listOf("""{"name": "lib", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4"}""", """{"name": "desk", "provider": "redmine", "apiUrl": "https://requests.example.org", "role": "requests", "history": true}"""))
+            assertEquals(listOf("product.trackers[1].project: required key missing"), problems(whole))
     }
 
     /** label-words R8: with one delivery tracker, what changes goes in the shared conventions, a request tracker beside it or not, and a key of its context changes there; the other keys keep their order. */

@@ -4,6 +4,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.Part
+import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.queues.TakenItem
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
@@ -43,13 +44,16 @@ internal enum class Departure { CLOSED, MOVED, GONE, NOT_READ }
 /** A work item that was taken and has left the list: [why], and where it is now when it [moved]. */
 internal class LeftItem(val taken: TakenItem, val why: Departure, val moved: ItemRef? = null)
 
-/** What a person took in "To do" (work-queues R43): what is [here], by tracker and number, with the work items that the [cached] gives of each of these trackers, and what [left]. */
-internal class Taken(val here: Map<Reached, Map<Long, TakenItem>>, val left: List<LeftItem>, private val cached: Map<Reached, List<WorkItem>>) {
+/**
+ * What a person took in "To do" (work-queues R43): what is [here], by tracker and number, with the work items that the [cached] gives of each of these trackers,
+ * and what [left]; [product] is every tracker.
+ */
+internal class Taken(val here: Map<Reached, Map<Long, TakenItem>>, val left: List<LeftItem>, private val cached: Map<Reached, List<WorkItem>>, private val product: List<Profile>) {
     /** Those of the [trackers] that "To do" shows: the ones whose parts hold it, and the ones that somebody took a work item from. */
     fun shown(trackers: List<Reached>): List<Reached> = trackers.filter { !it.takenOnly || it in here }
 
-    /** The work items of the tracker [of] as the pages read them, from the cache of [store] when this has not read them. */
-    fun items(of: Reached, store: LocalStore): List<WorkItem> = cached[of] ?: store.workItemsOf(of)
+    /** The work items of the tracker [of] as the pages read them, from the cache of [store] when this has not read them: of one that no page lists, what was taken and what something ties (storage R38). */
+    fun items(of: Reached, store: LocalStore): List<WorkItem> = cached[of] ?: if (of.isListed) store.workItemsOf(of) else of.counted(store.tiedItems(of, product))
 
     /** The work item of the tracker [of] that [one] stands for, as it is now. */
     fun item(of: Reached, one: TakenItem): WorkItem? = cached[of]?.firstOrNull { it.number == one.item.number }
@@ -60,21 +64,33 @@ internal fun LocalStore.taken(trackers: List<Reached>): Taken {
     val here = mutableMapOf<Reached, MutableMap<Long, TakenItem>>()
     val left = mutableListOf<LeftItem>()
     val cached = mutableMapOf<Reached, List<WorkItem>>()
-    for (one in takenItems()) {
+    val product = trackers.map { it.profile }
+    val all = takenItems()
+    /** Of a tracker that no page lists, what was taken, and what its texts name: a blocker there is one of these (storage R38). */
+    fun read(of: Reached): List<WorkItem> {
+        if (of.isListed) return cachedItems(of)
+        val numbers = all.map { it.item }.filter { of.address(it.number) == it }.map { it.number }.toSet()
+        val settings = of.profile.deliveryTracker
+        return tiedItems(of, product, numbers + workItems(settings.apiUrl, settings.project, numbers).flatMap { NUMBER.findAll(it.description) }.map { it.value.toLong() })
+    }
+    for (one in all) {
         val number = one.item.number
         val of = trackers.firstOrNull { it.address(number) == one.item }
         if (of == null) left += LeftItem(one, Departure.NOT_READ)
         if (of == null || !of.takenOnly || refreshTime(of.profile.deliveryTracker) == null) continue
-        val item = cached.getOrPut(of) { cachedItems(of) }.firstOrNull { it.number == number }
+        val item = cached.getOrPut(of) { read(of) }.firstOrNull { it.number == number }
         if (item?.state == WorkItemState.OPEN) {
             here.getOrPut(of) { mutableMapOf() }[number] = one
             continue
         }
-        val moved = movedTo(of.profile, trackers.map { it.profile })[number]
+        val moved = movedTo(of.profile, product)[number]
         left += LeftItem(one, if (moved != null) Departure.MOVED else if (item != null) Departure.CLOSED else Departure.GONE, moved)
     }
-    return Taken(here, left, cached.mapValues { (of, items) -> of.counted(items) })
+    return Taken(here, left, cached.mapValues { (of, items) -> of.counted(items) }, product)
 }
+
+/** A number in a text, one that a work item may have. */
+private val NUMBER = Regex("(?<!\\d)\\d{1,18}(?!\\d)")
 
 /** "lib#12 “Export the report”", as it was when it was taken. */
 private val TakenItem.named: String get() = message("taken.named", "$tracker#${item.number}", title)
@@ -131,7 +147,7 @@ internal fun Route.takenRoute(trackers: List<Reached>, store: LocalStore, notice
         }
         val ref = ItemRef.parse(asked)
         val of = trackers.filter { it.takenOnly && (ref?.tracker == null || it.name == ref.tracker) }.singleOrNull()
-        val item = of?.let { store.cachedItems(it) }.orEmpty().firstOrNull { it.number == ref?.number && it.state == WorkItemState.OPEN }
+        val item = of?.profile?.deliveryTracker?.let { store.workItems(it.apiUrl, it.project, setOfNotNull(ref?.number)) }.orEmpty().firstOrNull { it.state == WorkItemState.OPEN }
         if (of == null || item == null) return@withContext notice.set(message("taken.unknown", asked), failed = true)
         store.take(TakenItem(of.address(item.number), of.profile.deliveryTracker.name, item.title, call.viewer?.role, "${today()}"))
         notice.set(message("taken.done", "${of.ref(item.number)}"))

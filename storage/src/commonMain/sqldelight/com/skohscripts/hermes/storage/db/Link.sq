@@ -1,6 +1,9 @@
 deleteItemLinks:
 DELETE FROM item_link WHERE tracker = ? AND project = ?;
 
+deleteItemLinksOf:
+DELETE FROM item_link WHERE tracker = ? AND project = ? AND number = ?;
+
 insertItemLink:
 INSERT OR REPLACE INTO item_link (tracker, project, number, kind, other, title, state) VALUES (?, ?, ?, ?, ?, ?, ?);
 

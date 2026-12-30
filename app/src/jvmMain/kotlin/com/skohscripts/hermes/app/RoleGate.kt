@@ -127,7 +127,9 @@ internal data class Viewer(
     /** Whether this HERMES is a demo, which every page says (skeleton R34). */
     val demo: Boolean = false,
     /** Whether HERMES is reading by itself the tracker given, or any for `null` (product R52). */
-    val reading: (Reached?) -> Boolean = { false }, val unread: () -> Said? = { null }, val tour: Walk? = null,
+    val reading: (Reached?) -> Boolean = { false }, val unread: () -> Said? = { null },
+    /** How far its first readings are (storage R38), `null` when it says nothing more than [reading]. */
+    val progress: () -> String? = { null }, val tour: Walk? = null,
     /** Whether the product has several delivery trackers, which gives it the page "Product" (product R44). */
     val severalTrackers: Boolean = false,
     /** Whether the load by person is on, which gives the page "Load" (machine-learning R34). */
@@ -208,6 +210,9 @@ internal class RoleGateSettings {
     /** Whether HERMES is reading the project by itself, which every page says (storage R29), or the tracker given (product R52). */
     var reading: (Reached?) -> Boolean = { false }
 
+    /** How far its first readings are, `null` when none runs (storage R38). */
+    var progress: () -> String? = { null }
+
     /** What HERMES could not read by itself, which one page says to somebody who may refresh (storage R29). */
     var unread: () -> Said? = { null }
 
@@ -261,14 +266,14 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
         val viewer = withContext(Dispatchers.IO) {
             val roles = store.roles()
             if (!adminConfigured(roles)) {
-                Viewer(null, Permission.entries.toSet(), open = true, window = window, dryRun = dryRun(), reading = reading, unread = unread)
+                Viewer(null, Permission.entries.toSet(), open = true, window = window, dryRun = dryRun(), reading = reading, unread = unread, progress = pluginConfig.progress)
             } else {
                 // A cookie that cannot be decoded is no cookie.
                 val name = store.signedIn(runCatching { call.request.cookies[SESSION_COOKIE] }.getOrNull(), roles)
                 if (name == null && share?.accepts(runCatching { call.request.cookies[SHARED_COOKIE] }.getOrNull()) == true) {
                     Viewer(null, SHARED_RIGHTS, open = false, shared = true)
                 } else {
-                    Viewer(name, permissionsOf(name, roles), open = false, window = window, dryRun = dryRun(), reading = reading, unread = unread)
+                    Viewer(name, permissionsOf(name, roles), open = false, window = window, dryRun = dryRun(), reading = reading, unread = unread, progress = pluginConfig.progress)
                 }
             }
         }.let { it.copy(demo = demo, severalTrackers = severalTrackers, load = load(), tour = tour?.onPage(call, it)) }

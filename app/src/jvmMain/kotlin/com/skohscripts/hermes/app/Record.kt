@@ -255,6 +255,9 @@ private class SharedBase(
 
     /** The followed projects, each with a training of its own, and what the last one of the run gave each (machine-learning R18). */
     val learners: MutableSet<BaseProject> = ConcurrentHashMap.newKeySet()
+
+    /** Those read page after page: the past of their closed work items is never read, so nothing says that it is awaited, and nobody sorts their work items here (storage R38). */
+    val paged: MutableSet<BaseProject> = ConcurrentHashMap.newKeySet()
     val trained = ConcurrentHashMap<BaseProject, Trained>()
     val leaving = ConcurrentHashMap<BaseProject, LearnedStays>()
     val closing = ConcurrentHashMap<BaseProject, LearnedStays>()
@@ -451,6 +454,11 @@ internal class Record private constructor(
     @Volatile
     var connect: ((String) -> DeliveryTracker)? = null
 
+    /** Takes note that its tracker is read page after page (storage R38); said with [connect]. */
+    fun isPaged() {
+        project?.let(shared.paged::add)
+    }
+
     /** Gives what reads the work items of other projects in the texts of the project, or of a learning source (product R18); set with [connect]. */
     @Volatile
     var elsewhere: (source: String?) -> FarReader? = { null }
@@ -635,7 +643,7 @@ internal class Record private constructor(
         }.toMap()
         // Under the lock of [select]: a selection saved meanwhile is the one that serves.
         synchronized(shared) {
-            shared.past = shared.replayed(past, held.filter { it.waits }.map { it.project }.toSet())
+            shared.past = shared.replayed(past, held.filter { it.waits && it.project !in shared.paged }.map { it.project }.toSet())
         }
         noteAlone()
         if (shared.learns) for (one in held) if (one.project in shared.learners) {
@@ -646,7 +654,7 @@ internal class Record private constructor(
             ) { trial, said -> shared.trained[one.project] = Trained(today(), trial, worthOf(said)) }
             trainStays(one.project, one.events, one.waits, dependencies?.workflowStates.orEmpty().isNotEmpty(), cause)
         }
-        val learning = held.filter { it.project in shared.learners && shared.profiles[it.project]?.categorisation != null }
+        val learning = held.filter { it.project in shared.learners && it.project !in shared.paged && shared.profiles[it.project]?.categorisation != null }
         val before = shared.suggesting
         if (shared.learns && learning.isNotEmpty()) shared.suggesting = background.launch {
             before?.join()
@@ -939,12 +947,13 @@ internal class Record private constructor(
      * Starts the first reading in the background, unless one is running, and answers its job: no page waits for it
      * (machine-learning R57). The learning sources follow (R7), within what the reading of the project left of
      * its limit. Until the whole history of the project was read once, which [store] knows, that reading gives the
-     * base the same events (storage R30), and this one asks for the sources only. The past of the releases is then
+     * base the same events (storage R30), and this one asks for the sources only, as it does for a project read page after page (storage R38). The past of the releases is then
      * replayed with what was read (R64), and the forecasts of the day follow it (R19).
      */
     fun catchUp(tracker: DeliveryTracker, store: LocalStore): Job = synchronized(this) {
         reading?.takeIf { it.isActive } ?: background.launch {
-            val waits = io { store.historyReadAt(delivery.apiUrl, delivery.project) } != null
+            // Of a project read page after page, only the history of the open work items is read, with that of the project (storage R38).
+            val waits = tracker.pages == null && io { store.historyReadAt(delivery.apiUrl, delivery.project) } != null
             readSources(FIRST_READING_LIMIT - if (waits) readWaiting(tracker).read else 0)
             replay()
             forecastsAgain(store)

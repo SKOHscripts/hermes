@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.TrackerError
+import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpMethod
 import io.ktor.server.application.Application
@@ -15,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -25,12 +27,16 @@ import java.time.temporal.ChronoUnit
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.reflect.KClass
+import kotlin.time.Duration.Companion.seconds
 
 /** How long HERMES leaves alone a tracker that it could not read, unless the tracker asks for longer (storage R28, R30). */
 internal const val REST_SECONDS = 15 * 60L
 
 /** The age, in hours, up to which data of an earlier day is due too (storage R28). */
 private const val DAY_HOURS = 24
+
+/** The seconds after which what a whole reading brought is taken again, when something else was reading or writing. */
+private const val TAKEN_AGAIN = 30L
 
 /** The source of its runs in the history (history R1). */
 private const val SOURCE = "refresh"
@@ -46,6 +52,7 @@ internal class AutoRefresh(
     private val locks: List<Mutex>,
     /** What HERMES reads a tracker with now, empty without token: the page "Settings" may change it (settings R9). */
     private val token: (Reached) -> String,
+    private val pause: suspend (seconds: Long) -> Unit = { delay(it.seconds) },
     private val now: () -> Instant = Instant::now,
 ) : AutoCloseable {
     /**
@@ -61,8 +68,18 @@ internal class AutoRefresh(
     @Volatile
     private var underWay: List<Reached> = emptyList()
 
-    /** Whether HERMES is reading by itself now, or whether it is reading this [one]. */
-    fun reading(one: Reached? = null): Boolean = underWay.let { if (one == null) it.isNotEmpty() else one in it }
+    /** The whole readings that run beside the [locks], those of the trackers read page after page (storage R38), and those that somebody asked for. */
+    private val whole = ConcurrentHashMap<Reached, Job>()
+    private val wanted: MutableSet<Reached> = ConcurrentHashMap.newKeySet()
+
+    /** Whether HERMES is reading by itself now, or whether it is reading this [one]: of the whole readings, the first one alone, as the pages show the last data meanwhile. */
+    fun reading(one: Reached? = null): Boolean =
+        if (one == null) underWay.isNotEmpty() || whole.keys.any(::first) else one in underWay || first(one)
+
+    private fun first(one: Reached) = whole[one]?.isActive == true && dataOf(one) == null
+
+    /** How far the first readings are that run now, `null` when none does (storage R38). */
+    fun progress(): String? = whole.keys.filter(::first).mapNotNull { one -> store.firstReading(one.profile.deliveryTracker)?.let(one::said) }.takeIf { it.isNotEmpty() }?.joinToString(" ")
 
     /** What the last of its readings gave, another list each time: "Refresh" takes the one that ended while it waited (storage R28). */
     @Volatile
@@ -71,6 +88,7 @@ internal class AutoRefresh(
 
     /** Starts to read what is due and gives that reading; `null` when nothing is, or while something else reads or writes. It blocks for a look at [store] only. */
     fun start(): Job? {
+        for (one in trackers) if (wholeDue(one)) readWhole(one)
         if (due().isEmpty()) return null
         val held = locks.takeWhile { it.tryLock() }
         var started: Job? = null
@@ -91,9 +109,12 @@ internal class AutoRefresh(
         return started
     }
 
-    /** Takes note of what "Refresh" [read], which says itself what it could not read: HERMES neither says it again nor asks at once. */
+    /** Takes note of what "Refresh" [read], which says itself what it could not read: HERMES neither says it again nor asks at once. A whole reading that is due starts, even of a tracker that HERMES does not refresh by itself (storage R38). */
     fun asked(read: List<Refreshed>) {
-        for (one in read) if (one.error != null) rests(one.of, one.error, said = null)
+        for (one in read) {
+            if (one.error != null) rests(one.of, one.error, said = null)
+            else if (one.of.tracker.pages != null && store.wholeDue(one.of.profile.deliveryTracker, dayOf(now()))) readWhole(one.of.also(wanted::add))
+        }
     }
 
     /** What HERMES could not read, to say now: once, and no more when it was read since (storage R29). */
@@ -118,12 +139,54 @@ internal class AutoRefresh(
         val data = dataOf(one)
         val at = now()
         when {
-            hours == 0 || token(one).isEmpty() -> false
-            unread[one]?.let { it.data == data && it.token == token(one) && at < it.until } == true -> false
+            token(one).isEmpty() || resting(one) -> false
+            // What a whole reading brought waits for the refresh that takes it, and before the first one there is nothing to refresh (storage R38).
+            one.tracker.pages != null && store.wholeReading(one.profile.deliveryTracker)?.done == true -> true
+            hours == 0 || one.tracker.pages != null && data == null -> false
             data == null -> true
             else -> at >= data.plus(hours.toLong(), ChronoUnit.HOURS) || (hours <= DAY_HOURS && dayOf(data) < dayOf(at))
         }
     }
+
+    private fun resting(one: Reached): Boolean = unread[one]?.let { it.data == dataOf(one) && it.token == token(one) && now() < it.until } == true
+
+    private fun wholeDue(one: Reached): Boolean = one.tracker.pages != null && token(one).isNotEmpty() && !resting(one) &&
+        (one.profile.deliveryTracker.refreshAfterHours != 0 || one in wanted) && store.wholeDue(one.profile.deliveryTracker, dayOf(now()))
+
+    /** Reads [one] whole beside the locks, unless it is being read, then makes a refresh take what it brought. */
+    private fun readWhole(one: Reached): Job = whole.compute(one) { _, running ->
+        running?.takeIf { it.isActive } ?: background.launch {
+            try {
+                readWhole(one.tracker.pages!!, store, one.profile.deliveryTracker, pause)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val why = (e as? TrackerException)?.reason
+                val said = if (why != null) Said(one.unread(why), failed = true, listOfNotNull(one.whatToDo(why)))
+                else Said(one.said(message("refresh.failed", e.message ?: message("error.unexpected"))), failed = true)
+                if (rests(one, why ?: e, said)) {
+                    journal(one).let { listOf(it) }.record(SOURCE) { runs -> runs.forEach { it.error(said.text) } }
+                    err("refresh: ${said.text}")
+                }
+                // Not at the next page only: nobody may open one for hours.
+                background.launch {
+                    pause(restOf(why))
+                    start()
+                }
+                return@launch
+            }
+            wanted -= one
+            while (true) {
+                start()?.join()
+                if (store.wholeReading(one.profile.deliveryTracker) == null) return@launch
+                // Something else holds the locks, or this refresh failed.
+                pause(TAKEN_AGAIN)
+            }
+        }
+    }!!
+
+    /** The seconds that a tracker is left alone after [why]. */
+    private fun restOf(why: Any?) = maxOf(REST_SECONDS, (why as? TrackerError.LimitReached)?.seconds ?: 0)
 
     private suspend fun read(due: List<Reached>) {
         try {
@@ -156,8 +219,7 @@ internal class AutoRefresh(
         val data = dataOf(one)
         val token = token(one)
         val before = unread[one]?.takeIf { it.why == why::class && it.data == data && it.token == token }
-        val seconds = maxOf(REST_SECONDS, (why as? TrackerError.LimitReached)?.seconds ?: 0)
-        unread[one] = Unread(why::class, now().plusSeconds(seconds), data, token, if (said == null) AtomicReference() else before?.unsaid ?: AtomicReference(said))
+        unread[one] = Unread(why::class, now().plusSeconds(restOf(why)), data, token, if (said == null) AtomicReference() else before?.unsaid ?: AtomicReference(said))
         return before == null
     }
 }

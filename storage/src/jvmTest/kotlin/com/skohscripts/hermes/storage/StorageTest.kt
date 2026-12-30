@@ -414,6 +414,44 @@ class StorageTest {
         assertEquals(HermesDatabase.Schema.version, userVersion(old))
     }
 
+    /** storage R38: a page reads a few work items of a project by their number, those that it holds, in their order. */
+    @Test
+    fun readsWorkItemsByTheirNumber() = LocalStore.open(file()).use { store ->
+        store.replaceProjectCache(tracker, "group/app", (1L..5L).map(::item), emptyList())
+        store.replaceProjectCache(tracker, "group/lib", listOf(item(4)), emptyList())
+        assertEquals(store.workItems(tracker, "group/app").filter { it.number in setOf(2L, 4L) }, store.workItems(tracker, "group/app", setOf(4, 2, 9)))
+        // More numbers than SQLite takes in one question.
+        assertEquals(5, store.workItems(tracker, "group/app", (1L..70_000L).toSet()).size)
+        assertEquals(emptyList(), store.workItems(tracker, "group/app", emptySet()))
+    }
+
+    /** storage R38: a reading waits for a writing that holds the file longer than the 3 s of the driver, in clear and encrypted. */
+    @Test
+    fun waitsForALongWriting() {
+        for (key in listOf(null, ByteArray(32) { 7 })) connection(dir.resolve("waits-${key != null}.db"), key).use { reader ->
+            reader.createStatement().use { asked -> assertEquals("$BUSY_MILLIS", asked.executeQuery("PRAGMA busy_timeout").use { it.next(); it.getString(1) }) }
+        }
+    }
+
+    /** storage R38: the pages of a whole reading are kept beside the cache, which they leave as it is; a work item read twice is there once, with its last parent, and they go at once. */
+    @Test
+    fun keepsPagesBesideTheCache() {
+        LocalStore.open(file()).use { store ->
+            store.replaceProjectCache(tracker, "group/app", listOf(item(1)), emptyList())
+            store.replaceItemLinks(tracker, "group/app", listOf(ItemLink(1, LinkKind.PARENT, "9")))
+            store.savePage(tracker, "group/app", listOf(item(4), item(5)), mapOf(4L to 5L, 5L to 6L))
+            store.savePage(tracker, "group/app", listOf(item(5).copy(title = "Changed"), item(6)), mapOf(6L to 4L))
+            val (items, parents) = store.pagesRead(tracker, "group/app")
+            assertEquals(listOf(4L to item(4).title, 5L to "Changed", 6L to item(6).title), items.map { it.number to it.title })
+            assertEquals(mapOf(4L to 5L, 6L to 4L), parents)
+            assertEquals(listOf(1L), store.workItems(tracker, "group/app").map { it.number })
+            store.forgetPages(tracker, "group/app")
+            assertEquals(emptyList<WorkItem>() to emptyMap(), store.pagesRead(tracker, "group/app"))
+            assertEquals(listOf(1L), store.workItems(tracker, "group/app").map { it.number })
+            assertEquals(1, store.itemLinks(tracker, "group/app").size)
+        }
+    }
+
     /**
      * storage R34: the links of a project are replaced whole, one hidden by its tracker and one of an unknown state included, and stay apart
      * from those of another project; a file of version 9 keeps its work items and has no link.

@@ -205,8 +205,9 @@ private const val REFRESH_AFTER_HOURS = 24
 
 /**
  * The delivery tracker of a profile. [access], [name], [parts] and [dates], whether the pages say when its work items will
- * probably end, come from the product that lists it (product R1, R48, R76); a profile that names its one tracker may write
- * to it, except to a repository of GitHub, gives it no name, and steers with all of it.
+ * probably end, come from the product that lists it (product R1, R48, R76), as [followed], whether it is a request tracker
+ * that is read whole (R77); a profile that names its one tracker may write to it, except to a repository of GitHub, gives it
+ * no name, and steers with all of it.
  */
 @Serializable
 data class DeliveryTrackerSettings(
@@ -217,6 +218,7 @@ data class DeliveryTrackerSettings(
     @Transient val name: String = "",
     @Transient val parts: Set<Part> = Part.entries.toSet(),
     @Transient val dates: Boolean = true,
+    @Transient val followed: Boolean = false,
     /** The age of its data, in hours, from which HERMES refreshes it by itself; 0 for never (storage R28). */
     val refreshAfterHours: Int = REFRESH_AFTER_HOURS,
 )

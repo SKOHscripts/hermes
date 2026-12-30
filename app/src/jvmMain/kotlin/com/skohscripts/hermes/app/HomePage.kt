@@ -48,13 +48,13 @@ internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notic
             val asksForLabels = bearsNoState?.takeIf { quiet && walk == null && proposed == null && tip == null && !installation.noToken && !installation.neverRead && changesTheProfile(viewer) }
             val since = call.request.queryParameters["since"].takeIf { it == "friday" || it == "week" }.orEmpty()
             val moved = today?.moved(viewer, since)
-            val read = if (today == null || !viewer.mayRead("/work-items")) emptyList() else today.trackers.map { it to today.refreshedAt(it) }
+            val read = if (today == null || !viewer.mayRead("/work-items")) emptyList() else today.trackers.map { Triple(it, today.refreshedAt(it), today.reading(it)) }
             val old = if (read.isEmpty()) emptyList() else today!!.oldReadings()
             call.respondHtml {
                 pageHead(message("home.pageTitle"))
                 page("/", viewer) {
                     lastNotice(unread, viewer)
-                    pageTitle(message("home.heading"), line = if (read.isEmpty()) null else ({ projectLines(read, { it.first }) { refreshed(it.second) } })) {
+                    pageTitle(message("home.heading"), line = if (read.isEmpty()) null else ({ projectLines(read, { it.first }) { refreshed(it.second, it.third) } })) {
                         if (viewer?.shared != true) a(href = FEATURES_PAGE) { +message("features.all") }
                     }
                     oldReadingsLine(old)

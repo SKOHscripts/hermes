@@ -155,7 +155,9 @@ private fun measured(use: String, report: String): List<TrainingSaid> = runCatch
 internal val USES = linkedMapOf(ADDITIONS to "additions", LEAVING to "remaining.leaves", CLOSING to "remaining.closes", NOT_BEFORE to "notBefore", SUGGESTIONS to "suggest")
 
 /** Why a [use] of the tracker [of] has no measure yet (machine-learning § Errors and edge cases). */
-private fun waits(of: Reached, use: String): String = when {
+internal fun waits(of: Reached, use: String): String = when {
+    of.tracker.pages != null && use == LEAVING -> message("training.paged.leaves")
+    of.tracker.pages != null && use == SUGGESTIONS -> message("training.paged.suggestions")
     use == SUGGESTIONS && of.profile.categorisation?.criteria.isNullOrEmpty() -> message("suggest.criteria")
     use == SUGGESTIONS && Capability.HISTORY in of.tracker.capabilities && of.record?.let { it.project in it.past?.waits.orEmpty() } == true -> message("training.history")
     use == LEAVING && of.profile.dependencies?.workflowStates.isNullOrEmpty() -> message("training.states")

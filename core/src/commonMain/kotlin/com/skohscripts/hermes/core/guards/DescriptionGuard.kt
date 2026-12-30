@@ -71,7 +71,7 @@ private fun teamText(text: String, rules: DescriptionRules): String {
  * next heading, or to the end (guards R3, dependencies R1); none without a heading.
  */
 fun blockedBySection(text: String, headings: List<String>): IntRange? {
-    if (headings.isEmpty()) return null
+    if (headings.isEmpty() || '#' !in text) return null
     val spellings = headings.joinToString("|") { heading -> heading.trim().split(Regex("[ \t]+")).joinToString("[ \t]+") { Regex.escape(it) } }
     val match = Regex("^[ \t]*#{1,6}[ \t]*(?:$spellings)[ \t]*:?[ \t]*$", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
         .find(text) ?: return null

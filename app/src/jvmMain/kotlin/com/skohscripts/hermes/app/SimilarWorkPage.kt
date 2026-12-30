@@ -9,7 +9,6 @@ import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.LinkPlace
 import com.skohscripts.hermes.core.product.Said
 import com.skohscripts.hermes.core.product.SimilarWork
-import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
@@ -54,9 +53,12 @@ internal class SameTitle(val ref: ItemRef, val item: WorkItem, val refused: Bool
 
 /** The work items of a [product] as a person searches them (machine-learning R30), one tracker or several, learning on or off. */
 internal class SimilarWorks(val product: List<Reached>, private val store: LocalStore, today: () -> LocalDate) {
-    val trackers: List<Reached> = product.filter { Part.BACKLOG in it.profile.deliveryTracker.parts }
+    val trackers: List<Reached> = product.filter { it.isCompared }
     val links = ConfirmedLinks(product, store)
     private val texts = Drawn<SimilarWork>(trackers, store, today) { items, _, before -> SimilarWork(items, before) }
+
+    /** How many work items it leaves out. */
+    val older: Int get() = texts.older
 
     suspend fun read(): SimilarWork? = texts.again()
     suspend fun now(): SimilarWork? = texts.now()
@@ -140,10 +142,11 @@ internal fun Application.similarWorkPage(similar: SimilarWorks, store: LocalStor
                         trackerFilter(names, kept)
                         button(type = ButtonType.submit) { +message("closest.find") }
                     }
+                    leftOut(similar.older)
                     when {
                         title.isEmpty() && named.isEmpty() && number.isEmpty() -> return@page
                         known == null -> return@page empty(message("sameWork.comparing"))
-                        named.isNotEmpty() && ref == null -> return@page empty(message("closest.unknown", named))
+                        named.isNotEmpty() && ref == null -> return@page empty(message(if (similar.older > 0) "closest.older" else "closest.unknown", named))
                         number.isNotEmpty() && request == null -> return@page empty(message("similar.noRequest", number))
                     }
                     if (ref != null) p { workItem(ref, known.items.getValue(ref)) }
@@ -213,7 +216,7 @@ private fun requestLink(request: RequestLink): FlowContent.(ItemRef) -> Unit = {
 
 /** What a person may do with a line beside the work item [ref]: "Link" in its tracker, or the page of the two trackers; `null` when no line of these [near] ones has either. */
 private fun itemLink(ref: ItemRef, near: List<Close>, similar: SimilarWorks): (FlowContent.(ItemRef) -> Unit)? {
-    val several = listed(similar.product).map { it.name }
+    val several = compared(similar.product).map { it.name }
     fun links(line: ItemRef) = line.tracker == ref.tracker && similar.links.places(Said.RELATED, ref, line).isNotEmpty()
     fun says(line: ItemRef) = line.tracker != ref.tracker && ref.tracker in several && line.tracker in several
     if (near.none { links(it.ref) || says(it.ref) }) return null

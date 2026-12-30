@@ -119,6 +119,8 @@ internal fun Application.learningPage(
     dataFolder: Path?,
     start: List<String>,
     notice: Notice,
+    /** The trackers of which only the open work items have their history read (storage R38). */
+    paged: List<String> = emptyList(),
     elsewhere: (ApplicationCall) -> Boolean = { false },
 ) {
     val keeps = profile.learning ?: LearningSettings()
@@ -198,7 +200,8 @@ internal fun Application.learningPage(
                             // The file and what it still waits for, on a row of their own: a day needs the room of two figures.
                             dl("figures") {
                                 // What waits is read by itself: a note, not an alert.
-                                figure(message("learning.figure.waiting"), "${held.counts.waiting}", message("learning.figure.waiting.note").takeIf { held.counts.waiting > 0 })
+                                val note = if (paged.isEmpty()) message("learning.figure.waiting.note") else message("learning.figure.waiting.paged", paged.joinToString())
+                                figure(message("learning.figure.waiting"), "${held.counts.waiting}", note.takeIf { held.counts.waiting > 0 })
                                 held.counts.since?.let { figure(message("learning.figure.since"), it) }
                                 baseBytes?.let { figure(message("learning.figure.size"), fileSize(it)) }
                             }

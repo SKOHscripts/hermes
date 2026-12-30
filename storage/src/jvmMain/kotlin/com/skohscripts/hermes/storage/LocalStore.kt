@@ -163,12 +163,15 @@ class LocalStore private constructor(
     /**
      * Replaces what the refreshes recorded with what the history of the tracker says, in one transaction (storage
      * R25): the entry [days] of each work item named, the durations of the project by the [stays] left within the
-     * days kept, oldest first, the time of the reading, and that of the refresh whose data it looked at.
+     * days kept, oldest first, the time of the reading, and that of the refresh whose data it looked at. Without [stays], those that the
+     * refreshes recorded are left (R38).
      */
-    fun replaceHistory(tracker: String, project: String, days: Map<Long, EntryDays>, stays: List<Stay>) = database.transaction {
+    fun replaceHistory(tracker: String, project: String, days: Map<Long, EntryDays>, stays: List<Stay>?) = database.transaction {
         setEntryDays(tracker, project, days)
-        database.cacheQueries.deleteStateDurations(tracker, project)
-        addStateDurations(tracker, project, stays)
+        if (stays != null) {
+            database.cacheQueries.deleteStateDurations(tracker, project)
+            addStateDurations(tracker, project, stays)
+        }
         saveSetting(tracker, project, HISTORY_READ_AT, clock.instant().toString())
         refreshedAt(tracker, project)?.let { saveSetting(tracker, project, HISTORY_DATA_AT, "$it") }
     }
@@ -225,16 +228,21 @@ class LocalStore private constructor(
     }
 
     /** The cached work items of a project, by number, with every field a refresh handed (storage R9, R13). */
-    fun workItems(tracker: String, project: String): List<WorkItem> =
-        database.cacheQueries.workItems(tracker, project) { number, title, state, webUrl, description, labels, milestone,
-                                                             milestoneDueDate, assignees, author, createdAt, updatedAt, closedAt, dueDate, weight, commentCount, projectId,
-                                                             releaseSince, stateSince, blockedSince, notDelivered ->
-            WorkItem(
-                number, title, WorkItemState.valueOf(state), webUrl, description, Json.decodeFromString(TEXTS, labels), milestone,
-                milestoneDueDate, Json.decodeFromString(TEXTS, assignees), author, createdAt, updatedAt, closedAt, dueDate,
-                weight?.toInt(), commentCount.toInt(), projectId, releaseSince, stateSince, blockedSince, notDelivered != 0L,
-            )
-        }.executeAsList()
+    fun workItems(tracker: String, project: String): List<WorkItem> = database.cacheQueries.workItems(tracker, project, ::cached).executeAsList()
+
+    /** Those of these [numbers] (storage R38); SQLite takes 32,766 values in one question. */
+    fun workItems(tracker: String, project: String, numbers: Set<Long>): List<WorkItem> =
+        numbers.sorted().chunked(30_000).flatMap { database.cacheQueries.workItemsNumbered(tracker, project, it, ::cached).executeAsList() }
+
+    private fun cached(
+        number: Long, title: String, state: String, webUrl: String, description: String, labels: String, milestone: String?, milestoneDueDate: String?, assignees: String, author: String?,
+        createdAt: String?, updatedAt: String?, closedAt: String?, dueDate: String?, weight: Long?, commentCount: Long, projectId: Long?, releaseSince: String?, stateSince: String?, blockedSince: String?,
+        notDelivered: Long,
+    ) = WorkItem(
+        number, title, WorkItemState.valueOf(state), webUrl, description, Json.decodeFromString(TEXTS, labels), milestone,
+        milestoneDueDate, Json.decodeFromString(TEXTS, assignees), author, createdAt, updatedAt, closedAt, dueDate,
+        weight?.toInt(), commentCount.toInt(), projectId, releaseSince, stateSince, blockedSince, notDelivered != 0L,
+    )
 
     /** The web address of a cached work item of the project, `null` when none has one: it says where the project stands (storage R34). */
     fun workItemAddress(tracker: String, project: String): String? = database.cacheQueries.workItemAddress(tracker, project).executeAsOneOrNull()
@@ -268,6 +276,30 @@ class LocalStore private constructor(
         database.cacheQueries.milestones(tracker, project) { id, title, open, startDate, dueDate, description, webUrl ->
             Milestone(id, title, open != 0L, startDate, dueDate, description, webUrl)
         }.executeAsList()
+
+    /** The project that the pages of a whole reading are kept under, which none has: the pages of HERMES see nothing of them. */
+    private fun aside(project: String) = "$project (reading)"
+
+    /** Keeps the [items] of a page of a whole reading, with the numbers of their [parents], beside the cache of the project, which stays as it is (storage R38). */
+    fun savePage(tracker: String, project: String, items: List<WorkItem>, parents: Map<Long, Long>) = database.transaction {
+        val aside = aside(project)
+        for (item in items) {
+            database.cacheQueries.deleteWorkItem(tracker, aside, item.number)
+            database.linkQueries.deleteItemLinksOf(tracker, aside, item.number)
+        }
+        record(tracker, aside, items.map { TrackedItem(it) })
+        for ((number, parent) in parents) insertItemLink(tracker, aside, ItemLink(number, LinkKind.PARENT, "$parent"))
+    }
+
+    /** What [savePage] kept of the project: the work items, by number, and their parents. */
+    fun pagesRead(tracker: String, project: String): Pair<List<WorkItem>, Map<Long, Long>> =
+        workItems(tracker, aside(project)) to itemLinks(tracker, aside(project)).associate { it.number to it.other.toLong() }
+
+    /** Forgets what [savePage] kept of the project. */
+    fun forgetPages(tracker: String, project: String) = database.transaction {
+        database.cacheQueries.deleteWorkItems(tracker, aside(project))
+        database.linkQueries.deleteItemLinks(tracker, aside(project))
+    }
 
     /** The time of the last refresh of a project, or `null` when it was never refreshed (storage R12). */
     fun refreshedAt(tracker: String, project: String): Instant? =

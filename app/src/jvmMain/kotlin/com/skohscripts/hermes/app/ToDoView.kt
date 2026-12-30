@@ -228,7 +228,7 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
                         if (viewer.demo) stateOfHeader(message("demo.chip"), "watch", message("demo.note"), null)
                         if (viewer.open) stateOfHeader(message("roles.open.chip"), "short", message("roles.open"), "/login")
                         // The one that goes by itself comes last: the others do not move (storage R29).
-                        if (reading) stateOfHeader(message("refresh.running.chip"), "short", message("refresh.running"), null)
+                        if (reading) stateOfHeader(message("refresh.running.chip"), "short", viewer.progress() ?: message("refresh.running"), null)
                     }
                 }
                 viewer?.role?.let { name ->
@@ -336,7 +336,7 @@ private fun FlowContent.lacking(model: ToDoModel, reading: Boolean, viewer: View
         if (viewer?.shared == true) return
         p {
             +model.of.said(message("toDo.noStateBorne", model.total))
-            if (changesTheProfile(viewer)) {
+            if (changesTheProfile(viewer) && model.of.tracker.pages == null) {
                 +" "
                 a(href = model.of.labelsPage) { +message("labels.link") }
             }

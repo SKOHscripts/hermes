@@ -163,6 +163,13 @@ internal fun LocalStore.linksFailure(settings: DeliveryTrackerSettings): String?
 /** Whether the last refresh read the links that the tracker holds (storage R34): not so before the first one that asked for them. */
 internal fun LocalStore.linksRead(settings: DeliveryTrackerSettings): Boolean = setting(settings.apiUrl, settings.project, LINKS_FAILURE) == ""
 
+/** Of the cached work items of [one], those that a link of theirs or an answer on the [product] ties to another tracker, and those of these [numbers] (storage R38). */
+internal fun LocalStore.tiedItems(one: Reached, product: List<Profile>, numbers: Set<Long> = emptySet()): List<WorkItem> {
+    val settings = one.profile.deliveryTracker
+    val answered = answersOf(product).flatMap { it.pair }.filter { it.tracker == one.name }.map { it.number }
+    return workItems(settings.apiUrl, settings.project, numbers + answered + itemLinks(settings.apiUrl, settings.project).map { it.number })
+}
+
 /**
  * What the cached work items of each tracker of the [product] have with those of other projects (product R18 to R20); nothing with one
  * tracker (R2). [read] holds those that the caller has already taken from the cache. Without the [answers] of a person, known to HERMES
@@ -180,10 +187,16 @@ internal fun LocalStore.linksOf(product: List<Reached>, read: Map<Reached, List<
         }
         kind?.let { addressOf(answer.other, profiles)?.let { address -> ItemLink(answer.one.number, it, address) } }
     }
+    fun itemsOf(one: Reached): List<WorkItem> {
+        read[one]?.takeIf { answers }?.let { return it }
+        // Of a project that may be large, what the caller does not show is read by its number.
+        val items = if (one.tracker.pages != null && (read.isNotEmpty() || !one.isListed)) tiedItems(one, profiles) else cachedItems(one)
+        return if (answers) one.counted(items) else items
+    }
     val links = crossLinks(product.map { one ->
         val settings = one.profile.deliveryTracker
         LinkedTracker(
-            one.profile, settings.workItemLink, one.profile.requestLink, if (answers) read[one] ?: workItemsOf(one) else cachedItems(one), links(one) + itemLinks(settings.apiUrl, settings.project),
+            one.profile, settings.workItemLink, one.profile.requestLink, itemsOf(one), links(one) + itemLinks(settings.apiUrl, settings.project),
             keptMoves(one.profile, profiles, answers),
         )
     }, said.same)

@@ -100,11 +100,11 @@ internal fun localTime(instant: Instant): String = instant.atZone(ZoneId.systemD
 /** The day of [instant] in the machine's time zone. */
 internal fun dayOf(instant: Instant): java.time.LocalDate = instant.atZone(ZoneId.systemDefault()).toLocalDate()
 
-/** The refresh line, the end of the line under a title (work-queues R25): the time of the last refresh, or that there was none. */
-internal fun P.refreshed(refreshedAt: String?) {
+/** The refresh line, the end of the line under a title (work-queues R25): the time of the last refresh, or how far the first [reading] is (storage R38), or that there was none. */
+internal fun P.refreshed(refreshedAt: String?, reading: String? = null) {
     +" · "
     if (refreshedAt == null) {
-        +message("refresh.never")
+        +(reading ?: message("refresh.never"))
     } else {
         +message("refresh.last")
         +" "

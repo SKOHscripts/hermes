@@ -118,7 +118,8 @@ private fun LocalStore.loadsOf(trackers: List<Reached>, viewer: Viewer?, today: 
     val cached = trackers.associateWith { taken.items(it, this) }
     val links = linksOf(trackers, cached)
     val models = trackers.map { toDoModel(it, cached.getValue(it), links[it], this, oneOffLimit = 0, "$today", taken = if (Part.LOAD in it.profile.deliveryTracker.parts) null else taken.here[it]) }
-    val stays = trackers.associateWith { pastStays(it, viewer, cached.getValue(it), today) }
+    // The stays of a state are those of all its work items, whatever the pages list of them.
+    val stays = trackers.associateWith { pastStays(it, viewer, if (it.isListed) cached.getValue(it) else workItemsOf(it), today) }
     val drawn = stays.values.any { it.states.isNotEmpty() }
     val open = models.flatMap { model ->
         val rules = model.source.rules

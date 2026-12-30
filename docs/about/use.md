@@ -163,7 +163,7 @@ writes there, its token, when it was last read, and "Change". To add one:
 2. Give the token that the page describes, and press "Test". HERMES reads the tracker once and changes nothing in it. It
    says the name of the project, how many work items it has and whether the token may write. When it cannot read it, it
    says why, and what to do.
-3. Say what you do with this tracker. "We work in it" ticks every box. "We follow it" is for the tracker of another team:
+3. Say what you do with this tracker. "We work in it" ticks every use. "We follow it" is for the tracker of another team:
    HERMES reads its links and says when its work items may end, keeps them out of your "To do", and writes nothing there.
    You can still put one of its work items in "To do" when you want it there.
    Then change each box as you like: the sentence under it says what it does.
@@ -277,6 +277,27 @@ another tracker. "What HERMES sees" names the one that holds work up in several 
    token of the first one again: HERMES does not know which of the two it was for. A tracker without token is not read, the pages name it, and the others are read.
 3. Start HERMES again. The dry run is on for a tracker that is new to it, and has one card on the page "Synchronise" for
    each tracker that HERMES may write to.
+
+From version 1.5.0, HERMES can follow the Redmine of another team with its whole history: its requests are then work items like
+the others, which you read, search and count.
+
+1. On "Settings", press "Change" on the card of this Redmine, or "Add a tracker" if it is not there. Paste the web address of the
+   project, and give your API key if HERMES does not have it.
+2. Tick "History", and the uses that you want: "Work items" lists the requests and counts them, "To do" puts them in your queues,
+   "Links" shows which of them your work items answer. Press "Save this tracker", then "Restart HERMES".
+3. Press "Change" again: "Its own conventions" now has the states of the requests, as `status:New` or `status:In progress`.
+
+- HERMES reads the requests of the project and of those under it, 100 at a time, while you work. The page "Product" says how
+  far it is. If you quit, it goes on at the next start. It then asks only for what changed.
+- The status, the priority, the tracker and the category of a request are labels: `status:New`, `priority:High`, `type:Bug`,
+  `category:Billing`.
+- Your work items get the name of their tracker, `app#12`: open the pages from HERMES again, as your bookmarks of one work item no
+  longer lead to it. The page "Links" and the key of the request tracker stay as they were.
+- HERMES writes nothing in this Redmine but the steering section of the requests that you link, as before. It reads the past of the open
+  requests only.
+- A request deleted in Redmine leaves the pages a week later.
+- A large project needs memory: about 1 GB for 50,000 requests on the lists, or for 100,000 that are only followed. Java takes a quarter of
+  the memory of the computer. When it is short, "Test" on the page of the tracker says so, and how to give HERMES more.
 
 A token is kept under the name of its tracker, with the address that you gave it for. When you change the address of a
 tracker, or give its name to another one, HERMES sends the old token nowhere: the page "Settings" says for which address
