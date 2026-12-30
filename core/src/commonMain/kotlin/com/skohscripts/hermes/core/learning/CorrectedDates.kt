@@ -47,28 +47,41 @@ class Correction(read: List<Percentiles.Sample>, val own: Int, val others: Int =
     /** The releases that the public ones count for: they complete those of the other projects (machine-learning R10). */
     val shippedReleases: Int = maxOf(0, OTHERS_WEIGHT - others)
 
-    // In the order in which their weights are added for the dates: the chance adds them the same way.
-    private val misses = (read + PUBLIC_MISSES.map { Percentiles.Sample(it, shippedReleases.toDouble() / PUBLIC_MISSES.size) }).filter { it.weight > 0 }.sortedBy { it.value }
-
     /** The base holds no delivered release: the public ones are alone. */
     val shipped: Boolean get() = own + others == 0
 
     /** The misses that 10 % of the past, then half and 85 % of it, did not exceed: they multiply what the forecast counts for. */
-    val early: Double = Percentiles.weighted(misses, 0.1)!!
-    val half: Double = Percentiles.weighted(misses, 0.5)!!
-    val cautious: Double = Percentiles.weighted(misses, 0.85)!!
+    val early: Double
+    val half: Double
+    val cautious: Double
+
+    /**
+     * The misses that 1, 2, … 100 % of the past did not exceed: all that a chance reads. The past keeps a correction for each of
+     * its releases, and with every miss in each, 2,000 releases would fill the memory of HERMES.
+     */
+    private val shares: DoubleArray
+
+    init {
+        val misses = (read + PUBLIC_MISSES.map { Percentiles.Sample(it, shippedReleases.toDouble() / PUBLIC_MISSES.size) }).filter { it.weight > 0 }.sortedBy { it.value }
+        early = Percentiles.weighted(misses, 0.1)!!
+        half = Percentiles.weighted(misses, 0.5)!!
+        cautious = Percentiles.weighted(misses, 0.85)!!
+        // In the order in which their weights are added for the dates: the chance adds them the same way.
+        var sum = 0.0
+        val reached = DoubleArray(misses.size) { index -> misses[index].weight.let { sum += it; sum } }
+        var at = 0
+        shares = DoubleArray(100) { share ->
+            while (reached[at] < (share + 1) / 100.0 * sum) at++
+            misses[at].value
+        }
+    }
 
     /**
      * The chance that a release ends in time, when a miss is [inTime] or not: the share of the misses that are, a whole
      * percentage rounded down (machine-learning R65); `null` for a project without a delivered release. It is 85 or more exactly
      * when the corrected P85 is in time, as both add the same weights in the same order.
      */
-    fun chance(inTime: (Double) -> Boolean): Int? {
-        if (own == 0) return null
-        val reached = misses.takeWhile { inTime(it.value) }.sumOf { it.weight }
-        val total = misses.sumOf { it.weight }
-        return (100 downTo 0).first { reached >= it / 100.0 * total }
-    }
+    fun chance(inTime: (Double) -> Boolean): Int? = if (own == 0) null else shares.takeWhile(inTime).size
 }
 
 /** The [median] time to the P50, in calendar days, corrected by a [miss]: a day at least. */

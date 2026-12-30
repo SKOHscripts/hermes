@@ -585,8 +585,8 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
 - **R68.** When the administrator asks "Measure what each project brings", HERMES replays in the background, for each
   project that the profile follows, each use that is in place, with and without each other selected project within
   reach, 10 at most, those with the most resolved cases first. For each project and use the page gives the two scores,
-  their gap with its 95 % interval, and a word: "helps" when the whole interval is in favour of the project, "harms"
-  when it is against it, "no measurable effect" otherwise, "too few cases" under 50 cases, or 15 releases for the dates
+  their gap with its interval (95 % for all the projects of a measure together), and a word: "helps" when the whole
+  interval is in favour of the project, "harms" when it is against it, "no measurable effect" otherwise, "too few cases" under 50 cases, or 15 releases for the dates
   (§ What a project brings). It unticks nothing by itself (R4): when a project harms, one sentence above the boxes says
   it, with its figure and what to do. The result is kept, with its day, until the next one; when the selection has
   changed since, or another project can teach since, the page says so. The page has the button only when the measure
@@ -797,7 +797,8 @@ What R68 measures for the dates. Implemented (#220), in `Selection.kt` of `core/
 - **With and without**: the corrected dates as the selection gives them, then as they would be with the box of this
   project unticked. The public releases then take the place it leaves, up to 5 (R10).
 - **The interval** of the gap draws the releases again 2,000 times, from the seed 1234 (R16), and keeps the means from
-  the 2.5th to the 97.5th percentile, by nearest rank. A gap under 0 is in favour of the project.
+  the 2.5th to the 97.5th percentile, by nearest rank, when one project is compared. With several, the 5 % left out are
+  shared between them, 10 projects leaving 0.25 % on each side. A gap under 0 is in favour of the project.
 - **In words**, the gap is a share of the score without the project: "dates 8 % closer" or "dates 8 % further".
 
 #### What a refresh records
@@ -1223,7 +1224,9 @@ nothing is not accepted.
 - **Performance**, on the JVM with 4 cores and 8 GB of memory: a training on 100,000 closed work items in less than
   60 s; the learned figures of 10,000 open work items in less than 1 s once the model is trained; 10,000 trials of
   R70 on 500 work items in less than 2 s; a scenario of R49 in less than 200 ms; the replay of 200 delivered releases
-  (§ The past of the releases) in less than 60 s, in the background, after a refresh that changed their project; a pack reads 20 work items or more a
+  (§ The past of the releases) in less than 60 s, in the background, after a refresh that changed their project; what the
+  forecasts of 2,000 past releases were worth in less than 30 s and 50 MB of memory
+  (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`); a pack reads 20 work items or more a
   second, in the background, on half of the cores at most; the adjusting of R60 is within the 60 s of a training; a
   copy of a base of 100,000 work items in less than 60 s, in the background. No page waits for any of them (R18).
 - **Requests**: the record adds no request to a refresh, the comments being read by the request the refresh already
@@ -1373,8 +1376,8 @@ the others are planned.
   `CorrectedDatesPageTest.kt::keepsTheCurrentDates`, `CorrectedDatesPageTest.kt::aSharedPageShowsNeither`,
   `CorrectedDatesPageTest.kt::correctsEachTrackerByItsPast`); on drawn histories the corrected P85 holds 85 % of the
   time within a justified tolerance (`CorrectedDatesTest.kt::holdsTheShareItSays`).
-- R65: the chance of known misses, by thirds what it was worth, 0 % once the date has passed
-  (`CorrectedDatesTest.kt::givesTheCorrectedChance`, `CorrectedDatesTest.kt::saysWhatChancesWereWorth`,
+- R65: the chance of known misses, by thirds what it was worth, 0 % once the date has passed, the past of 2,000 releases
+  held in little memory (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`, `CorrectedDatesTest.kt::givesTheCorrectedChance`, `CorrectedDatesTest.kt::saysWhatChancesWereWorth`,
   `CorrectedDatesPageTest.kt::saysWhatAChanceWasWorth`).
 - R10, R15, R64: which releases are delivered (§ The past of the releases), their start and their end; the days of the
   replay and what it gives; a release counts once whatever its length, those of the others 5 in all at most, the public
@@ -1846,9 +1849,14 @@ The first fourteen rows exist; the others are planned.
   without an answer. A release has one vote, as its cases say nearly the same. The cases before the first release of
   the other project are left out, since they would bring every gap closer to 0; so the 15 releases are counted on what
   is left.
-- **No correction for ten comparisons** (2026-12-30, #220): with ten projects that change nothing, about four measures
-  in ten would say "helps" or "harms" of one of them by chance. HERMES moves no box, and the figures are under the
-  word.
+- **The interval is shared between the projects compared** (2026-12-30, #220): each with its own 95 %, ten projects that
+  change nothing would have "helps" or "harms" said of one of them by chance in about four measures out of ten, and a
+  person would clear a box for nothing. Shared, it is one measure in twenty at most, for an interval about half as
+  wide again.
+- **A correction keeps 100 misses, not all** (2026-12-30, #220): the past holds one correction for each delivered release, and
+  each held the misses of every release before it. The memory grew with the square of the releases: 333 MB for 1,100, and
+  HERMES would have stopped near 2,200. A chance is a whole percentage, so the miss that each percentage of the past did not exceed says
+  the same (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`).
 - **The result of a measure is in `learning_meta`** (2026-12-30, #220), one JSON text for each project that learns,
   replaced by the next: a table would ask for a migration, for one row that nothing else reads. A project taken out of
   the base deletes them all, as they name it.
