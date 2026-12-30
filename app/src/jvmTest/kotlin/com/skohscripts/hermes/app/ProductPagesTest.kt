@@ -1147,7 +1147,7 @@ class ProductPagesTest {
             assertTrue("new: never read, not counted." in seen && "lib read on 2026-03-16" in seen, seen)
             assertTrue("<span class=\"figure\">4</span><span class=\"muted\">app 2 · lib 2</span>" in html, html)
             // The delivery time is that of both closed items together, 2 days of app and 3 of lib at the 85th percentile.
-            assertTrue("85 % · app 1.0 · lib 3.0" in html, html)
+            assertTrue("85 %, over all time · app 1.0 · lib 3.0" in html, html)
             fun table(name: String) = rows(html.substringAfter("aria-label=\"$name\"").substringBefore("</table>")).drop(1)
             assertEquals(listOf("Created", "4 app 2 · lib 2", "0 app 0 · lib 0"), table("Against the previous period, from 2026-03-03 to 2026-03-10").first().take(3))
             assertEquals("2.0 app 1.0 · lib 3.0", table("Against the previous period, from 2026-03-03 to 2026-03-10").last()[1])

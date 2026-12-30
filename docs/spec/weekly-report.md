@@ -56,17 +56,17 @@ look back at an old period. The reference is the report of the Python HERMES, in
 - **R3.** When the page shows a period, HERMES compares it with the previous period, of the same length, that ends
   the day before, in a table "Period statistics" captioned "Against the previous period, from <day> to <day>", of
   six indicators: "Created", "Closed", "Net balance (created − closed)", "New blockages", "Release entries" and
-  "Median lead time (days)", to one decimal. Each row gives the figure of the period, the one of the previous
+  "Median delivery time (days)", to one decimal. Each row gives the figure of the period, the one of the previous
   period and the change: "=" when equal, else "↑ +<n>" or "↓ -<n>", followed by ", better" or ", worse" when the
   indicator has a good direction, up for the closed items, down for the net balance, the new blockages and the
-  lead time, none for the created items and the release entries; "n/a" for a figure that is missing and for the
+  delivery time, none for the created items and the release entries; "n/a" for a figure that is missing and for the
   change when either is (RPT-07).
 - **R4.** When work items closed in the period have a readable creation and a closing not before it, HERMES writes
-  under the table "Lead time of the <n> work items closed in the period: median <m> days, 85th percentile <p>
-  days.", the lead time being the time from the creation to the closing, hours included, and the percentile taken
+  under the table "Delivery time of the <n> work items closed in the period: median <m> days, 85th percentile <p>
+  days.", the delivery time being the time from the creation to the closing, hours included, and the percentile taken
   between two values in proportion; and, when the period has new blockages, "The new blockages are <a> days old on
   average.", the age being the days from the blocked day to the end of the period (RPT-08). A work item closed without
-  being done (`product.md` R12) is among the closed of the period, but has no lead time here nor in R3.
+  being done (`product.md` R12) is among the closed of the period, but has no delivery time here nor in R3.
 - **R5.** When the page shows a period, HERMES cuts it in slices of 7 days from its first day, the last one possibly
   shorter, and shows for each, in a table "Created and closed, by slice of 7 days", its days and the work items
   created and closed in it, each count with a bar scaled to the highest count of the period (RPT-09); the days and
@@ -83,8 +83,8 @@ look back at an old period. The reference is the report of the Python HERMES, in
 - **R7.** When the page shows a period, HERMES writes the essentials in a card of figures above the statistics
   (`application-theme.md` R11): "created", "closed", "new blockages" and "release entries", each over its count of
   the period; then "delivery time (days)", the days within which 85 % of the closed work items were delivered, with
-  "85 %" beside the number: the delivery time of the team flow (`forecast.md` R21) over the whole cache, when closed
-  items give one; then "to raise", whose name links the panel of R9, when the profile has a flag label (RPT-11). The
+  "85 %, over all time" beside the number: the delivery time of the team flow (`forecast.md` R21) over the whole cache,
+  when closed items give one; then "to raise", whose name links the panel of R9, when the profile has a flag label (RPT-11). The
   period of R1 is the line under the figures, in the same card. Under the statistics it lists "Created (<n>)" and
   "Closed (<n>)": each work item with its number, in the monospace and linked to the tracker, its title, the day it
   was created or closed, in the monospace, and its release; 12 at most, then "and <n> others"; "None." when empty
@@ -154,7 +154,7 @@ look back at an old period. The reference is the report of the Python HERMES, in
   covers N + 1 days. The day of an instant is the one written in it, its first ten characters, as everywhere in
   the forecast.
 - **Previous period.** It ends the day before the period starts and covers as many days.
-- **Rounding.** The median and the 85th percentile of the lead time, the average age of the new blockages and the
+- **Rounding.** The median and the 85th percentile of the delivery time, the average age of the new blockages and the
   differences are rounded to one decimal, a half going to the even digit; a share is a whole percent of the active
   items, rounded the same way, so the shares by assignee may add up to more than 100.
 - **Groups of equal size** come in the order the items give them, newest created first, then latest closed.
@@ -164,12 +164,12 @@ look back at an old period. The reference is the report of the Python HERMES, in
 
 ### Errors and edge cases
 
-- **Empty cache or empty period**: every count is 0, the lists say "None.", the lead time is "n/a", the
+- **Empty cache or empty period**: every count is 0, the lists say "None.", the delivery time is "n/a", the
   distribution says that nothing was created or closed, and the slices show empty bars.
 - **A parameter that does not read** (`days`, `since`, `until`) is ignored, as R1 says; the page never answers an
   error for its address.
 - **A work item closed before it was created**, or without one of the two instants, counts as closed in its
-  period and gives no lead time.
+  period and gives no delivery time.
 - **A profile without `dependencies`**: no workflow state, so every open active item is in "no state", and the
   cache records no blocked day, so the new blockages stay empty.
 - **First refresh**: the figures that rest on the entry days are "–" until HERMES knows them (R12).
@@ -245,7 +245,7 @@ look back at an old period. The reference is the report of the Python HERMES, in
 
 - `WeeklyReport.kt` (core, common): `reportWindow` bounds the period and gathers the four lists (R1, R2);
   `reportPeriodStats` builds the window of the previous period with the same function, then the indicators, the
-  lead times (`leadDays`, `percentile` and `oneDecimal` of `TeamFlow.kt`), the slices and the distributions (R3 to
+  delivery times (`leadDays`, `percentile` and `oneDecimal` of `TeamFlow.kt`), the slices and the distributions (R3 to
   R6), by the state and the release that the caller reads of each work item, which the report of several trackers sets
   (`product.md` R46); `flaggedItems` filters and orders the items to raise (R9).
 - `ReportPage.kt` (app): `reportPage` takes the trackers of the product and shows the report of the one covered, or

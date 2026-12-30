@@ -201,7 +201,7 @@ class ReportPageTest {
         assertParts(html, "<td><span class=\"chip chip-watch\">↑ +7.2, worse</span></td>", "<td>↑ +1, better</td>")
     }
 
-    /** weekly-report R3, R4, R5, R6: the indicators against the previous period with their change, the lead-time line, the slices and the three distributions. */
+    /** weekly-report R3, R4, R5, R6: the indicators against the previous period with their change, the line of the delivery time, the slices and the three distributions. */
     @Test
     fun showsTheStatisticsOfThePeriod() = page("/report") { html ->
         assertParts(html, "<caption>Against the previous period, from 2026-03-03 to 2026-03-10</caption>")
@@ -209,11 +209,11 @@ class ReportPageTest {
             listOf(
                 listOf("Indicator", "This period", "Previous period", "Change"),
                 listOf("Created", "1", "2", "↓ -1"), listOf("Closed", "2", "1", "↑ +1, better"), listOf("Net balance (created − closed)", "-1", "1", "↓ -2, better"),
-                listOf("New blockages", "1", "1", "="), listOf("Release entries", "1", "1", "="), listOf("Median lead time (days)", "10.2", "3.0", "↑ +7.2, worse"),
+                listOf("New blockages", "1", "1", "="), listOf("Release entries", "1", "1", "="), listOf("Median delivery time (days)", "10.2", "3.0", "↑ +7.2, worse"),
             ),
             tableRows(html, "Period statistics"),
         )
-        assertParts(html, "<p>Lead time of the 2 work items closed in the period: median 10.2 days, 85th percentile 12.9 days. The new blockages are 2.0 days old on average.</p>")
+        assertParts(html, "<p>Delivery time of the 2 work items closed in the period: median 10.2 days, 85th percentile 12.9 days. The new blockages are 2.0 days old on average.</p>")
         assertEquals(
             listOf(listOf("Days", "Created", "Closed"), listOf("2026-03-11 to 2026-03-17", "1", "2"), listOf("2026-03-18", "0", "0")),
             tableRows(html, "Created and closed, by slice of 7 days"),
@@ -230,10 +230,10 @@ class ReportPageTest {
             ),
             tableRows(html, "Active work items (3): created or closed in the period"),
         )
-        // A period with nothing: no figure to compare the lead time with, no line under the table.
+        // A period with nothing: no figure to compare the delivery time with, no line under the table.
         page("/report?since=2025-01-01&until=2025-01-02") { quiet ->
-            assertEquals(listOf("Median lead time (days)", "n/a", "n/a", "n/a"), tableRows(quiet, "Period statistics").last())
-            assertFalse("Lead time of" in quiet || "old on average" in quiet)
+            assertEquals(listOf("Median delivery time (days)", "n/a", "n/a", "n/a"), tableRows(quiet, "Period statistics").last())
+            assertFalse("Delivery time of" in quiet || "old on average" in quiet)
             assertEquals("No work item was created or closed in the period.", section(quiet, "Active work items (0): created or closed in the period"))
         }
     }
@@ -242,7 +242,7 @@ class ReportPageTest {
     @Test
     fun listsWhatHappenedInThePeriod() {
         page("/report") { html ->
-            assertEquals(listOf("created 1", "closed 2", "new blockage 1", "release entry 1", "delivery time (days) 11.8 85 %", "to raise 3"), essentials(html))
+            assertEquals(listOf("created 1", "closed 2", "new blockage 1", "release entry 1", "delivery time (days) 11.8 85 %, over all time", "to raise 3"), essentials(html))
             assertParts(
                 html, "<dt><a href=\"#to-raise\">to raise</a></dt>",
                 "<li><span class=\"mono\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/1\">#1</a></span> Title &lt;1&gt; · <span class=\"mono\">2026-03-12</span> · 0.2</li>",
@@ -253,7 +253,7 @@ class ReportPageTest {
             assertEquals(listOf("#1 Title <1> · entered 0.2 on 2026-03-13"), lines(html, "Release entries (1)"))
         }
         page("/report?since=2025-01-01&until=2025-01-02") { html ->
-            assertEquals(listOf("created 0", "closed 0", "new blockages 0", "release entries 0", "delivery time (days) 11.8 85 %", "to raise 3"), essentials(html))
+            assertEquals(listOf("created 0", "closed 0", "new blockages 0", "release entries 0", "delivery time (days) 11.8 85 %, over all time", "to raise 3"), essentials(html))
             for (heading in listOf("Created (0)", "Closed (0)", "New blockages (0)", "Release entries (0)")) assertEquals("None.", section(html, heading))
         }
         // 14 items of one day and no release: 12 listed, then the rest counted.

@@ -444,7 +444,7 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
             figure(message("report.figure.entries", window.releaseEntries.size), window.entries(), split { place -> product!!.parts[place].window.entries() })
             val delivery = report.delivery
             val each = split { place -> product!!.parts[place].delivery.let { if (it.sampleSize > 0) "${it.days}" else null } }
-            if (delivery.sampleSize > 0) figure(message("report.figure.delivery"), "${delivery.days}", listOfNotNull(message("readiness.percent", "${delivery.targetPercent}"), each).joinToString(" · "))
+            if (delivery.sampleSize > 0) figure(message("report.figure.delivery"), "${delivery.days}", listOfNotNull(message("report.figure.delivery.note", "${delivery.targetPercent}"), each).joinToString(" · "))
             report.flagged?.let { flagged -> figure(message("report.figure.toRaise"), "${flagged.size}", count { it.flagged?.size ?: 0 }, href = "#$toRaise") }
         }
         div("method") {

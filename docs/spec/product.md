@@ -1112,7 +1112,7 @@ taken alone.
   - **Added up:** the work items created and closed, the net balance, the new blockages, the release entries, the counts
     of each slice and of each group of the active work items. Beside each stands the part of each tracker read, "app 3 ·
     lib 2", in the order of the profile, zeros included.
-  - **Never added:** the median lead time, its 85th percentile, the average age of the new blockages, the delivery time
+  - **Never added:** the median delivery time, its 85th percentile, the average age of the new blockages, the delivery time
     and the percentages are computed over the work items of all these trackers, each closed one read with the states of
     its own tracker. Beside the median and the delivery time stands the value of each tracker that has one.
   - The new blockages and the release entries are those of the trackers that know their days for the whole period
