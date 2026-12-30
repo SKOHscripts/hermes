@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.learning.Correction
 import com.skohscripts.hermes.core.learning.EventKind
+import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.PastCase
 import com.skohscripts.hermes.core.learning.PastRelease
 import com.skohscripts.hermes.core.learning.Reach
@@ -18,6 +19,7 @@ import com.skohscripts.hermes.core.learning.correctedDates
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
@@ -93,12 +95,53 @@ class ProductLearningTest {
         assertEquals(listOf("group/app", "group/lib", "a/b"), read(Selection(), by = app))
 
         // Two work items, no start and nothing finished (machine-learning R64): 29 days, from today.
-        fun corrected(correction: Correction, pace: Int = 1) = correctedDates(readiness(count, releaseEnds(count, today) { TrackerPace(List(26) { pace }, null) }, null, today), standing(count, today) { true }, correction)
+        fun corrected(correction: Correction, pace: Int = 1) = correctedDates(readiness(count, releaseEnds(count, today) { TrackerPace(List(26) { pace }, null) }, null, today), standing(standings(count, today) { true }), correction)
         val dates = corrected(first)!!
         assertEquals(Standing(2, null, 0) to today, dates.standing to dates.from)
         assertEquals(true to true, (dates.p50!! > LocalDate(2026, 6, 15)) to (dates.chance != null))
         assertNull(corrected(alone)!!.chance)
         assertNull(corrected(first, pace = 0))
+    }
+
+    /**
+     * product R35: a product release never ends before one of its trackers. app and lib have eight work items left each, app since today and lib for 200 days, and the past releases of lib
+     * took three to five times as long as those of app and of the product: the median date and the cautious one are those of lib, before which the release would else have ended, the earliest is the latest of the three,
+     * and the chance by any day the lowest.
+     * Without the work items of lib, they are its own again. A tracker that ends beyond the horizon leaves the release without a date.
+     */
+    @Test
+    fun neverEndsBeforeOneOfItsTrackers() {
+        val today = LocalDate(2026, 6, 1)
+        val (app, lib) = listOf("app", "lib").map { BaseProject(SERVER, "group/$it") }
+        fun past(project: BaseProject, title: String, times: Double) = PastRelease(project, title, LocalDate(2026, 5, 1), Standing(8, 20, 2).let { listOf(PastCase(LocalDate(2026, 3, 1), 28, 42, 22, (it.counts * times).toInt(), it)) })
+        val base = (1..12).flatMap { listOf(past(app, "0.$it", 1.0), past(lib, "0.$it", 3.0 + it / 6.0)) } + past(lib, "2.0", 90.0)
+        fun source(project: BaseProject, start: LocalDate) = ReleaseSource(project.project.substringAfter('/'), SERVER, project.project, (1L..8).map { WorkItem(it, "$it", WorkItemState.OPEN, "", milestone = "2.0") }, listOf(Milestone(1, "2.0", true, startDate = "$start", dueDate = "2026-07-31")))
+        val count = ReleaseCounter(listOf(source(app, today), source(lib, today.plus(-200, DateTimeUnit.DAY)))).count(ProductRelease(7, "Summer", listOf(app, lib).map { ReleasePart(SERVER, it.project, PartKind.MILESTONE, 1, "2.0") }))
+        val standings = standings(count, today) { true }
+        assertEquals(mapOf("app" to Standing(8, 0, 0), "lib" to Standing(8, 200, 0)), standings)
+        val alone = Reading(Selection(dates = Reach.PROJECT))
+        val row = readiness(count, releaseEnds(count, today) { TrackerPace(List(26) { 2 }, null) }, null, today)
+        val correction = productCorrection(count, (1..12).map { past(PRODUCT, "$it", 1.0) }, today)
+        fun part(project: BaseProject, releases: List<PastRelease> = base) = partDates(count, Past(releases, alone.selection), project, standings.getValue(project.project.substringAfter('/')), today, today, emptySet())
+        // Its own milestone does not count, though it took 90 times as long.
+        assertEquals(12, part(lib).correction.own)
+
+        val whole = correctedDates(row, standing(standings), correction, parts = listOf(part(app), part(lib)))!!
+        val unbound = correctedDates(row, standing(standings), correction)!!
+        assertTrue(unbound.p85!! < part(lib).p50!!, "${unbound.p85} is not before ${part(lib).p50}")
+        assertEquals(part(lib).let { it.p50 to it.p85 }, whole.p50 to whole.p85)
+        assertEquals(listOf(unbound, part(app), part(lib)).maxOf { it.p10!! }, whole.p10)
+        for (offset in 0..700 step 7) {
+            val by = today.plus(offset, DateTimeUnit.DAY)
+            assertEquals(listOf(unbound, part(app), part(lib)).minOf { it.chanceBy(by)!! }, whole.chanceBy(by))
+        }
+        assertEquals(whole.chanceBy(LocalDate(2026, 7, 31)), whole.chance)
+        assertTrue(unbound.chanceBy(unbound.p85!!)!! >= 85 && whole.chanceBy(unbound.p85!!)!! < 50)
+        assertTrue(whole.chanceBy(whole.p85!!)!! >= 85)
+        assertEquals(100, whole.byWeek(whole.p85!!).sumOf { it.share })
+
+        assertEquals(unbound.p85, correctedDates(row, standing(standings), correction, parts = listOf(part(app)))!!.p85)
+        assertNull(correctedDates(row, standing(standings), correction, parts = listOf(part(lib, (1..12).map { past(lib, "0.$it", 400.0) })))!!.p50)
     }
 
     /**
@@ -114,8 +157,8 @@ class ProductLearningTest {
         val app = source("app", "2026-05-02", item(1, "2026-03-01"), item(2, "2026-05-10"), item(3, "2026-05-10", closed = "2026-05-20"))
         val lib = source("lib", null, item(1, "2026-04-12", closed = "2026-04-30"), item(2, "2026-04-20", closed = "2026-05-31"))
         val count = ReleaseCounter(listOf(app, lib)).count(ProductRelease(7, "Summer", listOf(app, lib).map { ReleasePart(SERVER, it.project, PartKind.MILESTONE, 1, "2.0") }))
-        assertEquals(Standing(2, 50, 2), standing(count, today) { true })
-        assertEquals(Standing(2, 30, 2), standing(count, today) { it.name == "app" })
+        assertEquals(Standing(2, 50, 2), standing(standings(count, today) { true }))
+        assertEquals(Standing(2, 30, 2), standing(standings(count, today) { it.name == "app" }))
         // On the 10th day, each has done one: five of app are left, and eleven of lib.
         assertEquals(listOf(Standing(16, 10, 2), Standing(12, 24, 6), Standing(8, 38, 8), Standing(5, 52, 7), Standing(3, 66, 5)), pastRelease("1", listOf(part(6), part(12)))!!.cases.map { it.standing })
     }

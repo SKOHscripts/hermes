@@ -171,7 +171,7 @@ internal fun FlowContent.originPanel(
                         )
                         ReleaseFigure.FORECAST -> listOf(message(learned.said("origin.method.forecast"), "$FORECAST_TRIALS", "$FORECAST_SEED"))
                         ReleaseFigure.CORRECTED_DATES -> listOfNotNull(
-                            message("origin.method.corrected_dates", factor(correction!!.half), factor(correction.cautious)), one?.let { standingText(it.second.standing) }, message("origin.method.corrected_dates.whatIf"),
+                            message("origin.method.corrected_dates", factor(correction!!.half), factor(correction.cautious)), one?.let { standingText(it.second.standing) }, if (learned.ofProduct) message("origin.method.corrected_dates.parts") else null, message("origin.method.corrected_dates.whatIf"),
                         )
                         ReleaseFigure.CHANCE, ReleaseFigure.CORRECTED_CHANCE -> listOf(message("origin.method.${origin.figure.name.lowercase()}"))
                     },

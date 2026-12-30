@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.forecast.doneDay
 import com.skohscripts.hermes.core.forecast.isDone
 import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
 import com.skohscripts.hermes.core.learning.BaseProject
+import com.skohscripts.hermes.core.learning.CorrectedDates
 import com.skohscripts.hermes.core.learning.Correction
 import com.skohscripts.hermes.core.learning.Life
 import com.skohscripts.hermes.core.learning.MIN_OPEN
@@ -16,6 +17,7 @@ import com.skohscripts.hermes.core.learning.Reading
 import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.Selection
 import com.skohscripts.hermes.core.learning.Standing
+import com.skohscripts.hermes.core.learning.correctedDates
 import com.skohscripts.hermes.core.learning.correction
 import com.skohscripts.hermes.core.learning.delivered
 import com.skohscripts.hermes.core.learning.standing
@@ -49,11 +51,22 @@ fun productCorrection(count: ReleaseCount, past: List<PastRelease>, day: LocalDa
     return correction(past.filter { (it.project to it.title) !in own }, PRODUCT, day, pastTitle(count.release))
 }
 
-/** Where the product release of [count] stands on [today] (product R35), over every tracker that takes part in it; the first entries count for the trackers whose [historyRead] says so. */
-fun standing(count: ReleaseCount, today: LocalDate, historyRead: (ReleaseSource) -> Boolean): Standing {
+/** Where each tracker of the product release of [count] stands on [today], by name (product R35); the first entries count for the trackers whose [historyRead] says so. */
+fun standings(count: ReleaseCount, today: LocalDate, historyRead: (ReleaseSource) -> Boolean): Map<String, Standing> {
     val starts = count.milestones.groupBy({ it.source }) { epochDay(it.release!!.milestone?.startDate) }
-    return count.byTracker.map { (source, items) -> standing(items.map { it.flow }.withEntryDays(historyRead(source)), source.nearFinalStates, starts[source].orEmpty().filterNotNull().minOrNull(), today) }
-        .fold(Standing(0, null, 0), Standing::plus)
+    return count.byTracker.associate { (source, items) -> source.name to standing(items.map { it.flow }.withEntryDays(historyRead(source)), source.nearFinalStates, starts[source].orEmpty().filterNotNull().minOrNull(), today) }
+}
+
+/** Where a product release stands, over the [standings] of every tracker that takes part in it (product R35). */
+fun standing(standings: Map<String, Standing>): Standing = standings.values.fold(Standing(0, null, 0), Standing::plus)
+
+/**
+ * The corrected dates of what remains of the product release of [count] in a tracker (product R35), counted [from] a day, where it is [standing] so: those of a release of
+ * its [project], by the [past] of the projects, which its own milestones never correct.
+ */
+fun partDates(count: ReleaseCount, past: Past, project: BaseProject, standing: Standing, from: LocalDate, day: LocalDate, holidays: Set<LocalDate>): CorrectedDates {
+    val own = count.parts.filter { it.part.kind == PartKind.MILESTONE && it.part.tracker == project.tracker && it.part.project == project.project }.map { it.title }.toSet()
+    return correctedDates(from, standing, past.reading.correction(past.releases.filter { it.project != project || it.title !in own }, project, day), holidays)
 }
 
 /**

@@ -409,6 +409,22 @@ class CorrectedDatesPageTest {
         assertParts(page("/milestones/app/1.0", 5, libDelivered = 5, products = both), "Corrected by what the past releases really took: 5 of this project, and 5 of the other projects of the product (lib: 5).")
     }
 
+    /** product R35: the page of a product release never gives a date before that of the page of one of its trackers, nor a chance above its own; "What if" reads the same dates, so that the work items taken out of this tracker count. */
+    @Test
+    fun aProductReleaseWaitsForItsTrackers() {
+        val both = { store: LocalStore -> store.saveProductRelease(ProductRelease(0, "Next", listOf(delivery, lib.deliveryTracker).map { ReleasePart(it.apiUrl, it.project, PartKind.MILESTONE, 50, "1.0") })).let {} }
+        fun dates(html: String) = Regex("Probably done around ([0-9-]{10}), and by ([0-9-]{10}) to be cautious").find(visible(html))!!.destructured.toList()
+        fun read(path: String) = page(path, delivered = 5, libDelivered = 1, left = 40, start = "2024-01-01", products = both)
+        val part = dates(read("/milestones/app/1.0"))
+        val html = read("/product/releases/1")
+        // Read as one release, its cautious date would be six weeks before that of app.
+        assertEquals(listOf("2027-01-19", "2027-05-13") to listOf("2027-02-08", "2027-05-13"), part to dates(html))
+        assertParts(html, "None of these dates comes before that of one of its trackers, and the chance is never above theirs.")
+        fun whatIf(path: String, item: String) = visible(read("$path?" + (1..4).joinToString("&") { "without=$item$it" })).substringAfter("With this change").substringBefore("Both columns")
+        assertTrue("Cautious date, corrected 2027-05-13 2027-04-29" in whatIf("/product/releases/1", "app%23"))
+        assertTrue("Cautious date, corrected 2027-05-13 2027-04-29" in whatIf("/milestones/app/1.0", ""))
+    }
+
     /** machine-learning R64: a refresh that changes nothing replays nothing again, one that changes the project replays it, and "Forget what was learned" leaves no past. */
     @Test
     fun replaysAProjectOnlyWhenItChanged() = runBlocking {

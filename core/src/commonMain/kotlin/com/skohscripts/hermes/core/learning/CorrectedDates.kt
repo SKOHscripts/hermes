@@ -120,7 +120,10 @@ class Correction(read: List<Percentiles.Sample>, val own: Int, val others: Int =
      * percentage rounded down (machine-learning R65); `null` for a project without a delivered release. It is 85 or more exactly
      * when the corrected P85 is in time, as both add the same weights in the same order.
      */
-    fun chance(inTime: (Double) -> Boolean): Int? = if (own == 0) null else shares.takeWhile(inTime).size
+    fun chance(inTime: (Double) -> Boolean): Int? = if (own == 0) null else share(inTime)
+
+    /** The same share, that a project without a delivered release has too: its dates are read on it. */
+    internal fun share(inTime: (Double) -> Boolean): Int = shares.takeWhile(inTime).size
 }
 
 /** The days that a release takes from where it is [standing], when it goes beyond the public ones by a [miss]: a day at least. */
@@ -170,16 +173,21 @@ data class WeekShare(val from: LocalDate, val weeks: Int?, val share: Int, val b
 
 /**
  * The corrected dates of a release, `null` beyond the horizon, and its corrected chance to hold its due date
- * (machine-learning R64, R65), from where it is [standing], counted [from] a day, and its [correction].
+ * (machine-learning R64, R65), from where it is [standing], counted [from] a day, and its [correction]. Those of a product release
+ * never come before those of its [parts], one for each tracker, nor does its chance exceed theirs (product R35).
  */
 data class CorrectedDates(
     val p50: LocalDate?, val p85: LocalDate?, val chance: Int?, val standing: Standing, val correction: Correction, val from: LocalDate, private val holidays: Set<LocalDate> = emptySet(),
+    private val parts: List<CorrectedDates> = emptyList(),
 ) {
     /** The day that 10 % of the outcomes do not exceed (machine-learning R48). */
-    val p10: LocalDate? get() = end(from, standing, correction.early, holidays)
+    val p10: LocalDate? get() = latest(end(from, standing, correction.early, holidays), parts.map { it.p10 })
 
     /** The corrected chance to be done by [day] (machine-learning R48, R65); `null` for a project without a delivered release. */
-    fun chanceBy(day: LocalDate): Int? = correction.chance { miss -> end(from, standing, miss, holidays)?.let { it <= day } == true }
+    fun chanceBy(day: LocalDate): Int? = if (correction.own == 0) null else shareBy(day)
+
+    private fun shareBy(day: LocalDate): Int =
+        minOf(correction.share { miss -> end(from, standing, miss, holidays)?.let { it <= day } == true }, parts.minOfOrNull { it.shareBy(day) } ?: 100)
 
     /**
      * The share of the outcomes that end in each week, from that of the start to that of the day [until], then the share of
@@ -200,15 +208,23 @@ data class CorrectedDates(
     }
 }
 
+/** The latest of a date and of those of the [parts], `null` when one of them is beyond the horizon (product R35). */
+private fun latest(own: LocalDate?, parts: List<LocalDate?>): LocalDate? = (parts + own).let { all -> if (null in all) null else all.filterNotNull().max() }
+
 /**
  * The corrected dates of the release of [row], which is [standing] so, and its chance to hold its due date (machine-learning R64, R65),
- * by the misses of the [correction] of that day; `null` when it has no forecast, as no past release was measured without one.
+ * by the misses of the [correction] of that day, and no earlier than its [parts]; `null` when it has no forecast, as no past release was measured without one.
  */
-fun correctedDates(row: Readiness, standing: Standing, correction: Correction, holidays: Set<LocalDate> = emptySet()): CorrectedDates? {
+fun correctedDates(row: Readiness, standing: Standing, correction: Correction, holidays: Set<LocalDate> = emptySet(), parts: List<CorrectedDates> = emptyList()): CorrectedDates? {
     if (row.forecastP50 == null) return null
-    fun after(miss: Double) = end(row.projectedFrom, standing, miss, holidays)
-    val dates = CorrectedDates(after(correction.half), after(correction.cautious), null, standing, correction, row.projectedFrom, holidays)
+    val dates = correctedDates(row.projectedFrom, standing, correction, holidays, parts)
     return dates.copy(chance = row.dueDate?.let(dates::chanceBy))
+}
+
+/** The corrected dates of what is [standing] so, counted [from] a day, by the misses of the [correction], and no earlier than its [parts]: without a due date, it has no chance. */
+fun correctedDates(from: LocalDate, standing: Standing, correction: Correction, holidays: Set<LocalDate>, parts: List<CorrectedDates> = emptyList()): CorrectedDates {
+    fun after(miss: Double) = end(from, standing, miss, holidays)
+    return CorrectedDates(latest(after(correction.half), parts.map { it.p50 }), latest(after(correction.cautious), parts.map { it.p85 }), null, standing, correction, from, holidays, parts)
 }
 
 /**
