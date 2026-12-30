@@ -308,7 +308,8 @@ and a person applies.
   first training is running." until then, and the page of a release shows its current figures alone. That of the time that
   remains (R20) comes next, until the work items leave their state then until they are closed; one that fails does not stop
   the others. The training of the suggested values (R29) runs after them and apart: the button of R1 and the figures above never
-  wait for it, and it does not run when nothing that it reads has changed since the last one.
+  wait for it, and it does not run when nothing that it reads has changed since the last one, nor, with more than 1,000 work items, twice a day
+  before there are a tenth more.
 - **R19.** When a learned figure is shown for the first time on a day, HERMES records the prediction (use, work item
   or release, range, day) so that R13 measures real predictions and not replays alone. When a refresh ends with the
   record on, HERMES also records, for each open release, its current forecast (`forecast.md` R12), its scope, its
@@ -1065,7 +1066,8 @@ projects set aside (§ Decisions and pitfalls).
 - **The text** of a work item is its title three times, without a start such as "[Bug]" or "feat:", then the lines of its
   description that at most 5 work items of the project bear: the others are those of a form. The comments are not read.
 - **How close** two texts are is the mean of two cosines, by words and by sequences of characters (R32), each term weighed by its
-  rarity in the project.
+  rarity in the project: among 5,000 of its work items at most, the open ones, then the closed ones, the latest first. Beyond, an open
+  work item older than these gets no suggestion.
 - **What is learned**: the latest 2,000 work items of the project, open or closed, that have a value, by the day they first got
   one. A value that fewer than 3 of them bear is left out; with fewer than two values left, or fewer than 10 work items that bear
   one of them, nothing is suggested. A theme counts
@@ -1094,7 +1096,8 @@ projects set aside (§ Decisions and pitfalls).
   past case, so "Right <x> times out of <y>" speaks of what people did without help; "Training" and the panel say apart
   "Suggested on the pages so far: <n>, of which <a> applied, <r> refused and <w> without answer.".
 - **When it is trained**: after each replay of the past, when a text, a label, an answer or a setting that it reads has changed
-  (R18). While the history of the tracker is half read, the day of most labels is not known: the last training serves on.
+  (R18). With more than 1,000 work items, once a day at most, or once there are a tenth more: until then, a new work item has no
+  suggestion. While the history of the tracker is half read, the day of most labels is not known: the last training serves on.
 - **Who sees them**: with learning on, who may write the work items, for a tracker that HERMES writes to. Everything else of the
   pages is what it was. In a product, each tracker learns from its own work items and gets its own labels (`product.md` R40).
 - **In the rows of "Categorise"**: under "missing", the chip "learned", the label in its chip, its share, "as" and the three work
@@ -1672,7 +1675,7 @@ nothing is not accepted.
   (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`); the training of the additions of a project that delivered 2,000
   in less than 10 s (`PastBudgetTest.kt::trainsTheAdditionsOfTwoThousandReleases`); that of the time that remains of 100,000 work
   items that went through four states in less than 20 s, the word on the closing included (`PastBudgetTest.kt::trainsTheTimeThatRemains`); that of the suggested values of 10,000 work items, with 5 types and 30 themes, in less
-  than 90 s and 10 MB held afterwards, 25 s for 2,000 and 37 s for 10,000 as measured
+  than 90 s and 10 MB held afterwards, 8 s for 1,000, 24 s for 2,000, 35 s for 10,000 and 47 s for 50,000 as measured
   (`PastBudgetTest.kt::trainsTheSuggestionsOfTenThousandWorkItems`); a search among 10,000 work items (R30) in less than 300 ms, 50 to
   130 ms as measured, on texts read in the background in less than 60 s and kept with their words in less than 100 MB, 19 to 28 s and 29 MB as measured with 2,000
   work items of one title, and in less than 5 s when no text has changed, 0.6 s as measured (`PastBudgetTest.kt::searchesAmongTenThousandWorkItems`); a pack reads 20 work items or more a
@@ -1924,6 +1927,8 @@ the others are planned.
 - R1, R29: nothing with learning off, nor for who may not write (`SuggestionsPageTest.kt::suggestsNothingWithLearningOff`).
 - R11, R29, R61: what each criterion is worth here, on the pages and in "Training" (`SuggestionsPageTest.kt::saysWhatItIsWorthHere`).
 - R18, R29: the training in time (`PastBudgetTest.kt::trainsTheSuggestionsOfTenThousandWorkItems`).
+- R29: the work items whose words are counted (`SuggestionsTest.kt::readsTheLatestWorkItems`).
+- R18: when the suggested values that were learned still serve (`SuggestionsPageTest.kt::learnsAgainOnceItIsWorthIt`).
 - R30: the 5 closest, open or closed, by a work item or by a title, in one tracker or in all; a title that many bear still counts, a line of a
   form does not, nor a word that tells nothing; no text read again when none has changed; each condition of the same title; the search and the lines with nothing recorded nor learned; "Link", held back by a dry run and
   not sent twice; "Not the same", remembered and taken back; what each right opens (`SimilarWorkTest.kt::findsTheClosestWork`, `SimilarWorkTest.kt::findsTheClosestOfOneTracker`,
@@ -2550,6 +2555,10 @@ The first twenty rows exist; the others are planned.
 - **An answer is read on the work item, not on the button** (2026-12-30, #222, R47): a suggestion followed in the tracker, or by the list of the
   row, was followed all the same, and an "Apply" that the dry run holds or that fails was not. Only "Not this" leaves no trace on the work item, so
   it is recorded at once.
+- **A large project trains its suggested values once a day** (2026-12-30, #461, R18, R29): each refresh that changed one work item had HERMES learn them
+  all again, 52 s of background at 10,000 work items and 72 s at 50,000, while what more work items bring levels off at 2,000. The words are now
+  counted over 5,000, and the training waits for the next day or a tenth more. Set aside: the same pace below 1,000 work items, where a
+  person who fills the first criterion waits for its suggestions and the training takes 8 s at most.
 - **The training of the suggested values is a job of its own** (2026-12-30, #222, R18): it takes tens of seconds on a large project, most of it for the
   themes. In the same job, the button that turns learning on would have waited for it.
 - **Known limits of the replay** (2026-12-30, #222): the rarity of a term and the lines of a form are read once over all the work items, those that

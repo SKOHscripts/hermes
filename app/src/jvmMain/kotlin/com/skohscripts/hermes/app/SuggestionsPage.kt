@@ -67,13 +67,19 @@ internal fun answered(said: List<Prediction>, learned: List<LearnedCriterion>): 
     return said.filter { it.outcome == null }.mapNotNull { one -> known[one.subject to one.day]?.let { one.copy(outcome = if (it) APPLIED else REFUSED) } }
 }
 
-/** What the last training of the suggestions gave a project (machine-learning R29): [from] names what it read, on its [day]; [said] is what the pages made of them until now. */
-internal class LearnedValues private constructor(val from: Int, val day: String, val criteria: List<LearnedCriterion>, private val made: MutableSet<String>) {
-    constructor(from: Int, day: String, criteria: List<LearnedCriterion>, said: List<Prediction>) :
-        this(from, day, criteria.without(said.filter { it.outcome == REFUSED }.map { it.subject }.toSet()), said.mapTo(ConcurrentHashMap.newKeySet()) { it.subject })
+/** The work items of a project from which the suggestions learn again after another day or a tenth more of them, not at each refresh (machine-learning R18): some 10 s of work below, a minute above. */
+private const val MANY = 1_000
+
+/** What the last training of the suggestions gave a project of so many [items] (machine-learning R29): [from] names what it read, on its [day]; [said] is what the pages made of them until now. */
+internal class LearnedValues private constructor(val from: Int, val day: String, private val items: Int, val criteria: List<LearnedCriterion>, private val made: MutableSet<String>) {
+    constructor(from: Int, day: String, items: Int, criteria: List<LearnedCriterion>, said: List<Prediction>) :
+        this(from, day, items, criteria.without(said.filter { it.outcome == REFUSED }.map { it.subject }.toSet()), said.mapTo(ConcurrentHashMap.newKeySet()) { it.subject })
 
     /** The same, once those of these [subjects] were refused. */
-    fun without(subjects: Set<String>) = LearnedValues(from, day, criteria.without(subjects), made)
+    fun without(subjects: Set<String>) = LearnedValues(from, day, items, criteria.without(subjects), made)
+
+    /** Whether they still serve [today], with so many [items] in the project now, whatever changed (machine-learning R18). */
+    fun serve(today: String, items: Int): Boolean = items > MANY && day == today && items * 10 < this.items * 11
 
     /** Those of the suggestions [shown], by subject, that no page had made yet: each is recorded once (machine-learning R19). */
     fun fresh(shown: Map<String, Suggestion>): Map<String, Suggestion> = shown.filterKeys(made::add)

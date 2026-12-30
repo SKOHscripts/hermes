@@ -691,15 +691,16 @@ internal class Record private constructor(
         val before = shared.suggesting
         if (shared.learns && learning.isNotEmpty()) shared.suggesting = background.launch {
             before?.join()
-            for (one in learning) trainSuggestions(one.project, one.waits, cause)
+            for (one in learning) trainSuggestions(one.project, one.items.size, one.waits, cause)
         }
     }
 
     /**
-     * Trains the suggestions of the values that the work items of a [learner] lack (machine-learning R29), unless nothing that they are read from changed since the
-     * last training of the run. While the history of the tracker is half read ([waits]), the day of most labels is not known: the last training serves on.
+     * Trains the suggestions of the values that the work items of a [learner], [count] of them, lack (machine-learning R29), unless the last training of the run still
+     * serves or nothing that they are read from changed since. While the history of the tracker is half read ([waits]), the day of most labels is not known: the last training serves on.
      */
-    private suspend fun trainSuggestions(learner: BaseProject, waits: Boolean, cause: String) {
+    private suspend fun trainSuggestions(learner: BaseProject, count: Int, waits: Boolean, cause: String) {
+        if (shared.suggested[learner]?.serve(today(), count) == true) return
         val (tracker, path) = learner
         val profile = shared.profiles.getValue(learner)
         val (items, added, said) = turn.withLock { io { Triple(base.items(tracker, path), base.events(tracker, path, listOf(EventKind.LABEL_ADDED)), base.predictions(tracker, path, SUGGESTIONS)) } }
@@ -712,7 +713,7 @@ internal class Record private constructor(
             learner, SUGGESTIONS, cause, SuggestionTrials.serializer(),
             { learned = suggestions(items, added, profile, said.map { it.made() }) { context.ensureActive() }; SuggestionTrials(learned.map { it.trial }) },
             { answered(it, learned) },
-        ) { _, now -> shared.suggested[learner] = LearnedValues(from, today(), learned, now) }
+        ) { _, now -> shared.suggested[learner] = LearnedValues(from, today(), count, learned, now) }
     }
 
     private fun LearningStore.holds(project: BaseProject): Boolean = projects().any { it.tracker == project.tracker && it.project == project.project }

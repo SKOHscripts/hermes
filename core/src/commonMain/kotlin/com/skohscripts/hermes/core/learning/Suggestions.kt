@@ -23,6 +23,9 @@ const val LATEST_CATEGORISED = 2_000
 const val LEAST_BORNE = 3
 private const val LEAST_BEARING = 10
 
+/** The work items whose words say what is rare in the project, and among which a value is suggested to the open ones. */
+internal const val LATEST_READ = 5_000
+
 /** The past cases replayed, and those that one learning serves at least: HERMES learns at a refresh, not at each label. */
 private const val REPLAYED = 300
 private const val SERVED = 25
@@ -135,6 +138,10 @@ internal class Lesson(filled: List<Filled>, close: List<FloatArray>, alive: () -
     }
 }
 
+/** Those of these work items that are read for the rarity of their words: the open ones, then the closed ones, the latest first. */
+internal fun List<WorkItem>.latest(most: Int = LATEST_READ): List<WorkItem> =
+    if (size <= most) this else sortedWith(compareBy<WorkItem> { it.state != WorkItemState.OPEN }.thenByDescending { it.createdAt.orEmpty() }.thenByDescending { it.number }).take(most)
+
 /**
  * What the categorised [items] of a project teach of each criterion of its [profile], with the label events [added] to them, and what they suggest for the
  * open ones that lack a value (machine-learning R29): nothing that a person refused among what the pages [made]. A criterion whose values are workflow states has none.
@@ -145,11 +152,13 @@ fun suggestions(items: List<RecordedItem>, added: List<RecordedEvent>, profile: 
     val themes = profile.dependencies?.themes
     val criteria = settings.criteria()
     val read = items.map { WorkItem(it.number, it.title, it.state, "", it.description, labels = it.labels, createdAt = it.createdAt) }
-    val texts by lazy { LearnedTexts(read, OwnWriting(listOf(profile))) }
-    val resemblance by lazy { Resemblance(read.asSequence().onEach { alive() }.map(texts::of)) }
+    val latest = read.latest()
+    val texts by lazy { LearnedTexts(latest, OwnWriting(listOf(profile))) }
+    val resemblance by lazy { Resemblance(latest.asSequence().onEach { alive() }.map(texts::of)) }
     val labels = read.flatMap { it.labels }.toSet()
     val rows = read.map { categorise(it, criteria, labels, themes.takeIf { settings.preciseThemes }) }
     val rowOf = rows.associateBy { it.item.number }
+    val open = latest.filter { it.state == WorkItemState.OPEN }.map { it.number }.toSet()
     val events = added.groupBy { it.number }
     return criteria.indices.filterNot { rank -> states.any(criteria[rank]::fills) }.map { rank ->
         val criterion = criteria[rank]
@@ -163,7 +172,7 @@ fun suggestions(items: List<RecordedItem>, added: List<RecordedEvent>, profile: 
         }
         val before = CriterionTrial(criterion.name, criterion.prefix, filled.size, least, 0, 0, 0, 0, null, own.size, own.count { it.applied == true }, own.count { it.applied == false })
         if (filled.size < least) return@map LearnedCriterion(before, emptyMap(), own)
-        val lacking = rows.filter { it.item.state == WorkItemState.OPEN && it.values[rank].isEmpty() }.map { it.item }
+        val lacking = rows.filter { it.item.number in open && it.values[rank].isEmpty() }.map { it.item }
         // A theme that must be made more precise would leave the criterion as it is.
         val precise = { value: String -> !ofThemes || !settings.preciseThemes || labels.none { it.startsWith(value + themes!!.separator) } }
         learned(before, filled, lacking, own, precise, { resemblance.read(texts.of(it)) }, alive)
