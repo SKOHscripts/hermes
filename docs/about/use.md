@@ -372,10 +372,11 @@ same past weeks for every tracker, and the release ends with the last of them. T
 under each table of releases, with its number.
 
 From version 1.4.0, a young tracker learns from the rest of the product: the corrected dates of its releases read its own
-past first, then that of the other trackers of the product, then that of your other projects, then public projects. All
-that is not its own past counts for no more than 5 of its releases, and "Where this comes from" names the trackers that
-count. A tracker that works in another way may be harmed by the others: once it has 15 releases to compare, HERMES checks it
-after each refresh. When the past of the others surely puts its dates further from the real ones, this tracker learns from
+past first, then that of the other trackers of the product whose box "Releases" is ticked, then that of your other projects,
+then public projects. All that is not its own past counts for no more than 5 of its releases, and "Where this comes from"
+names the trackers that count. From version 1.5.0, a tracker counts once HERMES has read its past to the end: the dates move
+then, once, and until then they say that they may. A tracker that works in another way may be harmed by the others: once it
+has 15 releases to compare, HERMES checks it after each refresh. When the past of the others surely puts its dates further from the real ones, this tracker learns from
 its own past alone. "Training", under "Learning", then says "learns alone", since when, by how much and over how many
 releases. To find the project that harms, use "Measure what each project brings" there, then clear its box: the tracker
 learns from the others again.

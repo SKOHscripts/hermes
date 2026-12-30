@@ -100,7 +100,7 @@ internal class ProductDates(store: LocalStore, trackers: List<Reached>, items: M
         val records = count.byTracker.map { (source) -> readings.getValue(source.name).of.record }
         val projects = records.map { it?.project }
         // The product waits for a history as soon as one of these trackers does.
-        val replayed = records.firstNotNullOfOrNull { it?.past }?.let { Replayed(it.ofProduct, if (projects.any(it.waits::contains)) setOf(PRODUCT) else emptySet()) }
+        val replayed = records.map { it?.past }.let { all -> all.firstOrNull()?.takeIf { null !in all } }?.let { Replayed(it.ofProduct, if (projects.any(it.waits::contains)) setOf(PRODUCT) else emptySet(), it.names) }
         return Learned(PRODUCT.takeIf { projects.isNotEmpty() && null !in projects }, replayed, ofProduct = true)
     }
 

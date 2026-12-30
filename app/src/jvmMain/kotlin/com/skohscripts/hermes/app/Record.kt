@@ -60,6 +60,7 @@ import com.skohscripts.hermes.core.product.pastTitle
 import com.skohscripts.hermes.core.product.productPast
 import com.skohscripts.hermes.core.profile.ForecastSettings
 import com.skohscripts.hermes.core.profile.LearningSettings
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
@@ -215,8 +216,11 @@ internal const val STARTED = "start"
 /**
  * What the replay of the past of the releases gave (machine-learning R64): their [past], and the projects of the base whose history [waits] to be read in part;
  * [ofProduct] adds the delivered product releases, for the dates of a product release alone (product R35), and [names] are those of the trackers of the product.
+ * The past releases of those kept [apart] are not among them (product R37); [read] are the projects that the base held.
  */
-internal class Replayed(val past: Past, val waits: Set<BaseProject>, val names: Map<BaseProject, String> = emptyMap(), ofProduct: () -> Past = { past }) {
+internal class Replayed(
+    val past: Past, val waits: Set<BaseProject>, val names: Map<BaseProject, String> = emptyMap(), val apart: Set<BaseProject> = emptySet(), val read: Set<BaseProject> = emptySet(), ofProduct: () -> Past = { past },
+) {
     // Judged when a page of the product first asks: a product of one tracker never does.
     val ofProduct: Past by lazy(ofProduct)
 }
@@ -258,6 +262,9 @@ private class SharedBase(
 
     /** Those read page after page: the past of their closed work items is never read, so nothing says that it is awaited, and nobody sorts their work items here (storage R38). */
     val paged: MutableSet<BaseProject> = ConcurrentHashMap.newKeySet()
+
+    /** Says of each followed project whether its history is still to be read to its end for the first time (product R37). */
+    val unread = ConcurrentHashMap<BaseProject, () -> Boolean>()
     val trained = ConcurrentHashMap<BaseProject, Trained>()
     val leaving = ConcurrentHashMap<BaseProject, LearnedStays>()
     val closing = ConcurrentHashMap<BaseProject, LearnedStays>()
@@ -294,14 +301,21 @@ private class SharedBase(
     var products: () -> List<ReleaseCount> = { emptyList() }
 
     /** What a replay gave, [past] and the product releases, as the selection has them read now (machine-learning R67). */
-    fun replayed(past: List<PastRelease>, waits: Set<BaseProject>): Replayed {
+    fun replayed(past: List<PastRelease>, waits: Set<BaseProject>, unread: Set<BaseProject>, apart: Set<BaseProject>): Replayed {
         val own = learners.toSet()
         val products = productReplays.values.filter { it.releases.isNotEmpty() }
-        val read = Past(past, selection, own)
-        return Replayed(read, waits, own.associateWith { profiles.getValue(it).deliveryTracker.name.ifEmpty { it.project } }) {
+        val read = Past(past, selection, own, unread)
+        return Replayed(read, waits, own.associateWith { profiles.getValue(it).deliveryTracker.name.ifEmpty { it.project } }, apart, replays.keys) {
             productPast(past, products.flatMap { it.releases }, products.flatMap { it.milestones }.toSet(), own, read.reading)
         }
     }
+
+    /**
+     * Whether the forecasts of [one] know more of it than what was [replayed]: once its work items came for the first time, then once its history was read to its end, until the
+     * past is replayed with them. They would be corrected by a past that is not theirs yet: one more date, for some seconds (product R37).
+     */
+    fun isAhead(one: BaseProject, replayed: Replayed) =
+        one in replayed.past.reading.unread && (unread[one]?.invoke() != true || one !in replayed.read && milestones(one.tracker, one.project).isNotEmpty())
 
     // One restore is prepared at a time.
     val restoring = Mutex()
@@ -371,8 +385,8 @@ internal class Record private constructor(
         }
     }
 
-    /** What the last replay of the past of the releases gave (machine-learning R64); `null` until the first one of the run ends. */
-    val past: Replayed? get() = shared.past
+    /** What the last replay of the past of the releases gave (machine-learning R64); `null` until the first one of the run ends, and while the forecasts of the project know more than it does. */
+    val past: Replayed? get() = shared.past?.takeUnless { project != null && shared.isAhead(project, it) }
 
     /** The projects that teach the others, and what was read before the last change of the run, `null` without one (machine-learning R67). */
     val selection: Selection get() = shared.selection
@@ -383,14 +397,14 @@ internal class Record private constructor(
         if (selection != shared.selection) {
             shared.former = shared.past?.past?.reading ?: Reading(shared.selection, shared.learners.toSet())
             shared.selection = selection
-            shared.past = shared.past?.let { shared.replayed(it.past.releases, it.waits) }
+            shared.past = shared.past?.let { shared.replayed(it.past.releases, it.waits, it.past.reading.unread, it.apart) }
             background.launch { noteAlone() }
         }
     }
 
     /** Notes since when each tracker of the product learns alone, or that it does no more (product R39). */
     private suspend fun noteAlone() = written {
-        val alone = past?.past?.reading?.alone
+        val alone = shared.past?.past?.reading?.alone
         if (alone != null) for (one in shared.learners) if (base.holds(one)) base.learnsAlone(one.tracker, one.project, one in alone, today())
     }
 
@@ -457,6 +471,16 @@ internal class Record private constructor(
     /** Takes note that its tracker is read page after page (storage R38); said with [connect]. */
     fun isPaged() {
         project?.let(shared.paged::add)
+    }
+
+    /** Has the past of its tracker wait until its history was read to its end once (product R37), as long as [unread] says that it was not; said with [connect]. */
+    fun waitsForHistory(unread: () -> Boolean) {
+        project?.let { shared.unread[it] = unread }
+    }
+
+    /** Takes note that its tracker refuses its history: what the base knows of its past counts from now on (product R37). */
+    fun historyRefused() {
+        if (project?.let(shared.unread::remove) != null) replay()
     }
 
     /** Gives what reads the work items of other projects in the texts of the project, or of a learning source (product R18); set with [connect]. */
@@ -596,12 +620,20 @@ internal class Record private constructor(
     /** Replays each project of the base whose content changed since it was last replayed, with the settings of the pages. */
     private suspend fun replayPast(cause: String) {
         class Held(val project: BaseProject, val waits: Boolean, val items: List<FlowItem>, val events: List<RecordedEvent>, val milestones: List<Milestone>)
-        val held = turn.withLock {
+        val (held, apart, unread) = turn.withLock {
             io {
                 shared.learners.forEach(::follow)
-                base.projects().map {
+                val held = base.projects().map {
                     Held(BaseProject(it.tracker, it.project), it.waiting > 0, base.flow(it.tracker, it.project), base.events(it.tracker, it.project, REPLAYED_KINDS), shared.milestones(it.tracker, it.project))
                 }
+                // A tracker teaches what its parts say and no more, also once it is taken out of the profile (product R37); a learning source is there to teach.
+                val apart = held.map { it.project }.filterTo(mutableSetOf()) { one ->
+                    if (one in shared.learners) base.keepApart(one.tracker, one.project, Part.RELEASES !in shared.profiles.getValue(one).deliveryTracker.parts)
+                    (one in shared.learners || !shared.profiles.containsKey(one)) && base.isApart(one.tracker, one.project)
+                }
+                // One whose releases teach nothing moves no date, read or not, in the base or not yet.
+                val teaching = shared.unread.filterKeys { Part.RELEASES in shared.profiles.getValue(it).deliveryTracker.parts }
+                Triple(held, apart, teaching.filterValues { it() }.keys.toSet())
             }
         }
         shared.replays = held.associate { one ->
@@ -610,9 +642,10 @@ internal class Record private constructor(
             val nearFinal = followed?.dependencies?.nearFinalStates.orEmpty()
             val windows = followed?.forecast ?: ForecastSettings()
             val from = listOf(one.items, one.events, one.milestones.map { it.title to it.startDate }, nearFinal, windows.throughputWeeks, windows.sampleWeeks).hashCode()
-            one.project to (shared.replays[one.project]?.takeIf { it.from == from } ?: ReplayedProject(
+            // While its history is read, what the first replay found stays: the dates move once, at its end (product R37).
+            one.project to (shared.replays[one.project]?.takeIf { it.from == from || one.project in unread } ?: ReplayedProject(
                 from,
-                buildList {
+                if (one.project in apart) emptyList() else buildList {
                     for (release in pastReleases(one.project, one.items, one.events, one.milestones, nearFinal, windows.throughputWeeks, windows.sampleWeeks)) {
                         currentCoroutineContext().ensureActive()
                         add(release)
@@ -643,12 +676,12 @@ internal class Record private constructor(
         }.toMap()
         // Under the lock of [select]: a selection saved meanwhile is the one that serves.
         synchronized(shared) {
-            shared.past = shared.replayed(past, held.filter { it.waits && it.project !in shared.paged }.map { it.project }.toSet())
+            shared.past = shared.replayed(past, held.filter { it.waits && it.project !in shared.paged }.map { it.project }.toSet(), unread, apart)
         }
         noteAlone()
         if (shared.learns) for (one in held) if (one.project in shared.learners) {
             val dependencies = shared.profiles[one.project]?.dependencies
-            train(
+            if (one.project !in apart) train(
                 one.project, ADDITIONS, cause, Trial.serializer(), { additionsTrial(shared.past!!.past.releases.filter { it.project == one.project }) },
                 { outcomes(it, one.items, one.events, one.milestones, dependencies?.nearFinalStates.orEmpty()) },
             ) { trial, said -> shared.trained[one.project] = Trained(today(), trial, worthOf(said)) }

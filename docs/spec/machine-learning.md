@@ -696,6 +696,11 @@ form of a blocker that is a work item gives its own days (R20).
     it.
   - **The project of the profile** has no box when the profile follows no other: it always learns from its own past,
     and nobody else would learn from it. In a product of several trackers, each followed project has one.
+  - **A tracker without the part `releases`** (`product.md` R37) has no box and no number, "its releases are not among its uses:
+    it teaches nothing to the dates", also once it is taken out of the profile. In place of what its dates rest on, the page says "The box
+    "Releases" of this tracker is not ticked: its past releases correct no date, neither its own nor those of the others.", none of its
+    releases is listed, and the work items to be added have "none, as the box "Releases" of this tracker is not ticked." When it
+    is the only other one, the section is short: "No other project teaches it.", and how to add projects.
   - **With one project in the base**, or no other that can teach and nothing chosen before, the section is short: what
     the dates rest on, in one sentence, and how to add projects, without a box.
   - **A project that enters the base later**, from a tracker already there or from a new one, is selected and marked

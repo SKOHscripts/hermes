@@ -194,6 +194,29 @@ class HistoryReadingTest {
         assertEquals(emptyList(), err)
     }
 
+    /** product R37: the dates wait for a history that is still to be read, and no longer once the tracker refuses it; an answer that may come later keeps them waiting. */
+    @Test
+    fun aRefusedHistoryIsNotAwaited() = runTest {
+        val past = Past((1L..3L).map(::item))
+        val profile = reached(past).profile
+        val delivery = profile.deliveryTracker
+        openRecord(profile, createTempDirectory("history-reading"), err::add, time)!!.use { record ->
+            val one = Reached(profile, past, DryRun(store, delivery), record)
+            record.waitsForHistory { store.historyReadAt(delivery.apiUrl, delivery.project) == null }
+            refreshCache(past, store, delivery, profile.tracking(), record)
+            fun awaited() = record.past?.past?.reading?.unread?.map { it.project }
+            for ((error, expected) in listOf(TrackerError.WebPage() to listOf(delivery.project), TrackerError.AccessDenied(delivery.project) to emptyList())) {
+                past.before = { throw TrackerException(error) }
+                reading(one).use { history ->
+                    history.ask()
+                    until("the refusal") { history.of(one)?.error == error.message }
+                }
+                record.replay().join()
+                assertEquals(expected, awaited())
+            }
+        }
+    }
+
     /**
      * storage R30: once HERMES has refreshed a project for the first time, it reads its history by itself, before any page is asked;
      * then nothing more for 30 days, after which it asks for what changed only.

@@ -237,7 +237,7 @@ private fun Route.writeRoutes(of: Reached, names: List<String>, store: LocalStor
 
 /** The figures of the page (backlog R15) and, under them, what the corrected dates rest on (machine-learning R64): a card for one tracker, a folded panel with a block for each of several (product R43). */
 private fun FlowContent.figures(shown: List<TrackerReleases>) {
-    fun FlowContent.corrected(one: TrackerReleases) = one.learned?.sentence(one.correction, one.releases.rows.any { it.forecastP50 != null })?.let { p(SECONDARY) { +one.of.said(it) } }
+    fun FlowContent.corrected(one: TrackerReleases) = one.learned?.sentence(one.correction, one.releases.rows.any { it.forecastP50 != null }, saidOfOwn = one.history != null)?.let { p(SECONDARY) { +one.of.said(it) } }
     shown.singleOrNull()?.let { one ->
         section("card") {
             attributes["aria-label"] = message("figures.label")

@@ -250,9 +250,9 @@ class Judged(val release: PastRelease, val case: PastCase, val correction: Corre
 
 /**
  * The past of the [releases] of the base, and what their forecasts were worth, one forecast a release (machine-learning R65, R66),
- * each project learning from those that the [selection] gives it (R67), and those of the other trackers of its [product] first (product R37).
+ * each project learning from those that the [selection] gives it (R67), and those of the other trackers of its [product] first, but the [unread] ones (product R37).
  */
-class Past(val releases: List<PastRelease>, val selection: Selection = Selection(), product: Set<BaseProject> = emptySet()) {
+class Past(val releases: List<PastRelease>, val selection: Selection = Selection(), product: Set<BaseProject> = emptySet(), unread: Set<BaseProject> = emptySet()) {
     /** What the others bring to the dates of each tracker of a product of several, once one of them can teach it (product R39). */
     val brought: Map<BaseProject, Contribution>
 
@@ -266,7 +266,7 @@ class Past(val releases: List<PastRelease>, val selection: Selection = Selection
             return Judged(release, case, reading.correction(releases, release.project, case.day))
         }
         // The reach in place is always what is compared, so that a tracker learns from the others again once they no longer harm it.
-        val reach = Reading(selection, product)
+        val reach = Reading(selection, product, unread = unread)
         val reached = releases.map { judge(it, reach) }
         val apart = reach.copy(alone = product)
         brought = if (product.size < 2) emptyMap() else brought(reached.filter { it.release.project in product }) { judge(it.release, apart) }

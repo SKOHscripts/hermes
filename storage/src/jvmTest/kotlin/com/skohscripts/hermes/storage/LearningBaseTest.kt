@@ -352,6 +352,26 @@ class LearningBaseTest {
         }
     }
 
+    /** product R37: the base keeps that the releases of a tracker teach nothing, until a profile says otherwise or the project leaves. */
+    @Test
+    fun keepsWhoseReleasesTeachNothing() {
+        fun apart(base: LearningStore) = listOf(project, "group/other").map { base.isApart(tracker, it) }
+        val file = file()
+        LearningStore.open(file).use { base ->
+            for (one in listOf(project, "group/other")) base.refresh(tracker, one, listOf(item(1)), "2026-03-10")
+            base.keepApart(tracker, project, true)
+            base.keepApart(tracker, "group/other", false)
+        }
+        LearningStore.open(file).use { base ->
+            assertEquals(listOf(true, false), apart(base))
+            base.keepApart(tracker, project, false)
+            base.keepApart(tracker, "group/other", true)
+            assertEquals(listOf(false, true), apart(base))
+            base.removeProject(tracker, "group/other")
+            assertEquals(listOf(false, false), apart(base))
+        }
+    }
+
     /**
      * machine-learning R67, R68: the base keeps, for each profile, the projects it held when the selection was last saved, and
      * the last measure of what each project brings; a project that leaves takes both with it, and one that was not there does not.

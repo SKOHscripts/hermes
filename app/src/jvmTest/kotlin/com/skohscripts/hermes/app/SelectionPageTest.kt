@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.learning.Reach
 import com.skohscripts.hermes.core.learning.Selection
 import com.skohscripts.hermes.core.product.parseProduct
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
@@ -52,8 +53,8 @@ class SelectionPageTest {
     private val err = mutableListOf<String>()
 
     /** A project of the base: it did a work item of its release and as many of none as [elsewhere] each week, for as many releases of so many [weeks] as [delivered], the last one [ended] weeks ago. */
-    private inner class Project(path: String, val delivered: Int, val elsewhere: Int = 1, val ended: Int = 1, val weeks: Int = 10, apiUrl: String = profile.deliveryTracker.apiUrl) {
-        val of: Profile = profile.copy(deliveryTracker = profile.deliveryTracker.copy(apiUrl = apiUrl, project = path, name = path.substringAfterLast('-')))
+    private inner class Project(path: String, val delivered: Int, val elsewhere: Int = 1, val ended: Int = 1, val weeks: Int = 10, apiUrl: String = profile.deliveryTracker.apiUrl, parts: Set<Part> = Part.entries.toSet(), val later: Boolean = false) {
+        val of: Profile = profile.copy(deliveryTracker = profile.deliveryTracker.copy(apiUrl = apiUrl, project = path, name = path.substringAfterLast('-'), parts = parts))
         val id = "${apiUrl.substringAfter("://").substringBefore('/')}/$path"
 
         fun tracker(): GitLabTracker {
@@ -75,7 +76,7 @@ class SelectionPageTest {
     private val far = Project("example-group/example-far", 3, apiUrl = "https://other.example.com:8443/api/v4")
 
     /** What a test asks of the running pages. */
-    private inner class Pages(val client: HttpClient, val file: Path, val record: Record, private val read: suspend (Project) -> Unit, private val roles: RoleStore) {
+    private inner class Pages(val client: HttpClient, val file: Path, val record: Record, private val read: suspend (Project) -> Unit, private val roles: RoleStore, /** Reads a project into the cache alone. */ val caches: suspend (Project) -> Unit) {
         suspend fun get(path: String = TRAINING_PAGE, role: String = "Admin") = client.get(path) { header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie(role)}") }.bodyAsText()
 
         suspend fun post(address: String, vararg fields: Pair<String, String>, role: String = "Admin"): HttpStatusCode =
@@ -112,10 +113,10 @@ class SelectionPageTest {
                 milestonesPage(trackers, store, Notice(), err::add, today = { TODAY })
                 trainingPage(trackers, store, file, Notice(), today = { TODAY })
             }
-            for (one in others + mine) read(one)
+            for (one in others + mine) if (!one.later) read(one)
             record.replay().join()
             roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password"), "Reader" to roles.role(listOf(Permission.DELIVERY_READ), "reader-password")))
-            Pages(createClient { followRedirects = false }, file, record, ::read, roles).check()
+            Pages(createClient { followRedirects = false }, file, record, ::read, roles) { refreshCache(it.tracker(), store, it.of.deliveryTracker, it.of.tracking(null), null) }.check()
         }
         record.close()
         store.close()
@@ -282,6 +283,100 @@ class SelectionPageTest {
             } finally {
                 useLanguage("en")
             }
+        }
+    }
+
+    private fun productOf(vararg paths: String) = """{"name": "team", "product": {"trackers": [${paths.joinToString { """{"name": "${it.substringAfterLast('-')}", "provider": "gitlab", "apiUrl": "${profile.deliveryTracker.apiUrl}", "project": "$it"}""" }}]}}"""
+
+    /**
+     * product R37, R48: a followed tracker without the part "releases" moves no date of the others, whatever its past, and learns no date itself; "Training"
+     * says it, without a box for it. Taken out of the profile, it still teaches nothing; with its releases, it teaches.
+     */
+    @Test
+    fun aTrackerWithoutReleasesMovesNoDate() {
+        val path = "example-group/example-lib"
+        fun slow(parts: Set<Part>) = Project(path, 17, weeks = 30, parts = parts)
+        val apart = slow(Part.entries.toSet() - Part.RELEASES)
+        fun release(others: List<Project>) = buildString { pages(others = others, product = productOf(app, path)) { append(visible(get("/milestones/app/1.0"))) } }
+        val alone = release(emptyList())
+        assertTrue(own in alone, alone)
+        assertEquals(alone, release(listOf(apart)))
+        assertTrue("and 17 of the other projects of the product (lib: 17)." in release(listOf(slow(Part.entries.toSet()))))
+        pages(others = listOf(apart), product = productOf(app, path)) {
+            val html = get()
+            assertEquals(emptyList(), boxes(html))
+            assertParts(html, own, "lib: The box \"Releases\" of this tracker is not ticked: its past releases correct no date, neither its own nor those of the others.", "No other project teaches it. To learn from other projects")
+            assertFalse("1.0 · lib" in visible(html))
+            // Its history is still to be read, which moves no date either: nothing says that it would.
+            record.of(apart.of).waitsForHistory { true }
+            record.replay().join()
+            for (page in listOf(get(), get("/milestones/app/1.0"))) assertFalse("HERMES has not read" in page, visible(page))
+            record.select(Selection(dates = Reach.TRACKER))
+            assertParts(get(), "example-group/example-lib its releases are not among its uses: it teaches nothing to the dates · history still being read –")
+            assertEquals(emptyList(), boxes(get()))
+            try {
+                useLanguage("fr")
+                assertParts(get(), "ses versions passées ne corrigent aucune date, ni les siennes ni celles des autres", "ses versions ne font pas partie de ses usages")
+            } finally {
+                useLanguage("en")
+            }
+            openRecord(profile, file.parent, err::add, clock)!!.use { without ->
+                without.replay().join()
+                assertEquals(setOf(app), without.past!!.past.releases.map { it.project.project }.toSet())
+            }
+        }
+    }
+
+    /**
+     * product R37: a tracker whose history was never read to its end teaches nothing to the others yet, whatever a refresh finds meanwhile, and its own past stays what the
+     * first replay gave. The pages say that the dates will move, which they do once, at its end, or once the tracker refuses it.
+     */
+    @Test
+    fun theDatesMoveOnceTheHistoryIsRead() {
+        fun awaits(names: String) = "HERMES has not read the whole past of $names yet: these dates may move once, when it has."
+        for (refused in listOf(false, true)) pages(product = productOf(app, lib.of.deliveryTracker.project)) {
+            var unread = true
+            val other = record.of(lib.of)
+            other.waitsForHistory { unread }
+            record.replay().join()
+            val before = get("/milestones/app/1.0")
+            assertParts(before, own, awaits("lib"))
+            assertParts(get(), "app: $own", "lib: ${ofProduct("project: 5")} ${awaits("lib")}")
+            val held = other.past!!.past.releases
+            reads(Project(lib.of.deliveryTracker.project, 6, elsewhere = 0))
+            assertEquals(visible(before), visible(get("/milestones/app/1.0")))
+            assertEquals(held, other.past!!.past.releases)
+            if (refused) other.historyRefused() else {
+                unread = false
+                // The forecasts of its releases know its history from now on, and the replay that corrects them has not run: no third date.
+                val between = visible(get("/milestones/lib/1.0"))
+                assertTrue("HERMES is reading the past releases again" in between && "corrected:" !in between && "cautious date, corrected" !in between, between)
+                assertParts(get(), "HERMES is reading the past releases again")
+                assertEquals(visible(before), visible(get("/milestones/app/1.0")))
+            }
+            record.replay().join()
+            val after = get("/milestones/app/1.0")
+            assertParts(after, "5 of this project, and 6 of the other projects of the product (lib: 6).")
+            assertFalse("HERMES has not read" in after || "HERMES has not read" in get())
+        }
+    }
+
+    /** product R37: a tracker whose work items just came for the first time has no corrected date until its past is replayed, with the past of the others alone it would have another one for some seconds; the dates of the others stay. */
+    @Test
+    fun aTrackerThatArrivesWaitsForItsOwnPast() {
+        val arrives = Project(lib.of.deliveryTracker.project, 5, elsewhere = 0, later = true)
+        pages(others = listOf(arrives), product = productOf(app, lib.of.deliveryTracker.project)) {
+            record.of(arrives.of).waitsForHistory { true }
+            record.replay().join()
+            val before = visible(get("/milestones/app/1.0"))
+            // Nothing of it yet: "Training" goes on with the others.
+            assertParts(get(), "app: $own")
+            caches(arrives)
+            for (page in listOf(get("/milestones/lib/1.0"), get())) assertParts(page, "HERMES is reading the past releases again")
+            assertEquals(before, visible(get("/milestones/app/1.0")))
+            reads(arrives)
+            assertParts(get("/milestones/lib/1.0"), "Corrected by what the past releases really took: 5 of this project", "HERMES has not read the whole past of lib yet")
+            assertEquals(before, visible(get("/milestones/app/1.0")))
         }
     }
 

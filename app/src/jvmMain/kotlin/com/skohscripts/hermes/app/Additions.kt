@@ -27,6 +27,7 @@ import com.skohscripts.hermes.core.learning.Verdict
 import com.skohscripts.hermes.core.learning.gained
 import com.skohscripts.hermes.core.learning.riskOf
 import com.skohscripts.hermes.core.learning.settled
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.storage.Prediction
 import com.skohscripts.hermes.storage.TrainingRun
 import kotlinx.datetime.LocalDate
@@ -156,6 +157,7 @@ internal val USES = linkedMapOf(ADDITIONS to "additions", LEAVING to "remaining.
 
 /** Why a [use] of the tracker [of] has no measure yet (machine-learning § Errors and edge cases). */
 internal fun waits(of: Reached, use: String): String = when {
+    use == ADDITIONS && Part.RELEASES !in of.profile.deliveryTracker.parts -> message("training.apart.additions")
     of.tracker.pages != null && use == LEAVING -> message("training.paged.leaves")
     of.tracker.pages != null && use == SUGGESTIONS -> message("training.paged.suggestions")
     use == SUGGESTIONS && of.profile.categorisation?.criteria.isNullOrEmpty() -> message("suggest.criteria")

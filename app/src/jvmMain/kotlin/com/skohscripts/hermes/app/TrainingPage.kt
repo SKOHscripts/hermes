@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.learning.ADDITIONS
 import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.learning.Brings
 import com.skohscripts.hermes.core.learning.Contribution
@@ -11,6 +12,7 @@ import com.skohscripts.hermes.core.learning.Reach
 import com.skohscripts.hermes.core.learning.Reading
 import com.skohscripts.hermes.core.learning.Selection
 import com.skohscripts.hermes.core.learning.selection
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.LocalStore
@@ -71,8 +73,8 @@ internal const val WAITS_MILLIS = 3_000L
 /** The open releases whose dates the page gives, for each project (machine-learning § The training page). */
 private const val RELEASES_SHOWN = 5
 
-/** A project that the page lists (machine-learning R67): what the base holds of it, or one that is only named in the [Selection]. */
-private class Listed(val id: String, val project: BaseProject?, val delivered: Int, val own: Boolean, val new: Boolean, val waits: Boolean) {
+/** A project that the page lists (machine-learning R67): what the base holds of it, whose releases may be kept [apart] (product R37), or one that is only named in the [Selection]. */
+private class Listed(val id: String, val project: BaseProject?, val delivered: Int, val own: Boolean, val new: Boolean, val waits: Boolean, val apart: Boolean = false) {
     val host get() = id.substringBefore('/')
     val path get() = id.substringAfter('/')
 }
@@ -86,6 +88,9 @@ private class Moved(val release: String, val now: CorrectedDates, val before: Co
  */
 private class Learner(val of: Reached, val project: BaseProject, val moved: List<Moved>, val measure: Measure?, val delivered: Int, val rests: String, val alone: String?, val trainings: Map<String, List<TrainingRun>>) {
     val record get() = of.record!!
+
+    /** Whether its releases are among its uses (product R37): the dates of another have nothing to learn, nor to teach. */
+    val dated get() = Part.RELEASES in of.profile.deliveryTracker.parts
 }
 
 /** What one reading of the base gives the page: the reach in place, whoever learns alone, and what the others [brought] to each tracker of a product (product R39). */
@@ -93,7 +98,7 @@ private class Training(private val reach: Reading, val brought: Map<BaseProject,
     val selection get() = reach.selection
 
     /** Whether there is something to choose: another project that can teach, or a choice made before (machine-learning R67). */
-    val chooses = learners.size > 1 || selection != Selection() || listed.any { !it.own && it.delivered > 0 }
+    val chooses = learners.count { it.dated } > 1 || selection != Selection() || listed.any { !it.own && it.delivered > 0 }
 
     /** What `listed` brings to each project that learns, by the last measure. */
     fun brings(listed: Listed): List<Pair<Learner, Contribution>> = learners.mapNotNull { one -> one.measure?.found?.find { it.project == listed.id }?.let { one to it } }
@@ -155,7 +160,7 @@ internal fun Application.trainingPage(trackers: List<Reached>, store: LocalStore
     suspend fun read(): Training? {
         val learning = learning()
         val record = learning.first().record!!
-        val replayed = record.past ?: return null
+        val replayed = record.past?.takeIf { learning.all { one -> one.record!!.past != null } } ?: return null
         val selection = replayed.past.selection
         val former = record.former
         val (held, new) = record.projects()
@@ -163,19 +168,20 @@ internal fun Application.trainingPage(trackers: List<Reached>, store: LocalStore
         val learners = learning.map { of ->
             val project = of.record!!.project!!
             val releases = of.record.releases(store, today())
-            val moved = withContext(Dispatchers.Default) {
+            val moved = if (project in replayed.apart) emptyList() else withContext(Dispatchers.Default) {
                 releases.rows.asSequence().mapNotNull { row ->
                     releases.corrected(row, replayed.past, project)?.let { now -> Moved(row.release, now, former?.let { releases.corrected(row, replayed.past, project, it) }) }
                 }.take(RELEASES_SHOWN).toList()
             }
             val reading = replayed.past.reading
-            val rests = correctionText(reading.correction(replayed.past.releases, project, kotlinx.datetime.LocalDate.parse(today())), replayed.names)
+            val rests = if (project in replayed.apart) message("training.apart") else
+                listOfNotNull(correctionText(reading.correction(replayed.past.releases, project, kotlinx.datetime.LocalDate.parse(today())), replayed.names), replayed.awaits(project)).joinToString(" ")
             val alone = if (project in reading.alone) of.record.aloneSince() else null
-            Learner(of, project, moved, of.record.measured(), delivered[project] ?: 0, rests, alone, if (record.learns) USES.keys.associateWith { of.record.trainings(it) } else emptyMap())
+            Learner(of, project, moved, of.record.measured(), delivered[project] ?: 0, rests, alone, if (record.learns) USES.keys.associateWith { if (it == ADDITIONS && project in replayed.apart) emptyList() else of.record.trainings(it) } else emptyMap())
         }
         val known = held.map { one ->
             // The only project that learns has no box: it always reads its own past, and nobody else does.
-            Listed(one.id, one, delivered[one] ?: 0, own = one == learners.singleOrNull()?.project, new = one in new, waits = one in replayed.waits)
+            Listed(one.id, one, delivered[one] ?: 0, own = one == learners.singleOrNull { it.dated }?.project, new = one in new, waits = one in replayed.waits, apart = one in replayed.apart)
         }
         val gone = (selection.unselected - known.map { it.id }.toSet()).map { Listed(it, null, 0, own = false, new = false, waits = false) }
         return Training(replayed.past.reading.copy(alone = emptySet()), replayed.past.brought, learners, (known + gone).sortedWith(compareBy({ !it.own }, { -it.delivered }, { it.id })))
@@ -253,7 +259,7 @@ private fun HTML.training(profile: Profile, viewer: Viewer?, why: String?, train
         for (one in training.learners) {
             p { +one.of.said(one.rests) }
             // A profile of one tracker compares nothing by itself (product R39).
-            if (training.learners.size > 1 && training.teach(one).isNotEmpty()) decided(one, training.brought[one.project])
+            if (one.dated && training.learners.size > 1 && training.teach(one).isNotEmpty()) decided(one, training.brought[one.project])
         }
         for ((one, found) in training.harms) p {
             chip(message("training.brings.harms"), "watch")
@@ -261,7 +267,7 @@ private fun HTML.training(profile: Profile, viewer: Viewer?, why: String?, train
         }
         if (!training.chooses) {
             p {
-                +message("training.alone", training.listed.count { !it.own })
+                +if (training.listed.any { it.apart }) message("training.alone.apart") else message("training.alone", training.listed.count { !it.own })
                 settingLink(profile, "learning.sources", viewer)
             }
         } else if (administers) {
@@ -308,7 +314,7 @@ private fun FlowContent.projects(training: Training, boxes: Boolean) = cardTable
             tr {
                 th(ThScope.row) {
                     colSpan = if (measured) "3" else "2"
-                    trackerBox(host, projects.filterNot { it.own }.map { it.id !in training.selection.unselected }, boxes)
+                    trackerBox(host, projects.filterNot { it.own || it.apart }.map { it.id !in training.selection.unselected }, boxes)
                 }
             }
             for (one in projects) project(training, one, boxes, measured)
@@ -337,7 +343,7 @@ private fun FlowOrPhrasingContent.trackerBox(host: String, ticked: List<Boolean>
 private fun TBODY.project(training: Training, one: Listed, boxes: Boolean, measured: Boolean) = tr {
     val teaches = one.id !in training.selection.unselected
     td {
-        if (boxes && !one.own) {
+        if (boxes && !one.own && !one.apart) {
             hiddenInput(name = "shown") { value = one.id }
             label {
                 input(type = InputType.checkBox, name = "teaches") {
@@ -354,11 +360,11 @@ private fun TBODY.project(training: Training, one: Listed, boxes: Boolean, measu
             chip(message("training.new"), "watch")
         }
         val notes = listOfNotNull(
-            "training.own".takeIf { one.own }, "training.unselected".takeIf { !teaches }, "training.gone".takeIf { one.project == null }, "learning.waits".takeIf { one.waits },
+            "training.own".takeIf { one.own }, "training.unselected".takeIf { !teaches && !one.apart }, "training.apart.row".takeIf { one.apart }, "training.gone".takeIf { one.project == null }, "learning.waits".takeIf { one.waits },
         )
         if (notes.isNotEmpty()) under { +notes.joinToString(" · ") { message(it) } }
     }
-    td { span(MONO) { +if (one.project == null) NO_VALUE else "${one.delivered}" } }
+    td { span(MONO) { +if (one.project == null || one.apart) NO_VALUE else "${one.delivered}" } }
     if (measured) td {
         val brings = training.brings(one)
         if (brings.isEmpty()) +NO_VALUE

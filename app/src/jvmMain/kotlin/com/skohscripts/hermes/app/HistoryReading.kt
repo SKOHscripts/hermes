@@ -212,6 +212,7 @@ internal class HistoryReading(
             val seconds = if (limit != null && reached != null && reached.read > (first ?: reached.read)) limit.seconds ?: UNSAID_WAIT_SECONDS else maxOf(REST_SECONDS, limit?.seconds ?: 0)
             val said = if (trackers.size == 1 || reason == null) message("backfill.failed", why) else one.unread(reason)
             if (why != before?.error) err("history: $said")
+            if (reason is TrackerError.AccessDenied) one.record?.historyRefused()
             rest(one, seconds, why)
             return Ended(stopped = said, advice = reason?.let { one.whatToDo(it) })
         }
