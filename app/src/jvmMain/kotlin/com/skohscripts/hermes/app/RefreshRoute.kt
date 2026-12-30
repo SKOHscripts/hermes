@@ -79,7 +79,8 @@ internal fun Application.refreshRoute(trackers: List<Reached>, store: LocalStore
                 withContext(Dispatchers.IO) { auto?.asked(read) }
                 notice.set(read.sortedBy { trackers.indexOf(it.of) }.said(store, err))
             }
-            call.seeOther(keeping(call.keptTrackers(names), call.request.queryParameters["back"]?.takeIf { it in REFRESH_PAGES || RELEASE_PAGE.matches(it) } ?: "/to-do"))
+            // As the address names them: all of them is not what a page shows by itself when it leaves one out (product R48).
+            call.seeOther(keeping(call.request.queryParameters.getAll("tracker").orEmpty().let { asked -> names.filter { it in asked } }, call.request.queryParameters["back"]?.takeIf { it in REFRESH_PAGES || RELEASE_PAGE.matches(it) } ?: "/to-do"))
         }
         post("/refresh/history") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)

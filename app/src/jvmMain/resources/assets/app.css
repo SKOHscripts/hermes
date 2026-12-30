@@ -265,6 +265,7 @@ td .menu-end > div { max-width: min(var(--card-min), calc(100vw - 3 * var(--spac
 /* A number, a version or a day of a table stays on one line, and so does a bar with its percentage in a table
    that names no kind. */
 td .mono { white-space: nowrap; }
+td form[action="/to-do/taken"] button, td button[form="take"] { white-space: nowrap; }
 td:has(> progress) { white-space: nowrap; }
 /* The labels of a row, each a chip, wrap inside their cell. */
 .chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }

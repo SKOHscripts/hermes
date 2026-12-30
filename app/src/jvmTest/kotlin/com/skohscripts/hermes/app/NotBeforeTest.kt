@@ -6,6 +6,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.learning.NOT_BEFORE
 import com.skohscripts.hermes.core.product.parseProduct
+import com.skohscripts.hermes.core.profile.RequestTrackerSettings
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
@@ -82,6 +83,10 @@ class NotBeforeTest {
                 backlogEdit(trackers, store, Notice(), err::add) { TODAY }
                 toDoPage(trackers, store, Notice(), listOf("desk"), today = day)
                 productPage(trackers, store, Notice(), today = day)
+                trackers.first().let { app ->
+                    val links = app.profile.copy(requestTracker = RequestTrackerSettings("redmine", "https://requests.example.org"))
+                    linksPage(links, store, Notice(), LinkSync(links, store, app.dryRun, tracker = app.tracker), clock::instant, of = app, desk = trackers.last())
+                }
                 trainingPage(trackers, store, dir.resolve("profile.json").also { Files.writeString(it, "{}") }, Notice()) { TODAY }
             }
             for (one in trackers) refreshCache(one.tracker, store, one.profile.deliveryTracker, one.profile.tracking(null), one.record)
@@ -131,6 +136,32 @@ class NotBeforeTest {
         assertFalse("robably not closed" in said("/product") || "robably not closed" in said("/work-items"))
     }
 
+    /**
+     * machine-learning R71: "Links" gives the chance of each request that HERMES reads whole in a column, never the word, and says once under the tables what it counts; nothing for one that is closed or
+     * that it did not read, and no column when no listed request has a chance, when learning is off or when the tracker gives no dates.
+     */
+    @Test
+    fun givesTheChancesOfTheLinkedRequests() {
+        fun link(request: Long, batch: String = "", more: String = "") = """{"request": $request, "workItems": [1], "subject": "Request $request", "batch": "$batch"$more}"""
+        fun links(vararg all: String) = LocalStore.open(dir.resolve("hermes.db"), clock).use { it.saveSetting("https://app.example.org/api/v4", "group/app", "links", all.joinToString(prefix = "[", postfix = "]")) }
+        fun column(html: String) = rows(html).filter { it.size > 3 }.associate { it[0].substringBefore(" ") to it[2] }
+        links(link(9_600), link(9_999, "spring"), link(9_999_999), link(9_500, more = """, "closedAt": "2026-03-10T08:00:00Z""""))
+        pages(requests()) {
+            val html = get("/links")
+            val chances = column(html.substringAfter("<table"))
+            assertEquals("Closed within 6 months", chances["Request"])
+            assertTrue(chances.getValue("#9600").startsWith("2") && chances.getValue("#9999").endsWith("%") && chances.getValue("#9999") != chances.getValue("#9600"), "$chances")
+            assertEquals(listOf(NO_VALUE, NO_VALUE), listOf("#9999999", "#9500").map(chances::get))
+            assertEquals(1, Regex("is the chance of each").findAll(visible(html)).count())
+            assertFalse("robably not closed" in visible(html))
+            for (other in listOf("/links?view=work-items", "/links?batch=none")) assertFalse("Closed within 6 months" in said(other), said(other))
+        }
+        for ((more, learns) in listOf("" to false, """, "dates": false""" to true)) {
+            links(link(9_600))
+            pages(requests(), more, learns = learns) { said("/links").let { assertTrue("#9600" in it && "Closed within 6 months" !in it, it) } }
+        }
+    }
+
     /** backlog R2, R4: "Work items" begins with the best chances for who asks for it, with a column that gives them; the order stays with the filters and leaves with a press. */
     @Test
     fun beginsWithTheBestChances() = pages(requests()) {
@@ -144,6 +175,26 @@ class NotBeforeTest {
         // The export keeps its columns and its order.
         assertEquals(get("/work-items.csv?tracker=desk"), get("/work-items.csv?tracker=desk&order=chances"))
         assertTrue(chances.size > 100 && chances == chances.sortedDescending() && chances.first() > 50 && chances.last() < 5, "$chances")
+    }
+
+    /** machine-learning R71: the list of a tracker that somebody picked on "Work items" has the column of the chances in its own order, with the short word under those that it is said of, never the sentence; neither is recorded, and the export has none. */
+    @Test
+    fun givesTheChancesOfTheListThatIsPicked() {
+        val base = dir
+        pages(requests(), """, "parts": ["links"]""") {
+            assertFalse("Closed within 6 months" in visible(get("/work-items")))
+            val html = get("/work-items?tracker=desk")
+            val table = rows(html.substringAfter("<caption>"))
+            val column = table.first().indexOf("Closed within 6 months")
+            val chances = table.drop(1).associate { it[table.first().indexOf("Item")] to it[column] }
+            assertTrue(Regex("\\d+\\W% not before six months").matches(chances.getValue("desk#9600")), "${chances["desk#9600"]}")
+            assertTrue(Regex("\\d+\\W%").matches(chances.getValue("desk#9999")), "${chances["desk#9999"]}")
+            assertParts(visible(html), "\"Closed within 6 months\" is the chance of each")
+            assertFalse("robably not closed" in visible(html))
+            assertEquals(chances.keys.toList(), chances.keys.sortedBy { it.substringAfter('#').toLong() })
+            assertFalse("%" in get("/work-items.csv?tracker=desk"))
+        }
+        assertEquals(emptyList(), LearningStore.open(base.resolve(LEARNING_FILE)).use { it.predictions("https://desk.example.org/api/v4", "group/desk", NOT_BEFORE) })
     }
 
     /** machine-learning R71: a word that was wrong too often on this tracker, or that too little past judges, is not said, and the form says why; nothing in the lists. */

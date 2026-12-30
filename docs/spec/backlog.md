@@ -97,7 +97,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   items the list has among the work items of the project in the cache, "<n> of <N> work items", or "<N> work items"
   ("1 work item") when the list holds them all; then, when the list has tracked requests (R18), " · <k> tracked
   requests (<p> %)" ("1 tracked request"). The share <p> is the tracked requests among the list, rounded to the
-  nearest whole number, a half going to the even one: it is the split between the two types (the rest of BKL-01).
+  nearest whole number, a half going to the even one: it is the split between the two types (the rest of BKL-01), which leaves out the work items of a tracker that
+  somebody picked beside others (`product.md` R48).
   The line is one sentence in the secondary colour, its numbers in the face of the text.
 - **R4.** When the inventory has items, it lists them by number, children under their parent (R20), in a table
   (BKL-15, BKL-16): "Item", "#<number>" linking to its web address, in the monospace; "Title", as text (markup in a
@@ -112,7 +113,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (`application-theme.md` R21); "Updated", the day of the last update, in the monospace; then the link of R8. The
   table has no column "Priority" without `dependencies.priorityScale`, and no column "Theme" without
   `dependencies.themes`; "Other labels" then holds those labels too. A value that the item lacks is written as R5
-  says. In the order of the chances (R2), a column "Closed within 6 months", before the milestone, gives that of each.
+  says. In the order of the chances (R2), and with a tracker listed only because somebody picked it (`product.md` R48), a column "Closed within 6 months", before the milestone, gives that of each.
 - **R5.** When the page shows an open item, each value that its completeness expects and that the item lacks is
   written "missing", in a chip with an outline (`application-theme.md` R8), in the column of that value. The
   completeness expects, among what the profile can tell (BKL-17, corrected): a workflow state of the profile,
@@ -122,7 +123,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
   without state is one that is ready (`product.md` R14). The page shows no score: the
   points and the possible points are still counted, and replayed with the reference. Any other value that an item
   lacks, a priority, another label, or any value of a closed item, is written "–", which recedes
-  (`application-theme.md` R21): a closed item misses nothing. The dash is no value: a folded column writes no line for
+  (`application-theme.md` R21): a closed item misses nothing, nor does one of a tracker that the page lists only because somebody picked it (`product.md` R48). The dash is no value: a folded column writes no line for
   it (`application-theme.md` R16).
 - **R6.** When the filtered list has open items, a folded panel "Backlog hygiene" (`application-theme.md` R11)
   counts, among them (BKL-09): the items without milestone, without assignee, without label, and the stale ones, not
@@ -476,6 +477,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
   item, no tracked request, one and several (`BacklogPageTest.kt::countsTheFilteredList`); the counts of the
   segments (`BacklogPageTest.kt::filtersByTheAddress`); the fixture `backlogCounters` replays.
 - R2, R4: the order of the chances and its column (`NotBeforeTest.kt::beginsWithTheBestChances`).
+- R3, R4, R5: what the list of a tracker that somebody picked counts, has in a column and does not miss is proved with `product.md` R48.
 - R4: the columns of a row and their order, the chip of a tracked request, the states of an open item and of a
   closed one, the priority, the themes with their dots, the other labels as tags, the monospace of the number, the
   milestone and the day, an item without web address, markup in a title, a profile without `dependencies` and one

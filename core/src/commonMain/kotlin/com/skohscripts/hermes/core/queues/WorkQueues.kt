@@ -155,22 +155,23 @@ private fun stateQueue(item: PlanItem, rules: QueueRules): Queue {
 fun workQueues(items: List<PlanItem>, rules: QueueRules, today: String, queueLimit: Int = 10, dueSoonDays: Int = rules.dueSoonDays): QueuePlan {
     val ordering = Ordering(items, rules.copy(dueSoonDays = dueSoonDays), today, queueLimit)
     val groups = ordering.waitingGroups()
+    val shownGroups = groups.within(queueLimit)
     return QueuePlan(
         total = ordering.open.size,
         queues = Queue.entries.mapNotNull { queue ->
             val lines = ordering.sorted.filter { ordering.steps[it] == queue }.map(ordering::line)
-            val shown = shown(queue, lines, queueLimit)
+            val shown = if (queue.notStarted) lines.within(queueLimit) else lines
             if (lines.isEmpty()) null else PlannedQueue(queue, shown, lines.size, lines.size - shown.size)
         },
-        waiting = if (queueLimit > 0) groups.take(queueLimit) else groups,
+        waiting = shownGroups,
         waitingCount = ordering.waiting.size,
-        waitingHidden = if (queueLimit > 0) maxOf(0, groups.size - queueLimit) else 0,
+        waitingHidden = groups.size - shownGroups.size,
         anomalies = ordering.anomalies(),
     )
 }
 
-/** The [lines] of a queue that the [limit] leaves: only a queue that is not started is cut, and 0 cuts nothing (work-queues R11). */
-internal fun <L> shown(queue: Queue, lines: List<L>, limit: Int): List<L> = if (queue.notStarted && limit > 0) lines.take(limit) else lines
+/** The first of these lines, as many as the [limit], with those beyond it that are [kept] whatever it is; 0 cuts nothing (work-queues R11). */
+internal fun <L> List<L>.within(limit: Int, kept: (L) -> Boolean = { false }): List<L> = if (limit == 0) this else filterIndexed { place, line -> place < limit || kept(line) }
 
 /** The urgency of an item (work-queues R5): the dates are days as text, [FAR] standing for none. */
 internal data class Urgency(val importance: Int, val soon: String, val priority: Int, val due: String) : Comparable<Urgency> {

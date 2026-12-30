@@ -32,8 +32,9 @@ fun isEndOfYear(day: LocalDate): Boolean = (day.month.number * PERCENT + day.day
 /**
  * K10: in a [tracker], the [done] work items of the 3 weeks up to a [day], for the [usual] number, and whether they dropped at the same time [lastYear] too.
  * So many are [inProgress], and so many working days of these weeks were [daysOff] in the profile, which [namesStates] or not: without workflow states, nothing says where the work waits.
+ * In a tracker that is only followed, so many work items of the others are [waiting] for one of its own (insights R15).
  */
-data class Drop(val tracker: String?, val day: LocalDate, val done: Int, val usual: Int, val lastYear: Boolean, val inProgress: Int, val daysOff: Int, val namesStates: Boolean = true) : Trend {
+data class Drop(val tracker: String?, val day: LocalDate, val done: Int, val usual: Int, val lastYear: Boolean, val inProgress: Int, val daysOff: Int, val namesStates: Boolean = true, val waiting: Int? = null) : Trend {
     override val byTracker: Map<String?, Int?> get() = mapOf(tracker to done)
 
     /** How many fewer than usual. */
@@ -61,13 +62,13 @@ class Pace(private val items: List<InsightItem>) {
     /** Whether the past says what is usual on that [day]. */
     fun isKnown(day: LocalDate): Boolean = usual(day.toEpochDays()) != null
 
-    /** K10 on [day], with the [holidays] of the profile, which [namesStates] or not; `null` when the pace does not drop. */
-    fun drop(day: LocalDate, holidays: Set<LocalDate> = emptySet(), namesStates: Boolean = true): Insight? {
+    /** K10 on [day], with the [holidays] of the profile, which [namesStates] or not, and what is [waiting] for this tracker when it is only followed; `null` when the pace does not drop. */
+    fun drop(day: LocalDate, holidays: Set<LocalDate> = emptySet(), namesStates: Boolean = true, waiting: Int? = null): Insight? {
         val on = day.toEpochDays()
         if (isEndOfYear(day) || !drops(on)) return null
         val from = LocalDate.fromEpochDays(on - DROP_DAYS)
         val daysOff = Workdays.businessDaysBetween(from, day) - Workdays.businessDaysBetween(from, day, holidays)
-        val trend = Drop(items.first().ref.tracker, day, doneBy(on), usual(on)!!.drawn(DROP_WEEKS, HALF), drops(on - YEAR_BEFORE), items.count { it.inProgress }, daysOff, namesStates)
+        val trend = Drop(items.first().ref.tracker, day, doneBy(on), usual(on)!!.drawn(DROP_WEEKS, HALF), drops(on - YEAR_BEFORE), items.count { it.inProgress }, daysOff, namesStates, waiting)
         return Insight(Fact.DROPS, emptyList(), trend = trend)
     }
 

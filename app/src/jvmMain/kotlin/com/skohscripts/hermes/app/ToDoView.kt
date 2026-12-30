@@ -856,8 +856,9 @@ private fun FlowContent.plan(list: OneList) {
                                 val (kind, blocker, items, elsewhere) = group.group
                                 val notShown = kind == WaitingKind.WORK_ITEM && blocker in hiddenLines
                                 // A reference stays on one line, a sentence wraps, and so do an address and its title.
-                                val word = elsewhere?.ref?.let(list.words::get)
-                                style = if (kind == WaitingKind.CIRCLE || notShown || word != null || elsewhere != null && elsewhere.ref == null) TD else NARROW
+                                val request = if (kind == WaitingKind.REQUEST) list.of(items.first()).requests[blocker]?.first else null
+                                val word = (elsewhere?.ref ?: request)?.let(list.words::get)
+                                style = if (kind == WaitingKind.CIRCLE || notShown || request != null || word != null || elsewhere != null && elsewhere.ref == null) TD else NARROW
                                 when (kind) {
                                     WaitingKind.WORK_ITEM -> if (elsewhere == null) item(list, blocker, WARNING) else farBlocker(elsewhere, WARNING)
                                     WaitingKind.REQUEST -> request(list.of(items.first()), blocker)
@@ -1064,7 +1065,8 @@ private fun FlowContent.dependencies(list: OneList, line: InitiativeLine) {
         part()
     }
     // Before when what it waits for elsewhere will probably not be closed (machine-learning R71), by its name when there are several.
-    val waited = if (line.blockedBy.isEmpty()) of.planned.getValue(number).blockedElsewhere.mapNotNull { far -> far.ref?.let { list.words[it] }?.let { far.name to it.text } } else emptyList()
+    val waited = if (line.blockedBy.isNotEmpty()) emptyList() else of.planned.getValue(number).let { it.blockedElsewhere.mapNotNull { far -> far.ref } + it.requestBlockers.mapNotNull { id -> of.requests[id]?.first } }
+        .mapNotNull { ref -> list.words[ref]?.let { "$ref" to it.text } }
     for ((name, text) in waited) learned(if (waited.size == 1) text else "$name${colon()}$text")
 }
 
@@ -1098,9 +1100,13 @@ private fun FlowContent.item(model: ToDoModel, number: Long, linkStyle: String =
 /** The reference of the work item that [key] stands for in the [list]. */
 private fun FlowContent.item(list: OneList, key: Long, linkStyle: String = LINK) = item(list.of(key), numberOf(key), linkStyle)
 
-/** "<request word> #<number>", linked when the profile gives the address of a request. */
-private fun FlowContent.request(model: ToDoModel, number: Long) =
-    linked("${model.dependencies.requestSource} #$number", model.dependencies.requestAddress?.replace("{id}", "$number"), WARNING)
+/** "<request word> #<number>", linked when the profile gives the address of a request; one that HERMES read whole has its title, and its own address (work-queues R28). */
+private fun FlowContent.request(model: ToDoModel, number: Long) {
+    val read = model.requests[number]?.second
+    linked("${model.dependencies.requestSource} #$number", model.dependencies.requestAddress?.replace("{id}", "$number") ?: read?.webUrl, WARNING)
+    if (read != null) +" ${read.title}"
+    if (read?.state == WorkItemState.CLOSED) +" ${message("elsewhere.closed")}"
+}
 
 // Only a web address becomes a link: a tracker cannot slip a javascript: link into the page.
 internal fun FlowOrPhrasingContent.linked(label: String, address: String?, linkStyle: String? = null) {

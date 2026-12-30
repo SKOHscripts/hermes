@@ -20,9 +20,9 @@ labels and related marks on 2026-12-19 (#108), the request blockers through the 
 the dashboard on 2026-12-19 (#116), its view by work item on 2026-12-23 (#117), the look of the page approved for
 the application on 2026-12-24 (#204). The form of a new link above the tables (a part of R3, #245) implemented on
 2026-12-25. The steering section of the requests (R27 to R29) implemented on 2026-12-26 (#280). The stakeholders of the
-example (a part of R3, #345) implemented on 2026-12-27, as are the link to the setting that lacks and the solvable state
+example (a part of R3, #345) implemented on 2026-12-27, what a tracker of requests that is read whole adds to them (parts of R3, R10 and R26, #461) on 2026-12-30, as are the link to the setting that lacks and the solvable state
 of a profile without workflow states (parts of R3 and R11, #349) and the link to the key (a part of R7, #353). Tickets:
-#11, #102, #105, #108, #112, #116, #117, #204, #245, #280, #345, #349, #353.
+#11, #102, #105, #108, #112, #116, #117, #204, #245, #280, #345, #349, #353, #461.
 
 ## 1. Business need
 
@@ -67,10 +67,11 @@ Once an administrator exists, reading the links and changing them each need thei
   "#<number>" in the monospace, linked to the cached item's address and followed by its title, and by the green chip
   "closed" when it is closed, a number the cache does not hold shown alone, and "no work item", in the secondary
   colour, for none, then, when the request has a subject, "Look for similar work" (`machine-learning.md` R31), for who may read the work
-  items; an open work item has "Put in “To do”" under it when its tracker is not in "To do" (`work-queues.md` R43); and "Edit", a menu (`application-theme.md` R13) named "Edit the link of request #<number>" for
+  items; an open work item has "Put in “To do”" under it when its tracker is not in "To do" (`work-queues.md` R43), as a request has under its number when HERMES reads its tracker whole (`product.md` R77); and "Edit", a menu (`application-theme.md` R13) named "Edit the link of request #<number>" for
   who does not see the row, which opens the two forms of that link (R5, R6). A table has no column for what its
   caption says: the batch in the tables by batch, the version in those by version. A version that a release has for
-  title, as it is or as the dependencies name it, leads to the page of that release (`forecast.md` R36). Above the tables, between the
+  title, as it is or as the dependencies name it, leads to the page of that release (`forecast.md` R36). When HERMES reads the tracker of the requests whole, "See all the open requests of
+  <name>", after the figures, leads to the page "Work items" with that tracker alone (`product.md` R48), for who may read it, a shared view excepted. Above the tables, between the
   figures and the line of the filters, stands the folded panel "New link" (`application-theme.md` R11, R28), the
   form of R4 with the sentence that names the project the work items belong to (LNK-01); after the tables come
   two more, the workbook
@@ -136,7 +137,9 @@ Once an administrator exists, reading the links and changing them each need thei
   "<name>: <value>", followed by "(was <old>)", or "(was empty)", when the value changed at the last sync; the time
   of the last sync in the machine's time zone, in the monospace; and, for a link whose last read or write failed,
   the red chip "failed" after the status, with the message on a line under it, without a cause that is not plain text
-  (`history.md` R5). When the key is known, "Synchronise
+  (`history.md` R5). When HERMES reads the tracker of the requests whole, the column "Closed within 6 months" after the status gives
+  the chance of each open one that the last refresh read, where `machine-learning.md` R71 shows it, "–" for the others; a page whose listed requests have none has
+  no such column. A request that its last synchronisation, or the last refresh, has closed has neither this chance nor the button of R3. When the key is known, "Synchronise
   the requests", the button of R8, stands beside the title of the page.
 
 #### What the sync writes on the work items
@@ -220,7 +223,7 @@ Once an administrator exists, reading the links and changing them each need thei
   "#<number>" linked to the cached item's address and followed by its title, and by the chip "closed" when it is
   closed, a number the cache does not hold shown alone; its requests, one per line: "#<number>", linked to its
   address when the profile gives one, then its status between brackets, "(not synchronised)" for a link never read,
-  a sub-request having the mark "↳" before it and "sub-request of #<parent>" after; and, under "To check", an
+  a sub-request having the mark "↳" before it and "sub-request of #<parent>" after, then the button of R3 when it has one, and no chance; and, under "To check", an
   amber chip "shared by <n> requests" and a green chip "all resolved". Above the table, a sentence says what the
   two marks ask: to check that a shared work item answers each of its requests, and, when all the requests of a work
   item are resolved, that no other request is still to link to it (the notices and the reminder of LNK-09). The rows
@@ -367,6 +370,7 @@ Once an administrator exists, reading the links and changing them each need thei
   out, by batch and by version (`LinksPageTest.kt::showsTheDashboard`); the stakeholders of the example, several and
   one, for who may change them, for who may not and on a shared view, and the page without any
   (`LinksPageTest.kt::saysThatTheStakeholdersComeFromTheExample`).
+  What a request read whole has beside it, and the link to the list of all of them, are proved with `work-queues.md` R43 (the button) and `machine-learning.md` R71 (the chance).
 - R4: a link recorded, a bad number, a request that has a link, 403, 404 without request tracker
   (`LinksPageTest.kt::recordsALink`).
 - R5: work items replaced and emptied, an unknown request (`LinksPageTest.kt::changesALink`).

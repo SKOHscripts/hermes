@@ -69,6 +69,38 @@ class InsightKindsTest {
         assertEquals(2, putOff.freed)
     }
 
+    /**
+     * insights R15: of a tracker that is only followed, the facts say what concerns the work items of the others: what these wait for there, and what is done there. What its team holds up, plans or leaves
+     * open is its own affair.
+     */
+    @Test
+    fun saysOfAFollowedTrackerWhatConcernsTheOthers() {
+        fun theirs(number: Long, vararg blockers: Long, by: List<ItemRef> = blockers.map { ItemRef("lib", it) }, due: String? = null, closed: String? = null, postponed: String? = null, notDelivered: Boolean = false) =
+            item(number, tracker = "lib", waitsFor = by, due = due, closed = closed, postponed = postponed, notDelivered = notDelivered).copy(followed = true)
+        fun ours(number: Long, vararg blockers: Long, by: List<ItemRef> = blockers.map { ItemRef("lib", it) }, due: String? = null, closed: String? = null) =
+            item(number, tracker = "app", waitsFor = by, due = due, closed = closed)
+        val waiting = (1L..3L).map { ours(it, 1) }
+        // K1: three of ours, and what its team holds there with them is not counted.
+        val held = facts(listOf(theirs(1), theirs(2, 1)) + waiting, TODAY).single()
+        assertEquals(Triple(Fact.HOLDS, 3, 3), Triple(held.fact, held.figure, held.freed))
+        assertEquals(mapOf<String?, Int>("app" to 3), held.byTracker)
+        assertEquals(emptyList(), said(listOf(theirs(1), theirs(2, 1), theirs(3, 1), theirs(4, 1)) + waiting.take(2)))
+        // One of ours holds theirs as it holds the others.
+        assertEquals(listOf("HOLDS app#9: lib#2,lib#3,lib#4"), said(listOf(ours(9)) + (2L..4L).map { theirs(it, by = listOf(ItemRef("app", 9))) }))
+        // K2: what waits is ours, or nothing is said.
+        val (soon, later) = "2027-01-15" to "2027-02-15"
+        assertEquals(listOf("RELEASE_ENDS_BEFORE lib#1: app#2"), said(listOf(theirs(1, due = later), theirs(3, 1, due = soon), ours(2, 1, due = soon))))
+        assertEquals(emptyList(), said(listOf(ours(1, due = later), theirs(2, by = listOf(ItemRef("app", 1)), due = soon))))
+        assertEquals(listOf("BLOCKER_POSTPONED lib#1: app#2"), said(listOf(theirs(1, postponed = "later"), theirs(3, 1), ours(2, 1))))
+        assertEquals(listOf("BLOCKER_NOT_DONE lib#1: app#2"), said(listOf(theirs(1, closed = "2026-12-20", notDelivered = true), theirs(3, 1), ours(2, 1))))
+        assertEquals(emptyList(), said(listOf(theirs(1, 2), theirs(2, 1))))
+        assertEquals(listOf("CIRCLE lib#1,app#2: "), said(listOf(theirs(1, by = listOf(ItemRef("app", 2))), ours(2, 1))))
+        // K3: what is done there may close ours, and the other way round asks for nothing here.
+        fun twins(vararg items: InsightItem) = facts(items.toList(), TODAY, same = listOf(items.map { it.ref }.toSet())).map { one -> one.about.map { "${it.ref}" } to one.others.map { "${it.ref}" } }
+        assertEquals(listOf(listOf("app#2") to listOf("lib#1")), twins(theirs(1, closed = "2026-12-20"), ours(2)))
+        assertEquals(emptyList(), twins(theirs(1), ours(2, closed = "2026-12-20")))
+    }
+
     /** insights R18: K1 is about a work item that can be taken: neither in progress, nor waiting for a work item, a request or its blocked state. */
     @Test
     fun leavesOutWhatWaits() {

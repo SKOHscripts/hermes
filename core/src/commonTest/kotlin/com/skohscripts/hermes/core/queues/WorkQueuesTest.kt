@@ -193,6 +193,21 @@ class WorkQueuesTest {
         assertEquals(listOf(4, 5), listOf(before, after).map { plan -> plan.queues.single { it.queue == Queue.NEXT_TO_START }.count })
     }
 
+    /** work-queues R11, R43: what a person took is shown beyond the limit, in its place, in the queues and in the waiting list, and the lines left out are those of the others. */
+    @Test
+    fun showsBeyondTheLimitWhatWasTaken() {
+        fun plan(took: Boolean, limit: Int = 2): InitiativePlan {
+            val own = (1L..4L).map { item(it, state = "ready") } + (5L..7L).map { item(it, blocked = true, requests = listOf(100 + it)) }
+            val taken = listOf(item(11, state = "ready", priority = null), item(12, blocked = true, requests = listOf(112)))
+            return initiativePlan(listOf(PlanSource(own, rules, ":", queueLimit = limit), PlanSource(taken, rules, ":", otherWeight = 0, queueLimit = limit, took = took)), TODAY)
+        }
+        fun InitiativePlan.read() = queues.single().let { queue -> listOf(queue.lines, queue.cut).map { lines -> lines.map { it.line.item } } } + listOf(waiting.map { it.group.items.single() }, listOf(waitingHidden.toLong()))
+        assertEquals(listOf(listOf(1L, 2L), listOf(3L, 4L, 11L), listOf(5L, 6L), listOf(2L)), plan(took = false).read())
+        assertEquals(listOf(listOf(1L, 2L, 11L), listOf(3L, 4L), listOf(5L, 6L, 12L), listOf(1L)), plan(took = true).read())
+        assertEquals(5 to 4, plan(took = true).let { it.queues.single().count to it.waitingCount })
+        assertEquals(listOf(listOf(1L, 2L, 3L, 4L, 11L), emptyList(), listOf(5L, 6L, 7L, 12L), listOf(0L)), plan(took = true, limit = 0).read())
+    }
+
     /** work-queues R3: the queues come from the step closest to delivery to the furthest, then what comes after unblocking, and an empty queue is left out. */
     @Test
     fun givesTheQueuesFromDeliveryBackwards() {

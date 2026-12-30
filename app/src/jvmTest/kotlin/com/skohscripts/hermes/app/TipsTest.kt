@@ -231,6 +231,30 @@ class TipsTest {
         }
     }
 
+    /** feature-guide R16: while the linked requests are read one at a time, a tip says how many there are and what the history of their tracker brings; none before the first link, nor once HERMES reads it whole. */
+    @Test
+    fun saysWhatTheHistoryOfTheRequestsBrings() {
+        val features = CATALOGUE + FEATURES.single { it.id == "followed-requests" }
+        answers("""{"step":"over","day":"2026-01-01","seen":"1.5.0"}""")
+        guided("1.5.0", features) { client ->
+            assertNull(client.tip())
+            unrated(1)
+            assertEquals("Follow the Redmine of another team HERMES knows 1 request of this tracker", client.tip()?.substringBefore(","))
+            unrated(3)
+            val tip = client.tip()
+            assertTrue(tip != null && "HERMES knows 3 requests of this tracker, those that you linked. Tick \"History\" and it reads them all" in tip, tip)
+        }
+        val own = profile.deliveryTracker
+        val whole = profile.copy(deliveryTracker = own.copy(name = "desk", project = "desk", followed = true))
+        val trackers = listOf(profile, whole).map { one -> Reached(one, InMemoryTracker(emptyList()), DryRun(store, one.deliveryTracker, forced = false, byDefault = false)) }
+        guided("1.5.0", features, trackers = trackers) { client -> assertNull(client.tip()) }
+        guided("1.5.0", features) { client ->
+            assertEquals("/settings#trackers", client.answer("followed-requests", "show"))
+            today = today.plusDays(40)
+            assertNull(client.tip())
+        }
+    }
+
     /** feature-guide R16: with learning off, a project with an open release and at least five delivered ones known to the base gets the tip of the learned figures, which leads to its switch; learning on ends it. */
     @Test
     fun namesWhatLearningWouldAdd() {

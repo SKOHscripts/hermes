@@ -106,7 +106,11 @@ class FeaturesTest {
             "queues" to listOf("Not for site, desk: the profile leaves this tracker out of the page."),
             // They read every tracker, wherever their button stands.
             "refresh" to emptyList(), "read-history" to emptyList(),
+            "similar-work" to listOf("Not for desk: the profile leaves this tracker out of the page."),
         )) assertEquals(null to others, here.refuses(feature(id), null)?.text to here.notFor(feature(id)), id)
+        // The past of requests that are read whole is searched whatever their parts (R77).
+        val asked = one("asked", example.copy(deliveryTracker = example.deliveryTracker.copy(followed = true)), parts = setOf(Part.LINKS))
+        assertEquals(emptyList(), Here(listOf(one("app"), asked)).notFor(feature("similar-work")))
         // The right is asked once a tracker gives the feature.
         assertEquals("Needs the right: Work items: write", here.refuses(feature("edit-item"), reader)?.text)
 

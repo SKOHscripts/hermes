@@ -167,14 +167,18 @@ internal fun FlowContent.notInThisPage(names: List<String>) {
     if (names.isNotEmpty()) p(SECONDARY) { +message("product.notHere", names.joinToString(", ")) }
 }
 
-/** The filter "Tracker" of a form (product R43): a menu of a box for each of the [names] of its page, ticked when the filter has it among those [kept], or keeps them all; nothing for a page of one tracker. */
-internal fun FlowContent.trackerFilter(names: List<String>, kept: List<String>) {
+/**
+ * The filter "Tracker" of a form (product R43): a menu of a box for each of the [names] of its page, ticked when the filter has it among those [kept], or keeps them all, which leaves out those that
+ * are [aside] until somebody picks them (R48); nothing for a page of one tracker.
+ */
+internal fun FlowContent.trackerFilter(names: List<String>, kept: List<String>, aside: List<String> = emptyList()) {
     if (names.size < 2) return
-    menu({ +message("filter.active", message("filter.tracker"), if (kept.isEmpty()) message("filter.all") else kept.joinToString(", ")) }) {
+    val ticked = kept.ifEmpty { names - aside.toSet() }
+    menu({ +message("filter.active", message("filter.tracker"), if (ticked.size == names.size) message("filter.all") else ticked.joinToString(", ")) }) {
         for (name in names) label {
             input(type = InputType.checkBox, name = "tracker") {
                 value = name
-                checked = kept.isEmpty() || name in kept
+                checked = name in ticked
             }
             +" "
             span(MONO) { +name }

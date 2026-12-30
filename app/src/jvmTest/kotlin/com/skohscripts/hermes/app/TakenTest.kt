@@ -73,18 +73,18 @@ class TakenTest {
     }
 
     private fun pages(product: Product = productOf(app, lib, desk), roles: RoleStore? = null, check: suspend (HttpClient) -> Unit) = testApplication {
-        val trackers = reach(product, product.trackers.map { LiveSecret("token") }, product.trackers.map { DryRun(store, it.deliveryTracker, byDefault = false) }, Stores(store, null, emptyList())) {
-            mockClient(fakes.getValue(it.substringAfter("//").substringBefore('.')))
+        val trackers = reach(product, product.read.map { LiveSecret("token") }, product.read.map { DryRun(store, it.deliveryTracker, byDefault = false) }, Stores(store, null, emptyList())) {
+            mockClient(fakes[it.substringAfter("//").substringBefore('.')] ?: FakeGitLab("token"))
         }
         application {
             if (roles != null) install(RoleGate) { this.roles = roles }
             val insights = Insights(trackers, store) { today }
-            val desk = trackers.last()
+            val desk = trackers.last { !it.profile.deliveryTracker.followed }
             val sync = LinkSync(desk.profile, store, desk.dryRun, tracker = desk.tracker)
             homePage({ installation() }, notice, today = Today(trackers, store, sync, insights, {}) { today })
             backlogPage(trackers, store, notice, product.without(Part.BACKLOG)) { today }
             backlogEdit(trackers, store, notice, {}, insights.similar) { "$today" }
-            linksPage(desk.profile, store, notice, sync, of = desk)
+            linksPage(desk.profile, store, notice, sync, of = desk, desk = trackers.firstOrNull { it.name == "lib" })
             similarWorkPage(insights.similar, store, notice, sync.links, insights.today)
             productPage(trackers, store, notice, insights) { today }
             insightsPage(insights, store, notice, product.without(Part.BACKLOG))
@@ -131,7 +131,7 @@ class TakenTest {
 
         val html = client.page()
         assertEquals(listOf("app#1" to "Draw the map", "app#2" to "Search a station", "app#3" to "Print the timesheet", "lib#12" to "Export the report taken on 2026-03-18"), lines(html))
-        assertTrue("Of lib, this list has only the work items that a person took." in visible(copied(html)) && "One list for" !in visible(html), visible(html))
+        assertTrue("Of lib, this list has only the work items that a person took, all of them, whatever the limit." in visible(copied(html)) && "One list for" !in visible(html), visible(html))
         assertEquals("Taken from another tracker 1 work item Work item Taken Answer lib#12 Export the report Taken on 2026-03-18 Give back $note Work item Put in “To do”", panel(html))
         assertTrue("Not in this page, by the profile: desk, requests." in visible(html) && "Tracker: all app lib" in visible(html), visible(html))
         // The pace and the settings are those of the team: the page has them for app alone, as before.
@@ -167,6 +167,34 @@ class TakenTest {
         assertTrue("Blocked state without blocker (1): desk#12" in visible(copied(html)), visible(copied(html)))
     }
 
+    /**
+     * work-queues R27, R28: a request that HERMES read whole has its title and its link in the waiting list and beside a line, in the copies too, and "(closed)" when it is; its own address serves when
+     * the profile gives none. One that it did not read keeps its number alone, and so do all of them while their tracker is not read whole.
+     */
+    @Test
+    fun namesTheRequestsThatAreReadWhole() {
+        fun request(number: Long, title: String, open: Boolean = true) = WorkItem(number, title, if (open) WorkItemState.OPEN else WorkItemState.CLOSED, "https://requests.example.org/issues/$number?own", createdAt = "2026-03-02T08:00:00Z", projectId = 7)
+        fun waitsFor(vararg requests: Int) = "Goal\n\n## Blocked by\n\n| Blocker | Source | Version | Status | Blocking |\n|---|---|---|---|---|\n" + requests.joinToString("\n") { "| [#$it](https://requests.example.org/issues/$it) | Request | - | open | **blocking** |" }
+        store.replaceProjectCache("https://requests.example.org", "example", listOf(request(101, "Open the <port>"), request(102, "Order a server", open = false)), emptyList())
+        hold("app", item("app", 1, "Draw the map", "state::blocked", text = waitsFor(101)), item("app", 2, "Search a station", "state::ready", text = waitsFor(102, 103)))
+        val read = REQUESTS.replace("\"role\"", "\"history\": true, \"parts\": [\"links\"], \"role\"")
+        fun product(requests: String, address: Boolean = true): Product {
+            val own = if (address) shared else shared + ("dependencies" to JsonObject(shared.getValue("dependencies").jsonObject - "requestAddress"))
+            return parseProduct("${JsonObject(own + ("product" to Json.parseToJsonElement("""{"trackers": [$app, $requests]}""")))}")
+        }
+        pages(product(read)) { client ->
+            val html = client.page()
+            assertTrue("Request #101 Open the <port> app#1 Draw the map" in visible(html.substringAfter("id=\"waiting\"")), visible(html))
+            assertTrue("href=\"https://requests.example.org/issues/101\"" in html && "Open the &lt;port&gt;" in html, html)
+            assertTrue("blocked by Request #102 Order a server (closed), Request #103" in visible(copied(html)), visible(copied(html)))
+        }
+        pages(product(read, address = false)) { client -> assertTrue("href=\"https://requests.example.org/issues/101?own\"" in client.page(), client.page()) }
+        pages(product(REQUESTS)) { client ->
+            val html = client.page()
+            assertTrue("Request #101 #1 Draw the map" in visible(html.substringAfter("id=\"waiting\"")) && "Open the" !in html, visible(html))
+        }
+    }
+
     /** work-queues R43: the page "Links", the search of similar work and the closest work items have the button beside each open work item of a tracker that is not in "To do", even one that HERMES only reads, and not beside the others. */
     @Test
     fun offersItWhereItIsNamed() {
@@ -181,12 +209,47 @@ class TakenTest {
         }
     }
 
-    /** work-queues R43: a name that is no open work item outside "To do" is refused with its name, an address of another site takes nobody there, and a form of another site is refused. */
+    /**
+     * work-queues R43: "Links" has the button beside each request too, in both views, when HERMES reads their tracker whole and it is not in "To do": not beside one that is closed, in the cache or by
+     * its last synchronisation, nor beside one that the last refresh did not read.
+     */
+    @Test
+    fun offersTheRequestsOfTheLinks() {
+        store.saveSetting(
+            "https://desk.example.org/api/v4", "group/desk", "links",
+            """[{"request": 12, "workItems": [13]}, {"request": 13, "workItems": [14], "closedAt": "2026-03-10T08:00:00Z"}, {"request": 14, "workItems": [14]}, {"request": 99, "workItems": [14]}]""",
+        )
+        fun offered(html: String) = Regex("aria-label=\"Put in “To do”: ([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toList()
+        pages { client ->
+            assertEquals(listOf("lib#12", "desk#13"), offered(client.page("/links")))
+            // Their whole list is on the page of the work items (product R48).
+            assertTrue("<a href=\"/work-items?tracker=lib\">See all the open requests of lib</a>" in client.page("/links"), client.page("/links"))
+            assertEquals(setOf("lib#12", "desk#13"), offered(client.page("/links?view=work-items")).toSet())
+            client.take("lib#12")
+            assertEquals(listOf("desk#13"), offered(client.page("/links")))
+            assertTrue("lib#12 Export the report" in panel(client.page()), panel(client.page()))
+        }
+        pages(productOf(app, lib.replace(""""backlog", """, """"backlog", "queues", """), desk)) { client -> assertEquals(listOf("desk#13"), offered(client.page("/links"))) }
+    }
+
+    /** work-queues R43: a number alone is that of the one tracker outside "To do" that has it open; of several, or of none, the notice says what to write. A name that is no open work item there is refused with its name, an address of another site takes nobody there, and a form of another site is refused. */
     @Test
     fun refusesWhatItCannotTake() = pages { client ->
-        for (wrong in listOf("lib#99", "lib#14", "app#2", "12", "other#1", "")) {
+        for (wrong in listOf("lib#99", "lib#14", "app#2", "99", "14", "other#1", "")) {
             assertEquals("/to-do#taken", client.take(wrong).headers[HttpHeaders.Location])
-            assertTrue("HERMES knows no open work item $wrong outside “To do”.".replace("  ", " ") in visible(client.page()), wrong)
+            val said = visible(client.page())
+            assertTrue("HERMES knows no open work item $wrong outside “To do”.".replace("  ", " ") in said, wrong)
+            assertEquals("lib" !in wrong, "outside “To do”. Write its tracker and its number, as lib#12 or desk#12." in said, said)
+        }
+        client.take("12")
+        assertTrue("Several trackers have an open work item 12. Write the one that you want: lib#12 or desk#12." in visible(client.page()))
+        assertEquals(emptyList(), store.takenItems())
+        // Closed in lib, or known there alone: one tracker has it open.
+        hold("lib", item("lib", 12, "Export the report"), item("lib", 13, "Import the report", open = false), item("lib", 15, "Sign the report"))
+        for ((typed, name) in listOf("13" to "desk#13", " #15 " to "lib#15")) {
+            client.take(typed)
+            assertTrue("$name is in “To do”." in visible(client.page()), name)
+            store.giveBack(store.takenItems().single().item)
         }
         for (address in listOf("https://other.example.org/", "//other.example.org/", "/\\other.example.org")) assertEquals("/to-do#taken", client.send("item" to "lib#12", "answer" to "take", "back" to address).headers[HttpHeaders.Location])
         assertEquals(HttpStatusCode.Forbidden, client.send("item" to "lib#13", "answer" to "take", origin = "https://other.example.org").status)

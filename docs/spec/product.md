@@ -201,8 +201,22 @@ taken alone.
   "delivery" takes part in all of them, and one of the role "requests" in `links` only. Wherever this document says "the
   trackers" of a list, a figure, a queue, a release, a person or a proposal, it means those that take part in it.
   - A part lists, counts, orders and forecasts nothing of a tracker that is not in it, and its filter "Tracker" does not
-    offer that tracker. One line under the title of the page names what is left out: "Not in this page, by the profile:
+    offer that tracker, but for the list below. One line under the title of the page names what is left out: "Not in this page, by the profile:
     <names>." A product of one delivery tracker whose trackers all have the parts of their role has no such line (R2).
+  - **The list of a tracker that is left out**: on the page of the work items, "Tracker" also offers each tracker that HERMES reads whole and whose
+    parts leave `backlog` out. Its box is not ticked, the menu names the others, "Tracker: app", and the page neither reads nor counts any work item of it, until
+    somebody ticks it, alone or with others. "See the open work items of <name>" leads to it alone, after the line above, on "Links" (`links.md` R3) and,
+    as "see the list", on the page "Product" (R44).
+    - The list and its export then have its open work items alone, whatever the state asked. A line under the title says it: "<name> is only followed: you
+      picked it here, with its open work items. They count nowhere else, but for those put in “To do”."; for one whose parts hold more than `links`, "<name> is left out of this page by
+      the profile: you picked it here, with its open work items only."; then, for requests that are read whole (R77), "“Look for similar work” finds the closed ones too.".
+      With no other tracker, the page has no segments of the state.
+    - They are in the counts of the list (`backlog.md` R3), which are those of these trackers alone when no other is shown, and in no panel, alert nor line of the hierarchy. The share of
+      the tracked requests is that of the other trackers. They miss nothing (`backlog.md` R5), as another team keeps them, and
+      have neither box nor "Edit", even where HERMES may write.
+    - Each has its chance to be closed within 6 months, with the short word (`machine-learning.md` R71), and "Put in “To do”" in a column "To do", when its tracker is not
+      there (`work-queues.md` R43); under its title when the list also has the column "Edit", as the two would not hold in the window (`application-theme.md` R16).
+    - A shared view does not offer it: who shares a page shows what the profile put there.
   - What a person takes in "To do" from a tracker that is not in it is there, on the home page, in "What HERMES sees" and in "Load", and
     nowhere else (`work-queues.md` R43).
   - What a work item waits for is named whatever the parts of the tracker that holds it (`work-queues.md` R9): the
@@ -210,7 +224,7 @@ taken alone.
   - A part that needs the work items of a request tracker that HERMES does not read whole (R76) is refused:
     "product.trackers[2].parts: queues needs history". The page of the tracker, in the settings, has one box for each part, and
     changes this tracker and nothing else in the profile (`settings.md` R21, R22); the form of the other keys
-    leaves the list as it is (`settings.md` R2).
+    leaves the list as it is (`settings.md` R2). The box "History" of a tracker of requests says where they are listed, and that "Work items" counts them with the others.
 - **R49.** (lot 1) When the product has several delivery trackers, the page "Links" (`links.md`) covers one of them: the
   first, in the order of the profile, that has the part `links`. The links, their ratings, their exports, their
   workbook and its tip, the requests that a synchronisation reads, what it writes in them (`links.md` R28) and the dry
@@ -229,7 +243,8 @@ taken alone.
 - **R51.** (lot 1) When the product has several trackers, the guide (`feature-guide.md`) answers for them all. A feature
   is available when one of them gives it. Its line then has one sentence for each reason that keeps it from others: "Not
   for <names>: <reason>.", where the reason is that of `feature-guide.md` R3 or, for a page that the profile leaves
-  them out of (R48), "the profile leaves this tracker out of the page". When none gives it, these sentences are the
+  them out of (R48), "the profile leaves this tracker out of the page". What reads a tracker wherever its button stands is not refused so:
+  "Refresh", "Read the history", "Put in “To do”", the list of the work items with its export and its chances (R48), and the search of similar work for a request tracker that is read whole (R77). When none gives it, these sentences are the
   reason. What the whole product lacks, a request tracker for example, comes before them.
   - Where a page has one for each tracker (the panels "New theme", "Roadmap" and "New milestone", the card "Dry run"), the
     name of the feature leads to that of the first tracker that gives it, and the tip of the dry run to that of the tracker
@@ -274,13 +289,13 @@ taken alone.
   - It has no form, no button and no dry run of its own, whatever its `access`. With the access `write`, the steering section of a linked request
     (`links.md` R24) is written as before, held back by the dry run of the tracker of "Links"; "Synchronise" then does not say that HERMES only reads it.
   - The page "Links" stays that of the first delivery tracker that has the part `links` (R49), and reads the requests one at a time
-    (`providers.md` R17). WALL-E reads and writes nothing of the request tracker. An address of an issue in a text is that of a request
+    (`providers.md` R17). It adds to each request what the last refresh read of it (`links.md` R3, R10). WALL-E reads and writes nothing of the request tracker. An address of an issue in a text is that of a request
     (`dependencies.md` R45), never of a work item: a blocker is counted once.
   - The page "Product" says, under "What a provider does not give", that the work items of the projects under it are read with its own, and
     that the past of the open ones only is read. While its first reading goes on, its line there says how far it is, "12,400 of 48,000 read".
   - Its history is what finds the requests close to a work item, whatever its other parts: they are in the search of similar work
     (`machine-learning.md` R30) and, with the part `links`, in the same work to confirm (R21, R22). The insights (`insights.md` R14) and the lists count
-    them with their own part only.
+    them with their own part only; without it, the page of the work items lists the open ones for who picks their tracker (R48).
   - HERMES compares the texts of 10,000 work items at most (R21, R22, `machine-learning.md` R30): the trackers that hold few whole, a part of
     each of the others, their open work items first, then the last closed. The pages that show close work items say so when some are left out: "HERMES
     compares 10,000 work items at most: the open ones, then the last closed. It leaves out <n> older ones.". A work item that is left out and that somebody
@@ -1000,7 +1015,7 @@ taken alone.
   has the filter "Tracker" (all by default, kept in the address), and a column with the name of the tracker. The
   exports have the same column. "To do" is one list over the trackers (R45); the weekly report is one report of the product
   (R46).
-  - The page of the work items (`backlog.md` R1 to R7, R18 to R21) covers the trackers whose parts hold `backlog` (R48).
+  - The page of the work items (`backlog.md` R1 to R7, R18 to R21) covers the trackers whose parts hold `backlog`, and lists another one for who picks it (R48).
     Under its heading, each tracker shown has a line: its name, its project line and its last refresh.
   - The filter "Tracker" is a menu of boxes, one for each tracker covered, those shown being ticked. Its name says the
     trackers kept, "Tracker: all" or "Tracker: lib, site". The address says `tracker=<name>` for each when some are
@@ -1090,7 +1105,8 @@ taken alone.
     The line of a run ends its source with " · <name>", and its work items are written as in R3. The 2,000 newest
     entries are those of the trackers shown, taken together.
   - "What HERMES sees" (`insights.md` R15) covers the trackers whose parts hold `backlog`, and has no filter "Tracker":
-    a chain may go from one to another, and each insight names those it is about.
+    a chain may go from one to another, and each insight names those it is about. Of one that is not in "To do" while another is, it says
+    only what concerns the others.
 - **R44.** (lot 1, then 2) When `GET /product` is requested, HERMES answers the page "Product · HERMES", in this order:
   the trackers (name, provider, access, last reading, open items, closed in the last 4 weeks, next release); "Waiting
   for another tracker" (R26); the product releases with their dates (R29, R33); "To confirm" (R21, R27, R29 and, for
@@ -1122,7 +1138,7 @@ taken alone.
     (R12). "Next release" is the open milestone that comes first by due date, an overdue one included, those without a
     due date last, with its due date; one whose work items are all closed has nothing left to deliver and is passed over: "Releases
     to close" lists it (`machine-learning.md` R54). Without another one, it is "–". A tracker never read says "never refreshed" and "–" for the counts and the release. A tracker whose
-    parts have no `backlog` has "–" for the two counts, and one without `releases` for the next release (R48).
+    parts have no `backlog` has "–" for the two counts, or "see the list" in place of the first once it was read (R48), and one without `releases` has "–" for the next release.
   - The page is under the heading "Review" of the navigation ("Report" with one tracker, `application-theme.md` R33), for a product of several trackers only. It opens to who
     may read the work items, has the button "Refresh" (`work-queues.md` R25), reads nothing from a tracker, and a
     shared view shows it (`exports-and-sharing.md` R11). The table of the features lists it for a product of several
@@ -1599,8 +1615,10 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   history (`ProductProfileTest.kt::refusesAPartWithoutHistory`), a delivery tracker left out of a page and the
   line that names it (`ProductPagesTest.kt::coversTheTrackersOfEachPart`), a blocker still named when its tracker is
   left out (`ProductPagesTest.kt::readsTheLinksOfTheTrackersThatTakePart`), what was kept of its links and its
-  mentions then said no more (`CrossLinksTest.kt::readsTheMentions`), and the boxes of the settings page
-  (`TrackerPagesTest.kt::ticksTheUsualBoxes`, `TrackerPagesTest.kt::changesATracker`). A request tracker put in
+  mentions then said no more (`CrossLinksTest.kt::readsTheMentions`), the list of a tracker that is left out, for who picks it: alone or with
+  others, its export, its line, the share of the tracked requests beside it, its button, the trackers that "Refresh" and an edit return to, the links that lead there, and nothing of it on a shared view
+  (`ProductPagesTest.kt::listsATrackerLeftOutForWhoPicksIt`), its chances (`machine-learning.md` R71), and the boxes of the
+  settings page (`TrackerPagesTest.kt::ticksTheUsualBoxes`, `TrackerPagesTest.kt::changesATracker`). A request tracker put in
   "To do" is proved with R77.
 - R76: the days given unless the profile says not, whatever the parts (`ProductProfileTest.kt::readsTheDatesOfEachTracker`), what is
   refused for the role and without the history (`ProductProfileTest.kt::refusesAHistoryOutOfPlace`), and what the boxes know
@@ -1615,7 +1633,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   pages say until they are (`SameWorkPagesTest.kt::comparesAgainOnceATrackerIsRead`).
 - R43: the page of the work items, with equal numbers, a parent, a task, a link and a priority scale that one tracker
   only has (`ProductPagesTest.kt::listsTheItemsOfEveryTracker`), its filter and its export
-  (`ProductPagesTest.kt::filtersByTracker`), its counts (`BacklogTest.kt::addsUpTheCounters`); the trackers that a
+  (`ProductPagesTest.kt::filtersByTracker`), one that only its filter brings (`ProductPagesTest.kt::listsATrackerLeftOutForWhoPicksIt`), its counts
+  (`BacklogTest.kt::addsUpTheCounters`); the trackers that a
   refresh returns to (`ProductPagesTest.kt::returnsToTheTrackersShown`); "Categorise", with criteria that differ, one
   that a tracker lacks and a tracker without any (`ProductPagesTest.kt::categorisesOverTheTrackers`); "Releases", with
   the same titles in each tracker, an overlap that one only has, and a tracker that the page of the work items does not
@@ -1986,7 +2005,7 @@ repeated for several.
 | R14 (lot 1), R59 | `core/profile/Profile.kt` (`asksForState`), `core/queues/WorkQueues.kt`, `core/queues/PlanItems.kt`, `core/themes/Themes.kt`, `app/BacklogPage.kt`, `profiles/suite.json` | `WorkQueuesTest.kt`, `ThemesTest.kt`, `BacklogPageTest.kt`, `ProfileFilesTest.kt` |
 | R49, R50 | `core/product/Product.kt` (`linked`, `served`, `single`), `app/Main.kt`, `app/ProductReader.kt`, `app/SyncPage.kt`, `app/DryRun.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `ProductLaunchTest.kt` |
 | R51, R52 | `app/Features.kt` (`Here`), `app/FeaturesPage.kt`, `app/Tips.kt`, `app/AutoRefresh.kt`, `app/RoleGate.kt`, `app/ToDoPage.kt`, `app/BacklogPage.kt` | `FeaturesTest.kt`, `HomePageTest.kt`, `TipsTest.kt`, `AutoRefreshTest.kt`, `ProductPagesTest.kt` |
-| R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
+| R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/BacklogPage.kt` (`aside`), `app/Theme.kt` (`trackerFilter`), `app/RefreshRoute.kt`, `storage/LocalStore.kt` (`openWorkItems`), `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
 | R77 | `core/product/Product.kt` (`followed`, `read`), `core/product/CrossLinks.kt` (`placeOf`), `app/ProductReader.kt` (`reach`), `app/Main.kt`, `app/ProductPage.kt`, `app/SameWorkPages.kt` (`latest`), `app/SimilarWorkPage.kt` | `ProductProfileTest.kt`, `ProductLaunchTest.kt`, `SameWorkPagesTest.kt` |
 | R76 | `core/product/Product.kt` (`trackerBoxes`), `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/RemainingTimes.kt` (`times`), `app/LoadPage.kt` | `ProductProfileTest.kt`, `ProfileFilesTest.kt`, `RemainingTimesTest.kt`, `NotBeforeTest.kt`, `LoadTest.kt` |
 
@@ -2150,6 +2169,14 @@ repeated for several.
   buttons to copy for each. Its list and its figures had a block for each tracker until 2026-12-29 (R45).
 - **"Refresh" returns to the trackers shown by their names** (2026-12-27, #257, R43), read as those of any address are.
   Rejected: the whole address of the page in `back`, which a form could then send anywhere (`work-queues.md` R25).
+  Since 2026-12-30 (#461) it takes every name that the address had, one that the filter alone brought included: without it, "Refresh" on the list of a followed
+  tracker would lead to the page of the others.
+- **A tracker that is only followed has its list, for who picks it** (2026-12-30, #461, R48): ticking "Work items" was the one way to see 1,300 requests, and it made
+  the share of complete work items of the team fall from 68 % to 1 %. The filter says what one person looks at now, the box what the page counts for everybody.
+  Rejected: a page of its own, a second list to keep; and a third state of the box, one more word to learn.
+- **That list has the open work items only** (2026-12-30, #461, R48): 48,000 closed requests are not read for a page (`storage.md` R38), and
+  the search of similar work finds them. Measured the same day on an invented Redmine: 1,384 open requests are shown in half a second, 2,584 in one, for 3.4 and 6.4 MB of page.
+- **A shared view does not offer it** (2026-12-30, #461, R48): the person who shares chose the parts, and never agreed to show another team's requests.
 - **The drafts of the release notes are one list over the trackers** (2026-12-27, #257, R62): a person looks for the
   one saved last, whatever its tracker. Rejected: a list for each tracker.
 - **A new draft has an address of its own, `/release-notes/<name>/new`** (2026-12-27, #257, R63), where the other pages

@@ -414,7 +414,7 @@ class StorageTest {
         assertEquals(HermesDatabase.Schema.version, userVersion(old))
     }
 
-    /** storage R38: a page reads a few work items of a project by their number, those that it holds, in their order. */
+    /** storage R38: a page reads a few work items of a project by their number, those that it holds, in their order, or those that are open. */
     @Test
     fun readsWorkItemsByTheirNumber() = LocalStore.open(file()).use { store ->
         store.replaceProjectCache(tracker, "group/app", (1L..5L).map(::item), emptyList())
@@ -423,6 +423,9 @@ class StorageTest {
         // More numbers than SQLite takes in one question.
         assertEquals(5, store.workItems(tracker, "group/app", (1L..70_000L).toSet()).size)
         assertEquals(emptyList(), store.workItems(tracker, "group/app", emptySet()))
+        store.replaceProjectCache(tracker, "group/app", (1L..5L).map { if (it % 2 == 0L) item(it).copy(state = WorkItemState.CLOSED) else item(it) }, emptyList())
+        assertEquals(store.workItems(tracker, "group/app").filter { it.state == WorkItemState.OPEN }, store.openWorkItems(tracker, "group/app"))
+        assertEquals(listOf(1L, 3L, 5L), store.openWorkItems(tracker, "group/app").map { it.number })
     }
 
     /** storage R38: a reading waits for a writing that holds the file longer than the 3 s of the driver, in clear and encrypted. */

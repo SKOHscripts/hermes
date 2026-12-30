@@ -220,7 +220,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   - It waits as long as a busy tracker asks (`product.md` R9), five times in a row at most, a minute when the tracker does not say. Another error is
     said once, as in R29, and the reading goes on by itself after the 15 minutes of R28.
   - A page on which none of its work items can appear does not read them all: those alone that a link, an answer or "To do" (`work-queues.md` R43) names, by
-    their number. So do the links of a tracker whose requests are only followed (`product.md` R77), whatever the page.
+    their number. So do the links of a tracker whose requests are only followed (`product.md` R77), whatever the page. The list that somebody asks for of such a tracker
+    (`product.md` R48) reads its open work items alone.
   - A large project takes seconds to write, during which SQLite lets nobody read the file: a page asked meanwhile waits, 30 s at most, in place of the
     3 s of the driver, after which it failed.
   - With `refreshAfterHours` at 0, a whole reading that is due starts at a "Refresh", and at nothing else; HERMES being stopped, the next "Refresh" goes on
@@ -639,7 +640,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`PagedReadingTest.kt::waitsAsTheTrackerAsks`, `PagedReadingTest.kt::startsAgainAfterAFailure`); a tracker that HERMES does not read by itself
   (`PagedReadingTest.kt::startsWhenAsked`); the history (`PagedReadingTest.kt::readsThePastOfTheOpenOnes`) and what is learned without that of the closed ones
   (`PagedReadingTest.kt::learnsWhenItsWorkItemsAreClosed`); the pages kept apart
-  (`StorageTest.kt::keepsPagesBesideTheCache`); a page that waits for a long writing (`StorageTest.kt::waitsForALongWriting`); the work items read by their number
+  (`StorageTest.kt::keepsPagesBesideTheCache`); a page that waits for a long writing (`StorageTest.kt::waitsForALongWriting`); the work items read by their number, and the open ones alone
   (`StorageTest.kt::readsWorkItemsByTheirNumber`); the budget, measured on request (`FollowedBudgetTest.kt::holdsTensOfThousandsOfRequests`).
 - R19: the bounds at first sight, and no day for what an item does not hold
   (`EntryDaysTest.kt::boundsTheEntryDaysAtFirstSight`); a day that stays, changes, is filled and goes, each of the
@@ -821,6 +822,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `entryDays` (core) | `now: Held`, `previous: Held?`, `since: EntryDays`, `createdAt`, `updatedAt`, `today` | the `EntryDays(release, state, blocked)` and the `StateDuration(state, days)` of the state left, or `null` (R19, R20) |
 | `entryTracking` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex`, `requestLink: Regex`, the labels of what was not done, `elsewhere: FarReader?`, which reads the work items of other projects (`product.md` R18) | an `EntryTracking`: `(previous: WorkItem?, item: WorkItem, today: String) -> TrackedItem(item, left)` (R19) |
 | `workItems`, `milestones` | `tracker`, `project` | the cached lists, sorted |
+| `openWorkItems` | `tracker`, `project` | the open work items of the cache, sorted (R38) |
 | `itemLinks` | `tracker`, `project` | `List<ItemLink>`, by number (R34) |
 | `replaceItemLinks` | `tracker`, `project`, `links: List<ItemLink>` | nothing; one transaction (R34) |
 | `saveItemLink` | `tracker`, `project`, `link: ItemLink` | nothing: added to those of the project, or in place of the same one (R34) |

@@ -154,8 +154,12 @@ class ProductPagesTest {
     @AfterTest
     fun close() = store.close()
 
-    private fun pages(product: Product = this.product, trackers: List<Reached> = this.trackers, check: suspend (HttpClient) -> Unit) = testApplication {
+    private fun pages(product: Product = this.product, trackers: List<Reached> = this.trackers, share: Pair<RoleStore, ShareLink>? = null, check: suspend (HttpClient) -> Unit) = testApplication {
         application {
+            if (share != null) install(RoleGate) {
+                roles = share.first
+                this.share = share.second
+            }
             backlogPage(trackers, store, notice, product.without(Part.BACKLOG)) { LocalDate.parse("2026-03-18") }
             backlogEdit(trackers, store, notice, err::add)
             categorisationPage(trackers, store, notice, err::add, product.without(Part.BACKLOG)) { "2026-03-18" }
@@ -1528,17 +1532,18 @@ class ProductPagesTest {
         }
     }
 
-    /** product R48: a page covers the trackers that take part in it, offers no other, and names those that the profile leaves out. */
+    /** product R48: a page covers the trackers that take part in it, offers no other but on the page of the work items, whose box is not ticked, and names those that the profile leaves out. */
     @Test
     fun coversTheTrackersOfEachPart() {
         val requests = """{"name": "requests", "provider": "redmine", "apiUrl": "https://requests.example.org", "project": "example", "role": "requests"}"""
         val product = productOf(example, tracker("app", """, "access": "write""""), tracker("lib"), tracker("site", """, "parts": ["links"]"""), requests)
         pages(product, reached(product)) { client ->
-            for (address in listOf("/work-items", "/work-items?tracker=site")) {
+            for (address in listOf("/work-items", "/work-items?tracker=requests")) {
                 val html = client.get(address).bodyAsText()
                 assertEquals(listOf("app#12", "app#13", "lib#12", "lib#13"), items(html), address)
-                assertTrue("Not in this page, by the profile: site, requests." in visible(html), html)
-                assertFalse("value=\"site\"" in html, html)
+                assertTrue("Not in this page, by the profile: site, requests. See the open work items of site" in visible(html), html)
+                assertEquals(listOf("app" to true, "lib" to true, "site" to false), boxes(html))
+                assertTrue("Tracker: app, lib" in visible(html) && "value=\"requests\"" !in html, html)
             }
             assertFalse("of site" in client.get("/work-items.csv").bodyAsText())
             val plans = client.get("/to-do?tracker=site").bodyAsText()
@@ -1559,6 +1564,80 @@ class ProductPagesTest {
             for (address in listOf("/work-items", "/themes", "/to-do", "/release-notes", "/report")) client.get(address).bodyAsText().let { html ->
                 assertTrue("Not in this page, by the profile: site." in visible(html), html)
                 assertFalse("<table" in html || "Twelve" in html || "/new" in html, html)
+            }
+        }
+    }
+
+    /** The boxes of the filter "Tracker" of a page, each with whether it is ticked. */
+    private fun boxes(html: String) = Regex("<input type=\"checkbox\" name=\"tracker\" value=\"([a-z]+)\"( checked=\"checked\")?>").findAll(html).map { it.groupValues[1] to (it.groupValues[2] != "") }.toList()
+
+    /**
+     * product R48, R43: a tracker left out of the page of the work items is listed there for who picks it, with its open work items alone, in the list and in the export: it has no panel, misses
+     * nothing and has no form, even where HERMES may write, but the button that puts one in "To do", which stands out of the form of the selection. "Product" leads there, and "Refresh" comes back there.
+     */
+    @Test
+    fun listsATrackerLeftOutForWhoPicksIt() {
+        val product = productOf(example, tracker("app", """, "access": "write""""), tracker("lib"), tracker("site", """, "access": "write", "parts": ["links"]"""))
+        for (name in names) hold(name, listOf(WorkItem(12, "Twelve of $name", WorkItemState.OPEN, ""), WorkItem(13, "Thirteen of $name", WorkItemState.OPEN, ""), WorkItem(14, "Fourteen of $name", WorkItemState.CLOSED, "")))
+        suspend fun HttpClient.page(query: String) = get("/work-items$query").bodyAsText()
+        suspend fun HttpClient.export(query: String) = get("/work-items.csv$query").bodyAsText().lines().drop(1).filter { it.isNotEmpty() }.map { it.split(";").let { (tracker, number) -> "$tracker#$number" } }
+        val picked = "site is only followed: you picked it here, with its open work items. They count nowhere else, but for those put in “To do”."
+        setting("app", "links", """[{"request": 500, "workItems": [12]}]""")
+        pages(product, reached(product)) { client ->
+            val plain = client.page("")
+            assertTrue("4 of 6 work items" in visible(plain) && "of site" !in plain.replace("items of site", "") && "missing" in plain && picked !in visible(plain), visible(plain))
+            assertTrue("href=\"/work-items?tracker=site\"" in plain, plain)
+            // The trackers of the page, all of them, are the page as it is.
+            assertEquals(plain, client.page("?tracker=app&tracker=lib"))
+
+            for (query in listOf("?tracker=site", "?state=closed&tracker=site", "?state=all&tracker=site")) {
+                val alone = client.page(query)
+                assertEquals(listOf("site#12", "site#13"), items(alone), query)
+                assertEquals(listOf("site#12", "site#13"), client.export(query), query)
+                assertTrue(picked in visible(alone) && "Not in this page" !in visible(alone) && "Tracker: site" in visible(alone), visible(alone))
+                assertEquals(listOf("app" to false, "lib" to false, "site" to true), boxes(alone))
+                for (none in listOf("class=\"insights\"", "class=\"segmented\"", "missing", "/edit", "id=\"bulk-edit\"", "name=\"item\" value=\"site#12\" aria-label=\"Select")) assertFalse(none in alone, "$none\n$alone")
+                assertEquals(listOf("Put in “To do”", "Put in “To do”"), list(alone).map { it.getValue("To do") })
+            }
+
+            val both = client.page("?state=all&tracker=app&tracker=site")
+            assertEquals(listOf("app#12", "app#13", "app#14", "site#12", "site#13"), items(both))
+            assertEquals(listOf("app#12", "app#13", "app#14", "site#12", "site#13"), client.export("?state=all&tracker=app&tracker=site"))
+            // The share of the tracked requests is that of the team's own list.
+            assertTrue("5 of 8 work items · 1 tracked request (33 %)" in visible(both) && "class=\"insights\"" in both, visible(both))
+            // An edit comes back to the list as it was picked.
+            val query = "?tracker=app&tracker=site"
+            for (address in listOf("/work-items/app/12", "/work-items/bulk")) assertEquals("/work-items$query", client.form("$address$query").headers[HttpHeaders.Location], address)
+            // A form holds no other: the buttons of the rows are those of a form that stands before.
+            val selection = both.substringAfter("id=\"work-items\"").substringBefore("</form>")
+            val buttons = Regex("<button[^>]*form=\"take\"[^>]*>").findAll(selection).map { it.value }.distinct().toList()
+            assertTrue(buttons.size == 2 && "name=\"item\"" in buttons[0] && "value=\"site#12\"" in buttons[0] && "<form" !in selection, selection)
+            assertEquals(1, Regex("<form action=\"/to-do/taken\"").findAll(both).count())
+            assertEquals(listOf("/work-items/app/12/edit", "/work-items/app/13/edit", "/work-items/app/14/edit"), Regex("href=\"([^\"?]*/edit)").findAll(both).map { it.groupValues[1] }.distinct().toList())
+            assertEquals(HttpStatusCode.SeeOther, client.form("/to-do/taken", "answer" to "take", "back" to "/work-items?tracker=site", "item" to "site#12").status)
+            assertEquals(listOf("in “To do”", "Put in “To do”"), list(client.page("?tracker=site")).map { it.getValue("To do") })
+
+            val all = "?tracker=app&tracker=lib&tracker=site"
+            assertTrue("Tracker: all" in visible(client.page(all)) && items(client.page(all)).size == 6)
+            assertEquals("/work-items$all", client.post("/refresh?back=/work-items&${all.drop(1)}").headers[HttpHeaders.Location])
+            val trackers = client.get("/product").bodyAsText()
+            assertTrue("<a href=\"/work-items?tracker=site\" aria-label=\"See the open work items of site\">see the list</a>" in trackers && Regex("see the list").findAll(trackers).count() == 1, trackers)
+        }
+
+        // One that takes part in something else is counted there.
+        val planned = productOf(example, tracker("app"), tracker("site", """, "parts": ["queues", "links"]"""))
+        pages(planned, reached(planned)) { client ->
+            assertTrue("site is left out of this page by the profile: you picked it here, with its open work items only." in visible(client.page("?tracker=site")), visible(client.page("?tracker=site")))
+        }
+
+        // A shared view shows what the profile put there.
+        val roles = RoleStore(store, rounds = 1).apply { save(mapOf("Admin" to role(Permission.entries, "a"))) }
+        val share = ShareLink(store, roles).apply { create() }
+        pages(product, reached(product), roles to share) { client ->
+            suspend fun shared(path: String) = client.get(path) { header(HttpHeaders.Cookie, "$SHARED_COOKIE=${share.cookie()}") }.bodyAsText()
+            for (path in listOf("/work-items", "/work-items?tracker=site", "/work-items.csv?tracker=site", "/product")) {
+                val html = shared(path)
+                assertTrue("app" in html && "Twelve of site" !in html && "tracker=site" !in html && "value=\"site\"" !in html, html)
             }
         }
     }
@@ -2681,7 +2760,7 @@ class ProductPagesTest {
         pages(narrowed, reached(narrowed)) { client ->
             val html = client.get("/product").bodyAsText()
             val rows = table(html, "Trackers")
-            assertEquals(listOf("–", "–", "–"), rows[0].drop(4))
+            assertEquals(listOf("see the list", "–", "–"), rows[0].drop(4))
             assertEquals(listOf("3", "1", "2.0 · 2026-04-01"), rows[1].drop(4))
             // lib takes no part in the links, and app lists no work item: neither has its waits here.
             assertTrue("No work item waits for another tracker." in visible(html) && "Not in this list, by the profile: app, lib." in visible(html), visible(html))

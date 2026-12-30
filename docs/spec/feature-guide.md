@@ -10,8 +10,9 @@ catalogues of the messages, and `docs/about/features.md` for the site. Tests:
 
 Status: approved on 2026-12-27; implemented on that day: the table in the application (#336) and on the site (#337),
 the guided tour (#338) and the tips (#339), with the reasons of a short profile (a part of R3, #349). The owner approved
-both the tour and the tips that day, with every choice that this spec proposed (§ Decisions and pitfalls). Tickets: #336
-(lot 1), #337 (lot 2), #338 (lot 3), #339 (lot 4), #349.
+both the tour and the tips that day, with every choice that this spec proposed (§ Decisions and pitfalls). The tip
+`followed-requests` came on 2026-12-30 (#461). Tickets: #336
+(lot 1), #337 (lot 2), #338 (lot 3), #339 (lot 4), #349, #461.
 
 Decisions: [0002](../decisions/0002-ui-architecture.md) (pages that work without script),
 [0005](../decisions/0005-provider-capabilities.md) (nothing disappears without a reason the user can read),
@@ -250,8 +251,9 @@ cannot know it is not made (R16).
 | `workbook` | the profile names other stakeholders than `priorities.owner`, and 5 requests or more, linked with a work item and not finished (closed, or of a status that ends one, `links.md` R27), have no rating from any of them | a workbook was imported once | "<n> requests wait for the rating of other stakeholders: a workbook collects the ratings in one file." |
 | `initiatives` | 2 themes or more have open work items, and the queues of "To do" leave out 20 lines or more | the project has initiatives | ""To do" leaves out <n> lines: initiatives say which themes come first." |
 | `learning` | a milestone is open, and the record knows 5 delivered releases of the project or more (`machine-learning.md` § The past of the releases) | learning is on (`machine-learning.md` R1) | "HERMES knows <n> past releases of this project: it can learn from them how many work items will still be added to the next ones." |
+| `followed-requests` | the profile names a request tracker, and one request at least is linked | HERMES reads the tracker of the requests whole (`product.md` R77) | "HERMES knows <n> requests of this tracker, those that you linked. Tick "History" and it reads them all: it then finds the ones close to a work item and, where their past allows it, says which will probably not be closed soon." |
 
-The figure of `dry-run` counts synchronisations. `workbook` reads the tracker of the page "Links" (`product.md` R49).
+The figure of `dry-run` counts synchronisations. `workbook` and `followed-requests` read the links of the page "Links" (`product.md` R49).
 `dry-run` and `learning` read each tracker, `release-note` each one that takes part in the releases and `initiatives` each
 one that takes part in the queues (`product.md` R48); these four name, in a product of several, the first where the sign holds.
 The lines that `initiatives` counts are those that the list of this tracker alone leaves out, which the filter of "To
@@ -333,7 +335,8 @@ The bounds of these texts, the four names of a tile, the 7 days and the 4 weeks,
 - R16: for each tip, one test where it shows, one just under its sign, one where the feature was used; that of the
   initiatives also with a profile that names themes and no queue (`TipsTest.kt::everyTipHasASignAndAProof`); that of the
   release note with three trackers, one of them out of the releases (`TipsTest.kt::namesTheTrackerOfTheRelease`);
-  that of learning (`TipsTest.kt::namesWhatLearningWouldAdd`).
+  that of learning (`TipsTest.kt::namesWhatLearningWouldAdd`); that of the followed requests, with one link and without any, and once their tracker is
+  read whole (`TipsTest.kt::saysWhatTheHistoryOfTheRequestsBrings`).
 - R17: `TipsTest.kt::answersATip`.
 - R18: `TipsTest.kt::waitsBetweenTwoTips`, `TipsTest.kt::staysUntilItIsAnswered`.
 - R19: `TipsTest.kt::namesWhatCameSinceTheVersionSeen`, for an administrator and a reader; `TipsTest.kt::announcesTheNextVersion`,

@@ -118,6 +118,9 @@ private class Act(val label: String, val item: InsightItem?, val fill: List<Pair
 /** The page of the tracker [of], at that [address], that holds a form about a release, in its element [id], and the right that it [needs]; that of a release of the product writes in no tracker. */
 private class FormPage(val of: Reached?, val address: String, val id: String, val needs: Permission)
 
+/** The kinds whose suggestion only those who work in a tracker can follow (insights R15). */
+private val asksTheTeam = setOf(InsightKind.K4, InsightKind.K5, InsightKind.K6, InsightKind.K8)
+
 /** What the page says to [viewer] on that [day] (insights R1): what is [found], what was answered to it, and what the trackers gave last. */
 private class Sight(
     val insights: Insights,
@@ -150,13 +153,17 @@ private class Sight(
     fun unchecked(kind: InsightKind): List<Pair<Reached?, Enum<*>>> = when {
         kind.needsLinks -> found.unread.toList()
         kind == InsightKind.K10 -> found.signed?.noPace?.toList() ?: listOf(null to SignUnread.COMPUTING)
-        kind in publicWorth -> listOfNotNull(
-            if (kind.needsSubjects && insights.trackers.none { it.profile.namesSubjects() }) SignUnread.NO_SUBJECT else if (found.read < SIGN_ITEMS) SignUnread.YOUNG else if (found.signed == null) SignUnread.COMPUTING else if (kind in found.signed.tooShort) SignUnread.TOO_SHORT else null,
-        ).map { null to it }
-        kind.predicts -> insights.signs.trackers.mapNotNull { one -> (if (one.record?.project == null) SignUnread.NOT_RECORDED else if (found.signed == null) SignUnread.READING else found.signed.unread[one])?.let { one to it } } +
+        kind in publicWorth -> (insights.trackers - leftOut(kind)).takeIf { it.isNotEmpty() }?.let { read ->
+            if (kind.needsSubjects && read.none { it.profile.namesSubjects() }) SignUnread.NO_SUBJECT else if (read.sumOf { found.read[it] ?: 0 } < SIGN_ITEMS) SignUnread.YOUNG else if (found.signed == null) SignUnread.COMPUTING else if (kind in found.signed.tooShort) SignUnread.TOO_SHORT else null
+        }.let { why -> listOfNotNull(why?.let { null to it }) }
+        kind.predicts -> (insights.signs.trackers - leftOut(kind)).mapNotNull { one -> (if (one.record?.project == null) SignUnread.NOT_RECORDED else if (found.signed == null) SignUnread.READING else found.signed.unread[one])?.let { one to it } } +
             listOfNotNull(found.signed?.unread?.get(null)?.let { null to it })
         else -> emptyList()
-    }
+    } + leftOut(kind).map { it to SignUnread.FOLLOWED }
+
+    /** The trackers that are only followed, where [kind] is not looked for: it asks something of those who work there (insights R15). */
+    private fun leftOut(kind: InsightKind): List<Reached> =
+        if (kind !in asksTheTeam) emptyList() else (if (kind == InsightKind.K4) insights.signs.trackers else insights.trackers).filter { it in insights.followed }
 
     val checked: List<InsightKind> = insights.kinds.filter { kind ->
         val not = unchecked(kind)
@@ -193,19 +200,22 @@ private class Sight(
         val alone = one.others.singleOrNull()
         return when (one.fact) {
             Fact.HOLDS -> listOf(
-                startState(about)?.let { state -> Act(message("insight.do.start", "${about.ref}"), about, listOf("state" to state) + listOfNotNull(about.postponed?.let { "removeLabels" to it })) }
+                if (about.followed) read(about) else startState(about)?.let { state -> Act(message("insight.do.start", "${about.ref}"), about, listOf("state" to state) + listOfNotNull(about.postponed?.let { "removeLabels" to it })) }
                     ?: Act(message("backlog.edit", "${about.ref}"), about, emptyList()),
             )
-            Fact.RELEASE_ENDS_BEFORE -> listOf(if (alone != null) move(alone, about) else move(about, one.others.minBy { it.item.milestoneDueDate.orEmpty() }))
+            Fact.RELEASE_ENDS_BEFORE -> listOf(if (alone != null) move(alone, about) else if (about.followed) read(about) else move(about, one.others.minBy { it.item.milestoneDueDate.orEmpty() }))
             Fact.BLOCKER_POSTPONED -> about.postponed.orEmpty().let { label ->
-                listOf(if (alone != null) Act(message("insight.do.putOff", "${alone.ref}", label), alone, listOf("addLabels" to label)) else Act(message("insight.do.takeUp", "${about.ref}"), about, listOf("removeLabels" to label)))
+                listOf(if (alone != null) Act(message("insight.do.putOff", "${alone.ref}", label), alone, listOf("addLabels" to label)) else if (about.followed) read(about) else Act(message("insight.do.takeUp", "${about.ref}"), about, listOf("removeLabels" to label)))
             }
             Fact.DONE_ELSEWHERE -> one.about.map { Act(message("insight.do.close", "${it.ref}"), it, listOf("closing" to "close")) }
             Fact.TOO_MUCH, Fact.GROWS, Fact.NEVER_DONE, Fact.RISES, Fact.SLOW, Fact.DROPS -> emptyList()
             // Without a link that can be removed here, the way is the tracker of the first one that waits.
-            Fact.BLOCKER_NOT_DONE, Fact.CIRCLE -> if (links(one).any { address(it) != null }) emptyList() else listOf(Act("", one.others.firstOrNull() ?: about, null))
+            Fact.BLOCKER_NOT_DONE, Fact.CIRCLE -> if (links(one).any { address(it) != null }) emptyList() else listOf(read(one.others.firstOrNull() ?: about))
         }
     }
+
+    /** Leads to [item] in its tracker, where nothing here changes it. */
+    private fun read(item: InsightItem) = Act("", item, null)
 
     /**
      * The buttons of a [release] that holds too much (insights K4): the list of its work items, with those [moved] ticked and their next release chosen, one for each release of a tracker
@@ -390,7 +400,7 @@ internal suspend fun Insights?.proposals(
 internal suspend fun Insights.seen(call: ApplicationCall, store: LocalStore): Pair<Int, (FlowOrPhrasingContent.() -> Unit)?>? {
     if (call.viewer?.shared == true) return null
     val sight = sight(call, store)
-    if (!sight.mayRead || sight.found.read == 0 || sight.checked.isEmpty()) return null
+    if (!sight.mayRead || sight.found.read.values.sum() == 0 || sight.checked.isEmpty()) return null
     return sight.shown.size to sight.shown.factsFirst().firstOrNull()?.let { one -> { sentence(one.insight.sentences().first()) } }
 }
 
@@ -477,7 +487,7 @@ private fun MAIN.insights(sight: Sight, outcomes: List<InsightOutcome>, said: Sa
     }
     lastNotice(said, sight.viewer)
     if (insights.trackers.isEmpty()) return
-    if (sight.found.read == 0) {
+    if (sight.found.read.values.sum() == 0) {
         p { +message("backlog.empty") }
         return
     }
@@ -732,7 +742,9 @@ private fun Insight.sentences(): List<List<Any>> {
     }
     val several = if (fact != Fact.HOLDS && who is Int) ".several" else ""
     val holds = if (fact != Fact.HOLDS) "" else (if (label.isEmpty()) "" else ".postponed") + if (byTracker.keys == setOf(subject.ref.tracker)) "" else ".trackers"
-    val (said, changes, suggests) = listOf("insight.$fact$holds$several", "insight.$fact.changes$several", "insight.$fact.suggests$several").map { pieces(it, arguments) }
+    // What only those who work in the tracker of this one could do is not suggested (R15).
+    val followed = if (!subject.followed || fact == Fact.BLOCKER_NOT_DONE || fact == Fact.CIRCLE || fact == Fact.RELEASE_ENDS_BEFORE && who !is Int) "" else ".followed"
+    val (said, changes, suggests) = listOf("insight.$fact$holds$several", "insight.$fact.changes$several", "insight.$fact.suggests$several$followed").map { pieces(it, arguments) }
     return listOf(said, changes + effectSentence(), suggests)
 }
 
@@ -767,7 +779,8 @@ private fun Trend.sentences(fact: Fact, byTracker: Map<String?, Int>): List<List
 private fun Drop.sentences(): List<List<Any>> = listOf(
     pieces("insight.DROPS", listOf(done, usual, tracker?.let { " " + message("insight.DROPS.in", it) }.orEmpty() + if (lastYear) message("insight.DROPS.lastYear") else "")),
     listOf(message("insight.DROPS.changes") + if (daysOff > 0) " " + message("insight.DROPS.daysOff", daysOff) else ""),
-    if (!namesStates) listOf(message("insight.DROPS.suggests.none"))
+    if (waiting != null) listOf(message("insight.DROPS.suggests.followed", waiting!!))
+    else if (!namesStates) listOf(message("insight.DROPS.suggests.none"))
     else pieces("insight.DROPS.suggests", listOf(PageLink(message("insight.DROPS.flow"), address(BacklogFilter(WorkItemState.OPEN, trackers = listOfNotNull(tracker))) + "#$TEAM_FLOW"))),
 )
 

@@ -17,6 +17,7 @@ import com.skohscripts.hermes.core.product.ItemLink
 import com.skohscripts.hermes.core.product.LinkKind
 import com.skohscripts.hermes.core.profile.Access
 import com.skohscripts.hermes.core.profile.InsightSettings
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
@@ -564,6 +565,45 @@ class InsightsPageTest {
             client.form("/work-items/app/12?from=insights", fields(form))
             assertEquals(WorkItemState.CLOSED to 0, app.workItem("group/app", 12).state to lib.writeAttempts)
             assertEquals(listOf("app#13 holds 3 open work items."), facts(client.page()))
+        }
+    }
+
+    /**
+     * insights R15: when what your work items wait for is of a tracker that is followed, even one that HERMES writes to, the page suggests nothing that only its team could do, and leads there in place
+     * of a form.
+     */
+    @Test
+    fun movesOnlyYourOwnWork() {
+        val app = profile.copy(deliveryTracker = profile.deliveryTracker.copy(name = "app", project = "group/app"))
+        val lib = profile.deliveryTracker.let { profile.copy(deliveryTracker = it.copy(name = "lib", project = "group/lib", parts = it.parts - Part.QUEUES)) }
+        val putOff = item(8, labels = listOf("state::ready", "deferred"))
+        fun waits(number: Long, release: Milestone? = null) = item(number, release = release).copy(description = "## Blocked by\n\n- https://gitlab.example.org/group/lib/-/issues/8\n")
+        val open = "Open lib#8 in the tracker"
+        val cases = listOf(
+            Triple(putOff, listOf(waits(9)), listOf("Put app#9 off too, ask the team of lib#8 when it will be taken up again, or remove the link.", "Mark app#9 \"deferred\"")),
+            Triple(putOff, listOf(waits(9), waits(10)), listOf("Put these work items off too, ask the team of lib#8 when it will be taken up again, or remove the links.", open)),
+            Triple(item(8, release = later), listOf(waits(9, soon)), listOf("Move app#9 after lib#8, or remove the link.", "Move app#9 to 0.2")),
+            Triple(item(8, release = later), listOf(waits(9, soon), waits(10, soon)), listOf("Move them after lib#8, or remove the links.", open)),
+        )
+        val french = listOf(
+            "Reportez aussi app#9, demandez à l’équipe de lib#8 quand elle sera reprise, ou retirez le lien.", "Reportez aussi ces fiches, demandez à l’équipe de lib#8 quand elle sera reprise, ou retirez les liens.",
+            "Déplacez app#9 après lib#8, ou retirez le lien.", "Déplacez-les après lib#8, ou retirez les liens.",
+        )
+        for ((case, sentence) in cases.zip(french)) {
+            val (blocker, waiting, parts) = case
+            val trackers = arrayOf(reached(fake(waiting, "group/app"), app, "app"), reached(fake(listOf(blocker), "group/lib"), lib, "lib"))
+            pages(*trackers) { client ->
+                val card = cards(client.page()).single()
+                assertInOrder(said(card), *parts.toTypedArray())
+                assertFalse("/work-items/lib/8/edit" in card || "Take lib#8" in said(card) || "Move lib#8" in said(card), card)
+                assertEquals(open in parts, open in said(card), card)
+            }
+            try {
+                useLanguage("fr")
+                pages(*trackers) { client -> assertTrue(sentence in said(client.page()).replace(Regex("\\p{Z}+"), " "), said(client.page())) }
+            } finally {
+                useLanguage("en")
+            }
         }
     }
 

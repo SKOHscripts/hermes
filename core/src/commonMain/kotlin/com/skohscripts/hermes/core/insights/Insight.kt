@@ -114,6 +114,8 @@ data class InsightItem(
     val blockers: List<ItemRef> = emptyList(),
     /** Its themes and the values of its criteria, which K7 and K8 are about. */
     val subjects: List<InsightSubject> = emptyList(),
+    /** Of a tracker where the team does not work, and not taken in "To do": nothing is asked of who reads (insights R15). */
+    val followed: Boolean = false,
 )
 
 /**
@@ -121,23 +123,25 @@ data class InsightItem(
  * in a product of several, with its [links] (product R18): without what they wait for unless it is known, [linked] (R17). A blocker
  * outside the trackers read [together] with this one is known by its state alone, and makes wait as a request does. What a person [said] of its
  * labels says which subject each is in (product R65). Of the other trackers, those that a person has [taken] in "To do" are read too (work-queues R43).
+ * Of a tracker that is only [followed], the others are marked so (insights R15).
  */
 fun insightItems(
     items: List<WorkItem>, profile: Profile, tracker: String?, workItemLink: Regex, requestLink: Regex,
     links: TrackerLinks? = null, linked: Boolean = profile.linksUnread() == null, together: Set<String?> = emptySet(),
-    said: Map<String, String> = emptyMap(), taken: Set<ItemRef> = emptySet(),
+    said: Map<String, String> = emptyMap(), taken: Set<ItemRef> = emptySet(), followed: Boolean = false,
 ): List<InsightItem> {
+    fun followed(item: WorkItem) = followed && ItemRef(tracker, item.number) !in taken
     val subjectOf = profile.subjectReader(said)
     // Many work items bear the same few labels.
     val subjects = HashMap<String, InsightSubject?>()
     fun subjects(item: WorkItem) = item.labels.mapNotNull { label -> subjects.getOrPut(label) { subjectOf(label) } }
-    val dependencies = profile.dependencies ?: return items.map { InsightItem(ItemRef(tracker, it.number), it, subjects = subjects(it)) }
+    val dependencies = profile.dependencies ?: return items.map { InsightItem(ItemRef(tracker, it.number), it, subjects = subjects(it), followed = followed(it)) }
     val queues = profile.workQueues ?: WorkQueueSettings()
     val rules = queueRules(dependencies, queues)
     // What a closed work item declares is read by no fact: most of a tracker is closed, and its descriptions are long.
     val plans = planItems(items.filter { it.state == WorkItemState.OPEN }, dependencies, queues, workItemLink, requestLink, links).associateBy { it.id }
     return items.map { item ->
-        val plan = plans[item.number] ?: return@map InsightItem(ItemRef(tracker, item.number), item, subjects = subjects(item))
+        val plan = plans[item.number] ?: return@map InsightItem(ItemRef(tracker, item.number), item, subjects = subjects(item), followed = followed(item))
         val (read, outside) = links?.blockers?.get(item.number)?.elsewhere.orEmpty().partition { it.ref?.tracker in together || it.ref in taken }
         InsightItem(
             ref = ItemRef(tracker, item.number),
@@ -149,6 +153,7 @@ fun insightItems(
             postponed = item.labels.firstOrNull { label -> profile.insights.postponed.any { it.equals(label, ignoreCase = true) } },
             blockers = if (linked) plan.blockedBy.map { ItemRef(tracker, it) } + read.mapNotNull { it.ref } else emptyList(),
             subjects = subjects(item),
+            followed = followed(item),
         )
     }
 }

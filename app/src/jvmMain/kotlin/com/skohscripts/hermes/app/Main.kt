@@ -611,7 +611,7 @@ private suspend fun serve(
         followInsights(insights, err) { figures.count() }
         categorisationPage(ready.trackers, store, notice, err, product.without(Part.BACKLOG), insights.similar)
         milestonesPage(ready.trackers, store, notice, err, product.without(Part.RELEASES), history, insights)
-        linksPage(profile, store, notice, linkSync, share = link, of = ready.trackers.linked)
+        linksPage(profile, store, notice, linkSync, share = link, of = ready.trackers.linked, desk = ready.trackers.firstOrNull { it.profile.deliveryTracker.followed })
         workbookPages(profile, store, notice, linkSync)
         linkExports(profile, store, linkSync.links)
         syncPage(ready.trackers, store, notice, linkSync, err)
