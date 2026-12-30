@@ -24,8 +24,9 @@ numbers (R8 and R13 as rewritten), implemented on 2026-12-25 (#245), as are the 
 row of the milestones (R15 as rewritten). Closing and reopening a work item (R22), and the edit of a closed one (R8
 to R10 as rewritten), implemented on 2026-12-27 (#224).
 A profile that names no state, priority or heading (R4, R5, R8 and R13 as rewritten) implemented on 2026-12-27 (#349).
+The long list cut in pages (R24, with R8 and R10 to R12) implemented on 2026-12-30 (#486).
 The project that holds nothing and the words of a description (parts of R1 and R15, #353) implemented on 2026-12-27.
-Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #224, #245, #349, #353.
+Tickets: #13, #90, #94, #96, #98, #100, #175, #176, #204, #224, #245, #349, #353, #486.
 
 ## 1. Business need
 
@@ -100,7 +101,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
   nearest whole number, a half going to the even one: it is the split between the two types (the rest of BKL-01), which leaves out the work items of a tracker that
   somebody picked beside others (`product.md` R48).
   The line is one sentence in the secondary colour, its numbers in the face of the text.
-- **R4.** When the inventory has items, it lists them by number, children under their parent (R20), in a table
+- **R4.** When the inventory has items, it lists them by number, children under their parent (R20), a long list one page at a time (R24), in a table
   (BKL-15, BKL-16): "Item", "#<number>" linking to its web address, in the monospace; "Title", as text (markup in a
   title is shown, never interpreted), after the chip "request" when the item is a tracked request (R18); "State",
   for an open item its workflow states of the profile, each in a plain chip, in the order of the workflow, or
@@ -179,6 +180,30 @@ Once an administrator exists, reading the inventory and changing an item each ne
   "Release <title>: its figures, its burn-up and its go/no-go are on its page." with "<title>" leading to that page
   (`forecast.md` R35), followed by " · <name>" in a product of several trackers, one line for each such tracker.
   A title that names no release has no line.
+- **R24.** When the inventory has more than 100 lines, the tasks of R20 counted, HERMES cuts it, in its order, in pages of 100
+  lines at most and shows one of them: the one that `page` names in the address, the first without it or with a value that is
+  no whole number from 1, the last for a number past it. A list of 100 lines at most has nothing of what follows, and looks as
+  the other requirements say.
+  - **What stays together**: an item with its tasks, its children and theirs, and the work items confirmed as the same work that
+    follow it (R20), are on one page. The page before them is then shorter, and those that make more than 100 lines by
+    themselves have a page of their own, whole.
+  - **What covers the whole list, whatever the page**: the filters, the order, every count of the page (R2, R3), the children
+    that a parent counts, the panels and the export (R7). The line of the count (R3) ends with " · page <p> of <P>", which
+    leads to the navigation.
+  - **The navigation**, under the list, is named "Pages of the list": "First", "Previous", "Page <p> of <P>", "Next" and
+    "Last", without the first two on the first page and the last two on the last. "Page <p> of <P>" is said to a screen reader
+    as the current page. Each link keeps the filters and the order, and opens its page at the count of the list.
+  - **The address**: `page` stands beside the filters, and is left out for the first page. "Edit" (R8), the form of R11 and "Put in
+    “To do”" (`work-queues.md` R43) carry it, so that each comes back to the page it was opened from. The form of the filters and a link that adds or drops a
+    filter or the order do not: another list opens on its first page.
+  - **The same change on several work items** (R11): the box of the header is named "Select every work item of this page", is absent from a page whose rows have no box, and the
+    closed line of the panel says "<n> selected on this page". The panel has one box more, never ticked by HERMES, "Every work item of the list that
+    has a box, on all its pages: <n>", and under it "Otherwise, the change is for those ticked on this page: another page starts
+    with none ticked.". Ticked, the change of R12 is for those <n> work items, the ones that the list held when the page was
+    shown, whichever boxes are ticked, and, in a browser that runs scripts, the closed line says "<n> selected, on all the pages".
+  - **From an insight** (`insights.md` R10), the work items ticked come first in the list, each with those that stay with it, all
+    of them on the first page however many they are, and the line "HERMES filled this form in…" (R11) goes on with "The work items ticked come first in
+    the list.". The navigation keeps what the insight filled in; "Edit" does not, and comes back to the list in its own order.
 
 #### The export
 
@@ -200,11 +225,11 @@ Once an administrator exists, reading the inventory and changing an item each ne
 #### Editing one work item
 
 - **R8.** When the inventory lists an item, open or closed, its row ends with "Edit", labelled "Edit #<number>"
-  (`application-theme.md` R15), linking to `/work-items/<number>/edit` with the filters of the page (BKL-03). When
+  (`application-theme.md` R15), linking to `/work-items/<number>/edit` with the filters of the page and the page of the list (R24) (BKL-03). When
   `GET /work-items/<number>/edit` is requested for a cached item, HERMES answers 200 with a page titled "Edit
   #<number> · HERMES" whose title is "#<number> <title>", with under it the project line, the state of the item as
   its row says it (R4) and, when the item has a web address, the link "Open in the tracker"; beside the title
-  stands "Back to the work items", a neutral button, which returns to the inventory with the filters of the page
+  stands "Back to the work items", a neutral button, which returns to the inventory with the filters and the page of the list
   (`application-theme.md` R10); before it, "Put in “To do”" for an open item of a tracker that is not in "To do" (`work-queues.md` R43), whose answer comes
   back here with its notice; a form that an insight opened has "Back to what HERMES sees" instead, and what HERMES
   filled in (`insights.md` R10). An open item then has its days in its state beside the other stays in it (`forecast.md` R23) and, with
@@ -237,7 +262,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
   states and the priority levels are compared without case.
 - **R10.** When the planned change is not empty, HERMES sends it in one write through the connector
   (`providers.md` R10), replaces the cached item with the tracker's answer (BKL-27, PRV-22, `storage.md` R18), and
-  redirects (303) to the inventory with the filters of the request, or to the insights when one of them opened the form
+  redirects (303) to the inventory with the filters and the page (R24) of the request, or to the insights when one of them opened the form
   (`insights.md` R10), where the notice says "#<number> changed.".
   When the change is empty, nothing is sent and the notice says "#<number>: nothing to change.". When the write
   fails, the cache is left as it was and the notice says "The change of #<number> failed: <message>.", which HERMES
@@ -267,19 +292,19 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (`application-theme.md` R19), the milestone, a list of "unchanged", "remove the milestone" and the open cached
   milestones; the labels to add and the labels to remove, two texts; and, when the profile has themes, the theme
   to add and the theme to remove, two lists of the themes of the cached items after "none" (BKL-05). In a browser
-  that runs scripts, a box in the header selects or clears every row, and the closed line of the panel says "<n>
-  selected" as the boxes change (BKL-30), then "change pending" while a field of the closed panel asks for something; the
+  that runs scripts, a box in the header selects or clears every row shown, and the closed line of the panel says "<n>
+  selected" as the boxes change (BKL-30; the words of a list cut in pages are those of R24), then "change pending" while a field of the closed panel asks for something; the
   page is written with "0 selected", what it holds when it opens.
   - From an insight that moves work out of a release (`insights.md` R10), the page opens with the boxes of those work
     items ticked, their number on the line of the panel, the panel open with the release chosen, the line "HERMES filled
     this form in: nothing is written until you save." and the link back to the insights. From the one that names old open
     work items (K6 there), it opens in the same way, the release left to choose.
-- **R12.** When `POST /work-items/bulk` is requested, HERMES plans for each selected cached item, open or closed, the
+- **R12.** When `POST /work-items/bulk` is requested, HERMES plans for each selected cached item, or each that the box of the whole list names (R24), open or closed, the
   change of R9 that the form gives (BKL-29): the milestone set, or removed when the form says so, an unknown title
   changing nothing; the labels added and removed; the theme added with its ancestors; the theme removed, that label
   only, neither its sub-themes nor its ancestors. It sends one write for each item whose change is not empty, in the
   order of the numbers, replaces each cached item with the tracker's answer, and goes on after a failure. It redirects
-  (303) to the inventory with the filters of the request, or to the insights that opened the form (`insights.md` R10),
+  (303) to the inventory with the filters and the page of the request, or to the insights that opened the form (`insights.md` R10),
   where the notice says "Changed: <n>. Already as asked: <k>." and, when writes failed, "Failed: #<number> (<message>),
   …", each failure also written on the standard error after "edit: ". When no cached item is selected or the form asks
   nothing, nothing is sent and the notice says "Nothing to change: select work items and say what to change.". While the
@@ -446,6 +471,10 @@ Once an administrator exists, reading the inventory and changing an item each ne
   is said on the standard error, and the section names it all the same, as a section written by hand would.
 - An edit of blockers whose write of R10 fails after the links changed: the links stay, and the dependency run
   brings the section back in line with them (`dependencies.md` R5).
+- A page of the list asked by an address kept from a longer list, or left empty by an edit: the last page shows (R24).
+- A refresh between the display of a page and its next one: each page cuts the list as it is when it is asked, so an item
+  may move from one page to another (R24). The box of the whole list names the work items one by one: one that came in
+  since is not changed, and one that left the list is (R24, R12).
 - A bulk change that names an item the cache does not hold, or twice the same: the first is left out, the second
   counted once (R12). A selected item that the tracker no longer has: a failure, and the others go on.
 
@@ -456,7 +485,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   `skeleton.md` R21, and the forms to `work-queues.md` R34. An edit writes labels, a milestone, assignees, a closing
   or a reopening (R22) and, for the blockers, the blocked-by section of the description (R14), through the connector,
   its guards and its role write lock (`providers.md` R12, R14); it follows no address given by the form.
-- **Performance.** The page is not paginated: 10,000 cached items are filtered and listed in one answer.
+- **Performance.** The cached items are filtered and ordered in one answer, and 100 lines of them are written (R24): with 1,324 open
+  requests, the list shows in less than a second, the server included.
 - **Accessibility.** Plain HTML with `lang`, a caption on each table, header cells with `scope="col"`, a label on
   each filter list; the completeness is text, not a colour or a drawing.
 
@@ -527,6 +557,14 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (`BacklogEditTest.kt::closesAndReopensAWorkItem`).
 - R23: the line of a release that a work item names, and none without a release in the filter or for an unknown title
   (`BacklogPageTest.kt::leadsToThePageOfTheRelease`).
+- R24: 100 lines and no page, one more and two pages, the count and its link, the navigation of the first, of a middle and of the last page with the
+  filters in its links, a page past the last and values that are no page, what covers the whole list, the export included, what carries the page and what
+  starts again on the first (`BacklogPageTest.kt::cutsALongListInPages`); a family with its tasks across the hundredth line, one of more
+  than 100 lines (`BacklogPageTest.kt::keepsAFamilyOnOnePage`); the same work across it (`SameWorkPagesTest.kt::keepsTheSameWorkOnOnePage`); the edit
+  that comes back to its page, the words of the selection, the box of the whole list with a filter, more than 1,000 work items changed at
+  once, an item that is in no list (`BacklogEditTest.kt::changesTheWholeListFromOnePage`); the work items that an insight ticks, first
+  (`BacklogEditTest.kt::showsFirstWhatAnInsightTicks`); the list of a tracker that somebody picked, which has no box, and its "Put in
+  “To do”" that comes back to its page (`TakenTest.kt::comesBackToThePageOfALongList`). The time in a browser is measured by hand (§ Decisions and pitfalls).
 - R11: the box of each row, the folded panel and its fields with their lists, a profile without themes, the script
   and its hidden header box (`BacklogEditTest.kt::showsTheBulkForm`); "change pending" once a field is set, in a
   browser (`tools/layout_check.mjs`, pass "phone"); the panel in view at the bottom of the window
@@ -639,14 +677,14 @@ None: the page reads the cache of `storage.md` R13.
 
 | Route | Answer |
 |---|---|
-| `GET /work-items[?state=&milestone=&label=&type=]` | 200, the inventory (R1 to R6, R18). From an insight, `from=insights`, `select` and `fill-milestone` (`insights.md` § Interfaces). |
+| `GET /work-items[?state=&milestone=&label=&type=&page=]` | 200, the inventory (R1 to R6, R18, R24). From an insight, `from=insights`, `select` and `fill-milestone` (`insights.md` § Interfaces). |
 | `GET /work-items.csv[?state=&milestone=&label=&type=]` | 200, the export (R7). |
-| `GET /work-items/<number>/edit[?…filters]` | 200, the edit form; 404 (R8). From an insight, `from=insights` and the fields filled in, `fill-…`, instead of the filters (`insights.md` § Interfaces). |
-| `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters, or to `/insights` with `from=insights`; 404; 403 (R10). The state: `closing`, empty, "close" or "reopen" (R22). The blockers: `shownBlockers` (one per box shown), `blockedBy` (one per box ticked), `addBlockers` and `manageBlockers` (R13, R14). |
+| `GET /work-items/<number>/edit[?…filters&page=]` | 200, the edit form; 404 (R8). From an insight, `from=insights` and the fields filled in, `fill-…`, instead of the filters (`insights.md` § Interfaces). |
+| `POST /work-items/<number>[?…filters&page=]` | 303 to the inventory with the filters and the page, or to `/insights` with `from=insights`; 404; 403 (R10). The state: `closing`, empty, "close" or "reopen" (R22). The blockers: `shownBlockers` (one per box shown), `blockedBy` (one per box ticked), `addBlockers` and `manageBlockers` (R13, R14). |
 | `GET /milestones[?tracker=]` | 200, the page of the milestones (R15). From an insight, `from=insights`, `edit` and `fill-dueDate` (`insights.md` § Interfaces). |
 | `POST /milestones`, or `/milestones/<name>` with several trackers | 303 to the page; 403 (R16). Fields: `title`, `startDate`, `dueDate`, `description`. |
 | `POST /milestones/<id>`, or `/milestones/<name>/<id>` with several trackers | 303 to the page, or to `/insights` with `from=insights`; 404; 403 (R17). Fields: those of the creation, and `state`, empty, "close" or "reopen". |
-| `POST /work-items/bulk[?…filters]` | 303 to the inventory with the filters, or to `/insights` with `from=insights`; 403 (R12). Fields: `item` (one per selected row), `milestone` (a title, or "-" to remove it), `addLabels`, `removeLabels`, `addTheme`, `removeTheme`. |
+| `POST /work-items/bulk[?…filters&page=]` | 303 to the inventory with the filters and the page, or to `/insights` with `from=insights`; 403 (R12). Fields: `item` (one per selected row), `listed` (the work items of the whole list, between spaces, R24), `milestone` (a title, or "-" to remove it), `addLabels`, `removeLabels`, `addTheme`, `removeTheme`. |
 
 ```kotlin
 data class BacklogFilter(val state: WorkItemState? = null, val milestone: String? = null, val label: String? = null)
@@ -692,6 +730,7 @@ catalogue.
 | R10 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
 | R22 | `Edit.kt`, `BacklogEdit.kt` | `BacklogTest.kt`, `BacklogEditTest.kt` |
 | R23 | `BacklogPage.kt`, `ReleasePages.kt` | `BacklogPageTest.kt` |
+| R24 | `BacklogPage.kt` (`Inventory`, `pages`, `address`), `BacklogEdit.kt`, `bulk.js` | `BacklogPageTest.kt`, `BacklogEditTest.kt`, `SameWorkPagesTest.kt`, `TakenTest.kt` |
 | R11 | `BacklogPage.kt`, `bulk.js`, `assets/app.css` (`.stay`) | `BacklogEditTest.kt`, `LateReleasesPageTest.kt`, `tools/test_application_theme.py` |
 | R12 | `BacklogEdit.kt`, `Edit.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R13 | `BacklogEdit.kt` (`editForm`, `blockerDelta`, `withBlockers`) | `BacklogEditTest.kt` |
@@ -703,6 +742,21 @@ catalogue.
 
 ### Decisions and pitfalls
 
+- **A page of the list has 100 lines** (2026-12-30, #486, R24): the owner asked for the pages, which opens again "The page is not paginated"; their length comes from a measure, in Chromium at 1280 by 900 with the 1,324 open
+  requests of an invented Redmine, the middle of five displays. The whole list, 70,312 elements and 3.2 MB, showed in 4.1 s; its
+  first page shows in 0.4 to 0.5 s, the server included. The number comes from the same measure on another list, the lines alone, without the 0.3 s of its server: 0.27 s for 50, 0.37 s for
+  100, 0.67 s for 200, 0.87 s for 300 and 1.26 s for 500, and 1.0, 1.5, 2.1 and 3.0 s for the first four with a processor slowed four times: 200 lines would pass
+  the second with their server. It is no setting: nobody steers with it. Rejected: lines added by a script as one scrolls, which needs the script and puts the end of the page out of reach.
+- **One box takes the whole list, and its value names the work items** (2026-12-30, #486, R24): what is changed is what the page counted, even when a refresh or
+  somebody else moved the list since. It is one field: HERMES reads 1,000 fields of a form at most, so that until then the box of the header, over 1,100
+  rows, sent a form whose change was cut off, and the notice said "Nothing to change". Rejected: the boxes kept from one page to another, which needs a script or a memory
+  of each person, and changes lines that are out of sight; the filters read again when the form is sent, which change what came in since.
+- **What an insight ticked is moved to the first page** (2026-12-30, #486, R24): the form says a number, and each of those lines is there to be read before it is sent. Rejected:
+  the page that holds the first of them, the others left on pages that nobody opened.
+- **A family is never cut** (2026-12-30, #486, R24), even when it is longer than a page: a child without its parent above it would say "child of #<parent>" of a line that is elsewhere, and the count of
+  the parent would name lines out of sight. shortcut: a family of a thousand lines is as slow as before; fold the children when a project has one.
+- **A page of the list opens at its count, by an anchor** (2026-12-30, #486, R24). Pitfall: `app.js` shows again where it was left a page reached by a link to its own
+  path (`application-theme.md` R6), so that "Next" without an anchor would open the next page at its end.
 - **The best chances first is asked for, never the order of the page** (2026-12-30, #461, R2): the page opens by number, as it always did, so
   that a line stays where it was after a training. The list is then flat: a child with a good chance would otherwise be hidden under its parent.
 - **A closing asks nothing** (2026-12-28, #264, R17): it says what it leaves open, with the list, and the milestone

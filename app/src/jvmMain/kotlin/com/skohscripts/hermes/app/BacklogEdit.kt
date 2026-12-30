@@ -95,8 +95,8 @@ private fun Parameters.itemEdit() = ItemEdit(
     open = asksOpen(this["closing"]),
 )
 
-/** Where the form that has these parameters in its address comes back to: the insight that opened it (insights R10), or the list as it was filtered (backlog R8, R11). */
-private fun Parameters.comesBackTo(): String = if (this["from"] == FROM_INSIGHTS) INSIGHTS_PAGE else address(backlogFilter())
+/** Where the form that has these parameters in its address comes back to: the insight that opened it (insights R10), or the list as it was filtered, on the page it showed (backlog R8, R11, R24). */
+private fun Parameters.comesBackTo(): String = if (this["from"] == FROM_INSIGHTS) INSIGHTS_PAGE else address(backlogFilter(), page = page())
 
 /** What the address of a form that an insight opened fills in, by field (insights R10): only what an insight changes, and what the form of [item] offers. */
 private fun Parameters.filled(profile: Profile, item: WorkItem, milestones: List<Milestone>, blockers: List<Blocker>?): Map<String, String> {
@@ -331,7 +331,8 @@ private fun Route.bulkEdit(trackers: List<Reached>, store: LocalStore, notice: N
     if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
     val back = call.request.queryParameters.comesBackTo()
     val form = call.receiveParameters()
-    val selected = form.getAll("item").orEmpty().mapNotNull(ItemRef::parse).toSet()
+    // The box of the whole list names every work item of its pages (backlog R24).
+    val selected = (form.getAll("item").orEmpty() + form["listed"].orEmpty().split(' ')).mapNotNull(ItemRef::parse).toSet()
     val plans = withContext(Dispatchers.IO) { trackers.mapNotNull { it.bulkPlan(form, selected, store) } }
     if (plans.isEmpty()) {
         notice.set(message("bulk.nothing"))

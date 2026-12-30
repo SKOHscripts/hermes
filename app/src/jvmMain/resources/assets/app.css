@@ -173,6 +173,8 @@ p.stay:has(button + button) { flex-wrap: wrap; }
 .stay > fieldset { padding: 0; background: none; box-shadow: none; }
 /* A field that takes the focus is scrolled clear of the bar. */
 html:has(.stay) { scroll-padding-bottom: calc(var(--target) + var(--space-5)); }
+/* The pages of a long list (docs/spec/backlog.md R24), under its table or the bar of its form. */
+#pages { margin-top: var(--space-4); }
 /* The boxes of a choice among several (R19): on a grid, each beside its name, as wide as the longest. */
 .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--field-s)), 1fr)); gap: var(--space-2) var(--space-5); clear: both; }
 .options + p { margin-top: var(--space-4); }

@@ -412,6 +412,65 @@ class BacklogEditTest {
     }
 
     /** The boxes of "Blocked by": the number each sends, its name, and whether it is ticked. */
+    /** backlog R24: on one page of a long list, the words of the selection say the page, "Edit" comes back to it, and one box takes the work items of every page. */
+    @Test
+    fun changesTheWholeListFromOnePage() {
+        val many = (1L..1_100L).map { item(it, if (it % 2 == 0L) "bug" else "docs") }
+        store.replaceProjectCache(API, PROJECT, many, milestones)
+        val fake = FakeGitLab(TEST_TOKEN).apply { addProject(PROJECT, many, milestones, members) }
+        val tracker = GitLabTracker(API, PROJECT, TEST_TOKEN, mockClient(fake), descriptionWrites(example, store), retries = 0)
+        testApplication {
+            application {
+                val notice = Notice()
+                backlogPage(example, store, notice)
+                backlogEdit(listOf(Reached(example, tracker, writing(example, store))), store, notice, errors::add)
+            }
+            val client = createClient { followRedirects = false }
+            val html = client.get("/work-items?label=bug&page=2").bodyAsText()
+            assertEquals(100, Regex("name=\"item\" value").findAll(html).count())
+            for (part in listOf(
+                "<form action=\"/work-items/bulk?label=bug&amp;page=2\" method=\"post\" id=\"work-items\">", "<a href=\"/work-items/202/edit?label=bug&amp;page=2\" aria-label=\"Edit #202\">",
+                "aria-label=\"Select every work item of this page\"", "data-text=\"{0} selected on this page\" data-pending=\"change pending\">0 selected on this page</span>",
+                "data-text=\"550 selected, on all the pages\"> Every work item of the list that has a box, on all its pages: 550</label>",
+            )) assertTrue(part in html, "$part\n$html")
+            assertFalse("data-text=\"{0} selected\"" in html)
+            assertTrue("<a href=\"/work-items?label=bug&amp;page=2\" class=\"button button-secondary\">Back to the work items</a>" in client.get("/work-items/202/edit?label=bug&page=2").bodyAsText())
+            assertEquals("/work-items?label=bug&page=2", client.form("/work-items/202?label=bug&page=2").headers[HttpHeaders.Location])
+
+            // Without the box, those ticked; with it, those of every page, and an item that is in no list is left out.
+            assertEquals("/work-items?label=bug&page=2", client.form("/work-items/bulk?label=bug&page=2", "item" to "202", "addLabels" to "ux").headers[HttpHeaders.Location])
+            assertEquals(1, fake.writes.size)
+            fun listed(html: String) = Regex("name=\"listed\" id=\"select-list\" value=\"([^\"]*)\"").find(html)!!.groupValues[1]
+            assertEquals((2L..1_100L step 2).toList(), listed(html).split(' ').map(String::toLong))
+            client.form("/work-items/bulk?label=bug&page=2", "listed" to "${listed(html)} 5000", "addLabels" to "ux")
+            assertTrue("Changed: 549. Already as asked: 1." in client.get("/work-items").bodyAsText())
+            // More work items than a form may have fields.
+            client.form("/work-items/bulk", "listed" to listed(client.get("/work-items").bodyAsText()), "addLabels" to "seen")
+            assertTrue("Changed: 1,100. Already as asked: 0." in client.get("/work-items").bodyAsText())
+            assertTrue(store.workItems(API, PROJECT).all { "seen" in it.labels })
+        }
+    }
+
+    /** backlog R24: the work items that an insight ticks come first in a long list, on its first page; its other pages keep what it filled in. */
+    @Test
+    fun showsFirstWhatAnInsightTicks() = pages { client ->
+        store.replaceProjectCache(API, PROJECT, (1L..230L).map { item(it) }, milestones)
+        fun shown(html: String) = Regex("name=\"item\" value=\"([0-9]+)\"( checked=\"checked\")?").findAll(html).map { it.groupValues[1].toInt() to it.groupValues[2].isNotEmpty() }.toList()
+        val html = client.get("/work-items?from=insights&select=150&select=229&fill-milestone=0.2").bodyAsText()
+        assertEquals(listOf(150 to true, 229 to true) + (1..98).map { it to false }, shown(html))
+        assertTrue(">2 selected on this page</span>" in html, html)
+        assertTrue("nothing is written until you save. The work items ticked come first in the list. <a href=\"/insights\">" in html, html)
+        assertTrue("<a href=\"/work-items?page=2&amp;from=insights&amp;select=150&amp;select=229&amp;fill-milestone=0.2#list\">Next</a>" in html, html)
+        val second = client.get("/work-items?page=2&from=insights&select=150&select=229&fill-milestone=0.2").bodyAsText()
+        assertEquals((99..149) + (151..199), shown(second).map { it.first })
+        assertTrue(">0 selected on this page</span>" in second && "<option value=\"0.2\" selected=\"selected\">" in second, second)
+        // A list of one page keeps its order.
+        store.replaceProjectCache(API, PROJECT, (1L..99L).map { item(it) }, milestones)
+        val short = client.get("/work-items?from=insights&select=50").bodyAsText()
+        assertEquals((1..99).toList(), shown(short).map { it.first })
+        assertFalse("come first in the list" in short)
+    }
+
     private fun blockerBoxes(html: String) =
         Regex("<input type=\"checkbox\" name=\"blockedBy\" value=\"(\\d+)\"( checked=\"checked\")?> ([^<]*)</label>").findAll(html).map { Triple(it.groupValues[1], it.groupValues[3].trim(), it.groupValues[2].isNotEmpty()) }.toList()
 

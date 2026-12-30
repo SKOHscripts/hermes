@@ -470,7 +470,14 @@ of the project is refused, and nothing is written. An item that you close keeps 
 blockers; it moves under "Closed", where "Edit" can reopen it, and the items it blocked are freed at the next
 synchronisation. To change several items at once, tick their rows and open "Change the selected work items",
 which stays at the bottom of the window: a release to set or to remove, labels to add or to remove, a theme to add
-or to remove. The page then says how many items changed and which ones failed. The panel "Dependencies" names every
+or to remove. The page then says how many items changed and which ones failed.
+
+A list of more than 100 lines is cut in pages, with "First", "Previous", "Next" and "Last" under it. The filters, the counts and
+the export still cover the whole list, and an item stays on the page of its parent. The rows that you tick are those of the page
+you see, and are not kept when you go to another one. To change the whole list at once, tick "Every work item of the list that has a box,
+on all its pages" in the panel of the selection, which says how many that makes.
+
+The panel "Dependencies" names every
 open item that declares a blocker, what still blocks it and what is already lifted, and the page warns when an open
 item waits for an item planned for a later release.
 
