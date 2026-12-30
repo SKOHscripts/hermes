@@ -79,7 +79,9 @@ it wrote in your trackers stays there.
   Version 1.3.0 itself kept no such copy: to go back from it to version 1.2.0, move the file away, start that version, then
   press "Restore the copy of <day>" on the page "Learning", for the last day before the update.
 - **Your profile**: the version before refuses a key that it does not know, such as `learning.load` for version 1.4.0, and names
-  it when it starts; take it out.
+  it when it starts; take it out. If you added a tracker since the update, or changed one on its page, your profile now lists its
+  trackers, in `product`. HERMES kept the one from before beside it, in `~/.config/hermes`: move `profile.json` away, then rename
+  `profile.json.before-product-<day>` to `profile.json`. What you changed in your settings since that day is not in it.
 - When HERMES cannot keep that copy, because the disk is full for example, it changes nothing, says why, and does not
   start: free some space, then start it again, or go on with the version before. For `learning.db` alone, it starts, and
   records nothing until that copy can be kept.
@@ -192,7 +194,8 @@ HERMES only reads a repository of GitHub until you say otherwise. To let it writ
 3. Press "Restart HERMES". Its dry run is on until you turn it off, as after a [first start](#first-start).
 
 When your trackers name their labels each their own way, "Say what your labels mean" has one page for each. The file as it
-was is next to it, with ".bak" after its name.
+was is next to it, with ".bak" after its name. The first time, HERMES keeps it once more, in `profile.json.before-product-<day>`,
+[to go back to the version before](#update).
 
 HERMES does on GitHub what it does on GitLab, with these differences. A milestone has no start date there. HERMES reads
 the "relates to" links of an issue but cannot add nor remove one, as GitHub offers no way to: a "blocked by" link goes

@@ -73,6 +73,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.time.LocalDate
 
 private val RULES = PROFILE_RULES.associateBy { it.key }
 
@@ -116,11 +117,21 @@ private val PRETTY = Json { prettyPrint = true }
 /** The text of the profile file that says [json]. */
 internal fun profileText(json: JsonObject) = PRETTY.encodeToString(JsonObject.serializer(), json) + "\n"
 
-/** Writes [text] in the profile [file], the former one kept beside it as ".bak" (settings R3, label-words R8). */
+/** Whether the profile of this [text] lists its trackers in `product`; one that cannot be read says nothing else, and is taken for one that does. */
+private fun listsItsTrackers(text: String) = runCatching { "product" in Json.parseToJsonElement(text) as JsonObject }.getOrDefault(true)
+
+/**
+ * Writes [text] in the profile [file], the former one kept beside it as ".bak" (settings R3, label-words R8). The last one that names its trackers in
+ * `deliveryTracker` is kept apart too, where no later save writes over it: it is the way back to a version that does not know the new keys (settings R24).
+ */
 internal fun writeProfile(file: Path, text: String) {
     val next = Files.createTempFile(file.parent, file.fileName.toString(), ".new")
     Files.writeString(next, text)
-    if (Files.exists(file)) Files.copy(file, file.resolveSibling("${file.fileName}.bak"), StandardCopyOption.REPLACE_EXISTING)
+    if (Files.exists(file)) {
+        Files.copy(file, file.resolveSibling("${file.fileName}.bak"), StandardCopyOption.REPLACE_EXISTING)
+        val before = file.resolveSibling("${file.fileName}.before-product-${LocalDate.now()}")
+        if (listsItsTrackers(text) && !listsItsTrackers(Files.readString(file)) && !Files.exists(before)) Files.copy(file, before)
+    }
     Files.move(next, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
 }
 

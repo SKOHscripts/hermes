@@ -259,7 +259,9 @@ of the profile for that.
     order and its value;
   - each takes the name that R21 proposes. The page says it before "Add this tracker": "HERMES will call "app" the
     tracker that you have already, to tell them apart. You can change this name on its page.";
-  - the file before is kept as in R3.
+  - the file before is kept as in R3, and once more under its name followed by ".before-product-<day>", which no later
+    save writes over: a HERMES from before refuses the keys of a listed tracker that it does not know (`docs/about/use.md`, "To
+    go back to the version before"). A second change on the same day, once the file was put back, keeps the first copy.
 
   Any change of these pages that gives a tracker another name in the keyring takes its secret there with its address,
   as R13 does: a second tracker of work items, a name changed, the last but one taken out. A secret that an entry of
@@ -475,6 +477,7 @@ of the profile for that.
 - R23: a tracker taken out, the token of the one that is left, and the two that cannot be
   (`TrackerPagesTest.kt::takesATrackerOut`).
 - R24: the conversion, key by key, for each provider (`TrackerFileTest.kt::listsTheTrackersThatAProfileNames`); the
+  file from before kept apart, whatever is saved after (`SettingsPageTest.kt::keepsTheProfileFromBeforeItsTrackersWereListed`); the
   variables named before and after (`TrackerPagesTest.kt::namesTheVariables`); a secret of another address
   (`TrackerPagesTest.kt::carriesNoSecretToAnotherAddress`). On data written by the published 1.4.0, with a GitLab and
   a Redmine, a second tracker added in the application leaves the work items, the links, their ratings, the drafts,
@@ -764,6 +767,9 @@ None: the profile file, its copy ".bak" next to it, and the keyring, where each 
   writes nothing. The user page says to update both together. Rejected: asking for a project that HERMES does not use,
   to please the version before.
 - **The copy ".bak" is the one before the last save**: one level, enough to undo a mistake seen at the next start.
+- **The profile from before `product` is kept apart** (2026-12-30, #461, R24): after two saves ".bak" holds a file that version 1.4.0
+  refuses too, and the way back asked to write the profile again by hand. One copy for that one change, with its day, as those of the data have.
+  Set aside: more levels of ".bak", which would still lose it after a few saves.
 
 ### Open questions
 
