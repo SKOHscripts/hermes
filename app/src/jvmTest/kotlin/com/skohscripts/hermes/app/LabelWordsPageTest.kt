@@ -292,6 +292,27 @@ class LabelWordsPageTest {
         }
     }
 
+    /** label-words R8, R12: a request tracker that HERMES reads whole has its page too, with its own labels, and what is said there changes its conventions alone. */
+    @Test
+    fun saysTheLabelsOfAFollowedTracker() = testApplication {
+        val listed = """{"name": "team-1", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "$API", "project": "group/app"}, {"name": "desk", "provider": "redmine", "apiUrl": "https://requests.example.org", "project": "help", "role": "requests", "history": true}]}, "dependencies": {"workflowStates": ["Doing"]}, "workQueues": {"stateQueues": {"development": ["Doing"]}}}"""
+        val product = parseProduct(listed)
+        for ((one, label) in product.read.zip(listOf("Doing", "priority:High"))) one.deliveryTracker.let {
+            store.replaceProjectCache(it.apiUrl, it.project, listOf(WorkItem(1, "Title", WorkItemState.OPEN, "", labels = listOf(label), createdAt = "2026-01-05T09:00:00Z")), emptyList())
+        }
+        Files.writeString(file, listed)
+        application { labelWordsPage(product.read.map { Reached(it, tracker, writing(it, store), name = it.deliveryTracker.name) }, product, file, store, Notice()) }
+        val client = createClient { followRedirects = false }
+        val html = client.page("$LABELS_PAGE?tracker=desk")
+        assertParts(html, "Tracker: app · desk", "help on", "priority:High")
+        val field = "meaning.${row(html, "priority:High")}"
+        assertTrue(field to "priority.1" in sent(html), "${sent(html)}")
+        assertEquals("$LABELS_PAGE?tracker=desk", client.form(LABELS_PAGE, sent(html)).headers["Location"])
+        val saved = parseProduct(Files.readString(file))
+        assertEquals(listOf("priority:High"), saved.followed.single().dependencies?.priorityScale)
+        assertEquals(product.trackers, saved.trackers)
+    }
+
     /** label-words R13: each circle has its name beside it in its cell, which a narrow page shows, and says its label and number to a screen reader. */
     @Test
     fun namesEachCircle() {

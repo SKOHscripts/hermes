@@ -130,13 +130,13 @@ fun withTrackers(file: JsonObject, trackers: List<JsonObject>): JsonObject =
 fun conventionsOf(file: JsonObject, index: Int): JsonObject = JsonObject(file - "product").under(contextOf(trackersIn(file)[index]))
 
 /**
- * The profile [file] once its tracker [index] reads [next] in place of [conventionsOf] (label-words R8). With several delivery trackers,
+ * The profile [file] once its tracker [index] reads [next] in place of [conventionsOf] (label-words R8). With several trackers read whole,
  * what changes goes in the `context` of this one, and the others read what they did; with one, in the shared conventions, unless its
  * `context` has the key already. A `context` cannot say that a shared key is absent: this key then goes in that of the others.
  */
 fun withConventions(file: JsonObject, index: Int, next: JsonObject): JsonObject {
     val trackers = trackersIn(file)
-    val delivery = trackers.indices.filter { roleOf(trackers[it]) == DELIVERY }
+    val whole = trackers.indices.filter { trackerBoxes(trackers[it]).history }
     val contexts = trackers.mapTo(mutableListOf(), ::contextOf)
     var shared = file
     val was = leaves(conventionsOf(file, index))
@@ -145,12 +145,12 @@ fun withConventions(file: JsonObject, index: Int, next: JsonObject): JsonObject 
     for (path in was.keys - now.keys) {
         contexts[index] = contexts[index].with(path, null)
         val before = shared.leaf(path) ?: continue
-        for (other in delivery - index) if (contexts[other].leaf(path) == null) contexts[other] = contexts[other].with(path, before)
+        for (other in whole - index) if (contexts[other].leaf(path) == null) contexts[other] = contexts[other].with(path, before)
         shared = shared.with(path, null)
     }
     for ((path, value) in now) {
         if (was[path] == value) continue
-        if (delivery.size > 1 || contexts[index].leaf(path) != null) contexts[index] = contexts[index].with(path, value) else shared = shared.with(path, value)
+        if (whole.size > 1 || contexts[index].leaf(path) != null) contexts[index] = contexts[index].with(path, value) else shared = shared.with(path, value)
     }
     return withTrackers(shared, trackers.zip(contexts) { tracker, context ->
         if (context == contextOf(tracker)) tracker else JsonObject(if (context.isEmpty()) tracker - "context" else tracker + ("context" to context))

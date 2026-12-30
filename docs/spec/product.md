@@ -286,7 +286,7 @@ taken alone.
     the page "Settings" (R6, `links.md` R7): the same key reads the work items.
   - The shared conventions are its own, under its `context` (R5), which takes the keys of a request tracker and those of a delivery tracker. The
     addresses of `dependencies.workItemAddress` and `dependencies.requestAddress`, which are those of other trackers, are its own only in its
-    `context`. The page of the label words (`label-words.md`) does not change it.
+    `context`. It has its page of the label words, which changes this `context` alone (`label-words.md` R8, R12).
   - It has no form, whatever its `access`. With the access `write`, HERMES writes there two things: the steering section of a linked request
     (`links.md` R24), as before, and what a person confirms of two work items, a relation or a line in a description (R24, R73, `providers.md` R62). No status,
     no assignee and no day is ever sent. A **dry run** of its own holds back both, on when the tracker is new or gets that access (`dry-run.md` R2): it has its card on

@@ -781,7 +781,7 @@ internal fun Application.trackerPages(saving: Saving, notice: Notice, here: Trac
                 is SecretState.Missing -> message("trackers.token.none")
             }
             // The words of its labels are those of a tracker that HERMES has read.
-            val labels = saving.product.trackers.map { it.deliveryTracker }.find { it.place == was.settings.place }?.let { LABELS_PAGE + if (it.name.isEmpty() || saving.product.trackers.size == 1) "" else "?tracker=${it.name}" }
+            val labels = saving.product.read.map { it.deliveryTracker }.find { it.place == was.settings.place }?.let { LABELS_PAGE + if (it.name.isEmpty() || saving.product.read.size == 1) "" else "?tracker=${it.name}" }
             respondHtml(status) { trackerPage(viewer, name, form, trackers.listed, state, secret.variable.takeIf { secret.of != null && found is SecretState.Variable }, labels, renamed(was, trackers.all), alone = delivers(was) && trackers.all.count(::delivers) == 1) }
         }
         get("/settings/trackers/{name}") {

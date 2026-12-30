@@ -292,7 +292,7 @@ internal fun Application.labelWordsPage(
         val read = runCatching { parseProduct("$json") }.getOrNull() ?: return null to message("settings.unreadable")
         // By its address and its project: the file may give it a name that it does not run with yet, or another one.
         fun DeliveryTrackerSettings.place() = apiUrl to project
-        val profile = if ("product" !in json) read.trackers.single() else read.trackers.find { it.deliveryTracker.place() == of.profile.deliveryTracker.place() } ?: return null to message("labels.notListed")
+        val profile = if ("product" !in json) read.trackers.single() else read.read.find { it.deliveryTracker.place() == of.profile.deliveryTracker.place() } ?: return null to message("labels.notListed")
         val index = if ("product" in json) trackersIn(json).map { trackerBoxes(it).name }.indexOf(profile.deliveryTracker.name) else null
         val refreshed = store.refreshTime(of.profile.deliveryTracker) ?: return null to message("labels.neverRead", message("refresh.button"))
         val own = profile.copy(example = of.profile.example)

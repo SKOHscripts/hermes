@@ -193,9 +193,9 @@ HERMES only reads a repository of GitHub until you say otherwise. To let it writ
    [product specification](../spec/product.md) has an example.
 3. Press "Restart HERMES". Its dry run is on until you turn it off, as after a [first start](#first-start).
 
-When your trackers name their labels each their own way, "Say what your labels mean" has one page for each. The file as it
-was is next to it, with ".bak" after its name. The first time, HERMES keeps it once more, in `profile.json.before-product-<day>`,
-[to go back to the version before](#update).
+When your trackers name their labels each their own way, "Say what your labels mean" has one page for each, that of a
+tracker followed with its history included. The file as it was is next to it, with ".bak" after its name. The first time,
+HERMES keeps it once more, in `profile.json.before-product-<day>`, [to go back to the version before](#update).
 
 HERMES does on GitHub what it does on GitLab, with these differences. A milestone has no start date there. HERMES reads
 the "relates to" links of an issue but cannot add nor remove one, as GitHub offers no way to: a "blocked by" link goes
@@ -291,6 +291,8 @@ the others, which you read, search and count.
    (step 6). Press "Save this tracker", then "Restart HERMES".
 3. Press "Change" again: "Its own conventions" now has the states of the requests, as `status:New` or `status:In progress`.
 4. Go on working: the lists have the requests once all of them are read for the first time. Until then, "Links" is as it was.
+   Then press "Change" once more, and "Say what your labels mean", for the lists to show the priorities of the requests: the usual
+   names are filled in. If words of your own tracker stand there with 0 open work items, press "None" on each. Press "Save", then restart.
 5. Open "Links". Beside each open request that HERMES has read, "Put in “To do”" takes it in your list when your team does this one
    itself. The column "Closed within 6 months" gives its chance, where the past of this Redmine showed that such a word holds; "Training"
    says why when it does not.
