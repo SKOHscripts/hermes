@@ -1,7 +1,11 @@
 package com.skohscripts.hermes.core.learning
 
 import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.guards.blockedBySection
 import com.skohscripts.hermes.core.guards.fold
+import com.skohscripts.hermes.core.profile.DependencySettings
+import com.skohscripts.hermes.core.profile.MarkerSettings
+import com.skohscripts.hermes.core.profile.Profile
 import kotlin.math.ln
 import kotlin.math.sqrt
 
@@ -77,8 +81,47 @@ private val NO_WORD = Regex("[^\\p{L}\\p{N}]+")
 /** The closeness of two texts, between 0 and 1: the mean of the cosine of their words and of that of their sequences of characters. */
 fun closeness(one: ComparedText, other: ComparedText): Double = ((one.words cosine other.words) + (one.characters cosine other.characters)) / 2
 
-/** The text of a work item that is compared: its title and its description, without code, comments of a template, addresses nor references. */
-fun comparedText(item: WorkItem): String = item.title + "\n" + LEFT_OUT.fold(item.description) { text, (part, by) -> part.replace(text, by) }.take(COMPARED_LENGTH)
+/** The text of a work item that is compared: its title and its description, without what HERMES [wrote], code, comments of a template, addresses nor references. */
+fun comparedText(item: WorkItem, wrote: OwnWriting = OwnWriting()): String =
+    item.title + "\n" + LEFT_OUT.fold(wrote.outOf(item.description)) { text, (part, by) -> part.replace(text, by) }.take(COMPARED_LENGTH)
+
+/**
+ * What HERMES writes itself in the descriptions (machine-learning R32): what stands between its markers, those that it has by default and those of these
+ * [profiles], and the blocked-by section, under any heading that they accept.
+ */
+class OwnWriting(profiles: List<Profile> = emptyList()) {
+    private val dependencies = profiles.mapNotNull { it.dependencies }
+    private val tables = (dependencies + DependencySettings()).map { it.tableMarkers }.distinct()
+    private val blocks = ((dependencies + DependencySettings()).map { it.steeringMarkers } + profiles.mapNotNull { it.requestTracker?.steeringSection?.markers } + REQUEST_MARKERS).distinct()
+    private val headings = dependencies.flatMap { it.headings }.distinct()
+
+    /** The [description] without it. */
+    fun outOf(description: String): String {
+        val open = tables.fold(description) { text, one -> text.without(one, " ") }
+        // A section goes on to the next heading: what the team wrote under a block is not in it.
+        val left = blocks.fold(open) { text, one -> text.without(one, NEXT) }
+        return (blockedBySection(left, headings)?.let { left.removeRange(it) } ?: left).replace(NEXT, " ")
+    }
+}
+
+/** A heading in place of a block, which ends the section above it. */
+private const val NEXT = "\n# -\n"
+
+/** The markers that "Settings" gives to the section of a request. */
+private val REQUEST_MARKERS = MarkerSettings("<!-- STEERING-REQUEST:START -->", "<!-- STEERING-REQUEST:END -->")
+
+/** This text with [by] in place of each region between these [markers]; a start without an end opens none (guards § Business rules). */
+private fun String.without(markers: MarkerSettings, by: String): String {
+    val left = StringBuilder()
+    var from = 0
+    while (true) {
+        val start = indexOf(markers.start, from)
+        val end = if (start < 0) -1 else indexOf(markers.end, start + markers.start.length)
+        if (end < 0) return if (from == 0) this else left.append(substring(from)).toString()
+        left.append(substring(from, start)).append(by)
+        from = end + markers.end.length
+    }
+}
 
 /** What more work items of one tracker bear, a title or a line of their texts, is a habit, not a work (product § Errors and edge cases). */
 internal const val HABIT = 5

@@ -500,7 +500,9 @@ and a person applies.
   it does for any other criterion (R29), without a rule of its own. It suggests no release: measured on 2026-12-30, it was right half of
   the time (§ Decisions and pitfalls).
 - **R32.** When texts are compared, the text of a work item is its title, its description and the comments people
-  wrote on it (R39). HERMES compares them **by words**, without any model: the single words, without accents, and the
+  wrote on it (R39). What HERMES wrote itself in a description is no part of it, in any use of the texts: what stands between its
+  markers, those of the profile and those that it has by default, and the blocked-by section, under any heading that the profile
+  accepts (`guards.md` R3 and R4); the two searches still know the default markers alone (§ Decisions and pitfalls). HERMES compares them **by words**, without any model: the single words, without accents, and the
   sequences of 3 to 5 characters inside the words, each weighed by its rarity in the project. It adds a score of the
   **subject labels** (§ Words), apart from the texts, the three scores counting the same: two work items that share a
   subject are closer, all the more as the subject is rare in the project. When a pack is in place (R59), its score is
@@ -1137,7 +1139,7 @@ What R30 and R31 give. Implemented (#222), in `SimilarWork.kt` of `core/product/
 or off, with or without a record, and in a demo.
 
 - **The text** of a work item is its title, without a start such as "[Bug]" or "feat:", then the lines of its description that at most
-  5 work items of its tracker bear: the others are those of a form. The comments are not read.
+  5 work items of its tracker bear: the others are those of a form. What HERMES wrote itself is left out (R32). The comments are not read.
 - **How close** two texts are is the mean of two cosines, by words and by sequences of characters (R32), each term weighed by its
   rarity among the work items of the product. The 100 closest by their words are compared by their characters too, and the 5 closest
   are shown, each of which shares a word that tells something.
@@ -1922,7 +1924,9 @@ the others are planned.
 - R31: a request without work item leads to the search in the tracker of the links, and "Link" keeps the work items that it has
   (`SimilarWorkPageTest.kt::linksARequest`).
 - R32: `TextModelTest.kt::fallsBackToWords`, `TextModelTest.kt::readsTheCommentsWithTheDescription`,
-  `ResemblanceTest.kt::comparesByWordsAndCharacters`, `TextModelTest.kt::usesAPackOnlyWhereItBeatsTheWords`.
+  `ResemblanceTest.kt::comparesByWordsAndCharacters`, `TextModelTest.kt::usesAPackOnlyWhereItBeatsTheWords`; what HERMES wrote
+  itself, by the default markers and by those of the profile (`ResemblanceTest.kt::leavesOutWhatHermesWrote`,
+  `SimilarWorkTest.kt::leavesOutWhatHermesWrote`), and not learned from (`SuggestionsTest.kt::suggestsWhatTheWordsTell`).
 - R58: the learning page shows the source record of a pack from the package, before its download, and a pack that does
   not match it is not loaded (`TextModelTest.kt::showsTheSourceRecordOfAPack`,
   `TextModelTest.kt::refusesAFileThatDoesNotMatchItsRecord`).
@@ -2492,6 +2496,15 @@ The first twenty rows exist; the others are planned.
   - *3 in 10 and not 1 in 10*: any share from 1 in 10 to 1 in 2 holds as many duplicates in these projects, of 380 work items or more. At 1 in 10, 8 work
     items of one title among 50 made their own words common, and a person who typed this title was told that nothing was close.
   - *"Same title as" does not have this condition*: its count was measured without it.
+- **What HERMES wrote is never compared** (2026-12-30, #461, R32). On invented work items, the request that goes with one was hidden by
+  others that shared "blocking" and "Request": the words of the table that HERMES writes in both. This needs no measure of its worth: a
+  text that the tool writes says nothing of the work. It costs 1 s for 50,000 descriptions that all hold a table and a steering block, beside
+  the 6 s that preparing these texts takes.
+  - *Left out before the hidden comments*, which are the markers: without them the table would look like a text of the team.
+  - *The default markers always count*, beside those of the profile: a tracker may hold what another profile, or an older one, wrote. Markers of
+    one's own that a profile no longer names are not known any more.
+  - *The suggested values read the profile, the two searches the default markers alone*: "Look for similar work" and the comparison of two trackers do not
+    give their profiles yet, so the heading and the help line of a blocked-by section, and markers of one's own, are still read there.
 - **An answer about two work items of one tracker stands with those of the product** (2026-12-30, #222): the table `proposal_answer` had the place, so no
   migration. `answersOf` leaves them out: "Product" and the insight K3 are about two trackers.
 - **The blocker read in a mention is withdrawn** (2026-12-30, #222, R51, ML13): of 10,570 mentions between two open work items, in 24 public projects, 21 of
