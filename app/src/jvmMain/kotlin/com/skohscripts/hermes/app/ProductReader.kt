@@ -78,8 +78,8 @@ internal class Reached(
     /** Whether HERMES only reads it. A request tracker that the profile lets it write to gets the steering section of its requests, by "Links" (product R77). */
     val onlyRead: Boolean get() = !tracker.writes && (tracker.pages == null || profile.deliveryTracker.access == Access.READ)
 
-    /** Whether its texts are compared (product R21, machine-learning R30): those of the page "Work items", and those of requests read whole, which their history is for (product R77). */
-    val isCompared: Boolean get() = profile.deliveryTracker.run { followed || Part.BACKLOG in parts }
+    /** Whether its texts are searched (machine-learning R30): those of the page "Work items" or of a tracker of the links, and those of requests read whole, which their history is for (product R77). */
+    val isCompared: Boolean get() = profile.deliveryTracker.run { followed || Part.BACKLOG in parts || Part.LINKS in parts }
 
     /** Whether a page lists its work items: requests read whole for their links and their past alone are read by their number, those that something names (storage R38). */
     val isListed: Boolean get() = tracker.pages == null || profile.deliveryTracker.parts.any { it != Part.LINKS }

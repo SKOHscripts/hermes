@@ -509,8 +509,8 @@ taken alone.
   page "Product" (R44). Two look like it when both were created within 30 days of each other, one at least is open or was
   closed in the last 30 days, and their texts are close (§ Business rules): 0.75 or more, or 0.55 or more when they have
   the same title (compared as in R16). A pair already linked or mentioned (R18, R20), or answered (R23), is not proposed.
-  - The work items are those of the trackers whose parts hold both `backlog` and `links` (R48), and those of a request tracker
-    that is read whole and has `links` (R77).
+  - The work items are those of the trackers that have the part `links` (R48), whatever their other parts: one that is only followed is where a
+    work item has its twin. A request tracker is one of them when it is read whole (R77).
   - Work items of three trackers or more make one proposal when each looks like each of the others. A proposal holds one
     work item of each tracker at most, and a work item is in one proposal at most: the same titles are joined first,
     then the closest texts, and of those as close, the pairs with an open work item.
@@ -1514,7 +1514,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`SameWorkTest.kt::givesTheClosestItems`, `SameWorkPagesTest.kt::givesTheClosestItems`); on the page, a proposal answered in each way
   (`SameWorkPagesTest.kt::proposesTheSameWork`, `SameWorkPagesTest.kt::comparesAgainOnceATrackerIsRead`,
   `SameWorkPagesTest.kt::knowsTheOthersOnceAnEmptyTrackerIsRead`, `SameWorkPagesTest.kt::keepsARefusal`,
-  `SameWorkPagesTest.kt::answersAGroup`, `SameWorkPagesTest.kt::refusesWhatIsNotProposed`); many work items, compared in
+  `SameWorkPagesTest.kt::answersAGroup`, `SameWorkPagesTest.kt::refusesWhatIsNotProposed`); a tracker whose only part is `links`, compared as the
+  others (`SameWorkPagesTest.kt::comparesATrackerOfTheLinksAlone`); many work items, compared in
   the background (`SameWorkPagesTest.kt::comparesManyInTheBackground`); the base keeps the
   answers (`StorageTest.kt::keepsTheAnswersOnTheSameWork`); on the public texts of the measures, at least 90 % of the
   proposals are the same work (acceptance step A2).
@@ -2374,6 +2375,8 @@ repeated for several.
   description, as one of the two trackers is often that of another team.
 - **One dry run for all that is written in the requests** (2026-12-30, #461, R77): the steering section and the relations have the same one, or the
   tracker would be written to by one and held back by the other. It is not that of the page "Links", which was off long before the tracker of the requests came (`dry-run.md`).
+- **A tracker of the links alone is searched** (2026-12-30, #461, R21, R22): the pairs asked for `backlog` too, so a tracker that a team only follows, the very one where it looks for
+  what was asked before, gave nothing. `backlog` puts work items on the lists; `links` says where links are looked for. R26 keeps both parts, as its rows are work items of the lists.
 - **The page "Links" reads the requests one at a time, even when HERMES holds them** (2026-12-30, #461, R77): what is held of a request has neither the name of its batch
   nor the fields that the profile follows (`links.md` R8), so a row made from it would lose them; to be opened again when the list gives them.
 - **A request tracker read whole is a tracker of the product, not a third kind** (2026-12-30, #461, R77, decision 0024): every page, figure and

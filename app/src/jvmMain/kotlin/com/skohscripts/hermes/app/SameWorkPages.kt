@@ -161,8 +161,8 @@ internal class Drawn<T : Any>(
     }
 }
 
-/** Those whose work items may be the same work as one of another (product R21): their texts are compared, and they take part in the links. */
-internal fun compared(trackers: List<Reached>) = trackers.filter { it.isCompared && Part.LINKS in it.profile.deliveryTracker.parts }
+/** Those whose work items may be the same work as one of another (product R21): those that take part in the links, whatever their other parts. */
+internal fun compared(trackers: List<Reached>) = trackers.filter { Part.LINKS in it.profile.deliveryTracker.parts }
 
 /** The work items of the [product] whose texts are compared (product R21). */
 internal class SameWorks(private val product: List<Reached>, private val store: LocalStore, today: () -> LocalDate) {

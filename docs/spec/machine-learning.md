@@ -487,7 +487,7 @@ and a person applies.
 - **R30.** (ML9) When a person asks for the **similar work** of a work item, or of a title that they type before they create one,
   HERMES lists the 5 work items whose texts are the closest to it, open or closed, the closest first, each with its state
   and its release, in one tracker or in all those of the product. It asks for no level and claims nothing: the page says how often such
-  lines hold a known duplicate. These trackers are those of the page "Work items", and a request tracker that is read whole (`product.md` R77). When an open work item has the **same title** as one created before it, by the rule of § Similar work, and the
+  lines hold a known duplicate. These trackers are those that have the part `backlog` or `links` (`product.md` R48), and a request tracker that is read whole, whatever its parts (`product.md` R77). When an open work item has the **same title** as one created before it, by the rule of § Similar work, and the
   same title, HERMES says "Same title as #<n>" on its form and in "Categorise"; "Not the same" is remembered. Both
   compare texts and learn nothing: they are there with learning on or off. HERMES closes and merges nothing, and links two work items only
   on "Link". A line has "Put in “To do”" too, when its tracker is not in "To do" (`work-queues.md` R43). It compares 10,000 texts at most, and
@@ -1935,7 +1935,7 @@ the others are planned.
   `SimilarWorkTest.kt::leavesOutWordsThatTellNothing`, `SimilarWorkTest.kt::readsTheTextsOnce`,
   `SimilarWorkTest.kt::keepsATitleThatManyBear`, `SimilarWorkTest.kt::saysTheSameTitle`, `SimilarWorkTest.kt::forgetsAnOldClosing`,
   `SimilarWorkTest.kt::saysNothingInACrowd`, `SimilarWorkPageTest.kt::findsFromATitle`, `SimilarWorkPageTest.kt::linksInTheTracker`,
-  `SimilarWorkPageTest.kt::findsInTheProduct`, `SimilarWorkPageTest.kt::saysTheSameTitle`, `SimilarWorkPageTest.kt::opensToWhoMayRead`); in time, a page leaving many work items to the background
+  `SimilarWorkPageTest.kt::findsInTheProduct`, `SimilarWorkPageTest.kt::searchesATrackerOfTheLinksAlone`, `SimilarWorkPageTest.kt::saysTheSameTitle`, `SimilarWorkPageTest.kt::opensToWhoMayRead`); in time, a page leaving many work items to the background
   (`SimilarWorkPageTest.kt::leavesManyToTheBackground`) and
   (`PastBudgetTest.kt::searchesAmongTenThousandWorkItems`).
 - R31: a request without work item leads to the search in the tracker of the links, and "Link" keeps the work items that it has
