@@ -287,8 +287,8 @@ then shadow run with zero difference, then done.
   one wave by issue, in the order of
   [decision 0018](../decisions/0018-corrected-dates-and-origin-of-figures.md): the forecasts, with the corrected
   dates and the usual additions (#220), the proposals from the texts (#222), the flow and the pace that drops (#221),
-  the load by person (#223). All are done on 2026-12-30 but the rest of #222: the values learned from the texts of the
-  project. Closing and reopening a work item from HERMES, on its own, is done (#224).
+  the load by person (#223). All are done on 2026-12-30, the values learned from the texts of the project last (#466). One
+  choice of the owner stays in #222: the pack of vectors to download. Closing and reopening a work item from HERMES, on its own, is done (#224).
 
 ## Risks
 
