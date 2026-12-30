@@ -58,10 +58,17 @@ opened the window: `hermes` now does it, so start it once from its folder and pr
 applications menu to open it, and add `--no-window` where you started `hermes` as a service.
 
 **To go back to the version before.** An older HERMES refuses the data that a newer one has upgraded, so from version
-1.3.0 HERMES keeps a checked copy of `hermes.db` before each change of its format, in `~/.local/share/hermes/backups`:
-`hermes-v11-<day>.db` is the one that version 1.2.0 opens, encrypted as your data is, and the 3 newest stay. Quit HERMES,
-delete `hermes.db` and any file whose name starts with `hermes.db-`, move the copy to `~/.local/share/hermes/hermes.db`,
-then install the version before: the lines of the installation, with `releases/download/v1.2.0` in place of
+1.3.0 HERMES keeps a checked copy of `hermes.db` before each change of its format, in `~/.local/share/hermes/backups`,
+encrypted as your data is; the 3 newest stay. Each version opens its own copies:
+
+| To go back to | Copy of `hermes.db` | Copy of `learning.db` |
+|---|---|---|
+| 1.3.0 | `hermes-v15-<day>.db` | `learning-v3-<day>.db` |
+| 1.2.0 | `hermes-v11-<day>.db` | none: see "The history" below |
+
+First check that the copy is there, and take the newest of its number. Quit HERMES, move `hermes.db` away, and any file
+whose name starts with `hermes.db-`, then move the copy to `~/.local/share/hermes/hermes.db`. Do the same with the history,
+below, then install the version before: the lines of the installation, with `releases/download/v1.3.0` in place of
 `releases/latest/download`. What you did in HERMES since the update is lost, your settings and your links among it; what
 it wrote in your trackers stays there.
 
