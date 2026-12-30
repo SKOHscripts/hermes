@@ -42,11 +42,13 @@ internal enum class SignUnread { NOT_RECORDED, READING, YOUNG, NO_PAST, NO_PRODU
 /**
  * What the signs say of the product (insights § The kinds): the [insights], the trackers where K4 is [unread], each with the reason, those where
  * it did not pass its gate, [hidden], with what it was worth there (R9), `null` standing for the releases of the product, and the kinds that did not pass theirs over the whole product, [notRight].
+ * The releases of the product that are due and not counted whole are [uncounted]: K4 is not checked for them (R17).
  */
 internal class Signed(
     val insights: List<Insight>, val unread: Map<Reached?, SignUnread>, val hidden: Map<Reached?, Reliability>, val notRight: Map<InsightKind, Reliability>,
     /** The corrected chance of each release that was read, held or not, by its tracker and its title, and that of each release of the product (R13). */
     val chances: Map<Pair<String?, String>, Int>, val productChances: Map<Long, Int>,
+    val uncounted: List<ReleaseCount>,
     /** The trackers where K10 is not checked, each with the reason, `null` for all of them. */
     val noPace: Map<Reached?, SignUnread>,
 )
@@ -85,6 +87,7 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
         val hidden = mutableMapOf<Reached?, Reliability>()
         val chances = mutableMapOf<Pair<String?, String>, Int>()
         val productChances = mutableMapOf<Long, Int>()
+        val uncounted = mutableListOf<ReleaseCount>()
         val read = read()
         for (one in trackers) {
             val items = read.items.getValue(one)
@@ -104,7 +107,7 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
             }
         }
         val pastOfProduct = trackers.firstNotNullOfOrNull { it.record?.past }?.ofProduct
-        val ofProduct = if (read.items.values.sumOf { it.size } < SIGN_ITEMS) emptyList() else lateProduct(read, day, productChances) { if (pastOfProduct?.releases.orEmpty().none { it.project == PRODUCT }) unread[null] = SignUnread.NO_PRODUCT_PAST }
+        val ofProduct = if (read.items.values.sumOf { it.size } < SIGN_ITEMS) emptyList() else lateProduct(read, day, productChances, uncounted) { if (pastOfProduct?.releases.orEmpty().none { it.project == PRODUCT }) unread[null] = SignUnread.NO_PRODUCT_PAST }
         val replays = pastOfProduct?.chancesHeld(PRODUCT).orEmpty().map { (chance, held) -> Replay(chance < UNLIKELY, !held) }
         val worth = reliability(replays, publicLate(0))
         if (worth.signHere && !worth.passes) hidden[null] = worth else {
@@ -123,7 +126,7 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
             val (found, worth) = withContext(Dispatchers.Default) { drops(read, day, noPace) }
             if (worth.passes) insights += found else notRight[InsightKind.K10] = worth
         }
-        last = asked to Signed(insights, unread, hidden, notRight, chances, productChances, noPace)
+        last = asked to Signed(insights, unread, hidden, notRight, chances, productChances, uncounted, noPace)
     }
 
     /** K10 in each tracker that is [read], on the last whole day before it was: without what was done since, its pace would seem to drop. With what it was worth over all of them, and [noPace], where it is not checked [today]. */
@@ -158,14 +161,16 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
 
     /**
      * K4 on [day] for the releases of the product (insights § The kinds): those that hold too much among what is [read], in the order they were made.
-     * The [chances] of all of them are kept, and [noPast] is told when one could be checked and had no chance, for want of a delivered one.
+     * The [chances] of all of them are kept, as those that are not counted whole, [uncounted], and [noPast] is told when one could be checked and had no chance, for want of a delivered one.
      */
-    private suspend fun lateProduct(read: ItemsRead, day: kotlinx.datetime.LocalDate, chances: MutableMap<Long, Int>, noPast: () -> Unit): List<Insight> {
+    private suspend fun lateProduct(read: ItemsRead, day: kotlinx.datetime.LocalDate, chances: MutableMap<Long, Int>, uncounted: MutableList<ReleaseCount>, noPast: () -> Unit): List<Insight> {
         val known = trackers.flatMap { read.items.getValue(it) }.associateBy { it.ref }
         val (lines, dates) = withContext(Dispatchers.IO) {
             val book = store.keptReleases(product, read.cached)
             val names = trackers.map { it.name }
-            val counts = book?.counts.orEmpty().filter { one -> one.complete && one.remaining > 0 && one.due.let { it != null && it.date >= day } && one.left().all { it in known } && one.milestones.all { it.source!!.name in names } }
+            val (whole, partial) = book?.counts.orEmpty().filter { one -> one.due.let { it != null && it.date >= day } && one.milestones.all { it.source!!.name in names } }.partition { it.complete }
+            uncounted += partial
+            val counts = whole.filter { one -> one.remaining > 0 && one.left().all { it in known } }
             if (counts.isEmpty()) return@withContext emptyList<ReleaseLine>() to null
             val cached = product.associateWith { read.cached[it] ?: store.workItemsOf(it) }
             counts.map { book!!.line(it, day) } to ProductDates(store, product, cached, emptyList(), day, shared = false)

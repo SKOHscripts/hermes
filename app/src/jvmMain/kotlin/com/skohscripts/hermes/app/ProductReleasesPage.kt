@@ -323,6 +323,10 @@ private fun percent(value: Int) = message("readiness.percent", "$value")
 private fun doneOf(items: List<CountedItem>) = message("readiness.doneUnder", "${items.count { it.done }}", "${items.size}")
 private fun growthText(growth: ReleaseGrowth?, unread: List<String>): String = growth?.percent?.takeIf { unread.isEmpty() }?.let { "+${percent(it)}" } ?: NO_VALUE
 
+/** What keeps a product release from being counted whole, a sentence for each (product R67). */
+internal fun ReleaseCount.lacksText(): List<String> = lacks.map { (name, lack) -> message("productRelease.lack.${lack.name.lowercase()}", name) } +
+    parts.filter { it.state == PartState.KEPT_OUT || it.state == PartState.NO_TRACKER }.map { message("productRelease.state.${it.state.name.lowercase()}", it.named()) }
+
 /** What the page of a product release shows under its title, on [today] (product R67). */
 private fun FlowContent.releaseBody(dated: DatedRelease, dates: ProductDates, book: ReleaseBook, asked: Asked, insights: (FlowContent.() -> Unit)?, today: Day) = section("dashboard") {
     val line = dated.line
@@ -342,9 +346,7 @@ private fun FlowContent.releaseBody(dated: DatedRelease, dates: ProductDates, bo
     }
     if (!count.complete) p {
         chip(message("productRelease.incomplete"), "watch")
-        val lacks = count.lacks.map { (name, lack) -> message("productRelease.lack.${lack.name.lowercase()}", name) } +
-            count.parts.filter { it.state == PartState.KEPT_OUT || it.state == PartState.NO_TRACKER }.map { message("productRelease.state.${it.state.name.lowercase()}", it.named()) }
-        +" ${lacks.joinToString(" ")} ${message("productRelease.notRecorded")}"
+        +" ${count.lacksText().joinToString(" ")} ${message("productRelease.notRecorded")}"
     }
     section("card") {
         attributes["aria-label"] = message("dashboard.figures", line.release.name)

@@ -553,6 +553,8 @@ private fun FlowContent.checks(sight: Sight) {
                     }
                     if (key != null) settingLink((one ?: insights.trackers.first()).profile, key, sight.viewer)
                 }
+                val uncounted = if (kind == InsightKind.K4) sight.found.signed?.uncounted.orEmpty() else emptyList()
+                if (uncounted.isNotEmpty()) under { +message("insight.uncounted", uncounted.joinToString(", ") { it.release.name }, uncounted.flatMap { it.lacksText() }.distinct().joinToString(" ")) }
             }
         }
     }

@@ -64,7 +64,9 @@ Corrected by the past releases ([0018](0018-corrected-dates-and-origin-of-figure
 enough past, the gap closes: the P85 holds 77 times in 100 [68; 85] for the first line, 78 for the main tracker alone,
 87 for one pot. The first line still has the smallest error, by a gap that stays uncertain: +9 % [0; +17] for the main
 tracker alone, +11 % [-2; +27] for one pot. It is also the only one that says which tracker ends last, and the closest
-to 85 before a product has a past.
+to 85 before a product has a past. _On 2026-12-30, on 79 shared releases of 5 other products, public ones, the first line is the
+closest again: +19 % [8; 34] for the main tracker alone, and +12 % [7; 17] for one pot, which costs far less there than here
+(`product.md` A3)._
 
 | Use | On the history of | Result |
 |---|---|---|
@@ -106,10 +108,12 @@ Proposed to the owner on 2026-12-26.
    product completing the tracker, and the other selected projects completing the product. This replaces, in 0018 and
    `machine-learning.md` R10, the weight of 0.5 that stopped at 300 examples or 15 releases: no threshold where a
    figure jumps, and as good or better everywhere it was measured. _Since 2026-12-29, for the dates, public releases that
-   HERMES ships complete the others up to these 5 (`machine-learning.md` R10)._
+   HERMES ships complete the others up to these 5 (`machine-learning.md` R10)._ _Since 2026-12-30 the bound of 30 examples
+   is withdrawn: the days that ship read the past of their own project alone (`product.md` R37)._
 9. **"The projects of the product" becomes a reach**, and the default one for the texts and the labels. **No loss of
    precision is a check, not a hope**: the replay compares each tracker with its own history alone, and the tracker
-   goes back to it, for that use, when the product harms it.
+   goes back to it, for that use, when the product harms it. _Since 2026-12-30 it is a reach for the dates; the default for
+   the texts and the labels waits for the measure of the packs (`product.md` R38, #222)._
 10. **The load by person covers the product**, with its right and its switch as they are. HERMES still suggests no
     assignee ([0013](0013-learning-record-and-proposals.md), `machine-learning.md` R34).
 11. **Several trackers are read-only unless the profile says otherwise**, tracker by tracker: this is the list of

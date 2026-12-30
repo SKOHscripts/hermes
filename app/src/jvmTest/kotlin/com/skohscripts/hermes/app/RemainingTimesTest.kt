@@ -78,13 +78,13 @@ class RemainingTimesTest {
     }
 
     /** Runs [check] on the pages of an installation, once the work items of the project and, with [history], their past were read. */
-    private fun pages(items: List<Lived>, profile: Profile = example, history: Boolean = true, recorded: Boolean = true, shared: Boolean = false, check: suspend Pages.() -> Unit) {
+    private fun pages(items: List<Lived>, profile: Profile = example, history: Boolean = true, recorded: Boolean = true, shared: Boolean = false, name: String? = null, check: suspend Pages.() -> Unit) {
         val store = LocalStore.open(dir.resolve("hermes.db"), clock)
         val record = if (recorded) openRecord(profile, dir, err::add, clock, milestones = store::milestones) else null
         val roles = RoleStore(store, rounds = 1000)
         val share = ShareLink(store, roles)
         val tracker = tracker(items)
-        val trackers = listOf(Reached(profile, tracker, writing(profile, store), record))
+        val trackers = listOf(Reached(profile, tracker, writing(profile, store), record, name))
         testApplication {
             application {
                 if (shared) install(RoleGate) {
@@ -150,6 +150,18 @@ class RemainingTimesTest {
         dir = createTempDirectory("remaining-times-test")
         pages(open + old) { assertFalse("learned" in said("/work-items/1/edit")) }
         assertEquals(emptyList(), err)
+    }
+
+    /** product R42: in a product of several trackers, "Where this comes from" names the one whose past gives the days, for both of them; alone, it says no more than before. */
+    @Test
+    fun namesTheTrackerThatTeaches() {
+        val said = "Only the past work items of app count, not those of the other trackers of the product."
+        pages(open + past(8) { 5 + it }, name = "app") {
+            val origin = said("/work-items/app/1/edit").substringAfter("Where this comes from")
+            assertEquals(3, origin.split(said).size, origin)
+        }
+        dir = createTempDirectory("remaining-times-test")
+        pages(open + past(8) { 5 + it }) { assertFalse("Only the past work items" in said("/work-items/1/edit")) }
     }
 
     /**

@@ -275,6 +275,9 @@ changes, what to do, and how often it was right. The person reads five lines, an
     (key `learning.record`, with the link to that setting), that it is reading the past releases again, that it needs 60
     work items at least, or that the project has no past release to learn from yet, with the size that makes one: a
     project that closed twenty small ones has none, and so no chance to give (`machine-learning.md` R65).
+  - A release of the product whose due date has not passed and that HERMES cannot count whole (`product.md` R67) has no
+    chance. The line of K4 names those and says why, tracker by tracker: "The product releases that HERMES cannot count
+    whole are not checked: Spring. lib: the last refresh did not read the parents of its work items."
   - With several trackers, the line names those that were not checked. A kind that none of them allows is not counted
     among those that were checked (R4).
   - K5 to K8 and K10 need the work items of the cache alone: they are there with the learning and its record off. That of K5 to K8 says
@@ -765,7 +768,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 - R17: the page is the same without learning (`InsightsPageTest.kt::worksWithoutLearning`); what was not checked
   (`InsightsPageTest.kt::saysWhatWasNotChecked`, `InsightsPageTest.kt::followsTheLinksBetweenTrackers`,
   `InsightsTest.kt::saysWhyTheLinksAreNotKnown`, `LateReleasesPageTest.kt::saysWhyNothingIsPredicted`,
-  `LateProductReleasesPageTest.kt::saysWhyTheyAreNotChecked`, `TrendsPageTest.kt::saysWhyNothingIsPredicted`); the kinds
+  `LateProductReleasesPageTest.kt::saysWhyTheyAreNotChecked`,
+  `LateProductReleasesPageTest.kt::namesThoseThatAreNotCountedWhole`, `TrendsPageTest.kt::saysWhyNothingIsPredicted`); the kinds
   that the profile hides (`InsightsTest.kt::hidesTheKindsOfSeveralTrackers`); the keys and their bounds
   (`ProfileTest.kt::readsWhatTheInsightsWatch`).
 - R18: each kind has one test where it holds and one just under its threshold: K1
