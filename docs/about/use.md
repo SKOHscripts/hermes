@@ -469,7 +469,9 @@ items that you tick, or with another due date: nothing is written, and you can s
 It follows what past releases of that size took: without half of its work, a release of up to 81 open work items comes
 about a fifth earlier. "Where this comes from" explains each figure. Then come the open items by workflow state, a
 burn-up chart of the scope and of what is delivered with the projection, drawn from what
-each refresh saw of the release from the first one on, and a go/no-go list of six checks before the release. The panel
+each refresh saw of the release from the first one on, and a go/no-go list of six checks before the release. From
+version 1.5.0, when HERMES sees that the release holds too much, it says so under these checks, whose answer stays the
+same. The panel
 "Team flow" of the page of work items gives the pace of the team, its delivery time (the days within which 85 % of the
 closed work items were delivered) and the stuck work items, each judged by its days in its state: "state::doing, 23 d, unusually
 long: 9 past stays in 10 were over by day 14". It lists the least usual ones first, and compares with the delivery time a state that has fewer
@@ -633,24 +635,25 @@ Try it on invented data with `hermes --demo`; the rules are in the
 
 The "What HERMES sees" page points out what your links and your plan say and no list shows: a work item that holds three
 others or more, directly or by a chain; one planned in a release that ends before the one of its blocker; one that waits
-for a work item put off, or closed without being done; work items that wait for each other in a circle. It also points out what will
-probably go wrong: a release with less than one chance in two to be done by its due date, by what your past releases
-really took. HERMES then names the fewest work items to move to the next release for a chance of 85 %, from the end of
-"To do", when half of the work left is enough, which is rare, and the date to give the release otherwise. This one needs
-a delivered release and 60 work items in the history that HERMES records. From version 1.5.0, four other signs need 60 work items only: more
-is opened than closed for 12 weeks; open work items that nobody planned nor waits for are so old that yours are hardly
-ever done from that age on; a theme
-or a type brings far more new work items than usual in 4 weeks; the work items of a theme or a type are done within 90
-days less often than the others. Their buttons open the list of the work items to look at, or tick the oldest ones, for you to
-give them a release. HERMES says how often each sign was right, on your project
-once it has seen 20 cases there, on public projects before; a sign is not shown where it is right less than once in two,
-or no more often than without it. Each insight
-gives the fact with its figure, what it changes, what HERMES suggests, and the work items that it comes from. Its button
-opens the form that makes the change, filled in: nothing is written until you save. "Put aside" hides it for four weeks
-("Later"), or until its figure grows by half ("Not useful"), with a reason if you like, which stays on your machine. The
-page ends with what HERMES checks, and says what it could not check and why. It names nobody. The keys are under
-`insights` in your profile: the labels that mean "postponed", from how many work items one is said to hold the others,
-how many insights the page shows, and the checks to leave out. The rules are in the
+for a work item put off, or closed without being done; work items that wait for each other in a circle. It also points
+out what will probably go wrong: a release with less than one chance in two to be done by its due date, by what your
+past releases really took. HERMES then names the fewest work items to move to the next release for a chance of 85 %,
+from the end of "To do", when half of the work left is enough, which is rare, and the date to give the release
+otherwise. This one needs a delivered release and 60 work items in the history that HERMES records. From version 1.5.0,
+with several trackers, it reads the releases of the product too, and says what to move in each tracker. Four
+other signs, from the same version on, need 60 work items only: more is opened than closed for 12 weeks; open work items that nobody planned
+nor waits for are so old that yours are hardly ever done from that age on; a theme or a type brings far more new work
+items than usual in 4 weeks; the work items of a theme or a type are done within 90 days less often than the others.
+Their buttons open the list of the work items to look at, or tick the oldest ones, for you to give them a release.
+HERMES says how often each sign was right, on your project once it has seen 20 cases there, on public projects before; a
+sign is not shown where it is right less than once in two, or no more often than without it. Each insight gives the fact
+with its figure, what it changes, what HERMES suggests, and the work items that it comes from. From version 1.5.0, when
+following a fact takes work out of a release, HERMES also says by how many days its cautious date comes earlier, and
+what its chance becomes. Its button opens the form that makes the change, filled in: nothing is written until you save.
+"Put aside" hides it for four weeks ("Later"), or until its figure grows by half ("Not useful"), with a reason if you
+like, which stays on your machine. The page ends with what HERMES checks, and says what it could not check and why. It
+names nobody. The keys are under `insights` in your profile: the labels that mean "postponed", from how many work items
+one is said to hold the others, how many insights the page shows, and the checks to leave out. The rules are in the
 [insights specification](../spec/insights.md).
 
 "To do", "Releases", the page of a release, "Themes", the report of a theme, the page of a subject and "Product" show, above

@@ -742,8 +742,8 @@ taken alone.
     folded, how the trials are drawn.
   - "Each tracker at its own pace" is a table of the trackers with a work item in the release: what remains, its median
     and its cautious date, and how often it ends last (R33); without a date, the reason of R34, or "nothing remains".
-  - Then come, as on the page of a release of one tracker (`machine-learning.md` § The page of a release), the insights
-    about a work item of the release (`insights.md` R3) and the folded panels: "By when, really?" (R48 there) on the
+  - Then come, as on the page of a release of one tracker (`machine-learning.md` § The page of a release), the insight
+    that this release holds too much, those about a work item of it (`insights.md` R3), and the folded panels: "By when, really?" (R48 there) on the
     corrected dates, "What if" (R49 there), whose work items are written as in R3 and which gives no projected end, and
     "Where this comes from" (R42). Where the first two name the pace of the team, they say "each tracker at its own pace".
     A shared view has the dates of the trials and "What if" alone.
@@ -767,7 +767,8 @@ taken alone.
   - "New product release", folded on "Product", and "Change this release", folded on its page, ask for the name, the due
     date, the milestones, each with its tracker, the open ones first and the closed ones folded, and the parents, as
     "wip#73, app#12". The form of a change has a box ticked for each part, those that bring nothing included: what is
-    left unticked is taken out, and nothing else is.
+    left unticked is taken out, and nothing else is. Opened by an insight, it is unfolded, with the due date that the
+    insight fills in, says so, and comes back to the insights once saved (`insights.md` R10).
   - "Set aside", on its page, takes a product release out of every list and figure. It deletes nothing: "Set aside
     (<n>)", folded on "Product", lists them, each with "Take back", which gives it back with its parts and its burn-up.
   - A name that is empty, no part, a date that is not one, a parent that the cache does not hold and a part that is no
@@ -1008,8 +1009,8 @@ taken alone.
   for another tracker" (R26); the product releases with their dates (R29, R33); "To confirm" (R21, R27, R29 and, for
   the administrator, R32), each with its reason. A product of one tracker has no such page, and its address answers
   404.
-  - First comes the block of the insights about two trackers or more (`insights.md` R3); what the providers lack (R47)
-    is last. "To confirm" has the proposals of R29, those of R21 and those of R32.
+  - First comes the block of the insights about two trackers or more, a product release that holds too much included
+    (`insights.md` R3); what the providers lack (R47) is last. "To confirm" has the proposals of R29, those of R21 and those of R32.
   - The proposals of R21 are a table of their own: the work items, each with its title and "(closed)" when it is; the reason,
     "the same title" or "close texts", with the closeness; the answer (R23). The 20 closest are shown, the same titles
     first, and the page says how many there are in all. The field of R22 and the answers given (R70) follow.
@@ -1807,7 +1808,8 @@ page says is written (R24), and `by`, "hand" for what HERMES did not propose (R7
 (R22) and `with` (R72);
 `GET /product/subjects/<name>`, with `tracker=<name>` for the filter; `POST /product/subjects/<name>` with the fields
 `label`, "<name of the tracker> <label>", and `in`, "yes" or "no" (R65); `POST /product/people`, with the field `account`
-twice, "<name of the tracker> <username>", and `answer`, "same", "apart" or "back" (R74); `GET /product/releases/<id>`; `POST /product/releases` and `/product/releases/<id>`, with the
+twice, "<name of the tracker> <username>", and `answer`, "same", "apart" or "back" (R74); `GET /product/releases/<id>`, with `from=insights` and
+`fill-dueDate` when an insight opens it; `POST /product/releases` and `/product/releases/<id>`, with the
 fields `name`, `dueDate`, `part` for each part ticked and `parents`; the first takes the answer to a proposal too, with
 its `part`s and `answer`, "together" or "apart"; `POST /product/releases/<id>/aside`, with `aside`, "yes" or "no" (R68).
 The address of a work item takes the name of its tracker,

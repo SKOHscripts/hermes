@@ -53,7 +53,8 @@ internal fun Application.releasePages(
         }
         val dashboard = shown?.first
         dashboard?.added?.takeUnless { it.by.trial.verdict == Verdict.REFUSED }?.let { of?.record?.showed(ADDITIONS, mapOf(title to Json.encodeToString(Additions.serializer(), it.range))) }
-        val block = dashboard?.let { insights.block(call, store) { insight -> insight.release?.let { it.tracker == of?.name && it.title == title } ?: (insight.ofWorkItems && insight.items.any { it.ref.tracker == of?.name && it.item.milestone == title }) } }
+        val block = dashboard?.let { insights.block(call, store) { insight -> insight.release?.let { (of?.name to title) in it.parts } ?: (insight.ofWorkItems && insight.items.any { it.ref.tracker == of?.name && it.item.milestone == title }) } }
+        val beside = dashboard?.gate?.let { insights.tooMuch(call, store) { (of?.name to title) in it.parts } }
         // Of the record, which a shared view does not read; a release that is over moves no more (machine-learning R50).
         val drift = dashboard?.takeIf { call.viewer?.shared != true && it.row.remaining > 0 && it.row.milestone?.open != false }?.let { of?.record?.timeline?.drift(title, of.profile.holidays(it.releases.today)) }
         val said = notice.take()
@@ -75,7 +76,7 @@ internal fun Application.releasePages(
                     p { +message(if (reading && shown?.second == null) "refresh.first" else "releasePage.unknown") }
                     return@page
                 }
-                versionDashboard(address, dashboard, asked, block, drift)
+                versionDashboard(address, dashboard, asked, block, beside, drift)
             }
         }
     }

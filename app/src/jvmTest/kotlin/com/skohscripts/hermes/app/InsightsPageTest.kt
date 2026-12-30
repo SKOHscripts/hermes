@@ -93,10 +93,12 @@ class InsightsPageTest {
         return Reached(profile, behindAccess(delivery, dryRun.lock(tracker)), dryRun, name = name)
     }
 
-    private fun pages(vararg trackers: Reached, roles: RoleStore? = null, notHere: List<String> = emptyList(), check: suspend (HttpClient) -> Unit) = testApplication {
+    private fun pages(vararg trackers: Reached, roles: RoleStore? = null, notHere: List<String> = emptyList(), weighed: Boolean = false, check: suspend (HttpClient) -> Unit) = testApplication {
+        val insights = Insights(trackers.toList(), store) { day }
+        if (weighed) insights.weigh()
         application {
             if (roles != null) install(RoleGate) { this.roles = roles }
-            insightsPage(Insights(trackers.toList(), store) { day }, store, notice, notHere)
+            insightsPage(insights, store, notice, notHere)
             backlogEdit(trackers.toList(), store, notice, errors::add)
         }
         check(createClient { followRedirects = false })
@@ -478,6 +480,35 @@ class InsightsPageTest {
         val label = "HERMES does not know which work items are put off: name the labels that say so in insights.postponed."
         pages(reached(fake)) { client -> assertFalse(label in said(client.page())) }
         pages(reached(fake, example)) { client -> assertParts(client.page(), "$label <a href=\"/settings#has:insights\">Settings</a>") }
+    }
+
+    /**
+     * insights R5: closing what is done elsewhere takes it out of its release: the page says what this changes, by the trials alone where HERMES records nothing, with the link that
+     * compares the two on the page of the release; it says it in French too.
+     */
+    @Test
+    fun saysWhatClosingChanges() {
+        fun of(name: String) = profile.copy(deliveryTracker = profile.deliveryTracker.copy(name = name, project = "group/$name"))
+        fun twin(number: Long, open: Boolean) = item(number, open = open, release = soon.takeIf { open }).copy(title = "Export the report", createdAt = if (open) "2026-03-01T08:00:00Z" else "2026-03-03T08:00:00Z", closedAt = "2026-03-10T08:00:00Z".takeIf { !open })
+        // One a week.
+        val done = (0..30L).map { item(100 + it, open = false).copy(createdAt = "2025-01-01T08:00:00Z", closedAt = "${day.minusDays(7 * it + 2)}T08:00:00Z") }
+        val app = fake(done + listOf(twin(12, open = true), item(13, release = soon), item(14, release = soon)), "group/app")
+        val trackers = arrayOf(reached(app, of("app"), "app"), reached(fake(listOf(twin(7, open = false)), "group/lib"), of("lib"), "lib"))
+        pages(*trackers, weighed = true) { client ->
+            val html = client.page()
+            assertInOrder(said(html), "It may already be done. Without app#12, the cautious date of 0.1 · app comes 8 days earlier, on 2026-04-01.", "These figures come from the same trials", "Compare 0.1 · app with this change")
+            assertFalse("The release that takes it" in said(html))
+            assertParts(html, "<a href=\"/milestones/app/0.1?without=12#what-if\">")
+        }
+        try {
+            useLanguage("fr")
+            pages(*trackers, weighed = true) { client ->
+                val text = said(client.page()).replace(Regex("\\p{Z}+"), " ")
+                assertInOrder(text, "Sans app#12, la date prudente de 0.1 · app arrive 8 jours plus tôt, le 2026-04-01.")
+            }
+        } finally {
+            useLanguage("en")
+        }
     }
 
     /** insights R15: with several trackers the page covers them all: a work done elsewhere is pointed out, each work item leads to its own tracker, whose form closes it; the kinds, the days and the trackers left out are said once. */

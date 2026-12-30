@@ -378,8 +378,10 @@ private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section(
     }
 }
 
-/** What the page of a release, at [address], shows of [dashboard] under its title (forecast R17 to R20, R35), with the block of its [insights], what the address [asked] and its [drift]. */
-internal fun FlowContent.versionDashboard(address: String, dashboard: VersionDashboard, asked: Asked, insights: (FlowContent.() -> Unit)?, drift: Drift? = null) = section("dashboard") {
+/** What the page of a release, at [address], shows of [dashboard] under its title (forecast R17 to R20, R35), with the block of its [insights], what they say [beside] the checks of the go/no-go, what the address [asked] and its [drift]. */
+internal fun FlowContent.versionDashboard(
+    address: String, dashboard: VersionDashboard, asked: Asked, insights: (FlowContent.() -> Unit)?, beside: (FlowContent.() -> Unit)? = null, drift: Drift? = null,
+) = section("dashboard") {
     val row = dashboard.row
     val milestone = row.milestone
     // The line under the title: the risk first, then the dates of the milestone and the way to the tracker.
@@ -453,6 +455,7 @@ internal fun FlowContent.versionDashboard(address: String, dashboard: VersionDas
                 }
             }
         }
+        beside?.invoke(this)
     }
 }
 

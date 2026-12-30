@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.core.insights
 
+import com.skohscripts.hermes.core.product.ItemRef
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 
@@ -14,27 +15,42 @@ const val LIKELY = 85
 private const val FAR_DAYS = 3_650
 
 /**
- * A release that holds too much (insights K4): its [title] in its [tracker], its [due] date and its corrected [chance] to hold it, the
- * numbers of the work items that are [left] in it, and its corrected cautious [date], `null` beyond the horizon. Without [spare] of these
- * its chance is [then], and [next] is the release that they would go to, `null` without one.
+ * What a release of the product is made of (product R29), beside its [id]: its [parts], the releases of its trackers, by the name of the tracker and the
+ * title, and the one [dated] as it is, `null` when its due date was given by hand.
+ */
+data class ProductParts(val id: Long, val parts: Set<Pair<String?, String>>, val dated: Pair<String?, String>?)
+
+/**
+ * A release that holds too much (insights K4): its [title] in its [tracker], or that of the [product], its [due] date and its corrected [chance] to hold it,
+ * the work items that are [left] in it, and its corrected cautious [date], `null` beyond the horizon. Without [spare] of these
+ * its chance is [then], and [next] holds the release that they would go to in each tracker that has one.
  */
 data class LateRelease(
-    val tracker: String?, val title: String, val due: LocalDate, val chance: Int, val left: Set<Long>, val date: LocalDate?, val next: String? = null,
-    val spare: Int = 0, val then: Int = chance,
+    val tracker: String?, val title: String, val due: LocalDate, val chance: Int, val left: Set<ItemRef>, val date: LocalDate?, val next: Map<String?, String> = emptyMap(),
+    val spare: Int = 0, val then: Int = chance, val product: ProductParts? = null,
 ) {
     /** By how many days its cautious date misses its due date. */
     val late: Int get() = date?.let(due::daysUntil) ?: FAR_DAYS
+
+    /** The releases of the trackers that it is about: itself, or what a release of the product is made of. */
+    val parts: Set<Pair<String?, String>> get() = product?.parts ?: setOf(tracker to title)
+
+    /** The release of a tracker that holds its due date, `null` for one given by hand. */
+    val dated: Pair<String?, String>? get() = if (product == null) tracker to title else product.dated
+
+    val trackers: Set<String?> get() = if (product == null) setOf(tracker) else left.map { it.tracker }.toSet() + parts.map { it.first }
 }
 
 /**
  * K4 (insights § The kinds): the release that is [late] and the work items to move out of it, the fewest from the end of [left] that bring
- * its chance to [LIKELY]. [left] is what remains in it, in the order of "To do": what another one of them waits for stays, and so does half
- * of them at least. [chance] gives the chance of the release without those numbers. When all that may move are not enough, the insight has none.
+ * its chance to [LIKELY]. [left] is what remains in it, in the order of "To do": what another one of them waits for stays, and so do half
+ * of them at least and those that are not [free]. [chance] gives the chance of the release without some of them. When all that may move are not enough, the insight has none.
  */
-fun holdsTooMuch(late: LateRelease, left: List<InsightItem>, chance: (Set<Long>) -> Int?): Insight {
+fun holdsTooMuch(late: LateRelease, left: List<InsightItem>, free: (InsightItem) -> Boolean = { true }, chance: (Set<ItemRef>) -> Int?): Insight {
     val holding = left.flatMap { it.blockers }.toSet()
-    val movable = left.asReversed().filter { it.ref !in holding }.take(left.size / 2)
-    fun without(count: Int) = if (count == 0) late.chance else chance(movable.take(count).map { it.ref.number }.toSet()) ?: 0
+    val movable = left.asReversed().filter { it.ref !in holding && free(it) }.take(left.size / 2)
+    fun without(items: List<InsightItem>) = if (items.isEmpty()) late.chance else chance(items.map { it.ref }.toSet()) ?: 0
+    fun without(count: Int) = without(movable.take(count))
     val most = without(movable.size)
     if (most < LIKELY) return Insight(Fact.TOO_MUCH, emptyList(), release = late.copy(spare = movable.size, then = most))
     // Less work never ends later (machine-learning R49), so that half of the counts left are ruled out at each step.
@@ -43,7 +59,10 @@ fun holdsTooMuch(late: LateRelease, left: List<InsightItem>, chance: (Set<Long>)
         val middle = (tooFew + enough) / 2
         if (without(middle) < LIKELY) tooFew = middle else enough = middle
     }
-    return Insight(Fact.TOO_MUCH, emptyList(), movable.take(enough).asReversed(), release = late.copy(spare = enough, then = without(enough)))
+    var moved = movable.take(enough)
+    // A release of several trackers ends with the last of them: the work of the others may well stay.
+    for (tracker in moved.map { it.ref.tracker }.distinct()) moved.filter { it.ref.tracker != tracker }.let { fewer -> if (fewer.isNotEmpty() && without(fewer) >= LIKELY) moved = fewer }
+    return Insight(Fact.TOO_MUCH, emptyList(), moved.asReversed(), release = late.copy(spare = moved.size, then = without(moved)))
 }
 
 /**

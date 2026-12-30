@@ -5,9 +5,13 @@ import com.skohscripts.hermes.core.Member
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.dependencies.sectionFormat
+import com.skohscripts.hermes.core.dependencies.withBlockedBySection
+import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
@@ -24,11 +28,13 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -51,11 +57,12 @@ class LateReleasesPageTest {
 
     /**
      * An application on a team that does two work items a week, one of them in a release of [weeks], or [aWeek] of them, for as many releases as it
-     * [delivered], and whose release 1.0, [due] on a day, has [left] work items to do.
+     * [delivered], and whose release 1.0, [due] on a day, has [left] work items to do, beside [more] open ones. What the suggestions change is computed in [limit] at most.
      */
     private fun pages(
         delivered: Int = 12, due: String = "2026-06-12", left: Long = 60, weeks: (Int) -> Int = { 10 }, aWeek: (Int) -> Int = { 1 }, history: Int = 30, next: Milestone? = after,
-        recorded: Boolean = true, replayed: Boolean = true, name: String? = null, roles: (LocalStore) -> RoleStore? = { null }, check: suspend ApplicationTestBuilder.(HttpClient, Insights) -> Unit,
+        recorded: Boolean = true, replayed: Boolean = true, name: String? = null, roles: (LocalStore) -> RoleStore? = { null },
+        more: List<WorkItem> = emptyList(), limit: Duration = 10.seconds, check: suspend ApplicationTestBuilder.(HttpClient, Insights) -> Unit,
     ) {
         val dir = createTempDirectory("late-releases-test")
         val delivery = profile.deliveryTracker
@@ -70,10 +77,10 @@ class LateReleasesPageTest {
         }
         val milestones = (0 until delivered).map { Milestone(100 - it.toLong(), "0.${100 - it}", false, weeksAgo(ends[it + 1] - 1), null) } + listOfNotNull(Milestone(300, "1.0", true, null, due), next)
         val open = (1L..left).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "https://gitlab.example.org/i/$it", labels = listOf("state::ready"), milestone = "1.0", milestoneDueDate = due, createdAt = "${TODAY}T08:00:00Z") }
-        val fake = FakeGitLab(TEST_TOKEN).apply { addProject(delivery.project, done + open, milestones, listOf(Member(1, "ana", "Ana Example"))) }
+        val fake = FakeGitLab(TEST_TOKEN).apply { addProject(delivery.project, done + open + more, milestones, listOf(Member(1, "ana", "Ana Example"))) }
         val tracker = GitLabTracker(delivery.apiUrl, delivery.project, TEST_TOKEN, mockClient(fake), descriptionWrites(profile, store), retries = 0)
         val trackers = listOf(Reached(profile, tracker, writing(profile, store), record, name))
-        val insights = Insights(trackers, store) { LocalDate.parse(TODAY) }
+        val insights = Insights(trackers, store, limit) { LocalDate.parse(TODAY) }
         val kept = roles(store)
         testApplication {
             application {
@@ -127,12 +134,73 @@ class LateReleasesPageTest {
         assertFalse("What HERMES sees" in visible(client.page("/to-do").substringAfter("<main")))
     }
 
+    /**
+     * insights R3: the go/no-go of a release says under its checks that it holds too much, with the link to the insights, and its answer stays that of the checks; it says nothing of it
+     * once the insight is put aside, nor on the page of another release.
+     */
+    @Test
+    fun saysItUnderTheGoNoGo() = pages(more = waiting) { client, insights ->
+        suspend fun gate(release: String) = client.page("/milestones/$release").substringAfter("Go / no-go</h2>").substringBefore("</main>")
+        val said = "Beside these checks, HERMES sees: 1.0 has a chance of "
+        val gate = gate("1.0")
+        assertParts(gate, "NO GO", "no projected slip", said)
+        assertTrue("<a href=\"/insights\">What HERMES sees</a>" in gate, gate)
+        assertParts(gate("1.1"), "NO GO")
+        assertFalse(said in visible(gate("1.1")))
+        val late = insights.current().insights.single { it.insight.release != null }
+        client.form("/insights/answer", "insight" to "${late.kind} ${late.subject}", "answer" to "later")
+        assertFalse(said in visible(gate("1.0")))
+    }
+
     /** insights R15, R18: in a product of several trackers, two releases of the same name are told apart by their tracker, on the insight and on its buttons; the release is a link to its page. */
     @Test
     fun namesTheTrackerOfARelease() = pages(name = "shop") { client, _ ->
         val html = client.page()
         assertParts(html, "1.0 · shop has a chance of 38 % to be done by its due date, 2026-06-12.", "Move the due date of 1.0 · shop to 2026-07-01", "Compare 1.0 · shop with this change")
         assertTrue("<a href=\"/milestones/shop/1.0\">1.0 · shop</a>" in html, html)
+    }
+
+    /** #501, planned in 1.0, waits for #502, planned in 1.1, which ends after it. */
+    private val waiting = profile.dependencies!!.let { dependencies ->
+        fun one(number: Long, release: String, due: String, vararg waitsFor: Long) = WorkItem(
+            number, "Open $number", WorkItemState.OPEN, "https://gitlab.example.org/i/$number", labels = listOf("state::ready"), milestone = release, milestoneDueDate = due, createdAt = "${TODAY}T08:00:00Z",
+            description = if (waitsFor.isEmpty()) "" else withBlockedBySection(
+                "", waitsFor.toList(), emptyMap(), waitsFor.toList(), dependencies.sectionFormat(GitLabTracker.WORK_ITEM_LINK, profile.requestLink), dependencies.steeringMarkers.let { Markers(it.start, it.end) },
+            ),
+        )
+        listOf(one(501, "1.0", "2026-06-12", 502), one(502, "1.1", "2027-06-30"))
+    }
+
+    /**
+     * insights R5: what the suggestion of a fact changes to its release is what "What if" of the page of this release answers without the same work item; no page
+     * waits for it, and it is dropped at once when the work left in the release is no longer the same. Past the time that it may take, HERMES says that it is not computed.
+     */
+    @Test
+    fun saysWhatAFactChangesToItsRelease() {
+        pages(left = 3, more = waiting) { client, insights ->
+            val before = "As planned, it cannot be done in its release."
+            assertTrue(visible(client.page()).substringAfter(before).startsWith(" Move #501 after #502"), visible(client.page()))
+            insights.weigh()
+            val html = client.page()
+            val (days, date, chance, then) = Regex("Without #501 , the cautious date of 1.0 comes ([0-9]+) days earlier, on ([0-9-]+), and its chance to hold its due date goes from ([0-9]+) % to ([0-9]+) %[.]").find(visible(html))!!.destructured
+            assertParts(html, "The release that takes it ends later, by days that HERMES does not compute. Compare 1.0 with this change")
+            val whatIf = client.page(Regex("href=\"(/milestones/1.0[?]without=501#what-if)\"").find(html)!!.groupValues[1])
+            val (was, becomes) = Regex("Cautious date, corrected ([0-9-]+) ([0-9-]+) Chance to be on time $chance % $then %").find(visible(whatIf))!!.destructured
+            assertEquals(date to days.toLong(), becomes to ChronoUnit.DAYS.between(LocalDate.parse(becomes), LocalDate.parse(was)))
+            client.form("/work-items/bulk", "item" to "3", "milestone" to "1.1")
+            assertFalse("Without #501" in visible(client.page()))
+            insights.weigh()
+            assertEquals(3, insights.current().insights.single().insight.effect!!.left.size)
+        }
+        pages(left = 3, more = waiting, limit = Duration.ZERO) { client, insights ->
+            insights.weigh()
+            assertParts(client.page(), "As planned, it cannot be done in its release. Effect on the dates of its release not computed.")
+        }
+        // Alone in its release, it leaves nothing to do in it.
+        pages(left = 0, more = waiting, name = "shop") { client, insights ->
+            insights.weigh()
+            assertParts(client.page(), "Without shop#501 , nothing remains to do in 1.0 · shop .")
+        }
     }
 
     /** insights R18: without a release that follows, the work is taken out; when half of it is not enough, HERMES says so and gives the date alone, and neither when no date holds within ten years. */

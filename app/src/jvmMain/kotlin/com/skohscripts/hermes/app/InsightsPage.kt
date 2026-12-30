@@ -8,6 +8,7 @@ import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.insights.ANSWERS_READ
 import com.skohscripts.hermes.core.insights.Answered
+import com.skohscripts.hermes.core.insights.Effect
 import com.skohscripts.hermes.core.insights.Fact
 import com.skohscripts.hermes.core.insights.Growth
 import com.skohscripts.hermes.core.insights.Insight
@@ -110,8 +111,8 @@ private val PLACE = Regex("""\{(\d+)\}""")
  */
 private class Act(val label: String, val item: InsightItem?, val fill: List<Pair<String, String>>?, val at: FormPage? = null, val list: String? = null)
 
-/** The page of the tracker [of], at that [address], that holds a form about a release, in its element [id], and the right that it [needs]. */
-private class FormPage(val of: Reached, val address: String, val id: String, val needs: Permission)
+/** The page of the tracker [of], at that [address], that holds a form about a release, in its element [id], and the right that it [needs]; that of a release of the product writes in no tracker. */
+private class FormPage(val of: Reached?, val address: String, val id: String, val needs: Permission)
 
 /** What the page says to [viewer] on that [day] (insights R1): what is [found], what was answered to it, and what the trackers gave last. */
 private class Sight(
@@ -147,16 +148,17 @@ private class Sight(
         kind in publicWorth -> listOfNotNull(
             if (kind.needsSubjects && insights.trackers.none { it.profile.namesSubjects() }) SignUnread.NO_SUBJECT else if (found.read < SIGN_ITEMS) SignUnread.YOUNG else if (found.signed == null) SignUnread.COMPUTING else null,
         ).map { null to it }
-        kind.predicts -> insights.signs.trackers.mapNotNull { one -> (if (one.record?.project == null) SignUnread.NOT_RECORDED else if (found.signed == null) SignUnread.READING else found.signed.unread[one])?.let { one to it } }
+        kind.predicts -> insights.signs.trackers.mapNotNull { one -> (if (one.record?.project == null) SignUnread.NOT_RECORDED else if (found.signed == null) SignUnread.READING else found.signed.unread[one])?.let { one to it } } +
+            listOfNotNull(found.signed?.unread?.get(null)?.let { null to it })
         else -> emptyList()
     }
 
     val checked: List<InsightKind> = insights.kinds.filter { kind ->
         val not = unchecked(kind)
-        if (kind in publicWorth) not.isEmpty() else not.size < (if (kind.predicts) insights.signs.trackers else insights.trackers).size
+        if (kind in publicWorth) not.isEmpty() else not.count { it.first != null } < (if (kind.predicts) insights.signs.trackers else insights.trackers).size
     }
 
-    /** What [kind] was worth here where it did not pass its gate (R9), in a tracker, or `null` for the whole product. */
+    /** What [kind] was worth here where it did not pass its gate (R9), in a tracker, or `null` for the whole product, or for its releases. */
     fun hidden(kind: InsightKind): List<Pair<Reached?, Reliability>> =
         if (kind in publicWorth) listOfNotNull(found.signed?.notRight?.get(kind)?.let { null to it }) else if (kind.predicts) found.signed?.hidden.orEmpty().toList() else emptyList()
 
@@ -200,20 +202,25 @@ private class Sight(
         }
     }
 
-    /** The buttons of a [release] that holds too much (insights K4): the list of its work items, with those [moved] ticked and their next release chosen, then its form, with its cautious date. */
+    /**
+     * The buttons of a [release] that holds too much (insights K4): the list of its work items, with those [moved] ticked and their next release chosen, one for each release of a tracker
+     * that they leave, then the form that holds its due date, with its cautious date.
+     */
     private fun acts(release: LateRelease, moved: List<InsightItem>): List<Act> {
-        val of = insights.trackers.first { it.name == release.tracker }
-        val open = releases[release.tracker].orEmpty()
-        val move = if (moved.isEmpty()) null else {
-            val names = moved.size.let { if (it == 1) "${moved.single().ref}" else message("insight.items", it) }
-            val label = release.next?.let { message("insight.do.move", names, it) } ?: message("insight.do.takeOut", names, release.named)
-            Act(label, null, moved.map { "select" to of.value(it.ref.number) } + listOf("fill-milestone" to (release.next ?: REMOVE_MILESTONE)), FormPage(of, address(BacklogFilter(WorkItemState.OPEN, release.title, trackers = listOfNotNull(of.name))), "bulk-edit", Permission.WORK_ITEMS_WRITE))
+        fun tracker(name: String?) = insights.trackers.first { it.name == name }
+        val moves = moved.groupBy { it.ref.tracker to it.item.milestone.orEmpty() }.map { (from, items) ->
+            val of = tracker(from.first)
+            val names = items.size.let { if (it == 1) "${items.single().ref}" else message("insight.items", it) }
+            val label = if (from.first in release.next) message("insight.do.move", names, release.nextNamed(from.first)) else message("insight.do.takeOut", names, of.named(from.second))
+            Act(label, null, items.map { "select" to of.value(it.ref.number) } + listOf("fill-milestone" to (release.next[from.first] ?: REMOVE_MILESTONE)), FormPage(of, address(BacklogFilter(WorkItemState.OPEN, from.second, trackers = listOfNotNull(of.name))), "bulk-edit", Permission.WORK_ITEMS_WRITE))
         }
         val date = release.date?.let { day ->
-            val milestone = open.firstOrNull { it.title == release.title }
-            Act(message("insight.do.date", release.named, "$day"), null, milestone?.let { listOf("edit" to "${it.id}", "fill-dueDate" to "$day") }, FormPage(of, keeping(listOfNotNull(of.name)), "filled", Permission.PROJECT_MANAGE))
+            val (name, title) = release.dated ?: return@let Act(message("insight.do.date", release.named, "$day"), null, listOf("fill-dueDate" to "$day"), FormPage(null, release.link.address, "change", Permission.WORK_ITEMS_WRITE))
+            val of = tracker(name)
+            val milestone = releases[name].orEmpty().firstOrNull { it.title == title }
+            Act(message("insight.do.date", of.named(title), "$day"), null, milestone?.let { listOf("edit" to "${it.id}", "fill-dueDate" to "$day") }, FormPage(of, keeping(listOfNotNull(of.name)), "filled", Permission.PROJECT_MANAGE))
         }
-        return listOfNotNull(move, date)
+        return moves + listOfNotNull(date)
     }
 
     /** The buttons of what K5 to K8 counted: the list of the work items to look at, with the oldest of a K6 ticked where HERMES may write. */
@@ -266,10 +273,10 @@ private class Sight(
     fun address(act: Act): String? {
         val page = act.at
         if (page == null && act.list != null) return act.list.takeIf { mayAnswer }
-        val of = page?.of ?: insights.of(act.item!!)
-        if (act.fill == null || !mayAnswer || !of.tracker.writes || page != null && viewer != null && page.needs !in viewer.permissions) return null
+        val of = if (page != null) page.of else insights.of(act.item!!)
+        if (act.fill == null || !mayAnswer || of?.tracker?.writes == false || page != null && viewer != null && page.needs !in viewer.permissions) return null
         if (page != null) return "${page.address.fromInsights()}&${act.fill.formUrlEncode()}#${page.id}"
-        return "${of.workItems}/${act.item!!.ref.number}/edit?" + (listOf("from" to FROM_INSIGHTS) + act.fill.map { (field, value) -> "fill-$field" to value }).formUrlEncode()
+        return "${of!!.workItems}/${act.item!!.ref.number}/edit?" + (listOf("from" to FROM_INSIGHTS) + act.fill.map { (field, value) -> "fill-$field" to value }).formUrlEncode()
     }
 
     /** Every form that the buttons of [one] open: an answer leads to no other address. */
@@ -303,6 +310,25 @@ internal suspend fun Insights?.block(call: ApplicationCall, store: LocalStore, h
                 val more = held.size - settings.perPage
                 if (more > 0) p { a(href = INSIGHTS_PAGE) { +message("insights.more", more) } }
             }
+        }
+    }
+}
+
+/**
+ * What the go/no-go of a release says beside its checks (forecast R20): the fact of the insight that this release holds too much, or else the one of a release of the product
+ * that it is a part of, among those that it [holds], with the link to the insights; `null` without one, and as for a [block].
+ */
+internal suspend fun Insights?.tooMuch(call: ApplicationCall, store: LocalStore, holds: (LateRelease) -> Boolean): (FlowContent.() -> Unit)? {
+    if (this == null || settings.perPage == 0) return null
+    val (_, held) = held(call, store) { insight -> insight.release?.let(holds) == true } ?: return null
+    val late = held.minByOrNull { it.insight.ofSeveralTrackers } ?: return null
+    return {
+        p {
+            +message("gate.insight")
+            +" "
+            sentence(late.insight.sentences().first())
+            +" "
+            a(href = INSIGHTS_PAGE) { +message("insights.heading") }
         }
     }
 }
@@ -492,7 +518,10 @@ private fun FlowContent.checks(sight: Sight) {
                     val public = publicWorth[kind]
                     val shown = sight.found.insights.count { it.kind == kind }
                     under { +listOfNotNull(if (public != null) message("insight.predicted", public.sign.of100.right, public.control.of100.right) else if (kind.predicts) message("insight.$kind.public") else message("insight.isFact", sight.readOn()), message("insight.count", shown).takeIf { shown > 0 || hidden.isEmpty() }).joinToString(" ") }
-                    for ((one, worth) in hidden) under { +of(one, message(if (worth.oftenRight) "insight.hidden" else "insight.hidden.wrong", *worth.said())) }
+                    for ((one, worth) in hidden) under {
+                        if (one == null && public == null) +(message("insight.productReleases") + colon())
+                        +of(one, message(if (worth.oftenRight) "insight.hidden" else "insight.hidden.wrong", *worth.said()))
+                    }
                 }
                 if (kind == InsightKind.K2 && kind in sight.checked && insights.settings.postponed.isEmpty()) under {
                     +message("insight.K2.noLabel")
@@ -524,7 +553,8 @@ private fun FlowContent.insight(one: Pointed, sight: Sight) = section("card") {
     insight.about.singleOrNull()?.let { p(SECONDARY) { sentence(listOf(it, " ${it.item.title}")) } }
     p { sentence(changes) }
     p { sentence(suggests) }
-    p(SECONDARY) { +listOfNotNull(insight.reliability?.let(::worthText) ?: message("insights.read", sight.readOn(insight.items.map(sight.insights::of).toSet())), sight.age(one)).joinToString(" · ") }
+    val measured = insight.reliability?.let { worth -> worthText(worth) + if (insight.release?.product == null || worth.signHere) "" else ", " + message("insight.worth.ofTracker") }
+    p(SECONDARY) { +listOfNotNull(measured ?: message("insights.read", sight.readOn(insight.items.map(sight.insights::of).toSet())), sight.age(one)).joinToString(" · ") }
     val acts = sight.acts(insight)
     if (acts.isNotEmpty()) div("actions") { for (act in acts) act(one, act, sight, orElse = true) }
     if (sight.mayAnswer) details {
@@ -548,6 +578,14 @@ private fun FlowContent.insight(one: Pointed, sight: Sight) = section("card") {
         summary { +message("insights.origin") }
         insight.release?.let { chanceOrigin(it, insight.others, sight) }
         insight.trend?.let { for (line in it.origin()) p { +line } }
+        insight.effect?.takeIf { it.counts }?.let { effect ->
+            p {
+                +message("insight.effect.origin")
+                if (insight.fact == Fact.RELEASE_ENDS_BEFORE) +" ${message("insight.effect.moved")}"
+                +" "
+                whatIf(effect.link, effect.out)
+            }
+        }
         if (insight.items.isNotEmpty()) ul {
             for (item in insight.items.take(LISTED)) li {
                 div("actions") {
@@ -591,20 +629,23 @@ private fun Trend.origin(): List<String> {
 
 /** What the chance of a [release] that holds too much rests on (insights K4): its page explains it, and shows there what it becomes without the work items [moved]. */
 private fun FlowContent.chanceOrigin(release: LateRelease, moved: List<InsightItem>, sight: Sight) {
-    val page = releaseAddress(release.title, release.tracker)
     p {
         +message("insight.TOO_MUCH.origin")
         +" "
-        a(href = page + if (moved.isEmpty()) "" else moved.joinToString("&", "?", "#what-if") { "without=${it.ref.number}" }) { +message(if (moved.isEmpty()) "insight.openRelease" else "insight.TOO_MUCH.whatIf", release.named) }
+        whatIf(release.link, moved)
     }
-    if (moved.isNotEmpty() && sight.found.unread.keys.any { it.name == release.tracker }) p { +message("insight.TOO_MUCH.unlinked") }
+    if (moved.isNotEmpty() && sight.found.unread.keys.any { it.name in release.trackers }) p { +message("insight.TOO_MUCH.unlinked") }
 }
+
+/** The link to the page of a [release], which compares it there with what it becomes without the work items [out], if any (machine-learning R49). */
+private fun FlowContent.whatIf(release: ReleaseLink, out: List<InsightItem>) =
+    a(href = release.address + if (out.isEmpty()) "" else "?${out.map { "without" to if (release.ofProduct) "${it.ref}" else "${it.ref.number}" }.formUrlEncode()}#what-if") { +message(if (out.isEmpty()) "insight.openRelease" else "insight.TOO_MUCH.whatIf", release.name) }
 
 /** The button of [act], which a screen reader names [spoken] where several say the same; [orElse], the link to its work item in its tracker when nobody may send its form (insights R10). */
 private fun FlowContent.act(one: Pointed, act: Act, sight: Sight, spoken: String? = null, orElse: Boolean = false) {
     val opens = sight.address(act)
     if (opens == null) {
-        if (orElse) act.list?.let { a(href = it) { +if (act.fill == null) act.label else message("insight.do.openWork") } } ?: act.item?.let { linked(message("insight.open", "${it.ref}"), it.item.webUrl) } ?: one.insight.release?.let { a(href = releaseAddress(it.title, it.tracker)) { +message("insight.openRelease", it.named) } }
+        if (orElse) act.list?.let { a(href = it) { +if (act.fill == null) act.label else message("insight.do.openWork") } } ?: act.item?.let { linked(message("insight.open", "${it.ref}"), it.item.webUrl) } ?: one.insight.release?.link?.let { a(href = it.address) { +message("insight.openRelease", it.name) } }
         return
     }
     answer(one.kind, one.subject) {
@@ -650,7 +691,16 @@ private fun Insight.sentences(): List<List<Any>> {
     }
     val several = if (fact != Fact.HOLDS && who is Int) ".several" else ""
     val holds = if (fact != Fact.HOLDS) "" else (if (label.isEmpty()) "" else ".postponed") + if (byTracker.keys == setOf(subject.ref.tracker)) "" else ".trackers"
-    return listOf("insight.$fact$holds$several", "insight.$fact.changes$several", "insight.$fact.suggests$several").map { pieces(it, arguments) }
+    val (said, changes, suggests) = listOf("insight.$fact$holds$several", "insight.$fact.changes$several", "insight.$fact.suggests$several").map { pieces(it, arguments) }
+    return listOf(said, changes + effectSentence(), suggests)
+}
+
+/** What the suggestion changes to its release, at the end of what the insight changes; nothing when it is too little (insights R5). */
+private fun Insight.effectSentence(): List<Any> {
+    if (unweighed) return listOf(" " + message("insight.effect.unknown"))
+    val effect = effect?.takeIf { it.counts } ?: return emptyList()
+    val key = if (effect.after == null) "nothing" else if (effect.days <= 0) "chance" else if (effect.points > 0) "both" else "date"
+    return listOf(" ") + pieces("insight.effect.$key", listOf(effect.out, effect.link, effect.days, "${effect.date}", "${effect.before.chance}", "${effect.chance}"))
 }
 
 /** The sentences of what K5 to K8 counted, with the figure of each tracker of a product of several (insights § The sentences of the signs). */
@@ -673,12 +723,18 @@ private fun Trend.sentences(fact: Fact, byTracker: Map<String?, Int>): List<List
 
 /** The sentences of a release that holds too much, out of which HERMES suggests to move the work items [moved], when they are enough (insights § The sentences of the signs). */
 private fun LateRelease.sentences(moved: List<InsightItem>): List<List<Any>> {
-    val arguments: List<Any> = listOf(this, "$chance", "$due", spare, "$then", "${date ?: ""}", late, moved, next.orEmpty())
+    // Those of a same tracker go to a same release.
+    val moves = moved.groupBy { it.ref.tracker }
+    val arguments: List<Any> = listOf(link, "$chance", "$due", spare, "$then", "${date ?: ""}", late, moved, moves.keys.singleOrNull().let { if (it in next) nextNamed(it) else "" })
     fun said(vararg keys: String?) = keys.filterNotNull().flatMapIndexed { index, key -> (if (index > 0) listOf(" ") else emptyList()) + pieces("insight.TOO_MUCH$key", arguments) }
+    val byTracker = moves.takeIf { it.size > 1 }.orEmpty().flatMap { (tracker, items) ->
+        (if (tracker in next) pieces("insight.TOO_MUCH.suggests.move", listOf(items, nextNamed(tracker))) else pieces("insight.TOO_MUCH.suggests.takeOut", listOf(items, title))) + " "
+    }
+    val enough = if (moves.size > 1) ".suggests.becomes" else if (moves.keys.singleOrNull() in next) ".suggests" else ".suggests.out"
     return listOf(
-        said(""),
+        said(if (product == null) "" else ".product"),
         said(if (date == null) ".changes.far" else ".changes", if (moved.isEmpty() && spare > 0) ".changes.notEnough" else null),
-        said((if (next == null) ".suggests.out" else ".suggests").takeIf { moved.isNotEmpty() }, if (date == null) ".suggests.cut".takeIf { moved.isEmpty() } else if (moved.isEmpty()) ".suggests.date" else ".suggests.orDate"),
+        byTracker + said(enough.takeIf { moved.isNotEmpty() }, if (date == null) ".suggests.cut".takeIf { moved.isEmpty() } else if (moved.isEmpty()) ".suggests.date" else ".suggests.orDate"),
     )
 }
 
@@ -700,18 +756,26 @@ private fun namedOf(items: List<InsightItem>): List<Any> =
 
 private fun text(piece: Any): String = when (piece) {
     is InsightItem -> "${piece.ref}"
-    is LateRelease -> piece.named
+    is ReleaseLink -> piece.name
     else -> "$piece"
 }
 
-/** The release as the other pages name it: with its tracker, when the product has several (product R12). */
-private val LateRelease.named: String get() = listOfNotNull(title, tracker).joinToString(" · ")
+/** A release in a sentence: its [name], with its tracker when the product has several (product R12), and the [address] of its page. */
+private class ReleaseLink(val name: String, val address: String, val ofProduct: Boolean = false)
+
+private val LateRelease.link: ReleaseLink
+    get() = product?.let { ReleaseLink(title, productReleaseAddress(it.id), ofProduct = true) } ?: ReleaseLink(listOfNotNull(title, tracker).joinToString(" · "), releaseAddress(title, tracker))
+private val LateRelease.named: String get() = link.name
+
+/** The release that the work items of a [tracker] would go to, with the name of this one when the release is that of the product. */
+private fun LateRelease.nextNamed(tracker: String?): String = listOfNotNull(next.getValue(tracker), tracker.takeIf { product != null }).joinToString(" · ")
+private val Effect.link: ReleaseLink get() = ReleaseLink(listOfNotNull(title, tracker).joinToString(" · "), releaseAddress(title, tracker))
 
 /** Writes the [pieces] of a sentence, each work item as a link to its tracker, and a release as a link to its page. */
 private fun FlowOrPhrasingContent.sentence(pieces: List<Any>) = pieces.forEach {
     when (it) {
         is InsightItem -> linked(text(it), it.item.webUrl)
-        is LateRelease -> a(href = releaseAddress(it.title, it.tracker)) { +text(it) }
+        is ReleaseLink -> a(href = it.address) { +text(it) }
         else -> +text(it)
     }
 }

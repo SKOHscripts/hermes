@@ -93,7 +93,7 @@ internal class ProductDates(store: LocalStore, trackers: List<Reached>, items: M
         val correction = learned?.replayed?.takeIf { learned.project != null }?.let { productCorrection(count, it.past.readBy(PRODUCT), today) }
         val standings = if (correction == null) emptyMap() else standings(count, today) { readings.getValue(it.name).historyRead }
         val corrected = correction?.let { corrected(count, ends, row, standings, it) }
-        return DatedRelease(line, ends, row, learned, corrected, asked, { now -> scenario(count, row, now, standings, correction, asked) }) { cautious -> unheld(count, waits.keys.toList(), cautious, ::planned) }
+        return DatedRelease(line, ends, row, learned, corrected, asked, { now, other -> scenario(count, row, now, standings, correction, other) }) { cautious -> unheld(count, waits.keys.toList(), cautious, ::planned) }
     }
 
     /** What the past gives to the product release of [count], once every tracker of it is in the record (product R35). */
@@ -161,12 +161,16 @@ internal suspend fun LocalStore.datedReleases(trackers: List<Reached>, items: Ma
  * `null` on a shared page, and its [corrected] dates.
  */
 internal class DatedRelease(
-    val line: ReleaseLine, val ends: ReleaseEnds, override val row: Readiness, val learned: Learned?, override val corrected: CorrectedDates?, asked: Asked, scenario: (ReleaseEnd) -> Scenario?, unheld: (LocalDate?) -> List<Unheld>,
+    val line: ReleaseLine, val ends: ReleaseEnds, override val row: Readiness, val learned: Learned?, override val corrected: CorrectedDates?, asked: Asked, private val change: (ReleaseEnd, Asked) -> Scenario?, unheld: (LocalDate?) -> List<Unheld>,
 ) : Questioned {
     override val weeks: List<WeekShare> = corrected?.weeks(row).orEmpty()
     override val dayWorth: ChanceWorth? = corrected?.let { dates -> asked.day?.let { learned!!.replayed!!.past.worth(PRODUCT, dates, it) } }
     override val end: ReleaseEnd? = releaseEnd(row, corrected)
-    override val scenario: Scenario? = end?.let(scenario)
+    override val scenario: Scenario? = scenario(asked)
+
+    /** What the release becomes under another change than that of the page (insights K4). */
+    fun scenario(asked: Asked): Scenario? = end?.let { change(it, asked) }
+
     override val left: List<Remaining> get() = line.count.items.filterNot { it.done }.sortedWith(compareBy({ it.source.workflowStates.indexOf(it.flow.workflowState) }, { it.source.name }, { it.item.number }))
         .map { Remaining(it.item, it.flow.workflowState, it.ref, "${it.ref}") }
     override val ofProduct: Boolean get() = true

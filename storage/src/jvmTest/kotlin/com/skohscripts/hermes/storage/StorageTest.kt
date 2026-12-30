@@ -710,7 +710,7 @@ class StorageTest {
         }
     }
 
-    /** insights R6: the count of the changes of the cached work items and of their links moves once a refresh or a save is written, and by nothing else: not by a refresh that fails or that comes too late, nor by a setting. */
+    /** insights R6: the count of the changes of the cached work items, of their links and of the product releases moves once a refresh or a save is written, and by nothing else: not by a refresh that fails or that comes too late, nor by a setting. */
     @Test
     fun countsTheChangesOfTheCache() {
         LocalStore.open(file()).use { store ->
@@ -727,7 +727,8 @@ class StorageTest {
             after { assertFailsWith<Exception> { store.replaceProjectCache(tracker, "group/app", listOf(item(2), item(2)), emptyList()) } }
             after { store.saveSetting(tracker, "group/app", "toDo.queueLimit", "10") }
             after { store.replaceItemLinks(tracker, "group/app", listOf(ItemLink(1, LinkKind.BLOCKED_BY, ""))) }
-            assertEquals(listOf(0L, 1, 2, 2, 2, 2, 3), counts)
+            after { store.saveProductRelease(ProductRelease(0, "2.0", listOf(ReleasePart(tracker, "group/app", PartKind.MILESTONE, 1, "2.0")))) }
+            assertEquals(listOf(0L, 1, 2, 2, 2, 2, 3, 4), counts)
             assertEquals(listOf(0L, 1), during)
         }
     }

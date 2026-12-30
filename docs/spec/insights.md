@@ -11,18 +11,20 @@ answer. Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/i
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/insights/InsightWeight.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Insights.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/InsightSigns.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/InsightEffects.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/InsightsPage.kt`; § Design names the planned ones. Tests:
 `InsightKindsTest.kt`, `InsightsTest.kt`, `InsightWeightTest.kt`, `InsightAnswerTest.kt`, `InsightsBudgetTest.kt`,
-`InsightsPageTest.kt`, `InsightGateTest.kt`, `SignsTest.kt`, `LateReleasesPageTest.kt`, `TrendsTest.kt`,
-`TrendsPageTest.kt`; § Success criteria names the planned ones._
+`InsightsPageTest.kt`, `InsightGateTest.kt`, `SignsTest.kt`, `LateReleasesPageTest.kt`,
+`LateProductReleasesPageTest.kt`, `TrendsTest.kt`, `TrendsPageTest.kt`; § Success criteria names the planned ones._
 
 Status: approved by the owner on 2026-12-26; not implemented, except:
 
 - lot 1, on 2026-12-27 (#273): the facts K1 to K3, their page, their weight by the number of work items, and their
   answers (R1 to R6, R10 to R12, R14 to R18);
-- of lot 2, on 2026-12-30 (#256): K4 for the releases of a tracker, the gate and the reliability (R7 to R9), and the
-  weight by the chance of a release (R5); then K5 to K8. K9 was measured the same day and is not shown: it was right
-  less than once in two (§ The kinds).
+- of lot 2, on 2026-12-30 (#256): K4 for the releases of a tracker, then for those of the product, the gate and the
+  reliability (R7 to R9), and the weight by the chance of a release (R5); then K5 to K8; then the weight by the days
+  that a P85 date moves (R5). K9 was measured the same day and is not shown: it was right less than once in two (§ The
+  kinds).
 
 Of lot 1, two things wait for another change:
 
@@ -31,9 +33,8 @@ Of lot 1, two things wait for another change:
 - On a GitHub repository that HERMES only reads, alone in its product, K1 and K2 are not checked: a refresh reads the
   links of the trackers in a product of several only (`product.md` R18). The page says so (R17).
 
-Of lot 2, there remain K4 for a release of the product (`product.md` R67), the weight by the days that a P85 date moves
-(R5), and R13. K10 waits for the reasons of `machine-learning.md` R28, most of which are not built, and comes with them
-(#221). Tickets: #256, #273 (lot 1).
+Of lot 2, there remains R13. K10 waits for the reasons of `machine-learning.md` R28, most of which are not built, and
+comes with them (#221). Tickets: #256, #273 (lot 1).
 
 Decisions: [0020](../decisions/0020-show-what-the-person-does-not-see.md),
 [0018](../decisions/0018-corrected-dates-and-origin-of-figures.md) (origin of the figures),
@@ -119,13 +120,18 @@ changes, what to do, and how often it was right. The person reads five lines, an
   same count.
 - **R5.** When insights are ordered, their **weight** is what the suggestion would change. First, those that change the
   chance that a release keeps its due date by 5 points or more, the largest change first; then those that move a P85
-  date by 2 working days or more; then the others, by the number of open work items they concern. The change is computed
-  by the same trials, with the same seed, with and without the suggestion. A kind whose effect the trials do not compute
-  weighs its number of work items. At equal weight, the order is that of § The kinds, then of the trackers in the
-  profile and of the numbers.
-  - Today K4 is the only kind that the trials weigh: the chance that its suggestion gives, less the present one. The
-    cautious date that it suggests counts as a chance of 85 %. The second rank, the days of a P85 date, comes with the
-    effect of K2 and K3 on the dates (lot 2).
+  date by 2 working days or more, the largest move first; then the others, by the number of open work items they
+  concern. The change is computed by the same trials, with the same seed, with and without the suggestion. A kind whose
+  effect the trials do not compute weighs its number of work items. At equal weight, the order is that of § The kinds,
+  then of the trackers in the profile and of the numbers.
+  - The trials weigh K4: the chance that its suggestion gives, less the present one. The cautious date that it suggests
+    counts as a chance of 85 %.
+  - They weigh the facts whose suggestion takes work out of a release, § What a suggestion changes to a release says which.
+    From 5 points or 2 working days on, what the insight changes says it too: "Without #9, the cautious date of 0.1 comes
+    8 days earlier, on 2026-10-12, and its chance to hold its due date goes from 52 % to 64 %."
+  - They are computed in the background only, after the signs, and no page waits for them: until they are, the insight
+    weighs its number of work items. An effect is dropped at once when the work left in the release or its due date
+    changes.
   - Of the K7, the heaviest alone has the place of its weight, and the next ones come after all the other insights; likewise
     for the K8. A project where several subjects rise says so once, then what else is worth a line.
 - **R6.** When a refresh ends, the insights are computed again, in the background. One that no longer holds leaves by
@@ -302,6 +308,21 @@ measured with the conditions written here.
   suggests the date alone.
 - **The next release** is the open one of the tracker due next after it; else the open one without a date whose version
   comes next. Without any, HERMES suggests to take the work items out of the release.
+- **K4 reads the releases of the product too** (`product.md` R29), in a product of several trackers: those that are not
+  set aside, whose count is complete (R67 there), made in trackers that the page covers, with work left and a due date
+  that has not passed. The chance, the cautious date and what each becomes are those of their page and of its "What if"
+  (R35 and R67 there). They are the chances of the whole: a release of the product is late as soon as one of its
+  trackers is.
+  - What moves comes from the end of the "To do" of the whole product, whatever the tracker; then the work items of a
+    tracker without which the chance is 85 % all the same stay, one tracker after the other. Each one goes to the next
+    release **of its own tracker**, which HERMES names; that release is never one of those that the product release is
+    made of. What a parent brings stays: no release that one would move it to takes it out of its parent.
+  - The past is that of the product: its gate and its reliability come from the delivered releases of the product from 20 on,
+    and from the public projects below, whose figures are those of releases of one tracker: HERMES says so. The 60 work
+    items are those of the whole product.
+  - **The same trouble is said once.** A release of a tracker that a release of the product is made of, due on the same
+    day, is not pointed out beside it, and the pages of the first one show the insight of the second. Due on another
+    day, it asks another question, and both are said.
 - **The figure of a K4**, which "Not useful" watches (R11), is the number of days between the due date and the corrected
   cautious date: 3,650 when that date is beyond the 10 years of the forecasts.
 - The three measures of K4 are those of 737 releases of 49 public projects, none of which gave a constant of the
@@ -368,6 +389,27 @@ measured with the conditions written here.
   without the sign. What it finds is real, such as the checklist of each release or the same crash, but it comes back
   later than that as often as not.
 
+#### What a suggestion changes to a release
+
+The trials read how much work remains in a release, neither its order nor what waits for what (`forecast.md` R4, R8).
+So they weigh a suggestion when it takes work out of a release (R5):
+
+| Fact | What leaves its release | Weighed |
+|---|---|---|
+| K1 | nothing: taking a work item first changes the order alone | by its number of work items |
+| K2, a release that ends before, for one work item that waits | the one that waits, which moves after its blocker | by the trials |
+| K2, a release that ends before, for several | nothing: their blocker joins the release that ends first, and "What if" takes work out only | by its number of work items |
+| K2, postponed, not done, a circle | nothing: a label or a link changes | by its number of work items |
+| K3 | the open work items, which are closed | by the trials |
+
+- The dates and the chance are those that the page of the release gives first, and what they become is what its "What
+  if" answers without these work items (`machine-learning.md` R49), at the same seed. A release that HERMES does not
+  show, or that has no date to come, has no effect.
+- When the work items of a K3 are in several releases, the effect said is the heaviest one.
+- A release where nothing would remain ends today, with a chance of 100 %. A cautious date beyond the 10 years of the
+  forecasts moves by no day.
+- The rank counts working days (`forecast.md` R9); the sentence gives calendar days, as "What if" does.
+
 #### The sentences of the facts
 
 | Fact | What it says | What it changes | What HERMES suggests |
@@ -381,6 +423,21 @@ measured with the conditions written here.
 
 About several work items, a sentence gives their number in place of their references; a list names 5 of them, then the
 number of the others.
+
+When the trials weigh the suggestion (R5), "What it changes" goes on with one of these:
+
+| Effect | What it says |
+|---|---|
+| on the cautious date and the chance | Without #9, the cautious date of 0.1 comes 8 days earlier, on 2026-10-12, and its chance to hold its due date goes from 52 % to 64 %. |
+| on the cautious date alone, without a chance that changes | Without #9, the cautious date of 0.1 comes 8 days earlier, on 2026-10-12. |
+| on the chance alone | Without #9, the chance of 0.1 to hold its due date goes from 52 % to 64 %. |
+| nothing remains | Without #9, nothing remains to do in 0.1. |
+| not computed (§ Errors and edge cases) | Effect on the dates of its release not computed. |
+
+The release is a link to its page, with the name of its tracker when the product has several. "Where this comes from" then
+says "These figures come from the same trials, with and without this work, as on the page of the release.", with the link
+"Compare 0.1 with this change" to its "What if"; for a K2, it adds "The release that takes it ends later, by days that
+HERMES does not compute."
 
 | Fact | What it says | What it changes | What HERMES suggests |
 |---|---|---|---|
@@ -397,6 +454,7 @@ number of the others.
 | K4 | 1.4.0 has a chance of 41 % to be done by its due date, 2027-02-15. With several trackers, "1.4.0 · hermes has…". | As planned, its cautious date is 2027-04-11, 55 days late. | Move #12, #15 to 1.5.0: its chance becomes 85 %. Or move its due date to 2027-04-11. |
 | K4, no release follows | the same | the same | Take #12, #15 out of it: its chance becomes 85 %. Or move its due date to 2027-04-11. |
 | K4, half of the work is not enough | the same | … Taking work out is not enough: without the 4 work items that could move, its chance would be 46 %. | Move its due date to 2027-04-11. |
+| K4, a release of the product | The product release Spring has a chance of 41 % to be done by its due date, 2027-02-15. | the same | Move app#12, app#15 to 1.5.0 · app. Move lib#3 to 2.1 · lib. Its chance becomes 85 %. Or move its due date to 2027-04-11. "Take lib#3 out of Spring." where no release follows. With one tracker to move from, the sentence is that of a tracker: "Move app#12, app#15 to 1.5.0 · app: its chance becomes 85 %." |
 | K4, no date within 10 years | the same | As planned, its cautious date is more than 10 years away. | Take work out of it, or give it another due date. |
 | K5 | The open work grows: 38 work items opened in 12 weeks, 21 closed. | At this pace, 142 work items will be open in 12 weeks, for 125 today. | Sort what comes in, or close what will not be done. |
 | K6 | 34 open work items that nobody planned are 14 months old or more: at that age, 6 of 100 were done within the next 6 months here. | They are 41 % of the open work. | Go through them: close them, or give them a release. |
@@ -425,7 +483,8 @@ K5.
 
 "Where this comes from" of K4 says that the chance is the one of the page of the release, with the link to it, which compares
 the release as it is with what HERMES suggests ("What if"), then the work items to move. Where the links were not read
-(R17), it says that HERMES does not know what waits for what, and to check before moving.
+(R17), it says that HERMES does not know what waits for what, and to check before moving. Under the public measure of a
+release of the product, the insight adds "measured on releases of one tracker, not of a product".
 
 #### What each button opens
 
@@ -441,6 +500,8 @@ wait for: one change then ends the insight for all of them.
 | K3 | "Close app#12" | its state, closed (`backlog.md` R22); its links and the rest stay |
 | K4 | "Move 4 work items to 1.5.0", or "Move #12 to 1.5.0"; "Take 4 work items out of 1.4.0" | on "Work items", the list of the release, those work items ticked, and the release of the form of the selection (`backlog.md` R11) |
 | K4 | "Move the due date of 1.4.0 to 2027-04-11" | on "Releases", the form of the release, above the list, with this due date (`backlog.md` R17) |
+| K4, a release of the product | the first one for each tracker and release that work items leave: "Move 3 work items to 1.5.0 · app", "Take lib#3 out of 2.0 · lib" | the same, on the list of that release |
+| K4, a release of the product | "Move the due date of 2.0 · app to 2027-04-11", the release of the tracker that gives its date (`product.md` R30); "Move the due date of Spring to 2027-04-11" when it was given by hand | the form of the release, as above; the form "Change this release" of its page, with this due date (`product.md` R68) |
 | K5 | "Open the open work items" | nothing: on "Work items", the open ones |
 | K6 | "Tick these 34 work items", or "Tick the 50 oldest" from 51 on | on "Work items", the open ones, with these ticked, for the release of the form of the selection (`backlog.md` R11), left to choose |
 | K7, K8 | 'Open the work items "login"', for each tracker that has some | nothing: on "Work items", the open ones with this label |
@@ -461,12 +522,12 @@ closes one.
 |---|---|
 | "To do" | K1, K2 except a release that ends before, K3 |
 | "Releases" | K2, a release that ends before; K4 |
-| the page of a release (`forecast.md` R17) | its own K4, and the facts that are about a work item of this release, or concern one |
-| the page of a product release (`product.md` R67) | K1 to K3 that are about a work item that it counts, or concern one |
+| the page of a release (`forecast.md` R17) | its own K4, that of a release of the product that it is a part of, and the facts that are about a work item of this release, or concern one; its go/no-go (R20 there) says the fact of the first of these K4 under its checks |
+| the page of a product release (`product.md` R67) | its own K4; K1 to K3 that are about a work item that it counts, or concern one |
 | the report of a theme (`themes.md` R8) | K1 to K3 that are about a work item of this theme, or concern one; its own K7 and K8 |
 | the page of a subject (`product.md` R64) | K1 to K3 that are about a work item of this subject, or concern one; its own K7 and K8 |
 | "Themes" | K7 and K8 about a theme |
-| "Product" (`product.md` R44) | those about work items of two trackers or more, a K5 to K8 that covers two or more included |
+| "Product" (`product.md` R44) | those about work items of two trackers or more, a K5 to K8 that covers two or more included; the K4 of a release of the product |
 | the weekly report (`weekly-report.md` R1) | all |
 
 K5 and K6 are about the open work as a whole: "To do", which is a list to follow, does not hold them, nor a K7 or a K8.
@@ -497,10 +558,14 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   link to the work item in its tracker.
 - *The insight no longer holds when its answer arrives*, or its button names a form that it does not open: nothing is
   kept, and the notice says "This insight no longer holds."
+- *No release of the product is delivered yet*: K4 has no chance to give for them (`product.md` R35). Its line says "The
+  product releases are not checked: none is delivered yet. The chance to hold a date comes with the first one.", once
+  one could be checked; the releases of the trackers are checked all the same.
 - *The tracker of the work item to move has no open release of that name*: no button proposes the move, and the link to
   the work item in its tracker takes its place.
-- *The trials fail or take too long* (10 s, lot 2, with the effect of K2 and K3): the weight is the number of work
-  items, and the insight says "effect not computed".
+- *The trials fail or take too long* (10 s for all the effects of K2 and K3): the weight is the number of work items, and
+  the insight says "Effect on the dates of its release not computed." They are tried again when the cache, the day or the
+  past changes. A failure is written on the standard error (R6).
 - *Two suggestions that exclude each other* on one release: both are shown side by side under one fact, each with its
   button.
 
@@ -520,27 +585,32 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   (`TrendsPageTest.kt::saysWhatItCounted`, `TrendsPageTest.kt::saysItInFrench`).
 - R3: two at most by page, three in the report (`InsightsPageTest.kt::showsTwoOnAPage`,
   `InsightsPageTest.kt::showsOnAPageWhatItHolds`, `InsightsPageTest.kt::showsNoBlockToWhoMayNotSee`,
-  `InsightsPageTest.kt::showsTheTrackersOfThePage`, `InsightsPageTest.kt::keepsThePageWithoutTheBlock`), the pages of a
-  subject that rises or takes longer (`TrendsPageTest.kt::showsASubjectWhereItIs`; in the report, `InsightsPageTest.kt::proposesThreeInsights`);
-  what is counted comes after the facts on "Today" and in the report (`TrendsPageTest.kt::saysAFactBeforeATrend`).
+  `InsightsPageTest.kt::showsTheTrackersOfThePage`, `InsightsPageTest.kt::keepsThePageWithoutTheBlock`), under the
+  go/no-go (`LateReleasesPageTest.kt::saysItUnderTheGoNoGo`), the pages of a subject that rises or takes longer
+  (`TrendsPageTest.kt::showsASubjectWhereItIs`; in the report, `InsightsPageTest.kt::proposesThreeInsights`); what is
+  counted comes after the facts on "Today" and in the report (`TrendsPageTest.kt::saysAFactBeforeATrend`).
 - R5: the heaviest first on the page (`InsightsPageTest.kt::showsTheHeaviestFirst`); the order by the number of work
   items, the same twice (`InsightWeightTest.kt::ordersByWhatItChanges`, `InsightWeightTest.kt::isReproducible`); what
-  changes the chance of a release first (`InsightWeightTest.kt::putsTheChancesFirst`); one subject that rises and one that
-  takes longer before the rest (`InsightWeightTest.kt::saysOneSubjectBeforeTheRest`); later in lot 2, the second rank.
+  changes the chance of a release first (`InsightWeightTest.kt::putsTheChancesFirst`), then its cautious date, in working
+  days (`InsightWeightTest.kt::putsTheDatesSecond`, `InsightWeightTest.kt::weighsAReleaseThatEnds`); one subject that
+  rises and one that takes longer before the rest (`InsightWeightTest.kt::saysOneSubjectBeforeTheRest`); which facts take
+  work out of a release (`InsightWeightTest.kt::saysWhatLeavesItsRelease`), and what the page says of it, which is what
+  "What if" answers (`LateReleasesPageTest.kt::saysWhatAFactChangesToItsRelease`), without a record too
+  (`InsightsPageTest.kt::saysWhatClosingChanges`).
 - R6: an insight leaves and joins another (`InsightsTest.kt::leavesWhenItNoLongerHolds`,
   `InsightsTest.kt::joinsTwoFacts`); the first day that it was seen is kept, and the changes of the cache are counted
   (`StorageTest.kt::keepsTheFirstDayOfAnInsight`, `StorageTest.kt::countsTheChangesOfTheCache`); a change computes them
   again, and the page says since when (`InsightsPageTest.kt::followsTheCache`, `InsightsPageTest.kt::saysSinceWhen`); a
   release pointed out stays until its work or its date changes
-  (`LateReleasesPageTest.kt::keepsAReleaseWhileItIsReadAgain`), a K5 to K8 until its work items do
-  (`TrendsPageTest.kt::leavesWhatHasChanged`), what predicts is computed in its budget
-  (`InsightsBudgetTest.kt::replaysTenTrackersInTime`), and the signs follow the past of the releases by
-  themselves (`LateReleasesPageTest.kt::followsThePastOfTheReleases`).
+  (`LateReleasesPageTest.kt::keepsAReleaseWhileItIsReadAgain`, `LateProductReleasesPageTest.kt::leavesWhenItChanges`), a
+  K5 to K8 until its work items do (`TrendsPageTest.kt::leavesWhatHasChanged`), what predicts is computed in its budget
+  (`InsightsBudgetTest.kt::replaysTenTrackersInTime`), and the signs follow the past of the releases by themselves
+  (`LateReleasesPageTest.kt::followsThePastOfTheReleases`).
 - R7, R8, R9: a sign with the control's score is not shown; under 20 cases, the public measure is said
   (`InsightGateTest.kt::hidesASignNoBetterThanItsControl`, `InsightGateTest.kt::saysThePublicMeasure`); the past
   releases on which K4 is replayed (`CorrectedDatesTest.kt::saysWhichChancesHeld`); the page says what each figure rests
   on, and why a kind is hidden (`LateReleasesPageTest.kt::saysWhatToMove`,
-  `LateReleasesPageTest.kt::saysWhyAKindIsHidden`).
+  `LateReleasesPageTest.kt::saysWhyAKindIsHidden`, `LateProductReleasesPageTest.kt::saysWhyTheyAreNotChecked`).
 - R7, R8, R9: K5 to K8, each replayed as its condition is written, on the days it says, with its control
   (`TrendsTest.kt::replaysWhatGrows`, `TrendsTest.kt::replaysWhatIsNotDone`, `TrendsTest.kt::replaysWhatRises`,
   `TrendsTest.kt::replaysWhatTakesLonger`); the past of the product replaces the public measure from 20 cases, and hides a
@@ -548,10 +618,12 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   (`TrendsPageTest.kt::saysWhatItCounted`).
 - R10: the form is filled, nothing is written before it is sent, the link takes the place of the button
   (`InsightsPageTest.kt::opensTheFormFilled`, `InsightsPageTest.kt::writesNothingByItself`,
-  `InsightsPageTest.kt::leadsToTheTrackerThatItCannotWrite`,
-  `InsightsPageTest.kt::showsNoBlockToWhoMayNotSee`); the two forms of K4, and the right that each asks for
-  (`LateReleasesPageTest.kt::fillsTheFormsOfARelease`, `LateReleasesPageTest.kt::givesTheButtonsOfTheRole`); the lists
-  and the ticks of K5 to K8 (`TrendsPageTest.kt::opensTheWorkItemsToLookAt`).
+  `InsightsPageTest.kt::leadsToTheTrackerThatItCannotWrite`, `InsightsPageTest.kt::showsNoBlockToWhoMayNotSee`); the two
+  forms of K4, and the right that each asks for (`LateReleasesPageTest.kt::fillsTheFormsOfARelease`,
+  `LateReleasesPageTest.kt::givesTheButtonsOfTheRole`), and those of a release of the product
+  (`LateProductReleasesPageTest.kt::fillsTheFormsOfEachTracker`,
+  `LateProductReleasesPageTest.kt::givesTheButtonsOfTheRole`); the lists and the ticks of K5 to K8
+  (`TrendsPageTest.kt::opensTheWorkItemsToLookAt`).
 - R11, R12: the three answers, the kind that folds (`InsightAnswerTest.kt::comesBackAfterFourWeeks`,
   `InsightAnswerTest.kt::neverRepeatsADismissal`, `InsightAnswerTest.kt::foldsAKindRarelyFollowed`); the last answer to
   each insight is kept (`StorageTest.kt::keepsTheLastAnswerToEachInsight`); what the page makes of them
@@ -564,13 +636,14 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 - R15: `InsightsTest.kt::readsTheLinksOfTheProduct`, `InsightsPageTest.kt::followsTheLinksBetweenTrackers`,
   `InsightsTest.kt::groupsTheTrackers`, `InsightsTest.kt::hidesTheKindsOfSeveralTrackers`; the page over several
   trackers (`InsightsPageTest.kt::coversTheTrackers`), and a release named with its own
-  (`LateReleasesPageTest.kt::namesTheTrackerOfARelease`); a sign of the whole product, and one that a tracker shows alone
-  (`TrendsTest.kt::readsTheProductThenItsTrackers`, `TrendsPageTest.kt::givesTheFigureOfEachTracker`).
+  (`LateReleasesPageTest.kt::namesTheTrackerOfARelease`); a sign of the whole product, and one that a tracker shows
+  alone (`TrendsTest.kt::readsTheProductThenItsTrackers`, `TrendsPageTest.kt::givesTheFigureOfEachTracker`); what leaves
+  a release of the product, by tracker (`SignsTest.kt::movesOutOfTheTrackersThatDecide`).
 - R17: the page is the same without learning (`InsightsPageTest.kt::worksWithoutLearning`); what was not checked
   (`InsightsPageTest.kt::saysWhatWasNotChecked`, `InsightsPageTest.kt::followsTheLinksBetweenTrackers`,
   `InsightsTest.kt::saysWhyTheLinksAreNotKnown`, `LateReleasesPageTest.kt::saysWhyNothingIsPredicted`,
-  `TrendsPageTest.kt::saysWhyNothingIsPredicted`); the kinds that
-  the profile hides (`InsightsTest.kt::hidesTheKindsOfSeveralTrackers`); the keys and their bounds
+  `LateProductReleasesPageTest.kt::saysWhyTheyAreNotChecked`, `TrendsPageTest.kt::saysWhyNothingIsPredicted`); the kinds
+  that the profile hides (`InsightsTest.kt::hidesTheKindsOfSeveralTrackers`); the keys and their bounds
   (`ProfileTest.kt::readsWhatTheInsightsWatch`).
 - R18: each kind has one test where it holds and one just under its threshold: K1
   (`InsightKindsTest.kt::holdsTheOthers`, `InsightKindsTest.kt::leavesOutWhatWaits`), K2
@@ -583,13 +656,17 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   `SignsTest.kt::movesNothingWhenItIsNotEnough`); what it promises is what "What if" answers
   (`LateReleasesPageTest.kt::saysWhatToMove`); its other sentences
   (`LateReleasesPageTest.kt::saysWhenMovingIsNotEnough`), with the tracker of the release
-  (`LateReleasesPageTest.kt::namesTheTrackerOfARelease`). `InsightsTest.kt::everyPredictingKindHasAControl`. K5
+  (`LateReleasesPageTest.kt::namesTheTrackerOfARelease`); a release of the product
+  (`LateProductReleasesPageTest.kt::saysWhatToMoveInEachTracker`, `LateProductReleasesPageTest.kt::saysItInFrench`),
+  what stays in it (`LateProductReleasesPageTest.kt::leavesWhatAParentBrings`,
+  `SignsTest.kt::movesOutOfTheTrackersThatDecide`), said once and on the pages of its parts
+  (`LateProductReleasesPageTest.kt::saysTheSameTroubleOnce`). `InsightsTest.kt::everyPredictingKindHasAControl`. K5
   (`TrendsTest.kt::saysThatTheOpenWorkGrows`), K6 (`TrendsTest.kt::saysWhatWillNotBeDone`,
   `TrendsTest.kt::leavesOutWhatIsPlanned`, `TrendsTest.kt::leavesOutWhatOthersWaitFor`), K7
-  (`TrendsTest.kt::saysThatASubjectRises`,
-  `TrendsTest.kt::saysTheMostPreciseSubject`), K8 (`TrendsTest.kt::saysThatASubjectTakesLonger`); a burst
-  (`TrendsTest.kt::leavesOutABurst`, `TrendsPageTest.kt::saysWhichDayIsLeftOut`); what a subject is (`TrendsTest.kt::readsTheSubjectsOfAWorkItem`); their sentences,
-  their weight and their pages (`TrendsPageTest.kt::saysWhatItCounted`,
+  (`TrendsTest.kt::saysThatASubjectRises`, `TrendsTest.kt::saysTheMostPreciseSubject`), K8
+  (`TrendsTest.kt::saysThatASubjectTakesLonger`); a burst (`TrendsTest.kt::leavesOutABurst`,
+  `TrendsPageTest.kt::saysWhichDayIsLeftOut`); what a subject is (`TrendsTest.kt::readsTheSubjectsOfAWorkItem`); their
+  sentences, their weight and their pages (`TrendsPageTest.kt::saysWhatItCounted`,
   `TrendsPageTest.kt::showsASubjectWhereItIs`); their budget (`InsightsBudgetTest.kt::replaysTenTrackersInTime`).
 
 Acceptance, by the owner:
@@ -617,27 +694,31 @@ Acceptance, by the owner:
   - `Facts.kt`: `facts`, K1 to K3 over all the work items of the product, in the order of R5;
   - `InsightAnswers.kt`: later, not useful, rarely followed (R11, R12), and in lot 2 what came of it (R13);
   - `Signs.kt`: `holdsTooMuch`, K4 for a release whose chance is given, which looks for the fewest work items by halves,
-    as less work never ends later (`machine-learning.md` R49), and `publicLate`, what it was worth on public projects;
+    as less work never ends later (`machine-learning.md` R49), then gives back those of a tracker that it does without,
+    and `publicLate`, what it was worth on public projects;
   - `Trends.kt`: `trends`, K5 to K8 over the work items of the product, then of each tracker (R15), and
     `trendReplays`, which asks the same functions about past days; `subjectReader`, what a label says that a work item
     is about;
   - `InsightGate.kt`: `Reliability`, how often a kind was right with its sign and without it, whose `passes` is the
     gate, and `reliability`, which chooses between the past of the project and the public measure (R7 to R9);
     `publicWorth` in `Trends.kt` holds that of K5 to K8;
-  - `InsightWeight.kt`: `byWeight`, the order of R5.
+  - `InsightWeight.kt`: `Effect`, what a suggestion changes to a release, and `byWeight`, the order of R5.
 - `app/InsightSigns.kt` draws the signs in the background, tracker by tracker: `Signs.compute` reads the releases and
   their corrected dates as the page "Releases" does, and asks `Releases.scenario`, which "What if" reads, for each
   number of work items tried. What it gave is kept in memory until the cache, the day or the past changes. The replay
   reads the chances that `Past.chancesHeld` gives (`machine-learning.md` § The corrected dates, as built). K5 to K8 are
   replayed and computed there too, in one pass over the work items of the product.
+- `app/InsightEffects.kt` computes what the facts change to the releases (R5), in the background too, after the signs, and
+  again after the texts are compared for K3: `Effects.compute` asks `Releases.scenario` once by release and set of work
+  items, and keeps the answers until the cache, the day, the past or the facts change.
 - A kind reads the state of a day and never the clock, so the replay calls the same code as the page.
 - The core gives data, without a sentence: `app/InsightsPage.kt` writes them in the language of the pages. It holds the
   page and the block that the other pages show.
 - `app/Insights.kt` keeps the insights in memory, and computes them again when the cache or the day changed.
   `LocalStore.changes` counts the changes of the cache, and `followInsights` looks at it in the background, so that no
   route has to say that it refreshed (R6).
-- `app/BacklogEdit.kt` fills in the form that a button opens (R10); for K4, `app/BacklogPage.kt` that of the selection
-  and `app/MilestonesPage.kt` that of a release.
+- `app/BacklogEdit.kt` fills in the form that a button opens (R10); for K4, `app/BacklogPage.kt` that of the selection,
+  `app/MilestonesPage.kt` that of a release, and `app/ProductReleasesPage.kt` that of a release of the product.
 
 ### Data model and migrations
 
@@ -671,22 +752,22 @@ name of the theme or of the type too: which work items they list changes from da
 The form of a work item (`backlog.md` R8) takes from an insight `from=insights`, which brings back to `/insights`, and
 what it fills in, `fill-` before the name of the field: `fill-state`, `fill-milestone`, `fill-closing`, `fill-addLabels`
 (a label of `insights.postponed`), `fill-removeLabels` (a label that the work item has), and `fill-unblock` (a blocker).
-The two pages that K4 opens take `from=insights` too. `GET /work-items` reads with it `select`, repeated, the work items
+The pages that K4 opens take `from=insights` too. `GET /work-items` reads with it `select`, repeated, the work items
 ticked, and `fill-milestone`, the release of the form of the selection, or "-" for none, which the button of K6 leaves
-to choose; `GET /milestones` reads `edit`,
-the ID of the release whose form it shows above the list, and `fill-dueDate`, a day. What the page does not offer is
-left out, and the form sent brings back to `/insights`.
+to choose; `GET /milestones` reads `edit`, the ID of the release whose form it shows above the list, and `fill-dueDate`,
+a day, as `GET /product/releases/<id>` does. What the page does not offer is left out, and the form sent brings back to
+`/insights`.
 
 ### Traceability
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R4, R10, R14 | `app/InsightsPage.kt`, `app/ReleasePage.kt`, `app/BacklogEdit.kt`, `app/ToDoView.kt`, `app/MilestonesPage.kt`, `app/BacklogPage.kt`, `app/ThemesPage.kt`, `app/SubjectPage.kt`, `app/ProductPage.kt`, `app/ReportPage.kt` | `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `ReportPageTest.kt`, `TrendsPageTest.kt` |
-| R5 | `core/insights/InsightWeight.kt` | `InsightWeightTest.kt`, `InsightsBudgetTest.kt` |
-| R6 | `app/Insights.kt`, `app/InsightSigns.kt`, `storage/LocalStore.kt` | `InsightsTest.kt`, `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `TrendsPageTest.kt`, `StorageTest.kt` |
-| R7 to R9 | `core/insights/InsightGate.kt`, `core/insights/Trends.kt`, `core/learning/CorrectedDates.kt`, `app/InsightSigns.kt` | `InsightGateTest.kt`, `TrendsTest.kt`, `CorrectedDatesTest.kt`, `LateReleasesPageTest.kt`, `TrendsPageTest.kt` |
+| R1 to R4, R10, R14 | `app/InsightsPage.kt`, `app/ReleasePage.kt`, `app/BacklogEdit.kt`, `app/ToDoView.kt`, `app/MilestonesPage.kt`, `app/BacklogPage.kt`, `app/ThemesPage.kt`, `app/SubjectPage.kt`, `app/ProductPage.kt`, `app/ProductReleasesPage.kt`, `app/ReportPage.kt` | `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `LateProductReleasesPageTest.kt`, `ReportPageTest.kt`, `TrendsPageTest.kt` |
+| R5 | `core/insights/InsightWeight.kt`, `app/InsightEffects.kt` | `InsightWeightTest.kt`, `InsightsBudgetTest.kt`, `LateReleasesPageTest.kt`, `InsightsPageTest.kt` |
+| R6 | `app/Insights.kt`, `app/InsightSigns.kt`, `storage/LocalStore.kt` | `InsightsTest.kt`, `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `LateProductReleasesPageTest.kt`, `TrendsPageTest.kt`, `StorageTest.kt` |
+| R7 to R9 | `core/insights/InsightGate.kt`, `core/insights/Trends.kt`, `core/learning/CorrectedDates.kt`, `app/InsightSigns.kt` | `InsightGateTest.kt`, `TrendsTest.kt`, `CorrectedDatesTest.kt`, `LateReleasesPageTest.kt`, `LateProductReleasesPageTest.kt`, `TrendsPageTest.kt` |
 | R11 to R13 | `core/insights/InsightAnswers.kt`, `storage/LocalStore.kt`, `app/InsightsPage.kt` | `InsightAnswerTest.kt`, `StorageTest.kt`, `InsightsPageTest.kt` |
-| R15 to R18 | `core/insights/Insight.kt`, `core/insights/Facts.kt`, `core/insights/Signs.kt`, `core/insights/Trends.kt`, `app/InsightSigns.kt` | `InsightsTest.kt`, `InsightKindsTest.kt`, `SignsTest.kt`, `TrendsTest.kt`, `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `TrendsPageTest.kt` |
+| R15 to R18 | `core/insights/Insight.kt`, `core/insights/Facts.kt`, `core/insights/Signs.kt`, `core/insights/Trends.kt`, `app/InsightSigns.kt`, `app/ProductDates.kt` | `InsightsTest.kt`, `InsightKindsTest.kt`, `SignsTest.kt`, `TrendsTest.kt`, `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `LateProductReleasesPageTest.kt`, `TrendsPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -758,8 +839,14 @@ left out, and the form sent brings back to `/insights`.
 - **The page does not wait for a prediction** (2026-12-30, #256): each number of work items that K4 tries is a forecast.
   A release already pointed out is dropped at once when its work or its date changes, since the figure would no longer
   be true. On a tracker of 5,000 work items, with 500 left in one release and 90 past releases, the signs took 0.2 s.
-- **Whole releases only, and those of a tracker** (2026-12-30, #256): the work items of a product release are in several
-  trackers, whose forms cannot move them at once. Its K4 comes later in lot 2.
+- **One button by tracker for a release of the product** (2026-12-30, #256): its work items are in several trackers, whose
+  forms cannot move them at once, so its K4 first waited. Each form does its part of the change, and comes back to the
+  insights: what is left to move is computed again, on the new count.
+- **The end of one "To do" for all the trackers** (2026-12-30, #256): the order of "To do" is what the team decided, and
+  "the fewest" is counted along it. But only the work of the tracker that ends last may change the date, so that the end
+  of the list may hold work items that bring nothing: those of a tracker that the 85 % does without are given back.
+- **The K4 of a tracker gives way to that of the product on the same day** (2026-12-30, #256): one late version in three
+  trackers made four insights, all with the same way out. The one put aside hides the other too: it is the same question.
 - **K5 to K8 were measured again with their written conditions** (2026-12-30, #256). The scripts of decision 0020 are
   lost, and its table left choices open: the days of the replay, the control, the smallest numbers. Read on 32 projects
   instead of 8 to 16, K6 to K8 give the same order of figures; K5 gives 78 of 100 and not 89, still above its control for
@@ -788,8 +875,21 @@ left out, and the form sent brings back to `/insights`.
   The links are looked for over the whole product even when one tracker alone shows the sign, as K1 does. Set aside:
   reading what the closed work items waited for, for the replay alone, as most of a tracker is closed and its descriptions are
   long: on the public projects, 6 old work items lose the sign then instead of 3, and the two shares stay the same.
+- **K1 has no effect on a date** (2026-12-30, #256): the trials draw how much work the team finishes in a week, whatever
+  its order, so that taking first the work item that holds five others changes none of their dates. Saying "no effect"
+  would be false, since the plan does wait for it: the insight says how many can start, and weighs its number of work
+  items. A date that follows the links would need trials that schedule the work, which nothing here has measured.
+- **No figure for half of a change** (2026-12-30, #256): the button of a K2 with several work items that wait brings their
+  blocker into their release. "What if" takes work out only, and would show what the later release gains and not what the
+  first one loses. For one that waits, the release that takes it ends later too: the panel says so, without a figure.
+- **An effect is said from the bounds of the rank on** (2026-12-30, #256): under 5 points and 2 working days, one more
+  sentence would tell nothing that changes a decision. As the days that a release usually takes grow slowly with its open
+  work items (`machine-learning.md` R64), one work item less moves a large release by less than that.
 - **The page of insights, not "To do"** (2026-12-30, #256): K5 and K6 weigh tens of work items, and would take the two lines
   that "To do" has from the work item to take first.
+- **The go/no-go says the K4, and does not count it** (2026-12-30, #256): a check is a state that anyone can read in the
+  tracker, and what HERMES predicts is right 52 to 69 times of 100. A seventh check would say "NO GO" of releases that
+  were on time. The page says the fact twice, in its block and there: the block may fold it behind two heavier insights.
 - **The demo holds an insight** (2026-12-27, #273): its work item 8 holds three others. A page that says "Nothing to
   point out" shows nobody what it is for.
 
@@ -805,7 +905,6 @@ built). Still to come:
 
 - [`machine-learning.md`](machine-learning.md): R28 (its reasons feed K10, and its list leaves the report and "To do"),
   R50 (the drift is a reason), R66 (the panel of an insight).
-- [`forecast.md`](forecast.md): R22 to R24 (the panel "Team flow" links to the insights), R20 (the go/no-go says the K4
-  of its release).
+- [`forecast.md`](forecast.md): R22 to R24 (the panel "Team flow" links to the insights).
 - [`product.md`](product.md): R21 (K3 by the closeness of the
   texts).

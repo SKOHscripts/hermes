@@ -321,6 +321,11 @@ random computation owes its reader: the number of trials, the seed, the history 
   six. A must-have item bears the label `workQueues.importance.mustHave` of the profile, without case; without
   that key no item is one. A work item of another project blocks until it is closed, and one that nobody knows does
   (`product.md` R18).
+  - Under the checks, the page says what HERMES sees beside them: when an insight says that this release holds too much, or
+    else that a release of the product made of it does, "Beside these checks, HERMES sees:", this fact and the link "What
+    HERMES sees" (`insights.md` R3). It is no check: the answer stays the same. The line is absent where the block of the
+    insights would not show this one: in a shared view, without the right to read the work items, once it is put aside, and
+    when `insights.perPage` is 0.
 
 #### The team flow
 
@@ -566,8 +571,9 @@ random computation owes its reader: the number of trials, the seed, the history 
   date, the history cut, nothing remaining, no series, a release without scope
   (`VersionDashboardTest.kt::drawsTheBurnUp`).
 - R20: every check passing, an early end, each failed check with its count or its six numbers, the blockers that
-  block nothing (`VersionDashboardTest.kt::checksTheGoNoGo`); a cached work item read with its state, its
-  must-have label and every listed blocker (`VersionDashboardTest.kt::readsTheCacheForTheGoNoGo`).
+  block nothing (`VersionDashboardTest.kt::checksTheGoNoGo`); a cached work item read with its state, its must-have
+  label and every listed blocker (`VersionDashboardTest.kt::readsTheCacheForTheGoNoGo`); what HERMES sees beside the
+  checks, by the test of `insights.md` R3.
 - R18 to R20: the fixtures `burnReconstruction`, `burnupChart` and `goNoGo`, replayed.
 - R21: the days with their hours, an instant with an offset, the items left out, the percentile between two
   values, the horizon, another target, one item, the half to the even digit, no sample
@@ -735,7 +741,7 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 | R16 | `MilestonesPage.kt`, `ReleasePages.kt`, `UnknownWords.kt` | `MilestonesPageTest.kt` |
 | R17 | `ReleasePages.kt`, `ReleasePage.kt`, `UnknownWords.kt`, `ReleaseNotePdf.kt` (`plainText`) | `ReleasePageTest.kt`, `MilestonesPageTest.kt` |
 | R35, R36 | `ReleasePage.kt`, `ReleasePages.kt` | `ReleasePageTest.kt` |
-| R18 to R20 | `VersionDashboard.kt` | `VersionDashboardTest.kt`, `ConformanceReplayTest.kt` |
+| R18 to R20 | `VersionDashboard.kt`; under the checks of R20, `InsightsPage.kt` (`tooMuch`), `ReleasePage.kt`, `ReleasePages.kt` | `VersionDashboardTest.kt`, `ConformanceReplayTest.kt`, `LateReleasesPageTest.kt` |
 | R21 to R23 | `TeamFlow.kt` | `TeamFlowTest.kt`, `ConformanceReplayTest.kt` |
 | R23 (the form), R24 | `TeamFlowPanel.kt`, `BacklogPage.kt`, `BacklogEdit.kt` | `BacklogPageTest.kt`, `RemainingTimesTest.kt` |
 | R25 to R27 | `Roadmap.kt`, `Readiness.kt` | `RoadmapTest.kt`, `ReadinessTest.kt`, `ConformanceReplayTest.kt` |

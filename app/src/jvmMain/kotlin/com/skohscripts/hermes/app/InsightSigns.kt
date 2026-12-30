@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.insights.Insight
 import com.skohscripts.hermes.core.insights.InsightItem
 import com.skohscripts.hermes.core.insights.InsightKind
 import com.skohscripts.hermes.core.insights.LateRelease
+import com.skohscripts.hermes.core.insights.ProductParts
 import com.skohscripts.hermes.core.insights.Reliability
 import com.skohscripts.hermes.core.insights.Replay
 import com.skohscripts.hermes.core.insights.SIGN_ITEMS
@@ -19,7 +20,11 @@ import com.skohscripts.hermes.core.insights.trendReplays
 import com.skohscripts.hermes.core.insights.trends
 import com.skohscripts.hermes.core.learning.Change
 import com.skohscripts.hermes.core.learning.releaseEnd
-import com.skohscripts.hermes.core.product.TrackerLinks
+import com.skohscripts.hermes.core.product.ItemRef
+import com.skohscripts.hermes.core.product.PRODUCT
+import com.skohscripts.hermes.core.product.ReleaseCount
+import com.skohscripts.hermes.core.product.TrackerRelease
+import com.skohscripts.hermes.core.product.numberOf
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.storage.LocalStore
 import kotlinx.coroutines.Dispatchers
@@ -28,21 +33,21 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-/** Why a kind that predicts is not checked in a tracker, or in the whole product (insights R17). */
-internal enum class SignUnread { NOT_RECORDED, READING, YOUNG, NO_PAST, COMPUTING, NO_SUBJECT }
+/** Why a kind that predicts is not checked in a tracker, for the releases of the product or in the whole product (insights R17). */
+internal enum class SignUnread { NOT_RECORDED, READING, YOUNG, NO_PAST, NO_PRODUCT_PAST, COMPUTING, NO_SUBJECT }
 
 /**
  * What the signs say of the product (insights § The kinds): the [insights], the trackers where K4 is [unread], each with the reason, those where
- * it did not pass its gate, [hidden], with what it was worth there (R9), and the kinds that did not pass theirs over the whole product, [notRight].
+ * it did not pass its gate, [hidden], with what it was worth there (R9), `null` standing for the releases of the product, and the kinds that did not pass theirs over the whole product, [notRight].
  */
-internal class Signed(val insights: List<Insight>, val unread: Map<Reached, SignUnread>, val hidden: Map<Reached, Reliability>, val notRight: Map<InsightKind, Reliability>)
+internal class Signed(val insights: List<Insight>, val unread: Map<Reached?, SignUnread>, val hidden: Map<Reached?, Reliability>, val notRight: Map<InsightKind, Reliability>)
 
 /**
- * The signs of the [kinds] that predict (insights § The kinds): K4, in each of the trackers of [all] whose releases HERMES shows, and K5 to K8 over all
+ * The signs of the [kinds] that predict (insights § The kinds): K4, in each of the trackers of [all] whose releases HERMES shows and over those of the [product], and K5 to K8 over all
  * of them, on what [read] gives of their work items and of what they wait for. They are kept in memory until the cache of [store], the day or the past that their chances rest on
  * changes, and are drawn in the background: no page waits for them (insights R6).
  */
-internal class Signs(all: List<Reached>, kinds: Set<InsightKind>, private val store: LocalStore, private val today: () -> LocalDate, private val read: suspend () -> ItemsRead) {
+internal class Signs(private val product: List<Reached>, all: List<Reached>, kinds: Set<InsightKind>, private val store: LocalStore, private val today: () -> LocalDate, private val read: suspend () -> ItemsRead) {
     /** Those where K4 is looked for. */
     val trackers: List<Reached> = if (InsightKind.K4 in kinds) all.filter { Part.RELEASES in it.profile.deliveryTracker.parts } else emptyList()
 
@@ -66,8 +71,8 @@ internal class Signs(all: List<Reached>, kinds: Set<InsightKind>, private val st
         if (last?.first == asked) return@withLock
         val day = kotlinx.datetime.LocalDate.parse("${today()}")
         val insights = mutableListOf<Insight>()
-        val unread = mutableMapOf<Reached, SignUnread>()
-        val hidden = mutableMapOf<Reached, Reliability>()
+        val unread = mutableMapOf<Reached?, SignUnread>()
+        val hidden = mutableMapOf<Reached?, Reliability>()
         val read = read()
         for (one in trackers) {
             val items = read.items.getValue(one)
@@ -82,9 +87,18 @@ internal class Signs(all: List<Reached>, kinds: Set<InsightKind>, private val st
                     // The statement is that a release will be late: it came true when the chance did not hold.
                     val replays = past.chancesHeld(project).map { (chance, held) -> Replay(chance < UNLIKELY, !held) }
                     val here = reliability(replays, publicLate(0))
-                    if (here.signHere && !here.passes) hidden[one] = here else insights += withContext(Dispatchers.Default) { late(one, items, read.links[one], day) { reliability(replays, publicLate(it)) } }
+                    if (here.signHere && !here.passes) hidden[one] = here else insights += withContext(Dispatchers.Default) { late(one, read, day) { reliability(replays, publicLate(it)) } }
                 }
             }
+        }
+        val pastOfProduct = trackers.firstNotNullOfOrNull { it.record?.past }?.ofProduct
+        val ofProduct = if (read.items.values.sumOf { it.size } < SIGN_ITEMS) emptyList() else lateProduct(read, day) { if (pastOfProduct?.releases.orEmpty().none { it.project == PRODUCT }) unread[null] = SignUnread.NO_PRODUCT_PAST }
+        val replays = pastOfProduct?.chancesHeld(PRODUCT).orEmpty().map { (chance, held) -> Replay(chance < UNLIKELY, !held) }
+        val worth = reliability(replays, publicLate(0))
+        if (worth.signHere && !worth.passes) hidden[null] = worth else {
+            // The same trouble is said once: that of the whole says it for its parts due on the same day.
+            insights.removeAll { one -> one.release!!.let { part -> ofProduct.any { it.release!!.due == part.due && (part.tracker to part.title) in it.release!!.parts } } }
+            insights += ofProduct.map { it.copy(reliability = reliability(replays, publicLate(it.release!!.chance))) }
         }
         val notRight = withContext(Dispatchers.Default) {
             val items = read.items.values.flatten()
@@ -95,40 +109,84 @@ internal class Signs(all: List<Reached>, kinds: Set<InsightKind>, private val st
         last = asked to Signed(insights, unread, hidden, notRight)
     }
 
-    /** K4 on [day]: the open releases of the tracker [of] that hold too much, by due date, among its work items [known] and their [links], each with what the kind was [worth] for its chance. */
-    private suspend fun late(of: Reached, known: List<InsightItem>, links: TrackerLinks?, day: kotlinx.datetime.LocalDate, worth: (Int) -> Reliability): List<Insight> {
+    /** K4 on [day]: the open releases of the tracker [of] that hold too much, by due date, among what is [read] of it, each with what the kind was [worth] for its chance. */
+    private suspend fun late(of: Reached, read: ItemsRead, day: kotlinx.datetime.LocalDate, worth: (Int) -> Reliability): List<Insight> {
         val delivery = of.profile.deliveryTracker
-        val cached = known.map { it.item }
-        val (milestones, releases) = withContext(Dispatchers.IO) {
-            val milestones = store.milestones(delivery.apiUrl, delivery.project)
-            milestones to releases(of.profile, cached, milestones, day, store.stateDurations(delivery.apiUrl, delivery.project), store.historyReadAt(delivery.apiUrl, delivery.project) != null)
-        }
+        val known = read.items.getValue(of)
+        val (milestones, releases) = withContext(Dispatchers.IO) { store.milestones(delivery.apiUrl, delivery.project) to store.releasesOf(of, read.cached.getValue(of), day) }
         val learned = Learned(of.record?.project, of.record?.past)
-        val places by lazy { toDoOrder(of, cached, links, "$day") }
+        val places by lazy { toDoOrder(listOf(of), read, "$day") }
         return releases.rows.mapNotNull { row ->
             // Once the due date has passed, nothing is left to predict.
             val due = row.dueDate?.takeIf { it >= day && row.milestone?.open != false } ?: return@mapNotNull null
             val dates = learned.corrected(releases, row) ?: return@mapNotNull null
             val chance = dates.chance?.takeIf { it < UNLIKELY } ?: return@mapNotNull null
-            val left = known.leftIn(row.release).sortedBy { places[it.ref.number] ?: Int.MAX_VALUE }
+            val left = known.leftIn(row.release).sortedBy { places[it.ref] ?: Int.MAX_VALUE }
             val end = releaseEnd(row, dates)!!
-            val late = LateRelease(of.name, row.release, due, chance, left.map { it.ref.number }.toSet(), dates.p85, milestones.after(row.release, row.milestone?.dueDate))
-            holdsTooMuch(late, left) { without -> releases.scenario(row, end, dates.correction, Change(without)).end?.chance }.copy(reliability = worth(chance))
+            val next = milestones.after(row.release, row.milestone?.dueDate)
+            val late = LateRelease(of.name, row.release, due, chance, left.map { it.ref }.toSet(), dates.p85, listOfNotNull(next?.let { of.name to it }).toMap())
+            holdsTooMuch(late, left) { without -> releases.scenario(row, end, dates.correction, Change(without.map { it.number }.toSet())).end?.chance }.copy(reliability = worth(chance))
         }
     }
 
-    /** The place of each open work item in the whole list of "To do" of the tracker [of]: what waits comes after what can start, and what a label leaves out of the list has none. */
-    private fun toDoOrder(of: Reached, cached: List<WorkItem>, links: TrackerLinks?, day: String): Map<Long, Int> {
-        val plan = OneList(listOf(toDoModel(of, cached, links, store, oneOffLimit = 0, day)), day).plan
-        return (plan.queues.flatMap { queue -> queue.lines.map { it.line.item } } + plan.waiting.flatMap { it.group.items }).distinct().withIndex().associate { (place, item) -> item to place }
+    /**
+     * K4 on [day] for the releases of the product (insights § The kinds): those that hold too much among what is [read], in the order they were made.
+     * [noPast] is told when one could be checked and had no chance, for want of a delivered one.
+     */
+    private suspend fun lateProduct(read: ItemsRead, day: kotlinx.datetime.LocalDate, noPast: () -> Unit): List<Insight> {
+        val known = trackers.flatMap { read.items.getValue(it) }.associateBy { it.ref }
+        val (lines, dates) = withContext(Dispatchers.IO) {
+            val book = store.keptReleases(product, read.cached)
+            val names = trackers.map { it.name }
+            val counts = book?.counts.orEmpty().filter { one -> one.complete && one.remaining > 0 && one.due.let { it != null && it.date >= day } && one.left().all { it in known } && one.milestones.all { it.source!!.name in names } }
+            if (counts.isEmpty()) return@withContext emptyList<ReleaseLine>() to null
+            val cached = product.associateWith { read.cached[it] ?: store.workItemsOf(it) }
+            counts.map { book!!.line(it, day) } to ProductDates(store, product, cached, emptyList(), day, shared = false)
+        }
+        val places by lazy { toDoOrder(trackers, read, "$day") }
+        return withContext(Dispatchers.Default) {
+            lines.mapNotNull { line ->
+                val count = line.count
+                val dated = dates!!.of(line)
+                val corrected = dated.corrected ?: return@mapNotNull null
+                val chance = (corrected.chance ?: return@mapNotNull null.also { noPast() }).takeIf { it < UNLIKELY } ?: return@mapNotNull null
+                val parts: List<Pair<String?, TrackerRelease>> = count.milestones.map { it.source!!.name to it.release!! }
+                // What a parent brings stays under it, whatever release its tracker gives it.
+                val brought = count.parts.filter { it.release == null }.flatMap { it.items }.map { it.ref }.toSet()
+                val next = parts.groupBy({ it.first }, { it.second }).mapNotNull { (name, own) ->
+                    val last = own.maxWith(compareBy(nullsFirst()) { it.dueDate })
+                    val delivery = trackers.first { it.name == name }.profile.deliveryTracker
+                    store.milestones(delivery.apiUrl, delivery.project).after(last.title, last.dueDate?.toString(), own.map { it.title }.toSet())?.let { name to it }
+                }.toMap()
+                val made = ProductParts(line.release.id, parts.map { (name, release) -> name to release.title }.toSet(), count.due!!.from?.let { it.source!!.name to it.title })
+                val left = count.left().map(known::getValue).sortedBy { places[it.ref] ?: Int.MAX_VALUE }
+                val late = LateRelease(null, line.release.name, count.due!!.date, chance, count.left(), corrected.p85, next, product = made)
+                holdsTooMuch(late, left, { it.ref !in brought }) { without -> dated.scenario(Asked(without = without.map { "$it" }))?.end?.chance }
+            }
+        }
+    }
+
+    /** The place of each open work item in the whole list of "To do" of these trackers [of], together: what waits comes after what can start, and what a label leaves out of the list has none. */
+    private fun toDoOrder(of: List<Reached>, read: ItemsRead, day: String): Map<ItemRef, Int> {
+        val list = OneList(of.map { toDoModel(it, read.cached.getValue(it), read.links[it], store, oneOffLimit = 0, day) }, day)
+        val keys = (list.plan.queues.flatMap { queue -> queue.lines.map { it.line.item } } + list.plan.waiting.flatMap { it.group.items }).distinct()
+        return keys.withIndex().associate { (place, key) -> ItemRef(list.of(key).of.name, numberOf(key)) to place }
     }
 }
+
+/** The releases of the tracker [of] on [day], from its work items [cached], as their pages give them. */
+internal fun LocalStore.releasesOf(of: Reached, cached: List<WorkItem>, day: kotlinx.datetime.LocalDate): Releases = of.profile.deliveryTracker.let { delivery ->
+    releases(of.profile, cached, milestones(delivery.apiUrl, delivery.project), day, stateDurations(delivery.apiUrl, delivery.project), historyReadAt(delivery.apiUrl, delivery.project) != null)
+}
+
+/** The work items that remain in what a release of the product counts. */
+internal fun ReleaseCount.left(): Set<ItemRef> = items.filterNot { it.done }.map { it.ref }.toSet()
 
 /** What remains of the [release] of a tracker among its work items, as the facts read them (insights § The kinds). */
 internal fun List<InsightItem>.leftIn(release: String): List<InsightItem> = filter { !it.lifted && it.item.milestone == release }
 
-/** The release that follows the [release] due on that day, among the open ones of its tracker (insights K4): the next one due, else the next version without a date; `null` without any. */
-private fun List<Milestone>.after(release: String, due: String?): String? {
-    val others = filter { it.open && it.title != release }
+/** The release that follows the [release] due on that day, among the open ones of its tracker, but for those [apart] (insights K4): the next one due, else the next version without a date; `null` without any. */
+private fun List<Milestone>.after(release: String, due: String?, apart: Set<String> = emptySet()): String? {
+    val others = filter { it.open && it.title != release && it.title !in apart }
     return (others.filter { one -> due != null && one.dueDate.orEmpty() > due }.minByOrNull { it.dueDate!! } ?: others.filter { it.dueDate == null && VERSION_ORDER.compare(it.title, release) > 0 }.minWithOrNull(compareBy(VERSION_ORDER) { it.title }))?.title
 }
