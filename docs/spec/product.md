@@ -537,14 +537,14 @@ taken alone.
   inside a block of code or a comment. Otherwise nothing is written, and the notice says which line to add by hand. The
   rest is as for any write of a description: the guard and the backup (`providers.md` R12, R13).
 - **R26.** (lot 1) When an open work item waits for a blocker in another tracker, the page "Product" lists it under
-  "Waiting for another tracker", the longest wait first: the item, the blocker, its state, its assignee, its release
-  with its due date, and the days waited.
+  "Waiting for another tracker", the longest wait first: the item, the blocker, the state of the blocker, its
+  assignee, its release with its due date, and the days waited.
   - One row for each open work item and each blocker of another tracker of the product that is not lifted
     (`dependencies.md` R6, R7). A blocker outside the product (R19) is no row: no tracker of the product says who has
     it, nor for when. It stays in the panel "Dependencies".
   - The rows come from the trackers whose parts hold both `backlog` and `links` (R48), so the page names no work item
     that the page of the work items does not list. The blocker is named whatever the parts of its tracker.
-  - The state, the assignees and the release are those of the blocker. The state is its workflow state, as its own
+  - The state, the assignees and the release are those of the blocker, and the heads of their columns say so. The state is its workflow state, as its own
     tracker writes it, else "Open"; "not read" when HERMES has not read it. A missing value is "–".
   - The days waited are counted from the day from which HERMES knows the work item blocked (`work-queues.md`
     "Blocked since"), by whatever blocks it, not this blocker alone. It is "–" when HERMES does not know it, which is so
@@ -821,6 +821,10 @@ taken alone.
     open work items and those finished over the last 28 days are added up, and its age is that of its oldest milestone.
     A tracker whose history HERMES has not read, and whose milestone has no start date, says nothing of the age. The
     days are counted from the earliest day that a tracker starts on.
+  - **It never ends before one of its trackers.** What remains in a tracker has corrected dates too: those of a release
+    of its project that stands so, by the past that the project learns from. Each corrected date of the product release is the
+    latest of its own and of these, beyond the horizon when one of them is, and its chance to be done by a day is the
+    lowest. "What if" (`machine-learning.md` R49) reads the same dates, and "Where this comes from" says the rule.
   - The releases of the trackers, those of the other projects of the base and the public ones weigh 5 in all at most
     beside the product releases, which weigh 1 each. Until the first delivered one, they correct alone; the corrected
     chance waits for it, as for the first release of a project.
@@ -1473,7 +1477,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   `ProductReleasesPageTest.kt::saysTheDateThatDoesNotHold`).
 - R35, R42: a product release replayed, corrected by its own past and by that of the projects, never by itself nor by its
   milestones, each delivery once (`ProductLearningTest.kt::correctsAProductRelease`); where it stands over its trackers
-  (`ProductLearningTest.kt::standsAsOneRelease`); what the page says of it, tracker by tracker, with a
+  (`ProductLearningTest.kt::standsAsOneRelease`); never an end before that of one of its trackers, on its page and in "What if"
+  (`ProductLearningTest.kt::neverEndsBeforeOneOfItsTrackers`, `CorrectedDatesPageTest.kt::aProductReleaseWaitsForItsTrackers`); what the page says of it, tracker by tracker, with a
   record and without, and on a shared page (`CorrectedDatesPageTest.kt::correctsTheDatesOfAProductRelease`,
   `ProductReleasesPageTest.kt::givesTheDatesOfAProductRelease`).
 - R37, R38, R39, R42: for the dates of the releases, the order of the levels and their bound, for a date and for a duration, and nothing new
@@ -1642,8 +1647,8 @@ Acceptance, by the owner:
   - `ProductForecast.kt`: `productForecast` puts the trials of the trackers side by side (R33), `releaseEnds` makes what they
     draw from out of a `ReleaseCount`, or says who has no date (R34), and `unheld` finds the blockers planned later (R36);
   - `ProductLearning.kt` (R35): `pastRelease` replays a delivered product release, by the rule of `delivered`
-    (`learning/PastReleases.kt`), `productCorrection` says what corrects one, and `standing` where it stands over its
-    trackers.
+    (`learning/PastReleases.kt`), `productCorrection` says what corrects one, `standings` and `standing` where it stands
+    in each tracker and over them, and `partDates` the corrected dates of a tracker, before which it never ends.
 - `HeldTracker.kt`: `behindAccess(settings, tracker)` puts a tracker whose access is "read" behind a lock that refuses
   every write (R7), in front of the lock of the dry run, and that does not declare "writes" nor "description writes" any
   more: the pages ask `DeliveryTracker.writes`, whether HERMES may write to the tracker, for each form. The application
@@ -2272,6 +2277,11 @@ repeated for several.
   measured on releases of one tracker. A release of three trackers has more open work items than most of these, and
   finishes more: both numbers grow together, and nothing says how far that holds. No public product release was found to
   measure it on.
+- **A product release never ends before one of its trackers** (2026-12-30, #220, R35): read as one release alone, the sum
+  gave "by 2027-02-02 to be cautious" to a release whose slowest tracker said 2027-02-22 on its own page. The sum stays,
+  with a bound that is certain: the last of several dates is never before one of them, whatever their law. The bound is not
+  in the replay that says how often these dates held, which reads the sum alone: with it, the dates can only have held
+  more often. "Of <n> past releases given under 33 %" sorts them by that chance too, without the bound. Set aside: multiplying the chances of the trackers, which are late together.
 - **The two dates of a blocker and of a release are the ones a reader sees** (2026-12-30, #259, R36): each page gives its
   first date by its own past, and the reader follows the link to find the same day. Set aside: the P85 of the trials on both
   sides, which could say that a date does not hold beside two dates that agree.

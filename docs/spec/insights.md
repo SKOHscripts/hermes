@@ -147,9 +147,9 @@ changes, what to do, and how often it was right. The person reads five lines, an
     R65), for one due date: the median of the days that they still took. The sign is there when the chance that HERMES
     would have given is under 50 %; the statement, "it will be late", came true when the release ended after that day.
 - **R8.** When the project has 20 past cases or more of a kind, its gate and its reliability come from them: "right 31
-  times of 40 here, 14 of 40 without the sign". Below 20, they come from the measures on public projects, and HERMES
-  says so: "right 69 times of 100 on public projects, 34 of 100 without the sign: not measured here yet". A fact says
-  "read in the trackers on <day>".
+  times of 40 here; without this sign, the same came true 14 times of 40". Below 20, they come from the measures on
+  public projects, and HERMES says so: "right 69 times of 100 on public projects; without this sign, the same came true
+  34 times of 100: not measured here yet". A fact says "read in the trackers on <day>".
   - With 20 cases with the sign and fewer than 20 without, the control stays the public one, and HERMES says so.
 - **R9.** When a kind fails its gate here, it is no longer shown for this project, and its line under "What HERMES
   checks" says "Not shown: right <x> times of <y> here, no better than without the sign, <z> of <n>.", or "less than
@@ -317,10 +317,13 @@ number of the others.
 
 | Sign | What it says | What it changes | What HERMES suggests |
 |---|---|---|---|
-| K4 | 1.4.0 has a 41 % chance to be done by its due date, 2027-02-15. | As planned, its cautious date is 2027-04-11, 55 days late. | Move #12, #15 to 1.5.0: its chance becomes 85 %. Or move its due date to 2027-04-11. |
+| K4 | 1.4.0 has a chance of 41 % to be done by its due date, 2027-02-15. With several trackers, "1.4.0 · hermes has…". | As planned, its cautious date is 2027-04-11, 55 days late. | Move #12, #15 to 1.5.0: its chance becomes 85 %. Or move its due date to 2027-04-11. |
 | K4, no release follows | the same | the same | Take #12, #15 out of it: its chance becomes 85 %. Or move its due date to 2027-04-11. |
 | K4, half of the work is not enough | the same | … Taking work out is not enough: without the 4 work items that could move, its chance would be 46 %. | Move its due date to 2027-04-11. |
 | K4, no date within 10 years | the same | As planned, its cautious date is more than 10 years away. | Take work out of it, or give it another due date. |
+
+The release is a link to its page, and bears the name of its tracker when the product has several, on the buttons too: the
+releases of one version often have the same name in each tracker.
 
 "Where this comes from" says that the chance is the one of the page of the release, with the link to it, which compares
 the release as it is with what HERMES suggests ("What if"), then the work items to move. Where the links were not read
@@ -441,7 +444,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   `InsightsPageTest.kt::namesNoPerson`.
 - R15: `InsightsTest.kt::readsTheLinksOfTheProduct`, `InsightsPageTest.kt::followsTheLinksBetweenTrackers`,
   `InsightsTest.kt::groupsTheTrackers`, `InsightsTest.kt::hidesTheKindsOfSeveralTrackers`; the page over several
-  trackers (`InsightsPageTest.kt::coversTheTrackers`).
+  trackers (`InsightsPageTest.kt::coversTheTrackers`), and a release named with its own
+  (`LateReleasesPageTest.kt::namesTheTrackerOfARelease`).
 - R17: the page is the same without learning (`InsightsPageTest.kt::worksWithoutLearning`); what was not checked
   (`InsightsPageTest.kt::saysWhatWasNotChecked`, `InsightsPageTest.kt::followsTheLinksBetweenTrackers`,
   `InsightsTest.kt::saysWhyTheLinksAreNotKnown`, `LateReleasesPageTest.kt::saysWhyNothingIsPredicted`); the kinds that
@@ -457,7 +461,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   when half of them is not enough (`SignsTest.kt::movesTheFewestWorkItems`,
   `SignsTest.kt::movesNothingWhenItIsNotEnough`); what it promises is what "What if" answers
   (`LateReleasesPageTest.kt::saysWhatToMove`); its other sentences
-  (`LateReleasesPageTest.kt::saysWhenMovingIsNotEnough`). `InsightsTest.kt::everyPredictingKindHasAControl`.
+  (`LateReleasesPageTest.kt::saysWhenMovingIsNotEnough`), with the tracker of the release
+  (`LateReleasesPageTest.kt::namesTheTrackerOfARelease`). `InsightsTest.kt::everyPredictingKindHasAControl`.
 
 Acceptance, by the owner:
 

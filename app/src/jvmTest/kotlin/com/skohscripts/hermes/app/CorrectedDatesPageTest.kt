@@ -74,9 +74,9 @@ class CorrectedDatesPageTest {
 
     /**
      * The [path] as it is served once the tracker was read, by a record or [recorded] by none, whose past was [replayed] or not
-     * yet, on a new installation, to a view [shared] by a link or not; [libDelivered] says what a second tracker of the product delivered, when it has one.
+     * yet, on a new installation, to a view [shared] by a link or not; [libDelivered] says what a second tracker of the product delivered, when it has one. The past is [forgotten] after a first reading of the page.
      */
-    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null, left: Long = 8, start: String? = null, products: (LocalStore) -> Unit = {}): String {
+    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null, left: Long = 8, start: String? = null, forgotten: Boolean = false, products: (LocalStore) -> Unit = {}): String {
         val dir = createTempDirectory("corrected-dates-test")
         val store = LocalStore.open(dir.resolve("hermes.db"), clock)
         val roles = RoleStore(store, rounds = 1000)
@@ -99,15 +99,22 @@ class CorrectedDatesPageTest {
                 sharePages(share, Notice())
                 milestonesPage(trackers, store, Notice(), err::add, today = { TODAY })
                 productPage(trackers, store, Notice()) { LocalDate.parse(TODAY) }
+                homePage({ installation() }, today = Today(trackers, store, LinkSync(profile, store, trackers.first().dryRun, tracker = trackers.first().tracker), Insights(trackers, store) { LocalDate.parse(TODAY) }, err::add) { LocalDate.parse(TODAY) })
             }
             for (one in trackers) refreshCache(one.tracker, store, one.profile.deliveryTracker, one.tracking(), if (replayed) one.record else null)
-            if (replayed) record?.replay()?.join()
             roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password")))
             share.create()
             // It keeps the cookie of the shared view.
             val client = createClient { install(HttpCookies) }
             if (shared) client.get("/shared/${share.token}")
-            html = client.get(path) { if (!shared) header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie("Admin")}") }.bodyAsText()
+            suspend fun read() = client.get(path) { if (!shared) header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie("Admin")}") }.bodyAsText()
+            if (replayed) record?.replay()?.join()
+            if (forgotten) {
+                read()
+                record!!.forget()
+                record.replay().join()
+            }
+            html = read()
         }
         record?.close()
         store.close()
@@ -121,6 +128,22 @@ class CorrectedDatesPageTest {
 
     /** The panel "Where this comes from" of a page, as a reader sees it once it is open; empty without one. */
     private fun panel(html: String) = visible(html.substringAfter(" id=\"origin\"", "").substringBefore("</details>"))
+
+    /**
+     * skeleton R36, R38: the next due date says the corrected cautious date and chance that the page of the release reads first; a shared view, a record turned off and a past
+     * that is not read yet leave it the projected end and the chance of the trials.
+     */
+    @Test
+    fun theHomePageSaysWhatThePageOfTheReleaseReadsFirst() {
+        fun note(html: String) = visible(html).substringAfter("next due date, 1.0 2026-06-30 ").substringBefore(" Links")
+        val corrected = "cautious date, corrected: 2026-06-01 (on time) · chance to be done by 2026-06-30, corrected: 87 %"
+        assertTrue(note(page("/", delivered = 5)).startsWith(corrected), note(page("/", delivered = 5)))
+        assertParts(page("/milestones/1.0", delivered = 5), "by 2026-06-01 to be cautious. 87 % chance to be done by its due date, 2026-06-30.")
+        for (html in listOf(page("/", delivered = 5, shared = true), page("/", delivered = 5, recorded = false), page("/", delivered = 5, replayed = false))) assertTrue(note(html).startsWith("projected end: "), note(html))
+        // What the page has counted follows the past of the releases, which changes nothing in the cache: without a delivered release, there is no corrected chance.
+        val forgotten = note(page("/", delivered = 5, forgotten = true))
+        assertTrue(forgotten.startsWith("cautious date, corrected: ") && "chance" !in forgotten.substringBefore("Nothing"), forgotten)
+    }
 
     /** The cautious date of the release 1.0 in the list. */
     private fun cautious(list: String) = rows(list).first { it[0] == "1.0" }[6]
@@ -202,7 +225,7 @@ class CorrectedDatesPageTest {
         fun chance(html: String) = figures(html)[1].substringAfterLast("corrected ")
         // The first of the twelve releases had none before it: no chance was given to it.
         val html = page("/milestones/1.0", delivered = 12)
-        assertEquals("92 % such chances held for 11 of 11 past releases", chance(html))
+        assertEquals("92 % of 11 past releases given 67 % or more, 11 ended in time", chance(html))
         assertTrue("Of 11 past releases given 67 % or more to end in as many days, 11 did." in panel(html), panel(html))
         assertEquals("87 % too few past releases to say what it is worth", chance(page("/milestones/1.0", delivered = 5)))
         assertEquals("0 %", chance(page("/milestones/1.0", delivered = 12, due = "2026-03-10")))
@@ -237,7 +260,7 @@ class CorrectedDatesPageTest {
         val due = asked("2026-06-30")
         assertTrue(" open" in due.substringBefore(">") && "value=\"2026-06-30\"" in due, due)
         assertParts(due, "87 % chance to be done by 2026-06-30. Too few past releases had such a chance to say what it is worth.")
-        assertParts(asked("2026-06-30", delivered = 12), "92 % chance to be done by 2026-06-30. Such chances held for 11 of 11 past releases.")
+        assertParts(asked("2026-06-30", delivered = 12), "92 % chance to be done by 2026-06-30. Of 11 past releases given 67 % or more, 11 ended in time.")
         assertParts(asked("2026-03-18"), "No chance to be done by 2026-03-18: the forecast starts on 2026-03-18.")
         assertTrue("<p role=\"alert\">A date is written YYYY-MM-DD.</p>" in asked("soon"))
         // A due date that has passed is on no week.
@@ -407,6 +430,22 @@ class CorrectedDatesPageTest {
         }
         assertFalse(" id=\"origin\"" in page("/product/releases/1", 5, libDelivered = 5, products = both, shared = true))
         assertParts(page("/milestones/app/1.0", 5, libDelivered = 5, products = both), "Corrected by what the past releases really took: 5 of this project, and 5 of the other projects of the product (lib: 5).")
+    }
+
+    /** product R35: the page of a product release never gives a date before that of the page of one of its trackers, nor a chance above its own; "What if" reads the same dates, so that the work items taken out of this tracker count. */
+    @Test
+    fun aProductReleaseWaitsForItsTrackers() {
+        val both = { store: LocalStore -> store.saveProductRelease(ProductRelease(0, "Next", listOf(delivery, lib.deliveryTracker).map { ReleasePart(it.apiUrl, it.project, PartKind.MILESTONE, 50, "1.0") })).let {} }
+        fun dates(html: String) = Regex("Probably done around ([0-9-]{10}), and by ([0-9-]{10}) to be cautious").find(visible(html))!!.destructured.toList()
+        fun read(path: String) = page(path, delivered = 5, libDelivered = 1, left = 40, start = "2024-01-01", products = both)
+        val part = dates(read("/milestones/app/1.0"))
+        val html = read("/product/releases/1")
+        // Read as one release, its cautious date would be six weeks before that of app.
+        assertEquals(listOf("2027-01-19", "2027-05-13") to listOf("2027-02-08", "2027-05-13"), part to dates(html))
+        assertParts(html, "None of these dates comes before that of one of its trackers, and the chance is never above theirs.")
+        fun whatIf(path: String, item: String) = visible(read("$path?" + (1..4).joinToString("&") { "without=$item$it" })).substringAfter("With this change").substringBefore("Both columns")
+        assertTrue("Cautious date, corrected 2027-05-13 2027-04-29" in whatIf("/product/releases/1", "app%23"))
+        assertTrue("Cautious date, corrected 2027-05-13 2027-04-29" in whatIf("/milestones/app/1.0", ""))
     }
 
     /** machine-learning R64: a refresh that changes nothing replays nothing again, one that changes the project replays it, and "Forget what was learned" leaves no past. */

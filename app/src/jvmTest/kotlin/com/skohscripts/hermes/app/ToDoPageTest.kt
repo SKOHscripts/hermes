@@ -413,10 +413,10 @@ class ToDoPageTest {
         )
         pages { client ->
             val cut = client.get("/to-do?limit=1").bodyAsText()
-            assertEquals(listOf("#2 (not in the list shown)", "#3 Title 3"), rowOf(cut, "#3 Title 3"))
+            assertEquals(listOf("#2 (further down its queue, not shown)", "#3 Title 3"), rowOf(cut, "#3 Title 3"))
             assertFalse("After unblocking (" in visible(cut), visible(cut))
             val whole = client.get("/to-do").bodyAsText()
-            assertFalse("(not in the list shown)" in whole)
+            assertFalse("(further down its queue, not shown)" in whole)
             assertEquals(listOf("#3", "Title 3", "", "after #2"), rowOf(whole, "#3"))
             assertEquals(listOf("Circle: #50 waits for #51 , #51 waits for #50", "#50 Title 50 #51 Title 51"), rows(whole).last { "Title 51" in it.last() })
             assertTrue("Waiting (2): by blocker" in visible(whole), visible(whole))
@@ -443,7 +443,7 @@ class ToDoPageTest {
             for (rule in listOf(
                 "One queue per step, from the most advanced to the least: what is started is finished before anything else is opened. \"Almost finished\" comes first: what only needs a last push.",
                 "\"After unblocking\" comes last: what becomes possible once the lines above are done, each item under those it waits for.",
-                "The waiting list groups by blocker the items that wait for a request, for a work item that is not in the list shown, or for each other in a circle.",
+                "The waiting list groups by blocker the items that wait for a request, for a work item further down its queue, not shown, or for each other in a circle.",
             )) assertTrue(rule in list, "$rule\n$list")
         }
         // A profile without near-final state never shows "Almost finished", and the explanation does not name it.

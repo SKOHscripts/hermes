@@ -39,7 +39,7 @@ internal fun message(key: String, vararg arguments: Any): String {
     val pattern = CATALOGUE.getString(key)
     if (CATALOGUE.locale.language != "fr") return if (arguments.isEmpty()) pattern else MessageFormat(pattern, Locale.ROOT).format(arguments)
     // A text without argument is taken as written; in a pattern a doubled apostrophe is one, which the typographic one replaces.
-    return if (arguments.isEmpty()) frenchTypography(pattern) else MessageFormat(frenchTypography(pattern.replace("''", "\u2019")), Locale.ROOT).format(arguments)
+    return if (arguments.isEmpty()) frenchTypography(pattern) else MessageFormat(frenchTypography(pattern.replace("''", "\u2019")), Locale.FRENCH).format(arguments)
 }
 
 /**

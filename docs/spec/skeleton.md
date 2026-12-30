@@ -170,8 +170,10 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   - Under the figures of "Steer", the fact of the first insight is said in one sentence, as "What HERMES sees" says
     it. Who may not read the work items has neither this figure nor this fact (`insights.md` R14).
   - "late" and "at risk" say the names of their releases, three at most, and leave out a closed release.
-  - The next due date says the projected end, with its slip, and the chance to be done by the due date, as the page of the
-    release does; without a pace, that the end is not determined, and without a trial, no chance.
+  - The next due date says what the page of the release reads first (`forecast.md` R17): the corrected cautious date with
+    its slip and the corrected chance, under the names that they have there (`machine-learning.md` R64, R65). Without
+    corrected dates, and on a shared view, it says the projected end, with its slip, and the chance of the trials to be
+    done by the due date; without a pace, that the end is not determined, and without a trial, no chance.
   - "last synchronisation" says when the last one started and, in red, how many of its lines failed.
 - **R37.** A figure whose page the viewer may not read, or that a shared view does not have, is not there, nor is its
   sentence. In a product of several trackers, a figure adds up those of the trackers that its page covers (`product.md`
@@ -184,9 +186,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   the banner of the applications menu, the tour, a tip), the sentence of "To do" that says so stands above the cards,
   with its link to the page of the labels (`label-words.md` R2).
 - **R38.** The home page reads no tracker. What its figures count in the work items is kept in memory until the cache,
-  the settings of "To do" (`work-queues.md` R17: what waits, and what is after unblocking, depend on its limit) or the
-  day changes, and is counted again in the background within 10 seconds of a change, as the insights are
-  (`insights.md` R6). A card that cannot be counted is left out, the reason goes to the error output, and the rest of
+  the past of the releases (`machine-learning.md` R64), the settings of "To do" (`work-queues.md` R17: what waits, and
+  what is after unblocking, depend on its limit) or the day changes, and is counted again in the background within 10
+  seconds of a change, as the insights are (`insights.md` R6). A card that cannot be counted is left out, the reason goes to the error output, and the rest of
   the page is there.
 - **R28.** Every page ends with "HERMES <version>", the version in the monospace (`application-theme.md` R12), and
   a link "All releases" to the releases of HERMES on GitHub, which only a press follows. It is the same in a demo and
@@ -397,7 +399,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   first refresh (`TodayTest.kt::saysInWordsThatNothingWaits`); several releases late or at risk, a closed one aside
   (`TodayTest.kt::severalReleasesLeadToTheirList`).
 - R36: what waits after unblocking counted as blocked, in its own block or with the waiting list
-  (`TodayTest.kt::countsWhatIsAfterUnblockingAsBlocked`, `TodayTest.kt::followsTheSettingsOfToDo`).
+  (`TodayTest.kt::countsWhatIsAfterUnblockingAsBlocked`, `TodayTest.kt::followsTheSettingsOfToDo`); the next due date with
+  the corrected date and chance of the page of the release, once its past is read, and never on a shared view
+  (`CorrectedDatesPageTest.kt::theHomePageSaysWhatThePageOfTheReleaseReadsFirst`).
 - R37: the same for a product of two trackers (`TodayTest.kt::severalTrackersAreAddedUp`), one of which has
   no work item that bears a state (`TodayTest.kt::countsWhatLacksAStateWhereOneIsBorne`), and for a role of each right
   and a shared view, which has nothing of what HERMES sees (`TodayTest.kt::aViewerHasTheFiguresOfTheirPages`); the
@@ -405,8 +409,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   each other thing that asks (`TodayTest.kt::theLabelsWaitForWhatElseIsAsked`).
 - R38: a change of the cache and of the links, and links that cannot be read
   (`TodayTest.kt::followsTheCacheAndLeavesOutWhatFails`); a setting of "To do" (`TodayTest.kt::followsTheSettingsOfToDo`);
-  the time on 10,000 work items
-  (`TodayTest.kt::opensWithinItsBudgetOnTenThousandWorkItems`).
+  the past of the releases (`CorrectedDatesPageTest.kt::theHomePageSaysWhatThePageOfTheReleaseReadsFirst`); the time on
+  10,000 work items (`TodayTest.kt::opensWithinItsBudgetOnTenThousandWorkItems`).
 - R14: `DemoTest.kt::demoServesTheDemoProjectOverHttp`.
 - R15 to R17: moved to `ci-robot.md`; Ktor's CIO server serves no TLS on linuxX64, so a real handshake is still
   proven by acceptance step A1.
@@ -751,8 +755,9 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   each unlock, and fourteen tiles said every day what one reads once. Rejected: a page "Today" beside the home page,
   one more address for the same moment.
 - **A figure is the one of the page it leads to**, computed by the function of that page: two counts of the same thing
-  would differ one day. So "without a priority" has no figure of its own: no place shows those items alone, unless the
-  priority is a criterion of the profile, which "to categorise" counts.
+  would differ one day. The next due date did, from the day the page of a release read the corrected dates first: "on
+  time, 34 %" here, 24 % there (2026-12-30). So "without a priority" has no figure of its own: no place shows those
+  items alone, unless the priority is a criterion of the profile, which "to categorise" counts.
 - **Zero is said in words, and what the profile cannot tell is not said**: a card of zeros says nothing, and "no states
   in your profile" every morning is a reproach. "Nothing is late" asks for a release that has work left and a due date.
 - **The sentence about the labels gives way to a tip**: a tip is answered once, the sentence stays until the labels are

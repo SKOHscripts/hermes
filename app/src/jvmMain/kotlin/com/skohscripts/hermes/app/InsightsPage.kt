@@ -184,12 +184,12 @@ private class Sight(
         val open = releases[release.tracker].orEmpty()
         val move = if (moved.isEmpty()) null else {
             val names = moved.size.let { if (it == 1) "${moved.single().ref}" else message("insight.items", it) }
-            val label = release.next?.let { message("insight.do.move", names, it) } ?: message("insight.do.takeOut", names, release.title)
+            val label = release.next?.let { message("insight.do.move", names, it) } ?: message("insight.do.takeOut", names, release.named)
             Act(label, null, moved.map { "select" to of.value(it.ref.number) } + listOf("fill-milestone" to (release.next ?: REMOVE_MILESTONE)), FormPage(of, address(BacklogFilter(WorkItemState.OPEN, release.title, trackers = listOfNotNull(of.name))), "bulk-edit", Permission.WORK_ITEMS_WRITE))
         }
         val date = release.date?.let { day ->
             val milestone = open.firstOrNull { it.title == release.title }
-            Act(message("insight.do.date", release.title, "$day"), null, milestone?.let { listOf("edit" to "${it.id}", "fill-dueDate" to "$day") }, FormPage(of, keeping(listOfNotNull(of.name)), "filled", Permission.PROJECT_MANAGE))
+            Act(message("insight.do.date", release.named, "$day"), null, milestone?.let { listOf("edit" to "${it.id}", "fill-dueDate" to "$day") }, FormPage(of, keeping(listOfNotNull(of.name)), "filled", Permission.PROJECT_MANAGE))
         }
         return listOfNotNull(move, date)
     }
@@ -526,7 +526,7 @@ private fun FlowContent.chanceOrigin(release: LateRelease, moved: List<InsightIt
     p {
         +message("insight.TOO_MUCH.origin")
         +" "
-        a(href = page + if (moved.isEmpty()) "" else moved.joinToString("&", "?", "#what-if") { "without=${it.ref.number}" }) { +message(if (moved.isEmpty()) "insight.openRelease" else "insight.TOO_MUCH.whatIf", release.title) }
+        a(href = page + if (moved.isEmpty()) "" else moved.joinToString("&", "?", "#what-if") { "without=${it.ref.number}" }) { +message(if (moved.isEmpty()) "insight.openRelease" else "insight.TOO_MUCH.whatIf", release.named) }
     }
     if (moved.isNotEmpty() && sight.found.unread.keys.any { it.name == release.tracker }) p { +message("insight.TOO_MUCH.unlinked") }
 }
@@ -535,7 +535,7 @@ private fun FlowContent.chanceOrigin(release: LateRelease, moved: List<InsightIt
 private fun FlowContent.act(one: Pointed, act: Act, sight: Sight, spoken: String? = null, orElse: Boolean = false) {
     val opens = sight.address(act)
     if (opens == null) {
-        if (orElse) act.item?.let { linked(message("insight.open", "${it.ref}"), it.item.webUrl) } ?: one.insight.release?.let { a(href = releaseAddress(it.title, it.tracker)) { +message("insight.openRelease", it.title) } }
+        if (orElse) act.item?.let { linked(message("insight.open", "${it.ref}"), it.item.webUrl) } ?: one.insight.release?.let { a(href = releaseAddress(it.title, it.tracker)) { +message("insight.openRelease", it.named) } }
         return
     }
     answer(one.kind, one.subject) {
@@ -585,7 +585,7 @@ private fun Insight.sentences(): List<List<Any>> {
 
 /** The sentences of a release that holds too much, out of which HERMES suggests to move the work items [moved], when they are enough (insights § The sentences of the signs). */
 private fun LateRelease.sentences(moved: List<InsightItem>): List<List<Any>> {
-    val arguments: List<Any> = listOf(title, "$chance", "$due", spare, "$then", "${date ?: ""}", late, moved, next.orEmpty())
+    val arguments: List<Any> = listOf(this, "$chance", "$due", spare, "$then", "${date ?: ""}", late, moved, next.orEmpty())
     fun said(vararg keys: String?) = keys.filterNotNull().flatMapIndexed { index, key -> (if (index > 0) listOf(" ") else emptyList()) + pieces("insight.TOO_MUCH$key", arguments) }
     return listOf(
         said(""),
@@ -610,7 +610,20 @@ private fun pieces(key: String, arguments: List<Any>): List<Any> {
 private fun namedOf(items: List<InsightItem>): List<Any> =
     items.take(NAMED).flatMapIndexed { index, item -> if (index == 0) listOf(item) else listOf(", ", item) } + listOfNotNull((items.size - NAMED).takeIf { it > 0 }?.let { " " + message("insights.andMore", it) })
 
-private fun text(piece: Any): String = if (piece is InsightItem) "${piece.ref}" else "$piece"
+private fun text(piece: Any): String = when (piece) {
+    is InsightItem -> "${piece.ref}"
+    is LateRelease -> piece.named
+    else -> "$piece"
+}
 
-/** Writes the [pieces] of a sentence, each work item as a link to its tracker. */
-private fun FlowOrPhrasingContent.sentence(pieces: List<Any>) = pieces.forEach { if (it is InsightItem) linked(text(it), it.item.webUrl) else +text(it) }
+/** The release as the other pages name it: with its tracker, when the product has several (product R12). */
+private val LateRelease.named: String get() = listOfNotNull(title, tracker).joinToString(" · ")
+
+/** Writes the [pieces] of a sentence, each work item as a link to its tracker, and a release as a link to its page. */
+private fun FlowOrPhrasingContent.sentence(pieces: List<Any>) = pieces.forEach {
+    when (it) {
+        is InsightItem -> linked(text(it), it.item.webUrl)
+        is LateRelease -> a(href = releaseAddress(it.title, it.tracker)) { +text(it) }
+        else -> +text(it)
+    }
+}

@@ -185,7 +185,7 @@ internal fun FlowContent.methodLines(releases: Releases, cautious: Boolean, tria
 }
 
 /** " (+12 d)" for a date [slip] days after the due date, " (on time)" for one that is not, nothing without a due date. */
-private fun slipText(slip: Int?) = when {
+internal fun slipText(slip: Int?) = when {
     slip == null -> ""
     slip > 0 -> " (${message("readiness.late", "$slip")})"
     else -> " (${message("readiness.onTime")})"

@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.forecast.Readiness
 import com.skohscripts.hermes.core.forecast.Risk
 import com.skohscripts.hermes.core.history.Outcome
 import com.skohscripts.hermes.core.history.historyRuns
+import com.skohscripts.hermes.core.learning.CorrectedDates
 import com.skohscripts.hermes.core.links.LinkFilters
 import com.skohscripts.hermes.core.links.NOT_RATED
 import com.skohscripts.hermes.core.links.dashboardRows
@@ -42,13 +43,13 @@ internal class TodayLine(val page: String, val name: String, val value: String? 
 /** A card of the home page (skeleton R35): the [heading] of the navigation, its [lines], and the [fact] of the first insight. */
 internal class TodayCard(val heading: String, val lines: List<TodayLine>, val fact: (FlowOrPhrasingContent.() -> Unit)? = null)
 
-/** What the work items give, whoever asks (skeleton R38): the lines of two cards, the [closed] work items of the tracker of "Links", and what "To do" says when none [bearsNoState]. */
-private class Counted(val workItems: List<TodayLine>, val releases: List<TodayLine>, val closed: Set<Long>, val bearsNoState: String?)
+/** What the work items give, whoever asks (skeleton R38): the lines of two cards, those of the releases on a [shared] view too, which says nothing of the record, the [closed] work items of the tracker of "Links", and what "To do" says when none [bearsNoState]. */
+private class Counted(val workItems: List<TodayLine>, val releases: List<TodayLine>, val shared: List<TodayLine>, val closed: Set<Long>, val bearsNoState: String?)
 
 /**
  * The figures of the home page (skeleton R35 to R38), those of the pages that they lead to: over the [trackers] of the product, the
- * links of [sync] and the [insights]. What they count in the work items is kept until the cache of [store], the settings of "To do" or
- * the day changes.
+ * links of [sync] and the [insights]. What they count in the work items is kept until the cache of [store], the past of the releases, the
+ * settings of "To do" or the day changes.
  */
 internal class Today(val trackers: List<Reached>, private val store: LocalStore, private val sync: LinkSync, private val insights: Insights, private val err: (String) -> Unit, private val today: () -> LocalDate = LocalDate::now) {
     private val counting = Mutex()
@@ -62,7 +63,7 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
     /** The trackers that were read long before the others (product R10). */
     suspend fun oldReadings(): List<String> = withContext(Dispatchers.IO) { store.oldReadings(trackers) }
 
-    /** Counts the work items again when the cache, the history that weighs what remains, the settings of "To do" or the day has changed since. */
+    /** Counts the work items again when the cache, the history that weighs what remains, the past of the releases, the settings of "To do" or the day has changed since. */
     suspend fun count() {
         counted()
     }
@@ -74,7 +75,7 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
             trackers.flatMap { one ->
                 val (address, project) = one.profile.deliveryTracker.let { it.apiUrl to it.project }
                 // The settings of "To do" too: what waits is placed against the lines that its queues show (work-queues R17).
-                ToDoSettings(store, address, project).let { listOf(store.historyReadAt(address, project), it.queueLimit, it.otherWeight, it.initiatives) }
+                ToDoSettings(store, address, project).let { listOf(store.historyReadAt(address, project), one.record?.past, it.queueLimit, it.otherWeight, it.initiatives) }
             }
         }
         kept?.takeIf { it.first == asked }?.second ?: withContext(Dispatchers.Default) { counted(day) }.also { kept = asked to it }
@@ -114,9 +115,9 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
             toDo("blocked", held).takeIf { listed.any { it.of.profile.dependencies != null } || held.any { it.second > 0 } },
             categorised,
         )
-        val releases = releases(day) { cached.getValue(it) }
+        val (releases, shared) = releases(day) { cached.getValue(it) }
         val closed = cached.getValue(trackers.linked).filter { it.state == WorkItemState.CLOSED }.map { it.number }.toSet()
-        return Counted(workItems, releases, closed, listed.firstOrNull { it.of.profile.asksForState && it.bearsNoState }?.let { it.of.said(message("toDo.noStateBorne", it.total)) })
+        return Counted(workItems, releases, shared, closed, listed.firstOrNull { it.of.profile.asksForState && it.bearsNoState }?.let { it.of.said(message("toDo.noStateBorne", it.total)) })
     }
 
     /** The figure [key] of that [count], or its sentence for none (skeleton R35), over the last [days] when it says a number of days. */
@@ -126,27 +127,34 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
         else -> TodayLine(page, message("today.$key.none", days))
     }
 
-    /** The releases that are late or at risk, and the next due date (skeleton R36), as "Releases" has them on that [day]. */
-    private suspend fun releases(day: LocalDate, items: (Reached) -> List<WorkItem>): List<TodayLine> {
+    /** The releases that are late or at risk, and the next due date (skeleton R36), as "Releases" has them on that [day]; then the same for a shared view, without the corrected dates. */
+    private suspend fun releases(day: LocalDate, items: (Reached) -> List<WorkItem>): Pair<List<TodayLine>, List<TodayLine>> {
         val now = kotlinx.datetime.LocalDate.parse("$day")
         val dated = covering(Part.RELEASES).flatMap { one ->
             val delivery = one.profile.deliveryTracker
             val (milestones, durations, readAt) = withContext(Dispatchers.IO) { Triple(store.milestones(delivery.apiUrl, delivery.project), store.stateDurations(delivery.apiUrl, delivery.project), store.historyReadAt(delivery.apiUrl, delivery.project)) }
-            releases(one.profile, items(one), milestones, now, durations, historyRead = readAt != null).rows
-                .filter { it.dueDate != null && it.remaining > 0 && it.milestone?.open != false }.map { one to it }
+            val releases = releases(one.profile, items(one), milestones, now, durations, historyRead = readAt != null)
+            releases.rows.filter { it.dueDate != null && it.remaining > 0 && it.milestone?.open != false }.map { Triple(one, it, releases) }
         }
-        if (dated.isEmpty()) return emptyList()
+        if (dated.isEmpty()) return emptyList<TodayLine>() to emptyList()
         fun at(risk: Risk, key: String): TodayLine? {
             val those = dated.filter { (_, row) -> row.risk == risk }.ifEmpty { return null }
             val names = those.take(RELEASES_NAMED).joinToString(", ") { (one, row) -> one.named(row.release) } + if (those.size > RELEASES_NAMED) "…" else ""
             return TodayLine("/milestones", message(key, those.size), "${those.size}", those.singleOrNull()?.let { (one, row) -> releaseAddress(row.release, one.name) } ?: "/milestones", names)
         }
         val risks = listOfNotNull(at(Risk.OVERDUE, "today.late"), at(Risk.AT_RISK, "today.atRisk"))
-        val next = dated.filter { (_, row) -> row.dueDate!! >= now }.minWithOrNull(compareBy({ (_, row) -> row.dueDate }, { (_, row) -> row.release }))?.let { (one, row) ->
-            TodayLine("/milestones", message("today.nextDue", one.named(row.release)), "${row.dueDate}", releaseAddress(row.release, one.name), projected(row, now))
-        }
-        return risks.ifEmpty { listOf(TodayLine("/milestones", message("today.late.none"))) } + listOfNotNull(next)
+        val next = dated.filter { (_, row) -> row.dueDate!! >= now }.minWithOrNull(compareBy({ (_, row) -> row.dueDate }, { (_, row) -> row.release }))
+        fun lines(note: (Reached, Readiness, Releases) -> String) = risks.ifEmpty { listOf(TodayLine("/milestones", message("today.late.none"))) } + listOfNotNull(
+            next?.let { (one, row, releases) -> TodayLine("/milestones", message("today.nextDue", one.named(row.release)), "${row.dueDate}", releaseAddress(row.release, one.name), note(one, row, releases)) },
+        )
+        return lines { one, row, releases -> Learned(one.record?.project, one.record?.past).corrected(releases, row)?.let { corrected(row, it) } ?: projected(row, now) } to lines { _, row, _ -> projected(row, now) }
     }
+
+    /** The [corrected] cautious date of the release of [row] and its chance, which its page reads first (forecast R17, machine-learning R65). */
+    private fun corrected(row: Readiness, corrected: CorrectedDates) = listOfNotNull(
+        "${message("corrected.figure.cautious")}${colon()}${correctedDate(corrected.p85)}${slipText(row.slip(corrected.p85))}",
+        corrected.chance?.let { "${message("corrected.figure.chance", "${row.dueDate}")}${colon()}${message("readiness.percent", "$it")}" },
+    ).joinToString(" · ")
 
     /** When the release of [row] should end, never without the chance that its page gives (forecast R34). */
     private fun projected(row: Readiness, now: kotlinx.datetime.LocalDate) = listOfNotNull(
@@ -191,7 +199,7 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
         val seen = orElse(null) { insights.seen(call, store) }
         val cards = listOf(
             TodayCard("nav.heading.workItems", counted?.workItems.orEmpty() + listOfNotNull(seen?.let { (count) -> line(INSIGHTS_PAGE, "seen", count) }), seen?.second),
-            TodayCard("nav.heading.releases", counted?.releases.orEmpty()),
+            TodayCard("nav.heading.releases", (if (viewer?.shared == true) counted?.shared else counted?.releases).orEmpty()),
             TodayCard("nav.heading.links", orElse(emptyList()) { links(counted?.closed.orEmpty()) }),
         ).map { card -> TodayCard(card.heading, card.lines.filter { it.page in pages }, card.fact) }
         return cards.filter { it.lines.isNotEmpty() } to counted?.bearsNoState?.takeIf { "/to-do" in pages }

@@ -89,7 +89,7 @@ internal fun FlowContent.correctedFigures(row: Readiness, corrected: CorrectedDa
     dateFigure("corrected.figure.cautious", row, corrected.p85, message("corrected.far"))
     corrected.chance?.let { chance ->
         val worth = chanceWorth(row, corrected, past, project)
-        val note = worth?.let { if (it.releases < WORTH_RELEASES) message("corrected.chance.few") else message("corrected.chance.worth", it.held, it.releases) }
+        val note = worth?.let { if (it.releases < WORTH_RELEASES) message("corrected.chance.few") else message("corrected.chance.worth", it.held, it.releases, message("origin.third.${it.third}")) }
         figure(message("corrected.figure.chance", "${row.dueDate}"), message("readiness.percent", "$chance"), note)
     }
 }
@@ -171,7 +171,7 @@ internal fun FlowContent.originPanel(
                         )
                         ReleaseFigure.FORECAST -> listOf(message(learned.said("origin.method.forecast"), "$FORECAST_TRIALS", "$FORECAST_SEED"))
                         ReleaseFigure.CORRECTED_DATES -> listOfNotNull(
-                            message("origin.method.corrected_dates", factor(correction!!.half), factor(correction.cautious)), one?.let { standingText(it.second.standing) }, message("origin.method.corrected_dates.whatIf"),
+                            message("origin.method.corrected_dates", factor(correction!!.half), factor(correction.cautious)), one?.let { standingText(it.second.standing) }, if (learned.ofProduct) message("origin.method.corrected_dates.parts") else null, message("origin.method.corrected_dates.whatIf"),
                         )
                         ReleaseFigure.CHANCE, ReleaseFigure.CORRECTED_CHANCE -> listOf(message("origin.method.${origin.figure.name.lowercase()}"))
                     },

@@ -2637,6 +2637,10 @@ class ProductPagesTest {
             ),
             table(client.get("/product").bodyAsText(), "Waiting for another tracker"),
         )
+        assertEquals(
+            listOf("Work item", "Blocked by", "State of the blocker", "Assignee of the blocker", "Release of the blocker", "Days"),
+            Regex("<th[^>]*>(.*?)</th>", RegexOption.DOT_MATCHES_ALL).findAll(client.get("/product").bodyAsText().substringAfter("<caption>Waiting for another tracker").substringBefore("</thead>")).map { visible(it.groupValues[1]) }.toList(),
+        )
         hold("app", emptyList())
         hold("lib", emptyList())
         assertTrue("No work item waits for another tracker." in visible(client.get("/product").bodyAsText()))

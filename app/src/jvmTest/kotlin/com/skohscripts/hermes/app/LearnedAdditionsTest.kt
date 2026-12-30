@@ -220,7 +220,7 @@ class LearnedAdditionsTest {
             // The number that entered each release follows what it held.
             reads(tracker(25, (1L..8L).map { next(it) }, plans = { if (it % 2 == 0) 1 else 8 }, entered = { _, planned -> planned / 2 }))
             val refused = get()
-            assertTrue(said(refused).startsWith("Learned figure not shown: it does not beat the current method on your past releases (mean loss: 0.46 against 0.07, over 88 cases)."), said(refused))
+            assertTrue(said(refused).startsWith("Learned figure not shown: over 88 past cases, it did not come clearly closer to what happened than the current method (average error: 0.46 against 0.07)."), said(refused))
             assertFalse("Work items still to be added" in visible(refused))
             assertParts(get(TRAINING_PAGE), "not shown Work items still to be added to a release", "after a refresh")
         }

@@ -375,7 +375,9 @@ no value of its own and nothing fetched from elsewhere.
   gives to download or a line written to the terminal.
 
   Where a page composes a name and what follows it around a colon, it writes the colon of its language, with the
-  narrow no-break space in French. A count of one is in the singular, in both languages ("1 optionnelle").
+  narrow no-break space in French. A count of one is in the singular, in both languages ("1 optionnelle"). A count of
+  1,000 or more has its thousands apart as its language writes them: "1,756" in English, "1 756" in French, with the
+  narrow no-break space. A number with decimals keeps its point.
 - **R26.** Every page has the landmarks of a document: its header in `header`, its content in one `main`, and, as
   the first thing the keyboard reaches, the link "Skip to the content", which leads to `main` and is drawn only
   while it has the focus. A page without a header (the sign-in, the first start, the page that unlocks an
