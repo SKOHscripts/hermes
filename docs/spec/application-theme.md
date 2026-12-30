@@ -279,8 +279,9 @@ no value of its own and nothing fetched from elsewhere.
   of its card otherwise, and without script, the card being never taller than the window. `tools/layout_check.mjs`
   opens every page of the navigation of the demo, and the form of a blocked work item (`backlog.md` R13), in a browser
   at 360, 683, 960, 1280 and 1920 px, as the demo gives them, with the long contents above written into their tables,
-  then with every menu and every form of a row opened, and fails when a page, or the card of one of the four tables of
-  R16, scrolls sideways; a form opened in a row may scroll its card, never the page. It opens the table of the
+  then with every menu and every form of a row opened, and fails when a page, or the card of a table that folds (R16) on
+  "Work items", "Releases", "Themes" and "Categorise", scrolls sideways, a card in a closed panel being measured with its
+  panel open; a form opened in a row may scroll its card, never the page. It opens the table of the
   features at the same widths, and follows each of its links to an element of a page (`feature-guide.md` R1, R2). It
   takes the guided tour from its first step to its last at 360 and 1280 px, by the buttons of its cards
   (`feature-guide.md` R12). CI runs it on the packaged application it starts on the demo (`build.md` R8).
@@ -1269,6 +1270,10 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 - **The sentence of a state is its `title`, drawn on focus** (2026-12-28, #246, R31): one text for the pointer, the
   keyboard and the screen reader. Pitfall: the band was cut above and below with all that it held; the cut is now that
   of the layer that carries its ground.
+- **A card in a closed panel is measured with its panel open** (2026-12-30, #221, R17): side by side, the closed panels of
+  "Work items" are laid out at 261 px, narrower than any card that someone sees, and the check refused there a table that
+  fits at every width once its panel is open. Rejected: to leave out what is closed, since the table of the stuck work
+  items would then be measured with the long contents only.
 
 ### Open questions
 

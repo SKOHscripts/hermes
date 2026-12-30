@@ -7,8 +7,8 @@
 // tables (a title of 150 characters, five scoped labels, full names, a label of 60 characters without a space, every
 // folded panel open),
 // then with every menu and every form of a row opened, and lists each page that is wider than its window, and each
-// card of a table whose columns fold (R16) that still scrolls sideways; the card of a row whose form is opened may
-// scroll. On each page as the demo gives it, it also lists a text smaller than 12 px (R20): what a copy takes
+// card of a table whose columns fold (R16) that still scrolls sideways, in a closed panel too, opened for the measure;
+// the card of a row whose form is opened may scroll. On each page as the demo gives it, it also lists a text smaller than 12 px (R20): what a copy takes
 // (#plan-copy, #release-copy, a table with styles of its own) and the words of a drawing are apart.
 //
 // Then come three passes that the same specification asks for, and two for the feature guide. "First screen" (R28) opens
@@ -126,7 +126,14 @@ function open() {
 // Runs in the page: how far the page, and each card whose table folds, scroll sideways.
 function measure(folding) {
   const page = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-  const cards = folding ? [...document.querySelectorAll(".table-card")].filter((card) => card.querySelector('[class*="fold-"]')).map((card) => card.scrollWidth - card.clientWidth) : [];
+  const cards = folding ? [...document.querySelectorAll(".table-card")].filter((card) => card.querySelector('[class*="fold-"]')).map((card) => {
+    // A card in a closed panel is laid out at a width that nobody sees: its panels are opened for the measure.
+    const closed = [...document.querySelectorAll("details:not([open])")].filter((panel) => panel.contains(card));
+    for (const panel of closed) panel.open = true;
+    const over = card.scrollWidth - card.clientWidth;
+    for (const panel of closed) panel.open = false;
+    return over;
+  }) : [];
   return { page, card: Math.max(0, ...cards) };
 }
 
