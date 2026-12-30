@@ -10,6 +10,8 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.product.Account
 import com.skohscripts.hermes.core.product.AnsweredAccounts
+import com.skohscripts.hermes.core.product.ItemAddress
+import com.skohscripts.hermes.core.queues.TakenItem
 import com.skohscripts.hermes.core.profile.Access
 import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.Part
@@ -292,6 +294,22 @@ class LoadTest {
             for (name in listOf("app", "lib")) assertTrue("Time until a work item leaves its state · $name Method" in origin, origin)
             assertTrue("href=\"/work-items/app/" in html() && "/work-items/lib" !in html() && "<a href=\"https://tracker.example.org/1\"" in html(), html())
             assertTrue(Regex("you decide\\. ana \\(ana-2, ana-m\\) (app|lib)#\\d Work item") in said(), said())
+        }
+    }
+
+    /** work-queues R43: of a tracker left out of the part "load", what a person took in "To do" counts as the others do, and nothing else; the page then has its past stays, and names it no more as left out. */
+    @Test
+    fun countsWhatWasTaken() {
+        fun named(name: String, parts: Set<Part> = Part.entries.toSet()) = example.copy(deliveryTracker = example.deliveryTracker.copy(name = name, parts = parts, apiUrl = "https://$name.example.org/api/v4", project = "group/$name"))
+        val app = named("app") to listOf(Lived(1, 3, "ana")) + past(60)
+        val site = named("site", setOf(Part.BACKLOG)) to listOf(Lived(1, 3, "ana"), Lived(2, 3, "ana")) + past(60)
+        pages(app, site) {
+            assertEquals(listOf("ana", "1", "7 (from 6 to 15)", "19"), lines().single())
+            assertTrue("Not in this page, by the profile: site." in said(), said())
+            store.take(TakenItem(ItemAddress("https://site.example.org/api/v4", "group/site", 1), "site", "Work item 1", null, TODAY))
+            // Nobody said that the two accounts are one person (product R75).
+            assertEquals(listOf("app", "site").map { listOf("ana · $it", "1", "$it 1 open, 7 days of work", "7 (from 6 to 15)", "19") }, lines())
+            assertFalse("Not in this page" in said(), said())
         }
     }
 

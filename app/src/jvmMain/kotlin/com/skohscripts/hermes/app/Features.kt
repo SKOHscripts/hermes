@@ -36,6 +36,10 @@ internal enum class Need(val key: String? = null) {
     /** The load by person, off by default (machine-learning R34). */
     LOAD("learning.load"),
     REQUEST_KEY,
+
+    /** A delivery tracker whose work items are taken in "To do" one by one (work-queues R43). */
+    TAKEN_ONLY,
+
     /** A product of several delivery trackers: with one, the feature is not listed at all (product R2). */
     SEVERAL_TRACKERS,
 }
@@ -69,8 +73,8 @@ private val PART_OF_PAGE = mapOf(
     "/milestones" to Part.RELEASES, "/release-notes" to Part.RELEASES, "/report" to Part.REPORT, LOAD_PAGE to Part.LOAD,
 )
 
-/** The buttons that read every tracker, whatever the page where they stand covers. */
-private val READS_THEM_ALL = setOf("refresh", "read-history")
+/** What reads every tracker, whatever the page where it stands covers. */
+private val READS_THEM_ALL = setOf("refresh", "read-history", "take-one")
 
 /**
  * How the installation stands for the guide (feature-guide R3, R8): the delivery [trackers] of its product, in their order, its
@@ -116,6 +120,7 @@ internal class Here(
         Need.RECORD -> profile.learning?.record != false
         Need.LOAD -> profile.learning?.load == true
         Need.REQUEST_KEY -> requests != null
+        Need.TAKEN_ONLY -> trackers.any { Part.QUEUES !in it.profile.deliveryTracker.parts }
         Need.SEVERAL_TRACKERS -> severalTrackers
         else -> trackers.any { it.gives(need) }
     }
@@ -167,6 +172,7 @@ internal class Here(
         Need.RECORD -> message("feature.lacks.record")
         Need.REQUEST_KEY -> message(if (keyWaits) "links.keyWaits" else if (keyElsewhere) "links.keyElsewhere" else "feature.lacks.requestKey")
         Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA, Need.LOAD -> message("feature.lacks.key", need.key!!)
+        Need.TAKEN_ONLY -> message("feature.lacks.takenOnly")
         Need.SEVERAL_TRACKERS -> message("feature.lacks.product")
     }
 }
@@ -238,6 +244,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("queues", "/to-do"),
     Feature("plan-order", "/to-do", "plan-copy", since = "1.1.0"),
     Feature("one-list", "/to-do", "plan-copy", setOf(Need.SEVERAL_TRACKERS), since = "1.3.0"),
+    Feature("take-one", "/to-do", TAKEN_ANCHOR, setOf(Need.TAKEN_ONLY, Need.SEVERAL_TRACKERS), "POST $TAKEN_PAGE", since = "1.5.0"),
     Feature("team-copy", "/to-do", "copy-plan"),
     Feature("by-release", "/to-do", "by-release"),
     Feature("capacity", "/to-do", "capacity"),

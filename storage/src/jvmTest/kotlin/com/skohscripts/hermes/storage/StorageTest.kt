@@ -32,6 +32,7 @@ import com.skohscripts.hermes.core.product.PartKind
 import com.skohscripts.hermes.core.product.Said
 import com.skohscripts.hermes.core.product.ProductRelease
 import com.skohscripts.hermes.core.product.ReleasePart
+import com.skohscripts.hermes.core.queues.TakenItem
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.storage.db.HermesDatabase
 import java.nio.file.Files
@@ -795,6 +796,31 @@ class StorageTest {
     /** storage R2: a file of version 15, and one of version 16, with rows in each of their tables, open with every row as it was, twice, and without an outcome. */
     @Test
     fun losesNothingWhenTheOutcomesCome() = losesNothing(mapOf(15L to 19, 16L to 19)) { store -> assertEquals(emptyList(), store.outcomes()) }
+
+    /** storage R2: a file of version 17, with rows in each of its tables, opens with every row as it was, twice, and with nothing taken in "To do". */
+    @Test
+    fun losesNothingWhenWhatIsTakenComes() = losesNothing(mapOf(17L to 20)) { store -> assertEquals(emptyList(), store.takenItems()) }
+
+    /** work-queues R43: what a person took is kept with the role and the day, in the order taken, whatever is refreshed; taken twice, it stays as it was; given back, it is forgotten, and no other with it; each is told as a change. */
+    @Test
+    fun keepsWhatWasTaken() {
+        val kept = file()
+        val one = TakenItem(ItemAddress(tracker, "group/lib", 12), "lib", "Export the report", "lead", "2026-03-18")
+        val other = TakenItem(ItemAddress(tracker, "group/site", 12), "site", "Search", null, "2026-03-17")
+        LocalStore.open(kept).use { store ->
+            val before = store.changes
+            store.take(one)
+            store.take(other)
+            store.take(one.copy(title = "Another title", role = null, day = "2026-03-19"))
+            assertEquals(before + 3, store.changes)
+        }
+        LocalStore.open(kept).use { store ->
+            store.replaceProjectCache(tracker, "group/lib", emptyList(), emptyList())
+            assertEquals(listOf(other, one), store.takenItems(), "a refresh forgets nothing")
+            store.giveBack(other.item)
+            assertEquals(listOf(one), store.takenItems())
+        }
+    }
 
     /** product R74: an answer about two accounts is kept with its day, in the order given, whatever is refreshed; another about the same two, in either order, takes its place; one is forgotten in either order, and no other with it. */
     @Test

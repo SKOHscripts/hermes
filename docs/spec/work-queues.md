@@ -12,10 +12,10 @@ the team. Files covered:
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/queues/Initiatives.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/queues/PlanItems.kt`, and the `workQueues` keys of
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/profile/Profile.kt` and `profiles/profile.schema.json`; for
-the page, `ToDoPage.kt`, `ToDoView.kt` and `Texts.kt` of `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/`, with
+the page, `ToDoPage.kt`, `ToDoView.kt`, `Taken.kt` and `Texts.kt` of `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/`, with
 `app/src/jvmMain/resources/messages.properties` and `app/src/jvmMain/resources/to-do.js`. Tests:
 `WorkQueuesTest.kt`, `PlanOrderTest.kt`, `ReleasePlanTest.kt`, `WorkQueuesBudgetTest.kt`, `ProfileTest.kt`,
-`ProfileFilesTest.kt`, `ToDoPageTest.kt`, `TextsTest.kt`, and the replay of
+`ProfileFilesTest.kt`, `ToDoPageTest.kt`, `TakenTest.kt`, `TextsTest.kt`, and the replay of
 `conformance/fixtures/work-queues/` in `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-19: the planner (#80), then the "To do" page, its settings and its copies (#86); the
@@ -27,8 +27,9 @@ a short profile (R23 as rewritten, R41) on 2026-12-27 (#349). The project that h
 the profile without blocked label (a part of R41) on 2026-12-27 (#353). The page of a product of several trackers
 (`product.md` R43), and what it says during a first reading (a part of R24), on 2026-12-27 (#257, #356). One list for
 several trackers (`product.md` R45), then the subjects that an initiative takes, then the labels left out (R42), on
-2026-12-29 (#258).
-Tickets: #80, #86, #178, #198, #245, #257, #258, #317, #349, #353, #356.
+2026-12-29 (#258). One work item taken from a tracker that is not in "To do" (R43), specified and implemented on 2026-12-30 (#461): the
+owner approved it that day, with a free hand on the design ([decision 0024](../decisions/0024-a-tracker-is-added-from-the-settings.md)).
+Tickets: #80, #86, #178, #198, #245, #257, #258, #317, #349, #353, #356, #461.
 
 ## 1. Business need
 
@@ -135,6 +136,43 @@ the plan, where the product owner sets the initiatives and copies the list for t
     the label leading to their list on the page "Work items" (`backlog.md` R2), a plain text when that page does not cover
     the tracker (`product.md` R48), then the link to the setting (`settings.md` R10). A work item with two of these labels
     counts for each. No copy takes this line.
+- **R43.** When a person who has the right `workItems.write` takes an open work item of a tracker that HERMES reads whole and whose
+  `parts` leave `queues` out (`product.md` R48), "To do" lists it with the others until it is closed or given back. HERMES alone
+  keeps this choice: it writes nothing in the tracker, which may be one that it only reads (`product.md` R7).
+  - **Where**: "Put in “To do”" stands on the form of such a work item (`backlog.md` R9), beside each one that the search of similar
+    work lists (`machine-learning.md` R30) and in the closest ones (`product.md` R22), beside each one that the page "Links" names (`links.md` R3), and at the end of
+    the panel below, beside a field that takes its name, "lib#12", or "12" when the product has one such tracker. One that is taken has
+    "in “To do”" in its place, which leads to that panel; a closed one has neither. The answer is the page where the button was,
+    with "lib#12 is in “To do”.", or "HERMES knows no open work item lib#12 outside “To do”." for another name.
+  - **Its place** is that of any other (R2 to R19), in the words of its tracker, on the common scale of several trackers
+    (`product.md` R45). One that bears no workflow state of its profile is in "next to start", whatever `workQueues.withoutState`
+    says: who took it says that it can start. No label of `workQueues.leftOut` (R42) keeps it out.
+  - What it waits for in its tracker, and that is not lifted, makes it wait as a blocker that was not read does (R9). The other work items of
+    that tracker have no line, give no urgency and count in no total.
+  - Its tracker brings no initiative, no weight of the other themes and no limit: the shares and the limit are those of the list without
+    it, 10 lines when it is alone. A subject that an initiative names covers it.
+  - The inconsistencies (R10) name it under "blocked state without blocker" only: what else it lacks is for the team of its tracker
+    to say.
+  - **The page** has the tracker in its lines, in the filter "Tracker" and in the view by release (R39), and does not say that it is
+    not there. "Capacity" (R38) and "Settings of this page" have no block for it: its pace is that of another team. The line of the work item
+    has under its title "taken on 2026-12-30 by lead", the role that took it, or "taken on 2026-12-30" while no role signs in
+    (`roles-permissions.md` R4), which the copies take with it. "How this list is built" says "Of lib, this list has only the work items that a
+    person took."
+  - Under the list, first of the panels, "Taken from another tracker" is there as soon as the product has such a tracker; its line is "nothing is taken", "1 work item" or "<n> work items". It has a table of those taken, by the day they were: the work item
+    with its title, "Taken", and "Give back", which takes it out of the list; then the field above. Who may not write has neither
+    the button nor the field.
+  - **What counts it**: "To do" and what rests on its plan, the figures of the home page (`skeleton.md` R36), "What HERMES sees"
+    (`insights.md` R15) and "Load" (`machine-learning.md` R33). Every other page, figure and export leaves it out as it leaves its
+    tracker out.
+  - **It leaves by itself** once the cache has it closed. The page says so once, above its figures, to the first person who may write:
+    "lib#12 “<title>”, taken on 2026-12-30 by lead, is closed: it has left this list." HERMES then forgets that it was taken: open again,
+    it does not come back.
+  - What HERMES can no longer list is never lost in silence. The page says "lib#12 “<title>”, taken on 2026-12-30 by lead, " then
+    "moved to app#45: it has left this list." (`product.md` R11), "is no longer in its tracker: it has left this list.", or "is of a
+    tracker that HERMES no longer reads: it has left this list.", each with "Do not say it again", until somebody who may write presses
+    it. A tracker that was never read, or that a refresh could not read, changes nothing.
+  - A tracker that gets the part `queues` has all its work items in the list; those that were taken are no different there, and are
+    taken again if it loses the part.
 - **R12.** When HERMES cleans the initiatives that a user typed, it trims each name and each theme; removes from a
   theme the prefix of the theme labels when it starts with it, in any case, and trims it again; drops the empty themes
   and the themes already listed in the row, keeping the first; cleans the subjects of the product of the row
@@ -490,6 +528,14 @@ the plan, where the product owner sets the initiatives and copies the list for t
   (`WorkQueuesTest.kt::leavesOutTheLabelsOfTheProfile`); the line with its labels, their links and their numbers, the
   figure, the summary line, what each copy holds, and nothing without the key (`ToDoPageTest.kt::saysWhatALabelLeavesOut`);
   several trackers, each by its own key (`ProductPagesTest.kt::leavesOutTheLabelsOfEachTracker`).
+- R43: the place of one that has a state and of one that has none, a closed blocker, a label left out, the inconsistencies, the shares and the limit
+  of the others (`WorkQueuesTest.kt::plansWhatWasTakenFromATracker`); what is kept, whatever is refreshed, and in which order
+  (`StorageTest.kt::keepsWhatWasTaken`); taken from its form, listed, filtered, without capacity nor settings, given back, and the page as it was
+  (`TakenTest.kt::takesOneWorkItemOfAnotherTracker`); its blockers (`TakenTest.kt::waitsForItsOwnTracker`); the button on the other pages, for a
+  tracker that is only read too (`TakenTest.kt::offersItWhereItIsNamed`); a wrong name, and a form of another site
+  (`TakenTest.kt::refusesWhatItCannotTake`); closed, gone, no longer read, in "To do" whole (`TakenTest.kt::saysWhatLeftTheList`); the rights and the
+  role (`TakenTest.kt::asksForTheRightToWrite`); the home page and the insights (`TakenTest.kt::isCountedWhereToDoIs`); the load
+  (`LoadTest.kt::countsWhatWasTaken`).
 - R11: not-started queues and groups cut, queues in progress whole, the counts, 0 for no limit, a negative limit
   refused (`WorkQueuesTest.kt::limitsTheQueuesNotStarted`).
 - R5 to R11: the fixture `work-queues/workQueues.json` replays.
@@ -640,6 +686,9 @@ Each feature of the inventory that this slice does not cover goes to the slice n
   writes the panel of R38 and `releaseView` the view of R39. `ToDoPage.kt` computes the throughput (`teamThroughput`
   over `flowItems`, `forecast.md` R2) and the plan by release with the theme rules of the profile, the separator ":"
   without theme family.
+- `Taken.kt` (application, R43): `taken` of the store compares what was taken with the cache, and gives what is here by tracker and what left with its reason;
+  `toDoModels` (`ToDoPage.kt`) makes the models of the page, of the home page and, through them, of the counts; `Taking` writes the button of the other
+  pages, `takenPanel` the panel, and `takenRoute` adds `POST /to-do/taken`. `takenItems` and `ofTaken` (`PlanItems.kt`) give the planner the work items and the rules.
 - `Texts.kt`: `message(key, arguments…)` reads `messages.properties` with the JDK's `ResourceBundle` and formats with
   `MessageFormat` in the root locale (R35); a missing key throws, which the test of R35 catches for every key. A
   French text takes the typography of French on the way, and `catalogueText` gives the words of a file as the
@@ -652,7 +701,8 @@ Each feature of the inventory that this slice does not cover goes to the slice n
 ### Data model and migrations
 
 The planner keeps nothing. The page keeps its three settings in the `setting` table of the local store, added by
-its migration `3.sqm` (`storage.md` R17).
+its migration `3.sqm` (`storage.md` R17), and the work items taken (R43) in the table `taken_item` of `17.sqm` (`storage.md` § Data model): a refresh
+replaces the cache and leaves this table alone.
 
 ### Interfaces
 
@@ -666,6 +716,8 @@ its migration `3.sqm` (`storage.md` R17).
 | `releasePlan` | the items, `ThemeRules`, the team throughput in work items a week, today | `ReleasePlan(total, releases, openBlockers)`, whose `total` counts the work items of its releases (R36), each `ReleaseLoad(release, dueDate, count, remaining, weeksLeft, overdue, neededRate, aboveThroughput, groups)` with its `ThemeGroup(themes, items)` |
 | `queueRules` | `DependencySettings`, `WorkQueueSettings` | `QueueRules` |
 | `planItems` | the work items, `DependencySettings`, `WorkQueueSettings`, the work-item link, the request link (`dependencies.md` R45) | the `PlanItem` list |
+| `takenItems` | those of `planItems`, and the numbers taken | the `PlanItem` list of those that are open, without what is lifted in their tracker (R43) |
+| `QueueRules.ofTaken` | none | these rules for what was taken: ready without state, one kind of inconsistency (R43) |
 
 | Route | Parameters | Answer |
 |---|---|---|
@@ -673,6 +725,8 @@ its migration `3.sqm` (`storage.md` R17).
 | `POST /refresh` | `back`; `tracker` | 303 to the page of `back`, or to `/to-do` |
 | `POST /to-do/limit`, or `/to-do/limit/<name>` with several trackers | form field `limit` | 303 to `/to-do` |
 | `POST /to-do/initiatives`, or `/to-do/initiatives/<name>` with several trackers | form fields `rank`, `name`, `themes`, `weight`, and `subjects` when the form has it, one of each per row, and `otherWeight` | 303 to `/to-do` |
+
+| `POST /to-do/taken` | form fields `answer`, `take` or `back`; `item`, the name of the work item, or the address, project and number of the one given back; `back`, a page of HERMES (optional) | 303 to the page of `back`, or to `/to-do#taken` (R43) |
 
 A `QueueLine` holds the item's number, `inheritsFrom`, `unblocks`, `overdue`, `daysInState` and `solvable` (R8); an
 `InitiativeLine` adds its `initiative`, `via` (R14), `optional` (R15) and `blockedBy` (R17). An `InitiativeQueue` gives the
@@ -699,6 +753,7 @@ least one character, and every list holds strings of at least one character:
 | R1 to R11 | `WorkQueues.kt` | `WorkQueuesTest.kt`, `PlanOrderTest.kt`, `ConformanceReplayTest.kt` |
 | R41 | `WorkQueues.kt` (`QueueRules.untold`), `PlanItems.kt` (`queueRules`) | `WorkQueuesTest.kt` |
 | R42 | `PlanItems.kt` (`planItems`), `WorkQueues.kt` (`Ordering`), `Initiatives.kt`, `ReleasePlan.kt`, `Profile.kt` (`WorkQueueSettings.leftOut`), `ToDoView.kt` (`leftOut`) | `WorkQueuesTest.kt`, `ToDoPageTest.kt`, `ProductPagesTest.kt` |
+| R43 | `Taken.kt`, `PlanItems.kt` (`takenItems`, `ofTaken`), `ToDoPage.kt` (`toDoModels`), `ToDoView.kt`, `LocalStore.kt`, `Taken.sq`, `17.sqm`, `BacklogEdit.kt`, `SimilarWorkPage.kt`, `SameWorkPages.kt`, `LinksPage.kt`, `Today.kt`, `LoadPage.kt`, `Insights.kt` | `TakenTest.kt`, `WorkQueuesTest.kt`, `StorageTest.kt`, `LoadTest.kt`, `FeaturesTest.kt` |
 | R12 to R19 | `Initiatives.kt` | `WorkQueuesTest.kt`, `PlanOrderTest.kt`, `ConformanceReplayTest.kt` |
 | R20 | `PlanItems.kt` | `WorkQueuesTest.kt` |
 | R21 | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
@@ -711,6 +766,20 @@ least one character, and every list holds strings of at least one character:
 
 ### Decisions and pitfalls
 
+- **One work item is taken, not its tracker** (owner, 2026-12-30, #461, R43): another team keeps its tracker out of the list, and the person who steers
+  still takes one of its work items now and then. A label written in that tracker would say the same thing to its team, but HERMES may only read it; so
+  HERMES keeps the choice, in a table of its own that no refresh empties.
+- **What is taken moves nobody's share** (2026-12-30, #461, R43): with the weight of the other themes and the limit of its own tracker, one work item
+  would have changed the places of every initiative. Its settings and its pace are those of another team: the page has neither.
+- **Its inconsistencies are not listed, but one** (2026-12-30, #461, R43): "no priority" and "without assignee" ask for a change in the tracker of others. One that is
+  blocked without a blocker is in no queue and in no waiting group: without that line, the list would lose it.
+- **A field in the panel** (2026-12-30, #461, R43): a tracker that HERMES only reads has no form for its work items (`backlog.md` R9), and may have
+  neither links nor similar work: its name is then the one way.
+- **Closed is said once, the rest until somebody answers** (2026-12-30, #461, R43): closed is what was hoped for. The others are what the
+  person did not decide, and a page that somebody else opened first would have hidden them. Who may not write ends neither.
+- **The copies say who took it** (2026-12-30, #461, R43): the team that receives the list sees work that is not from its tracker, and asks why.
+- **Trackers of requests** (2026-12-30, #461, R43): one gives its work items here once HERMES reads it whole, as a list
+  (decision 0024). Until then, the page "Links" has the button beside its work items and not beside its requests.
 - **A label may leave a work item out of "To do"** (2026-12-29, #258, R42): a parent work item, such as an epic, moves
   with its children, and nobody starts it; two of them stood fourth and fifth of what to start next in the suite. A key
   of the profile and no rule on the parents, as another team starts its parents, and a tracker may have none.

@@ -83,8 +83,9 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
     }
 
     private suspend fun counted(day: LocalDate): Counted {
-        val (cached, links) = withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) }.let { it to store.linksOf(trackers, it) } }
-        val list = oneList(covering(Part.QUEUES).map { toDoModel(it, cached.getValue(it), links[it], store, null, "$day") }, "$day")
+        val taken = withContext(Dispatchers.IO) { store.taken(trackers) }
+        val (cached, links) = withContext(Dispatchers.IO) { trackers.associateWith { taken.items(it, store) }.let { it to store.linksOf(trackers, it) } }
+        val list = oneList(toDoModels(taken.shown(trackers).associateWith(cached::getValue), taken, links, store, null, "$day"), "$day")
         val listed = list?.models.orEmpty()
 
         /** The line of what these [parts] of the list of "To do" count, by their anchor: on the only one that has some, in the list of the trackers [kept]. */
@@ -95,7 +96,7 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
         fun inQueue(queue: Queue, of: List<ToDoModel> = listed) =
             queueAnchor(queue) to list?.plan?.queues.orEmpty().filter { it.queue == queue }.sumOf { one -> (one.lines + one.cut).count { list!!.of(it.line.item) in of } }
         // The others ask for no state, or have none that is borne: their work items lack nothing here.
-        val asking = listed.filter { it.of.profile.asksForState && !it.bearsNoState }
+        val asking = listed.filter { it.taken == null && it.of.profile.asksForState && !it.bearsNoState }
         val held = listOf(WAITING_ANCHOR to (list?.plan?.waitingCount ?: 0), inQueue(Queue.AFTER_UNBLOCKING))
 
         val backlog = covering(Part.BACKLOG)
@@ -118,7 +119,7 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
         )
         val (releases, shared) = releases(day) { cached.getValue(it) }
         val closed = cached.getValue(trackers.linked).filter { it.state == WorkItemState.CLOSED }.map { it.number }.toSet()
-        return Counted(workItems, releases, shared, closed, listed.firstOrNull { it.of.profile.asksForState && it.bearsNoState }?.let { it.of.said(message("toDo.noStateBorne", it.total)) to it.of })
+        return Counted(workItems, releases, shared, closed, listed.firstOrNull { it.taken == null && it.of.profile.asksForState && it.bearsNoState }?.let { it.of.said(message("toDo.noStateBorne", it.total)) to it.of })
     }
 
     /** The figure [key] of that [count], or its sentence for none (skeleton R35), over the last [days] when it says a number of days. */

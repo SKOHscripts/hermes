@@ -48,10 +48,11 @@ class FeaturesTest {
     @Test
     fun saysTheFirstReason() {
         fun reason(id: String, here: Here, viewer: Viewer? = null) = here.refuses(FEATURES.single { it.id == id }, viewer)?.let { it.text to it.settings }
-        assertEquals(listOf("load"), FEATURES.filter { installation(severalTrackers = true).refuses(it, null) != null }.map { it.id })
+        assertEquals(listOf("take-one", "load"), FEATURES.filter { installation(severalTrackers = true).refuses(it, null) != null }.map { it.id })
         // With one tracker, the page "Product" is refused, and its feature is not listed at all (product R2).
         assertEquals("The profile has one delivery tracker" to null, reason("product", installation()))
-        assertEquals(listOf("one-list", "subjects", "product", "product-release", "past-releases", "product-dates", "same-work", "people"), FEATURES.map { it.id } - installation().listed(FEATURES).map { it.id }.toSet())
+        assertEquals("Every tracker of the profile is in “To do” with all its work items" to null, reason("take-one", installation(severalTrackers = true)))
+        assertEquals(listOf("one-list", "take-one", "subjects", "product", "product-release", "past-releases", "product-dates", "same-work", "people"), FEATURES.map { it.id } - installation().listed(FEATURES).map { it.id }.toSet())
 
         // Each installation has what the one above lacks, and lacks the rest.
         val steering = "steering-block"
@@ -203,6 +204,7 @@ class FeaturesTest {
         Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA, Need.LOAD -> "`${need.key}`"
         Need.RECORD -> "the record of the history (on by default)"
         Need.REQUEST_KEY -> "an API key for the request tracker"
+        Need.TAKEN_ONLY -> "a delivery tracker whose `parts` leave `queues` out"
         Need.SEVERAL_TRACKERS -> "several delivery trackers in the profile"
     }
 

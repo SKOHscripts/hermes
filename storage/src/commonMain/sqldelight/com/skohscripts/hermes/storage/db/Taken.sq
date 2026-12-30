@@ -1,0 +1,8 @@
+taken:
+SELECT tracker, project, number, name, title, role, day FROM taken_item ORDER BY day, rowid;
+
+take:
+INSERT OR IGNORE INTO taken_item (tracker, project, number, name, title, role, day) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+giveBack:
+DELETE FROM taken_item WHERE tracker = ? AND project = ? AND number = ?;

@@ -485,7 +485,7 @@ and a person applies.
   lines hold a known duplicate. When an open work item has the **same title** as one created before it, by the rule of § Similar work, and the
   same title, HERMES says "Same title as #<n>" on its form and in "Categorise"; "Not the same" is remembered. Both
   compare texts and learn nothing: they are there with learning on or off. HERMES closes and merges nothing, and links two work items only
-  on "Link". (The list shown by itself and the "probable duplicate" by closeness were measured and not built: § Decisions and pitfalls.)
+  on "Link". A line has "Put in “To do”" too, when its tracker is not in "To do" (`work-queues.md` R43). (The list shown by itself and the "probable duplicate" by closeness were measured and not built: § Decisions and pitfalls.)
 - **R31.** (ML11) When a request has a subject and no work item, its row on the links page leads to the same search, "Look for
   similar work", asked with its subject, in the tracker that this page covers (`product.md` R49). "Link" gives the work item to the
   request as the page does (`links.md` R5).
@@ -735,7 +735,8 @@ near-final state and the day it is closed, each next to the due date. The requir
   - **When a tracker has neither**, for want of past stays or of a state of development in the profile, its line says why, and its
     work items have no figure. When no tracker has any, the page keeps the open work items and the days, without the work
     that remains nor "above capacity".
-  - In a product, a person has one line over every tracker (`product.md` R41).
+  - In a product, a person has one line over every tracker (`product.md` R41). Of a tracker whose parts leave `load` out, the page counts what was
+    taken in "To do" (`work-queues.md` R43), and nothing else.
 - **R34.** The load by person is off by default, even when learning is on (`learning.load`): `GET /load` then says what the page
   would show, that it is off, and where to turn it on, in the settings. The navigation has the page only while learning and the load are both
   on (`application-theme.md` R33). It appears on no other page, in no export and on no shared page: with the load on, every other

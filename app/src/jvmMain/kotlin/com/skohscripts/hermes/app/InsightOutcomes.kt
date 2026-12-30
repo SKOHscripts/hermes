@@ -2,6 +2,7 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.insights.Came
 import com.skohscripts.hermes.core.insights.Insight
+import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.insights.InsightAnswer
 import com.skohscripts.hermes.core.insights.InsightItem
 import com.skohscripts.hermes.core.insights.InsightKind
@@ -58,7 +59,12 @@ internal class Outcomes(private val insights: Insights, private val product: Lis
         if (asked == last) return
         val read = read()
         val day = LocalDate.parse("${insights.today()}")
-        val known = read.items.values.flatten().associateBy { "${insights.at(it.ref.tracker)}#${it.ref.number}" }
+        // One that was taken in "To do" from another tracker has left what is read once it is closed (work-queues R43), which may be what was hoped for.
+        val closed = withContext(Dispatchers.IO) {
+            (product - insights.trackers.toSet()).filter { of -> open.any { one -> (one.about + one.others).any { it.startsWith("${insights.at(of.name)}#") } } }
+                .flatMap { of -> store.workItemsOf(of).filter { it.state == WorkItemState.CLOSED }.map { InsightItem(of.ref(it.number), it) } }
+        }
+        val known = (read.all + closed).associateBy { "${insights.at(it.ref.tracker)}#${it.ref.number}" }
         val readOn = withContext(Dispatchers.IO) { insights.trackers.associate { insights.at(it.name) to store.readOn(it) } }
         for (one in open) {
             // What is counted by day is not whole until its trackers are read after the last one.

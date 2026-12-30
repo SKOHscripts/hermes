@@ -203,6 +203,8 @@ taken alone.
   - A part lists, counts, orders and forecasts nothing of a tracker that is not in it, and its filter "Tracker" does not
     offer that tracker. One line under the title of the page names what is left out: "Not in this page, by the profile:
     <names>." A product of one delivery tracker whose trackers all have the parts of their role has no such line (R2).
+  - What a person takes in "To do" from a tracker that is not in it is there, on the home page, in "What HERMES sees" and in "Load", and
+    nowhere else (`work-queues.md` R43).
   - What a work item waits for is named whatever the parts of the tracker that holds it (`work-queues.md` R9): the
     blocker takes no place in a queue.
   - A part that the connector of the tracker cannot feed is refused: "product.trackers[2].parts: the redmine connector
@@ -1043,6 +1045,8 @@ taken alone.
     and its two forms, from its own work items, words and settings. The line of "Capacity" gives that of each tracker,
     after "<name>: ". The two forms change HERMES only, and a tracker that it only reads (R7) has them too; the names of
     their buttons end with " · <name>" for who does not see the block.
+  - A tracker whose parts leave `queues` out gives the list the work items that a person took from it one by one, and nothing else
+    (`work-queues.md` R43): it is then in the lines, in the filter and in the view by release, and has neither capacity nor settings there.
   - A tracker whose profile does not say the workflow has its work items in the list all the same (`work-queues.md`
     R23); one without open work item (R24 there) has the block of its settings only. What it lacks is said above the
     figures, after "<name>: ", and takes nothing from the others.

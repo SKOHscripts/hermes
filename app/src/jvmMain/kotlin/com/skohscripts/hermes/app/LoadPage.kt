@@ -111,21 +111,22 @@ private fun LocalStore.pastStays(of: Reached, viewer: Viewer?, cached: List<Work
     return PastStays(of, learnedStays(of, viewer)?.first, counted)
 }
 
-/** The load of each person over the [trackers] on [today], for [viewer] (machine-learning R33, product R41). */
-private fun LocalStore.loadsOf(trackers: List<Reached>, viewer: Viewer?, today: LocalDate): Loads {
+/** The load of each person over the [trackers] on [today], for [viewer] (machine-learning R33, product R41): all that is open in each, or what a person took from it in "To do", [taken] (work-queues R43). */
+private fun LocalStore.loadsOf(trackers: List<Reached>, viewer: Viewer?, today: LocalDate, taken: Taken): Loads {
     val settings = trackers.learning
     val days = LoadDays(settings.loadWeeks, today, trackers.first().profile.holidays(today))
-    val cached = trackers.associateWith { workItemsOf(it) }
+    val cached = trackers.associateWith { taken.items(it, this) }
     val links = linksOf(trackers, cached)
-    val models = trackers.map { toDoModel(it, cached.getValue(it), links[it], this, oneOffLimit = 0, "$today") }
+    val models = trackers.map { toDoModel(it, cached.getValue(it), links[it], this, oneOffLimit = 0, "$today", taken = if (Part.LOAD in it.profile.deliveryTracker.parts) null else taken.here[it]) }
     val stays = trackers.associateWith { pastStays(it, viewer, cached.getValue(it), today) }
     val drawn = stays.values.any { it.states.isNotEmpty() }
     val open = models.flatMap { model ->
-        val rules = queueRules(model.dependencies, model.queues)
+        val rules = model.source.rules
         val lasting = mutableMapOf<String, DoubleArray?>()
         fun stay(state: String) = lasting.getOrPut(state.lowercase()) { stays.getValue(model.of).lasting(state.lowercase(), days.days) }
-        cached.getValue(model.of).filter { it.state == WorkItemState.OPEN }.map { item ->
-            val states = statesOfWork(model.planned.getValue(item.number), rules)
+        model.planned.values.filter { it.open }.map { planned ->
+            val item = model.items.getValue(planned.id)
+            val states = statesOfWork(planned, rules)
             Assigned(model.of, item, states != null, states?.firstNotNullOfOrNull(::stay))
         }
     }
@@ -159,12 +160,13 @@ private fun LocalStore.loadsOf(trackers: List<Reached>, viewer: Viewer?, today: 
  * part in it; [notHere] names the others (product R48). Nothing of it is on another page, nor kept.
  */
 internal fun Application.loadPage(all: List<Reached>, store: LocalStore, notHere: List<String> = emptyList(), today: () -> java.time.LocalDate = java.time.LocalDate::now) {
-    val trackers = all.filter { Part.LOAD in it.profile.deliveryTracker.parts }
     routing {
         get(LOAD_PAGE) {
             val viewer = call.viewer
             val weeks = all.learning.loadWeeks
-            val loads = if (all.loadIsOn && trackers.isNotEmpty()) withContext(Dispatchers.IO) { store.loadsOf(trackers, viewer, today().toKotlinLocalDate()) } else null
+            val taken = withContext(Dispatchers.IO) { store.taken(all) }
+            val trackers = all.filter { Part.LOAD in it.profile.deliveryTracker.parts || it in taken.here }
+            val loads = if (all.loadIsOn && trackers.isNotEmpty()) withContext(Dispatchers.IO) { store.loadsOf(trackers, viewer, today().toKotlinLocalDate(), taken) } else null
             call.respondHtml {
                 pageHead(message("load.pageTitle"))
                 page(LOAD_PAGE, viewer, WIDE) {
@@ -173,7 +175,7 @@ internal fun Application.loadPage(all: List<Reached>, store: LocalStore, notHere
                         br
                         projectLines(trackers, { it })
                     })
-                    notInThisPage(notHere)
+                    notInThisPage(notHere - trackers.map { it.profile.deliveryTracker.name }.toSet())
                     when {
                         !all.loadIsOn -> off(all, viewer)
                         loads == null -> empty(message("load.none"), id = "load")

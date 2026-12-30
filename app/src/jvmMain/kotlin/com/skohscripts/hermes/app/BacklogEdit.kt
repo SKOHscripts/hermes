@@ -239,6 +239,8 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
         of.showed(times)
         val searched = similar?.takeIf { of in it.trackers }
         val title = searched?.sameTitles()?.get(of.ref(item.number))?.takeIf { item.state == WorkItemState.OPEN }
+        val taking = call.taking(product, store)
+        val said = notice.take()
         call.respondHtml {
             pageHead(message("edit.title", "${of.ref(item.number)}"))
             page(call.request.path(), call.viewer) {
@@ -254,8 +256,10 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
                         }
                     },
                 ) {
+                    taking?.offer(this, of.ref(item.number), item)
                     a(href = back, classes = LINK_BUTTON) { +message(if (back == INSIGHTS_PAGE) "insights.back" else "edit.back") }
                 }
+                lastNotice(said, call.viewer)
                 searched?.let { similarWork(of.ref(item.number), title, it.links.takeIf { call.writes }) }
                 timeThatRemains(times, of, stay)
                 val filled = call.request.queryParameters.filled(profile, item, milestones, blockers)

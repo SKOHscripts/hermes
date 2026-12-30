@@ -1,0 +1,12 @@
+-- The work items that a person took in "To do" from a tracker that is not in it (docs/spec/work-queues.md R43), known to HERMES alone:
+-- a refresh forgets none of them. The name of the tracker and the title are those of that day, for one that can no longer be read.
+CREATE TABLE taken_item (
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    title TEXT NOT NULL,
+    role TEXT,
+    day TEXT NOT NULL,
+    PRIMARY KEY (tracker, project, number)
+);

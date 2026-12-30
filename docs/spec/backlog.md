@@ -199,7 +199,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   #<number> · HERMES" whose title is "#<number> <title>", with under it the project line, the state of the item as
   its row says it (R4) and, when the item has a web address, the link "Open in the tracker"; beside the title
   stands "Back to the work items", a neutral button, which returns to the inventory with the filters of the page
-  (`application-theme.md` R10); a form that an insight opened has "Back to what HERMES sees" instead, and what HERMES
+  (`application-theme.md` R10); before it, "Put in “To do”" for an open item of a tracker that is not in "To do" (`work-queues.md` R43), whose answer comes
+  back here with its notice; a form that an insight opened has "Back to what HERMES sees" instead, and what HERMES
   filled in (`insights.md` R10). An open item then has its days in its state beside the other stays in it (`forecast.md` R23) and, with
   learning on, the time that remains until it leaves its state and until it is closed (`machine-learning.md` R20). "Look for similar work" leads to the closest
   work items, and an open one that has the title of an older one says so (`machine-learning.md` R30). The form then gives, each under its label and each saying what the item has: the

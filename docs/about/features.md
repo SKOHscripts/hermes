@@ -25,6 +25,8 @@ passwords, a role also needs the right that goes with a feature.
 - **Read the plan from top to bottom** (since 1.1.0): First what is almost finished, then what can start, then what the lines above make possible.
 - **Read one plan for all your trackers** (since 1.3.0): The open work of every tracker in the same queues, each work item under the name of its tracker, the priorities compared by their rank.\
   Needs: several delivery trackers in the profile.
+- **Take one work item of another tracker** (since 1.5.0): Take, one by one, work items of a tracker that stays out of “To do”: each is there until it is closed. Nothing changes in its tracker.\
+  Needs: a delivery tracker whose `parts` leave `queues` out, several delivery trackers in the profile.
 - **Copy the list for the team**: The list of the page, ready to paste in a message: all of it, or only what comes next.
 - **Read the plan by release and theme**: What is left to do in each release, theme by theme, with a copy to paste in a message.
 - **Compare the plan with the capacity**: For each release that has a date, the pace that the work left asks for, beside the pace of the team.

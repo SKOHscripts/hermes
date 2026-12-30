@@ -2,6 +2,7 @@ package com.skohscripts.hermes.core.queues
 
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.product.onCommonScale
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.NEXT_TO_START
 import com.skohscripts.hermes.core.profile.parseProfile
@@ -155,6 +156,41 @@ class WorkQueuesTest {
         assertEquals(setOf(2L, 3L, 4L), releases.releases.flatMap { it.groups }.flatMap { it.items }.toSet())
         assertEquals(1 to 1, releases.releases.single { it.release == "1.0" }.let { it.count to it.remaining })
         assertEquals(listOf(1L), releases.openBlockers[3])
+    }
+
+    /** work-queues R43: what a person took from a tracker goes by the words of its profile, is ready to start without any of its states, and waits for what is still open there; the rest of that tracker is not in the list, whose shares and limit stay. */
+    @Test
+    fun plansWhatWasTakenFromATracker() {
+        fun waitsFor(vararg numbers: Int) = "## Blocked by\n\n| Blocker | Source | Version | Status | Blocking |\n|---|---|---|---|---|\n" + numbers.joinToString("\n") { "| #$it | Tracker | - | open | **blocking** |" }
+        val epic = settings.workQueues!!.copy(leftOut = listOf("epic"))
+        val cached = listOf(
+            workItem(1, labels = listOf("state::doing", "priority::1", "epic"), description = waitsFor(6, 7)),
+            workItem(2, labels = listOf("other team")),
+            workItem(3, labels = listOf("state::blocked"), description = waitsFor(5, 6)),
+            workItem(4, labels = listOf("state::blocked")),
+            workItem(5, labels = listOf("priority::1"), description = waitsFor(2)),
+            workItem(6, state = WorkItemState.CLOSED),
+            workItem(7, labels = listOf("state::review")),
+            workItem(8, state = WorkItemState.CLOSED),
+        )
+        val taken = takenItems(cached, setOf(1, 2, 3, 4, 8, 99), settings.dependencies!!, epic, LINK, REQUEST_LINK)
+        assertEquals(listOf<Pair<Long, List<Long>>>(1L to emptyList(), 2L to emptyList(), 3L to listOf(5), 4L to emptyList()), taken.map { it.id to it.blockedBy })
+        assertEquals(emptyList(), taken.flatMap { it.leftOut })
+
+        val rules = queueRules(settings.dependencies, epic)
+        assertEquals(Queue.TO_QUALIFY, planStep(taken[1], rules))
+        val alone = initiativePlan(taken, rules.ofTaken(), emptyList(), TODAY, ":", otherWeight = 0, queueLimit = 0)
+        assertEquals(listOf(Queue.DEVELOPMENT to listOf(1L), Queue.NEXT_TO_START to listOf(2L)), alone.queues.map { queue -> queue.queue to queue.lines.map { it.line.item } })
+        assertEquals(listOf(WaitingGroup(WaitingKind.WORK_ITEM, 5, listOf(3))), alone.waiting.map { it.group })
+        // One in progress without assignee, two without priority: only what the list would lose is said.
+        assertEquals(listOf(AnomalyKind.BLOCKED_STATE_WITHOUT_BLOCKER to listOf(4L)), alone.anomalies.map { it.kind to it.items })
+        assertEquals(4, alone.total)
+
+        // Beside the work of the team: neither the shares nor the limit of its list move.
+        val own = PlanSource((11L..14L).map { item(it, state = "ready", themes = listOf(if (it < 13) "core" else "docs")) }, com.skohscripts.hermes.core.queues.rules, ":", platformAndReporting, 1, 3, "app")
+        val (before, after) = listOf(listOf(own), listOf(own, PlanSource(taken, rules.ofTaken(), ":", otherWeight = 0, queueLimit = 3, name = "lib"))).map { initiativePlan(onCommonScale(it), TODAY) }
+        assertEquals(before.shares to before.queueLimit, after.shares to after.queueLimit)
+        assertEquals(listOf(4, 5), listOf(before, after).map { plan -> plan.queues.single { it.queue == Queue.NEXT_TO_START }.count })
     }
 
     /** work-queues R3: the queues come from the step closest to delivery to the furthest, then what comes after unblocking, and an empty queue is left out. */
