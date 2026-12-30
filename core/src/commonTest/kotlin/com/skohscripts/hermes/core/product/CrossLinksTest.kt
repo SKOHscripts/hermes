@@ -330,7 +330,7 @@ class CrossLinksTest {
     @Test
     fun writesTheLinkWhereItCan() {
         val all = Capability.entries.toSet()
-        val read = all - setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES)
+        val read = all - setOf(Capability.WRITES, Capability.DESCRIPTION_WRITES, Capability.LINK_WRITES)
         val gitHub = all - Capability.RELATED_LINKS
         fun end(name: String, can: Set<Capability> = if (name == "site") gitHub else all, address: String? = null, more: (Profile) -> Profile = { it }) =
             product.trackers.first { it.deliveryTracker.name == name }.let { one -> LinkEnd(more(one.copy(deliveryTracker = one.deliveryTracker.copy(apiUrl = address ?: one.deliveryTracker.apiUrl))), can) }
@@ -338,7 +338,8 @@ class CrossLinksTest {
         val tracker = LinkPlace.TRACKER
         val description = LinkPlace.DESCRIPTION
         val both = mapOf(Said.SAME_WORK to listOf(tracker), Said.RELATED to listOf(tracker), Said.BLOCKS to listOf(tracker, description))
-        val lineOnly = mapOf(Said.BLOCKS to listOf(description))
+        // Without a common native link, a description says that two are related, and not that they are the same work.
+        val lineOnly = mapOf(Said.RELATED to listOf(description), Said.BLOCKS to listOf(description))
         val nowhere = emptyMap<Said, List<LinkPlace>>()
 
         assertEquals(both, places(end("app"), end("lib")))
@@ -354,8 +355,48 @@ class CrossLinksTest {
         assertEquals(nowhere, places(end("app"), end("lib", read)))
         // What the profile of the blocked one says of the blockers.
         val blockers = product.trackers.first().dependencies!!
-        assertEquals(both + lineOnly, places(end("app"), end("lib") { it.copy(dependencies = blockers.copy(nativeLinks = false)) }))
+        assertEquals(both + (Said.BLOCKS to listOf(description)), places(end("app"), end("lib") { it.copy(dependencies = blockers.copy(nativeLinks = false)) }))
         for (without in listOf(null, blockers.copy(headings = emptyList()))) assertEquals(both - Said.BLOCKS, places(end("app"), end("lib") { it.copy(dependencies = without) }))
+        // The links alone may be written to a tracker whose other fields are only read (R77).
+        val linksOnly = read + Capability.LINK_WRITES + Capability.DESCRIPTION_WRITES
+        assertEquals(both, places(end("app", linksOnly), end("lib", linksOnly)))
+    }
+
+    /** product R77: a request that is read whole is one blocker of the section that names it by its address, and one mention of a text; the run reads it as a request, as before. */
+    @Test
+    fun readsARequestAsOneWorkItem() {
+        val followed = parseProduct(
+            """{"name": "suite", "dependencies": $DEPENDENCIES, "product": {"trackers": [
+                {"name": "app", "provider": "gitlab", "apiUrl": "$gitLab/api/v4", "project": "group/app"},
+                {"name": "desk", "provider": "redmine", "role": "requests", "history": true, "apiUrl": "https://desk.example.org", "project": "support", "context": {"solvableStatuses": ["Solved"]}}
+            ]}}""",
+        )
+        val (app, desk) = followed.read
+        fun address(number: Long) = "https://desk.example.org/issues/$number"
+        fun request(number: Long, status: String = "New", open: Boolean = true) = item(number, open = open, labels = listOf("status:$status")).copy(webUrl = address(number))
+        val requests = listOf(request(12), request(13, "Solved, to deploy"), request(14, "Closed", open = false), request(15), request(16))
+        val items = listOf(
+            item(1, address(12), "[#13](${address(13)})", address(14), "${address(15)}#note-2", address(99)),
+            item(2, before = "Seen in ${address(16)}?tab=notes and ${address(99)}, not in https://desk.example.org/issues/16b nor https://other.example.org/issues/16"),
+        ).map { it.copy(webUrl = "$gitLab/group/app/-/issues/${it.number}") }
+        val references = References(followed.read.mapNotNull { placeOf(it.deliveryTracker, null) })
+        val kept = itemLinks(emptyList(), items, emptyMap(), app, references) { listOf(12L).takeIf { _ -> it.number == 1L }.orEmpty() }
+        assertEquals(listOf(1L to address(12), 2L to address(16), 2L to address(99)), kept.map { it.number to it.other })
+        val links = crossLinks(listOf(LinkedTracker(app, workItemLink("app"), requestLink("app"), items, kept), LinkedTracker(desk, Regex("/issues/(\\d+)"), Regex("(?!)"), requests, emptyList())))
+
+        val blockers = links.getValue("app").blockers.getValue(1)
+        // Solved by its status, or closed: it blocks no more. One that HERMES does not hold stays a request.
+        assertEquals(
+            listOf("desk#12" to BlockerStatus.OPEN, "desk#13" to BlockerStatus.DEVELOPMENT_FINISHED, "desk#14" to BlockerStatus.CLOSED, "desk#15" to BlockerStatus.OPEN),
+            blockers.elsewhere.map { it.name to it.status },
+        )
+        assertEquals(listOf(99L), blockers.requests)
+        assertEquals(mapOf(12L to listOf("app#1"), 15L to listOf("app#1")), links.getValue("desk").blocks.mapValues { names(it.value) })
+        assertEquals(mapOf(2L to listOf("desk#16")), links.getValue("app").mentions.mapValues { names(it.value) })
+        assertEquals(mapOf(16L to listOf("app#2")), links.getValue("desk").mentions.mapValues { names(it.value) })
+        // What the run and WALL-E read and write: the section says the requests that it said.
+        val run = app.dependencies!!.sectionFormat(workItemLink("app"), requestLink("app"), links.getValue("app").reader)
+        assertEquals(DeclaredBlockers(emptyList(), listOf(12, 13, 14, 15, 99), emptyList()), declaredBlockers(items.first().description, run))
     }
 
     /** product R20, R25: a native link "relates to" between two trackers of the product is shown as a mention, on both and once, not beside the same work, a blocker or a parent; one inside a tracker or outside the product is not kept. */

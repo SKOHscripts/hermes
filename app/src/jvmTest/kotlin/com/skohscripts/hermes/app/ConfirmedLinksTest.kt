@@ -291,7 +291,7 @@ class ConfirmedLinksTest {
         }
     }
 
-    /** product R24: nothing is written of a move, of a block in a tracker that is only read or whose profile names no section, nor of what a provider cannot hold; the page says so before and after. */
+    /** product R24: nothing is written of a move, of a block in a tracker that is only read or whose profile names no section, nor of one work in two trackers that no native link joins; the page says so before and after. */
     @Test
     fun staysInHermes() {
         fun check(world: World, what: String) = with(world) {
@@ -308,17 +308,17 @@ class ConfirmedLinksTest {
         }
         check(World(app, lib), "moved")
         check(World(Tracker("app", access = "read"), lib), "blocks")
-        check(World(Tracker("app", access = "read"), lib), "related")
+        check(World(Tracker("app", access = "read"), Tracker("lib", access = "read")), "related")
         check(World(app, Tracker("lib", GITHUB_API)), "same")
         check(World(app, lib) { JsonObject(it - "headings") }, "blocks")
     }
 
-    /** product R24: between two repositories of GitHub, a block is a link of both, asked from the blocked one; what relates two issues stays in HERMES. */
+    /** product R24: between two repositories of GitHub, a block is a link of both, asked from the blocked one; what relates two issues is a line in the description of the one that the person chooses. */
     @Test
     fun writesBetweenTwoRepositories() = with(World(Tracker("app", GITHUB_API), Tracker("lib", GITHUB_API))) {
         holdTheWork()
         pages { client ->
-            assertTrue("related" in options(client.page()))
+            assertEquals(listOf("app#12", "lib#7").map { "related: written in the description of $it" }, options(client.page()).filter { it.startsWith("related") })
             assertEquals("lib#7, app#12: answer kept, written in lib, app.", client.confirm("blocks"))
             assertEquals(listOf("BLOCKS app#12") to listOf("IS_BLOCKED_BY lib#7"), links("lib", 7) to links("app", 12))
             assertEquals(listOf("POST /repos/group/app/issues/12/dependencies/blocked_by"), writes())

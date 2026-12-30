@@ -524,8 +524,10 @@ private suspend fun serve(
 
     fun ready(stores: Stores): Ready {
         // The trackers of a demo are synthetic: its dry run waits to be turned on (dry-run R2).
-        val dryRuns = product.read.map { DryRun(stores.store, it.deliveryTracker, forceDryRun, byDefault = demo == null) }
-        val dryRun = dryRuns[ofLinks]
+        val own = product.trackers.map { DryRun(stores.store, it.deliveryTracker, forceDryRun, byDefault = demo == null) }
+        val dryRun = own[ofLinks]
+        // What is written on a request follows the one of the page "Links", whichever page asks (product R77).
+        val dryRuns = own + product.followed.map { dryRun }
         val trackers = reach(product, secrets, dryRuns, stores) { outbound.client(it, err) }
         // Once the record of each tracker is known: the corrected dates are there before the first refresh (machine-learning R64).
         stores.record?.replay(STARTED)

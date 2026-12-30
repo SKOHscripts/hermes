@@ -580,4 +580,43 @@ class DependenciesTest {
         assertEquals(1, byHand.split("group/lib#7").size - 1, byHand)
         assertEquals(listOf("lib#7"), declaredBlockers(byHand, between).elsewhere.map { it.name })
     }
+
+    /** product R73, R77: a request that blocks a work item is the row that the run writes for it, after the other requests, or a line of a section written by hand; the run changes nothing of it. */
+    @Test
+    fun writesTheRowOfARequest() {
+        val known = mapOf(101L to RequestInfo("1.1", "Taken"), 102L to RequestInfo("", "Fixed", done = true))
+        fun run(text: String) = withBlockedBySection(text, declaredBlockers(text, between).workItems, emptyMap(), null, between, steering, SectionRequests(known))
+        fun add(text: String, number: Long) = withBlockerLine(text, FarItem("https://requests.example.org/desk/$number", ref = ItemRef("desk", number)), between, steering, known.getValue(number))
+        val written = run("Goal\n\n## Waiting on\n\n#12 group/app#3")
+        val one = add(written, 101)!!
+        assertEquals(one, run(one))
+        val both = add(one, 102)!!
+        assertEquals(both, run(both))
+        assertEquals(DeclaredBlockers(listOf(12), listOf(101, 102), listOf(102)), declaredBlockers(both, between).copy(elsewhere = emptyList()))
+        assertEquals(both, add(both, 101), "a second time")
+        val empty = section("| - | - | - | - | - |")
+        assertEquals(section("| [#101](https://requests.example.org/desk/101) | Desk | 1.1 | Taken | **blocking** |"), add(empty, 101))
+        assertEquals("Goal\n\n## Waiting on\n\n- [#101](https://requests.example.org/desk/101)\n", add("Goal", 101))
+    }
+
+    /** product R24: the line that names a related work item is a paragraph of its own, above the section, where it would say a blocker, and above a block of HERMES; the rest of the text is as it was. */
+    @Test
+    fun addsOneLineForARelatedItem() {
+        val line = "Related to https://tracker.example.org/group/lib/-/issues/7"
+        val block = "${steering.start}\n## Steering\n\nText\n${steering.end}"
+        val cases = listOf(
+            Triple("", "$line\n", ""), Triple("Goal", "\n\n$line\n", ""), Triple("Goal\n", "\n$line\n", ""),
+            Triple("Goal\n\n", "$line\n\n", "## Waiting on\n\n- #12\n\n## Notes\n"),
+            Triple("Goal\n", "\n$line\n\n", "$block\n\nMore\n\n## Waiting on\n\n- #12"),
+            Triple("- a\n- b", "\n\n$line\n", ""),
+        )
+        for ((before, added, after) in cases) for (end in listOf("\n", "\r\n")) {
+            if ("\n" !in before + after && end != "\n") continue
+            fun ended(text: String) = text.replace("\n", end)
+            assertEquals(ended(before + added + after), withRelatedLine(ended(before + after), line, between, steering))
+        }
+        // Without a section in the profile, and where nobody would read it.
+        assertEquals("Goal\n\n$line\n", withRelatedLine("Goal", line, null, steering))
+        for (text in listOf("Goal\n\n```\nmake", "Goal <!-- to do")) assertNull(withRelatedLine(text, line, between, steering), text)
+    }
 }

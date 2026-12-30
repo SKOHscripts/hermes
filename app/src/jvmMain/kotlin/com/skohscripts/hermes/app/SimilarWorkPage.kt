@@ -37,7 +37,9 @@ import kotlinx.html.form
 import kotlinx.html.hiddenInput
 import kotlinx.html.input
 import kotlinx.html.label
+import kotlinx.html.option
 import kotlinx.html.p
+import kotlinx.html.select
 import kotlinx.html.span
 import java.time.LocalDate
 
@@ -85,21 +87,23 @@ internal fun Application.similarWorkPage(similar: SimilarWorks, store: LocalStor
     suspend fun answer(of: Reached, one: ItemRef, other: ItemRef, answer: String?): Told? {
         val given = store.answersWithin(trackers).firstOrNull { it.pair == setOf(one, other) }
         val named = "$one, $other"
-        fun keep(said: Said) = store.answerProposals(listOf(AnsweredPair(of.address(one.number), of.address(other.number), said, "${today()}")))
+        fun keep(said: Said, one: ItemRef, other: ItemRef) = store.answerProposals(listOf(AnsweredPair(of.address(one.number), of.address(other.number), said, "${today()}")))
         return when (answer) {
             "back" -> given?.takeIf { it.said == Said.REFUSED }?.let {
                 it.forget(store)
                 Told(message("sameWork.done.back", named))
             }
             "refuse" -> if (similar.sameTitles()[one]?.ref != other) null else {
-                keep(Said.REFUSED)
+                keep(Said.REFUSED, one, other)
                 Told(if (of.tracker.writes) message("sameTitle.done", named, "$one") else message("sameTitle.done.row", named))
             }
-            "link" -> {
-                val cached = store.cachedItems(of).map { it.number }
-                if (one.number !in cached || other.number !in cached || similar.links.places(Said.RELATED, one, other).isEmpty()) return null
-                val outcome = similar.links.write(Said.RELATED, one, other, LinkPlace.TRACKER)
-                if (!outcome.held && !outcome.failed) keep(Said.RELATED)
+            "link", "blocks", "blocked" -> {
+                val said = if (answer == "link") Said.RELATED else Said.BLOCKS
+                val (first, second) = if (answer == "blocked") other to one else one to other
+                val cached = store.workItems(of.profile.deliveryTracker.apiUrl, of.profile.deliveryTracker.project, setOf(one.number, other.number))
+                if (cached.size < 2 || LinkPlace.TRACKER !in similar.links.places(said, first, second)) return null
+                val outcome = similar.links.write(said, first, second, LinkPlace.TRACKER)
+                if (!outcome.held && !outcome.failed) keep(said, first, second)
                 val text = message("sameWork.done.written", named, outcome.words)
                 Told(if (outcome.held) message("held.notice", text) else text, outcome.failed)
             }
@@ -221,7 +225,10 @@ private fun itemLink(ref: ItemRef, near: List<Close>, similar: SimilarWorks): (F
     fun says(line: ItemRef) = line.tracker != ref.tracker && ref.tracker in several && line.tracker in several
     if (near.none { links(it.ref) || says(it.ref) }) return null
     return { line ->
-        if (links(line)) form(action = SIMILAR_PAGE, method = FormMethod.post) { linkButton(ref, line) }
+        if (links(line)) form(action = SIMILAR_PAGE, method = FormMethod.post, classes = "controls") {
+            // The blockers of a work item stand in its form, which a request does not have (product R77).
+            if (similar.links.follows(ref) && LinkPlace.TRACKER in similar.links.places(Said.BLOCKS, ref, line)) linkChoice(ref, line) else linkButton(ref, line)
+        }
         if (says(line)) a(href = "$CLOSEST_PAGE?item=${"$ref".encodeURLParameter()}&with=${"$line".encodeURLParameter()}") {
             attributes["aria-label"] = message("similar.say.label", "$ref", "$line")
             +message("similar.say")
@@ -232,6 +239,23 @@ private fun itemLink(ref: ItemRef, near: List<Close>, similar: SimilarWorks): (F
 private fun FORM.linkButton(ref: ItemRef, other: ItemRef) {
     pair(ref, other)
     answer("link", message("similar.link"), message("similar.link.label", "$ref", "$other"))
+}
+
+/** What the request [ref] is for the [other] one, to choose, then "Link". */
+private fun FORM.linkChoice(ref: ItemRef, other: ItemRef) {
+    pair(ref, other)
+    select {
+        name = "answer"
+        attributes["aria-label"] = "${message("sameWork.as")}${colon()}$ref, $other"
+        for ((value, text) in listOf("link" to message("sameWork.as.related", "$ref", "$other"), "blocks" to message("sameWork.as.blocks", "$ref", "$other"), "blocked" to message("sameWork.as.blocks", "$other", "$ref"))) option {
+            this.value = value
+            +text
+        }
+    }
+    button(type = ButtonType.submit) {
+        attributes["aria-label"] = message("similar.link.label", "$ref", "$other")
+        +message("similar.link")
+    }
 }
 
 private fun FORM.pair(ref: ItemRef, other: ItemRef) = listOf(ref, other).forEach { hiddenInput(name = "item") { value = "$it" } }

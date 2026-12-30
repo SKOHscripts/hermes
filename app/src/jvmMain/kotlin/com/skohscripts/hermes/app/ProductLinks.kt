@@ -5,6 +5,8 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.product.movedAway
 import com.skohscripts.hermes.core.dependencies.BlockerStatus
+import com.skohscripts.hermes.core.dependencies.declaredBlockers
+import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.product.AnsweredPair
 import com.skohscripts.hermes.core.product.FarItem
 import com.skohscripts.hermes.core.product.FarReader
@@ -154,7 +156,9 @@ internal fun LocalStore.keepLinks(of: Reached, read: ProjectRead, product: List<
     val last = if (links.failure == null) emptyList() else itemLinks(settings.apiUrl, settings.project).filter { it.kind != LinkKind.MENTION && it.number in numbers }
     val comments = (read.comments as? CommentsRead.Read)?.recent.orEmpty()
     saveRead(settings.apiUrl, settings.project, LINKS_FAILURE, links.failure.orEmpty())
-    replaceItemLinks(settings.apiUrl, settings.project, last + itemLinks(links.native, read.items, comments, of.profile, references(product.map { it.profile })))
+    val format = of.profile.dependencies?.sectionFormat(settings.workItemLink, of.profile.requestLink)
+    val given = itemLinks(links.native, read.items, comments, of.profile, references(product.map { it.profile })) { item -> format?.let { declaredBlockers(item.description, it).requests }.orEmpty() }
+    replaceItemLinks(settings.apiUrl, settings.project, last + given)
 }
 
 /** Why the last refresh could not read the links of the tracker, `null` when it could (storage R34). */
@@ -163,11 +167,30 @@ internal fun LocalStore.linksFailure(settings: DeliveryTrackerSettings): String?
 /** Whether the last refresh read the links that the tracker holds (storage R34): not so before the first one that asked for them. */
 internal fun LocalStore.linksRead(settings: DeliveryTrackerSettings): Boolean = setting(settings.apiUrl, settings.project, LINKS_FAILURE) == ""
 
-/** Of the cached work items of [one], those that a link of theirs or an answer on the [product] ties to another tracker, and those of these [numbers] (storage R38). */
+/**
+ * The pairs recorded on the page "Links" (product R77): a request of a tracker that the [product] reads whole, and a work item of the tracker of that
+ * page. A person made them there: nothing proposes them again.
+ */
+internal fun LocalStore.recordedPairs(product: List<Profile>): List<Pair<ItemRef, ItemRef>> = product.flatMap { one ->
+    val followed = product.firstOrNull { it.deliveryTracker.followed && it.deliveryTracker.apiUrl == one.requestTracker?.apiUrl } ?: return@flatMap emptyList()
+    // A text that cannot be read stops the page "Links", which says so, and no other.
+    val links = try { LinkStore(this, one.deliveryTracker).all() } catch (_: IllegalArgumentException) { emptyList() }
+    links.flatMap { link -> link.workItems.map { ItemRef(followed.deliveryTracker.name, link.request) to ItemRef(one.deliveryTracker.name, it) } }
+}
+
+/**
+ * Of the cached work items of [one], those that a link, whichever of the two ends holds it, an answer or a pair of the page "Links" ties to another
+ * tracker of the [product], and those of these [numbers] (storage R38).
+ */
 internal fun LocalStore.tiedItems(one: Reached, product: List<Profile>, numbers: Set<Long> = emptySet()): List<WorkItem> {
     val settings = one.profile.deliveryTracker
-    val answered = answersOf(product).flatMap { it.pair }.filter { it.tracker == one.name }.map { it.number }
-    return workItems(settings.apiUrl, settings.project, numbers + answered + itemLinks(settings.apiUrl, settings.project).map { it.number })
+    val references = references(product)
+    fun there(link: ItemLink) = references.at(references.follow(link.other))
+    // Those inside the tracker, a relation for example, tie nothing to another one: there may be thousands.
+    val own = itemLinks(settings.apiUrl, settings.project).filter { there(it)?.tracker != one.name }.map { it.number }
+    val others = product.map { it.deliveryTracker }.filter { it.name != one.name }.flatMap { itemLinks(it.apiUrl, it.project) }.mapNotNull(::there)
+    val said = answersOf(product).flatMap { it.pair } + recordedPairs(product).map { it.first }
+    return workItems(settings.apiUrl, settings.project, numbers + own + (others + said).filter { it.tracker == one.name }.map { it.number })
 }
 
 /**
@@ -179,14 +202,16 @@ internal fun LocalStore.linksOf(product: List<Reached>, read: Map<Reached, List<
     if (product.size < 2) return emptyMap()
     val profiles = product.map { it.profile }
     val said = if (answers) answersOf(profiles) else emptyList()
+    val recorded = if (answers) recordedPairs(profiles) else emptyList()
+    val places = if (said.isEmpty() && recorded.isEmpty()) emptyMap() else places(profiles).associateBy { it.name }
     fun links(one: Reached) = said.filter { it.one.tracker == one.name }.mapNotNull { answer ->
         val kind = when (answer.said) {
             Said.BLOCKS -> LinkKind.BLOCKS
             Said.RELATED -> LinkKind.MENTION
             else -> null
         }
-        kind?.let { addressOf(answer.other, profiles)?.let { address -> ItemLink(answer.one.number, it, address) } }
-    }
+        kind?.let { places[answer.other.tracker]?.let { place -> ItemLink(answer.one.number, it, place.address(answer.other.number)) } }
+    } + recorded.filter { it.first.tracker == one.name }.mapNotNull { (request, item) -> places[item.tracker]?.let { ItemLink(request.number, LinkKind.MENTION, it.address(item.number)) } }
     fun itemsOf(one: Reached): List<WorkItem> {
         read[one]?.takeIf { answers }?.let { return it }
         // Of a project that may be large, what the caller does not show is read by its number.
@@ -203,8 +228,14 @@ internal fun LocalStore.linksOf(product: List<Reached>, read: Map<Reached, List<
     return product.associateWith { links.getValue(it.profile.deliveryTracker.name) }
 }
 
-/** The native links that the last readings gave between the work items of the [product], each as what the first is for the second: it blocks it, or is related to it, which both are (product R24). */
-internal fun LocalStore.nativeTies(product: List<Profile>): Set<Triple<ItemRef, LinkKind, ItemRef>> {
+/** Whether the text of [item], of the tracker of [one], names the work item [other] of another tracker of the [product], as a mention (product R20). */
+internal fun LocalStore.mentions(one: Profile, item: WorkItem, other: ItemRef, product: List<Profile>): Boolean {
+    val references = references(product)
+    return itemLinks(emptyList(), listOf(item), emptyMap(), one, references).any { references.at(references.follow(it.other)) == other }
+}
+
+/** The links that the last readings gave between the work items of the [product], each as what the first is for the second: it blocks it, is related to it, which both are, or names it in its text (product R24). */
+internal fun LocalStore.keptTies(product: List<Profile>): Set<Triple<ItemRef, LinkKind, ItemRef>> {
     val references = references(product)
     return product.flatMap { one ->
         itemLinks(one.deliveryTracker.apiUrl, one.deliveryTracker.project).flatMap { link ->
@@ -215,6 +246,7 @@ internal fun LocalStore.nativeTies(product: List<Profile>): Set<Triple<ItemRef, 
                 link.kind == LinkKind.BLOCKS -> listOf(Triple(here, LinkKind.BLOCKS, there))
                 link.kind == LinkKind.BLOCKED_BY -> listOf(Triple(there, LinkKind.BLOCKS, here))
                 link.kind == LinkKind.RELATED -> listOf(Triple(here, LinkKind.RELATED, there), Triple(there, LinkKind.RELATED, here))
+                link.kind == LinkKind.MENTION -> listOf(Triple(here, LinkKind.MENTION, there))
                 else -> emptyList()
             }
         }

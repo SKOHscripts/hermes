@@ -25,6 +25,7 @@ import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.asksForState
 import com.skohscripts.hermes.core.writes
+import com.skohscripts.hermes.core.writesLinks
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.storage.LocalStore
@@ -135,7 +136,7 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
         number?.toLongOrNull()?.let { wanted -> store.workItems(delivery.apiUrl, delivery.project).firstOrNull { it.number == wanted } }
 
     // The blockers are edited when the profile says which section holds them and the tracker writes descriptions (backlog R13).
-    val dependencies = profile.dependencies?.takeIf { it.headings.isNotEmpty() && Capability.DESCRIPTION_WRITES in tracker.capabilities }
+    val dependencies = profile.dependencies?.takeIf { it.headings.isNotEmpty() && tracker.writes && Capability.DESCRIPTION_WRITES in tracker.capabilities }
 
     /** What ties the work items of the tracker to those of other projects, `null` when it is alone in its product (product R18). */
     suspend fun across(answers: Boolean = true): TrackerLinks? = withContext(Dispatchers.IO) { store.linksOf(product, answers = answers)[of] }
@@ -275,6 +276,8 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
     }
     post("${of.workItems}/{number}") {
         if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
+        // A tracker whose links alone are written has no form (product R77).
+        if (tracker.writesLinks && !tracker.writes) return@post call.respond(HttpStatusCode.NotFound)
         val back = call.request.queryParameters.comesBackTo()
         val form = call.receiveParameters()
         val planned = withContext(Dispatchers.IO) {

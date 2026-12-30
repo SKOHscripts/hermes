@@ -17,6 +17,7 @@ import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.ExampleWord
 import com.skohscripts.hermes.core.writes
+import com.skohscripts.hermes.core.writesLinks
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -105,8 +106,8 @@ internal class DryRun(private val store: LocalStore, private val delivery: Deliv
     /** The same lock in front of a request tracker, whose descriptions a synchronisation may write (links R28). */
     fun lock(connector: RequestTracker): RequestTracker = HeldRequestTracker(connector, held = ::isOn)
 
-    /** Whether [tracker] or [requests] would be written to, and the mode holds it back: a tracker that HERMES only reads has nothing to hold back (product R7). */
-    suspend fun holds(tracker: DeliveryTracker?, requests: RequestTracker? = null): Boolean = (tracker?.writes != false || requests?.writes == true) && isOn()
+    /** Whether [tracker] or [requests] would be written to, be it its links alone (product R77), and the mode holds it back: a tracker that HERMES only reads has nothing to hold back (product R7). */
+    suspend fun holds(tracker: DeliveryTracker?, requests: RequestTracker? = null): Boolean = (tracker?.writesLinks != false || requests?.writes == true) && isOn()
 
     /** Where a form writes while the mode is on, `null` while it is off: asked once, at its start (dry-run R11 to R13). */
     suspend fun planning(tracker: DeliveryTracker): PlanningTracker? = if (holds(tracker)) PlanningTracker(tracker) else null
@@ -126,7 +127,10 @@ internal class DryRun(private val store: LocalStore, private val delivery: Deliv
 }
 
 /** Those of the trackers of the product that HERMES may write to (product R7); what the links write on the [requests] follows the dry run of the tracker of the page "Links" (links R28, product R49). */
-internal fun List<Reached>.writtenTo(requests: RequestTracker?): List<Reached> = filter { one -> one.tracker.writes || (requests?.writes == true && one === linked) }
+internal fun List<Reached>.writtenTo(requests: RequestTracker?): List<Reached> = filter { one -> one.tracker.writes || (one === linked && (requests?.writes == true || heldWithLinks.isNotEmpty())) }
+
+/** The requests read whole whose links HERMES writes (product R77): the dry run of the tracker of the page "Links" is theirs too. */
+internal val List<Reached>.heldWithLinks: List<Reached> get() = filter { it.profile.deliveryTracker.followed && it.tracker.writesLinks }
 
 /** Those of the trackers whose writes the mode holds back now (dry-run R1, product R4). */
 internal suspend fun List<Reached>.held(requests: RequestTracker?): List<Reached> = writtenTo(requests).filter { it.dryRun.isOn() }
@@ -256,8 +260,8 @@ internal fun P.projectLine(of: Reached) = +message("page.projectLine", of.profil
 internal suspend fun Reached.cached(store: LocalStore): Map<Long, WorkItem> =
     withContext(Dispatchers.IO) { store.workItems(profile.deliveryTracker.apiUrl, profile.deliveryTracker.project).associateBy { it.number } }
 
-/** The state of the mode of the tracker [of] in a card, as a chip beside its name, with its button, on the page "Synchronise", and the [words] of the example that would be written there (dry-run R4, product R4). */
-internal fun FlowContent.dryRunState(of: Reached, on: Boolean, words: List<ExampleWord>, viewer: Viewer?) = section("card state") {
+/** The state of the mode of the tracker [of] in a card, as a chip beside its name, with its button, on the page "Synchronise", and the [words] of the example that would be written there (dry-run R4, product R4); it is that of the trackers of requests [with] it too (product R77). */
+internal fun FlowContent.dryRunState(of: Reached, on: Boolean, words: List<ExampleWord>, viewer: Viewer?, with: List<Reached> = emptyList()) = section("card state") {
     val forced = of.dryRun.forced
     val delivery = of.profile.deliveryTracker
     // The option of the command line holds every tracker: its card names none (dry-run R3).
@@ -277,6 +281,7 @@ internal fun FlowContent.dryRunState(of: Reached, on: Boolean, words: List<Examp
     }
     p { +message(if (on) "dryRun.on" else "dryRun.off") }
     if (on) note { +message("dryRun.on.hint", delivery.project, Url(delivery.apiUrl).host) }
+    if (with.isNotEmpty()) note { +message("dryRun.with", with.joinToString(", ") { "${it.name}" }) }
     writtenWords(words, of.profile, viewer)
     form(action = of.at("/sync/dry-run"), method = FormMethod.post) {
         hiddenInput(name = "state") { value = if (on) "off" else "on" }

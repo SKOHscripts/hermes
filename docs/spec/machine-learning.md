@@ -1168,7 +1168,8 @@ or off, with or without a record, and in a demo.
   - beside a request, "Link" adds the work item to those of the request;
   - beside a work item of the same tracker, "Link" writes the native "relates to" between the two, as `product.md` R24 writes one between two
     trackers: read again first, held back by the dry run, not sent twice. It is there when HERMES writes to the tracker and the
-    tracker lets it write such a link, which GitHub does not (`providers.md` R9);
+    tracker lets it write such a link, which GitHub does not (`providers.md` R9). Beside a request of a tracker that is read whole (`product.md` R77), a list
+    stands before "Link": "related", chosen, or which of the two blocks the other, since a request has no form to say it;
   - beside a work item of another tracker, "Say what the two are" leads to the two on the page of `product.md` R72: the same work, moved, related, or which
     one blocks the other;
   - beside a title, nothing: there is nothing to link yet.

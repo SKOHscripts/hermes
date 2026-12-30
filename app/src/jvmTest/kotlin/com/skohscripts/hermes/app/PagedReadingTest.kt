@@ -4,11 +4,13 @@ import com.skohscripts.hermes.conformance.FakeRedmine
 import com.skohscripts.hermes.conformance.FakeResponse
 import com.skohscripts.hermes.conformance.RedmineChange
 import com.skohscripts.hermes.conformance.RedmineIssue
+import com.skohscripts.hermes.conformance.RedmineRelation
 import com.skohscripts.hermes.conformance.RedmineVersion
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.learning.LEAVING
 import com.skohscripts.hermes.core.learning.SUGGESTIONS
+import com.skohscripts.hermes.core.product.LinkKind
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.providers.redmine.RedmineProject
@@ -128,7 +130,7 @@ class PagedReadingTest {
         assertEquals(25, items().count { it.state == WorkItemState.OPEN })
         assertEquals(setOf("2.0" to "2026-06-01"), items().map { it.milestone to it.milestoneDueDate }.toSet())
         assertEquals(mapOf(20L to 10L), store.hierarchy(settings)?.parents)
-        assertEquals(emptyList<WorkItem>() to emptyMap(), store.pagesRead(API, "desk"))
+        assertEquals(Triple(emptyList(), emptyMap(), emptyList()), store.pagesRead(API, "desk"))
         // Three pages, then what may have changed during their reading.
         assertEquals(4, pages)
         assertEquals(emptyList(), err.toList())
@@ -179,6 +181,27 @@ class PagedReadingTest {
         assertEquals(2, lists.size, "$lists")
         assertTrue("updated_on=>=2026-03-01T11:10:00Z" in lists.first(), "$lists")
         assertEquals(RefreshCounts(250, 25, 225, 0), refreshProduct(listOf(one), store).single().counts)
+    }
+
+    /** storage R38: the relations come with the pages, whatever the parts of the tracker; one that is taken away leaves both ends as soon as one of them comes again, and the others stay. */
+    @Test
+    fun replacesTheRelations() = runBlocking<Unit> {
+        fake.relations += listOf(RedmineRelation(1, 2, "blocks"), RedmineRelation(3, 4))
+        fun kept() = store.itemLinks(API, "desk").map { Triple(it.number, it.kind, it.other.substringAfterLast('/').toLong()) }.toSet()
+        val related = setOf(Triple(3L, LinkKind.RELATED, 4L), Triple(4L, LinkKind.RELATED, 3L))
+        // Those of one tracker are its own business: only what blocks is kept.
+        val one = reached()
+        auto(one).use { auto ->
+            auto.start()
+            until("the project is read") { wasRead() }
+            assertEquals(setOf(Triple(1L, LinkKind.BLOCKS, 2L), Triple(2L, LinkKind.BLOCKED_BY, 1L)), kept() - related)
+            time += 25.hours
+            fake.relations.removeAt(0)
+            fake.relations += RedmineRelation(5, 2, "blocks")
+            fake.put(issue(2, Instant.parse("2026-05-11T06:00:00Z")))
+            auto.refreshes()
+        }
+        assertEquals(setOf(Triple(2L, LinkKind.BLOCKED_BY, 5L)), kept() - related)
     }
 
     /** storage R38: a work item deleted in the tracker leaves with the next whole reading, which comes 7 days after the last one when the tracker counts another number of them, and after 30 days in any case; the pages do not say it. */

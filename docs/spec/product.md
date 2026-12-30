@@ -20,7 +20,7 @@ ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt
 Status: approved by the owner on 2026-12-26; one use of lot 3 is not implemented: what the texts and the labels learn from
 the rest of the product waits for the measure of the packs (R38, #222). The rest of the three lots is, with the
 acceptance steps A1 to A3. On 2026-12-30 (#461, decision 0024, for which the owner gave a free hand that day): the keys `history` and
-`dates` of a tracker (R76), and a request tracker read whole (R77), without its links yet. Lot 3: the dates of the releases of the product, on 2026-12-30 (#259), are R33 to R36, what
+`dates` of a tracker (R76), and a request tracker read whole (R77), then what HERMES writes of it: its links and the lines of the descriptions (R24, R73). Lot 3: the dates of the releases of the product, on 2026-12-30 (#259), are R33 to R36, what
 R42 says of them, and what R44, R46 and R67 do. The past releases in one form, the same day, are what R29, R44 and R68 say of them.
 The same day, what the dates of the releases of a tracker learn from the rest of the product: R37 to R39 for this
 use, the only one that reads the past of other projects today (the time that remains, `machine-learning.md` R20, and the suggested values, R29, read their
@@ -287,11 +287,18 @@ taken alone.
   - The shared conventions are its own, under its `context` (R5), which takes the keys of a request tracker and those of a delivery tracker. The
     addresses of `dependencies.workItemAddress` and `dependencies.requestAddress`, which are those of other trackers, are its own only in its
     `context`. The page of the label words (`label-words.md`) does not change it.
-  - It has no form, no button and no dry run of its own, whatever its `access`. With the access `write`, the steering section of a linked request
-    (`links.md` R24) is written as before, held back by the dry run of the tracker of "Links"; "Synchronise" then does not say that HERMES only reads it.
+  - It has no form, whatever its `access`. With the access `write`, HERMES writes there two things: the steering section of a linked request
+    (`links.md` R24), as before, and what a person confirms of two work items, a relation or a line in a description (R24, R73, `providers.md` R62). No status,
+    no assignee and no day is ever sent. The one **dry run** of the tracker of "Links" holds back both: its card on "Synchronise" says "It is also
+    that of desk, where HERMES writes the links that you confirm.", and nothing there says that HERMES only reads this tracker.
+  - An **address of one of its issues**, in a description or a comment, names that request, as the address of any work item of the product (R18, R20).
+    In a blocked-by section too: a request that HERMES holds is one blocker, with its title and its state, in place of a number, and blocks no more once
+    it is closed, once its status is one of the `solvableStatuses` or once its row says so. One that HERMES does not hold stays a number. What a synchronisation
+    writes and what WALL-E reads do not change: for them, it is a request (`dependencies.md` R45).
+  - A pair of the page **"Links"**, a request and its work item, is known: each is under "Mentioned with" on the row of the other, and HERMES never proposes the
+    two as the same work.
   - The page "Links" stays that of the first delivery tracker that has the part `links` (R49), and reads the requests one at a time
-    (`providers.md` R17). It adds to each request what the last refresh read of it (`links.md` R3, R10). WALL-E reads and writes nothing of the request tracker. An address of an issue in a text is that of a request
-    (`dependencies.md` R45), never of a work item: a blocker is counted once.
+    (`providers.md` R17). It adds to each request what the last refresh read of it (`links.md` R3, R10). WALL-E reads and writes nothing of the request tracker.
   - The page "Product" says, under "What a provider does not give", that the work items of the projects under it are read with its own, and
     that the past of the open ones only is read. While its first reading goes on, its line there says how far it is, "12,400 of 48,000 read".
   - Its history is what finds the requests close to a work item, whatever its other parts: they are in the search of similar work
@@ -535,21 +542,22 @@ taken alone.
     both (R7), and when it can write that link there (`providers.md` R9, R11): "the same work" and "related" give "relates
     to", which GitHub does not let HERMES write; "blocks" gives "is blocked by" on the blocked one, unless the profile of
     its tracker keeps no native link (`dependencies.nativeLinks`);
-  - *in the description* of the blocked one, for "blocks" alone, as one line of its blocked-by section (R73), when HERMES
-    writes the descriptions of its tracker;
-  - *in HERMES only*, for the rest: "moved", as HERMES moves nothing, "Not the same work", a block in a tracker whose
-    profile names no section of blockers (R71), and a block by a request of a tracker that is read whole (R77): a description does not
-    name one yet.
+  - *in a description*, as one line that names the other one (R73), when HERMES writes the descriptions of its tracker: that of
+    the blocked one for "blocks", in its blocked-by section, and that of either for "related", which the person chooses;
+  - *in HERMES only*, for the rest: "moved", as HERMES moves nothing, "the same work" where no native link holds it, "Not the same
+    work", and a block in a tracker whose profile names no section of blockers (R71).
 
   And then:
   - The page says the place **before the click**, in each choice of the answer that a tracker would hold: "written in <a>, <b>", the two trackers,
     or "written in the description of <item>". One line under the list says it of the rest: "the others are known to HERMES only", or "known to
-    HERMES only" when no choice is written. For three work items or more, a line above the
+    HERMES only" when no choice is written. When "related" may go to either description, it is there twice, that of the delivery tracker
+    first; beside a request of a tracker that is read whole (R77), "related" is chosen first. For three work items or more, a line above the
     button says it of each pair that is written. The notice, then "Answers given" (R70), say it after.
   - HERMES reads both work items and their links again before it writes. The link that is there already is not sent again,
-    and is no error: "already written in …". When a link of another kind ties the two, which the tracker would refuse,
+    and is no error: "already written in …". For "related", one of the two descriptions that names the other one is enough, and one that
+    blocks the other one already gets no line. When a link of another kind ties the two, which the tracker would refuse,
     or when the other one blocks this one already, nothing is written and the notice says so.
-  - The dry run of one of the two trackers holds a native link back, and that of the blocked one holds a line; the notice
+  - The dry run of one of the two trackers holds a native link back, and that of the description holds a line; the notice
     says what would have been written (`dry-run.md` R11), and the answer is kept.
   - When a write fails, the answer stays, the notice says why, and the answer has the button of the next point. When the
     tracker refused a native "blocks" (HTTP 400 to 499, but neither a refused token nor a limit of requests) or holds a
@@ -592,8 +600,8 @@ taken alone.
     or of the same tracker, is said to be so.
   - Two work items that a person has already answered of have what was said in place of the form.
   - Nothing is kept of a pair that is not two cached work items of two trackers of R21, or that is answered already.
-- **R73.** (lot 2) When HERMES writes a blocker in a description (R24), it adds one line and changes nothing else of the text,
-  whose line ends it follows:
+- **R73.** (lot 2) When HERMES writes a link in a description (R24), it adds one line and changes nothing else of the text,
+  whose line ends it follows. A blocker goes
   - in the table of HERMES, a row after the last one, as `dependencies.md` R13 writes the blocker of another project, or
     in place of the row of dashes;
   - in a section without that table, the line `- [<path>#<n>](<address>)`, first under the heading, with the mark of the
@@ -601,7 +609,14 @@ taken alone.
   - without a section, the first accepted heading at level 2 and that line, above the steering block, else at the end
     (`dependencies.md` R14).
 
-  HERMES writes the text only when it reads in it the blockers that it read before and that one, and when the line is not
+  A request of a tracker that is read whole (R77) has, in a table, the row that the dependency run gives a request (`dependencies.md` R13), after the
+  others of its kind, and elsewhere `- [#<n>](<address>)`. In the description of a request, whose formatting may not be that of these
+  links, the line holds the address alone.
+
+  "Related" is a paragraph of one line, "Related to <address>", in the language of the interface, above the blocked-by section and the block that
+  HERMES keeps there, the steering one or that of the priorities of a request, else at the end.
+
+  HERMES writes the text only when it reads in it the blockers that it read before, and the new one for a blocker, and when the line is not
   inside a block of code or a comment. Otherwise nothing is written, and the notice says which line to add by hand. The
   rest is as for any write of a description: the guard and the backup (`providers.md` R12, R13).
 - **R26.** (lot 1) When an open work item waits for a blocker in another tracker, the page "Product" lists it under
@@ -1522,15 +1537,19 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`ConfirmedLinksTest.kt::tellsTwoWorkItemsOfOneNumber`), an old page whose place has changed
   (`ConfirmedLinksTest.kt::writesWhereThePageSaid`), a refusal, an answer lost, then the other place
   (`ConfirmedLinksTest.kt::saysWhyItIsNotWritten`), the dry run of either tracker
-  (`ConfirmedLinksTest.kt::holdsTheLinkBack`), an answer given before (`ConfirmedLinksTest.kt::writesAnAnswerGivenBefore`).
+  (`ConfirmedLinksTest.kt::holdsTheLinkBack`), an answer given before (`ConfirmedLinksTest.kt::writesAnAnswerGivenBefore`); a work item
+  and a request, related in the description of either (`RequestLinksTest.kt::relatesAWorkItemToAPastRequest`,
+  `RequestLinksTest.kt::writesInTheRequest`), a block either way (`RequestLinksTest.kt::blocksBetweenAWorkItemAndARequest`), two requests
+  (`RequestLinksTest.kt::linksTwoRequests`), and the line of a related item where it changes nothing else (`DependenciesTest.kt::addsOneLineForARelatedItem`).
 - R26: the waiting list (`ProductPagesTest.kt::listsWhatWaitsForAnotherTracker`).
 - R70: what a tracker holds stays when the answer is taken back (`ConfirmedLinksTest.kt::leavesWhatItWrote`).
 - R72: the forms, a work item named, one already answered, a reader and what is refused (`ConfirmedLinksTest.kt::saysALinkByHand`).
 - R73: whole texts compared: the table, its row of dashes, Windows line ends, a section written by hand with each kind of
   list, no section, a steering block, a heading or an end inside a block of code
   (`DependenciesTest.kt::addsOneLineForABlocker`, `DependenciesTest.kt::writesNoLineThatItCannotRead`), the same text left by the next
-  run (`DependenciesTest.kt::writesTheRowOfTheRun`), and the text sent by the page, for each pair of providers
-  (`ConfirmedLinksTest.kt::writesTheLineInTheDescription`).
+  run (`DependenciesTest.kt::writesTheRowOfTheRun`), the text sent by the page, for each pair of providers
+  (`ConfirmedLinksTest.kt::writesTheLineInTheDescription`), and the row of a request (`DependenciesTest.kt::writesTheRowOfARequest`,
+  `RequestLinksTest.kt::blocksBetweenAWorkItemAndARequest`).
 - R27: themes of one name written in other ways, a theme that one tracker alone has, a label added, one taken out, a
   label that no work item bears, two labels of one tracker (`ProductGroupsTest.kt::joinsTheThemesOfOneName`,
   `ProductGroupsTest.kt::keepsWhatAPersonSays`); its row in "Themes" (`ProductPagesTest.kt::listsTheSubjectsFirst`).
@@ -1651,7 +1670,12 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   tokens, the names, every page, the addresses, "Links", and the one write there was, held back (`ProductLaunchTest.kt::followsARequestTracker`); a profile of
   1.4.0 whose requests are followed from the page of their tracker, HERMES started again, until the pages find them, with the link and the secrets of
   before (`ProductLaunchTest.kt::followsTheRequestsOfAFormerProfile`); which texts are compared (`SameWorkPagesTest.kt::comparesTheLatest`), and what the
-  pages say until they are (`SameWorkPagesTest.kt::comparesAgainOnceATrackerIsRead`).
+  pages say until they are (`SameWorkPagesTest.kt::comparesAgainOnceATrackerIsRead`); a request that a section names by its address, one blocker with its
+  state (`CrossLinksTest.kt::readsARequestAsOneWorkItem`), the row that HERMES writes for it (`DependenciesTest.kt::writesTheRowOfARequest`) and the page
+  after it (`RequestLinksTest.kt::blocksBetweenAWorkItemAndARequest`); what is written there and what is not
+  (`RequestLinksTest.kt::writesInTheRequest`, `RequestLinksTest.kt::linksTwoRequests`), the access and the dry run
+  (`RequestLinksTest.kt::holdsBackWhatIsNotToBeWritten`), the pairs of "Links" (`RequestLinksTest.kt::knowsThePairsOfThePageLinks`), and a synchronisation that
+  plans the same writes with the history and without (`RequestLinksTest.kt::changesNothingOfTheRun`).
 - R43: the page of the work items, with equal numbers, a parent, a task, a link and a priority scale that one tracker
   only has (`ProductPagesTest.kt::listsTheItemsOfEveryTracker`), its filter and its export
   (`ProductPagesTest.kt::filtersByTracker`), one that only its filter brings (`ProductPagesTest.kt::listsATrackerLeftOutForWhoPicksIt`), its counts
@@ -2006,8 +2030,8 @@ repeated for several.
 | R16, R17 | `core/product/CommonCriteria.kt`, `core/product/Product.kt`, `core/categorisation/Categorisation.kt` | `CommonCriteriaTest.kt`, `ProductProfileTest.kt`, `CategorisationTest.kt` |
 | R46 | `app/ReportPage.kt`, `core/report/WeeklyReport.kt`, `app/ProductPage.kt` | `ProductPagesTest.kt`, `ReportPageTest.kt` |
 | R18 to R20 | `core/product/CrossLinks.kt`, `core/dependencies/Section.kt`, `core/dependencies/Run.kt`, `core/dependencies/Panels.kt`, `core/queues/WorkQueues.kt`, `core/backlog/Hierarchy.kt`, `core/forecast/VersionDashboard.kt`, `core/themes/Themes.kt`, `core/insights/Insight.kt`, `core/backlog/EntryDays.kt`, `core/learning/Record.kt`, `app/ProductLinks.kt`, `app/ProductReader.kt`, `app/Record.kt`, `app/Store.kt`, `app/Insights.kt`, the current pages, the connectors | `CrossLinksTest.kt`, `DependencyRunTest.kt`, `EntryDaysTest.kt`, `RecordRulesTest.kt`, `InsightsTest.kt`, `ProductPagesTest.kt`, `ProductRefreshTest.kt`, `InsightsPageTest.kt` |
-| R24, R72 | `core/product/CrossLinks.kt` (`linkPlaces`), `app/ConfirmedLinks.kt`, `app/SameWorkPages.kt`, `app/ProductLinks.kt`, the connectors | `CrossLinksTest.kt`, `ConfirmedLinksTest.kt`, `TrackerContractTest.kt` |
-| R73 | `core/dependencies/Section.kt` (`withBlockerLine`), `app/ConfirmedLinks.kt` | `DependenciesTest.kt`, `ConfirmedLinksTest.kt` |
+| R24, R72 | `core/product/CrossLinks.kt` (`linkPlaces`), `app/ConfirmedLinks.kt`, `app/SameWorkPages.kt`, `app/ProductLinks.kt`, the connectors | `CrossLinksTest.kt`, `ConfirmedLinksTest.kt`, `RequestLinksTest.kt`, `TrackerContractTest.kt` |
+| R73 | `core/dependencies/Section.kt` (`withBlockerLine`, `withRelatedLine`), `app/ConfirmedLinks.kt` | `DependenciesTest.kt`, `ConfirmedLinksTest.kt`, `RequestLinksTest.kt` |
 | R21 to R23, R70, R71 | `core/product/SameWork.kt`, `core/learning/Resemblance.kt`, `app/SameWorkPages.kt`, `app/ProductLinks.kt`, `app/ProductPage.kt`, `app/BacklogEdit.kt`, `app/Insights.kt`, `storage/LocalStore.kt`, `Proposal.sq`, `13.sqm` | `SameWorkTest.kt`, `ResemblanceTest.kt`, `SameWorkPagesTest.kt`, `InsightKindsTest.kt`, `StorageTest.kt`, `MigrationTest.kt` |
 | R25 | `core/product/CrossLinks.kt`, `app/BacklogPage.kt`, `app/ToDoView.kt` | `SameWorkPagesTest.kt` |
 | R27, R64, R65 | `core/product/Groups.kt`, `core/themes/Themes.kt` (`subjectReport`), `app/SubjectPage.kt`, `app/ThemesPage.kt`, `app/SharePages.kt` (`sharedOpens`), `storage/LocalStore.kt`, `Subject.sq`, `11.sqm` | `ProductGroupsTest.kt`, `ThemesTest.kt`, `ProductPagesTest.kt`, `InsightsPageTest.kt`, `StorageTest.kt`, `MigrationTest.kt` |
@@ -2027,7 +2051,7 @@ repeated for several.
 | R49, R50 | `core/product/Product.kt` (`linked`, `served`, `single`), `app/Main.kt`, `app/ProductReader.kt`, `app/SyncPage.kt`, `app/DryRun.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `ProductLaunchTest.kt` |
 | R51, R52 | `app/Features.kt` (`Here`), `app/FeaturesPage.kt`, `app/Tips.kt`, `app/AutoRefresh.kt`, `app/RoleGate.kt`, `app/ToDoPage.kt`, `app/BacklogPage.kt` | `FeaturesTest.kt`, `HomePageTest.kt`, `TipsTest.kt`, `AutoRefreshTest.kt`, `ProductPagesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/BacklogPage.kt` (`aside`), `app/Theme.kt` (`trackerFilter`), `app/RefreshRoute.kt`, `storage/LocalStore.kt` (`openWorkItems`), `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
-| R77 | `core/product/Product.kt` (`followed`, `read`), `core/product/CrossLinks.kt` (`placeOf`), `app/ProductReader.kt` (`reach`), `app/Main.kt`, `app/ProductPage.kt`, `app/SameWorkPages.kt` (`latest`), `app/SimilarWorkPage.kt` | `ProductProfileTest.kt`, `ProductLaunchTest.kt`, `SameWorkPagesTest.kt` |
+| R77 | `core/product/Product.kt` (`followed`, `read`), `core/product/CrossLinks.kt` (`placeOf`, `crossLinks`), `app/ProductReader.kt` (`reach`), `app/ProductLinks.kt` (`recordedPairs`), `app/DryRun.kt` (`heldWithLinks`), `app/Main.kt`, `app/ProductPage.kt`, `app/SameWorkPages.kt` (`latest`), `app/SimilarWorkPage.kt`, `app/PagedReading.kt` | `ProductProfileTest.kt`, `ProductLaunchTest.kt`, `SameWorkPagesTest.kt`, `CrossLinksTest.kt`, `DependenciesTest.kt`, `RequestLinksTest.kt` |
 | R76 | `core/product/Product.kt` (`trackerBoxes`), `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/RemainingTimes.kt` (`times`), `app/LoadPage.kt` | `ProductProfileTest.kt`, `ProfileFilesTest.kt`, `RemainingTimesTest.kt`, `NotBeforeTest.kt`, `LoadTest.kt` |
 
 ### Decisions and pitfalls
@@ -2342,6 +2366,16 @@ repeated for several.
   0022): the owner's request tracker is another team's work and only followed, but this is their case. The role gives
   the default. What a model learns from is chosen elsewhere (`machine-learning.md` R67). The owner approved the six parts
   and their defaults the same day (#284).
+- **A request that a section names stays a request for the run** (2026-12-30, #461, R77): the pages make it the work item that HERMES holds once the links of
+  the product are put together (`crossLinks`), not when a section is read. Set aside: to read its address as that of a work item in every section.
+  The rows of the requests would then change at the first synchronisation, WALL-E, which holds no request, would write them back, and each would undo the other.
+- **"Related" between two trackers is a line of the description** (2026-12-30, #461, R24, R73): no other place shows it to who reads the ticket, the need of
+  a team that looks for what was asked before. "The same work" stays native or in HERMES: in a text, nothing would tell it from "related". The person chooses the
+  description, as one of the two trackers is often that of another team.
+- **One dry run for the requests and for "Links"** (2026-12-30, #461, R77): the steering section of the requests follows the one of the tracker of "Links"
+  (`links.md` R28). A second one for the relations would leave the same tracker written to by one and held back by the other.
+- **The page "Links" reads the requests one at a time, even when HERMES holds them** (2026-12-30, #461, R77): what is held of a request has neither the name of its batch
+  nor the fields that the profile follows (`links.md` R8), so a row made from it would lose them; to be opened again when the list gives them.
 - **A request tracker read whole is a tracker of the product, not a third kind** (2026-12-30, #461, R77, decision 0024): every page, figure and
   search reads it as any other, and none asks whether it is a Redmine. What it lacks is a capability (decision 0005). Its place after the
   delivery trackers keeps the first one, whose settings serve the whole product and the page "Links", where it was.

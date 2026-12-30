@@ -281,7 +281,7 @@ private class Sight(
     fun unlink(item: InsightItem, blocker: InsightItem): Act {
         val of = insights.of(item)
         fun declared() = of.profile.dependencies?.let { declaredBlockers(item.item.description, it.sectionFormat(of.profile.deliveryTracker.workItemLink, of.profile.requestLink, found.links[of]?.reader)).workItems }.orEmpty()
-        val offered = item.ref.tracker == blocker.ref.tracker && Capability.DESCRIPTION_WRITES in of.tracker.capabilities && blocker.ref.number in declared()
+        val offered = item.ref.tracker == blocker.ref.tracker && of.tracker.writes && Capability.DESCRIPTION_WRITES in of.tracker.capabilities && blocker.ref.number in declared()
         return Act(message("insight.do.unlink"), item, listOf("unblock" to "${blocker.ref.number}").takeIf { offered })
     }
 

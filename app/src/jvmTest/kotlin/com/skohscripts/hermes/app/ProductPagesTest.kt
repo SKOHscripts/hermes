@@ -2805,7 +2805,7 @@ class ProductPagesTest {
             assertEquals(listOf("lib: $start", "lib: $files", "lib: $relates", "lib: $moved", "site: $start", "site: $files", "site: $moved"), Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(said).map { visible(it.groupValues[1]) }.toList())
         }
         // Every lack of a connector has its sentence.
-        for (one in reached(product) + trackers) assertEquals(emptySet(), Capability.entries.toSet() - one.tracker.capabilities - LACKS.keys - Capability.WRITES - Capability.DESCRIPTION_WRITES, one.name)
+        for (one in reached(product) + trackers) assertEquals(emptySet(), Capability.entries.toSet() - one.tracker.capabilities - LACKS.keys - Capability.WRITES - Capability.DESCRIPTION_WRITES - Capability.LINK_WRITES, one.name)
     }
 
     /** product R2, R44: with one tracker there is no page "Product". */

@@ -80,7 +80,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   letter nor digit before the number, such as `#{id}`, adds nothing, since it would name every work item. Beside a
   GitHub repository, whose own links end the same way, only a link under an address of the profile names a request: the
   address of its request tracker (`requestTracker.apiUrl`) or `requestAddress`; without either, no link does. A link
-  counts whether it starts with `http` or `https`, and in any case.
+  counts whether it starts with `http` or `https`, and in any case. A request that HERMES reads with the rest of the product stays one here;
+  only the pages show the work item that it is (`product.md` R77).
 - **R3.** When HERMES reads the rows already written in the table, it gives one row per blocker: its source, its number,
   its version, its status, and whether it is lifted (DEP-20). A current-format row gives the three cells after its
   source, in that order, a missing cell or a "-" being empty, and is lifted when its third cell is one of the lifted

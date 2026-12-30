@@ -282,7 +282,7 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
             "refused" -> Said.REFUSED to false
             "same" -> Said.SAME_WORK to false
             "moved", "moved-back" -> Said.MOVED to (what == "moved-back")
-            "related" -> Said.RELATED to false
+            "related", "related-back" -> Said.RELATED to (what == "related-back")
             "blocks", "blocked" -> Said.BLOCKS to (what == "blocked")
             else -> return null
         }
@@ -394,7 +394,7 @@ private fun FlowContent.closestTable(ref: ItemRef, item: WorkItem, near: List<Cl
                 if (given != null) +"${given.one} ${message("sameWork.said.${given.said}")} ${given.other}${where(given, held[given])}"
                 else form(action = SAME_WORK_PAGE, method = FormMethod.post, classes = "controls") {
                     hiddenInput(name = "by") { value = "hand" }
-                    pairAnswer(ref, one.ref, "same", links)
+                    pairAnswer(ref, one.ref, null, links)
                 }
                 taking?.offer(this, one.ref, cached[one.ref])
             }
@@ -492,8 +492,11 @@ private fun FlowContent.answerForm(one: Proposed, name: String, links: Confirmed
     answerButton("refuse", message("sameWork.refuse"), refs)
 }
 
-/** What the work item [first] is for the [second], one to choose, each with where the [links] write it, then what stays in HERMES, once (product R23, R24). */
-private fun FORM.pairAnswer(first: ItemRef, second: ItemRef, chosen: String, links: ConfirmedLinks) {
+/**
+ * What the work item [first] is for the [second], one to choose, each with where the [links] write it, then what stays in HERMES, once (product R23, R24): the [chosen] one first,
+ * else "related" beside a request, which is seldom the very same work.
+ */
+private fun FORM.pairAnswer(first: ItemRef, second: ItemRef, chosen: String?, links: ConfirmedLinks) {
     val refs = listOf(first, second)
     for (ref in refs) hiddenInput(name = "item") { value = "$ref" }
     fun choice(value: String, said: Said, one: ItemRef, other: ItemRef): Pair<String, String> {
@@ -501,16 +504,16 @@ private fun FORM.pairAnswer(first: ItemRef, second: ItemRef, chosen: String, lin
         val place = links.places(said, one, other).firstOrNull()
         return listOfNotNull(value, place?.name?.lowercase()).joinToString(" ") to if (place == null) text else "$text${colon()}${placeWords(place, one, other)}"
     }
-    val choices = listOf(
-        choice("same", Said.SAME_WORK, first, second), choice("moved", Said.MOVED, first, second), choice("moved-back", Said.MOVED, second, first),
-        choice("related", Said.RELATED, first, second), choice("blocks", Said.BLOCKS, first, second), choice("blocked", Said.BLOCKS, second, first),
-    )
+    val related = links.related(first, second).map { (one, other) -> choice(if (one == first) "related" else "related-back", Said.RELATED, one, other) }
+    val choices = listOf(choice("same", Said.SAME_WORK, first, second), choice("moved", Said.MOVED, first, second), choice("moved-back", Said.MOVED, second, first)) +
+        related + listOf(choice("blocks", Said.BLOCKS, first, second), choice("blocked", Said.BLOCKS, second, first))
+    val shown = chosen ?: if (refs.any(links::follows)) related.first().first.substringBefore(' ') else "same"
     select {
         name = "as"
         attributes["aria-label"] = "${message("sameWork.as")}${colon()}${refs.joinToString(", ")}"
         for ((value, text) in choices) option {
             this.value = value
-            if (value.substringBefore(' ') == chosen) selected = true
+            if (value.substringBefore(' ') == shown) selected = true
             +text
         }
     }

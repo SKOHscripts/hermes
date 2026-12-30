@@ -232,9 +232,10 @@ class ProductLaunchTest {
             running {
                 assertNotNull(withTimeoutOrNull(20.seconds) { while ("redmine#11" !in page("/work-items/similar?title=Item+1+of+the+desk")) delay(50) }, "$err ${visible(page("/product"))}")
                 assertTrue("redmine#11" in page("/product/closest?item=app%231") && "app#1" in page("/product/closest?item=redmine%2311"))
-                // No description names a request yet: what a person says of one is known to HERMES only, and nothing that would fail is offered.
+                // The profile lets HERMES write to the project alone: its descriptions hold the links, and nothing that would fail is offered.
                 val choices = visible(page("/product/closest?item=app%231"))
-                assertTrue("app#1 blocks redmine#11 redmine#11 blocks app#1 known to HERMES only" in choices && "written in the description" !in choices, choices)
+                for (said in listOf("related: written in the description of app#1", "redmine#11 blocks app#1: written in the description of app#1", "the others are known to HERMES only")) assertTrue(said in choices, choices)
+                assertTrue("app#1 blocks redmine#11 " in choices && "written in the description of redmine" !in choices, choices)
                 // The lists are those of the parts, which the person did not tick.
                 assertEquals(listOf("app#1", "app#2"), items())
                 val links = visible(page("/links"))
@@ -244,9 +245,9 @@ class ProductLaunchTest {
                 send("/to-do/taken", "item" to "redmine#12", "answer" to "take")
                 val list = visible(page("/to-do"))
                 assertTrue("redmine#12" !in before && "redmine#12 Item 2 of the desk" in list && "#13" in list && "#14" !in list && "#11" !in list, list)
-                // The row of a work item names the request that mentions it, which no page lists.
+                // The row of a work item names the request that mentions it, which no page lists, and the one that the page "Links" ties to it.
                 val rows = visible(page("/work-items"))
-                assertTrue("redmine#13" in rows, rows)
+                assertTrue("redmine#13" in rows && "redmine#11" in rows, rows)
                 assertTrue("waits for the restart" !in page("/settings"))
             }
             assertEquals(mapOf("team/delivery-tracker" to "token-app", "team/request-tracker" to "key"), tokens())
@@ -279,7 +280,7 @@ class ProductLaunchTest {
             running(env = env + mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to "token-app", "HERMES_REQUEST_TRACKER_KEY" to "key")) {
                 send("/refresh")
                 assertNotNull(withTimeoutOrNull(60.seconds) { while ("Work items that will probably not be closed soon: \"not before six months\" was right" !in visible(page("/learning/training"))) delay(100) }, "$err ${visible(page("/learning/training"))}")
-                send("/product/same-work", "item" to "desk#9600", "item" to "app#1", "by" to "hand", "answer" to "confirm", "as" to "blocks")
+                send("/product/same-work", "item" to "desk#9600", "item" to "app#1", "by" to "hand", "answer" to "confirm", "as" to "blocks description")
                 val list = visible(page("/to-do"))
                 assertTrue(Regex("desk#9600.* learned Probably not closed before ${LocalDate.now().plusDays(180)}: \\d+ in 100 like it were still open six months later\\.").containsMatchIn(list), list)
                 // The one that a text names, by its number, has its title and the same word.

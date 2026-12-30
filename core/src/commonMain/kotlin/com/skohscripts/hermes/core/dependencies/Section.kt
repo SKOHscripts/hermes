@@ -206,29 +206,48 @@ fun withBlockedBySection(
  * [description] with one line more, which names the [blocker] of another project, and nothing else of it changed (product R73): a row after the
  * last one of the table of HERMES, or in place of its row of dashes; else the first line under the heading of the section; else a section of its
  * own, above the [steering] block or at the end. The text itself when it names that blocker already; `null` when the line would stand in a block
- * of code or in a comment, or when the result would not read as before with that blocker.
+ * of code or in a comment, or when the result would not read as before with that blocker. A blocker that is a [request] is written as the run
+ * writes one (dependencies R13): the row of a request, after the other requests. A [bare] address is written for a text whose markup is not known.
  */
-fun withBlockerLine(description: String?, blocker: FarItem, format: SectionFormat, steering: Markers): String? {
+fun withBlockerLine(description: String?, blocker: FarItem, format: SectionFormat, steering: Markers, request: RequestInfo? = null, bare: Boolean = false): String? {
     val text = description.orEmpty()
     val before = declaredBlockers(text, format)
-    if (before.elsewhere.any { it.key == blocker.key }) return text
+    val number = blocker.ref?.number.takeIf { request != null }
+    if (number in before.requests || before.elsewhere.any { it.key == blocker.key }) return text
     val section = blockedBySection(text, format.headings)
     val end = if ("\r\n" in text) "\r\n" else "\n"
-    val reference = "[${blocker.path}](${blocker.address})"
+    val reference = if (bare) blocker.address else if (number == null) "[${blocker.path}](${blocker.address})" else link(format.requestUrl ?: blocker.address, number)
     val status = format.word(blocker.status).orEmpty()
+    val row = if (request == null) row(reference, format.workItemSource, null, status, format.lifts(status), format)
+        else row(reference, format.requestSource, request.version, request.status, request.done, format)
     val (place, line) = when {
         section == null -> newSection(text, "- $reference", end, format, steering)
-        else -> tableRow(text, section, row(reference, format.workItemSource, null, status, format.lifts(status), format), end, format)
-            ?: firstLine(text, section, reference, end)
+        else -> tableRow(text, section, row, end, format, amongRequests = request != null) ?: firstLine(text, section, reference, end)
     }
     if (hidden(text, place.first)) return null
     val new = text.replaceRange(place.first, place.last + 1, line)
-    val (added, kept) = declaredBlockers(new, format).let { read -> read.elsewhere.partition { it.key == blocker.key }.let { (one, others) -> one to read.copy(elsewhere = others) } }
-    return new.takeIf { added.size == 1 && kept == before }
+    val read = declaredBlockers(new, format)
+    val added = if (number == null) read.elsewhere.count { it.key == blocker.key } else read.requests.count { it == number }
+    val kept = if (number == null) read.copy(elsewhere = read.elsewhere.filterNot { it.key == blocker.key }) else read.copy(requests = read.requests - number, liftedRequests = read.liftedRequests - number)
+    return new.takeIf { added == 1 && kept == before }
 }
 
-/** Where the [row] goes in the table of HERMES that the [section] of [text] holds, and what is written there; `null` without that table. */
-private fun tableRow(text: String, section: IntRange, row: String, end: String, format: SectionFormat): Pair<IntRange, String>? {
+/**
+ * [description] with a paragraph more, the [line] that names a related work item, and nothing else of it changed (product R24): above its blocked-by
+ * section, where it would say a blocker, and above the [steering] block, else at the end. `null` when it would stand in a block of code or in a
+ * comment, or when the section would not read as before.
+ */
+fun withRelatedLine(description: String?, line: String, format: SectionFormat?, steering: Markers): String? {
+    val text = description.orEmpty()
+    val at = listOf(text.indexOf(steering.start), format?.let { blockedBySection(text, it.headings)?.first } ?: -1).filter { it >= 0 }.minOrNull() ?: text.length
+    val end = if ("\r\n" in text) "\r\n" else "\n"
+    if (hidden(text, at)) return null
+    val new = text.replaceRange(at, at, "${gap(text.substring(0, at), end)}$line$end${if (at < text.length) end else ""}")
+    return new.takeIf { format == null || declaredBlockers(new, format) == declaredBlockers(text, format) }
+}
+
+/** Where the [row] goes in the table of HERMES that the [section] of [text] holds, last or [amongRequests], and what is written there; `null` without that table. */
+private fun tableRow(text: String, section: IntRange, row: String, end: String, format: SectionFormat, amongRequests: Boolean): Pair<IntRange, String>? {
     val table = format.table.region.find(text, section.first)?.takeIf { it.range.last in section } ?: return null
     var at = table.range.first
     val rows = mutableListOf<IntRange>()
@@ -241,7 +260,8 @@ private fun tableRow(text: String, section: IntRange, row: String, end: String, 
     if (rows.size < 2) return null
     val last = rows.last()
     if (text.substring(last).trim() == "| " + format.columns.joinToString(" | ") { "-" } + " |") return last to row
-    return (last.last + 1..last.last) to end + row
+    val after = if (!amongRequests) last else rows.drop(2).lastOrNull { format.row.matchEntire(text.substring(it).trim())?.groupValues?.get(2) == format.requestSource } ?: rows[1]
+    return (after.last + 1..after.last) to end + row
 }
 
 /** The [reference] as the first line under the heading of the [section] of [text], with the mark of the list that starts there. */
@@ -261,13 +281,14 @@ private fun firstLine(text: String, section: IntRange, reference: String, end: S
 /** A section of one [line], where dependencies R14 puts one. */
 private fun newSection(text: String, line: String, end: String, format: SectionFormat, steering: Markers): Pair<IntRange, String> {
     val at = text.indexOf(steering.start).takeIf { it >= 0 } ?: text.length
-    val before = text.substring(0, at)
-    val gap = when {
-        before.isBlank() || before.endsWith(end + end) -> ""
-        before.endsWith(end) -> end
-        else -> end + end
-    }
-    return (at until at) to "$gap## ${format.headings.first()}$end$end$line$end${if (at < text.length) end else ""}"
+    return (at until at) to "${gap(text.substring(0, at), end)}## ${format.headings.first()}$end$end$line$end${if (at < text.length) end else ""}"
+}
+
+/** What sets a new paragraph apart from the text [before] it. */
+private fun gap(before: String, end: String) = when {
+    before.isBlank() || before.endsWith(end + end) -> ""
+    before.endsWith(end) -> end
+    else -> end + end
 }
 
 /** Whether the place [at] of [text] is in a block of code between fences or in a comment, where nobody reads a link. */

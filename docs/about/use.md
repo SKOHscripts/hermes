@@ -300,14 +300,21 @@ the others, which you read, search and count.
    tracker", as `273`; HERMES asks for the name of the tracker when two of them have this number open. What you took stays on the page, however long the list.
 8. If you want this Redmine on "What HERMES sees" too, tick "Work items": the choice "We follow it" leaves it out.
 
+To find what was already asked, open one of your work items and press "Look for similar work": the closest requests are there, open or
+closed. "Say what the two are" leads to the choice: "related" writes a line in the description of your work item, or in that of the
+request, and "blocks" a line under "Blocked by". Between two requests, "Link" writes a relation of Redmine.
+
 - HERMES reads the requests of the project and of those under it, 100 at a time, while you work. The page "Product" says how
   far it is. If you quit, it goes on at the next start. It then asks only for what changed.
 - The status, the priority, the tracker and the category of a request are labels: `status:New`, `priority:High`, `type:Bug`,
   `category:Billing`.
 - Your work items get the name of their tracker, `app#12`: open the pages from HERMES again, as your bookmarks of one work item no
   longer lead to it. The page "Links" and the key of the request tracker stay as they were.
-- HERMES writes nothing in this Redmine but the steering section of the requests that you link, as before. It reads the past of the open
-  requests only, for some minutes after the first reading: the home page, the card of the tracker on "Settings" and "Learning" say how far it is.
+- HERMES writes in this Redmine only if the page of the tracker says so, and only the links that you confirm and the steering section of the
+  requests that you link: no status, no person, no date. The dry run of "Synchronise" holds back both.
+- The address of a request in a "Blocked by" section is that request: the pages give its title and its state.
+- HERMES reads the past of the open requests only, for some minutes after the first reading: the home page, the card of the tracker on
+  "Settings" and "Learning" say how far it is.
 - A request deleted in Redmine leaves the pages a week later.
 - A large project needs memory: about 1 GB for 50,000 requests on the lists, or for 100,000 that are only followed. Java takes a quarter of
   the memory of the computer. When it is short, "Test" on the page of the tracker says so, and how to give HERMES more.

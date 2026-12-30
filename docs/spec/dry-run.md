@@ -83,7 +83,7 @@ still asks first.
   The buttons send `POST /sync/dry-run`, which comes back to the page (303) with "The dry run is now on." or "The dry
   run is now off." as notice. Under R3 it changes nothing and gives the sentence above. A state that is neither "on"
   nor "off" gets 400, and a form sent from another origin 403. In a product of several trackers, each has its card and
-  its address (`product.md` R4, R7).
+  its address (`product.md` R4, R7). The requests that HERMES reads whole have none: the card of the tracker of "Links" names them (`product.md` R77).
 - **R5.** While the mode is on, the header of every page shows the chip "Dry run", in amber, in its first row
   (`application-theme.md` R4, R8). The chip says "Dry run: nothing is written to the tracker." to who points at it
   and to a screen reader, and it is a link to the page "Synchronise", where the mode is changed (R4), for who may

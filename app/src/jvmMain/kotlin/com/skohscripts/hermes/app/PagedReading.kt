@@ -1,12 +1,17 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.ItemPages
+import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.backlog.projectHierarchy
 import com.skohscripts.hermes.core.HierarchyItem
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.dated
+import com.skohscripts.hermes.core.product.ItemLink
+import com.skohscripts.hermes.core.product.LinkKind
+import com.skohscripts.hermes.core.product.kept
+import com.skohscripts.hermes.core.product.native
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.storage.LocalStore
 import java.time.LocalDate
@@ -74,20 +79,21 @@ internal suspend fun readWhole(pages: ItemPages, store: LocalStore, settings: De
         val items = if (at.next == null) page.items.size + page.left else at.items
         at = WholeReading(page.next, maxOf(at.read, items - page.left), items, done = page.left == 0)
         store.transaction {
-            store.savePage(settings.apiUrl, settings.project, page.items, page.parents)
+            store.savePage(settings.apiUrl, settings.project, page.items, page.parents, page.links.flatMap { it.kept() })
             store.saveSetting(settings.apiUrl, settings.project, WHOLE, "$at")
         }
     }
 }
 
-/** Where a refresh of a project read page after page begins (storage R38): the [items] and the [parents] that HERMES has, as they were at [place], from a [whole] reading that is done or from the cache. */
-internal class Held(val items: List<WorkItem>, val parents: Map<Long, Long>, val place: String, val whole: Boolean)
+/** Where a refresh of a project read page after page begins (storage R38): the [items], the [parents] and the other native [links] that HERMES has, as they were at [place], from a [whole] reading that is done or from the cache. */
+internal class Held(val items: List<WorkItem>, val parents: Map<Long, Long>, val links: List<ItemLink>, val place: String, val whole: Boolean)
 
 /** What a refresh of the project adds the changes to; `null` before the end of its first reading. */
 internal fun LocalStore.held(settings: DeliveryTrackerSettings): Held? {
-    wholeReading(settings)?.takeIf { it.done }?.let { done -> return pagesRead(settings.apiUrl, settings.project).let { (items, parents) -> Held(items, parents, done.next!!, whole = true) } }
+    wholeReading(settings)?.takeIf { it.done }?.let { done -> return pagesRead(settings.apiUrl, settings.project).let { (items, parents, links) -> Held(items, parents, links, done.next!!, whole = true) } }
     if (refreshedAt(settings.apiUrl, settings.project) == null) return null
-    return text(settings, PLACE)?.let { Held(workItems(settings.apiUrl, settings.project), hierarchy(settings)?.parents.orEmpty(), it, whole = false) }
+    val links = itemLinks(settings.apiUrl, settings.project).filter { it.kind != LinkKind.MENTION }
+    return text(settings, PLACE)?.let { Held(workItems(settings.apiUrl, settings.project), hierarchy(settings)?.parents.orEmpty(), links, it, whole = false) }
 }
 
 /** What a refresh read page after page: the [place] where the next one begins, whether it ends a [whole] reading, and whether the tracker counts other work items than those it gave. */
@@ -97,21 +103,27 @@ internal class PagesRead(val place: String, val whole: Boolean, val differs: Boo
 internal suspend fun readChanges(pages: ItemPages, held: Held, patience: Patience, withLinks: Boolean): ProjectRead {
     val items = held.items.associateByTo(mutableMapOf()) { it.number }
     val parents = held.parents.toMutableMap()
+    val links = mutableMapOf<Long, NativeLinks?>()
     var place = held.place
     do {
         val page = patience.read { pages.page(place) }
         for (item in page.items) {
             items[item.number] = item
             parents.remove(item.number)
+            links[item.number] = null
         }
         parents += page.parents
+        links += page.links.associateBy { it.number }
         place = page.next
     } while (page.left > 0)
     val milestones = patience.read { pages.milestones(items.values.filter { it.milestone != null }.mapNotNull { it.projectId }.toSet()) }
     val count = patience.read { pages.count() }
     val all = items.values.sortedBy { it.number }.dated(milestones)
     val hierarchy = projectHierarchy(items.keys, all.map { HierarchyItem(it.number, parents[it.number], it.title, it.state, it.webUrl) }, emptyMap())
-    return ProjectRead(all, milestones, hierarchy, CommentsRead.None, if (withLinks) LinksRead(emptyList()) else null, pages = PagesRead(place, held.whole, count != items.size))
+    // What a work item holds now says its links both ways: one that was taken away goes from the other end too.
+    val changed = links.keys.mapNotNull { items[it]?.webUrl }.toSet()
+    val native = held.links.filter { it.number !in links && it.other !in changed }.native() + links.values.filterNotNull()
+    return ProjectRead(all, milestones, hierarchy, CommentsRead.None, if (withLinks) LinksRead(native) else null, pages = PagesRead(place, held.whole, count != items.size))
 }
 
 /** Keeps where the next refresh of the project begins, once what this one [read] is in the cache; what a whole reading kept beside it is forgotten. */

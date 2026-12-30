@@ -219,7 +219,8 @@ private suspend fun readProduct(trackers: List<Reached>, store: LocalStore, prod
         async {
             val held = if (one.tracker.pages == null) null else withContext(Dispatchers.IO) { store.held(one.profile.deliveryTracker) } ?: return@async Refreshed(one, waits = true)
             try {
-                val (since, read) = places.withPermit { store.reading() to readProject(one.tracker, forRecord = one.record?.readsComments == true, withLinks = one.takesLinks, held = held) { patience, items -> store.movedFrom(one, product.map { it.profile }, patience, items) } }
+                // Pages bring the links of what changed, once: a tracker that takes no part in the links yet would miss those of before (storage R38).
+                val (since, read) = places.withPermit { store.reading() to readProject(one.tracker, forRecord = one.record?.readsComments == true, withLinks = one.takesLinks || held != null, held = held) { patience, items -> store.movedFrom(one, product.map { it.profile }, patience, items) } }
                 Refreshed(one, keeping.withLock { read.keep(store, one.profile.deliveryTracker, one.tracking(), one.record, since) { store.keepLinks(one, read, product) } })
             } catch (e: TrackerException) {
                 Refreshed(one, error = e.reason)

@@ -442,14 +442,15 @@ class StorageTest {
         LocalStore.open(file()).use { store ->
             store.replaceProjectCache(tracker, "group/app", listOf(item(1)), emptyList())
             store.replaceItemLinks(tracker, "group/app", listOf(ItemLink(1, LinkKind.PARENT, "9")))
-            store.savePage(tracker, "group/app", listOf(item(4), item(5)), mapOf(4L to 5L, 5L to 6L))
+            store.savePage(tracker, "group/app", listOf(item(4), item(5)), mapOf(4L to 5L, 5L to 6L), listOf(ItemLink(4, LinkKind.BLOCKS, "at/5"), ItemLink(5, LinkKind.BLOCKED_BY, "at/4")))
             store.savePage(tracker, "group/app", listOf(item(5).copy(title = "Changed"), item(6)), mapOf(6L to 4L))
-            val (items, parents) = store.pagesRead(tracker, "group/app")
+            val (items, parents, links) = store.pagesRead(tracker, "group/app")
             assertEquals(listOf(4L to item(4).title, 5L to "Changed", 6L to item(6).title), items.map { it.number to it.title })
             assertEquals(mapOf(4L to 5L, 6L to 4L), parents)
+            assertEquals(listOf(ItemLink(4, LinkKind.BLOCKS, "at/5")), links)
             assertEquals(listOf(1L), store.workItems(tracker, "group/app").map { it.number })
             store.forgetPages(tracker, "group/app")
-            assertEquals(emptyList<WorkItem>() to emptyMap(), store.pagesRead(tracker, "group/app"))
+            assertEquals(Triple(emptyList(), emptyMap(), emptyList()), store.pagesRead(tracker, "group/app"))
             assertEquals(listOf(1L), store.workItems(tracker, "group/app").map { it.number })
             assertEquals(1, store.itemLinks(tracker, "group/app").size)
         }

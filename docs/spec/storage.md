@@ -120,12 +120,13 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   read as delivered until the next refresh.
 - **R34.** When a refresh of a tracker of a product of several reads the links of its work items (`product.md` R18),
   HERMES keeps them after the cache (R16), in place of those of the project: for each, the number of the work item,
-  whether the other end is its parent, blocks it, is blocked by it, is related to it by a native link or is mentioned (`product.md` R20), the web address
+  whether the other end is its parent, blocks it, is blocked by it, is related to it by a native link or is mentioned (`product.md` R20; a request that
+  HERMES reads whole and that a blocked-by section names is kept so too, `product.md` R77), the web address
   of the other end, empty when the tracker hides it, and its title and state when the tracker gave them. The links of
   a work item that the cache does not hold are left out. When the tracker refuses them, the last ones stay, beside the
   mentions of what was read, and what it said is the setting `links.failure` (R17), empty after a reading that went
-  well. A refresh that does not ask for them, such as the one after a write, changes none, and a native link that HERMES
-  writes is added to them (`product.md` R24). A file older than version
+  well. A refresh that does not ask for them, such as the one after a write, changes none, and a link that HERMES
+  writes, native or in a description, is added to them (`product.md` R24). A file older than version
   10 has none. The store gives them back by number, and the web address of one cached work item, which says where the
   project stands. A refresh of a product of several also keeps, as the setting `links.moved` (R17), by number, the web
   address of what each work item that it left out became (`product.md` R11), whether or not it reads the links; the
@@ -206,6 +207,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   - The **whole reading** starts when R28 would refresh a tracker that was never read, and runs beside the refreshes and the synchronisations: no
     page nor reading waits for it. Each page is kept as soon as it is read, with the place of the next one, apart from the cache: no page and no
     figure counts a part of a project. A reading that HERMES stopped, or that failed, goes on from that place.
+  - The links that come with a page (`providers.md` R62) are kept with it, whatever the parts of the tracker (`product.md` R48), and those of a work item read again take the place of what was kept of it, at
+    both ends: a link that is gone from the tracker leaves with the next change of either.
   - Meanwhile the chip of R29 says how far it is: "HERMES is reading the project for the first time: 12,400 of 48,000 work items read. The
     pages show them once it has finished.", and so do the notice of "Refresh", which is no failure, the page "Product" (`product.md` R77), the line of the tracker on the home page and its card on "Settings"
     (`settings.md` R19).
@@ -646,7 +649,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`PagedReadingTest.kt::waitsAsTheTrackerAsks`, `PagedReadingTest.kt::startsAgainAfterAFailure`); a tracker that HERMES does not read by itself
   (`PagedReadingTest.kt::startsWhenAsked`); the history (`PagedReadingTest.kt::readsThePastOfTheOpenOnes`) and what is learned without that of the closed ones
   (`PagedReadingTest.kt::learnsWhenItsWorkItemsAreClosed`); the pages kept apart
-  (`StorageTest.kt::keepsPagesBesideTheCache`); a page that waits for a long writing (`StorageTest.kt::waitsForALongWriting`); the work items read by their number, and the open ones alone
+  with their links (`StorageTest.kt::keepsPagesBesideTheCache`), which a refresh replaces at both ends (`PagedReadingTest.kt::replacesTheRelations`); a page that waits for a long writing (`StorageTest.kt::waitsForALongWriting`); the work items read by their number, and the open ones alone
   (`StorageTest.kt::readsWorkItemsByTheirNumber`); the budget, measured on request (`FollowedBudgetTest.kt::holdsTensOfThousandsOfRequests`).
 - R19: the bounds at first sight, and no day for what an item does not hold
   (`EntryDaysTest.kt::boundsTheEntryDaysAtFirstSight`); a day that stays, changes, is filled and goes, each of the
@@ -833,8 +836,8 @@ The version is SQLite's `PRAGMA user_version`.
 | `replaceItemLinks` | `tracker`, `project`, `links: List<ItemLink>` | nothing; one transaction (R34) |
 | `saveItemLink` | `tracker`, `project`, `link: ItemLink` | nothing: added to those of the project, or in place of the same one (R34) |
 | `workItemAddress` | `tracker`, `project` | the web address of a cached work item, or `null` (R34) |
-| `savePage` | `tracker`, `project`, `items: List<WorkItem>`, `parents: Map<Long, Long>` | nothing; one transaction, which adds them to those kept beside the cache, or replaces them there (R38) |
-| `pagesRead`, `forgetPages` | `tracker`, `project` | what `savePage` kept, the work items and their parents; nothing (R38) |
+| `savePage` | `tracker`, `project`, `items: List<WorkItem>`, `parents: Map<Long, Long>`, `links: List<ItemLink>` | nothing; one transaction, which adds them to those kept beside the cache, or replaces them there (R38) |
+| `pagesRead`, `forgetPages` | `tracker`, `project` | what `savePage` kept, the work items, their parents and their links; nothing (R38) |
 | `refreshedAt` | `tracker`, `project` | `Instant?` |
 | `setting` | `tracker`, `project`, `key` | `String?` |
 | `saveSetting` | `tracker`, `project`, `key`, `value` | nothing |

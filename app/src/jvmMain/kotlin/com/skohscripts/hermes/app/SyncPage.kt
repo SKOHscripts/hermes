@@ -414,7 +414,7 @@ internal fun Application.syncPage(
                     )
                     lastNotice(shown, call.viewer)
                     // The option of the command line holds them all: one card says it (dry-run R3).
-                    for (one in if (ofLinks.dryRun.forced) written.take(1) else written) dryRunState(one, one in dry, words.getValue(one), call.viewer)
+                    for (one in if (ofLinks.dryRun.forced) written.take(1) else written) dryRunState(one, one in dry, words.getValue(one), call.viewer, if (one === ofLinks) trackers.heldWithLinks else emptyList())
                     for (one in trackers - written) if (one.onlyRead) p { +one.said(message("sync.readOnly")) }
                     h2 { +message("sync.does") }
                     // The steps in their order, each one that this profile leaves out with its reason.
