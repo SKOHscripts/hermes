@@ -412,14 +412,14 @@ good. The answer counts at once: "Work items" then shows the same work together,
 that you said is blocked waits in "To do".
 
 HERMES writes the link where the teams of the two trackers read it. The list says where before you confirm, in each choice
-that is written, and under it for the others:
+that is written:
 
 - **"written in lib, app"**: as a link of the trackers themselves, when both are on the same GitLab and HERMES writes to
   both. Between two repositories of GitHub, only "blocks" is written.
-- **"written in the description of app#12"**: when one blocks the other and the trackers cannot hold that link, as one line
-  among the blockers of the blocked work item. The line gives the path and the address of the other work item: whoever
+- **"written in app#12"**: when the trackers cannot hold that link, as one line of the description of that work item, among its
+  blockers when the other one blocks it. The line gives the path and the address of the other work item: whoever
   reads the description sees them.
-- **"known to HERMES only"**: for the rest, such as a work item that moved, or a tracker that HERMES only reads.
+- **No place**: for the rest, such as a work item that moved, or a tracker that HERMES only reads. HERMES alone keeps your answer, and writes nothing.
 
 Nothing is written without your click. "Answers given" lists what you said and where it is written; for an answer that no
 tracker holds, "Write it in …" writes it, also after a dry run or a refusal of the tracker. "Take back" returns to before

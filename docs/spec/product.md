@@ -549,11 +549,11 @@ taken alone.
     work", and a block in a tracker whose profile names no section of blockers (R71).
 
   And then:
-  - The page says the place **before the click**, in each choice of the answer that a tracker would hold: "written in <a>, <b>", the two trackers,
-    or "written in the description of <item>". One line under the list says it of the rest: "the others are known to HERMES only", or "known to
-    HERMES only" when no choice is written. When "related" may go to either description, it is there twice, that of the delivery tracker
+  - The page says the place **before the click**, in each choice of the answer that a tracker would hold: "related: written in <a>, <b>", the two trackers,
+    or "related: written in <item>", whose description holds the line: in few words, as a phone cuts a long choice, and two of them would look the same. One note under the table says it of the
+    rest: "a choice that says no place is kept by HERMES alone, and writes nothing". When "related" may go to either description, it is there twice, that of the delivery tracker
     first; beside a request of a tracker that is read whole (R77), "related" is chosen first. For three work items or more, a line above the
-    button says it of each pair that is written. The notice, then "Answers given" (R70), say it after.
+    button says it of each pair that is written, then "the other pairs are known to HERMES only". The notice, then "Answers given" (R70), say it after.
   - HERMES reads both work items and their links again before it writes. The link that is there already is not sent again,
     and is no error: "already written in …". For "related", one of the two descriptions that names the other one is enough, and one that
     blocks the other one already gets no line. When a link of another kind ties the two, which the tracker would refuse,

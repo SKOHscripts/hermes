@@ -275,8 +275,8 @@ class ProductLaunchTest {
                 assertTrue("redmine#11" in page("/product/closest?item=app%231") && "app#1" in page("/product/closest?item=redmine%2311"))
                 // The profile lets HERMES write to the project alone: its descriptions hold the links, and nothing that would fail is offered.
                 val choices = visible(page("/product/closest?item=app%231"))
-                for (said in listOf("related: written in the description of app#1", "redmine#11 blocks app#1: written in the description of app#1", "the others are known to HERMES only")) assertTrue(said in choices, choices)
-                assertTrue("app#1 blocks redmine#11 " in choices && "written in the description of redmine" !in choices, choices)
+                for (said in listOf("related: written in app#1 ", "redmine#11 blocks app#1: written in app#1 ", "a choice that says no place is kept by HERMES alone")) assertTrue(said in choices, choices)
+                assertTrue("app#1 blocks redmine#11 " in choices && "written in redmine" !in choices, choices)
                 // The lists are those of the parts, which the person did not tick.
                 assertEquals(listOf("app#1", "app#2"), items())
                 val links = visible(page("/links"))

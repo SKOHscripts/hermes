@@ -144,8 +144,8 @@ class RequestLinksTest {
             val similar = client.page("/work-items/similar?item=app%2312")
             assertTrue("desk#13" in similar && "/product/closest?item=app%2312&amp;with=desk%2313" in similar, visible(similar))
             val choices = client.choices()
-            assertEquals("related-back description" to "related: written in the description of app#12", choices.first())
-            assertTrue("related description" to "related: written in the description of desk#13" in choices, "$choices")
+            assertEquals("related-back description" to "related: written in app#12", choices.first())
+            assertTrue("related description" to "related: written in desk#13" in choices, "$choices")
             assertEquals("app#12, desk#13: answer kept, written in the description of app#12.", client.confirm("related-back description"))
             assertEquals("$TEXT\n\nRelated to $REDMINE/issues/13\n", text())
             assertEquals(1, writes())
@@ -213,7 +213,7 @@ class RequestLinksTest {
             // The page "Product" says what "To do" says: the work item waits for the request.
             val waits = client.page("/product").substringAfter("id=\"waiting\"").substringBefore("</table>")
             assertTrue(visible(waits).let { "app#12 $TITLE" in it && "desk#14 Request 14" in it }, visible(waits))
-            assertTrue(client.choices().any { it == "blocked description" to "desk#13 blocks app#12: written in the description of app#12" }, "${client.choices()}")
+            assertTrue(client.choices().any { it == "blocked description" to "desk#13 blocks app#12: written in app#12" }, "${client.choices()}")
             assertEquals("app#12, desk#13: answer kept, written in the description of app#12.", client.confirm("blocked description"))
             assertEquals("$TEXT\n\n## Blocked by\n\n- [#13]($REDMINE/issues/13)\n- [#14]($REDMINE/issues/14)\n", text())
             assertEquals(listOf("desk#13", "desk#14") to emptyList(), blockers())
@@ -342,7 +342,7 @@ class RequestLinksTest {
         with(World(access = "read")) {
             hold(requests = arrayOf(close13, request(14, TITLE, TEXT)))
             pages { client ->
-                assertEquals(listOf("related: written in the description of app#12"), client.choices().map { it.second }.filter { it.startsWith("related") })
+                assertEquals(listOf("related: written in app#12"), client.choices().map { it.second }.filter { it.startsWith("related") })
                 assertTrue("app#12 blocks desk#13" in client.choices().map { it.second })
                 assertTrue("value=\"blocked\"" !in client.page("/work-items/similar?item=desk%2313"))
             }

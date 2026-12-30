@@ -56,6 +56,7 @@ private const val OTHER_GITLAB = "https://git.example.net"
 private const val GITHUB_API = "https://api.github.com"
 private const val TITLE = "Keep the form when the session ends"
 private const val TEXT = "When the session of a person ends, the sign-in page says nothing and the form that they were filling is lost."
+private const val NO_PLACE = "a choice that says no place is kept by HERMES alone, and writes nothing"
 private const val TAKES_BACK = "“Answers given”, below, takes it back."
 
 /** What a person confirms between two work items, written in synthetic trackers only: lib#7 and app#12, one work, and site#3. */
@@ -216,7 +217,7 @@ class ConfirmedLinksTest {
                         "lib#7 blocks app#12: written in lib, app", "app#12 blocks lib#7: written in app, lib",
                     ), options(client.page()),
                 )
-                assertTrue("written in app, lib the others are known to HERMES only Confirm" in visible(client.page()), visible(client.page()))
+                assertTrue("written in app, lib Confirm" in visible(client.page()) && NO_PLACE in visible(client.page()), visible(client.page()))
                 assertEquals(emptyList(), writes())
                 val names = if (what == "blocked") "app, lib" else "lib, app"
                 assertEquals("lib#7, app#12: answer kept, written in $names.", client.confirm(what))
@@ -248,7 +249,7 @@ class ConfirmedLinksTest {
     fun writesEachPairOfAGroup() = with(World(app, lib, Tracker("site", GITHUB_API))) {
         holdTheWork(site = TEXT)
         pages { client ->
-            assertTrue("lib#7, app#12: written in lib, app; the others are known to HERMES only The same work" in visible(client.page()), visible(client.page()))
+            assertTrue("lib#7, app#12: written in lib, app; the other pairs are known to HERMES only The same work" in visible(client.page()), visible(client.page()))
             assertEquals(
                 "lib#7, app#12, site#3: answer kept, lib#7, app#12: written in lib, app; lib#7, site#3: known to HERMES only; app#12, site#3: known to HERMES only.",
                 client.confirm("same", "lib#7", "app#12", "site#3"),
@@ -269,7 +270,7 @@ class ConfirmedLinksTest {
             holdTheWork(app = "$TEXT\r\n\r\n$ours")
             pages { client ->
                 val choices = options(client.page())
-                assertTrue("lib#7 blocks app#12: written in the description of app#12" in choices && "the same work" in choices, "$case $choices")
+                assertTrue("lib#7 blocks app#12: written in app#12" in choices && "the same work" in choices, "$case $choices")
                 assertEquals("lib#7, app#12: answer kept, written in the description of app#12.", client.confirm("blocks"), case)
                 assertEquals("$TEXT\r\n\r\n" + ours.replace("- group/tool#4", "- [group/lib#7](${blocker.at(7)})\r\n- group/tool#4"), text("app", 12), case)
                 assertEquals(1, writes().size, "${writes()}")
@@ -299,7 +300,7 @@ class ConfirmedLinksTest {
             pages { client ->
                 val before = text("app", 12)
                 val index = listOf("same", "moved", "moved-back", "related", "blocks", "blocked").indexOf(what)
-                assertTrue(": " !in options(client.page())[index] && "known to HERMES only Confirm" in visible(client.page()), what)
+                assertTrue(": " !in options(client.page())[index] && NO_PLACE in visible(client.page()), what)
                 assertEquals("lib#7, app#12: answer kept, known to HERMES only.", client.confirm(what))
                 assertTrue(client.given().single().endsWith(" · 2026-03-18 · known to HERMES only Take back"), "${client.given()}")
                 assertEquals("failed: lib#7, app#12: this link can no longer be written there.", client.click("tracker"))
@@ -318,7 +319,7 @@ class ConfirmedLinksTest {
     fun writesBetweenTwoRepositories() = with(World(Tracker("app", GITHUB_API), Tracker("lib", GITHUB_API))) {
         holdTheWork()
         pages { client ->
-            assertEquals(listOf("app#12", "lib#7").map { "related: written in the description of $it" }, options(client.page()).filter { it.startsWith("related") })
+            assertEquals(listOf("app#12", "lib#7").map { "related: written in $it" }, options(client.page()).filter { it.startsWith("related") })
             assertEquals("lib#7, app#12: answer kept, written in lib, app.", client.confirm("blocks"))
             assertEquals(listOf("BLOCKS app#12") to listOf("IS_BLOCKED_BY lib#7"), links("lib", 7) to links("app", 12))
             assertEquals(listOf("POST /repos/group/app/issues/12/dependencies/blocked_by"), writes())

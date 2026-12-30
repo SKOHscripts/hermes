@@ -412,7 +412,8 @@ private fun FlowContent.closestTable(ref: ItemRef, item: WorkItem, near: List<Cl
         },
     )
     dataTable(columns, near.filter { it.ref in cached }, name = message("closest.heading"), id = "closest-items")
-    note { +message("closest.note") }
+    val asks = links != null && near.any { one -> one.ref in cached && answers.none { one.ref in it.pair } }
+    note { +listOfNotNull(message("closest.note"), message("sameWork.note.writes").takeIf { asks }).joinToString(" ") }
 }
 
 /** What "Product" shows of the same work in several trackers (product R44): the [proposals], `null` while HERMES compares the texts, the field of R22, and the [answers] given, where the trackers [hold][held] them, with the forms to who may write, for whom [links] says where. */
@@ -504,7 +505,7 @@ private fun FlowContent.answerForm(one: Proposed, name: String, links: Confirmed
 }
 
 /**
- * What the work item [first] is for the [second], one to choose, each with where the [links] write it, then what stays in HERMES, once (product R23, R24): the [chosen] one first,
+ * What the work item [first] is for the [second], one to choose, each with where the [links] write it, in few words as a phone cuts a long choice (product R23, R24): the [chosen] one first,
  * else "related" beside a request, which is seldom the very same work.
  */
 private fun FORM.pairAnswer(first: ItemRef, second: ItemRef, chosen: String?, links: ConfirmedLinks) {
@@ -513,7 +514,7 @@ private fun FORM.pairAnswer(first: ItemRef, second: ItemRef, chosen: String?, li
     fun choice(value: String, said: Said, one: ItemRef, other: ItemRef): Pair<String, String> {
         val text = message("sameWork.as.${said.name.lowercase().substringBefore('_')}", "$one", "$other")
         val place = links.places(said, one, other).firstOrNull()
-        return listOfNotNull(value, place?.name?.lowercase()).joinToString(" ") to if (place == null) text else "$text${colon()}${placeWords(place, one, other)}"
+        return listOfNotNull(value, place?.name?.lowercase()).joinToString(" ") to if (place == null) text else "$text${colon()}${message("link.written.TRACKER", placeName(place, one, other))}"
     }
     val related = links.related(first, second).map { (one, other) -> choice(if (one == first) "related" else "related-back", Said.RELATED, one, other) }
     val choices = listOf(choice("same", Said.SAME_WORK, first, second), choice("moved", Said.MOVED, first, second), choice("moved-back", Said.MOVED, second, first)) +
@@ -528,8 +529,5 @@ private fun FORM.pairAnswer(first: ItemRef, second: ItemRef, chosen: String?, li
             +text
         }
     }
-    // The value of a choice that is written names its place.
-    val written = choices.count { ' ' in it.first }
-    if (written < choices.size) span(SECONDARY) { +message(if (written == 0) "link.hermes" else "link.others") }
     answerButton("confirm", message("sameWork.confirm"), refs)
 }
