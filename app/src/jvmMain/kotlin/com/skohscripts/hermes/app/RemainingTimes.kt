@@ -77,13 +77,14 @@ internal class ItemTime(val item: Long, val by: LearnedStays, val age: Int, val 
     /** The start of the keys of its messages. */
     val key: String get() = if (remaining.state == null) "remaining.closes" else "remaining.leaves"
 
-    fun text(): String {
+    /** Its sentence, with its [age] unless what stands before gives it. */
+    fun text(aged: Boolean = true): String {
         val days = when {
             first == null -> message("$key.far", "$AHEAD")
             second == null -> message("$key.first", "$first", "$AHEAD")
             else -> message(key, "$first", "$second")
         }
-        return listOfNotNull(remaining.state?.let { message("remaining.age", it, age) }, days).joinToString(" ")
+        return listOfNotNull(remaining.state?.takeIf { aged }?.let { message("remaining.age", it, age) }, days).joinToString(" ")
     }
 }
 
@@ -175,9 +176,11 @@ internal fun FlowContent.stuckDays(by: LearnedStays) {
 
 /**
  * What the form of a work item of the tracker [of] says of its [times] (machine-learning R2, R20, R66): each sentence marked "learned", with what
- * such days were worth and what they rest on, or why it is not shown; then the panel "Where this comes from".
+ * such days were worth and what they rest on, or why it is not shown; then the panel "Where this comes from". Before them, how its [stay] in its
+ * state compares with the past ones, which is counted (forecast R23).
  */
-internal fun FlowContent.timeThatRemains(times: List<ItemTime>, of: Reached) {
+internal fun FlowContent.timeThatRemains(times: List<ItemTime>, of: Reached, stay: String?) {
+    stay?.let { p { +it } }
     for (time in times) {
         if (time.by.refused) {
             p(SECONDARY) { +refusedText(time.key, time.by.trial) }
@@ -185,7 +188,7 @@ internal fun FlowContent.timeThatRemains(times: List<ItemTime>, of: Reached) {
         }
         p {
             chip(message("additions.learned"))
-            +" ${time.text()}"
+            +" ${time.text(aged = stay == null)}"
         }
         worth(time.key, time.by, time.rests())
     }

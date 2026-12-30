@@ -104,14 +104,14 @@ class BacklogPageTest {
             "<summary>Team flow <span class=\"muted\">throughput, delivery time, where the work waits</span></summary>", "<p>Team throughput: 0.17 work items a week, over the last 12 weeks.</p>",
             "<p>Delivery time: 85 % of the closed work items were delivered within 12.3 days (median 8.2 days, over 2 work items).</p>",
             "<p>Bottlenecks: no open work item listed below has the day it entered its state, tracking has not started yet.</p>",
-            "<p>Stuck work items: 1 beyond the 85th percentile of the delivery time (12.3 d), 0 beyond its median (8.2 d), 1 within bounds.</p>",
-            "<caption>Stuck work items: the open work items upstream, by days since they entered their state, or since their creation when that day is not known</caption>",
-            "<td><a href=\"https://gitlab.example.org/$PROJECT/-/issues/3\">#3</a> Title 3</td>",
+            "<p>Stuck work items: 0 unusually long, 1 beyond the 85th percentile, 0 beyond the median, 1 within bounds. Each one is compared with the past stays in its state; with fewer than 20 of them, with the delivery time (85 % within 12.3 d, median 8.2 d).</p>",
+            "<caption>Stuck work items: the open work items upstream, with the days since they entered their state, or since their creation when that day is not known</caption>",
+            "<td class=\"col-main\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/3\">#3</a> Title 3",
         )) assertTrue(part in flow, "$part\n$flow")
         assertEquals(
             listOf(
                 listOf("Work item", "State", "Release", "Age", "Level"),
-                listOf("#3 Title 3", "state::doing", "0.2", "21 d", "beyond the 85th percentile"), listOf("#4 Title 4", "state::ready", "", "1 d", "within bounds"),
+                listOf("#3 Title 3", "state::doing", "0.2", "21 d", "beyond the 85th percentile of the delivery time"), listOf("#4 Title 4", "state::ready", "", "1 d", "within bounds of the delivery time"),
             ),
             rows(flow),
         )
@@ -128,7 +128,7 @@ class BacklogPageTest {
             listOf(
                 listOf("State", "Open", "Median age", "Oldest age", "Oldest work item"),
                 listOf("state::doing", "2", "5.0 d", "7 d", "#3 Title 3"), listOf("state::review (near-final) · bottleneck", "1", "30.0 d", "30 d", "#5 Title 5"),
-                listOf("Work item", "State", "Release", "Age", "Level"), listOf("#3 Title 3", "state::doing", "0.2", "7 d", "within bounds"), listOf("#4 Title 4", "state::doing", "", "3 d", "within bounds"),
+                listOf("Work item", "State", "Release", "Age", "Level"), listOf("#3 Title 3", "state::doing", "0.2", "7 d", "within bounds of the delivery time"), listOf("#4 Title 4", "state::doing", "", "3 d", "within bounds of the delivery time"),
             ),
             rows(panel("/work-items")),
         )
@@ -137,7 +137,7 @@ class BacklogPageTest {
         // No closed dated item: no delivery time, and no threshold to rate against.
         cache(dated(item(3, "state::doing"), "2026-02-25T10:00:00Z"), dated(item(5, "state::review"), "2026-01-10T10:00:00Z"))
         val undated = panel("/work-items")
-        assertTrue("<p>Stuck work items: 0 beyond the 85th percentile of the delivery time, 0 beyond its median, 1 within bounds.</p>" in undated, undated)
+        assertTrue("with fewer than 20 of them, with the delivery time.</p>" in undated && "<td class=\"col-text\">within bounds</td>" in undated, undated)
         assertFalse("Delivery time:" in undated, undated)
         cache(dated(item(5, "state::review"), "2026-01-10T10:00:00Z"))
         assertTrue("<p>Stuck work items: no open work item is in an upstream state.</p>" in panel("/work-items"))
@@ -574,7 +574,7 @@ class BacklogPageTest {
         val html = visible(client.get("/work-items").bodyAsText())
         assertTrue("2 not updated for 60 days or more. #1 Title 1 · last updated on 2026-01-02 + 1 more." in html, html)
         assertTrue("Team throughput: 0.25 work items a week, over the last 4 weeks." in html, html)
-        assertTrue("The 1 oldest of 2 are listed." in html, html)
+        assertTrue("The first 1 of 2 are listed, the least usual ones first." in html, html)
     }
 
     /** backlog R6: the folded panel counts the open items of the filtered list that lack a milestone, an assignee or a label, and lists the stale ones. */

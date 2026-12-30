@@ -29,8 +29,8 @@ dashboard and the team flow of a profile that does not describe its workflow (pa
 of the description of a milestone (a part of R17, #353), as are the releases that nothing compares (parts of R26 and
 R28, #353, then #246), and the page of a release (R17, R35, R36, #246). The corrected dates beside these forecasts, and
 where their figures come from (parts of R16 and R17), on 2026-12-29 (#220). The answer that the page of a release starts
-with (a part of R17), on 2026-12-30 (#220). Tickets: #18, #38, #103, #123, #126, #129,
-#131, #204, #220, #245, #246, #277, #343, #345, #349, #353.
+with (a part of R17), on 2026-12-30 (#220). A stuck work item judged by its state (R23, R24), on 2026-12-30 (#221).
+Tickets: #18, #38, #103, #123, #126, #129, #131, #204, #220, #221, #245, #246, #277, #343, #345, #349, #353.
 
 ## 1. Business need
 
@@ -337,11 +337,23 @@ random computation owes its reader: the number of trials, the seed, the history 
   closed item, an item without state or without that day is in no row (FCS-26).
 - **R23.** When HERMES lists the stuck work items on a day, it takes the open items in a workflow state that is not
   near-final, with their age in days since they entered it, or since their creation when that day is not known; an item
-  with neither is left out. An age above the 85th percentile of the delivery time (R21) is "beyond the 85th percentile",
-  else one above its median is "beyond the median", else the item is "within bounds"; without a delivery time every item
-  is within bounds. It gives the count of each level over them all, their total, and the oldest of them first, 20 by
-  default (`settings.md` R8). This is the correction of FCS-27: the reference compares with statistics that carry no
-  85th percentile, so that level never shows there.
+  with neither is left out. It gives the count of each level over them all, their total, and the list: the furthest level first,
+  then the oldest, 20 by default (`settings.md` R8). It corrects FCS-27: the reference compares with statistics that carry no 85th
+  percentile, so that level never shows there.
+  - **An age is judged by the state**, beside the past stays in it. Above what 90 % of them lasted it is "unusually long", else
+    above what 85 % of them lasted "beyond the 85th percentile", else above what half of them lasted "beyond the median", else
+    "within bounds". An age equal to a threshold is not above it.
+  - **The past stays in a state** are those of 1 day or more that ended over the last 550 days, the state being read without
+    case: those of the work items that left it for another state or for none (`storage.md` R20), and those of the closed work items that
+    still bear it, from the day they entered it to their closing. A work item closed without being done has none
+    (`product.md` R12). What a share of them lasted is the length of one of them, in whole days (nearest rank).
+  - **With fewer than 20 past stays**, or without the day the item entered its state, the age is compared with the delivery time
+    (R21): above its 85th percentile it is "beyond the 85th percentile", else above its median "beyond the median", else "within
+    bounds"; without a delivery time every item is within bounds.
+  - **The form of an open work item** (`backlog.md` R8) says the same of its state, near-final or not, from 20 past stays on, under its title:
+    "<state> for <n> days: <level>. 9 past stays in 10 in this state were over by day <d>, half of them by day <m>
+    (<k> past stays)."
+  - This is a count: it is the same with learning on or off.
 - **R24.** When the page of work items is shown with a cache that is not empty, a folded panel "Team flow" stands
   among the panels above the filters (`backlog.md` R1), a folded panel of the theme (`application-theme.md` R11)
   whose line says "throughput, delivery time, where the work waits" (FCS-08). It holds the sentence on the team
@@ -350,8 +362,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   the listed work items (R22) as a table of state, a near-final one marked and the bottleneck tagged, count, median
   age, oldest age and oldest work item, linked, or "Bottlenecks: no open work item listed below has the day it
   entered its state, tracking has not started yet."; and the stuck work items of the whole cache (R23): their counts
-  by level with the two thresholds, "The <n> oldest of <total> are listed." when some are not, and a table of work
-  item, linked, state, milestone, age and level, or "Stuck work items: no open work item is in an upstream state.". With learning
+  by level and what they are compared with, "The first <n> of <total> are listed, the least usual ones first." when some are not, and a table of work
+  item, linked, state, milestone, age and level, or "Stuck work items: no open work item is in an upstream state.". Beside a
+  level stands what it was compared with: "9 past stays in 10 were over by day <d> (<k> stays)", or "of the delivery time". On a phone the
+  item, its age and its level keep their columns, and the rest folds (`application-theme.md` R16). With learning
   on, the table gains the two days when each will probably have left its state, and says under it what they were worth, or why
   they are not there (`machine-learning.md` R20).
   The day an item entered its state is the one the cache recorded (`storage.md` R19).
@@ -560,8 +574,11 @@ random computation owes its reader: the number of trials, the seed, the history 
   (`TeamFlowTest.kt::measuresTheDeliveryTime`).
 - R22: the rows in the order of the workflow, a state named in another case, the items left out, the bottleneck,
   two equal medians, ages of 0, no row (`TeamFlowTest.kt::findsTheBottlenecks`).
-- R23: the ages from the entry day and from the creation, the items left out, the three levels, an age equal to
-  a threshold, the number listed, one threshold, none (`TeamFlowTest.kt::ratesTheStuckItems`).
+- R23: the ages from the entry day and from the creation, the items left out, the levels beside the delivery time, an age equal to
+  a threshold, the number listed, one threshold, none (`TeamFlowTest.kt::ratesTheStuckItems`); the past stays that count, 19
+  and 20 of them, the four levels, an entry day that is not known, a young one listed before an older one within bounds
+  (`TeamFlowTest.kt::judgesAnAgeByItsState`); the form, with learning on and off, and the list
+  (`RemainingTimesTest.kt::comparesTheAgeWithThePastStays`).
 - R24: with learning on, the two days of the stuck items, by the tests of `machine-learning.md` R20.
 - R24: the panel with its sentences and the table of stuck items, the same under a filter, no delivery time, no
   upstream item (`BacklogPageTest.kt::showsTheTeamFlow`); a profile without `dependencies`, and one that names no state
@@ -643,10 +660,11 @@ Each feature of the inventory that this part does not cover goes to the part or 
   which computes it and renders its section, the chart as an inline SVG without script (R17). `ReleasePage.kt` calls it.
   `Releases.corrected` gives the corrected dates of a row from the same samples and holidays, and `OriginPanel.kt` writes
   them (`machine-learning.md` § The corrected dates, as built).
-- **`core`** (commonMain, `forecast/TeamFlow.kt`): `deliveryTime` (R21), `stateBottlenecks` (R22), `stuckItems`
-  (R23), pure functions.
+- **`core`** (commonMain, `forecast/TeamFlow.kt`): `deliveryTime` (R21), `stateBottlenecks` (R22), `usualStays` and
+  `stuckItems` (R23), pure functions.
 - **`app`** (`TeamFlowPanel.kt`): `teamFlow`, which computes the panel, the bottlenecks over the listed items and
-  the rest over the cache, and renders it (R24); `BacklogPage.kt` calls it at each display.
+  the rest over the cache, and renders it (R24); `BacklogPage.kt` calls it at each display. `stayText` is the sentence of the form
+  (R23), which `BacklogEdit.kt` calls.
 - **`core`** (commonMain, `forecast/Roadmap.kt`): `releaseRoadmap` (R25 to R27), a pure function, and
   `Roadmap.place`, the place of a day on the axis. The last day of a release, for its gap and for R14, is
   `ReleaseSpan.lastDay`.
@@ -685,7 +703,8 @@ None.
 | `releaseRoadmap(releases, today, throughput, holidays)` | a `ReleaseSpan` each, with `remaining` and `empty` | a `Roadmap` of `RoadmapRow(release, start, end, declaredStart, dueDate, projectedEnd, remaining, windowCapacity, overloaded, excess, late, nextRelease)`, or `null` (R25 to R27) |
 | `deliveryTime(items, target = 0.85, horizonDays = null)` | `FlowItem` with `createdAt` and `closedAt` | a `DeliveryTime(sampleSize, targetPercent, days, medianDays, horizonDays, hitRatePercent)` (R21) |
 | `stateBottlenecks(items, workflowStates, nearFinalStates, today)` | `FlowItem` with `workflowState` and `stateSince` | a `Bottleneck(state, count, medianDays, maxDays, oldest, nearFinal, bottleneck)` each (R22) |
-| `stuckItems(items, nearFinalStates, today, p50, p85, listed = 20)` | the same, with `createdAt` and `release`; the thresholds in days or `null` | a `StuckItems`: `rows` of `StuckItem(item, state, release, ageDays, level)`, `counts` by `AgeLevel`, `total` (R23) |
+| `usualStays(durations, items, today)` | the recorded `StateDuration`, the `FlowItem` with `workflowState`, `stateSince` and `closedAt` | a `UsualStay(count, median, p85, p90)` by state in lower case, from 20 past stays on, whose `level(ageDays)` judges an age (R23) |
+| `stuckItems(items, nearFinalStates, today, p50, p85, listed = 20, usual = none)` | the same, with `createdAt` and `release`; the thresholds of the delivery time in days or `null`; the `usualStays` | a `StuckItems`: `rows` of `StuckItem(item, state, release, ageDays, level, usual)`, `usual` being `null` for one compared with the delivery time, `counts` by `AgeLevel`, `total` (R23) |
 
 `FlowItem(id, open, closedAt, workflowState, stateSince, release, releaseDue)`: "Business rules and data".
 `Readiness` holds the release, its milestone or `null`, the counts, the remaining effort, the two percentages, the
@@ -698,7 +717,7 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 `NO_PROJECTED_SLIP`. `AgeLevel` is one of `BEYOND_P85`, `BEYOND_MEDIAN`, `WITHIN_BOUNDS`. Constants:
 `Roadmap` holds its `rows`, `gaps` (`RoadmapGap(release, nextRelease, days, from, to)`), `axisStart`, `axisEnd`,
 `months` and `place(day)`.
-`DELIVERY_TARGET`, `STUCK_LISTED`, `BURN_POINTS`, `BURNUP_WINDOW_DAYS`, `GATE_LISTED`, `THROUGHPUT_WEEKS`, `SAMPLE_WEEKS`,
+`DELIVERY_TARGET`, `STUCK_LISTED`, `FEWEST_STAYS`, `BURN_POINTS`, `BURNUP_WINDOW_DAYS`, `GATE_LISTED`, `THROUGHPUT_WEEKS`, `SAMPLE_WEEKS`,
 `FORECAST_TRIALS`, `FORECAST_SEED`, `HORIZON_WEEKS`, `MIN_ACTIVE_WEEKS`, `WORKING_DAYS_PER_WEEK`, `NEAR_DUE_DAYS`.
 
 ### Traceability
@@ -718,7 +737,7 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 | R35, R36 | `ReleasePage.kt`, `ReleasePages.kt` | `ReleasePageTest.kt` |
 | R18 to R20 | `VersionDashboard.kt` | `VersionDashboardTest.kt`, `ConformanceReplayTest.kt` |
 | R21 to R23 | `TeamFlow.kt` | `TeamFlowTest.kt`, `ConformanceReplayTest.kt` |
-| R24 | `TeamFlowPanel.kt`, `BacklogPage.kt` | `BacklogPageTest.kt` |
+| R23 (the form), R24 | `TeamFlowPanel.kt`, `BacklogPage.kt`, `BacklogEdit.kt` | `BacklogPageTest.kt`, `RemainingTimesTest.kt` |
 | R25 to R27 | `Roadmap.kt`, `Readiness.kt` | `RoadmapTest.kt`, `ReadinessTest.kt`, `ConformanceReplayTest.kt` |
 | R28 | `ReleasePages.kt`, `MilestonesPage.kt` | `MilestonesPageTest.kt` |
 | R29, R30, R34 | `Readiness.kt` | `ReadinessTest.kt` |
@@ -879,8 +898,37 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   and every other value and case as it is.
 - **A release that is done stays on the roadmap** (2026-12-19, #131): only an empty one is left out, as in the
   reference; its bar is full and tells what the team delivered in which window.
-- **The stuck items are rated against the delivery time** (2026-12-19, #129): the 85th percentile is the delivery
+- **The stuck items are rated against the delivery time** (2026-12-19, #129; reopened by the next one): the 85th percentile is the delivery
   time of R21 and the median its median, which is the correction the inventory decided for FCS-27.
+- **An age is judged by its state** (2026-12-30, #221, R23), which reopens the decision above. In a run on an invented product, a work item
+  that had not moved for 23 days in "doing" was "within bounds", as a whole delivery took 82 days at the 85th percentile: the days in one state
+  were compared with those of all of them. The delivery time stays where it is the only thing to compare with. Set aside: the fourth
+  level "unusually long" beside the delivery time too, as nothing asked for it.
+- **What "unusually long" is worth** (2026-12-30, #221, R23). Replayed on the public projects that gave the time that remains (`machine-learning.md`
+  R20), a day a week over 104 weeks, up to 180 days ago, one vote for each project: 13 of the 30 had 20 past stays in a state by then, and 11
+  could judge. 30 days later, 62 % of the work items that were unusually long were still in the state, against 55 % of the others: 8 points
+  more [1; 17], in 8 projects of 11; 44 % of those within bounds were. So it says that a work item waits longer than usual, not that it will not
+  move, and the pages promise nothing.
+- **20 past stays, and more would not say better** (2026-12-30, #221, R23): under that, "9 in 10" rests on one or two stays. On the same
+  projects the median held, as 52 to 54 % of the new stays went past it, but more than 10 % went past the day by which 9 in 10 were over: 28 %
+  [22; 36] with 20 to 29 past stays, 25 % [17; 36] with 30 to 49, 24 % [15; 33] from 50 on. The number of past stays is beside each level.
+  Without a key, as `MIN_COST_SAMPLES`.
+- **Known limit: the stays that are not over do not count** (2026-12-30, #221, R23), which is why the day by which 9 in 10 were over comes too
+  soon, and why 42 % [26; 57] of the open work items of these projects were unusually long. With those still in the state counted up to the
+  day, as the survival curve of the shared module does, 14 to 20 % of the new stays went past that day, 21 % of the open work items were
+  unusually long, and the gap at 30 days was 14 points [5; 24]. This was read after the figures above, on the same projects: to judge on others
+  before the count changes.
+- **The stays come from the cache, not from the learning base** (2026-12-30, #221, R23): the count is the same with learning off and without a
+  record, and a view shared by a link has it. Hence two gaps to the days learned (`machine-learning.md` R20), which look 730 days back and count
+  a work item closed without being done: the numbers of past stays of the two sentences may differ. As there, a stay of 0 days, a label
+  put and taken off, counts for nothing.
+- **A closing ends a stay** (2026-12-30, #221, R23): `storage.md` R20 records a stay when the state changes, and a work item closed with its label
+  still on changes none. Without its closing, a project whose work items are closed in "doing" would have no past stay there. Counted when
+  the page is shown, so that nothing recorded changes.
+- **The furthest level first** (2026-12-30, #221, R23), which replaces "the oldest first": 90 days may be usual in one state and 10 too many
+  in another, and the list is cut at 20. Beside the delivery time alone, the order is the same as before.
+- **Known limit: a work item opened again** (2026-12-30, #221, R23) that kept its label is as old in its state as before its closing, as
+  the cache does not hold the day it was opened again (`storage.md` R19).
 - **The team flow is a closed panel of the page of work items** (2026-12-19, #129): as in the reference, where it
   sits on the page of the backlog; closed, as the hygiene panel, so that the inventory stays near the top. The
   bottlenecks follow the filters, the delivery time and the stuck items do not, as in the reference.

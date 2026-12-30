@@ -178,7 +178,8 @@ forecasts, which public trackers do not give. Only the base of an installation c
 
 ## Deferred
 
-- The levels of ML4, ML7, ML13 and ML17: to measure on the reference base (#221, #222).
+- The levels of ML4, ML7, ML13 and ML17: to measure on the reference base (#221, #222). _ML4 was measured on public
+  projects on 2026-12-30: it is a count, and its learned chance is withdrawn (#221)._
 - The share of the trials in which a release waits for an item (ML16): to measure before its code (#221). _Measured on
   2026-12-30, and withdrawn (point 2)._
 - What names a source on another tracker than the one of the profile: with the second provider (#46).

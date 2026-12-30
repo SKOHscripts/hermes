@@ -449,7 +449,8 @@ stayed in that state, and counts from the days that this one has already spent t
 the day is near, it adds when the work item will be closed. The stuck work items have the same two days under "Team flow", on the
 page "Work items", and so do the work items in progress of "To do", for you alone: no copy of the list takes them. One work item in
 six goes past the second day: it is not a promise. "Where this comes from", on the form, gives the last work items that left the state
-after a longer stay. As above, HERMES says how often such days held, and shows none where a simple count does as well.
+after a longer stay. As above, HERMES says how often such days held, and shows none where a simple count does as well: the count of the
+past stays, which needs no learning, stays there.
 
 Under the table, the folded panel "Roadmap" places the dated releases on one time axis
 and tells which ones overlap, as the table does, where a gap is left between two, and which release holds more than the
@@ -462,7 +463,7 @@ progress, what remains, the projected end, the cautious date and, when the relea
 done by it, counted on the same simulations as the cautious date. A second row, "With what past releases really took", gives the two corrected dates, the median one, which half
 of the past releases held, and the cautious one, and the chance that they give, with how many past releases that had such a
 chance did end in as many days. Once HERMES recorded two weeks of forecasts, "How its end moved" gives these dates week after
-week, and says when the end recedes as fast as time passes. Three folded panels follow. "By when, really?" shows the share of the outcomes that ends each
+week, and its due date once unless it moved, and says when the end recedes as fast as time passes. Three folded panels follow. "By when, really?" shows the share of the outcomes that ends each
 week, and tells your chances to be done by a day that you type. "What if" compares the release with itself without the work
 items that you tick, or with another due date: nothing is written, and you can send the address of the comparison.
 It follows what past releases of that size took: without half of its work, a release of up to 81 open work items comes
@@ -470,7 +471,10 @@ about a fifth earlier. "Where this comes from" explains each figure. Then come t
 burn-up chart of the scope and of what is delivered with the projection, drawn from what
 each refresh saw of the release from the first one on, and a go/no-go list of six checks before the release. The panel
 "Team flow" of the page of work items gives the pace of the team, its delivery time (the days within which 85 % of the
-closed work items were delivered) and the open work items that have been waiting longer than that. The page "Themes"
+closed work items were delivered) and the stuck work items, each judged by its days in its state: "state::doing, 23 d, unusually
+long: 9 past stays in 10 were over by day 14". It lists the least usual ones first, and compares with the delivery time a state that has fewer
+than 20 past stays. The form of a work item says the same under its title, with learning on or off. Only the stays that are over
+count, so more than one work item in ten goes past that day: read it as a wait to look at, not as an alarm. The page "Themes"
 lists every theme of the project with its progress and its open work items by state, then the open work items that
 have no theme, and, in its panel "Dependencies", the order to treat the themes in when the items of one block those of
 another; its figures count the themes, those no work item bears and the open work items without theme. The report of a

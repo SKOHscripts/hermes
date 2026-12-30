@@ -171,7 +171,8 @@ class TablesTest {
     /** application-theme R16: the four widest tables give their columns the ranks of the specification, and every row writes the line of each ranked column that holds a value. */
     @Test
     fun ranksTheColumnsOfTheWidestTables() = runTest {
-        val pages = demo(listOf("/work-items", "/milestones", "/themes", "/categorisation"))
+        // The table of the stuck work items comes before that of the work items.
+        val pages = demo(listOf("/work-items", "/milestones", "/themes", "/categorisation")).mapValues { (_, html) -> html.substringAfter("id=\"work-items\"") }
         fun ranks(page: String) = header(pages.getValue(page)).groupBy({ it.second.substringAfter(" fold-", "always") }, { it.first })
         assertEquals(
             mapOf(

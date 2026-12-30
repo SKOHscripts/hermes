@@ -249,11 +249,12 @@ private suspend fun modelOf(of: Reached, cached: List<WorkItem>, links: TrackerL
     val delivery = profile.deliveryTracker
     val day = kotlinx.datetime.LocalDate.parse("$today")
     val (milestones, tracked, hierarchy) = withContext(Dispatchers.IO) { Triple(store.milestones(delivery.apiUrl, delivery.project), trackedNumbers(store, delivery), store.hierarchy(delivery)) }
+    val durations = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) }
     val items = filterBacklog(cached, filter, tracked)
     val release = filter.milestone?.takeIf { title -> Part.RELEASES in delivery.parts && (milestones.any { it.title == title } || cached.any { it.milestone == title }) }
     return BacklogModel(
         of, withContext(Dispatchers.IO) { store.refreshTime(delivery) }, cached, items, backlogHygiene(items, "$day", profile.backlog.staleDays, profile.backlog.listLength), milestones.filter { it.open }.map { it.title }, release,
-        withContext(Dispatchers.Default) { teamFlow(profile, cached, items, day, of.name, times(of, viewer, day)) },
+        withContext(Dispatchers.Default) { teamFlow(profile, cached, items, durations, day, of.name, times(of, viewer, day)) },
         withContext(Dispatchers.Default) { dependencyPanels(cached, profile.dependencies, delivery.workItemLink, requestLink = profile.requestLink, of.name, links) },
         tracked, hierarchy, links, if (of.takesLinks) withContext(Dispatchers.IO) { store.linksFailure(delivery) } else null,
     )

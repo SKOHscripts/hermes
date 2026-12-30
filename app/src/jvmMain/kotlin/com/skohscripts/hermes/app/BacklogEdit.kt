@@ -233,7 +233,9 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
             }
         }
         val elsewhere = across?.blockers?.get(item.number)?.elsewhere.orEmpty()
-        val times = times(of, call.viewer, kotlinx.datetime.LocalDate.parse(today()))?.let { withContext(Dispatchers.Default) { it.of(item) } }.orEmpty()
+        val day = kotlinx.datetime.LocalDate.parse(today())
+        val times = times(of, call.viewer, day)?.let { withContext(Dispatchers.Default) { it.of(item) } }.orEmpty()
+        val stay = withContext(Dispatchers.IO) { stayText(profile, item, cached, store.stateDurations(delivery.apiUrl, delivery.project), day) }
         of.showed(times)
         call.respondHtml {
             pageHead(message("edit.title", "${of.ref(item.number)}"))
@@ -253,7 +255,7 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
                     a(href = back, classes = LINK_BUTTON) { +message(if (back == INSIGHTS_PAGE) "insights.back" else "edit.back") }
                 }
                 if (listed(product).let { it.size > 1 && of in it }) closestLink(of.ref(item.number))
-                timeThatRemains(times, of)
+                timeThatRemains(times, of, stay)
                 val filled = call.request.queryParameters.filled(profile, item, milestones, blockers)
                 if (filled.isNotEmpty()) note { +message("insights.filled") }
                 editForm(profile, "${of.workItems}/${item.number}", item, milestones, members, membersError, known, blockers, elsewhere, back, filled)

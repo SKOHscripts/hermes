@@ -201,20 +201,30 @@ class MovedTest {
     /**
      * machine-learning R50: the page of a release gives its dates week after week beside its due date, by how much the cautious one moved, and, when it
      * recedes, what that was worth on public projects and the way to "What if"; not on a shared view, nor for a release without two weeks of forecasts.
+     * The due date is said once, and has a column when it moved.
      */
     @Test
     fun thePageOfAReleaseGivesItsDrift() {
         val start = LocalDate.parse("2026-11-23")
-        seed(example, (0L..4L).associate { week -> "${start.plusWeeks(week)}".let { it to (listOf(item(1), item(2, "4.0")) to listOf(forecast("3.0", it, "${LocalDate.parse("2027-02-01").plusWeeks(week)}")) + if (week == 4L) listOf(forecast("4.0", it, "2027-02-01")) else emptyList()) } })
+        fun weeks(due: (Long) -> String) =
+            (0L..4L).associate { week -> "${start.plusWeeks(week)}".let { it to (listOf(item(1), item(2, "4.0")) to listOf(forecast("3.0", it, "${LocalDate.parse("2027-02-01").plusWeeks(week)}", due(week))) + if (week == 4L) listOf(forecast("4.0", it, "2027-02-01")) else emptyList()) } }
+        seed(example, weeks { "2027-02-28" })
+        seed(payments, weeks { if (it < 4) "2027-02-28" else "2027-03-31" })
         pages(example) { client, _, shared ->
             val html = client.get("/milestones/3.0").bodyAsText()
             val text = text(html)
             assertTrue("In 4 weeks, its cautious date moved back by 20 working days." in text, text)
             assertTrue("Its end recedes as fast as time passes. \"What if\" shows" in text && "<a href=\"#what-if\">" in html, text)
             assertTrue("On 51 public projects, 55 in 100 of the releases whose end receded so over 4 weeks" in text, text)
-            assertTrue(listOf("2026-12-21", "2027-02-09", "2027-03-01", "2027-02-28") in rows(html), "${rows(html)}")
+            assertTrue("Its due date has stayed on 2027-02-28." in text, text)
+            assertTrue(listOf("2026-12-21", "2027-02-09", "2027-03-01") in rows(html), "${rows(html)}")
             assertFalse("How its end moved" in client.get("/milestones/4.0").bodyAsText())
             assertFalse("How its end moved" in shared("/milestones/3.0"))
+        }
+        pages(payments) { client, _, _ ->
+            val html = client.get("/milestones/3.0").bodyAsText()
+            assertFalse("Its due date has stayed" in text(html), text(html))
+            assertTrue(rows(html).containsAll(listOf(listOf("2026-12-14", "2027-02-02", "2027-02-22", "2027-02-28"), listOf("2026-12-21", "2027-02-09", "2027-03-01", "2027-03-31"))), "${rows(html)}")
         }
     }
 }

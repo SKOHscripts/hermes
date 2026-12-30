@@ -127,11 +127,13 @@ internal fun FlowContent.driftBlock(drift: Drift) {
         p { naming(message("drift.recedes", HERE)) { a(href = "#what-if") { +message("whatIf.heading") } } }
         if (drift.whole) note { +message("drift.worth", *RECEDING.toTypedArray()) }
     }
+    val dues = drift.weeks.map { it.due }.distinct()
+    dues.singleOrNull()?.let { p { +message("drift.due.stayed", "$it") } }
     val (median, cautious) = if (drift.corrected) "corrected.figure.half" to "corrected.figure.cautious" else "drift.median" to "dashboard.figure.cautious"
     cardTable(message("drift.heading"), captioned = false) {
-        thead { tr { for (column in listOf("drift.day", median, cautious, "drift.due")) th(ThScope.col) { +message(column).replaceFirstChar(Char::uppercase) } } }
+        thead { tr { for (column in listOfNotNull("drift.day", median, cautious, "drift.due".takeIf { dues.size > 1 })) th(ThScope.col) { +message(column).replaceFirstChar(Char::uppercase) } } }
         tbody {
-            for (week in drift.weeks) tr { for (day in listOf(week.day, week.median, week.cautious, week.due)) td { if (day == null) +NO_VALUE else span(MONO) { +"$day" } } }
+            for (week in drift.weeks) tr { for (day in listOf(week.day, week.median, week.cautious) + if (dues.size > 1) listOf(week.due) else emptyList()) td { if (day == null) +NO_VALUE else span(MONO) { +"$day" } } }
         }
     }
 }

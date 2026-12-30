@@ -120,6 +120,7 @@ import com.skohscripts.hermes.core.dependencies.propagationPlan
 import com.skohscripts.hermes.core.dependencies.runEstimate
 import com.skohscripts.hermes.core.dependencies.themeDependencyOrder
 import com.skohscripts.hermes.core.dependencies.versionInversions
+import com.skohscripts.hermes.core.forecast.AgeLevel
 import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.forecast.monteCarloForecast
 import com.skohscripts.hermes.core.forecast.remainingEffort
@@ -1271,7 +1272,8 @@ class ConformanceReplayTest {
                 fun number(key: String) = (input[key] as? JsonPrimitive)?.doubleOrNull
                 val stuck = stuckItems(flowItems(input), input.strings("nearFinalStates")!!, LocalDate.parse(today), number("p50"), number("p85"), input["topN"]!!.jsonPrimitive.int)
                 buildJsonObject {
-                    put("counts", buildJsonObject { for ((level, count) in stuck.counts) put(camel(level), count) })
+                    // The reference compares with the delivery time alone, which has no "unusually long".
+                    put("counts", buildJsonObject { for ((level, count) in stuck.counts - AgeLevel.UNUSUAL) put(camel(level), count) })
                     put("p50", input["p50"]!!)
                     put("p85", input["p85"]!!)
                     put(
