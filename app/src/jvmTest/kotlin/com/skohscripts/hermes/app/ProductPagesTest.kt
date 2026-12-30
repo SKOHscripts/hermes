@@ -2186,8 +2186,8 @@ class ProductPagesTest {
     }
 
     /**
-     * product R49: the links are those of the first tracker that takes part in them. The synchronisation reads their requests for it and records them in its history, and what it writes in the
-     * requests follows its dry run; a tracker that the page "Links" covered before keeps, for its own run, the links recorded then.
+     * product R49: the links are those of the first tracker that takes part in them. The synchronisation reads their requests for it and records them in its history; what it writes in the
+     * requests is that of their own tracker, whatever HERMES writes on the work items; a tracker that the page "Links" covered before keeps, for its own run, the links recorded then.
      */
     @Test
     fun synchronisesTheLinksOfTheirTracker() {
@@ -2207,12 +2207,12 @@ class ProductPagesTest {
             assertEquals(listOf(listOf(12L), listOf(13L), emptyList()), names.map(::named))
         }
 
-        // Neither app nor lib is written to: the requests are, for lib.
-        requests.writable = true
+        // Neither app nor lib is written to: the requests are.
         val read = reached(productOf(example, without("read"), tracker("lib"), tracker("site"), tickets))
-        assertEquals(listOf("lib"), read.writtenTo(requests).map { it.name })
-        val held = runBlocking { dryRuns[1].turn(true).let { read.held(requests) } }
-        assertEquals(listOf("lib"), held.map { it.name })
+        val desk = requestsOf(read[1].profile, read[1].tracker, DryRun(store, read[1].profile.deliveryTracker.copy(project = "")))
+        assertEquals(listOf("tickets"), read.writtenTo(desk).map { it.name })
+        assertEquals(listOf("tickets"), runBlocking { read.held(desk) }.map { it.name })
+        assertEquals(emptyList(), read.writtenTo(null))
     }
 
     /** product R52: while HERMES reads by itself, "To do" says so in the block of each tracker that it is reading and no other, and "Work items", which has nothing yet, while it is reading one of those that it covers. */
@@ -2440,7 +2440,7 @@ class ProductPagesTest {
 
             // The mode of site holds nothing: nothing is written there.
             dryRuns[2].turn(true)
-            suspend fun atStart() = trackers.held(null).saidAtStart()
+            suspend fun atStart() = trackers.saidAtStart(null)
             suspend fun chip(): List<String>? {
                 val viewer = Viewer("Admin", Permission.entries.toSet(), open = false, dryRun = trackers.saidInHeader(null))
                 return Regex("<a href=\"/sync\" class=\"chip chip-watch\" title=\"([^\"]*)\"[^>]*>([^<]*)</a>").find(createHTML().div { pagesNav("/links", viewer) })?.destructured?.toList()
@@ -2453,9 +2453,6 @@ class ProductPagesTest {
             assertEquals(listOf("Dry run: nothing is written to app, lib.", "Dry run"), chip())
             dryRuns.forEach { it.turn(false) }
             assertEquals(null to null, atStart() to chip())
-            // The sections of the requests are written under the dry run of the first tracker, that one only read or not, and of no other.
-            requests.writable = true
-            assertEquals(listOf(listOf("app", "lib"), listOf("site", "lib", "app")), listOf(trackers, trackers.reversed()).map { all -> all.writtenTo(requests).map { it.name } })
         }
 
         val forced = trackers.map { Reached(it.profile, it.tracker, DryRun(store, it.profile.deliveryTracker, forced = true), name = it.name) }
@@ -2805,7 +2802,7 @@ class ProductPagesTest {
             assertEquals(listOf("lib: $start", "lib: $files", "lib: $relates", "lib: $moved", "site: $start", "site: $files", "site: $moved"), Regex("<li>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).findAll(said).map { visible(it.groupValues[1]) }.toList())
         }
         // Every lack of a connector has its sentence.
-        for (one in reached(product) + trackers) assertEquals(emptySet(), Capability.entries.toSet() - one.tracker.capabilities - LACKS.keys - Capability.WRITES - Capability.DESCRIPTION_WRITES, one.name)
+        for (one in reached(product) + trackers) assertEquals(emptySet(), Capability.entries.toSet() - one.tracker.capabilities - LACKS.keys - Capability.WRITES - Capability.DESCRIPTION_WRITES - Capability.LINK_WRITES, one.name)
     }
 
     /** product R2, R44: with one tracker there is no page "Product". */

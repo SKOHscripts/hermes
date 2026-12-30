@@ -207,8 +207,9 @@ private fun import(
                     store.saveSetting("", "", "shareBase", export.share.base)
                 }
                 for ((day, release, count) in newSnapshots) store.addSnapshot(tracker, project, day, release, count.open, count.closed)
-                // The first write after an import is a deliberate act (dry-run R2).
+                // The first write after an import is a deliberate act (dry-run R2), in the requests too.
                 store.saveSetting(tracker, project, DRY_RUN, "on")
+                profile.requestTracker?.let { store.saveSetting(it.apiUrl, "", DRY_RUN, "on") }
                 store.saveSetting(tracker, project, IMPORT_AT, "$now")
                 store.saveSetting(tracker, project, IMPORT_EXPORTED_AT, time(export.exportedAt).toString())
             }

@@ -128,7 +128,7 @@ internal fun Application.milestonesPage(
             val rows = shown.map { it.of.name }.toSet()
             val book = withContext(Dispatchers.IO) { store.keptReleases(trackers) }
             val lines = withContext(Dispatchers.IO) { book?.counts.orEmpty().filter { one -> one.parts.any { it.source?.name in rows } }.map { book!!.line(it, day) } }
-            val dated = if (lines.isEmpty()) emptyList() else store.datedReleases(trackers, withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) } }, lines, day, call.viewer)
+            val dated = if (lines.isEmpty()) emptyList() else store.datedReleases(trackers, withContext(Dispatchers.IO) { store.itemsOf(trackers) }, lines, day, call.viewer)
             val block = insights.block(call, store) { insight -> insight.ofReleases && insight.trackers.any { it in rows } }
             call.respondHtml {
                 pageHead(message("milestones.pageTitle"))

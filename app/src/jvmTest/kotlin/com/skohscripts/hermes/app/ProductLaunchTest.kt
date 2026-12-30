@@ -15,6 +15,7 @@ import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.Encrypting
+import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.ProtectionFile
 import kotlinx.coroutines.CoroutineScope
 import io.ktor.client.HttpClient
@@ -36,6 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
+import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -188,8 +190,14 @@ class ProductLaunchTest {
                 val held = visible(page("/sync/held"))
                 for (said in listOf("sections of the requests 1", "#11 steering section written", "request blockers from the links: +#11")) assertTrue(said in held, "$said: $held")
                 assertTrue("desk: HERMES only reads" !in visible(page("/sync")) + held, held)
+                // Each has its dry run: once the work items are written, the requests are still held back.
+                send("/sync/dry-run/app", "state" to "off", "confirm" to "on")
+                send("/sync")
+                withTimeout(30.seconds) { while (gitLab.writes.isEmpty()) delay(20) }
+                withTimeout(30.seconds) { while ("steering section" !in page("/sync/held") || "request blockers" in page("/sync/held")) delay(20) }
+                assertTrue("Dry run · app off" in visible(page("/sync")) && "Dry run · desk on" in visible(page("/sync")), visible(page("/sync")))
                 val written = listOf("/work-items", "/to-do", "/milestones", "/sync").flatMap { Regex("action=\"([^\"]*)\"").findAll(page(it)).map { form -> form.groupValues[1] } }
-                assertEquals(emptyList(), written.filter { "desk" in it })
+                assertEquals(listOf("/sync/dry-run/desk"), written.filter { "desk" in it })
                 assertEquals(HttpStatusCode.NotFound, status("/work-items/desk/11/edit"))
             }
             assertEquals(0, requests.writeAttempts)
@@ -197,6 +205,39 @@ class ProductLaunchTest {
         } finally {
             desk.stop()
         }
+    }
+
+    /**
+     * dry-run R2: a profile of 1.4.0, in either form, whose steering sections HERMES wrote while the dry run of the work items was off: started by this version, HERMES goes on writing them.
+     * Where it had written none, that tracker is new: nothing is sent to it before a person turns its dry run off, whatever that of the work items says.
+     */
+    @Test
+    fun keepsWritingTheSectionsOfAFormerVersion() = served { trackers ->
+        val section = """"steeringSection": {"markers": {"start": "[s]", "end": "[e]"}, "finishedStatuses": ["Closed"]}"""
+        for (listed in listOf(false, true)) for (wrote in listOf(true, false)) {
+            val requests = FakeRedmine("key").apply { addRequest(Request(11, "Request 11", "New", "desk", null, description = "Before")) }
+            val desk = FakeRedmineServer.start(requests)
+            try {
+                if (listed) product(trackers.app, """{"name": "desk", "provider": "redmine", "apiUrl": "${desk.apiUrl}", "role": "requests", "access": "write", "context": {$section}}""")
+                else profile(trackers.alone.replace(""""https://requests.example.org"""", """"${desk.apiUrl}", $section"""))
+                dataDirectory(env).createDirectories()
+                LocalStore.open(dataDirectory(env).resolve("hermes.db")).use { store ->
+                    store.saveSetting(trackers.gitLab.apiUrl, "group/app", DRY_RUN, "off")
+                    if (wrote) store.saveDescriptionBackup(desk.apiUrl, "", "11", "Before")
+                }
+                running(env = env + mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to "token-app", "HERMES_REQUEST_TRACKER_KEY" to "key")) {
+                    send("/links", "request" to "11", "workItems" to "1")
+                    send("/links/sync")
+                    val cards = visible(page("/sync"))
+                    assertTrue("Dry run · work items off" in cards && "Dry run · ${if (listed) "desk" else "requests"} ${if (wrote) "off" else "on"}" in cards, cards)
+                    assertEquals(wrote, "[s]" in requests.description(11), requests.description(11))
+                    if (!wrote) assertEquals(0, requests.writeAttempts)
+                }
+            } finally {
+                desk.stop()
+            }
+        }
+        assertEquals(emptyList(), err)
     }
 
     /**
@@ -232,9 +273,10 @@ class ProductLaunchTest {
             running {
                 assertNotNull(withTimeoutOrNull(20.seconds) { while ("redmine#11" !in page("/work-items/similar?title=Item+1+of+the+desk")) delay(50) }, "$err ${visible(page("/product"))}")
                 assertTrue("redmine#11" in page("/product/closest?item=app%231") && "app#1" in page("/product/closest?item=redmine%2311"))
-                // No description names a request yet: what a person says of one is known to HERMES only, and nothing that would fail is offered.
+                // The profile lets HERMES write to the project alone: its descriptions hold the links, and nothing that would fail is offered.
                 val choices = visible(page("/product/closest?item=app%231"))
-                assertTrue("app#1 blocks redmine#11 redmine#11 blocks app#1 known to HERMES only" in choices && "written in the description" !in choices, choices)
+                for (said in listOf("related: written in the description of app#1", "redmine#11 blocks app#1: written in the description of app#1", "the others are known to HERMES only")) assertTrue(said in choices, choices)
+                assertTrue("app#1 blocks redmine#11 " in choices && "written in the description of redmine" !in choices, choices)
                 // The lists are those of the parts, which the person did not tick.
                 assertEquals(listOf("app#1", "app#2"), items())
                 val links = visible(page("/links"))
@@ -244,9 +286,9 @@ class ProductLaunchTest {
                 send("/to-do/taken", "item" to "redmine#12", "answer" to "take")
                 val list = visible(page("/to-do"))
                 assertTrue("redmine#12" !in before && "redmine#12 Item 2 of the desk" in list && "#13" in list && "#14" !in list && "#11" !in list, list)
-                // The row of a work item names the request that mentions it, which no page lists.
+                // The row of a work item names the request that mentions it, which no page lists, and the one that the page "Links" ties to it.
                 val rows = visible(page("/work-items"))
-                assertTrue("redmine#13" in rows, rows)
+                assertTrue("redmine#13" in rows && "redmine#11" in rows, rows)
                 assertTrue("waits for the restart" !in page("/settings"))
             }
             assertEquals(mapOf("team/delivery-tracker" to "token-app", "team/request-tracker" to "key"), tokens())
@@ -279,11 +321,12 @@ class ProductLaunchTest {
             running(env = env + mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to "token-app", "HERMES_REQUEST_TRACKER_KEY" to "key")) {
                 send("/refresh")
                 assertNotNull(withTimeoutOrNull(60.seconds) { while ("Work items that will probably not be closed soon: \"not before six months\" was right" !in visible(page("/learning/training"))) delay(100) }, "$err ${visible(page("/learning/training"))}")
-                send("/product/same-work", "item" to "desk#9600", "item" to "app#1", "by" to "hand", "answer" to "confirm", "as" to "blocks")
+                send("/product/same-work", "item" to "desk#9600", "item" to "app#1", "by" to "hand", "answer" to "confirm", "as" to "blocks description")
                 val list = visible(page("/to-do"))
                 assertTrue(Regex("desk#9600.* learned Probably not closed before ${LocalDate.now().plusDays(180)}: \\d+ in 100 like it were still open six months later\\.").containsMatchIn(list), list)
-                // The one that a text names, by its number, has its title and the same word.
-                assertTrue(Regex("Request #9500 Request of 500 days learned (desk#9500: )?Probably not closed before").containsMatchIn(list), list)
+                // Each has its title, that of the one that a text names too.
+                assertTrue(Regex("blocked by desk#9600 Request of 400 days learned Probably not closed before").containsMatchIn(list), list)
+                assertTrue(Regex("blocked by desk#9500 Request of 500 days learned Probably not closed before").containsMatchIn(list), list)
                 val waits = page("/product")
                 assertTrue("Closed within 6 months" in visible(waits) && "desk#9600" in waits.substringAfter("id=\"waiting\"").substringBefore("</table>"), visible(waits))
                 send("/links", "request" to "9600", "workItems" to "1")

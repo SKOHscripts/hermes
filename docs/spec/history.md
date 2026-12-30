@@ -46,7 +46,9 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
   not written: <message>" (`links.md` R29); and one entry "failed" for each failure that the synchronisation reports: a
   request that cannot be read, a write that the tracker or the guard refuses, each isolated to its item (PRV-30, LNK-22,
   GRD-22, GRD-23, PRV-17). A synchronisation that held writes back ends with one entry "note" in place of theirs: "Dry
-  run: <n> writes held back, nothing was sent." or "<n> writes to confirm, nothing was sent." (`dry-run.md` R7, R9).
+  run: <n> writes held back, nothing was sent." or "<n> writes to confirm, nothing was sent." (`dry-run.md` R7, R9). The
+  work items and the requests may be held back one without the other (`dry-run.md` R2): what was sent has its entries, and the sections held
+  back their note, which starts with the name of their tracker, "requests: Dry run: <n> writes held back, nothing was sent."
 - **R3.** In a whole synchronisation, the refresh writes one entry: "done" with the sentence of its counts, or
   "failed" with the sentence of its failure (PRV-20). It comes after the entries of the requests and before those of
   the work items written, as every write waits for the whole plan (`dry-run.md` R6). The second refresh, which reads
@@ -102,7 +104,8 @@ The goal: every run leaves its entries, and one page shows them, the last run fi
   (`HistoryTest.kt::groupsTheEntriesByRun`); a run saved though it fails
   (`HistoryPageTest.kt::journalsAWholeSynchronisation`).
 - R2: the first synchronisation of a request, a status that changes, a work item written with its labels and its
-  description, a request that cannot be read (`HistoryPageTest.kt::journalsTheSynchronisationOfTheLinks`).
+  description, a request that cannot be read (`HistoryPageTest.kt::journalsTheSynchronisationOfTheLinks`); the note of the requests held back beside
+  the entries of the work items written, by the test of `dry-run.md` R7.
 - R3, R4: the refresh, the notes and the writes of the run with their causes, a refresh that fails
   (`HistoryPageTest.kt::journalsAWholeSynchronisation`).
 - R5: the page of several runs, the open one, the line of a run with its chips, the chips of the outcomes, the

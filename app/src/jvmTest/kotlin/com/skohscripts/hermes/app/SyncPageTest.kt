@@ -195,8 +195,10 @@ class SyncPageTest {
         val requestsOnly = configured.copy(requestTracker = configured.requestTracker!!.copy(steeringSection = section), priorities = priorities.copy(steeringBlock = null))
         runTest {
             val reading = giving(Capability.entries.toSet() - Capability.WRITES)
-            suspend fun written(profile: Profile, tracker: DeliveryTracker) = Reached(profile, tracker, writing(profile, store)).wordsWritten(store, links = true)
-            assertEquals(listOf("Amy Lind", "Bo Chen", "Cy Moreau"), written(requestsOnly, reading).map { it.text })
+            suspend fun written(profile: Profile, tracker: DeliveryTracker) = Reached(profile, tracker, writing(profile, store)).let { it.wordsWritten(store, it) }
+            suspend fun ofTheRequests(profile: Profile) = requestsOf(profile, reading, writing(profile, store)).let { it.wordsWritten(store, Reached(profile, reading, writing(profile, store)), it) }
+            assertEquals(listOf("Amy Lind", "Bo Chen", "Cy Moreau"), ofTheRequests(requestsOnly).map { it.text })
+            assertEquals(emptyList(), written(requestsOnly, reading) + ofTheRequests(configured) + ofTheRequests(requestsOnly.copy(requestTracker = requestsOnly.requestTracker!!.copy(apiUrl = first.requestTracker!!.apiUrl))))
             assertEquals(emptyList(), written(configured, reading))
             val words = written(configured, tracker)
             fun links(profile: Profile, viewer: Viewer?) = "<a " in createHTML().div { writtenWords(words, profile, viewer) }

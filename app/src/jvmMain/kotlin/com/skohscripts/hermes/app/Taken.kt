@@ -42,12 +42,6 @@ internal val Reached.takenOnly: Boolean get() = Part.QUEUES !in profile.delivery
 /** Those of the product where its team does not work (insights R15): not in "To do", when another tracker is. */
 internal val List<Reached>.onlyFollowed: Set<Reached> get() = filter { it.takenOnly }.toSet().takeIf { it.size < size }.orEmpty()
 
-/** Those of these [numbers] that the request tracker of the product holds, when HERMES reads it whole (product R77), each with its name. */
-internal fun LocalStore.requestsOf(trackers: List<Reached>, numbers: Set<Long>): Map<Long, Pair<ItemRef, WorkItem>> {
-    val of = trackers.firstOrNull { it.profile.deliveryTracker.followed }
-    return of?.profile?.deliveryTracker?.let { workItems(it.apiUrl, it.project, numbers) }.orEmpty().associate { it.number to (of!!.ref(it.number) to it) }
-}
-
 /** Why a work item that was taken has left "To do" (work-queues R43): only [CLOSED] is what was expected, and is said once. */
 internal enum class Departure { CLOSED, MOVED, GONE, NOT_READ }
 

@@ -120,10 +120,11 @@ interface ItemPages {
 }
 
 /**
- * A page of the work items of a project (providers R59), with the number of the [parents] of those that have one: [left] stand after it. [next] is
- * the place of the next page; after the last one, it is the one from which to ask, later, for what changed since. A work item may come twice.
+ * A page of the work items of a project (providers R59), with the number of the [parents] of those that have one and the other native [links] of those
+ * that have some (R62): [left] stand after it. [next] is the place of the next page; after the last one, it is the one from which to ask, later, for
+ * what changed since. A work item may come twice.
  */
-class ItemPage(val items: List<WorkItem>, val parents: Map<Long, Long>, val next: String, val left: Int)
+class ItemPage(val items: List<WorkItem>, val parents: Map<Long, Long>, val next: String, val left: Int, val links: List<NativeLinks> = emptyList())
 
 /** What is [left] of the [limit] of requests of a tracker (providers R48), which it counts again from nothing at [until], on the clock of this machine. */
 data class Allowance(val limit: Long, val left: Long, val until: Instant)
@@ -163,10 +164,17 @@ enum class Capability(val label: String) {
 
     /** Any write: a tracker that HERMES only reads does not offer it (product R7). */
     WRITES("writes"),
+
+    /** The links alone, native or in a description, of a tracker without [WRITES] (providers R62). */
+    LINK_WRITES("link writes"),
 }
 
 /** Whether HERMES may write to this tracker (product R7). */
 val DeliveryTracker.writes: Boolean get() = Capability.WRITES in capabilities
+
+/** Whether it may write a link at least (product R24, R77). */
+val Set<Capability>.writeLinks: Boolean get() = Capability.WRITES in this || Capability.LINK_WRITES in this
+val DeliveryTracker.writesLinks: Boolean get() = capabilities.writeLinks
 
 /**
  * A change of a work item (providers R10): `null` and an empty list leave that part out. [milestoneId] 0 removes the

@@ -13,20 +13,25 @@ import com.skohscripts.hermes.core.dependencies.blockerStatus
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.guards.blockedBySection
+import com.skohscripts.hermes.core.links.statusIsSolvable
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.GITHUB
 import com.skohscripts.hermes.core.profile.REDMINE
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.writeLinks
 
 /** What a link says of its work item (product R18 to R20); one that is [RELATED], by a native link, or a [MENTION] blocks nothing. */
 enum class LinkKind { PARENT, BLOCKED_BY, BLOCKS, RELATED, MENTION }
 
-/** Where the link that a person confirmed is written (product R24): as the native link of both work items, or as a line in the description of the blocked one. */
+/** Where the link that a person confirmed is written (product R24): as the native link of both work items, or as a line in the description of the second, which is the blocked one of a block. */
 enum class LinkPlace { TRACKER, DESCRIPTION }
 
 /** The tracker of one end of a link (product R24): its [profile], and what HERMES [can] do there. */
 class LinkEnd(val profile: Profile, val can: Set<Capability>) {
+    /** Whether a description may hold a line of HERMES: it is guarded by what `dependencies` says of the blocks there (providers R12). */
+    internal val writesDescriptions: Boolean get() = can.writeLinks && Capability.DESCRIPTION_WRITES in can && profile.dependencies != null
+
     /** Whether the two trackers are of one provider, at one address: a native link may join their work items. */
     infix fun joins(other: LinkEnd): Boolean {
         val (here, there) = profile.deliveryTracker to other.profile.deliveryTracker
@@ -36,18 +41,17 @@ class LinkEnd(val profile: Profile, val can: Set<Capability>) {
 
 /** Where what was [said] of a work item of [one] to one of [other] can be written, the first choice first (product R24); nowhere when HERMES alone keeps it. */
 fun linkPlaces(said: Said, one: LinkEnd, other: LinkEnd): List<LinkPlace> {
-    fun both(what: Capability) = what in one.can && what in other.can
-    val native = one joins other && both(Capability.WRITES)
+    val native = one joins other && one.can.writeLinks && other.can.writeLinks
+    val related = LinkPlace.TRACKER.takeIf { native && Capability.RELATED_LINKS in one.can && Capability.RELATED_LINKS in other.can }
     return when (said) {
-        Said.SAME_WORK, Said.RELATED -> listOf(LinkPlace.TRACKER).filter { native && both(Capability.RELATED_LINKS) }
+        Said.SAME_WORK -> listOfNotNull(related)
+        Said.RELATED -> listOfNotNull(related ?: LinkPlace.DESCRIPTION.takeIf { other.writesDescriptions && one.profile.deliveryTracker.name != other.profile.deliveryTracker.name })
         Said.BLOCKS -> {
-            // shortcut: no description names a request that is read whole, as none would be read there as such; with the relations of Redmine (#461).
-            if (one.profile.deliveryTracker.followed) return emptyList()
             // Without a section of blockers, nothing says what blocks a work item there (dependencies R47).
             val blocked = other.profile.dependencies?.takeIf { it.headings.isNotEmpty() } ?: return emptyList()
             listOfNotNull(
                 LinkPlace.TRACKER.takeIf { native && blocked.nativeLinks },
-                LinkPlace.DESCRIPTION.takeIf { Capability.WRITES in other.can && Capability.DESCRIPTION_WRITES in other.can },
+                LinkPlace.DESCRIPTION.takeIf { other.writesDescriptions },
             )
         }
         Said.MOVED, Said.REFUSED -> emptyList()
@@ -70,6 +74,8 @@ data class FarItem(
     val followed: Boolean = false,
     /** Whether that move led back to the project of the text: a number of its own. */
     val mine: Boolean = false,
+    /** Whether it is a request of a tracker that HERMES reads whole (product R77): its number says nothing to who waits for it. */
+    val request: Boolean = false,
 ) {
     /** What the pages call it: `lib#7` in the product, its address outside. */
     val name: String get() = ref?.toString() ?: address
@@ -84,9 +90,12 @@ data class FarItem(
 /** What finds the work items of other projects in a text, each with the place of its reference. */
 typealias FarReader = (text: String) -> List<Pair<IntRange, FarItem>>
 
-/** Where the project of the tracker of that [name] stands on the web: `https://gitlab.example.org`, then `group/app`. */
+/** Where the project of the tracker of that [name] stands on the web: `https://gitlab.example.org`, then `group/app`; a Redmine numbers its issues for the whole server, and has no path. */
 class Place internal constructor(val name: String, internal val server: String, internal val path: String, internal val gitHub: Boolean) {
-    internal fun address(path: String, number: Long) = "$server/$path${if (gitHub) "" else "/-"}/issues/$number"
+    /** The address of a request of a Redmine, its number in the first group; `null` for any other tracker. */
+    internal val request: Regex? = if (path.isNotEmpty()) null else Regex("https?://${Regex.escape(server.substringAfter("://"))}/issues/(\\d+)(?!\\w)(?:[/?#][^\\s)|\\]]*)?", RegexOption.IGNORE_CASE)
+
+    internal fun address(path: String, number: Long) = if (path.isEmpty()) "$server/issues/$number" else "$server/$path${if (gitHub) "" else "/-"}/issues/$number"
 
     /** The web address of its work item of that [number]. */
     fun address(number: Long): String = address(path, number)
@@ -97,8 +106,7 @@ class Place internal constructor(val name: String, internal val server: String, 
  * the profile does; `null` for a project that the profile names by its number, before the first reading.
  */
 fun placeOf(settings: DeliveryTrackerSettings, webUrl: String?): Place? {
-    // An address of its requests is read as that of a request, whether they are read whole or not (product R77).
-    if (settings.provider == REDMINE) return null
+    if (settings.provider == REDMINE) return Place(settings.name, settings.apiUrl.trimEnd('/'), "", gitHub = false)
     val gitHub = settings.provider == GITHUB
     // A GitLab may stand under a path: https://example.org/gitlab.
     val base = settings.apiUrl.trimEnd('/').let { if (gitHub) it.replace("://api.github.com", "://github.com").removeSuffix("/api/v3") else it.removeSuffix("/api/v4") }
@@ -126,8 +134,15 @@ class References(private val places: List<Place>, private val moved: Map<ItemRef
         }
     }
 
+    /** The places of the requests that are read whole (product R77). */
+    private val requests = places.filter { it.request != null }
+
+    /** The address of the request of that [number] of the product, `null` when it follows none. */
+    internal fun request(number: Long): String? = requests.firstOrNull()?.address(number)
+
     /** The work item of the product at the web [address], `null` for one outside. */
     fun at(address: String): ItemRef? {
+        for (place in requests) place.request!!.matchEntire(address)?.let { return it.groupValues[1].toLongOrNull()?.let { number -> ItemRef(place.name, number) } }
         val (project, _, number) = WHOLE.matchEntire(address)?.destructured ?: return null
         val place = places.firstOrNull { "${it.server}/${it.path}".equals(project.removeSuffix("/-"), ignoreCase = true) } ?: return null
         return number.toLongOrNull()?.let { ItemRef(place.name, it) }
@@ -135,13 +150,21 @@ class References(private val places: List<Place>, private val moved: Map<ItemRef
 
     /**
      * The work items of other projects that [text] names, a text of the tracker of [profile] (product R18 to R20): by a web address, or as
-     * their provider writes them, `group/lib#7`. An address of the request tracker names a request, and is left to the text.
+     * their provider writes them, `group/lib#7`, and the requests that are read whole, by their address (R77). An address of the request tracker that
+     * is not followed names a request, and is left to the text.
      */
-    fun inText(text: String, profile: Profile): List<Reference> {
+    fun inText(text: String, profile: Profile): List<Reference> = requests.filter { it.name != profile.deliveryTracker.name }.flatMap { place ->
+        if ("://" !in text) emptyList() else place.request!!.findAll(text).mapNotNull { match ->
+            match.groupValues[1].toLongOrNull()?.let { Reference(match.range, place.address(it), ItemRef(place.name, it)) }
+        }.toList()
+    } + besidesRequests(text, profile)
+
+    /** Those of [inText] that are no request: a section names these on the rows of their own, which every reader of the text takes as such (`dependencies.md` R45). */
+    fun besidesRequests(text: String, profile: Profile): List<Reference> {
         // Most texts name nothing, and the patterns below take a tenth of a millisecond each: seconds for tens of thousands of work items (storage R38).
         if ("://" !in text && '#' !in text && '!' !in text) return emptyList()
-        val own = places.firstOrNull { it.name == profile.deliveryTracker.name }
-        val requests = listOfNotNull(profile.requestTracker?.apiUrl, profile.dependencies?.requestAddress?.substringBefore("{id}")).filter { "://" in it }
+        val own = places.firstOrNull { it.name == profile.deliveryTracker.name && it.request == null }
+        val outside = listOfNotNull(profile.requestTracker?.apiUrl, profile.dependencies?.requestAddress?.substringBefore("{id}")).filter { "://" in it }
         val found = REFERENCE.findAll(text).mapNotNull { match ->
             val (project, kind, number, path, short) = match.destructured
             val written = if (path.isEmpty()) "$project/$kind/$number" else short.toLongOrNull()?.let { named(path, it, own) } ?: return@mapNotNull null
@@ -149,10 +172,11 @@ class References(private val places: List<Place>, private val moved: Map<ItemRef
             val ref = at(address)
             val followed = address != written
             val mine = ref?.tracker == profile.deliveryTracker.name
+            if (requests.any { it.name == ref?.tracker }) return@mapNotNull null
             when {
                 ref != null -> Reference(match.range, address, ref, followed, mine).takeIf { !mine || followed }
                 // Until its own project is known, an address may be one of its own.
-                !followed && (own == null || requests.any { address.startsWith(it, ignoreCase = true) }) -> null
+                !followed && (own == null || outside.any { address.startsWith(it, ignoreCase = true) }) -> null
                 else -> Reference(match.range, address, null, followed)
             }
         }.toList()
@@ -173,7 +197,7 @@ class References(private val places: List<Place>, private val moved: Map<ItemRef
     }
 
     /** What reads the work items of other projects in the texts of the tracker of [profile], for what asks nothing of their state. */
-    fun reader(profile: Profile): FarReader = { text -> inText(text, profile).map { it.of(FarItem(it.address, ref = it.ref)) } }
+    fun reader(profile: Profile): FarReader = { text -> besidesRequests(text, profile).map { it.of(FarItem(it.address, ref = it.ref)) } }
 
     /** The address of `path#number` in a text of [own]: on the same server first, then at the one other place of that path, else outside. */
     private fun named(path: String, number: Long, own: Place?): String? {
@@ -202,27 +226,40 @@ fun movedAway(items: List<WorkItem>, moves: Map<Long, String>, references: Refer
 /**
  * What a refresh keeps of the links of the tracker of [profile] (storage R34): the [native] ones of its cached [items], a parent of its own
  * project left to the hierarchy; then the work items of the other trackers that their descriptions mention, outside the blocked-by section,
- * or their [comments] (product R20).
+ * or their [comments] (product R20). The requests that a section [declares] are kept as mentions too when the product reads them whole (R77): that is
+ * how the pages know which ones to read (storage R38).
  */
-fun itemLinks(native: List<NativeLinks>, items: List<WorkItem>, comments: Map<Long, RecentComments>, profile: Profile, references: References): List<ItemLink> {
+fun itemLinks(
+    native: List<NativeLinks>, items: List<WorkItem>, comments: Map<Long, RecentComments>, profile: Profile, references: References, declares: (WorkItem) -> List<Long> = { emptyList() },
+): List<ItemLink> {
     val cached = items.map { it.number }.toSet()
     val given = native.filter { it.number in cached }.flatMap { links ->
         fun tracker(other: LinkedItem) = references.at(references.follow(other.url))?.tracker
         val parent = links.parent?.takeIf { tracker(it) != profile.deliveryTracker.name }
         // Shown as a mention is: between two trackers of the product only (product R20).
         val related = links.relatesTo.filter { other -> tracker(other).let { it != null && it != profile.deliveryTracker.name } }
-        listOf(LinkKind.PARENT to listOfNotNull(parent), LinkKind.BLOCKED_BY to links.blockedBy, LinkKind.BLOCKS to links.blocks, LinkKind.RELATED to related)
-            .flatMap { (kind, others) -> others.map { ItemLink(links.number, kind, it.url, it.title, it.state) } }
+        links.copy(parent = parent, relatesTo = related).kept()
     }
     val mentions = items.flatMap { item ->
         // Requests read whole keep what their section names too: the pages read them by what is kept here (storage R38).
         val section = if (profile.deliveryTracker.followed) null else blockedBySection(item.description, profile.dependencies?.headings.orEmpty())
         val description = if (section == null) item.description else item.description.removeRange(section)
         (listOf(description) + comments[item.number]?.comments.orEmpty().map { it.body }).flatMap { references.inText(it, profile) }
-            .filter { it.ref != null }.map { ItemLink(item.number, LinkKind.MENTION, it.address) }
+            .filter { it.ref != null }.map { ItemLink(item.number, LinkKind.MENTION, it.address) } +
+            (if (section == null || references.request(0) == null) emptyList() else declares(item).map { ItemLink(item.number, LinkKind.MENTION, references.request(it)!!) })
     }
     return (given + mentions).distinctBy { Triple(it.number, it.kind, keyOf(it.other)) }
 }
+
+/** These links as the store keeps them (storage R34). */
+fun NativeLinks.kept(): List<ItemLink> = listOf(LinkKind.PARENT to listOfNotNull(parent), LinkKind.BLOCKED_BY to blockedBy, LinkKind.BLOCKS to blocks, LinkKind.RELATED to relatesTo)
+    .flatMap { (kind, others) -> others.map { ItemLink(number, kind, it.url, it.title, it.state) } }
+
+/** What [kept] made of the native links of several work items, without their parents, which the hierarchy holds. */
+fun List<ItemLink>.native(): List<NativeLinks> = groupBy { it.number }.map { (number, all) ->
+    fun of(kind: LinkKind) = all.filter { it.kind == kind }.map { LinkedItem(it.other, it.title, it.state) }
+    NativeLinks(number, blockedBy = of(LinkKind.BLOCKED_BY), blocks = of(LinkKind.BLOCKS), relatesTo = of(LinkKind.RELATED))
+}.filterNot { it.isEmpty }
 
 /** A tracker of a product as its links are read (product R18): the way its texts name a work item and a request, its cached [items], and the [links] kept. */
 class LinkedTracker(
@@ -266,7 +303,7 @@ fun crossLinks(trackers: List<LinkedTracker>, same: List<Set<ItemRef>> = emptyLi
         val nearFinal = one.profile.dependencies?.nearFinalStates.orEmpty()
         one.items.map { item ->
             val ref = ItemRef(one.name, item.number)
-            ref to FarItem(item.webUrl, item.title, blockerStatus(DependencyItem(item.number, item.state == WorkItemState.OPEN, item.labels), nearFinal), ref)
+            ref to FarItem(item.webUrl, item.title, blockerStatus(DependencyItem(item.number, item.state == WorkItemState.OPEN, item.labels), nearFinal), ref, request = one.profile.deliveryTracker.followed)
         }
     }.toMap()
     // What the links say of a work item that no cache holds.
@@ -293,11 +330,29 @@ fun crossLinks(trackers: List<LinkedTracker>, same: List<Set<ItemRef>> = emptyLi
     }
     val reading = trackers.filter { it.readsBlockers }.map { it.name }
     native.keys.removeAll { it.tracker !in reading }
-    val readers = trackers.associate { one -> one.name to fun(text: String) = references.inText(text, one.profile).map { it.of(far(it.address)) } }
+    val readers = trackers.associate { one -> one.name to fun(text: String) = references.besidesRequests(text, one.profile).map { it.of(far(it.address)) } }
+    val labels = trackers.filter { it.profile.deliveryTracker.followed }.associate { one -> one.name to one.items.associate { it.number to it.labels } }
+
+    /**
+     * What a section of [one] [declared], with the requests that HERMES holds as the work items that they are: one blocker, whichever way it is reached
+     * (product R77). One that its row, or its status, says to be solved blocks no more, as for the run (dependencies R6).
+     */
+    fun whole(one: LinkedTracker, declared: DeclaredBlockers): DeclaredBlockers {
+        val asked = one.profile.requestTracker?.takeIf { declared.requests.isNotEmpty() } ?: return declared
+        val name = trackers.firstOrNull { it !== one && it.name in labels && it.profile.deliveryTracker.apiUrl == asked.apiUrl }?.name ?: return declared
+        val held = declared.requests.mapNotNull { number -> items[ItemRef(name, number)]?.let { number to it } }.toMap().ifEmpty { return declared }
+        val lifted = held.keys.filter { number ->
+            number in declared.liftedRequests || labels.getValue(name)[number].orEmpty().any { it.startsWith(STATUS) && statusIsSolvable(it.removePrefix(STATUS), asked.solvableStatuses) }
+        }
+        return declared.copy(
+            requests = declared.requests - held.keys, liftedRequests = declared.liftedRequests - held.keys,
+            elsewhere = declared.elsewhere + held.map { (number, item) -> if (number in lifted && !item.status.lifted) item.copy(status = BlockerStatus.DEVELOPMENT_FINISHED) else item },
+        )
+    }
     val blockers = trackers.associate { one ->
         val format = one.profile.dependencies?.sectionFormat(one.workItemLink, one.requestLink, readers.getValue(one.name))
         one.name to one.items.associate { item ->
-            val declared = format?.let { declaredBlockers(item.description, it) } ?: DeclaredBlockers(emptyList(), emptyList(), emptyList())
+            val declared = whole(one, format?.let { declaredBlockers(item.description, it) } ?: DeclaredBlockers(emptyList(), emptyList(), emptyList()))
             val (own, other) = native[ItemRef(one.name, item.number)].orEmpty().partition { it.ref?.tracker == one.name }
             item.number to if (own.isEmpty() && other.isEmpty()) declared else
                 declared.copy(workItems = (declared.workItems + own.map { it.ref!!.number }).distinct(), elsewhere = (declared.elsewhere + other).distinctBy { it.key })
@@ -351,6 +406,9 @@ fun crossLinks(trackers: List<LinkedTracker>, same: List<Set<ItemRef>> = emptyLi
         )
     }
 }
+
+/** How the label that holds the status of an issue of Redmine starts (providers R58). */
+const val STATUS = "status:"
 
 /** The project of a web [address] and its number, whatever the form of the address; an address of another kind stands for itself. */
 private fun keyOf(address: String): Any = WHOLE.matchEntire(address)?.destructured?.let { (project, _, number) -> project.removeSuffix("/-").lowercase() to number } ?: address

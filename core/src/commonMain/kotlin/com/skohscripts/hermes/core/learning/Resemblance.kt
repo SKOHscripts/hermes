@@ -87,7 +87,7 @@ fun comparedText(item: WorkItem, wrote: OwnWriting = OwnWriting()): String =
 
 /**
  * What HERMES writes itself in the descriptions (machine-learning R32): what stands between its markers, those that it has by default and those of these
- * [profiles], and the blocked-by section, under any heading that they accept.
+ * [profiles], the blocked-by section, under any heading that they accept, and the line of a related work item (product R73).
  */
 class OwnWriting(profiles: List<Profile> = emptyList()) {
     private val dependencies = profiles.mapNotNull { it.dependencies }
@@ -100,12 +100,15 @@ class OwnWriting(profiles: List<Profile> = emptyList()) {
         val open = tables.fold(description) { text, one -> text.without(one, " ") }
         // A section goes on to the next heading: what the team wrote under a block is not in it.
         val left = blocks.fold(open) { text, one -> text.without(one, NEXT) }
-        return (blockedBySection(left, headings)?.let { left.removeRange(it) } ?: left).replace(NEXT, " ")
+        return (blockedBySection(left, headings)?.let { left.removeRange(it) } ?: left).replace(NEXT, " ").replace(RELATED, "")
     }
 }
 
 /** A heading in place of a block, which ends the section above it. */
 private const val NEXT = "\n# -\n"
+
+/** The line that names a related work item by its address, in each language of the interface: the text "link.line" of the application. */
+private val RELATED = Regex("^[ \\t]*(?:Related to|En rapport avec) https?://\\S+[ \\t]*$", RegexOption.MULTILINE)
 
 /** The markers that "Settings" gives to the section of a request. */
 private val REQUEST_MARKERS = MarkerSettings("<!-- STEERING-REQUEST:START -->", "<!-- STEERING-REQUEST:END -->")

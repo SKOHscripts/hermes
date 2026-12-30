@@ -317,4 +317,13 @@ class SuggestionsPageTest {
         }
         assertEquals(emptyList(), err)
     }
+
+    /** machine-learning R18: with more than 1,000 work items, what was learned serves until the next day, or until a tenth more of them. */
+    @Test
+    fun learnsAgainOnceItIsWorthIt() {
+        val learned = LearnedValues(1, TODAY, 2_000, emptyList(), emptyList()).without(emptySet())
+        assertTrue(learned.serve(TODAY, 2_000) && learned.serve(TODAY, 2_199))
+        assertTrue(!learned.serve(TODAY, 2_200) && !learned.serve(ago(-1), 2_000))
+        assertTrue(!LearnedValues(1, TODAY, 1_000, emptyList(), emptyList()).serve(TODAY, 1_000))
+    }
 }

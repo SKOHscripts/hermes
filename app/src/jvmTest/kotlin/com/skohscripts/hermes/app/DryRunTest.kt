@@ -75,6 +75,9 @@ class DryRunTest {
         mapOf(101L to listOf(102L)),
     )
     private val dryRun = DryRun(store, example.deliveryTracker)
+
+    /** The dry run of the requests, as a start gives it (R2): on, as the store is new. */
+    private val ofRequests = requestDryRun(example.requestTracker!!, writes = true, store, dryRun, forced = false, byDefault = true)
     private val err = mutableListOf<String>()
 
     @AfterTest
@@ -89,11 +92,12 @@ class DryRunTest {
         val tracker = dryRun.lock(connector)
         val trackers = listOf(Reached(profile, tracker, dryRun))
         val journal = Journal(store, profile)
-        val sync = LinkSync(profile, store, dryRun, requests, err::add, tracker, journal)
+        val requestsAt = requestsOf(profile, connector, ofRequests).takeIf { profile.requestTracker?.steeringSection != null }
+        val sync = LinkSync(profile, store, dryRun, ofRequests.lock(requests), err::add, tracker, journal, requestsAt = requestsAt)
         application {
             val notice = Notice()
             syncPage(profile, store, notice, sync, tracker, err::add, dryRun, patience = Duration.INFINITE)
-            dryRunPages(trackers, store, notice)
+            dryRunPages(trackers, store, notice, requestsAt)
             linksPage(profile, store, notice, sync)
             backlogPage(profile, store, notice)
             backlogEdit(trackers, store, notice, err::add)
@@ -179,7 +183,7 @@ class DryRunTest {
             Form("/learning/restore/give-up", false),
             Form("/learning/switch", false, "on" to "yes"), Form("/learning/training/selection", false, "reach" to "tracker"), Form("/learning/training/contributions", false),
             // Turning the mode off changes nothing under the option.
-            Form("/sync/dry-run", false, "state" to "off"),
+            Form("/sync/dry-run", false, "state" to "off"), Form("/sync/dry-run/requests", false, "state" to "off"),
             Form("/login/setup", false), Form("/login", false), Form("/logout", false),
             Form("/features/tour", false, "step" to "over"), Form("/features/tips", false, "tips" to "off"),
         )
@@ -335,7 +339,7 @@ class DryRunTest {
 
     /**
      * links R24, R29: the sections of the requests are held back, counted and shown like the other writes, by each of the synchronisations and even with a delivery tracker that
-     * HERMES only reads, whose page then keeps the card of the mode; nothing is sent, and the lock refuses what a page would forget.
+     * HERMES only reads, whose page then has the card of the requests alone; nothing is sent, and the lock refuses what a page would forget.
      */
     @Test
     fun holdsTheSectionsBack() {
@@ -351,10 +355,11 @@ class DryRunTest {
                 assertFalse("#102" in held.substringAfter("Planned sections of the requests"), held)
             }
             val page = client.get("/sync").bodyAsText()
-            assertTrue("The dry run is on" in page && "Then writes, at the end of the description of each linked request" in page, page)
+            assertEquals(listOf("Dry run · requests"), cards(page))
+            assertTrue("The dry run is on" in page && "what HERMES writes on the requests goes to requests.example.org, and" in page && "HERMES only reads this tracker" in page && "Then writes, at the end of the description of each linked request" in page, page)
             assertTrue("Steering sections of the requests" in client.get("/sync/preview").bodyAsText())
-            assertEquals(null to "Dry run: 1 write held back, nothing was sent.", runs().first().second.last())
-            assertEquals("the dry run is on: nothing is written to the trackers", assertFailsWith<TrackerException> { dryRun.lock(requests).updateDescription(101) { "New" } }.message)
+            assertEquals(null to "requests: Dry run: 1 write held back, nothing was sent.", runs().first().second.last())
+            assertEquals("the dry run is on: nothing is written to the trackers", assertFailsWith<TrackerException> { ofRequests.lock(requests).updateDescription(101) { "New" } }.message)
             assertEquals(emptyList(), requests.written)
         }
     }
@@ -370,6 +375,7 @@ class DryRunTest {
         requests.requests[104] = Request(104, "Fourth", "New", "Batch B")
         pages(withSection) { client, sync ->
             dryRun.turn(false)
+            ofRequests.turn(false)
             sync.links.change { listOf(RequestLink(101), RequestLink(102), RequestLink(103), RequestLink(104)) }
             assertEquals("/links", client.form("/links/103/sync").goesTo().second)
             assertEquals(listOf(103L), requests.written)
@@ -394,6 +400,104 @@ class DryRunTest {
         runBlocking { sectionWrites(withSection, store)!!.backup("101", "Before") }
         assertEquals(listOf("Before"), store.descriptionBackups(withSection.requestTracker!!.apiUrl, "", "101").map { it.text })
         assertNull(sectionWrites(example, store))
+    }
+
+    /**
+     * dry-run R3, R4, R5, R7, R9: the requests have a dry run of their own: with that of the work items off, the first synchronisation writes the work items and holds the sections back, says both, and each has
+     * its card; with the two the other way round, the sections alone are written. The writes of both are counted together before they are sent without asking.
+     */
+    @Test
+    fun holdsTheRequestsBackOnTheirOwn() {
+        requests.writable = true
+        pages(withSection) { client, sync ->
+            val header = suspend { trackersOf(sync).saidInHeader(sync.desk) }
+            assertEquals("Dry run" to BANNER, header())
+            assertEquals(BANNER, trackersOf(sync).saidAtStart(sync.desk))
+            dryRun.turn(false)
+            assertEquals("Dry run · requests" to "Dry run: nothing is written to requests.", header())
+            assertEquals("Dry run: nothing is written to requests.", trackersOf(sync).saidAtStart(sync.desk))
+            sync.links.change { listOf(RequestLink(101, listOf(12))) }
+            for (action in listOf("/links/sync", "/links/101/sync", "/sync")) {
+                val writes = fake.writes.size
+                if (action != "/links/sync") fake.addProject(PROJECT, items, milestones)
+                assertEquals(HELD_PAGE, client.form(action).goesTo().second, action)
+                assertTrue(fake.writes.size > writes, action)
+                val held = client.get(HELD_PAGE).bodyAsText()
+                val said = noticeOf(held).orEmpty()
+                assertTrue("Work items: 1 changed" in said, "$action $said")
+                assertEquals(action != "/sync", "requests: Dry run: 1 write held back, nothing was sent." in said, said)
+                assertTrue(runs().first().toString().let { "requests: Dry run: 1 write held back, nothing was sent." in it && "item 12" in it }, "$action ${runs().first()}")
+                assertEquals(listOf("write held back" to "1", "sections of the requests" to "1"), figures(held))
+                assertTrue("<h2>requests</h2>" in held.replace(Regex("\\s*\\n\\s*"), ""), held)
+            }
+            assertEquals(emptyList(), requests.written)
+            val page = client.get("/sync").bodyAsText()
+            assertEquals(listOf("Dry run · work items", "Dry run · requests"), cards(page))
+            assertTrue("The dry run is off: HERMES writes to the tracker." in page && "/sync/preview" in page, page)
+            assertEquals("requests", Regex("<h2>\\s*([^<]*?)\\s*</h2>").findAll(client.get("/sync/preview").bodyAsText()).last { "Planned" !in it.value && "sections" !in it.groupValues[1] }.groupValues[1])
+
+            client.form("/sync/dry-run/requests", "state" to "off")
+            assertEquals("requests: The dry run is now off.", client.notice())
+            dryRun.turn(true)
+            assertEquals("Dry run · work items" to "Dry run: nothing is written to work items.", header())
+            fake.addProject(PROJECT, items, milestones)
+            val writes = fake.writes.size
+            assertEquals(HELD_PAGE, client.form("/links/sync").goesTo().second)
+            val held = client.get(HELD_PAGE).bodyAsText()
+            assertEquals("Steering sections of the requests: 1 written, 0 failed. Dry run: 1 write held back, nothing was sent.", noticeOf(held))
+            assertEquals(listOf(101L) to writes, requests.written to fake.writes.size)
+
+            // 40 work items and 11 requests: neither is sent before a person has seen them all.
+            dryRun.turn(false)
+            requests.written.clear()
+            val many = (1L..40L).map { item(200 + it, "Item $it") }
+            fake.addProject(PROJECT, many, milestones)
+            for (id in 201L..211L) requests.requests[id] = Request(id, "Request $id", "New", "Batch B", "0.2")
+            sync.links.change { (201L..211L).mapIndexed { index, id -> RequestLink(id, many.map { it.number }.filter { (it - 201) % 11 == index.toLong() }) } }
+            assertEquals(HELD_PAGE, client.form("/links/sync").goesTo().second)
+            val waiting = client.get(HELD_PAGE).bodyAsText()
+            val confirmed = Regex("name=\"confirmed\" value=\"(\\d+)\"").find(waiting)!!.groupValues[1]
+            assertTrue(confirmed.toInt() > 50 && "Write these $confirmed changes to the tracker" in waiting, waiting)
+            assertEquals(emptyList(), requests.written)
+            client.form("/links/sync", "confirmed" to confirmed)
+            assertEquals((201L..211L).toList(), requests.written.sorted())
+        }
+    }
+
+    private fun trackersOf(sync: LinkSync) = listOf(Reached(withSection, dryRun.lock(connector), dryRun)).also { assertTrue(sync.desk != null) }
+
+    /** The names of the cards of the dry run on the page "Synchronise". */
+    private fun cards(html: String) = Regex("<section class=\"card state\"[^>]*>\\s*<h2>(.*?)<span class=\"chip", RegexOption.DOT_MATCHES_ALL).findAll(html).map { visible(it.groupValues[1]) }.toList()
+
+    /**
+     * dry-run R2: the dry run of a request tracker is on when it is new to HERMES, whatever that of the work items, and again once HERMES, which only read it, writes to it. A tracker whose sections
+     * a former version wrote goes on with the mode that held them then, taken once. The option of the command line and the demo keep none.
+     */
+    @Test
+    fun isOnForRequestsThatAreNew() = runTest {
+        val tracker = withSection.requestTracker!!
+        fun started(address: String, writes: Boolean = true, forced: Boolean = false, byDefault: Boolean = true) =
+            requestDryRun(tracker.copy(apiUrl = address), writes, store, DryRun(store, example.deliveryTracker, forced), forced, byDefault)
+        suspend fun wrote(address: String) = sectionWrites(withSection.copy(requestTracker = tracker.copy(apiUrl = address)), store)!!.backup("101", "Before")
+
+        dryRun.turn(false)
+        assertTrue(started("https://new.example.org").on)
+        assertFalse(started("https://demo.example.org", byDefault = false, writes = false).on)
+
+        wrote("https://former.example.org")
+        assertEquals(listOf(true, false), listOf(true, false).map { started("https://former.example.org", forced = it).on })
+        dryRun.turn(true)
+        assertFalse(started("https://former.example.org").on, "it is its own from then on")
+        wrote("https://held.example.org")
+        assertTrue(started("https://held.example.org").on)
+        dryRun.turn(false)
+        assertTrue(started("https://held.example.org").on)
+
+        // Its access was "read" for a start: what it may write is new again.
+        assertTrue(started("https://former.example.org", writes = false).on)
+        assertTrue(started("https://former.example.org").on)
+        started("https://former.example.org").turn(false)
+        assertFalse(started("https://former.example.org").on)
     }
 
     /** dry-run R4: the page says the state of the mode and its button changes it, with a notice; the preview is offered while it is off; another state is refused with 400 and another origin with 403. */
@@ -464,7 +568,7 @@ class DryRunTest {
                 val address = "http://127.0.0.1:${running.port}"
                 val chip = "<a href=\"/sync\" class=\"chip chip-watch\" title=\"$BANNER\" aria-label=\"$BANNER\">Dry run</a>"
                 for (on in listOf(true, false)) {
-                    client.form("$address/sync/dry-run", "state" to if (on) "on" else "off")
+                    for (one in listOf("", "/requests")) client.form("$address/sync/dry-run$one", "state" to if (on) "on" else "off")
                     for ((path, _) in PAGES) {
                         val header = client.get("$address$path").bodyAsText().substringAfter("<header").substringBefore("</header>").replace(Regex(">\\s+<"), "><")
                         // In the first row, between the navigation and the session, and nothing under the navigation.
@@ -472,7 +576,7 @@ class DryRunTest {
                         assertFalse("role=\"note\" title=\"$BANNER" in header || "$BANNER<" in header || "class=\"dry-run\"" in header, path)
                     }
                 }
-                client.form("$address/sync/dry-run", "state" to "on")
+                for (one in listOf("", "/requests")) client.form("$address/sync/dry-run$one", "state" to "on")
                 client.form("$address/roles/share", "action" to "create")
                 val shared = Regex("/shared/[A-Za-z0-9_-]+").find(client.get("$address/roles").bodyAsText())!!.value
                 // The administrator closes the application: a view by the link has no other right.

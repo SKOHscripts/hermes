@@ -16,7 +16,10 @@ import com.skohscripts.hermes.core.links.PlannedSection
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.ExampleWord
+import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.RequestTrackerSettings
 import com.skohscripts.hermes.core.writes
+import com.skohscripts.hermes.core.writesLinks
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -80,8 +83,11 @@ private const val LABELS_NAMED = 20
  */
 internal class DryRun(private val store: LocalStore, private val delivery: DeliveryTrackerSettings, val forced: Boolean = false, private val byDefault: Boolean = true) {
     /** Read at each use, from the disk: the mode may be changed while an operation runs. */
-    val on: Boolean
-        get() = forced || when (store.setting(delivery.apiUrl, delivery.project, DRY_RUN)) {
+    val on: Boolean get() = forced || kept
+
+    /** The mode that is kept, which the option of the command line leaves as it is (dry-run R3). */
+    val kept: Boolean
+        get() = when (store.setting(delivery.apiUrl, delivery.project, DRY_RUN)) {
             null -> byDefault
             "off" -> false
             // A value that is not understood never lets a write leave.
@@ -97,7 +103,9 @@ internal class DryRun(private val store: LocalStore, private val delivery: Deliv
 
     suspend fun isOn(): Boolean = withContext(Dispatchers.IO) { on }
 
-    suspend fun turn(on: Boolean) = withContext(Dispatchers.IO) { store.saveSetting(delivery.apiUrl, delivery.project, DRY_RUN, if (on) "on" else "off") }
+    suspend fun turn(on: Boolean) = withContext(Dispatchers.IO) { keep(on) }
+
+    fun keep(on: Boolean) = store.saveSetting(delivery.apiUrl, delivery.project, DRY_RUN, if (on) "on" else "off")
 
     /** The [connector] as the application uses it: whatever a page forgot to hold back is refused here (dry-run R1). */
     fun lock(connector: DeliveryTracker): DeliveryTracker = HeldTracker(connector, held = ::isOn)
@@ -105,8 +113,8 @@ internal class DryRun(private val store: LocalStore, private val delivery: Deliv
     /** The same lock in front of a request tracker, whose descriptions a synchronisation may write (links R28). */
     fun lock(connector: RequestTracker): RequestTracker = HeldRequestTracker(connector, held = ::isOn)
 
-    /** Whether [tracker] or [requests] would be written to, and the mode holds it back: a tracker that HERMES only reads has nothing to hold back (product R7). */
-    suspend fun holds(tracker: DeliveryTracker?, requests: RequestTracker? = null): Boolean = (tracker?.writes != false || requests?.writes == true) && isOn()
+    /** Whether [tracker] would be written to, be it its links alone (product R77), and the mode holds it back: a tracker that HERMES only reads has nothing to hold back (product R7). */
+    suspend fun holds(tracker: DeliveryTracker?): Boolean = tracker?.writesLinks != false && isOn()
 
     /** Where a form writes while the mode is on, `null` while it is off: asked once, at its start (dry-run R11 to R13). */
     suspend fun planning(tracker: DeliveryTracker): PlanningTracker? = if (holds(tracker)) PlanningTracker(tracker) else null
@@ -125,11 +133,38 @@ internal class DryRun(private val store: LocalStore, private val delivery: Deliv
     }
 }
 
-/** Those of the trackers of the product that HERMES may write to (product R7); what the links write on the [requests] follows the dry run of the tracker of the page "Links" (links R28, product R49). */
-internal fun List<Reached>.writtenTo(requests: RequestTracker?): List<Reached> = filter { one -> one.tracker.writes || (requests?.writes == true && one === linked) }
+/**
+ * The dry run of the request [tracker] (dry-run R2), kept under its address alone: a request has its number in the whole of it, and reading it whole or
+ * not changes nothing of the mode. It is on again once HERMES, which wrote nothing there, [writes] to it. A tracker whose descriptions a former version wrote,
+ * under the dry run of the page "Links", [links], goes on with that one's mode, taken once.
+ */
+internal fun requestDryRun(tracker: RequestTrackerSettings, writes: Boolean, store: LocalStore, links: DryRun, forced: Boolean, byDefault: Boolean): DryRun =
+    DryRun(store, DeliveryTrackerSettings(tracker.provider, tracker.apiUrl, ""), forced, byDefault).also { own ->
+        when {
+            !byDefault -> Unit
+            !writes -> if (!own.chosen || !own.kept) own.keep(true)
+            !own.chosen && store.hasDescriptionBackups(tracker.apiUrl, "") -> own.keep(links.kept)
+        }
+    }
+
+/** The request tracker of the page "Links" of [profile], which HERMES does not read whole, as one that it writes the sections of the requests to (links R28): it has a name in every product. */
+internal fun requestsOf(profile: Profile, connector: DeliveryTracker, dryRun: DryRun): Reached = profile.requestTracker!!.let { tracker ->
+    val settings = DeliveryTrackerSettings(tracker.provider, tracker.apiUrl, "", name = tracker.name, followed = true)
+    Reached(profile.copy(deliveryTracker = settings), dryRun.lock(connector), dryRun, name = tracker.name.ifEmpty { message("dryRun.requests") })
+}
+
+/** These trackers and the one whose requests HERMES writes to, the [desk], which is one of them when it is read whole (product R77). */
+internal fun List<Reached>.with(desk: Reached?): List<Reached> = if (desk == null || desk in this) this else this + desk
+
+/** Those of the trackers of the product that HERMES may write to (product R7), the [desk] of the requests being one while it does (links R28). */
+internal fun List<Reached>.writtenTo(desk: Reached?): List<Reached> = with(desk).filter { it.tracker.writesLinks || it === desk }
 
 /** Those of the trackers whose writes the mode holds back now (dry-run R1, product R4). */
-internal suspend fun List<Reached>.held(requests: RequestTracker?): List<Reached> = writtenTo(requests).filter { it.dryRun.isOn() }
+internal suspend fun List<Reached>.held(desk: Reached?): List<Reached> = writtenTo(desk).filter { it.dryRun.isOn() }
+
+/** What a sentence calls those [held] among those [written]: by their names, or `null` when they are all that a profile without names writes to. */
+private fun called(held: List<Reached>, written: List<Reached>): String? =
+    if (held.size == written.size && held.any { it.name == null }) null else held.joinToString(", ") { it.name ?: message("dryRun.items") }
 
 /** The last operation held back, with its part for each tracker that it reached (dry-run R8); none since the start gives an empty list. */
 internal fun List<Reached>.heldBack(): List<Pair<Reached, HeldBack>> {
@@ -139,17 +174,21 @@ internal fun List<Reached>.heldBack(): List<Pair<Reached, HeldBack>> {
 }
 
 /** What a start says of the trackers that the mode holds (dry-run R3), by their names in a product of several (product R4); `null` when there are none. */
-internal fun List<Reached>.saidAtStart(): String? = if (isEmpty()) null else "Dry run: nothing is written to ${mapNotNull { it.name }.joinToString(", ").ifEmpty { "the tracker" }}."
+internal suspend fun List<Reached>.saidAtStart(desk: Reached?): String? {
+    val held = held(desk).ifEmpty { return null }
+    return "Dry run: nothing is written to ${called(held, writtenTo(desk)) ?: "the tracker"}."
+}
 
 /**
  * What the header of a page says of the mode (dry-run R5): the text of its chip, which names the trackers held while
  * HERMES writes to another (product R4), then its sentence; `null` while it holds none.
  */
-internal suspend fun List<Reached>.saidInHeader(requests: RequestTracker?): Pair<String, String>? {
-    val held = held(requests).ifEmpty { return null }
-    val names = held.mapNotNull { it.name }.joinToString(", ")
+internal suspend fun List<Reached>.saidInHeader(desk: Reached?): Pair<String, String>? {
+    val held = held(desk).ifEmpty { return null }
+    val written = writtenTo(desk)
+    val names = called(held, written)
     val chip = message("dryRun.chip")
-    return (if (held.size < writtenTo(requests).size) "$chip · $names" else chip) to (if (names.isEmpty()) message("dryRun.banner") else message("dryRun.banner.several", names))
+    return (if (held.size < written.size) "$chip · $names" else chip) to (if (names == null) message("dryRun.banner") else message("dryRun.banner.several", names))
 }
 
 /**
@@ -184,10 +223,10 @@ internal class HeldBack(val operation: Operation, val planned: Planned, val toCo
 /** The number of writes that a form confirms (dry-run R9); a text that is no such number confirms nothing. */
 internal fun Parameters.confirmed(): Int? = this["confirmed"]?.trim()?.toIntOrNull()?.takeIf { it > 0 }
 
-/** The page of what was held back, a block for each tracker of the product that the operation reached, and the switch of the mode of each (dry-run R4, R8, product R4). */
-internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore, notice: Notice) {
+/** The page of what was held back, a block for each tracker of the product that the operation reached, that of the [requests] included, and the switch of the mode of each (dry-run R4, R8, product R4). */
+internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore, notice: Notice, requests: Reached? = null) {
     routing {
-        for (one in trackers) post(one.at("/sync/dry-run")) {
+        for (one in trackers.with(requests)) post(one.at("/sync/dry-run")) {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             val form = call.form()
             val on = when (form["state"]) {
@@ -197,7 +236,7 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
             }
             if (one.dryRun.forced) {
                 notice.set(one.said(message("dryRun.forced")), failed = true)
-            } else if (!on && form["confirm"] == null && one.wordsWritten(store, links = one === trackers.linked).isNotEmpty()) {
+            } else if (!on && form["confirm"] == null && one.wordsWritten(store, trackers.linked, requests).isNotEmpty()) {
                 notice.set(one.said(message("dryRun.unconfirmed")), failed = true)
             } else {
                 one.dryRun.turn(on)
@@ -206,7 +245,7 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
             call.seeOther("/sync")
         }
         get(HELD_PAGE) {
-            val kept = trackers.heldBack()
+            val kept = trackers.with(requests).heldBack()
             val held = kept.maxByOrNull { (_, last) -> last.at }?.second
             val blocks = kept.map { (one, last) -> one.cached(store).let { Triple(one, last.checked(one.tracker, it), it) } }
             // What the operation wrote to the trackers whose dry run is off, and what it could not read (dry-run R7).
@@ -241,7 +280,7 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
                         form(action = action, method = FormMethod.post) {
                             hiddenInput(name = "confirmed") { value = writes }
                             if (held.operation.filters.isNotEmpty()) hiddenInput(name = "back") { value = held.operation.filters }
-                            p { button(type = ButtonType.submit) { +if (names.isEmpty()) message("held.confirm", writes) else message("held.confirm.several", writes, names.joinToString(", ")) } }
+                            p { button(type = ButtonType.submit) { +if (names.size < waiting.size) message("held.confirm", writes) else message("held.confirm.several", writes, names.joinToString(", ")) } }
                         }
                     }
                 }
@@ -250,18 +289,18 @@ internal fun Application.dryRunPages(trackers: List<Reached>, store: LocalStore,
     }
 }
 
-internal fun P.projectLine(of: Reached) = +message("page.projectLine", of.profile.deliveryTracker.project, Url(of.profile.deliveryTracker.apiUrl).host)
+internal fun P.projectLine(of: Reached) = of.profile.deliveryTracker.run { +if (project.isEmpty()) Url(apiUrl).host else message("page.projectLine", project, Url(apiUrl).host) }
 
 /** The work items of the tracker as the cache has them, by number. */
 internal suspend fun Reached.cached(store: LocalStore): Map<Long, WorkItem> =
     withContext(Dispatchers.IO) { store.workItems(profile.deliveryTracker.apiUrl, profile.deliveryTracker.project).associateBy { it.number } }
 
-/** The state of the mode of the tracker [of] in a card, as a chip beside its name, with its button, on the page "Synchronise", and the [words] of the example that would be written there (dry-run R4, product R4). */
-internal fun FlowContent.dryRunState(of: Reached, on: Boolean, words: List<ExampleWord>, viewer: Viewer?) = section("card state") {
+/** The state of the mode of the tracker [of] in a card, as a chip beside its name, with its button, on the page "Synchronise", and the [words] of the example that would be written there (dry-run R4, product R4); one [beside] others has a name, whatever the profile says. */
+internal fun FlowContent.dryRunState(of: Reached, on: Boolean, words: List<ExampleWord>, viewer: Viewer?, beside: Boolean = false) = section("card state") {
     val forced = of.dryRun.forced
     val delivery = of.profile.deliveryTracker
     // The option of the command line holds every tracker: its card names none (dry-run R3).
-    val name = of.name.takeUnless { forced }
+    val name = (of.name ?: message("dryRun.items").takeIf { beside }).takeUnless { forced }
     id = of.place("dry-run")
     h2 {
         +message("dryRun.name")
@@ -276,7 +315,7 @@ internal fun FlowContent.dryRunState(of: Reached, on: Boolean, words: List<Examp
         return@section
     }
     p { +message(if (on) "dryRun.on" else "dryRun.off") }
-    if (on) note { +message("dryRun.on.hint", delivery.project, Url(delivery.apiUrl).host) }
+    if (on) note { +Url(delivery.apiUrl).host.let { host -> if (delivery.followed) message("dryRun.on.hint.requests", host) else message("dryRun.on.hint", delivery.project, host) } }
     writtenWords(words, of.profile, viewer)
     form(action = of.at("/sync/dry-run"), method = FormMethod.post) {
         hiddenInput(name = "state") { value = if (on) "off" else "on" }

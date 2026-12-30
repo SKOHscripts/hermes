@@ -384,6 +384,24 @@ class SameWorkPagesTest {
         assertFalse("No work item of the product is named" in visible(client.page("/product/closest")))
     }
 
+    /** product R21, R22: a tracker that is there for its links alone, in no list, is compared all the same; one that is not in the links is not, whatever lists it. */
+    @Test
+    fun comparesATrackerOfTheLinksAlone() {
+        holdTheSameWork()
+        fun with(parts: String) = reached(productOf(tracker("app", """, "access": "write""""), tracker("lib", """, "parts": [$parts]"""), tracker("site")))
+        pages(with("\"links\"")) { client ->
+            assertEquals(listOf("lib#7"), table(client.page("/product/closest?item=app%2312"), "closest-items").map { it[0].substringBefore(' ') })
+            assertEquals(listOf("app#12"), table(client.page("/product/closest?item=lib%237"), "closest-items").map { it[0].substringBefore(' ') })
+            val proposed = visible(table(client.page()).joinToString())
+            assertTrue("lib#7" in proposed && "app#12" in proposed, proposed)
+            assertFalse("lib#7" in visible(client.page("/work-items")))
+        }
+        pages(with("\"backlog\"")) { client ->
+            assertEquals(emptyList(), table(client.page("/product/closest?item=app%2312"), "closest-items"))
+            assertFalse("lib#7" in client.page())
+        }
+    }
+
     /** product R28: the choice of a label for a subject opens on the closest by the texts of their work items, and selects none. */
     @Test
     fun ordersTheLabelsByTheirTexts() = pages { client ->

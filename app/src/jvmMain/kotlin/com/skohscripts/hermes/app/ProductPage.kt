@@ -66,7 +66,7 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
         get("/product") {
             if (trackers.size < 2) return@get call.respond(HttpStatusCode.NotFound)
             val day = today()
-            val items = withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) } }
+            val items = same.found().let { named -> withContext(Dispatchers.IO) { store.itemsOf(trackers, named) } }
             val (rows, waits) = withContext(Dispatchers.IO) { trackers.map { trackerRow(it, items.getValue(it), store, day) } to waitingRows(trackers, items, store, day) { times(it, call.viewer, Day.parse("$day")) } }
             val (book, lines) = withContext(Dispatchers.IO) { store.releaseBook(trackers, items)!!.let { book -> book to book.counts.map { book.line(it, Day.parse("$day")) } } }
             val releases = store.datedReleases(trackers, items, lines, Day.parse("$day"), call.viewer, waits)

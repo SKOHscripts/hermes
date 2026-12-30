@@ -3,13 +3,21 @@ package com.skohscripts.hermes.providers.redmine
 import com.skohscripts.hermes.conformance.FakeRedmine
 import com.skohscripts.hermes.conformance.RedmineChange
 import com.skohscripts.hermes.conformance.RedmineIssue
+import com.skohscripts.hermes.conformance.RedmineRelation
 import com.skohscripts.hermes.conformance.RedmineVersion
 import com.skohscripts.hermes.core.Capability
+import com.skohscripts.hermes.core.CurrentRole
+import com.skohscripts.hermes.core.DescriptionWrites
+import com.skohscripts.hermes.core.Link
+import com.skohscripts.hermes.core.LinkType
+import com.skohscripts.hermes.core.LinkedItem
+import com.skohscripts.hermes.core.NativeLinks
 import com.skohscripts.hermes.core.TrackerError
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemChange
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.writes
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -21,6 +29,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -194,14 +203,58 @@ class RedmineProjectTest {
         assertEquals(history.milestoneEvents, tracker.milestoneEvents(12))
     }
 
-    /** providers R58: the connector of a project writes nothing, whatever is asked. */
+    /** providers R58, R62: the connector of a project writes the links alone: no other field of an issue, whatever is asked, and no description without what guards it. */
     @Test
-    fun writesNothing() = runTest {
+    fun writesNothingElse() = runTest {
         fake.put(issue(1))
         assertTrue(!tracker.writes)
-        assertEquals("the tracker does not support writes", assertFailsWith<TrackerException> { tracker.update(1, WorkItemChange(description = "x")) }.message)
-        assertEquals("the tracker does not support comments", assertFailsWith<TrackerException> { tracker.comments(1) }.message)
-        assertTrue(Capability.LINKS !in tracker.capabilities)
+        assertTrue(Capability.DESCRIPTION_WRITES !in tracker.capabilities)
+        fun refusal(what: suspend () -> Unit): suspend () -> String? = { assertFailsWith<TrackerException> { what() }.message }
+        assertEquals("the tracker does not support description writes", refusal { tracker.update(1, WorkItemChange(description = "x")) }())
+        for (change in listOf(WorkItemChange(open = false), WorkItemChange(description = "x", milestoneId = 3), WorkItemChange(assigneeIds = listOf(1)), WorkItemChange()))
+            assertEquals("the tracker does not support writes", refusal { writing.update(1, change) }(), "$change")
+        assertEquals("the tracker does not support writes", refusal { writing.removeLink(1, 1) }())
+        assertEquals("the tracker does not support comments", refusal { tracker.comments(1) }())
         assertEquals(0, fake.writeAttempts)
+    }
+
+    private val copies = mutableListOf<Pair<String, String>>()
+    private val writing = RedmineProject(API, "billing", { KEY }, redmineClient(fake), descriptionWrites = DescriptionWrites(Markers("<!-- S -->", "<!-- /S -->"), listOf("Blocked by")) { id, old -> copies += id to old })
+
+    /** providers R62: the relations come with the issues, each as what it is for the issue that holds it, whichever end the server names first; one of another kind is a relation too. */
+    @Test
+    fun readsTheRelations() = runTest {
+        for (id in 1L..5L) fake.put(issue(id))
+        fake.relations += listOf(RedmineRelation(1, 2, "blocks"), RedmineRelation(3, 1), RedmineRelation(4, 1, "duplicates"))
+        fun at(vararg numbers: Long) = numbers.map { LinkedItem("$API/issues/$it") }
+        val links = listOf(NativeLinks(1, blocks = at(2), relatesTo = at(3, 4)), NativeLinks(2, blockedBy = at(1)), NativeLinks(3, relatesTo = at(1)), NativeLinks(4, relatesTo = at(1)))
+        assertEquals(links, tracker.page().links)
+        assertEquals(links, tracker.nativeLinks())
+        assertEquals(listOf(Link(1, 2, null, LinkType.BLOCKS), Link(2, 3, null, LinkType.RELATES_TO), Link(3, 4, null, LinkType.RELATES_TO)), tracker.links(1))
+        assertEquals(listOf(Link(1, 1, null, LinkType.IS_BLOCKED_BY)), tracker.links(2))
+        assertEquals(emptyList(), tracker.links(5))
+    }
+
+    /** providers R62: two issues are related, or one blocks the other, by a relation; the description is guarded, and a copy of the one before is kept; a role that may not write sends nothing. */
+    @Test
+    fun writesTheLinks() = runTest {
+        for (id in 1L..3L) fake.put(issue(id).copy(description = "Goal !plan.png!"))
+        writing.linkTo(1, "billing", 2, blocks = false)
+        writing.linkTo(1, "billing", 3, blocks = true)
+        assertEquals(listOf(RedmineRelation(1, 2, "relates"), RedmineRelation(3, 1, "blocks")), fake.relations)
+        // Redmine refuses a second relation between two issues.
+        assertIs<TrackerError.HttpStatus>(assertFailsWith<TrackerException> { writing.linkTo(2, "billing", 1, blocks = false) }.reason)
+
+        assertEquals("Goal !plan.png!\n\nRelated", writing.update(1, WorkItemChange(description = "Goal !plan.png!\n\nRelated")).description)
+        assertEquals("Goal !plan.png!\n\nRelated", fake.description(1))
+        assertEquals(listOf("1" to "Goal !plan.png!"), copies)
+        val sent = fake.writeAttempts
+        assertFailsWith<TrackerException> { writing.update(1, WorkItemChange(description = "Goal\n\nRelated")) }
+        withContext(CurrentRole(setOf("project.view"))) {
+            assertFailsWith<TrackerException> { writing.linkTo(2, "billing", 3, blocks = false) }
+            assertFailsWith<TrackerException> { writing.update(2, WorkItemChange(description = "Goal !plan.png! x")) }
+        }
+        assertEquals(sent, fake.writeAttempts)
+        assertEquals(1, copies.size)
     }
 }

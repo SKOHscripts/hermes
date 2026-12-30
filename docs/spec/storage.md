@@ -91,7 +91,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - **R5.** When a write path hands the store the previous text of a description it is about to rewrite, HERMES saves
   that text with the time of the save, and keeps the 20 newest backups of that item, deleting the older ones in the
   same transaction (GRD-07 for a work item, GRD-14 for a request). Every text handed is saved, an empty one or one
-  equal to the newest backup included.
+  equal to the newest backup included. Whether a project has backups tells that HERMES wrote its descriptions (`dry-run.md` R2).
 - **R6.** When two items have the same number in two projects, or the same project path on two trackers, HERMES keeps
   their backups apart: an item is identified by its tracker, its project and its reference in that project.
 - **R7.** When the application reads the backups of an item, HERMES returns them newest first, each with its text and
@@ -120,12 +120,13 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   read as delivered until the next refresh.
 - **R34.** When a refresh of a tracker of a product of several reads the links of its work items (`product.md` R18),
   HERMES keeps them after the cache (R16), in place of those of the project: for each, the number of the work item,
-  whether the other end is its parent, blocks it, is blocked by it, is related to it by a native link or is mentioned (`product.md` R20), the web address
+  whether the other end is its parent, blocks it, is blocked by it, is related to it by a native link or is mentioned (`product.md` R20; a request that
+  HERMES reads whole and that a blocked-by section names is kept so too, `product.md` R77), the web address
   of the other end, empty when the tracker hides it, and its title and state when the tracker gave them. The links of
   a work item that the cache does not hold are left out. When the tracker refuses them, the last ones stay, beside the
   mentions of what was read, and what it said is the setting `links.failure` (R17), empty after a reading that went
-  well. A refresh that does not ask for them, such as the one after a write, changes none, and a native link that HERMES
-  writes is added to them (`product.md` R24). A file older than version
+  well. A refresh that does not ask for them, such as the one after a write, changes none, and a link that HERMES
+  writes, native or in a description, is added to them (`product.md` R24). A file older than version
   10 has none. The store gives them back by number, and the web address of one cached work item, which says where the
   project stands. A refresh of a product of several also keeps, as the setting `links.moved` (R17), by number, the web
   address of what each work item that it left out became (`product.md` R11), whether or not it reads the links; the
@@ -206,6 +207,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   - The **whole reading** starts when R28 would refresh a tracker that was never read, and runs beside the refreshes and the synchronisations: no
     page nor reading waits for it. Each page is kept as soon as it is read, with the place of the next one, apart from the cache: no page and no
     figure counts a part of a project. A reading that HERMES stopped, or that failed, goes on from that place.
+  - The links that come with a page (`providers.md` R62) are kept with it, whatever the parts of the tracker (`product.md` R48), and those of a work item read again take the place of what was kept of it, at
+    both ends: a link that is gone from the tracker leaves with the next change of either.
   - Meanwhile the chip of R29 says how far it is: "HERMES is reading the project for the first time: 12,400 of 48,000 work items read. The
     pages show them once it has finished.", and so do the notice of "Refresh", which is no failure, the page "Product" (`product.md` R77), the line of the tracker on the home page and its card on "Settings"
     (`settings.md` R19).
@@ -220,8 +223,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   - It waits as long as a busy tracker asks (`product.md` R9), five times in a row at most, a minute when the tracker does not say. Another error is
     said once, as in R29, and the reading goes on by itself after the 15 minutes of R28.
   - A page on which none of its work items can appear does not read them all: those alone that a link, an answer or "To do" (`work-queues.md` R43) names, by
-    their number. So do the links of a tracker whose requests are only followed (`product.md` R77), whatever the page. The list that somebody asks for of such a tracker
-    (`product.md` R48) reads its open work items alone.
+    their number. So do the links of a tracker whose requests are only followed (`product.md` R77), whatever the page. The pages that cover the
+    whole product, "Product", "Releases", "Report" and the closest work items among them, read such a tracker so too: what they show of it is tied to a work item of another one.
+    The list that somebody asks for of such a tracker (`product.md` R48) reads its open work items alone.
   - A large project takes seconds to write, during which SQLite lets nobody read the file: a page asked meanwhile waits, 30 s at most, in place of the
     3 s of the driver, after which it failed.
   - With `refreshAfterHours` at 0, a whole reading that is due starts at a "Refresh", and at nothing else; HERMES being stopped, the next "Refresh" goes on
@@ -475,27 +479,31 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     meanwhile answers in 1.7 s at most;
   - `hermes.db` weighs 109 to 143 MB, twice the project, as its whole reading stood beside the cache, and `learning.db` 61 to 73 MB;
   - in the background, with learning on, the texts are compared and the learned figures are there 15 to 44 s after the first reading, the pages saying meanwhile that HERMES compares;
-  - "Refresh" takes 5 to 9 s when nothing changed there, half of the texts naming other work items or not.
+  - "Refresh" takes 5 to 11 s when nothing changed there, half of the texts naming other work items or not.
 
   The pages depend on the parts of the tracker (`product.md` R77), whose requests are on the lists or are only followed, one of them taken in "To do":
 
   | Page | Only followed | On the lists |
   | --- | --- | --- |
-  | "/" | 25 ms | 40 ms, 1.7 s the first time after a refresh |
-  | "To do", "Work items" | 60 to 140 ms; the bound is 1 s | 1.3 to 2.2 s |
-  | "Releases", "Report", "Themes" | 25 to 150 ms | 0.6 to 3.3 s |
-  | "Product", the similar work of a work item | 0.7 to 1.8 s | 0.7 to 1.6 s |
-  | the similar work of a title, "Load", "Links", "What HERMES sees" | 10 to 60 ms | 10 to 60 ms |
+  | "/" | 30 ms, 0.2 s the first time after a refresh | 40 ms, 1.7 to 3.4 s the first time |
+  | "To do", "Work items" | 60 to 180 ms; the bound is 1 s | 1.3 to 2.8 s |
+  | "Releases", "Report", "Themes" | 25 to 180 ms | 0.6 to 3.7 s |
+  | "Product" | 95 to 130 ms; the bound is 1 s | 1.3 to 1.6 s |
+  | the closest work items of one | 0.5 to 0.6 s | 0.8 to 1.1 s |
+  | the similar work of a title, "Load", "Links", "What HERMES sees" | 10 to 80 ms | 10 to 70 ms |
+
+  These times are those of the pages once HERMES has learned what it can. While it still learns, or beside other work of the machine, they were up to three
+  times as long: 0.3 s for "Product", 0.5 s for "To do", 0.9 s for "Releases" and 1.3 s for the closest work items.
 
 - **The memory for the requests of a project** (R38), by the heap; what is held was measured after a collection, on 2026-12-30:
 
   | Heap | Only followed | On the lists |
   | --- | --- | --- |
   | 512 MB | 50,000, 200 MB held | 25,000, 184 MB held; with 50,000 the pages run out of memory |
-  | 1 GB | 100,000, 305 MB held | 50,000, 286 MB held; 100,000 are read, then the pages run out of memory |
+  | 1 GB | 100,000, 305 MB held | 50,000, 286 to 367 MB held; 100,000 are read, then the pages run out of memory |
   | 2 GB | not measured | 100,000, 556 MB held |
 
-  With 100,000 requests the first reading asks 1,000 times, so 9 to 18 minutes on such a tracker, "Product" takes 3 to 5.5 s and "Refresh" 17 s. The test of a tracker says what the
+  With 100,000 requests the first reading asks 1,000 times, so 9 to 18 minutes on such a tracker, the pages take no longer when they are only followed, and "Refresh" takes 15 to 17 s. The test of a tracker says what the
   memory of the computer holds (`settings.md` R20).
 
 ### Success criteria
@@ -576,7 +584,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - R5: 25 saves of one item keep the 20 newest; an empty text and a text equal to the newest one are saved, in the
   order of saving when they share an instant; the time comes from the store's clock (`StorageTest.kt::keepsTheTwentyNewestBackupsOfAnItem`).
 - R6: the same number in two projects, and the same project on two trackers, keep separate backups and separate
-  counts of 20 (`StorageTest.kt::keepsBackupsApartByTrackerProjectAndItem`).
+  counts of 20, and only the project that has backups says so (`StorageTest.kt::keepsBackupsApartByTrackerProjectAndItem`).
 - R7: backups read newest first; an unknown item has none
   (`StorageTest.kt::keepsTheTwentyNewestBackupsOfAnItem`).
 - R8: a save that fails while deleting the oldest backup raises, and the 20 backups of the item are unchanged
@@ -646,7 +654,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`PagedReadingTest.kt::waitsAsTheTrackerAsks`, `PagedReadingTest.kt::startsAgainAfterAFailure`); a tracker that HERMES does not read by itself
   (`PagedReadingTest.kt::startsWhenAsked`); the history (`PagedReadingTest.kt::readsThePastOfTheOpenOnes`) and what is learned without that of the closed ones
   (`PagedReadingTest.kt::learnsWhenItsWorkItemsAreClosed`); the pages kept apart
-  (`StorageTest.kt::keepsPagesBesideTheCache`); a page that waits for a long writing (`StorageTest.kt::waitsForALongWriting`); the work items read by their number, and the open ones alone
+  with their links (`StorageTest.kt::keepsPagesBesideTheCache`), which a refresh replaces at both ends (`PagedReadingTest.kt::replacesTheRelations`); a page that waits for a long writing (`StorageTest.kt::waitsForALongWriting`); the work items read by their number, and the open ones alone
   (`StorageTest.kt::readsWorkItemsByTheirNumber`); the budget, measured on request (`FollowedBudgetTest.kt::holdsTensOfThousandsOfRequests`).
 - R19: the bounds at first sight, and no day for what an item does not hold
   (`EntryDaysTest.kt::boundsTheEntryDaysAtFirstSight`); a day that stays, changes, is filled and goes, each of the
@@ -810,6 +818,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `addStateDurations` | `tracker`, `project`, `stays: List<Stay>` | nothing; those left more than 550 days ago are left out (R25, R27) |
 | `addSnapshot` | `tracker`, `project`, `day`, `release`, `open`, `closed` | nothing; throws when the release has a snapshot of that day (R27) |
 | `descriptionBackups` | `tracker`, `project`, `item` | `List<DescriptionBackup>`, newest first |
+| `hasDescriptionBackups` | `tracker`, `project` | whether the project has a backup |
 | `reading` | none | the rank of a reading, a `Long` to take before the tracker is read (R16, R18) |
 | `replaceProjectCache` | `tracker`, `project`, `items: List<WorkItem>`, `milestones: List<Milestone>`, `track: EntryTracking = NO_TRACKING`, `since: Long`, the rank of the reading, a new one without it | the pruned count, `null` when a reading that began later was kept already (R16); throws on failure (R11) |
 | `saveWorkItem` | `tracker`, `project`, `item: WorkItem`, `track: EntryTracking = NO_TRACKING` | nothing; throws on failure (R18) |
@@ -833,8 +842,8 @@ The version is SQLite's `PRAGMA user_version`.
 | `replaceItemLinks` | `tracker`, `project`, `links: List<ItemLink>` | nothing; one transaction (R34) |
 | `saveItemLink` | `tracker`, `project`, `link: ItemLink` | nothing: added to those of the project, or in place of the same one (R34) |
 | `workItemAddress` | `tracker`, `project` | the web address of a cached work item, or `null` (R34) |
-| `savePage` | `tracker`, `project`, `items: List<WorkItem>`, `parents: Map<Long, Long>` | nothing; one transaction, which adds them to those kept beside the cache, or replaces them there (R38) |
-| `pagesRead`, `forgetPages` | `tracker`, `project` | what `savePage` kept, the work items and their parents; nothing (R38) |
+| `savePage` | `tracker`, `project`, `items: List<WorkItem>`, `parents: Map<Long, Long>`, `links: List<ItemLink>` | nothing; one transaction, which adds them to those kept beside the cache, or replaces them there (R38) |
+| `pagesRead`, `forgetPages` | `tracker`, `project` | what `savePage` kept, the work items, their parents and their links; nothing (R38) |
 | `refreshedAt` | `tracker`, `project` | `Instant?` |
 | `setting` | `tracker`, `project`, `key` | `String?` |
 | `saveSetting` | `tracker`, `project`, `key`, `value` | nothing |

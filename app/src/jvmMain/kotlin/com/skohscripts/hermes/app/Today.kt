@@ -173,7 +173,7 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
     private suspend fun links(closed: Set<Long>): List<TodayLine> = withContext(Dispatchers.IO) {
         val last = trackers.flatMap { one -> one.profile.deliveryTracker.let { store.history(it.apiUrl, it.project, HISTORY_SHOWN) } }
             .filter { it.source == "sync" }.let(::historyRuns).groupBy { Instant.parse(it.start) }.maxByOrNull { it.key }
-        val held = trackers.heldBack().takeIf { blocks -> blocks.isNotEmpty() && (last == null || last.key < blocks.first().second.at) }
+        val held = trackers.with(sync.requestsAt).heldBack().takeIf { blocks -> blocks.isNotEmpty() && (last == null || last.key < blocks.first().second.at) }
         val profile = trackers.linked.profile
         val rows = if (profile.requestTracker == null) emptyList() else sync.links.all().map { linkRow(it, closed, profile.stakeholders) }
         val unrated = LinkFilters(myPriorities = listOf(NOT_RATED), remainingOnly = true)

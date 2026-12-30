@@ -3,6 +3,7 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.BlockerStatus
+import com.skohscripts.hermes.core.learning.OwnWriting
 import com.skohscripts.hermes.core.learning.Resemblance
 import com.skohscripts.hermes.core.product.Alike
 import com.skohscripts.hermes.core.product.AnsweredPair
@@ -161,8 +162,8 @@ internal class Drawn<T : Any>(
     }
 }
 
-/** Those whose work items may be the same work as one of another (product R21): their texts are compared, and they take part in the links. */
-internal fun compared(trackers: List<Reached>) = trackers.filter { it.isCompared && Part.LINKS in it.profile.deliveryTracker.parts }
+/** Those whose work items may be the same work as one of another (product R21): those that take part in the links, whatever their other parts. */
+internal fun compared(trackers: List<Reached>) = trackers.filter { Part.LINKS in it.profile.deliveryTracker.parts }
 
 /** The work items of the [product] whose texts are compared (product R21). */
 internal class SameWorks(private val product: List<Reached>, private val store: LocalStore, today: () -> LocalDate) {
@@ -173,9 +174,10 @@ internal class SameWorks(private val product: List<Reached>, private val store: 
 
     private val texts = Drawn<Compared>(trackers, store, today) { items, day, _ ->
         val since = "${day.minusDays(LIVE_DAYS)}"
+        val wrote = OwnWriting(product.map { it.profile })
         val live = items.filterValues { it.state == WorkItemState.OPEN || it.closedAt.orEmpty().take(since.length) >= since }.keys
         // Their habits are those of each tracker: each is prepared on its own.
-        val written = items.entries.groupBy({ it.key.tracker }) { it.toPair() }.values.map { all -> async { ownTexts(all.toMap()) } }.awaitAll().fold(emptyMap<ItemRef, String>()) { sum, one -> sum + one }
+        val written = items.entries.groupBy({ it.key.tracker }) { it.toPair() }.values.map { all -> async { ownTexts(all.toMap(), wrote) } }.awaitAll().fold(emptyMap<ItemRef, String>()) { sum, one -> sum + one }
         val resemblance = Resemblance(written.values.asSequence())
         Compared(alike(items, live, written, resemblance), written, resemblance)
     }
@@ -188,6 +190,9 @@ internal class SameWorks(private val product: List<Reached>, private val store: 
 
     /** What is known now, `null` before the first comparison. */
     suspend fun now(): Compared? = if (compares) texts.now() else null
+
+    /** Those that look like one of another tracker: what a page reads of a tracker whose work items it does not list. */
+    suspend fun found(): Set<ItemRef> = now()?.found.orEmpty().flatMap { listOf(it.one, it.other) }.toSet()
 
     /** What HERMES proposes among the cached [items], tied by their [links], the closest first (product R21); `null` while it compares them for the first time. */
     suspend fun proposals(items: Map<Reached, List<WorkItem>>, links: Map<Reached, TrackerLinks>): List<Proposed>? {
@@ -238,7 +243,7 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
     val answering = Mutex()
     val profiles = trackers.map { it.profile }
 
-    /** Every cached work item of the product, by its name. */
+    /** These work items of the product, by their names. */
     fun cached(items: Map<Reached, List<WorkItem>>) = items.flatMap { (one, all) -> all.map { one.ref(it.number) to it } }.toMap()
 
     /**
@@ -250,7 +255,7 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
         val named = refs.joinToString(", ")
         val answers = store.answersOf(profiles)
         val given = answers.firstOrNull { it.pair == refs.toSet() }
-        val items = trackers.associateWith { store.workItemsOf(it) }
+        val items = store.itemsOf(trackers, same.found() + refs)
         fun told(key: String, sent: List<LinkOutcome>, words: String): Told {
             val text = message(key, named, words)
             // A dry run says that nothing was sent: so it must be.
@@ -282,7 +287,7 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
             "refused" -> Said.REFUSED to false
             "same" -> Said.SAME_WORK to false
             "moved", "moved-back" -> Said.MOVED to (what == "moved-back")
-            "related" -> Said.RELATED to false
+            "related", "related-back" -> Said.RELATED to (what == "related-back")
             "blocks", "blocked" -> Said.BLOCKS to (what == "blocked")
             else -> return null
         }
@@ -316,12 +321,14 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
         if (trackers.size < 2) return@get call.respond(HttpStatusCode.NotFound)
         val asked = call.request.queryParameters["item"].orEmpty().trim()
         val ref = ItemRef.parse(asked)
-        val cached = withContext(Dispatchers.IO) { cached(trackers.associateWith { store.workItemsOf(it) }) }
-        fun known(one: ItemRef?) = cached[one]?.takeIf { compared(trackers).any { it.name == one!!.tracker } }
-        val item = known(ref)
         val with = call.request.queryParameters["with"].orEmpty().trim()
+        suspend fun read(refs: Collection<ItemRef>) = withContext(Dispatchers.IO) { cached(store.itemsOf(trackers, refs.toSet())) }
+        val asCached = read(listOfNotNull(ref, ItemRef.parse(with)))
+        fun known(one: ItemRef?) = asCached[one]?.takeIf { compared(trackers).any { it.name == one!!.tracker } }
+        val item = known(ref)
         val named = ItemRef.parse(with)?.takeIf { known(it) != null && it.tracker != ref?.tracker }
         val near = item?.let { same.closest(ref!!, named) }
+        val cached = near.orEmpty().map { it.ref }.let { close -> if (asCached.keys.containsAll(close)) asCached else read(asCached.keys + close) }
         val answers = if (item == null) emptyList() else withContext(Dispatchers.IO) { store.answersOf(profiles) }.filter { ref in it.pair }
         val held = withContext(Dispatchers.IO) { links.held(answers, cached) }
         val taking = call.taking(trackers, store)
@@ -394,7 +401,7 @@ private fun FlowContent.closestTable(ref: ItemRef, item: WorkItem, near: List<Cl
                 if (given != null) +"${given.one} ${message("sameWork.said.${given.said}")} ${given.other}${where(given, held[given])}"
                 else form(action = SAME_WORK_PAGE, method = FormMethod.post, classes = "controls") {
                     hiddenInput(name = "by") { value = "hand" }
-                    pairAnswer(ref, one.ref, "same", links)
+                    pairAnswer(ref, one.ref, null, links)
                 }
                 taking?.offer(this, one.ref, cached[one.ref])
             }
@@ -492,8 +499,11 @@ private fun FlowContent.answerForm(one: Proposed, name: String, links: Confirmed
     answerButton("refuse", message("sameWork.refuse"), refs)
 }
 
-/** What the work item [first] is for the [second], one to choose, each with where the [links] write it, then what stays in HERMES, once (product R23, R24). */
-private fun FORM.pairAnswer(first: ItemRef, second: ItemRef, chosen: String, links: ConfirmedLinks) {
+/**
+ * What the work item [first] is for the [second], one to choose, each with where the [links] write it, then what stays in HERMES, once (product R23, R24): the [chosen] one first,
+ * else "related" beside a request, which is seldom the very same work.
+ */
+private fun FORM.pairAnswer(first: ItemRef, second: ItemRef, chosen: String?, links: ConfirmedLinks) {
     val refs = listOf(first, second)
     for (ref in refs) hiddenInput(name = "item") { value = "$ref" }
     fun choice(value: String, said: Said, one: ItemRef, other: ItemRef): Pair<String, String> {
@@ -501,16 +511,16 @@ private fun FORM.pairAnswer(first: ItemRef, second: ItemRef, chosen: String, lin
         val place = links.places(said, one, other).firstOrNull()
         return listOfNotNull(value, place?.name?.lowercase()).joinToString(" ") to if (place == null) text else "$text${colon()}${placeWords(place, one, other)}"
     }
-    val choices = listOf(
-        choice("same", Said.SAME_WORK, first, second), choice("moved", Said.MOVED, first, second), choice("moved-back", Said.MOVED, second, first),
-        choice("related", Said.RELATED, first, second), choice("blocks", Said.BLOCKS, first, second), choice("blocked", Said.BLOCKS, second, first),
-    )
+    val related = links.related(first, second).map { (one, other) -> choice(if (one == first) "related" else "related-back", Said.RELATED, one, other) }
+    val choices = listOf(choice("same", Said.SAME_WORK, first, second), choice("moved", Said.MOVED, first, second), choice("moved-back", Said.MOVED, second, first)) +
+        related + listOf(choice("blocks", Said.BLOCKS, first, second), choice("blocked", Said.BLOCKS, second, first))
+    val shown = chosen ?: if (refs.any(links::follows)) related.first().first.substringBefore(' ') else "same"
     select {
         name = "as"
         attributes["aria-label"] = "${message("sameWork.as")}${colon()}${refs.joinToString(", ")}"
         for ((value, text) in choices) option {
             this.value = value
-            if (value.substringBefore(' ') == chosen) selected = true
+            if (value.substringBefore(' ') == shown) selected = true
             +text
         }
     }

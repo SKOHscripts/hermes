@@ -70,7 +70,7 @@ data class Milestone(
 /** A member of the project, inherited members included (providers R8). */
 data class Member(val id: Long, val username: String, val name: String)
 
-/** A link of a work item to another one (providers R8); [linkId] names it for its removal (R11). */
+/** A link of a work item to another one (providers R8); [linkId] names it for its removal (R11), and [projectId] is `null` for a tracker whose numbers are those of its whole server. */
 data class Link(val linkId: Long, val number: Long, val projectId: Long?, val type: LinkType)
 
 enum class LinkType { RELATES_TO, BLOCKS, IS_BLOCKED_BY }

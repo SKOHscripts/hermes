@@ -23,15 +23,17 @@ private const val STAKEHOLDERS = "priorities.stakeholders"
 
 /**
  * The words of the example that a synchronisation would write to this tracker (dry-run R4), of those that its profile
- * still holds (skeleton R25): the labels of the dependency run; when it is the tracker of the [links] (product R8),
+ * still holds (skeleton R25): the labels of the dependency run; when it is the tracker of the page "Links", [ofLinks] (product R8),
  * theirs too, once the address of the request tracker is no longer the example's, where nothing answers; and from then
- * on the names that the steering shows. Of a tracker that HERMES only reads, only the requests get a word: these names.
+ * on the names that the steering shows, which are all that the [desk] of the requests gets.
  */
-internal suspend fun Reached.wordsWritten(store: LocalStore, links: Boolean): List<ExampleWord> {
-    val linked = links && profile.requestTracker?.apiUrl.let { it != null && it != profile.example?.requestTracker?.apiUrl }
+internal suspend fun Reached.wordsWritten(store: LocalStore, ofLinks: Reached, desk: Reached? = null): List<ExampleWord> {
+    val steers = ofLinks.profile.requestTracker?.apiUrl.let { it != null && it != ofLinks.profile.example?.requestTracker?.apiUrl }
+    if (this === desk) return ofLinks.profile.exampleWords().filter { it.key == STAKEHOLDERS && steers && ofLinks.profile.requestTracker?.steeringSection != null }
+    val linked = this === ofLinks && steers
     fun written(key: String) = when (key) {
         "requestTracker.versionLabelPrefix", "priorities.arbitrateLabel" -> linked && tracker.writes
-        STAKEHOLDERS -> linked && ((tracker.writes && profile.priorities?.steeringBlock != null) || profile.requestTracker?.steeringSection != null)
+        STAKEHOLDERS -> linked && tracker.writes && profile.priorities?.steeringBlock != null
         else -> tracker.writes && key.startsWith("dependencies.")
     }
     // The cache is not read for whoever has replaced them.
@@ -39,9 +41,9 @@ internal suspend fun Reached.wordsWritten(store: LocalStore, links: Boolean): Li
     return profile.exampleWords(borne = cached(store).values.flatMapTo(HashSet()) { it.labels }).filter { written(it.key) }
 }
 
-/** The words that the card of each of these trackers names, the links being those of the tracker [ofLinks]; all of them on the one card of the option of the command line (dry-run R3, R4). */
-internal suspend fun List<Reached>.wordsWritten(store: LocalStore, ofLinks: Reached): Map<Reached, List<ExampleWord>> {
-    val words = associateWith { it.wordsWritten(store, links = it === ofLinks) }
+/** The words that the card of each of these trackers names, the links being those of the tracker [ofLinks] and the requests those of the [desk]; all of them on the one card of the option of the command line (dry-run R3, R4). */
+internal suspend fun List<Reached>.wordsWritten(store: LocalStore, ofLinks: Reached, desk: Reached?): Map<Reached, List<ExampleWord>> {
+    val words = associateWith { it.wordsWritten(store, ofLinks, desk) }
     return if (ofLinks.dryRun.forced) words.mapValues { words.values.flatten().distinct() } else words
 }
 

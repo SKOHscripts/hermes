@@ -174,4 +174,12 @@ class SuggestionsTest {
         assertNull(tired.trial.level)
         assertEquals(Verdict.REFUSED, tired.trial.verdict)
     }
+
+    /** machine-learning R29: beyond 5,000 work items, the open ones are read, then the closed ones, the latest first. */
+    @Test
+    fun readsTheLatestWorkItems() {
+        val items = (1L..6L).map { WorkItem(it, "Item $it", if (it <= 2) WorkItemState.OPEN else WorkItemState.CLOSED, "", createdAt = "2026-01-0${7 - it}T08:00:00Z") }
+        assertEquals(listOf(1L, 2L, 3L, 4L), items.latest(4).map { it.number })
+        assertEquals(items, items.latest(6))
+    }
 }

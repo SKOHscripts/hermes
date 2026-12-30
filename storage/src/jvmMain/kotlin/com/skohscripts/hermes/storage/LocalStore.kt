@@ -100,6 +100,9 @@ class LocalStore private constructor(
             DescriptionBackup(text, Instant.ofEpochMilli(savedAt))
         }.executeAsList()
 
+    /** Whether HERMES wrote a description of this project (storage R5): it saves the one before each time. */
+    fun hasDescriptionBackups(tracker: String, project: String): Boolean = database.descriptionBackupQueries.anyOf(tracker, project).executeAsOne()
+
     /**
      * Replaces the cache of a project with what a refresh read, in one transaction, records the time of the refresh
      * and the snapshot of the day, and returns the number of cached items that are no longer listed (storage R9 to
@@ -283,8 +286,8 @@ class LocalStore private constructor(
     /** The project that the pages of a whole reading are kept under, which none has: the pages of HERMES see nothing of them. */
     private fun aside(project: String) = "$project (reading)"
 
-    /** Keeps the [items] of a page of a whole reading, with the numbers of their [parents], beside the cache of the project, which stays as it is (storage R38). */
-    fun savePage(tracker: String, project: String, items: List<WorkItem>, parents: Map<Long, Long>) = database.transaction {
+    /** Keeps the [items] of a page of a whole reading, with the numbers of their [parents] and their other native [links], beside the cache of the project, which stays as it is (storage R38). */
+    fun savePage(tracker: String, project: String, items: List<WorkItem>, parents: Map<Long, Long>, links: List<ItemLink> = emptyList()) = database.transaction {
         val aside = aside(project)
         for (item in items) {
             database.cacheQueries.deleteWorkItem(tracker, aside, item.number)
@@ -292,11 +295,14 @@ class LocalStore private constructor(
         }
         record(tracker, aside, items.map { TrackedItem(it) })
         for ((number, parent) in parents) insertItemLink(tracker, aside, ItemLink(number, LinkKind.PARENT, "$parent"))
+        for (link in links) insertItemLink(tracker, aside, link)
     }
 
-    /** What [savePage] kept of the project: the work items, by number, and their parents. */
-    fun pagesRead(tracker: String, project: String): Pair<List<WorkItem>, Map<Long, Long>> =
-        workItems(tracker, aside(project)) to itemLinks(tracker, aside(project)).associate { it.number to it.other.toLong() }
+    /** What [savePage] kept of the project: the work items, by number, their parents, and their other links. */
+    fun pagesRead(tracker: String, project: String): Triple<List<WorkItem>, Map<Long, Long>, List<ItemLink>> {
+        val (parents, links) = itemLinks(tracker, aside(project)).partition { it.kind == LinkKind.PARENT }
+        return Triple(workItems(tracker, aside(project)), parents.associate { it.number to it.other.toLong() }, links)
+    }
 
     /** Forgets what [savePage] kept of the project. */
     fun forgetPages(tracker: String, project: String) = database.transaction {

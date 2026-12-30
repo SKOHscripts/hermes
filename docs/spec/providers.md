@@ -31,7 +31,7 @@ Status: implemented on 2026-12-18, for the delivery-tracker connector (#66), and
 request-tracker connector (#91) and the comments of a work item (#120), on 2026-12-23 for the hierarchy and the last
 comments of a project (#176), on 2026-12-24 for the command of the shadow run (#214), on 2026-12-26 for the reads of the
 GitHub connector (#46), on 2026-12-27 for its writes (#264) and for what is left of the limit of a tracker (#238), on
-2026-12-30 for the work items of a Redmine project (R58 to R61, #461), which no real Redmine has answered yet; the
+2026-12-30 for the work items of a Redmine project (R58 to R62, #461), which no real Redmine has answered yet; the
 rest of the domain is in the specs that § Out of scope names, and acceptance step A1, the shadow run, was replaced on
 2026-12-26 by a comparison of both versions on a copy of the data (#28). Tickets: #66, #46, #264, #238, #461.
 
@@ -155,9 +155,9 @@ configured address.
 
 - **R9.** When a caller asks a connector what it supports, it gets its capabilities, among "description writes",
   "labels", "milestones", "start dates", "assignees", "links", "related links", "history", "comments", "hierarchy",
-  "attachments", "moved items" and "writes"; reading work items, one by one or all of them, needs none; reading a file needs
+  "attachments", "moved items", "link writes" and "writes"; reading work items, one by one or all of them, needs none; reading a file needs
   "attachments" (R29); any write needs "writes" too, which a tracker that HERMES only reads does not offer
-  (`product.md` R7). The GitLab connector declares all thirteen. When a caller asks for an operation whose capability the
+  (`product.md` R7), or "link writes" alone where HERMES writes only links and descriptions (R62). The GitLab connector declares all fourteen. When a caller asks for an operation whose capability the
   connector does not declare, the connector fails with "the tracker does not support <capability>" before it reads or
   writes anything: reading labels or a label history, or a change that adds or removes labels, needs "labels"; reading
   milestones or a milestone history, or a change of milestone, needs "milestones" (a history needs "history" too), and
@@ -485,8 +485,9 @@ configured address.
   - its author and its assignee are the names that Redmine shows, as it gives no username there. One that holds "@" is
     replaced by "user <id>";
   - its parent is that of the hierarchy (R31).
-  The connector declares the capabilities milestones, history and hierarchy, and nothing else (R9): it writes nothing, and
-  what hides without a capability is hidden (decision 0005). Its key and its errors are those of R19 and R20, with "project <name> was not found" and its like
+  The connector declares the capabilities milestones, history, hierarchy, links, "relates to" links and link writes (R9), and description writes
+  when the profile gives it the rules of R12. It does not declare the writes of a work item, whose other fields it never sends (R62): what hides
+  without a capability is hidden (decision 0005). Its key and its errors are those of R19 and R20, with "project <name> was not found" and its like
   for what is not one issue.
 - **R59.** When HERMES asks for the work items of such a project, the connector gives them page after page, in the order of
   their last change, from a place: the start, or the one that the page before gave. A page holds 100 issues at most, the
@@ -501,6 +502,14 @@ configured address.
 - **R61.** When HERMES reads the history of an issue (R8), the connector reads its journals, one request for one issue, and
   gives the changes of its status, its priority, its tracker and its version as events. What the issue held at first, which
   no journal says, is an event of the day it was created. A change of its category is not read.
+- **R62.** When HERMES reads or writes the links of such a project, the connector uses the **relations** of Redmine:
+  - a relation is a link of R50 on both issues, each other end by its web address: "blocks" one that blocks, and any other kind ("relates",
+    "duplicates", "precedes"…) one that relates. They come with each page of R59
+    (`include=relations`), in the same request; those of one issue come with that issue.
+  - adding a link sends one relation, "relates" from the issue asked or "blocks" from the one that blocks. An error of Redmine, such as the 422 of a pair that
+    has a relation already, is told with its reason (R20).
+  - a change of an issue is refused unless it is that of its **description** alone, which goes through the guard (R13), the copy of R12, then `PUT`
+    with this field alone. Nothing else of an issue is ever sent, no link is removed, no issue is created nor closed: "writes" is the capability named by the error (R9).
 
 #### The network of the application
 
@@ -820,14 +829,17 @@ configured address.
   rules, which the two tests of `skeleton.md` R7 prove.
 
 - R58: an issue with everything, one opened again, one rejected, one of a project under it, one of another project, and
-  what is not given (`RedmineProjectTest.kt::isAWorkItem`); no capability to write, and no request but reads
-  (`RedmineProjectTest.kt::writesNothing`).
+  what is not given (`RedmineProjectTest.kt::isAWorkItem`); the capabilities, and everything refused but a link and a description
+  (`RedmineProjectTest.kt::writesNothingElse`).
 - R59: 250 issues, those of one second included (`RedmineProjectTest.kt::readsPageAfterPage`); one changed, one added and
   one deleted between two pages (`RedmineProjectTest.kt::losesNothingMeanwhile`); an order that is not the one asked for
   (`RedmineProjectTest.kt::refusesAnotherOrder`).
 - R60: ten reads at once, and what a busy server answers (`RedmineProjectTest.kt::asksOneThingAtATime`); a page that does
   not come in time (`RedmineProjectTest.kt::asksASlowServerForLess`).
 - R61: a status, a version and what the issue held at first (`RedmineProjectTest.kt::readsTheHistory`).
+- R62: the relations of a page and of one issue, both ends, another kind included (`RedmineProjectTest.kt::readsTheRelations`); a "relates" and a "blocks"
+  asked from the blocked one, one that is there already, a description with its copy, and one that the guard refuses
+  (`RedmineProjectTest.kt::writesTheLinks`); nothing else (`RedmineProjectTest.kt::writesNothingElse`).
 
 #### Acceptance step (the owner's)
 
@@ -967,12 +979,13 @@ Each feature of the inventory that this spec does not cover is in the spec named
   null)`. Every request goes through `send`, which adds the key and maps the status to R20, and every read through
   `issue(id, children)`, which decodes the `issue` object as JSON elements, since a custom field's value is a text, a
   list or nothing. `leafSubRequests` walks the tree with one read per request, as the reference does.
-- **`providers`**, `redmine/RedmineProject.kt`: `RedmineProject(apiUrl, project, apiKey, client, retries = 3)` (R58 to R61),
+- **`providers`**, `redmine/RedmineProject.kt`: `RedmineProject(apiUrl, project, apiKey, client, retries = 3, descriptionWrites = null)` (R58 to R62),
   a `DeliveryTracker` whose `pages` is itself. `redmine/RedmineApi.kt` is what both Redmine connectors send through: the
   key, the errors of R20, and the turn of R60, one for each address in the process.
 - **`conformance`**, `FakeRedmine.kt`: `FakeRedmine(apiKey)` (R23), a pure handler like `FakeGitLab`, seeded with
   `addRequest(request, parent = null)`; it counts the requests that it receives, and shares `FakeResponse` and `Fault`.
-  `addProject`, `put`, `delete` and `versions` give it projects whose issues it lists, as the documentation of Redmine says (R58, R59). `InMemoryRequestTracker.kt`:
+  `addProject`, `put`, `delete` and `versions` give it projects whose issues it lists, as the documentation of Redmine says (R58, R59), and
+  `relations` holds what ties them (R62). `InMemoryRequestTracker.kt`:
   `InMemoryRequestTracker(requests)` (R22).
 - **`core`**, `Profile.kt`: `Profile.requestTracker: RequestTrackerSettings?` (`provider`, `apiUrl`), its rules in
   `PROFILE_RULES` and in `profiles/profile.schema.json` (R24).
@@ -1041,8 +1054,11 @@ Redmine requests, under the address of the profile:
 | `leafSubRequests` | `GET /issues/<id>.json?include=children`, for the request and for each sub-request down to level 4 |
 | `updateDescription` | `GET`, then `PUT /issues/<id>.json` with `{"issue": {"description": "<text>"}}` |
 | the project (R58) | `GET /projects/<name>.json`, once, for its number: the list of the issues wants a number |
-| `page(place)` | `GET /issues.json?project_id=<n>&subproject_id=*&status_id=*&sort=updated_on,id&offset=<rank>&limit=100`, with `updated_on=>=<time>` from the second place on |
+| `page(place)` | `GET /issues.json?project_id=<n>&subproject_id=*&status_id=*&sort=updated_on,id&include=relations&offset=<rank>&limit=100`, with `updated_on=>=<time>` from the second place on |
 | `count()` | the same list with `limit=1`, for its `total_count` |
+| `links(number)` (R62) | `GET /issues/<id>.json?include=relations` |
+| `addLink(number, target, type)` (R62) | `POST /issues/<id>/relations.json` with `{"relation": {"issue_to_id": <n>, "relation_type": "relates"}}`, or `"blocks"` under the issue that blocks |
+| `update(number, change)` (R62) | `GET`, then `PUT /issues/<id>.json` with `{"issue": {"description": "<text>"}}` |
 | `milestones(projects)` | `GET /projects/<n>/versions.json` for each project that has an issue with a version |
 | `histories`, `labelEvents`, `milestoneEvents` | `GET /issues/<id>.json?include=journals`; once, `GET /issue_statuses.json`, `/enumerations/issue_priorities.json` and `/trackers.json` |
 
@@ -1135,7 +1151,7 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
 | R54 | `GitLabTracker.kt`, `GitHubTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `GitHubTrackerTest.kt`, `TrackerContractTest.kt` |
 | R33 | `ShadowCommand.kt`, `Main.kt` | `ShadowCommandTest.kt` |
 | R23 | `FakeRedmine.kt` | `FakeRedmineTest.kt` |
-| R58 to R61 | `RedmineProject.kt`, `RedmineApi.kt`, `DeliveryTracker.kt` (`ItemPages`), `WorkItem.kt` (`dated`), `Connectors.kt`, `FakeRedmine.kt` | `RedmineProjectTest.kt` |
+| R58 to R62 | `RedmineProject.kt`, `RedmineApi.kt`, `DeliveryTracker.kt` (`ItemPages`), `WorkItem.kt` (`dated`), `Connectors.kt`, `FakeRedmine.kt` | `RedmineProjectTest.kt` |
 | R24 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | R30 | `Network.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `NetworkTest.kt` |
 | R46 | `Advice.kt`, `ProductReader.kt`, `AutoRefresh.kt`, `Theme.kt` | `AdviceTest.kt`, `MilestonesPageTest.kt`, `AutoRefreshTest.kt` |
@@ -1152,7 +1168,12 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
   project, unless its administrator changed it, and a team that cuts its project in parts still follows one. The page "Product" says so.
 - **Not proven on a real Redmine** (2026-12-30, #461): the connector follows the documentation of its API and a synthetic
   one. What to check first: that the list is sorted by `updated_on` then `id`; that `updated_on=>=` takes a time and not only a day; that
-  `subproject_id=*` gives the projects under it; the time that a page of 100 takes; that the key may read `/issue_statuses.json` and the versions.
+  `subproject_id=*` gives the projects under it; the time that a page of 100 takes; that the key may read `/issue_statuses.json` and the versions; that the
+  list gives the relations; whether a new relation moves the `updated_on` of both issues, since one that moves neither is read again at the next
+  whole reading only; which code answers a relation that is there already.
+- **A relation that disappears** (2026-12-30, #461, R62): an issue that comes again brings all its relations, so those that HERMES had of it go first, at both ends.
+- **The section in a request keeps its heading in Markdown** (2026-12-30, #461, R62, `product.md` R73): `## Blocked by` is what HERMES looks for in any text. A Redmine set to
+  Textile shows the "##" as it is; the address below it is a link in both. To be opened again with a team that writes Textile.
 - **Persons by the name that Redmine shows** (2026-12-30, #461, R58): their username is given to an administrator only. Two
   persons of the same name are one account for HERMES.
 - **The histories of GitHub are asked by number, 50 by query** (2026-12-28, #238, R55): aliases on `issue(number:)`, as

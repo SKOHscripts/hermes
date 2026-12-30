@@ -84,7 +84,7 @@ internal fun text(value: JsonElement?): String = when (value) {
 internal fun name(value: JsonElement?): String? = if (value is JsonObject) text(value["name"]) else value?.let { text(it) }
 
 /** The identifier that an object of Redmine holds. */
-internal fun id(value: JsonElement?): Long? = ((value as? JsonObject)?.get("id") as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull
+internal fun id(value: JsonElement?, key: String = "id"): Long? = ((value as? JsonObject)?.get(key) as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull
 
 /** The objects of the list that [key] names. */
 internal fun JsonObject.objects(key: String): List<JsonObject> = (this[key] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()

@@ -92,8 +92,6 @@ internal class ToDoModel(
     val times: Times? = null,
     /** What a person took of it, by number, when its parts leave the rest out of "To do" (R43); `null` for a tracker that is there whole. */
     val taken: Map<Long, TakenItem>? = null,
-    /** The requests that its open work items wait for and that HERMES read whole, by number (R28). */
-    val requests: Map<Long, Pair<ItemRef, WorkItem>> = emptyMap(),
 )
 
 /**
@@ -138,13 +136,12 @@ internal class OneList(val models: List<ToDoModel>, day: String, val words: Map<
 /** The list of those of the [models] that have an open work item (product R45); `null` when none has. */
 internal fun oneList(models: List<ToDoModel>, day: String, words: Map<ItemRef, ItemWord> = emptyMap()): OneList? = models.filter { it.total > 0 }.ifEmpty { null }?.let { OneList(it, day, words) }
 
-/** Before when each of the work items [read] and of the requests that those of the [models] wait for will probably not be closed (machine-learning R71), by what was learned of each tracker, [times]. */
+/** Before when each of the work items [read] that those of the [models] wait for will probably not be closed (machine-learning R71), by what was learned of each tracker, [times]. */
 private fun wordsOf(read: Map<Reached, List<WorkItem>>, models: List<ToDoModel>, times: (Reached) -> Times?): Map<ItemRef, ItemWord> {
     val waited = models.flatMap { it.planned.values }.filter { it.open }.flatMap { it.blockedElsewhere }.mapNotNull { it.ref }.toSet()
-    val requests = models.flatMap { it.requests.values }.toMap()
-    return read.filterKeys { one -> (waited + requests.keys).any { it.tracker == one.name } }.flatMap { (one, items) ->
+    return read.filterKeys { one -> waited.any { it.tracker == one.name } }.flatMap { (one, items) ->
         val learned = times(one) ?: return@flatMap emptyList()
-        (items.filter { one.ref(it.number) in waited } + requests.filterKeys { it.tracker == one.name }.values).mapNotNull { item -> learned.word(item)?.takeIf { it.trial.holds }?.let { one.ref(item.number) to it } }
+        items.filter { one.ref(it.number) in waited }.mapNotNull { item -> learned.word(item)?.takeIf { it.trial.holds }?.let { one.ref(item.number) to it } }
     }.toMap()
 }
 
@@ -168,12 +165,9 @@ internal fun orderedRows(ranks: List<String>, names: List<String>, themes: List<
 /**
  * What "To do" shows of the [cached] work items of the tracker [of] on that [day], with their [links] to other projects (product R18) and its settings
  * kept in [store]; [oneOffLimit] takes the place of its limit (work-queues R30), and [times] is what was learned of them (machine-learning R20).
- * Of a tracker whose work items are [taken] one by one, it has these alone, and none of its settings (R43). [requests] reads those of these numbers (R28).
+ * Of a tracker whose work items are [taken] one by one, it has these alone, and none of its settings (R43).
  */
-internal fun toDoModel(
-    of: Reached, cached: List<WorkItem>, links: TrackerLinks?, store: LocalStore, oneOffLimit: Int?, day: String, times: Times? = null, taken: Map<Long, TakenItem>? = null,
-    requests: (Set<Long>) -> Map<Long, Pair<ItemRef, WorkItem>> = { emptyMap() },
-): ToDoModel {
+internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?, store: LocalStore, oneOffLimit: Int?, day: String, times: Times? = null, taken: Map<Long, TakenItem>? = null): ToDoModel {
     val profile = of.profile
     val delivery = profile.deliveryTracker
     val settings = ToDoSettings(store, delivery.apiUrl, delivery.project)
@@ -208,8 +202,6 @@ internal fun toDoModel(
         same = links?.same.orEmpty(),
         times = times,
         taken = taken,
-        // The texts of the tracker of the requests name no other one.
-        requests = if (delivery.followed) emptyMap() else requests(planned.filter { it.open }.flatMap { it.requestBlockers }.toSet()),
     )
 }
 
@@ -219,11 +211,10 @@ internal fun toDoModel(
  */
 internal fun toDoModels(
     cached: Map<Reached, List<WorkItem>>, taken: Taken, links: Map<Reached, TrackerLinks>, store: LocalStore, oneOffLimit: Int?, day: String, times: (Reached) -> Times? = { null },
-    requests: (Set<Long>) -> Map<Long, Pair<ItemRef, WorkItem>> = { emptyMap() },
 ): List<ToDoModel> {
-    val whole = cached.filterKeys { !it.takenOnly }.mapValues { (one, items) -> toDoModel(one, items, links[one], store, oneOffLimit, day, times(one), requests = requests) }
+    val whole = cached.filterKeys { !it.takenOnly }.mapValues { (one, items) -> toDoModel(one, items, links[one], store, oneOffLimit, day, times(one)) }
     val limit = oneOffLimit ?: whole.values.map { it.limit }.let { limits -> if (0 in limits) 0 else limits.maxOrNull() } ?: 10
-    return cached.map { (one, items) -> whole[one] ?: toDoModel(one, items, links[one], store, limit, day, times(one), taken.here.getValue(one), requests) }
+    return cached.map { (one, items) -> whole[one] ?: toDoModel(one, items, links[one], store, limit, day, times(one), taken.here.getValue(one)) }
 }
 
 /**
@@ -250,7 +241,7 @@ internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, no
                 val read = trackers.associateWith { cached[it] ?: taken.items(it, store) }
                 val links = store.linksOf(trackers, read)
                 val timesOf = { one: Reached -> times(one, call.viewer, kotlinx.datetime.LocalDate.parse(day)) }
-                val shown = toDoModels(cached, taken, links, store, oneOff, day, timesOf) { store.requestsOf(trackers, it) }
+                val shown = toDoModels(cached, taken, links, store, oneOff, day, timesOf)
                 val words = wordsOf(read, shown, timesOf)
                 // Said once, to somebody who may take another one (R43).
                 if (call.writes) for (one in taken.left) if (one.why == Departure.CLOSED) store.giveBack(one.taken.item)

@@ -3,6 +3,8 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.product.ItemLink
+import com.skohscripts.hermes.core.product.LinkKind
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.Part
@@ -168,8 +170,8 @@ class TakenTest {
     }
 
     /**
-     * work-queues R27, R28: a request that HERMES read whole has its title and its link in the waiting list and beside a line, in the copies too, and "(closed)" when it is; its own address serves when
-     * the profile gives none. One that it did not read keeps its number alone, and so do all of them while their tracker is not read whole.
+     * work-queues R27, R28: once a refresh found it in a text, a request that HERMES read whole has its name, its title and its own address in the waiting list and beside a line, in the copies too, and
+     * blocks no more once it is closed. One that it did not read keeps its number alone, and so do all of them while their tracker is not read whole.
      */
     @Test
     fun namesTheRequestsThatAreReadWhole() {
@@ -177,18 +179,15 @@ class TakenTest {
         fun waitsFor(vararg requests: Int) = "Goal\n\n## Blocked by\n\n| Blocker | Source | Version | Status | Blocking |\n|---|---|---|---|---|\n" + requests.joinToString("\n") { "| [#$it](https://requests.example.org/issues/$it) | Request | - | open | **blocking** |" }
         store.replaceProjectCache("https://requests.example.org", "example", listOf(request(101, "Open the <port>"), request(102, "Order a server", open = false)), emptyList())
         hold("app", item("app", 1, "Draw the map", "state::blocked", text = waitsFor(101)), item("app", 2, "Search a station", "state::ready", text = waitsFor(102, 103)))
-        val read = REQUESTS.replace("\"role\"", "\"history\": true, \"parts\": [\"links\"], \"role\"")
-        fun product(requests: String, address: Boolean = true): Product {
-            val own = if (address) shared else shared + ("dependencies" to JsonObject(shared.getValue("dependencies").jsonObject - "requestAddress"))
-            return parseProduct("${JsonObject(own + ("product" to Json.parseToJsonElement("""{"trackers": [$app, $requests]}""")))}")
-        }
-        pages(product(read)) { client ->
+        // What a refresh keeps of these sections (product R77).
+        store.replaceItemLinks("https://app.example.org/api/v4", "group/app", listOf(1L to 101, 2L to 102, 2L to 103).map { (item, request) -> ItemLink(item, LinkKind.MENTION, "https://requests.example.org/issues/$request") })
+        fun product(requests: String) = parseProduct("${JsonObject(shared + ("product" to Json.parseToJsonElement("""{"trackers": [$app, $requests]}""")))}")
+        pages(product(REQUESTS.replace("\"role\"", "\"history\": true, \"parts\": [\"links\"], \"role\""))) { client ->
             val html = client.page()
-            assertTrue("Request #101 Open the <port> app#1 Draw the map" in visible(html.substringAfter("id=\"waiting\"")), visible(html))
-            assertTrue("href=\"https://requests.example.org/issues/101\"" in html && "Open the &lt;port&gt;" in html, html)
-            assertTrue("blocked by Request #102 Order a server (closed), Request #103" in visible(copied(html)), visible(copied(html)))
+            assertTrue("requests#101 Open the <port> app#1 Draw the map" in visible(html.substringAfter("id=\"waiting\"")), visible(html))
+            assertTrue("href=\"https://requests.example.org/issues/101?own\"" in html && "Open the &lt;port&gt;" in html, html)
+            assertTrue("blocked by Request #103" in visible(copied(html)) && "102" !in copied(html), visible(copied(html)))
         }
-        pages(product(read, address = false)) { client -> assertTrue("href=\"https://requests.example.org/issues/101?own\"" in client.page(), client.page()) }
         pages(product(REQUESTS)) { client ->
             val html = client.page()
             assertTrue("Request #101 #1 Draw the map" in visible(html.substringAfter("id=\"waiting\"")) && "Open the" !in html, visible(html))

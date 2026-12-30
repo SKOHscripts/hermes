@@ -167,7 +167,7 @@ passwords, a role also needs the right that goes with a feature.
   Needs: your own project (not the demo).
 - **Choose what each tracker is used for** (since 1.2.0): The page of a tracker has one box for each use, whether HERMES may write there, its own conventions, and the way to take it out.\
   Needs: your own project (not the demo).
-- **Follow the Redmine of another team** (since 1.5.0): Its requests, tens of thousands if need be, are read in the background: they then have their place in the parts that you choose.\
+- **Follow the Redmine of another team** (since 1.5.0): Its requests, tens of thousands if need be, are read in the background: HERMES finds those close to your work, and writes the link.\
   Needs: your own project (not the demo).
 - **Give the tokens of the trackers**: A token lets HERMES read your project in your name; it stays in the keyring of your session.\
   Needs: your own project (not the demo).

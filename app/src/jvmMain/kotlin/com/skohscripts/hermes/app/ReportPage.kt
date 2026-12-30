@@ -258,7 +258,7 @@ internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, 
             val product = if (several && read.isNotEmpty()) withContext(Dispatchers.Default) { productReport(read, query["days"], query["since"], query["until"], joined.orEmpty(), people) } else null
             val old = if (several) withContext(Dispatchers.IO) { store.oldReadings(shown.map { it.of }) } else emptyList()
             val named = shown.map { it.of.name }.toSet()
-            val cached = if (product == null) emptyMap() else withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) } }
+            val cached = if (product == null) emptyMap() else withContext(Dispatchers.IO) { store.itemsOf(trackers) }
             val waits = if (product == null) emptyList() else withContext(Dispatchers.IO) { waitingRows(trackers, cached, store, today()) }
             // The product releases still at work with a part in a tracker of the page (product R46).
             val lines = if (product == null) emptyList() else withContext(Dispatchers.IO) { book?.counts.orEmpty().filter { one -> one.open > 0 && one.parts.any { it.source?.name in named } }.map { book!!.line(it, day) } }

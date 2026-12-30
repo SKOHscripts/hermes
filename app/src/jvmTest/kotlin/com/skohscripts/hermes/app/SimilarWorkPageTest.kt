@@ -171,6 +171,15 @@ class SimilarWorkPageTest {
         assertFalse("Answers given" in visible(client.page("/product")))
     }
 
+    /** machine-learning R30: a tracker that is there for its links alone is searched as one that the page "Work items" lists; one that has neither is not. */
+    @Test
+    fun searchesATrackerOfTheLinksAlone() {
+        holdTheWork()
+        for ((parts, found) in mapOf("links" to listOf("lib#3"), "report" to emptyList())) pages(productOf(tracker("app"), tracker("lib", """, "parts": ["$parts"]"""))) { client ->
+            assertEquals(found, lines(client.page("$SIMILAR_PAGE?item=app%2312")).map { it[0].substringBefore(' ') }.filter { it.startsWith("lib#") }, parts)
+        }
+    }
+
     /** machine-learning R30: the form of the later work item and its row in "Categorise" say that it has the title of an older one; "Not the same" is remembered, and taken back on the form; "Link" writes the link, and the line goes too. */
     @Test
     fun saysTheSameTitle() = pages { client ->

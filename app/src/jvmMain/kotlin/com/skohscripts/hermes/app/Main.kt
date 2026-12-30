@@ -12,6 +12,7 @@ import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.links.region
 import com.skohscripts.hermes.core.product.Product
+import com.skohscripts.hermes.core.profile.Access
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
@@ -23,6 +24,7 @@ import com.skohscripts.hermes.core.profile.MarkerSettings
 import com.skohscripts.hermes.core.profile.SteeringSectionSettings
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.writes
+import com.skohscripts.hermes.providers.redmine.RedmineProject
 import com.skohscripts.hermes.providers.redmine.RedmineTracker
 import com.skohscripts.hermes.storage.InstallationKey
 import com.skohscripts.hermes.storage.KeyUse
@@ -524,22 +526,29 @@ private suspend fun serve(
 
     fun ready(stores: Stores): Ready {
         // The trackers of a demo are synthetic: its dry run waits to be turned on (dry-run R2).
-        val dryRuns = product.read.map { DryRun(stores.store, it.deliveryTracker, forceDryRun, byDefault = demo == null) }
-        val dryRun = dryRuns[ofLinks]
+        val own = product.trackers.map { DryRun(stores.store, it.deliveryTracker, forceDryRun, byDefault = demo == null) }
+        // One for the request tracker, whether HERMES writes the sections of its requests, its links, or both (product R77).
+        val writesRequests = profile.requestTracker?.steeringSection != null || product.followed.any { it.deliveryTracker.access == Access.WRITE }
+        val ofRequests = product.requestTrackers.firstOrNull()?.let { requestDryRun(it, writesRequests, stores.store, own[ofLinks], forceDryRun, byDefault = demo == null) }
+        val dryRuns = own + product.followed.map { ofRequests!! }
         val trackers = reach(product, secrets, dryRuns, stores) { outbound.client(it, err) }
         // Once the record of each tracker is known: the corrected dates are there before the first refresh (machine-learning R64).
         stores.record?.replay(STARTED)
         val requests = profile.requestTracker?.let { tracker ->
-            dryRun.lock(RedmineTracker(tracker.apiUrl, requestKey::give, outbound.client(tracker.apiUrl, err), descriptionWrites = sectionWrites(profile, stores.store)))
+            ofRequests!!.lock(RedmineTracker(tracker.apiUrl, requestKey::give, outbound.client(tracker.apiUrl, err), descriptionWrites = sectionWrites(profile, stores.store)))
         }
-        return Ready(stores, trackers, LinkSync(profile, stores.store, dryRun, requests, err, trackers[ofLinks].tracker, Journal(stores.store, profile), key = requestKey, tracking = trackers[ofLinks]::tracking))
+        val requestsAt = trackers.find { it.profile.deliveryTracker.followed } ?: requests?.let { requestsOf(profile, RedmineProject(profile.requestTracker!!.apiUrl, "", requestKey::give, outbound.client(profile.requestTracker!!.apiUrl, err)), ofRequests!!) }
+        return Ready(
+            stores, trackers,
+            LinkSync(profile, stores.store, own[ofLinks], requests, err, trackers[ofLinks].tracker, Journal(stores.store, profile), key = requestKey, tracking = trackers[ofLinks]::tracking, requestsAt = requestsAt),
+        )
     }
 
     /** What a start says once its stores are open. */
     suspend fun saidOnceOpen(ready: Ready) {
         // Said at each start: a tool that keeps a history says so, and where (machine-learning R38).
         if (ready.stores.record != null && dataFolder != null) out("The history of the work items is recorded in ${dataFolder.resolve(LEARNING_FILE)} at each refresh (profile key learning.record).")
-        ready.trackers.held(ready.linkSync.requests).saidAtStart()?.let(out)
+        ready.trackers.saidAtStart(ready.linkSync.desk)?.let(out)
     }
 
     /** The gate of the roles and the pages, which read the stores: served from the start, or from the unlock (encryption R3). */
@@ -580,7 +589,7 @@ private suspend fun serve(
             this.demo = demo != null
             severalTrackers = ready.trackers.size > 1
             load = { ready.trackers.loadIsOn }
-            this.dryRun = { ready.trackers.saidInHeader(linkSync.requests) }
+            this.dryRun = { ready.trackers.saidInHeader(linkSync.desk) }
             reading = { one -> auto?.reading(one) == true }
             unread = { auto?.tell() }
             progress = { auto?.progress() }
@@ -619,7 +628,7 @@ private suspend fun serve(
         workbookPages(profile, store, notice, linkSync)
         linkExports(profile, store, linkSync.links)
         syncPage(ready.trackers, store, notice, linkSync, err)
-        dryRunPages(ready.trackers, store, notice)
+        dryRunPages(ready.trackers, store, notice, linkSync.requestsAt?.takeIf { it in ready.trackers || profile.requestTracker?.steeringSection != null })
         historyPage(ready.trackers, store)
         productPage(ready.trackers, store, notice, insights, err)
         loadPage(ready.trackers, store, product.without(Part.LOAD))
