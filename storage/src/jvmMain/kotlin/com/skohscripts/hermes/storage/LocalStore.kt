@@ -234,6 +234,9 @@ class LocalStore private constructor(
     fun workItems(tracker: String, project: String, numbers: Set<Long>): List<WorkItem> =
         numbers.sorted().chunked(30_000).flatMap { database.cacheQueries.workItemsNumbered(tracker, project, it, ::cached).executeAsList() }
 
+    /** Those that are open (storage R38). */
+    fun openWorkItems(tracker: String, project: String): List<WorkItem> = database.cacheQueries.workItemsOpen(tracker, project, ::cached).executeAsList()
+
     private fun cached(
         number: Long, title: String, state: String, webUrl: String, description: String, labels: String, milestone: String?, milestoneDueDate: String?, assignees: String, author: String?,
         createdAt: String?, updatedAt: String?, closedAt: String?, dueDate: String?, weight: Long?, commentCount: Long, projectId: Long?, releaseSince: String?, stateSince: String?, blockedSince: String?,

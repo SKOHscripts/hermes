@@ -283,14 +283,19 @@ the others, which you read, search and count.
 
 1. On "Settings", press "Change" on the card of this Redmine, or "Add a tracker" if it is not there. Paste the web address of the
    project, and give your API key if HERMES does not have it.
-2. Tick "History", and the uses that you want: "Work items" lists the requests and counts them, "To do" puts them in your queues,
-   "Links" shows which of them your work items answer. Press "Save this tracker", then "Restart HERMES".
+2. Tick "History", and the uses that you want: "Links" shows which requests your work items answer, "To do" puts them all in your queues,
+   "Work items" counts them with yours. To only follow this Redmine, leave these last two unticked: you still have the list of its requests
+   (step 6). Press "Save this tracker", then "Restart HERMES".
 3. Press "Change" again: "Its own conventions" now has the states of the requests, as `status:New` or `status:In progress`.
 4. Go on working: the lists have the requests once all of them are read for the first time. Until then, "Links" is as it was.
 5. Open "Links". Beside each open request that HERMES has read, "Put in “To do”" takes it in your list when your team does this one
    itself. The column "Closed within 6 months" gives its chance, where the past of this Redmine showed that such a word holds; "Training"
    says why when it does not.
-6. If you want this Redmine on "What HERMES sees" too, tick "Work items": the choice "We follow it" leaves it out.
+6. To see all the open requests, open "Work items" and pick this Redmine in the filter "Tracker", or press "see the list" on the page "Product". Each
+   has its chance to be closed within 6 months and the button "Put in “To do”". They count in no other page. "Look for similar work" finds the closed ones too.
+7. In "To do", a work item that waits for a request gives its title, with a link. To take a request there, type its number under "Taken from another
+   tracker", as `273`; HERMES asks for the name of the tracker when two of them have this number open. What you took stays on the page, however long the list.
+8. If you want this Redmine on "What HERMES sees" too, tick "Work items": the choice "We follow it" leaves it out.
 
 - HERMES reads the requests of the project and of those under it, 100 at a time, while you work. The page "Product" says how
   far it is. If you quit, it goes on at the next start. It then asks only for what changed.

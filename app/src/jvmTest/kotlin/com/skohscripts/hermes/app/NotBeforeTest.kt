@@ -177,6 +177,26 @@ class NotBeforeTest {
         assertTrue(chances.size > 100 && chances == chances.sortedDescending() && chances.first() > 50 && chances.last() < 5, "$chances")
     }
 
+    /** machine-learning R71: the list of a tracker that somebody picked on "Work items" has the column of the chances in its own order, with the short word under those that it is said of, never the sentence; neither is recorded, and the export has none. */
+    @Test
+    fun givesTheChancesOfTheListThatIsPicked() {
+        val base = dir
+        pages(requests(), """, "parts": ["links"]""") {
+            assertFalse("Closed within 6 months" in visible(get("/work-items")))
+            val html = get("/work-items?tracker=desk")
+            val table = rows(html.substringAfter("<caption>"))
+            val column = table.first().indexOf("Closed within 6 months")
+            val chances = table.drop(1).associate { it[table.first().indexOf("Item")] to it[column] }
+            assertTrue(Regex("\\d+\\W% not before six months").matches(chances.getValue("desk#9600")), "${chances["desk#9600"]}")
+            assertTrue(Regex("\\d+\\W%").matches(chances.getValue("desk#9999")), "${chances["desk#9999"]}")
+            assertParts(visible(html), "\"Closed within 6 months\" is the chance of each")
+            assertFalse("robably not closed" in visible(html))
+            assertEquals(chances.keys.toList(), chances.keys.sortedBy { it.substringAfter('#').toLong() })
+            assertFalse("%" in get("/work-items.csv?tracker=desk"))
+        }
+        assertEquals(emptyList(), LearningStore.open(base.resolve(LEARNING_FILE)).use { it.predictions("https://desk.example.org/api/v4", "group/desk", NOT_BEFORE) })
+    }
+
     /** machine-learning R71: a word that was wrong too often on this tracker, or that too little past judges, is not said, and the form says why; nothing in the lists. */
     @Test
     fun saysWhyItIsNotSaid() {

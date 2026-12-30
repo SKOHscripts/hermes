@@ -557,14 +557,16 @@ form of a blocker that is a work item gives its own days (R20).
   - **On the form of a work item** (`backlog.md` R8), after the days of R20: the sentence, what the word was worth on this tracker, and
     its four lines in "Where this comes from" (R66), which say that a closing counts whatever its reason, a refusal included. For a
     tracker that is in "To do", the days of R20 say more: the word stands there only when they give none.
-  - **In "To do"** (`work-queues.md` R27, R28): the sentence under the blocker of another tracker of the product, in the waiting list and
+  - **In "To do"** (`work-queues.md` R27, R28): the sentence under the blocker of another tracker of the product, a request that is read whole included, in the waiting list and
     under the dependencies of a line, by the name of the blocker when the line waits for several. No copy takes it.
   - **What the pages said is judged on its day** (R19): right when the work item was still open then, wrong when it was closed before, and not
     counted sooner, even once closed. From 30 work items on, the form says how many were right in place of the past of the tracker, with "unreliable" under 70 in 100 (R13).
   - **In a list**, never the sentence on each line: a column, "Closed within 6 months", gives the chance of each, in %, where the word on six
     months is shown for its tracker, with one line under the table that says that it is learned and what it counts. It stands beside each blocker
     of "Waiting for another tracker" on the page "Product" (`product.md` R26), and on "Work items" for who asks for it: the link "See
-    first those that have the best chance to be closed within 6 months" (`backlog.md` R2), and beside each linked request on "Links" (`links.md` R10). The gate judges the word, so the chances of 20 in 100 or
+    first those that have the best chance to be closed within 6 months" (`backlog.md` R2), and beside each linked request on "Links" (`links.md` R10). The list of a tracker that somebody
+    picked on "Work items" (`product.md` R48) always has it, with under the chance the short word, "not before six months" or "not before three months", where that word is shown;
+    neither is recorded (R19), as one page would write a line a day for each of a thousand work items. The gate judges the word, so the chances of 20 in 100 or
     less; how often those above come true was not measured on the tracker, and the column serves to compare, not to promise.
   - A request tracker that is followed (`product.md` R77) has both beside its requests that a work item waits for. HERMES only reads it, so
     its requests have no form.
@@ -1811,7 +1813,8 @@ the others are planned.
 - R11, R61, R62: its measure on the pages (`RemainingTimesTest.kt::showsWhatWasProvenHere`).
 - R71: when each word is said (`RemainingTimeTest.kt::saysNotBefore`), and its gate on the past of a tracker
   (`RemainingTimeTest.kt::judgesAWordOnThePast`); on the form (`NotBeforeTest.kt::saysBeforeWhenOnTheForm`), in "To do"
-  (`NotBeforeTest.kt::saysItBesideWhatWaits`), its chances in the lists (`NotBeforeTest.kt::givesTheChancesInTheLists`), on
+  (`NotBeforeTest.kt::saysItBesideWhatWaits`), its chances in the lists (`NotBeforeTest.kt::givesTheChancesInTheLists`), in that of a
+  tracker that somebody picked, which records nothing (`NotBeforeTest.kt::givesTheChancesOfTheListThatIsPicked`), on
   "Links" (`NotBeforeTest.kt::givesTheChancesOfTheLinkedRequests`), why it is not said
   (`NotBeforeTest.kt::saysWhyItIsNotSaid`), on "Training" (`NotBeforeTest.kt::saysWhatItWasWorth`); what was said is judged on its day
   (`NotBeforeTest.kt::judgesTheWordOnItsDay`); a tracker where the team works (`NotBeforeTest.kt::leavesTheFormToTheDaysOfTheStates`); learning
@@ -3308,6 +3311,8 @@ The first twenty rows exist; the others are planned.
 - **A proposal does not prove itself right** (2026-12-26): a label applied from a suggestion agrees with it
   by construction. Counted with the others, the reliability would rise with the clicks.
 
+- **The words of a list are not recorded** (2026-12-30, #461, R19, R71): the list of a followed tracker says one beside each of its requests, and opening it would write a line a day for each,
+  1,300 of them. So nobody judges them there: what the word is worth comes from the replay on the past of the tracker, and from the pages that say it for one work item.
 - **A word, not a day, on what waits for another team** (2026-12-30, #461, R71; completes "No day is given to what waits", above, whose
   figures stand). The owner asked again for an idea of the end, for a tracker with a long history. The rule was written before any figure,
   the constants chosen on 32 development projects, and 52 others opened once.

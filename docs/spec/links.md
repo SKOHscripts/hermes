@@ -70,7 +70,8 @@ Once an administrator exists, reading the links and changing them each need thei
   items; an open work item has "Put in “To do”" under it when its tracker is not in "To do" (`work-queues.md` R43), as a request has under its number when HERMES reads its tracker whole (`product.md` R77); and "Edit", a menu (`application-theme.md` R13) named "Edit the link of request #<number>" for
   who does not see the row, which opens the two forms of that link (R5, R6). A table has no column for what its
   caption says: the batch in the tables by batch, the version in those by version. A version that a release has for
-  title, as it is or as the dependencies name it, leads to the page of that release (`forecast.md` R36). Above the tables, between the
+  title, as it is or as the dependencies name it, leads to the page of that release (`forecast.md` R36). When HERMES reads the tracker of the requests whole, "See all the open requests of
+  <name>", after the figures, leads to the page "Work items" with that tracker alone (`product.md` R48), for who may read it, a shared view excepted. Above the tables, between the
   figures and the line of the filters, stands the folded panel "New link" (`application-theme.md` R11, R28), the
   form of R4 with the sentence that names the project the work items belong to (LNK-01); after the tables come
   two more, the workbook
@@ -369,7 +370,7 @@ Once an administrator exists, reading the links and changing them each need thei
   out, by batch and by version (`LinksPageTest.kt::showsTheDashboard`); the stakeholders of the example, several and
   one, for who may change them, for who may not and on a shared view, and the page without any
   (`LinksPageTest.kt::saysThatTheStakeholdersComeFromTheExample`).
-  What a request read whole has beside it is proved with `work-queues.md` R43 (the button) and `machine-learning.md` R71 (the chance).
+  What a request read whole has beside it, and the link to the list of all of them, are proved with `work-queues.md` R43 (the button) and `machine-learning.md` R71 (the chance).
 - R4: a link recorded, a bad number, a request that has a link, 403, 404 without request tracker
   (`LinksPageTest.kt::recordsALink`).
 - R5: work items replaced and emptied, an unknown request (`LinksPageTest.kt::changesALink`).

@@ -485,6 +485,12 @@ internal fun Application.linksPage(
                         newLink(open = true)
                     } else {
                         figures(linkStats(rows), recorded.count { it.syncedAt == null }, query)
+                        desk?.name?.takeIf { call.viewer.picks() }?.let { name ->
+                            p {
+                                id = "all-requests"
+                                openItemsLink(name, message("links.allRequests", name))
+                            }
+                        }
                         newLink(open = false)
                         filterForm(rows, query)
                         if (!query.filters.none) {

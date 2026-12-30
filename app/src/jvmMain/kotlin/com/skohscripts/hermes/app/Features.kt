@@ -74,7 +74,10 @@ private val PART_OF_PAGE = mapOf(
 )
 
 /** What reads every tracker, whatever the page where it stands covers. */
-private val READS_THEM_ALL = setOf("refresh", "read-history", "take-one")
+private val READS_THEM_ALL = setOf("refresh", "read-history", "take-one", "backlog", "backlog-csv", "closing-chances")
+
+/** What reads the past of a request tracker too, whatever its parts (product R77). */
+private const val SIMILAR = "similar-work"
 
 /**
  * How the installation stands for the guide (feature-guide R3, R8): the delivery [trackers] of its product, in their order, its
@@ -128,7 +131,7 @@ internal class Here(
     /** What keeps [feature] from this tracker, one of several (product R51), `null` when nothing does: a need that it does not give, or the page that the profile leaves it out of. */
     private fun TrackerHere.lacks(feature: Feature): String? =
         Need.entries.firstOrNull { it in feature.needs && it in OF_A_TRACKER && !gives(it) }?.let { said(it, this) }
-            ?: message("feature.lacks.part").takeIf { PART_OF_PAGE[feature.page]?.let { part -> part !in profile.deliveryTracker.parts } == true && feature.id !in READS_THEM_ALL }
+            ?: message("feature.lacks.part").takeIf { PART_OF_PAGE[feature.page]?.let { part -> part !in profile.deliveryTracker.parts } == true && feature.id !in READS_THEM_ALL && !(feature.id == SIMILAR && profile.deliveryTracker.followed) }
 
     /** The trackers that do not give [feature], each reason with their names (product R51); none in a product of one. */
     fun notFor(feature: Feature): List<String> = if (!severalTrackers) emptyList() else
@@ -268,7 +271,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("blockers", "/work-items", "dependencies", setOf(Need.HEADINGS)),
     Feature("hygiene", "/work-items", "hygiene"),
     Feature("backlog-csv", "/work-items", "export", action = "GET /work-items.csv"),
-    Feature("similar-work", "/work-items", "similar-work", action = "GET $SIMILAR_PAGE", others = setOf("POST $SIMILAR_PAGE"), since = "1.5.0"),
+    Feature(SIMILAR, "/work-items", "similar-work", action = "GET $SIMILAR_PAGE", others = setOf("POST $SIMILAR_PAGE"), since = "1.5.0"),
 
     Feature("triage", "/categorisation", needs = setOf(Need.CRITERIA)),
     Feature("categorise", "/categorisation", "to-categorise", WRITES + Need.CRITERIA, "POST /categorisation/{number}"),

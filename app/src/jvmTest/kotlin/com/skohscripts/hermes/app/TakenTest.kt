@@ -222,6 +222,8 @@ class TakenTest {
         fun offered(html: String) = Regex("aria-label=\"Put in “To do”: ([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toList()
         pages { client ->
             assertEquals(listOf("lib#12", "desk#13"), offered(client.page("/links")))
+            // Their whole list is on the page of the work items (product R48).
+            assertTrue("<a href=\"/work-items?tracker=lib\">See all the open requests of lib</a>" in client.page("/links"), client.page("/links"))
             assertEquals(setOf("lib#12", "desk#13"), offered(client.page("/links?view=work-items")).toSet())
             client.take("lib#12")
             assertEquals(listOf("desk#13"), offered(client.page("/links")))
