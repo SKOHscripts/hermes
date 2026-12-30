@@ -625,7 +625,8 @@ probably go wrong: a release with less than one chance in two to be done by its 
 really took. HERMES then names the fewest work items to move to the next release for a chance of 85 %, from the end of
 "To do", when half of the work left is enough, which is rare, and the date to give the release otherwise. This one needs
 a delivered release and 60 work items in the history that HERMES records. From version 1.5.0, four other signs need 60 work items only: more
-is opened than closed for 12 weeks; open work items are so old that yours are hardly ever done from that age on; a theme
+is opened than closed for 12 weeks; open work items that nobody planned nor waits for are so old that yours are hardly
+ever done from that age on; a theme
 or a type brings far more new work items than usual in 4 weeks; the work items of a theme or a type are done within 90
 days less often than the others. Their buttons open the list of the work items to look at, or tick the oldest ones, for you to
 give them a release. HERMES says how often each sign was right, on your project
@@ -643,8 +644,8 @@ how many insights the page shows, and the checks to leave out. The rules are in 
 their list or under the figures of the release, the insights that are about what they list ("Themes": the themes that rise
 or take longer; "Product": those about two trackers or more): two at most, or
 what `insights.perPage` says (0 for none), each with its fact, what HERMES suggests and its first button. The weekly
-report proposes the 3 heaviest, each with a link "Remove": the choice is in the address of the report, and a shared
-view shows none.
+report proposes 3 of them, the four signs of version 1.5.0 after the others, each with a link "Remove": the choice is
+in the address of the report, and a shared view shows none.
 
 Until you set a password, anyone who reaches the application can do everything in it: a chip "No password", in the
 header of every page, says so and leads to the page that sets one, which creates the role "Admin". From then on,

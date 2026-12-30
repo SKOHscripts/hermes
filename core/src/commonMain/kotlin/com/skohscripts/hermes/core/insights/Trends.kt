@@ -84,7 +84,7 @@ data class Growth(override val byTracker: Map<String?, Int?>, val opened: Int, v
     val then: Int get() = open + weight
 }
 
-/** K6: the [count] work items of [days] or more that nobody planned, among those [open]; of the work items that [reached] this age, [done] were within the 180 days that followed. */
+/** K6: the [count] work items of [days] or more that nobody planned nor waits for, among those [open]; of the work items that [reached] this age, [done] were within the 180 days that followed. */
 data class NeverDone(override val byTracker: Map<String?, Int?>, val count: Int, val days: Int, val reached: Int, val done: Int, val open: Int) : Trend {
     override val weight: Int get() = count
 
@@ -119,7 +119,7 @@ data class Slow(override val byTracker: Map<String?, Int?>, override val subject
  */
 val publicWorth: Map<InsightKind, Reliability> = mapOf(
     InsightKind.K5 to Reliability(Right(186, 237), Right(637, 937)),
-    InsightKind.K6 to Reliability(Right(10_289, 11_043), Right(2_456, 3_259)),
+    InsightKind.K6 to Reliability(Right(10_286, 11_040), Right(2_459, 3_262)),
     InsightKind.K7 to Reliability(Right(885, 1_332), Right(1_607, 3_703)),
     InsightKind.K8 to Reliability(Right(202, 232), Right(240, 334)),
 )
@@ -134,9 +134,9 @@ fun trends(items: List<InsightItem>, day: LocalDate, kinds: Set<InsightKind>): L
     val trackers = items.groupBy { it.ref.tracker }.values
     if (trackers.size < 2) return whole
     val said = whole.map { it.name() }.toSet()
-    val alone = trackers.flatMap { own -> Past(own).signs(day.toEpochDays(), kinds).filter { it.name() !in said }.map { it to own } }.groupBy { it.first.name() }
+    val alone = trackers.flatMap { own -> Past(own, items).signs(day.toEpochDays(), kinds).filter { it.name() !in said }.map { it to own } }.groupBy { it.first.name() }
     return whole + alone.flatMap { (name, those) ->
-        val joined = if (those.size < 2) null else Past(those.flatMap { it.second }).signs(day.toEpochDays(), kinds).firstOrNull { it.name() == name }
+        val joined = if (those.size < 2) null else Past(those.flatMap { it.second }, items).signs(day.toEpochDays(), kinds).firstOrNull { it.name() == name }
         if (joined != null) listOf(joined) else those.map { it.first }
     }
 }
@@ -169,8 +169,8 @@ private class Days(days: List<Long>) {
     fun within(after: Long, upTo: Long): Int = until(upTo) - until(after)
 }
 
-/** The work items of one or several trackers as they were on any past day: each function reads a day with what was known on it. */
-private class Past(items: List<InsightItem>) {
+/** The work items of one or several trackers as they were on any past day: each function reads a day with what was known on it. What waits for them may be anywhere in the [product]. */
+private class Past(items: List<InsightItem>, private val product: List<InsightItem> = items) {
     private val all = items.mapNotNull { one ->
         epochDay(one.item.createdAt)?.let { opened -> Life(one, opened, if (one.item.state == WorkItemState.OPEN) null else epochDay(one.item.closedAt) ?: opened) }
     }
@@ -247,10 +247,14 @@ private class Past(items: List<InsightItem>) {
         Age(age, reached.size, reached.count { it.doneWithin(age + DONE_WITHIN) })
     }.takeWhile { it.reached >= AGE_CASES }.toList().takeLastWhile { it.done * PERCENT <= it.reached * RARELY_DONE }.firstOrNull()
 
+    /** What another work item waited for on [day], as those still to do today say it: what the others waited for is not read (insights § The kinds). */
+    private fun waitedFor(day: Long): Set<ItemRef> = product.filter { one -> !one.lifted && (epochDay(one.item.createdAt) ?: day) <= day }.flatMap { it.blockers - it.ref }.toSet()
+
     private fun neverDone(day: Long): Insight? {
         val age = oldAge(day) ?: return null
+        val waited = waitedFor(day)
         val open = all.filter { it.openOn(day) }
-        val old = open.filter { one -> day - one.opened >= age.days && one.of.let { it.item.milestone == null && !it.inProgress && !it.lifted && it.postponed == null } }.sortedBy { it.opened }
+        val old = open.filter { one -> day - one.opened >= age.days && one.of.let { it.item.milestone == null && !it.inProgress && !it.lifted && it.postponed == null && it.ref !in waited } }.sortedBy { it.opened }
         if (old.size < OLD_ITEMS) return null
         return Insight(Fact.NEVER_DONE, emptyList(), old.map { it.of }, trend = NeverDone(old.byTracker(), old.size, age.days, age.reached, age.done, open.size))
     }
@@ -260,7 +264,8 @@ private class Past(items: List<InsightItem>) {
         if (!knows(then)) return emptyList()
         val age = oldAge(then)?.days
         val open = all.filter { it.openOn(then) }
-        fun isOld(one: Life) = age != null && then - one.opened >= age
+        val waited = waitedFor(then)
+        fun isOld(one: Life) = age != null && then - one.opened >= age && one.of.ref !in waited
         val sign = open.count(::isOld) >= OLD_ITEMS
         return open.map { Replay(sign && isOld(it), it.closed == null || it.closed > day || !it.delivered) }
     }

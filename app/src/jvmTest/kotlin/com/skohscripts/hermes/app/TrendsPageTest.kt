@@ -6,6 +6,9 @@ import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.behindAccess
+import com.skohscripts.hermes.core.dependencies.sectionFormat
+import com.skohscripts.hermes.core.dependencies.withBlockedBySection
+import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.Access
 import com.skohscripts.hermes.core.profile.InsightSettings
 import com.skohscripts.hermes.core.profile.Profile
@@ -13,6 +16,7 @@ import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.core.roles.READER
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
@@ -39,6 +43,8 @@ private const val API = "https://gitlab.example.org/api/v4"
 class TrendsPageTest {
     private val day = LocalDate.parse("2026-12-28")
     private val example = parseProfile(File("../profiles/example.json").readText())
+    private val format = example.dependencies!!.sectionFormat(GitLabTracker.WORK_ITEM_LINK, example.requestLink)
+    private val steering = example.dependencies!!.steeringMarkers.let { Markers(it.start, it.end) }
     private val store = LocalStore.open(createTempDirectory("trends-page").resolve("hermes.db"), Time(Instant.parse("${day}T10:00:00Z")))
     private val notice = Notice()
     private val errors = mutableListOf<String>()
@@ -83,6 +89,8 @@ class TrendsPageTest {
             themesPages(trackers.toList(), store, notice, errors::add, insights = insights)
             toDoPage(trackers.toList(), store, notice, insights = insights) { day }
             productPage(trackers.toList(), store, notice, insights) { day }
+            reportPage(trackers.toList(), store, insights = insights) { day }
+            homePage({ installation() }, today = trackers.first().let { Today(trackers.toList(), store, LinkSync(it.profile, store, it.dryRun, tracker = it.tracker), insights, errors::add) { day } })
         }
         if (computed) insights.signs.compute()
         check(createClient { followRedirects = false })
@@ -121,7 +129,7 @@ class TrendsPageTest {
         assertInOrder(
             never, "52 open work items that nobody planned are 6 months old or more: at that age, 4 of 100 were done within the next 6 months here.", "They are 80 % of the open work.", "Go through them: close them, or give them a release.",
             "Right 93 times of 100 on public projects; without this sign, the same came true 75 times of 100: not measured here yet", "Tick the 50 oldest", "Where this comes from",
-            "Of the 49 work items that reached 6 months here, 2 were done within the 180 days that followed. Those in a release, in progress or put off are not counted.", "and 32 more",
+            "Of the 49 work items that reached 6 months here, 2 were done within the 180 days that followed. Those in a release, in progress, put off, or that another open work item waits for are not counted.", "and 32 more",
         )
         assertInOrder(
             slow, "\"reports\" takes longer: 26 % of its work items are done within 90 days, for 85 % of the others.", "At the pace of the others, 17 more of its 30 work items of the last 2 years would have been done within 90 days.",
@@ -176,6 +184,27 @@ class TrendsPageTest {
         pages(reached(quiet() + rising(), name = "app"), reached(quiet() + rising(), name = "lib")) { client ->
             val both = "\"login\" rises: 12 new work items in 4 weeks, for 1.8 usually. By tracker: 6 in app, 6 in lib."
             for (path in listOf("/themes", "/themes/app/login", "/product/subjects/login", "/product")) assertEquals(listOf(both), held(client.page(path)), path)
+        }
+    }
+
+    /** insights R3: "Today" and the report say a fact before what is counted over many work items, however heavy; without a fact, they say the heaviest of these. */
+    @Test
+    fun saysAFactBeforeATrend() {
+        val counted = quiet() + growing() + old() + rising() + slow()
+        fun first(html: String) = said(html.substringAfter("<section class=\"card today\">").substringBefore("</section>"))
+        pages(reached(counted)) { client ->
+            val said = facts(client.page())
+            assertTrue(said.first() in first(client.page("/")), client.page("/"))
+            assertEquals(said.take(3), held(client.page("/report")))
+        }
+        val holder = work(3)
+        val waiting = many(3) { work(3).let { one -> one.copy(description = withBlockedBySection("", listOf(holder.number), emptyMap(), listOf(holder.number), format, steering)) } }
+        pages(reached(counted + holder + waiting)) { client ->
+            val fact = "#${holder.number} holds 3 open work items."
+            val said = facts(client.page())
+            assertTrue(said.indexOf(fact) > 2, "$said")
+            assertTrue(fact in first(client.page("/")), client.page("/"))
+            assertEquals(listOf(fact) + said.take(2), held(client.page("/report")))
         }
     }
 

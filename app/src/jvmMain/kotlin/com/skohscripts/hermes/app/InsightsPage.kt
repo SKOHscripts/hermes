@@ -308,7 +308,7 @@ internal suspend fun Insights?.block(call: ApplicationCall, store: LocalStore, h
 }
 
 /**
- * The insights that the weekly report proposes (insights R3): the [PROPOSED] heaviest of those that it [holds], less those that its
+ * The insights that the weekly report proposes (insights R3): the first [PROPOSED] of those that it [holds], less those that its
  * address [removed], each with the link that removes it, at the address that [without] gives for its name; `null` as for a [block].
  */
 internal suspend fun Insights?.proposals(
@@ -316,7 +316,7 @@ internal suspend fun Insights?.proposals(
 ): (FlowContent.() -> Unit)? {
     val (_, held) = this?.held(call, store, holds) ?: return null
     // The name is short, and says nothing of the tracker in the address.
-    val kept = held.take(PROPOSED).map { it to "${it.kind} ${it.subject}".hashCode().toUInt().toString(16) }.filter { it.second !in removed }
+    val kept = held.factsFirst().take(PROPOSED).map { it to "${it.kind} ${it.subject}".hashCode().toUInt().toString(16) }.filter { it.second !in removed }
     if (kept.isEmpty()) return null
     return {
         section("card seen") {
@@ -343,15 +343,18 @@ internal suspend fun Insights?.proposals(
 }
 
 /**
- * What the home page says of the insights (skeleton R36): how many the page "What HERMES sees" shows, and the fact of the first one;
+ * What the home page says of the insights (skeleton R36): how many the page "What HERMES sees" shows, and the first fact to say in one line;
  * `null` when nothing could be checked, in a shared view (insights R3) and for who may not read the work items (insights R14).
  */
 internal suspend fun Insights.seen(call: ApplicationCall, store: LocalStore): Pair<Int, (FlowOrPhrasingContent.() -> Unit)?>? {
     if (call.viewer?.shared == true) return null
     val sight = sight(call, store)
     if (!sight.mayRead || sight.found.read == 0 || sight.checked.isEmpty()) return null
-    return sight.shown.size to sight.shown.firstOrNull()?.let { one -> { sentence(one.insight.sentences().first()) } }
+    return sight.shown.size to sight.shown.factsFirst().firstOrNull()?.let { one -> { sentence(one.insight.sentences().first()) } }
 }
+
+/** These insights where the place is short (insights R3): what K5 to K8 count comes after what asks for a decision today, each in its order. */
+private fun List<Pointed>.factsFirst(): List<Pointed> = sortedBy { it.insight.trend != null }
 
 /** What another page may show of the insights that it [holds] (insights R3, R14). */
 private suspend fun Insights.held(call: ApplicationCall, store: LocalStore, holds: (Insight) -> Boolean): Pair<Sight, List<Pointed>>? {
