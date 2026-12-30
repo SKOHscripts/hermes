@@ -173,7 +173,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   - "blocked" counts the items of the waiting list and those of the queue "After unblocking", which the queue limit
     cuts and does not uncount: "Nothing is blocked." says that both are empty.
   - Under the figures of "Steer", the fact of the first insight is said in one sentence, as "What HERMES sees" says
-    it. Who may not read the work items has neither this figure nor this fact (`insights.md` R14).
+    it, one that counts over many work items only when there is no other (`insights.md` R3). Who may not read the work
+    items has neither this figure nor this fact (`insights.md` R14).
   - "late" and "at risk" say the names of their releases, three at most, and leave out a closed release.
   - The next due date says what the page of the release reads first (`forecast.md` R17): the corrected cautious date with
     its slip and the corrected chance, under the names that they have there (`machine-learning.md` R64, R65). Without

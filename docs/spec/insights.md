@@ -87,6 +87,8 @@ changes, what to do, and how often it was right. The person reads five lines, an
   its figures, which starts with the answer that the insight qualifies (`forecast.md` R17). "To do", "Releases", the
   page of a release, "Themes" and "Product" do so. The weekly report proposes the 3 heaviest, which the person keeps or
   removes before sending.
+  - "Today" and the weekly report, which have room for one and for three, put K5 to K8 after the others, each group in the
+    order of R5: a fact that asks for a decision today comes before what has grown for months.
   - § Where an insight is shown says which facts each page holds. The block, under the title "What HERMES sees", has
     the heaviest of them, then "<n> more" with the link to that page, <n> being those that the page holds beyond its
     bound. It stands outside what a button of the page copies. A page that holds none, and every page when
@@ -102,15 +104,15 @@ changes, what to do, and how often it was right. The person reads five lines, an
     "Releases", the page of a release and the weekly report likewise, a release of the same name in two trackers
     having on its page the insights of each one shown; the report of a theme is that of one tracker,
     and the page of a subject (`product.md` R64) that of the trackers that its filter keeps.
-  - The weekly report proposes the 3 heaviest of the insights that it holds, whatever `insights.perPage` says, under
+  - The weekly report proposes the first 3 of the insights that it holds, whatever `insights.perPage` says, under
     the title "What HERMES sees", above its figures and, in a product of several trackers, once, above the report of the
     trackers. Each has its fact, what HERMES suggests and the link "Remove", and no button. The choice is in the address
     of the report (`remove`, repeated), beside its period, and nothing is written; a removed one brings in no fourth.
     The choice of the period and the filter "Tracker" keep it. What is removed is not on the page, which is what a person
     passes on.
   - A view opened by a share link (`exports-and-sharing.md` R11) shows no insight.
-  - The home page has no block: it says how many insights "What HERMES sees" shows, with the link to it, and the fact of
-    the first (`skeleton.md` R36).
+  - The home page, "Today", has no block: it says how many insights "What HERMES sees" shows, with the link to it, and the
+    fact of the first, which is a K5 to K8 only when there is neither a K1 to K3 nor a K4 (`skeleton.md` R36).
 - **R4.** When no insight is in force, the page says "Nothing to point out. <n> kinds checked on <day>." HERMES never
   lowers a threshold to fill the page. When no kind could be checked (R17), it says "HERMES could not check anything."
   instead; when all those in force are put aside (R11) or rarely followed (R12), "Nothing else to point out." and the
@@ -519,7 +521,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 - R3: two at most by page, three in the report (`InsightsPageTest.kt::showsTwoOnAPage`,
   `InsightsPageTest.kt::showsOnAPageWhatItHolds`, `InsightsPageTest.kt::showsNoBlockToWhoMayNotSee`,
   `InsightsPageTest.kt::showsTheTrackersOfThePage`, `InsightsPageTest.kt::keepsThePageWithoutTheBlock`), the pages of a
-  subject that rises or takes longer (`TrendsPageTest.kt::showsASubjectWhereItIs`; in the report, `InsightsPageTest.kt::proposesThreeInsights`).
+  subject that rises or takes longer (`TrendsPageTest.kt::showsASubjectWhereItIs`; in the report, `InsightsPageTest.kt::proposesThreeInsights`);
+  what is counted comes after the facts on "Today" and in the report (`TrendsPageTest.kt::saysAFactBeforeATrend`).
 - R5: the heaviest first on the page (`InsightsPageTest.kt::showsTheHeaviestFirst`); the order by the number of work
   items, the same twice (`InsightWeightTest.kt::ordersByWhatItChanges`, `InsightWeightTest.kt::isReproducible`); what
   changes the chance of a release first (`InsightWeightTest.kt::putsTheChancesFirst`); one subject that rises and one that
@@ -777,6 +780,9 @@ left out, and the form sent brings back to `/insights`.
 - **One subject of each kind before the rest** (2026-12-30, #256): on an invented project of 300 work items with every
   trouble at once, two subjects that rise took the places left by the other signs, and a fact was folded away. On the 32
   public projects, one shows nine subjects that take longer.
+- **A fact before a trend where the place is short** (2026-12-30, #256): K5 and K6 weigh tens of work items, a K1 or a K2
+  a few, so that "Today" and the three lines of the report said what has grown for months, and not what waits for a decision
+  this morning. "What HERMES sees" keeps the order of R5: it shows five and folds the others.
 - **K6 leaves out what others wait for** (2026-12-30, #256): K1 said "take it first" of a work item that K6 listed among
   those to close. A link that somebody wrote is a sign that the work is waited for, as a release is a sign that it is planned.
   The links are looked for over the whole product even when one tracker alone shows the sign, as K1 does. Set aside:

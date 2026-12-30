@@ -640,8 +640,8 @@ how many insights the page shows, and the checks to leave out. The rules are in 
 their list or under the figures of the release, the insights that are about what they list ("Themes": the themes that rise
 or take longer; "Product": those about two trackers or more): two at most, or
 what `insights.perPage` says (0 for none), each with its fact, what HERMES suggests and its first button. The weekly
-report proposes the 3 heaviest, each with a link "Remove": the choice is in the address of the report, and a shared
-view shows none.
+report proposes 3 of them, the four signs of version 1.5.0 after the others, each with a link "Remove": the choice is
+in the address of the report, and a shared view shows none.
 
 Until you set a password, anyone who reaches the application can do everything in it: a chip "No password", in the
 header of every page, says so and leads to the page that sets one, which creates the role "Admin". From then on,
