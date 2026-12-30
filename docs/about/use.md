@@ -292,7 +292,7 @@ the others, which you read, search and count.
 3. Press "Change" again: "Its own conventions" now has the states of the requests, as `status:New` or `status:In progress`.
 4. Go on working: the lists have the requests once all of them are read for the first time. Until then, "Links" is as it was.
    Then press "Change" once more, and "Say what your labels mean", for the lists to show the priorities of the requests: the usual
-   names are filled in. If words of your own tracker stand there with 0 open work items, press "None" on each. Press "Save", then restart.
+   names are filled in. Press "Save", then restart.
 5. Open "Links". Beside each open request that HERMES has read, "Put in “To do”" takes it in your list when your team does this one
    itself. The column "Closed within 6 months" gives its chance, where the past of this Redmine showed that such a word holds; "Training"
    says why when it does not.

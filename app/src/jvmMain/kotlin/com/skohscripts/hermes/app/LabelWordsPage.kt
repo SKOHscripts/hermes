@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.product.Product
+import com.skohscripts.hermes.core.product.contextOf
 import com.skohscripts.hermes.core.product.conventionsOf
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.product.trackerBoxes
@@ -157,6 +158,7 @@ private fun byLabel(fields: Parameters): Map<String, String> = fields.names().fi
 private fun rowId(words: LabelWords, label: String) = "label-${words.rows.indexOfFirst { it.label == label }}"
 
 private fun FlowContent.choices(words: LabelWords, sent: Map<String, String>, theme: String?) {
+    if (words.shared.isNotEmpty()) p { +message("labels.shared", words.shared.keys.sorted().joinToString { message("labels.group.${it.name.lowercase()}") }) }
     if (words.rows.none { it.count > 0 }) p { +message("labels.none") }
     val (first, others) = words.rows.partition { it.first }
     if (first.isNotEmpty()) rows(words, first, sent)
@@ -296,7 +298,8 @@ internal fun Application.labelWordsPage(
         val index = if ("product" in json) trackersIn(json).map { trackerBoxes(it).name }.indexOf(profile.deliveryTracker.name) else null
         val refreshed = store.refreshTime(of.profile.deliveryTracker) ?: return null to message("labels.neverRead", message("refresh.button"))
         val own = profile.copy(example = of.profile.example)
-        return Read(json, index, own, labelWords(own, conventionsOf(json, index), store.workItemsOf(of)), refreshed) to null
+        val followed = if (own.deliveryTracker.followed) contextOf(trackersIn(json)[index!!]) else null
+        return Read(json, index, own, labelWords(own, conventionsOf(json, index), store.workItemsOf(of), followed), refreshed) to null
     }
 
     suspend fun ApplicationCall.answer(of: Reached, status: HttpStatusCode, shown: Said?, sent: Parameters? = null, clashes: List<Pair<String, List<String>>> = emptyList()) {

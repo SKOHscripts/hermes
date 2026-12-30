@@ -1,6 +1,7 @@
 package com.skohscripts.hermes.core.profile
 
 import com.skohscripts.hermes.core.priorities.stakeholderOf
+import kotlinx.serialization.json.JsonObject
 
 /** A word of the example profile (skeleton R25): the [key] of the profile that holds it, and its [text], the name of a stakeholder. */
 data class ExampleWord(val key: String, val text: String)
@@ -33,6 +34,25 @@ fun Profile.unusedExampleWords(borne: Set<String>): Map<WordGroup, List<String>>
         WordGroup.PRIORITIES to unused(held { dependencies?.priorityScale.orEmpty() }),
         WordGroup.THEMES to listOfNotNull(theme?.takeIf { prefix -> used.none { it.startsWith(prefix.lowercase()) } }),
     ).filterValues { it.isNotEmpty() }
+}
+
+/** The keys that say each group: a `context` that holds one of them has words of its own for the group. */
+private val GROUP_KEYS = mapOf(
+    WordGroup.STEPS to listOf("dependencies.workflowStates", "dependencies.nearFinalStates", "dependencies.fallbackState", "workQueues.stateQueues"),
+    WordGroup.BLOCKED to listOf("dependencies.blockedLabel"),
+    WordGroup.PRIORITIES to listOf("dependencies.priorityScale"),
+    WordGroup.THEMES to listOf("dependencies.themes"),
+)
+
+/**
+ * The words of the product that are not those of this tracker, only followed, by group (label-words R9): its own [context] does not
+ * say the group, and none of the labels [borne] by its work items, open or closed, is one of them.
+ */
+fun Profile.unborneSharedWords(context: JsonObject, borne: Set<String>): Map<WordGroup, List<String>> {
+    // "Blocked" alone, as the rule of the example keeps it when the steps stay.
+    val blocked = copy(dependencies = DependencySettings(blockedLabel = dependencies?.blockedLabel), workQueues = null)
+    return listOf(this, blocked).map { it.copy(example = this).unusedExampleWords(borne) }.reduce { all, one -> all + one }
+        .filterKeys { group -> GROUP_KEYS.getValue(group).none { context.at(it) != null } }
 }
 
 /**
