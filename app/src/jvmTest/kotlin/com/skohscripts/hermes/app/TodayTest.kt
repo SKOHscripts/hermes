@@ -282,7 +282,7 @@ class TodayTest {
         cache(example, done)
         pages(reached(example)) { client, _ ->
             val cards = cards(client.page("/"))
-            assertEquals("Steer Nothing is ready to start. Nothing is blocked. Every open work item is categorised. HERMES has nothing to point out.", visible(cards.getValue("Steer")))
+            assertEquals("Steer Nothing is ready to start. No blocked work item waits outside the queues. Every open work item is categorised. HERMES has nothing to point out.", visible(cards.getValue("Steer")))
             assertTrue("Nothing is late or at risk." in visible(cards.getValue("Deliver")), cards.getValue("Deliver"))
             assertNull(cards["Connect"])
         }
