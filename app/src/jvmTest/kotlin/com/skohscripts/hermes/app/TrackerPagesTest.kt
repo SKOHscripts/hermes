@@ -343,6 +343,8 @@ class TrackerPagesTest {
             assertFalse("instead of" in page, page)
             // An address of the product is that of another tracker.
             assertFalse("As the product: http" in page, page)
+            // Its labels are its own: it has their page as the others do (label-words R8).
+            assertParts(page, "href=\"/settings/labels?tracker=desk\"")
             assertEquals(HttpStatusCode.SeeOther, client.send(trackerPage("desk"), fieldsOf(page, "v:refreshAfterHours" to "6", "v:notDelivered" to "status:Rejected", "do" to "save") + ("parts" to "queues")).status)
             assertEquals(json("""{"followedFields": ["Sponsor"], "notDelivered": ["status:Rejected"]}"""), trackers()[2]["context"])
             assertEquals("6" to json("""["queues", "links"]"""), trackers()[2].own("refreshAfterHours") to trackers()[2]["parts"])

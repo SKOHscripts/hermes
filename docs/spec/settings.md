@@ -238,7 +238,7 @@ of the profile for that.
     HERMES reads in them and writes there; with its history in the file, they are those of a tracker of work items too, with the value of
     the product beside each but for the two addresses, which are those of other trackers (`product.md` R77). When "History"
     is no longer ticked, a convention that serves it alone is refused at its field until it is blank. `priorityRanks` and `equivalents` are changed in the file, which the page
-    says when the tracker has some. A tracker of work items has a link to the page of its labels (`label-words.md` R8)
+    says when the tracker has some. A tracker that HERMES reads whole has a link to the page of its labels (`label-words.md` R8)
     once HERMES runs with it.
   - `POST /settings/trackers/<name>` changes this tracker and nothing else: the other keys keep their order and their
     values, and what the page does not show of the tracker stays. Its token follows its name (R24). It answers as in

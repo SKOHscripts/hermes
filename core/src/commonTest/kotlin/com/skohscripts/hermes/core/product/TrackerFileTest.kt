@@ -145,4 +145,18 @@ class TrackerFileTest {
         assertEquals(setOf("name", "product"), gone.keys)
         assertEquals(listOf(json("""{"dependencies": {"blockedLabel": "blocked"}, "workQueues": {"priorityRanks": {"1.0": 1}}}"""), null), trackersIn(gone).map { it["context"] })
     }
+
+    /** label-words R8: a request tracker that is read whole reads the shared conventions too: what is said of it goes in its context, and what is said of the one delivery tracker beside it leaves it as it was. */
+    @Test
+    fun changesTheContextOfARequestTrackerReadWhole() {
+        val before = file(app, desk.replace(""""role"""", """"history": true, "context": {"followedFields": ["Sponsor"]}, "role""""))
+        val next = conventionsOf(before, 1).changing("dependencies.priorityScale" to """["priority:High"]""")
+        val after = withConventions(before, 1, next)
+        assertEquals(before - "product", after - "product")
+        assertEquals(trackersIn(before)[0], trackersIn(after)[0])
+        assertEquals(json("""{"followedFields": ["Sponsor"], "dependencies": {"priorityScale": ["priority:High"]}}"""), trackersIn(after)[1]["context"])
+        val beside = withConventions(after, 0, conventionsOf(after, 0).changing("dependencies.workflowStates" to """["todo"]""", "dependencies.blockedLabel" to null))
+        assertEquals(next, conventionsOf(beside, 1))
+        assertEquals(json("""{"dependencies": {"workflowStates": ["todo"]}}"""), trackersIn(beside)[0]["context"])
+    }
 }

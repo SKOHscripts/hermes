@@ -54,6 +54,8 @@ data class LabelWords(
     /** The words of the example that "Save" takes out (R9). */
     val unused: Map<WordGroup, List<String>>,
     val levels: Int,
+    /** The words of the product that are left out, as this tracker is only followed and bears none of them (R9). */
+    val shared: Map<WordGroup, List<String>> = emptyMap(),
 )
 
 /** The meaning that [profile] gives each label it holds, by the label in lower case, the words of [unused] set aside. */
@@ -126,20 +128,22 @@ private fun emptied(file: JsonObject, key: String) = (file.at(key) as? JsonArray
 
 /**
  * What the page of the labels shows (label-words R3, R5 to R7, R9): [profile] is that of the [file], with the example it
- * is compared with, and [items] are the work items of the cache.
+ * is compared with, and [items] are the work items of the cache. [followed] is the `context` of a tracker that is only followed (R9).
  */
-fun labelWords(profile: Profile, file: JsonObject, items: Collection<WorkItem>): LabelWords {
+fun labelWords(profile: Profile, file: JsonObject, items: Collection<WorkItem>, followed: JsonObject? = null): LabelWords {
     val open = items.filter { it.state == WorkItemState.OPEN }
-    val unused = profile.unusedExampleWords(items.flatMapTo(HashSet()) { it.labels })
-    val held = meanings(profile, unused)
+    val ever = items.flatMapTo(HashSet()) { it.labels }
+    val shared = followed?.let { profile.unborneSharedWords(it, ever) }.orEmpty()
+    val unused = profile.unusedExampleWords(ever) - shared.keys
+    val held = meanings(profile, unused + shared)
     // The labels that differ by the case alone are one, spelled as the most open work items bear it.
     val borne = open.flatMap { item -> item.labels.distinctBy { it.lowercase() } }.groupBy { it.lowercase() }
     val spelled = borne.mapValues { (_, all) -> all.groupingBy { it }.eachCount().maxBy { it.value }.key }
     val counts = borne.mapValues { it.value.size }
     var rows = (borne.keys + held.keys).map { key -> LabelRow(spelled[key] ?: held.getValue(key).first, counts[key] ?: 0, held[key]?.second ?: NO_MEANING) }
         .sortedWith(compareByDescending<LabelRow> { it.count }.thenBy { it.label.lowercase() })
-    val stepsSaid = emptied(file, "dependencies.workflowStates") || held.values.any { it.second != BLOCKED && levelOf(it.second) == null }
-    val prioritiesSaid = emptied(file, "dependencies.priorityScale") || held.values.any { levelOf(it.second) != null }
+    val stepsSaid = emptied(followed ?: file, "dependencies.workflowStates") || held.values.any { it.second != BLOCKED && levelOf(it.second) == null }
+    val prioritiesSaid = emptied(followed ?: file, "dependencies.priorityScale") || held.values.any { levelOf(it.second) != null }
     val blockedSaid = held.values.any { it.second == BLOCKED }
     if (!stepsSaid) rows = rows.map { row -> if (row.meaning != NO_MEANING) row else row.copy(proposed = usualState(row.label)?.takeIf { it != BLOCKED }) }
     if (!blockedSaid) rows = rows.map { it.copy(toChoose = it.meaning == NO_MEANING && usualState(it.label) == BLOCKED) }
@@ -151,7 +155,7 @@ fun labelWords(profile: Profile, file: JsonObject, items: Collection<WorkItem>):
     }
     rows = rows.sortedBy { if (it.first) columnOf(if (it.toChoose) BLOCKED else it.shown) else Int.MAX_VALUE }
 
-    val filed = profile.dependencies?.themes?.prefix?.takeIf { WordGroup.THEMES !in unused }.orEmpty()
+    val filed = profile.dependencies?.themes?.prefix?.takeIf { WordGroup.THEMES !in unused + shared }.orEmpty()
     val meant = rows.filter { it.shown != NO_MEANING || it.toChoose }.map { it.label.lowercase() }.toSet()
     fun choice(prefix: String): ThemeChoice {
         val labels = borne.keys.filter { spelled.getValue(it).startsWith(prefix) }
@@ -164,7 +168,7 @@ fun labelWords(profile: Profile, file: JsonObject, items: Collection<WorkItem>):
         .sortedWith(compareByDescending<ThemeChoice> { it.items }.thenBy { it.prefix })
     val theme = filed.ifEmpty { themes.firstOrNull { !stepsSaid && plain(it.prefix) in THEME_KINDS }?.prefix.orEmpty() }
     val levels = maxOf(LEVELS, rows.maxOfOrNull { levelOf(it.shown) ?: 0 } ?: 0)
-    return LabelWords(open.size, rows, themes, theme, filed, unused, levels)
+    return LabelWords(open.size, rows, themes, theme, filed, unused, levels, shared)
 }
 
 /** The labels of the rows that `choices`, by label, put together on one priority or on "Blocked" (label-words R11): the meaning and its labels. */
@@ -208,17 +212,28 @@ fun saveLabels(profile: Profile, file: JsonObject, page: LabelWords, choices: Ma
     val workQueues = child(root, "workQueues")
     val queues = child(workQueues, "stateQueues")
 
-    fun gone(group: WordGroup) = page.unused[group].orEmpty().map { it.lowercase() }.toSet()
+    val changed = page.rows.mapNotNull { row -> choices[row.label]?.takeIf { it != row.meaning }?.let { row.label to it } }
+    // The words of the product go where something takes their place (R9): a theme does it by itself, and "Blocked", a state, for the steps too.
+    val chosen = changed.map { it.second }.filter { it != NO_MEANING }
+    val replaced = page.shared.filterKeys { group ->
+        when (group) {
+            WordGroup.STEPS -> chosen.any { levelOf(it) == null }
+            WordGroup.BLOCKED -> BLOCKED in chosen
+            WordGroup.PRIORITIES -> chosen.any { levelOf(it) != null }
+            WordGroup.THEMES -> false
+        }
+    }
+    fun gone(group: WordGroup) = (page.unused + replaced)[group].orEmpty().map { it.lowercase() }.toSet()
     val steps = gone(WordGroup.STEPS)
     val oldStates = strings(dependencies["workflowStates"]).orEmpty()
-    var states = oldStates.filter { it.lowercase() !in steps + gone(WordGroup.BLOCKED) }
+    val waits = if (WordGroup.STEPS in replaced) page.shared[WordGroup.BLOCKED].orEmpty() else emptyList()
+    var states = oldStates.filter { it !in waits && it.lowercase() !in steps + gone(WordGroup.BLOCKED) }
     var nearFinal = strings(dependencies["nearFinalStates"]).orEmpty().filter { it.lowercase() !in steps }
     var scale = strings(dependencies["priorityScale"]).orEmpty().filter { it.lowercase() !in gone(WordGroup.PRIORITIES) }
     var blocked = (dependencies["blockedLabel"] as? JsonPrimitive)?.content?.takeIf { it.lowercase() !in gone(WordGroup.BLOCKED) }
     val queued = QUEUE_MEANINGS.associateWithTo(LinkedHashMap()) { key -> strings(queues[key]).orEmpty().filter { it.lowercase() !in steps } }
 
-    val held = meanings(profile, page.unused)
-    val changed = page.rows.mapNotNull { row -> choices[row.label]?.takeIf { it != row.meaning }?.let { row.label to it } }
+    val held = meanings(profile, page.unused + page.shared)
     // The meaning of each label, those that change included: what a new state goes after.
     val now = held.mapValuesTo(HashMap()) { it.value.second }.apply { changed.forEach { (label, meaning) -> this[label.lowercase()] = meaning } }
     val levels = scale.mapIndexed { index, label -> label to index + 1 }.toMutableList()
@@ -249,7 +264,7 @@ fun saveLabels(profile: Profile, file: JsonObject, page: LabelWords, choices: Ma
     // An empty list says "none": it is written when the person turned down what was proposed, so that nothing is proposed again (R5).
     fun list(key: String, values: List<String>, refused: Boolean) =
         dependencies.keep(key, array(values).takeIf { values.isNotEmpty() || refused || strings(dependencies[key])?.isEmpty() == true })
-    list("workflowStates", states, page.rows.any { it.proposed != null && levelOf(it.shown) == null })
+    list("workflowStates", states, WordGroup.STEPS !in page.shared && page.rows.any { it.proposed != null && levelOf(it.shown) == null })
     list("nearFinalStates", nearFinal, false)
     list("priorityScale", scale, page.rows.any { levelOf(it.proposed.orEmpty()) != null })
     for ((key, values) in queued) queues.keep(key, array(values).takeIf { values.isNotEmpty() || strings(queues[key])?.isEmpty() == true })

@@ -292,6 +292,33 @@ class LabelWordsPageTest {
         }
     }
 
+    /** label-words R8, R9, R12: a request tracker that HERMES reads whole has its page too, with its own labels and without the words of the product that it does not bear; what is said there changes its conventions alone, and nothing said changes nothing. */
+    @Test
+    fun saysTheLabelsOfAFollowedTracker() = testApplication {
+        val listed = """{"name": "team-1", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "$API", "project": "group/app"}, {"name": "desk", "provider": "redmine", "apiUrl": "https://requests.example.org", "project": "help", "role": "requests", "history": true}]}, "dependencies": {"workflowStates": ["Doing"], "nearFinalStates": ["Doing"], "priorityScale": ["priority::1"]}, "workQueues": {"stateQueues": {"development": ["Doing"]}}}"""
+        val product = parseProduct(listed)
+        for ((one, labels) in product.read.zip(listOf(listOf("Doing"), listOf("status:In progress", "priority:High")))) one.deliveryTracker.let {
+            store.replaceProjectCache(it.apiUrl, it.project, listOf(WorkItem(1, "Title", WorkItemState.OPEN, "", labels = labels, createdAt = "2026-01-05T09:00:00Z")), emptyList())
+        }
+        Files.writeString(file, listed)
+        application { labelWordsPage(product.read.map { Reached(it, tracker, writing(it, store), name = it.deliveryTracker.name) }, product, file, store, Notice()) }
+        val client = createClient { followRedirects = false }
+        val html = client.page("$LABELS_PAGE?tracker=desk")
+        assertParts(html, "Tracker: app · desk", "help on", "The words of the product are left out here, as no request bears them: steps, priorities.")
+        assertFalse("priority::1" in html, html)
+        assertFalse("left out here" in client.page("$LABELS_PAGE?tracker=app"))
+        val filled = sent(html)
+        assertTrue(filled.containsAll(listOf("meaning.${row(html, "status:In progress")}" to "development", "meaning.${row(html, "priority:High")}" to "priority.1")), "$filled")
+        client.form(LABELS_PAGE, filled.map { (name, value) -> name to if (name.startsWith("meaning.")) "none" else value })
+        assertEquals(listed, Files.readString(file))
+        assertEquals("$LABELS_PAGE?tracker=desk", client.form(LABELS_PAGE, filled).headers["Location"])
+        val saved = parseProduct(Files.readString(file))
+        assertEquals(listOf("status:In progress") to listOf("priority:High"), saved.followed.single().dependencies?.run { workflowStates to priorityScale })
+        assertEquals(product.trackers, saved.trackers)
+        // Its words are its own from now on.
+        assertFalse("left out here" in client.page("$LABELS_PAGE?tracker=desk"))
+    }
+
     /** label-words R13: each circle has its name beside it in its cell, which a narrow page shows, and says its label and number to a screen reader. */
     @Test
     fun namesEachCircle() {

@@ -133,6 +133,42 @@ class LabelWordsTest {
         assertNull(labelWords(example.copy(example = example), json(first), closed).unused[WordGroup.STEPS])
     }
 
+    /** label-words R9: a tracker that is only followed has no row for the words of the product that none of its items bears, open or closed, and is proposed the usual names in their place; what its own conventions say stays, and any other tracker keeps them all. */
+    @Test
+    fun leavesOutTheWordsOfTheProduct() {
+        fun page(context: String?, vararg labels: String, state: WorkItemState = WorkItemState.OPEN) =
+            labelWords(example.copy(example = example), json(first), items(labels.toList()).map { it.copy(state = state) }, context?.let(::json))
+        val page = page("{}", "status:En cours", "priority:Haut")
+        assertEquals(WordGroup.entries.toSet() to emptyMap(), page.shared.keys to page.unused)
+        assertEquals(mapOf("status:En cours" to "development", "priority:Haut" to "priority.1"), page.rows.associate { it.label to it.proposed })
+        assertEquals("" to emptyList(), page.themeFiled to page.themes)
+        assertEquals(setOf(WordGroup.STEPS, WordGroup.BLOCKED, WordGroup.THEMES), page("{}", "priority::2", state = WorkItemState.CLOSED).shared.keys)
+        // The steps are its own: "Blocked", which it does not say, is still that of the product.
+        assertEquals(setOf(WordGroup.BLOCKED, WordGroup.PRIORITIES, WordGroup.THEMES), page("""{"dependencies": {"workflowStates": ["state::doing"]}}""", "state::doing").shared.keys)
+        assertEquals(emptyMap(), page(null, "status:En cours").shared)
+    }
+
+    /** label-words R9: on the page of a tracker that is only followed, a group where nothing is chosen stays as the product says it, and what is chosen takes the place of the words of the product. */
+    @Test
+    fun writesNothingWithoutAChoice() {
+        val profile = example.copy(example = example)
+        val page = labelWords(profile, json(first), items(listOf("status:En cours", "status:Bloqué", "priority:Haut", "area:web", "area:api")), json("{}"))
+        fun saved(vararg choices: Pair<String, String>, theme: String = "") = saveLabels(profile, json(first), page, page.rows.associate { it.label to NO_MEANING } + choices, theme)
+        fun changed(next: JsonObject) = (listOf("workflowStates", "nearFinalStates", "blockedLabel", "fallbackState", "priorityScale", "themes").map { "dependencies.$it" } + listOf("workQueues", "categorisation"))
+            .filter { next.at(it) != json(first).at(it) }.associate { it.substringAfter('.') to next.at(it)?.toString() }
+        assertEquals(json(first), saved())
+        assertEquals(mapOf<String, String?>("priorityScale" to """["priority:Haut"]"""), changed(saved("priority:Haut" to "priority.1")))
+        assertEquals(mapOf<String, String?>("themes" to """{"prefix":"area:","separator":":"}"""), changed(saved(theme = "area:")))
+        assertEquals(
+            mapOf("workflowStates" to """["status:En cours"]""", "nearFinalStates" to null, "fallbackState" to null, "workQueues" to """{"stateQueues":{"development":["status:En cours"]}}"""),
+            changed(saved("status:En cours" to "development")),
+        )
+        assertEquals(
+            mapOf("workflowStates" to """["status:Bloqué"]""", "nearFinalStates" to null, "blockedLabel" to "\"status:Bloqué\"", "fallbackState" to null, "workQueues" to """{"stateQueues":{}}"""),
+            changed(saved("status:Bloqué" to BLOCKED)),
+        )
+    }
+
     /** label-words R10: the fallback state and the criteria follow the labels chosen, go without one, and a criterion of the team stays. */
     @Test
     fun movesWhatRestsOnTheWords() {

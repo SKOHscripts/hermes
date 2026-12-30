@@ -153,16 +153,27 @@ Doing  proposed            12  ○ None
   "Settings" does (`settings.md` R3, R4): the profile is checked before it is written, the former file is kept beside it
   as ".bak", and the page comes back with "Settings saved: restart HERMES to apply them." and, in the same cases, the
   button "Restart HERMES", followed by "What you saved waits for it. HERMES then comes back to "Settings"."
-  - With several delivery trackers (`product.md` R1), what a tracker says goes in its `context` (`product.md` R5), and the
+  - With several trackers that HERMES reads whole (`product.md` R1), the delivery trackers and the request trackers that
+    have their history (`product.md` R77), what a tracker says goes in its `context` (`product.md` R5), and the
     others read what they did. A `context` cannot take a key out: one that goes and that the shared conventions hold
     leaves them, and goes in the `context` of each other tracker, which reads the same as before.
-  - With one delivery tracker in the list, the shared conventions change, unless its `context` holds the key already.
+  - With one such tracker in the list, the shared conventions change, unless its `context` holds the key already.
 - **R9.** When the profile holds words of the example that no work item bears, open or closed, the page names them above
   "Save", in four groups: the steps, "Blocked", the priorities and the themes. "Save" takes them out, even when nothing
   was pressed. A group with one word that a work item bears is the project's and stays whole, by the rule of
   `skeleton.md` R25; "Blocked" also stays when the steps do. Under the groups, the page says what follows them (R10):
   "The criteria State, Priority and Theme of "Categorise" go with them, or take the start that your labels share."
-- **R10.** When a save changes words that two other keys rest on, these keys follow:
+  - **For a tracker that is only followed**, a request tracker read whole (`product.md` R77), and for no other, the words of the product are
+    judged by the same rule. A group of words that the shared conventions give, of which its `context` holds no key, and
+    of which no work item of this tracker bears one, open or closed, is not its own.
+  - The page then has no row for these words (R3), and fills in the usual names as if the file said nothing of the group (R5 to
+    R7). One line above the rows says it: "The words of the product are left out here, as no request bears them:
+    steps, blocked, priorities, themes.", with the groups that are left out.
+  - "Save" writes a group only when something is chosen in it, a proposal included: what is chosen takes the place of the words of the
+    product for this tracker (R8). "Blocked" is a state: chosen, it takes the place of the steps too. Without a choice,
+    nothing is written for the group, no empty list either, and the names are proposed again the next time.
+  - The criteria of "Categorise" stay those of the product.
+- **R10.** When a save changes words that two other keys rest on, these keys follow, but for the last line of R9:
   - `dependencies.fallbackState`, the state given to a work item that is no longer blocked and has no other: when its
     label goes (R9) or is no step any more, the label of "Next to start" that the most open work items bear takes its
     place; without one, the key goes.
@@ -182,9 +193,9 @@ Doing  proposed            12  ○ None
   - for a project never read, "Nothing was read yet: "Refresh", on the page "Work items", reads the project and changes
     nothing in it.", with the link (`feature-guide.md` R8).
 
-  When the product has several delivery trackers, the page is that of one of them: `GET /settings/labels?tracker=<name>`,
+  When HERMES reads several trackers whole (R8), the page is that of one of them: `GET /settings/labels?tracker=<name>`,
   the first one without a name. A line under its title names them all, "Tracker: app · lib", each with the link to its
-  page. "To do" and the home page lead to that of the tracker that they speak of (R2). A name that the product does not
+  page, the request trackers last. "To do" and the home page lead to that of the tracker that they speak of (R2). A name that the product does not
   have answers 404.
 
   When the open work items bear no label, the page says "No open work item bears a label.", and "Save" still takes out
@@ -278,7 +289,8 @@ press: 7 clicks if it knew neither. A HERMES without window is restarted where i
 | **GitLab, scoped labels** (`state::doing`) | Read by R5 and written whole. That a work item bears one label of a scope at a time changes nothing here. |
 | **GitHub, plain prefixes** (`state: doing`) | The same. The prefix of the themes keeps its space, "area: ", so that the theme is "web", not " web"; "Categorise" gets the criterion "area:", which it reads the same. |
 | **200 labels** | Those with a meaning, proposed or to choose are in sight, the others in "Other labels", the most borne first. "Save" sends the rows of the closed panel too. |
-| **A product of several trackers** | One page for each delivery tracker, whose words go in its `context` (R8, R12). |
+| **A product of several trackers** | One page for each tracker that HERMES reads whole, whose words go in its `context` (R8, R12). |
+| **A tracker that is only followed** | Its page too, without the words of the product that no request bears (R9): its requests have the priorities that it says, in the list of its work items (`product.md` R48). Nothing is written in it. |
 | **A label of the profile on no open work item** | Its row says 0, and keeps its meaning until somebody presses "None". |
 | **A team without states** | It saves with "None" everywhere, and nothing is proposed again. The sentence of R2 stays on "To do", where every work item is in "To qualify". |
 | **Nothing to change** | "Nothing was changed.": the file and its copy stay as they are. |
@@ -321,17 +333,22 @@ press: 7 clicks if it knew neither. A HERMES without window is restarted where i
   button, "Nothing was changed." (`LabelWordsPageTest.kt::savesAsSettingsDoes`); a form of 1,400 fields read whole
   (`LabelWordsPageTest.kt::readsAFormOfManyLabels`).
 - R9: the words named are those taken out, and a group that a closed work item bears stays
-  (`LabelWordsTest.kt::takesOutTheWordsOfTheExample`, `LabelWordsPageTest.kt::namesTheWordsItTakesOut`).
+  (`LabelWordsTest.kt::takesOutTheWordsOfTheExample`, `LabelWordsPageTest.kt::namesTheWordsItTakesOut`); for a tracker that is
+  only followed, the words of the product left out, group by group, and written over by a choice alone
+  (`LabelWordsTest.kt::leavesOutTheWordsOfTheProduct`, `LabelWordsTest.kt::writesNothingWithoutAChoice`), on its page and with nothing
+  changed for the others (`LabelWordsPageTest.kt::saysTheLabelsOfAFollowedTracker`).
 - R10: the fallback state and the three criteria, that follow, go or stay
   (`LabelWordsTest.kt::movesWhatRestsOnTheWords`).
 - R11: two labels on one level, two on "Blocked" (`LabelWordsPageTest.kt::givesBackARefusedForm`).
 - R12: the demo, a tracker that the file no longer lists, a project never read, no label
   (`LabelWordsPageTest.kt::saysWhyThereIsNothingToChoose`).
 - R8, R12: the page of each tracker, its links and its labels, a save that changes one tracker and no other, one tracker
-  in a list (`LabelWordsPageTest.kt::saysTheLabelsOfEachTracker`).
+  in a list (`LabelWordsPageTest.kt::saysTheLabelsOfEachTracker`); the same for a request tracker read whole, beside one
+  delivery tracker (`LabelWordsPageTest.kt::saysTheLabelsOfAFollowedTracker`).
 - R8: the `context` and the shared conventions, key by key
   (`TrackerFileTest.kt::changesTheSharedConventionsOfOneTracker`,
-  `TrackerFileTest.kt::changesTheContextOfOneTrackerOfSeveral`).
+  `TrackerFileTest.kt::changesTheContextOfOneTrackerOfSeveral`,
+  `TrackerFileTest.kt::changesTheContextOfARequestTrackerReadWhole`).
 - R13: each circle has its name in its cell, which the narrow layout shows (`LabelWordsPageTest.kt::namesEachCircle`);
   its widths by A1, since the demo, which the layout check opens, has no such page.
 - The path: from the page that a first refresh ends on to both queues, through the links and the forms of the pages
@@ -439,6 +456,13 @@ The choices of 2026-12-27, approved by the owner on 2026-12-28:
 - **A word that leaves one tracker stays for the others** (2026-12-30, #461): the shared conventions are laid under the
   `context` of a tracker, which can say another value of a key but not its absence. Rejected: a refusal that asks for a
   change by hand in the file; an empty value, which a label does not have.
+- **The `context` as soon as two trackers read the shared conventions, whatever their roles** (2026-12-30, #461): one delivery
+  tracker beside a request tracker read whole keeps its words there too, once this page is saved for it. Rejected: the shared conventions for
+  that one, with their former words copied in the `context` of the other, a tracker that nobody opened.
+- **A tracker that is only followed starts without the words of the product that it does not bear** (2026-12-30, #461): a profile of
+  before the list of trackers has its words in the shared conventions, and the page of a Redmine opened on eight rows at 0, without a
+  proposal, where the first priority was refused beside that of the product (R11). Rejected: the same for a delivery
+  tracker, whose words are those of the product until it says otherwise; "None" pressed on each row.
 - **The row of a label is named by its number**, its label sent as a value: Ktor does not read back a space in the name
   of a field.
 - **Nothing is said to a profile that takes an item without state for one that is ready** (`product.md` R14).

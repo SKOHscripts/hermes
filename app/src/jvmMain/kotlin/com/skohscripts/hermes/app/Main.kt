@@ -614,8 +614,7 @@ private suspend fun serve(
             refused = { of -> reached(of)?.let { auto?.refused(it) } == true },
         )
         settingsPage(product, profileFile, dataFolder, env, keyring, notice, door, menu, live, restarts = desktop.window, trackersHere) { record?.serve(it) }
-        // shortcut: not for a request tracker read whole, whose words go in its own context; add it once the page saves them there (label-words R8).
-        labelWordsPage(ready.trackers.take(product.trackers.size), product, profileFile, store, notice, restarts = desktop.window)
+        labelWordsPage(ready.trackers, product, profileFile, store, notice, restarts = desktop.window)
         refreshRoute(ready.trackers, store, notice, err, refreshing, auto, history)
         backlogPage(ready.trackers, store, notice, product.without(Part.BACKLOG))
         backlogEdit(ready.trackers, store, notice, err, insights.similar)
