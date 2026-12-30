@@ -106,7 +106,8 @@ Proposed to the owner on 2026-12-26.
    product completing the tracker, and the other selected projects completing the product. This replaces, in 0018 and
    `machine-learning.md` R10, the weight of 0.5 that stopped at 300 examples or 15 releases: no threshold where a
    figure jumps, and as good or better everywhere it was measured. _Since 2026-12-29, for the dates, public releases that
-   HERMES ships complete the others up to these 5 (`machine-learning.md` R10)._
+   HERMES ships complete the others up to these 5 (`machine-learning.md` R10)._ _Since 2026-12-30 the bound of 30 examples
+   is withdrawn: the days that ship read the past of their own project alone (`product.md` R37)._
 9. **"The projects of the product" becomes a reach**, and the default one for the texts and the labels. **No loss of
    precision is a check, not a hope**: the replay compares each tracker with its own history alone, and the tracker
    goes back to it, for that use, when the product harms it.
