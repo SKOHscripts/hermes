@@ -93,7 +93,8 @@ plan.
 
 ## Consequences
 
-- `machine-learning.md` R28 and the inconsistencies of `work-queues.md` R10 feed the insights, when they are built.
+- `machine-learning.md` R28 and the inconsistencies of `work-queues.md` R10 feed the insights, when they are built. _R28 was measured on
+  2026-12-30: one of its signs is an insight, the pace that drops, and the list is withdrawn (#221)._
 - The home page discussed in #246 has its content: the heaviest insights of the morning.
 - The learning record (#218) already keeps what the replays need: nothing more has to be recorded from today.
 

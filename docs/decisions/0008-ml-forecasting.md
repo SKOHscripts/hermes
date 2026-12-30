@@ -49,6 +49,9 @@ _ML4 changed on 2026-12-30 (#221): it is the age in the state beside the past st
 ([`forecast.md`](../spec/forecast.md) R23), and the probability of finishing within N days is withdrawn: on 28 public
 projects, the curve read at 7 days said 49 % where 63 % left._
 
+_ML6 is withdrawn on 2026-12-30 (#221): of 7 public projects that give weights, 3 could be read, none with the 50 cases that
+would tell whether an estimate is right ([`machine-learning.md`](../spec/machine-learning.md) R25)._
+
 Later candidates, not forecasts strictly speaking: theme or label suggestions on the categorisation page, and smarter
 suggested themes in WALL-E reminders (BOT-04).
 

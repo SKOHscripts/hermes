@@ -141,6 +141,8 @@ forecasts, which public trackers do not give. Only the base of an installation c
    ML12 (#223) and ML16 do not change.
    _Changed on 2026-12-30 (#220): ML3 is the corrected chance of point 1 and nothing more, and ML16 keeps the detected
    topics without the suggested order ([`machine-learning.md`](../spec/machine-learning.md) R22, R56)._
+   _Changed again on 2026-12-30 (#221): once measured or examined, ML6, ML7 and ML16 are withdrawn, and ML10 keeps one sign, the pace
+   that drops, as an insight (`machine-learning.md` R23 to R25, R28, R55; [`insights.md`](../spec/insights.md) K10)._
 
 ## Set aside
 

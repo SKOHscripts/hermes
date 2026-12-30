@@ -2,9 +2,9 @@
 
 _Role: the learning base that pools the history of every project an installation follows, its record and its
 backups, the rules every learned figure obeys, and the catalogue of the uses of machine learning in steering, ML1 to
-ML17: forecasts and their fine statistics, reliable progress, stuck items, effort, scope growth, anomalies, suggested
+ML17: forecasts and their fine statistics, stuck items, scope growth, suggested
 categorisation, the search of similar work, load by person, suggested
-priority, detected topics, drift of the forecasts. Files covered, for the record of a
+priority, drift of the forecasts. Files covered, for the record of a
 refresh, the copies of the base and the corrected dates: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Record.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Copies.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Texts.kt`,
@@ -64,7 +64,8 @@ own past being `product.md` R37 to R39 (#259); and, once measured, the work item
 of being late and the suggested order are withdrawn (R22, R56, R70); and the page "Releases" says which releases are to
 close, learning on or off (R54); and what moved, on the home page, in the weekly report and on the page of a release
 (R50, #221); and the age of a work item judged beside the past stays in its state, learning on or off, the learned chance to leave it
-being withdrawn (R26, #221); and the load by person, on a page of its own (R33, R34, #223, the keys `load`, `loadWeeks` and
+being withdrawn (R26, #221); and, once measured or examined, the progress by effort, the record of the forecasts, the suggested effort, the list of
+what is unusual and the detected topics are withdrawn, the pace that drops being K10 of `insights.md` (R23, R24, R25, R28, R55, #221); and the load by person, on a page of its own (R33, R34, #223, the keys `load`, `loadWeeks` and
 `loadShares`), where R33 changed: a work item counts for one ordinary stay, not for the days it stays open (§ Decisions and pitfalls). With these,
 the first wave is complete (#220): the drift of a model (R46), the ranges adjusted on the replay (R13) and six keys are
 withdrawn, and what R10, R14, R61, R62, R66 and R69 say of the texts, or of a use that would read the work items of another
@@ -335,7 +336,7 @@ and a person applies.
   "right <x> times out of <y>", so that a model is not proven right by its own proposals: "<x> of <y> without help,
   <a> applied of <b> proposed". Built for the suggested values (R29), whose § says when an answer is known.
 
-#### Forecasts and progress (first wave; ML7 and ML17, third wave)
+#### Forecasts (first wave; ML17, third wave)
 
 - **R20.** (ML1) When an open work item is in a workflow state since a day that HERMES knows, HERMES gives the time that
   remains **until it leaves that state**, as two days: that of one chance in two, and that of 85 chances in 100. They are
@@ -412,13 +413,13 @@ and a person applies.
   of 100 %: R65 says the same thing. The chance that a work item is closed by a day missed the rule written before its
   measure, and is not shown; the number of work items done by the due date and the share of the trials in which a release
   waits for one went with R70. § Decisions and pitfalls.)
-  effort done over the effort done and remaining, the effort of an item being its weight, else its learned effort
-  (R25), and what remains of an open item its share of R20. It stands next to the current progress, closed items
-  over all. On the burn-up, the range draws a cone up to the corrected dates (R64).
-- **R24.** (ML7) When releases were delivered while the record was on, the page "Releases" gives the record of the
-  forecasts: over the last 12 delivered releases, the median gap, in working days, between the end forecast at the
-  middle of the release and its real end, and the relative error of R45, for the corrected
-  figure and the current one.
+- **R23.** (withdrawn on 2026-12-30: the progress by effort, ML7. Counting what remains of each open work item, the
+  progress is 27.6 points away from the share of the time that went by, in the mean, for 29.0 with the plain count: nearer, but under the bar of
+  5 % written before, and a same share of 0.6 for each of them does about as well, 27.8. `forecast.md` R10 gives the progress by state, and its R32 what remains in
+  units of work. § Decisions and pitfalls.)
+- **R24.** (withdrawn on 2026-12-30: the record of the forecasts, ML7. "Where this comes from" (R66) says how often the dates
+  held and their usual error, for the corrected ones and the current ones, and "What moved" (R50) how a forecast slid: a panel
+  on "Releases" would have added the gap in working days alone.)
 - **R50.** (ML17) What HERMES recorded of its forecasts (R19) says **what moved**, with learning on or off: these are facts,
   and nothing is computed again.
   - **The drift of a release.** When an open release that has work left has forecasts recorded over 2 weeks or more, its page
@@ -441,10 +442,11 @@ and a person applies.
     whole reading of the history, which gives the past that corrects the dates. As long as the day compared with is older
     than that, one line says since when HERMES can compare the dates.
 
-#### Flow and order (third wave; ML5, first wave)
+#### Flow (third wave; ML5, first wave)
 
-- **R25.** (ML6) When a work item has no weight, HERMES suggests its effort as a range, from the weights of
-  comparable work items. It is shown as a suggestion and never written (R4).
+- **R25.** (withdrawn on 2026-12-30: the suggested effort, ML6. Nothing can tell whether it would be right: of the 7 public
+  projects that give weights, 3 could be read, none with 50 cases. Decision 0018 had already found it about as far off as the
+  median weight. A person writes the weight in the form of the work item, `backlog.md` R8.)
 - **R26.** (ML4) When an open work item is in a workflow state, its age in it is judged beside the other stays in that state,
   one that goes on after 90 % of them are over being "unusually long": a count, with learning on or off, that `forecast.md` R23 describes, with what it was worth on
   public projects. (The learned chance that it leaves the state within 7 days is withdrawn on 2026-12-30, once measured: § Decisions and
@@ -455,20 +457,16 @@ and a person applies.
   release is at risk (`forecast.md` R13), the sentence adds that closing the release to new
   work is one way to hold its due date. The corrected dates (R64) already hold these additions: they
   are never added to them, and the panel "Where this comes from" says so.
-- **R28.** (ML10) When learning is on, the weekly report and "To do" list what is **unusual**, each line with its
-  reason and its figures: a stay unusually long (R26); a week whose number of closed items is outside the P5–P95 of
-  the resampled history; additions to a release in a week above the P95 of R27; a weight outside the P5–P95 of
-  R25; a due date before the first day of R20 for the closing, or before the P10 of the corrected dates (R48); a release whose end
-  recedes (R50); a work item closed without the workflow states that 95 % of the comparable items go through; a
-  criterion missing that R29 suggests. "Not unusual"
-  removes a line for that work item and that reason, and is remembered as an answer (R47).
-- **R55.** (ML16) When "To do" is shown, HERMES lists, under the initiatives of the page (`work-queues.md` R12),
-  which are the topics the person chose, the themes it **detects** as topics to prioritise and that no initiative
-  holds, each with its reason: its open work items block 5 or more open work items of other themes (`dependencies.md`
-  R33). "Add as initiative" fills the form of the initiatives with the theme, and the person sends it. (A second reason
-  is withdrawn on 2026-12-30: a release that is late waits for one of its work items, R22 and R70.)
+- **R28.** (withdrawn on 2026-12-30: the list of what is unusual, ML10. Read on public projects, one of its reasons tells
+  something that no page says: the pace that drops, which is K10 of `insights.md`. The others never happen, say what a page
+  says already, or could not be read: § Decisions and pitfalls gives the figure or the reason of each.)
+- **R55.** (withdrawn on 2026-12-30: the detected topics, ML16. A theme whose open work items hold 5 of other themes or more
+  named nothing in the 6 public projects where it could have. K1 of `insights.md` names the work item that holds the others,
+  and the panel of the dependencies between themes, `dependencies.md` R33, the themes that wait for each other. § Decisions and
+  pitfalls.)
 - **R56.** (withdrawn on 2026-12-30: the suggested order of "To do", ML16. All it added to the order of `work-queues.md` R7
   was the stake of a work item, made of the two figures withdrawn with R22 and R70. "To do" has one order, that one.)
+
 #### Texts (second wave)
 
 - **R29.** (ML8) When an open work item has no value for a criterion of the page "Categorise", HERMES suggests one, learned from
@@ -784,7 +782,6 @@ near-final state and the day it is closed, each next to the due date. The requir
 - **Resolved case**: an example whose outcome is known: a stay that ended, a release that was delivered, a
   categorised work item, a recorded link, a declared blocker, a proposal that a person applied or refused (R47).
 - **Mention**: a text of a work item that names another work item or a request (R40).
-- **Topic to prioritise**: a theme that the person chose, as an initiative of "To do", or that HERMES detects (R55).
 - **Drift**: of a forecast, the way its end moves week after week (R50). The slip of `forecast.md` R12 is another figure: the days from the due date to the forecast.
 - **Working days**: those of `forecast.md` R9 and R15, with the holidays of the profile.
 
@@ -864,7 +861,7 @@ off, with a base that is not open or for a project that the profile excludes, it
 
 #### The past of the releases
 
-What R24, R27, R64 and R65 read in the base. Implemented for R64 and R65 (#220), in `PastReleases.kt` and
+What R27, R64 and R65 read in the base. Implemented for R64 and R65 (#220), in `PastReleases.kt` and
 `CorrectedDates.kt` of `core/learning/`.
 
 - **A delivered release** is a milestone, or a release that only work items name, with 8 work items or more of which
@@ -1404,15 +1401,13 @@ The replay of R11 compares the learned method with the current one on one measur
 | ML1, remaining time (R20) | the best of three simple counts (§ The time that remains) | quantile loss of the P50 and the P85, on the logarithm of the days that remained, 180 at most; one vote for each work item open on a day |
 | Corrected dates (R64) | the forecast by throughput (`forecast.md` R12) | shown without a gate; the panel "Where this comes from" gives how often the P50 and the P85 held, before and after correction |
 | ML5, additions (R27) | the share that past releases gained, as a range (§ What will still be added) | quantile loss of the P50 and the P90, on the logarithm of 1 and the additions, by release |
-| ML6, effort (R25) | the median weight of the project | gap between the P50 and the real weight |
 | ML8, categorisation (R29) | the most frequent value of the criterion | share of right suggestions on the same work items, higher is better; 0.8 at least, over 20 suggestions or more of the last 300 cases |
 | ML9, similar work (R30, R31) | a search of the words of the title | share of the known duplicates that are among the first 5 lines, higher is better; measured on public projects, not on the installation, as nothing is claimed |
 | Resemblance of texts (R32) | the resemblance by words | share of the recorded links found in the first 3 answers; then, without reading the subject labels of the item, share of the items whose subject the 5 nearest items give, and share of these 5 that have it; higher is better |
 | ML14, priority (R52) | the most frequent value of the criterion | that of ML8, of which it is one more criterion |
 
-ML7 (progress), ML10 (unusual) and ML12 (load) have no measure of their own: each is shown when the uses it rests on are
-(ML1 and ML6; the use of each reason; ML1). ML16 (detected topics) counts links, and has nothing to measure. ML3 and
-ML18 are withdrawn (R22, R71), and ML4 is a count (R26).
+ML12 (load) has no measure of its own: it is shown when the use it rests on is (ML1). ML3, ML6, ML7, ML10, ML16 and ML18 are
+withdrawn (R22 to R25, R28, R55, R56, R71), and ML4 is a count (R26).
 
 ML17 (what moved, R50) is a fact and passes no gate. What its mark is worth was measured once, on 2026-12-30, on the public
 projects that gave no constant to the corrected dates, by a rule written before the first run: 521 releases of 51 projects,
@@ -1824,8 +1819,6 @@ the others are planned.
   `SelectionPageTest.kt::changesNoBox`, `SelectionPageTest.kt::saysWhatTheMeasureNeeds`,
   `LearningBaseTest.kt::keepsWhatASelectionSawAndMeasured`).
 - R69: the record names the projects (`TrainingRecordTest.kt::recordsTheProjects`, planned, #222).
-- R23, R24: the progress by effort and its record (`ProgressTest.kt::givesTheProgressByEffort`,
-  `ProgressTest.kt::givesTheRecordOfTheForecasts`).
 - R50: the drift of a forecast and the release whose end recedes (`DriftTest.kt::givesTheDriftOfAForecast`), on its page, with a due
   date that stayed and one that moved (`MovedTest.kt::thePageOfAReleaseGivesItsDrift`); each change and its rank, the bounds of 5 working days
   (`DriftTest.kt::ranksWhatMoved`), what came in and went out, a work item created in its release, one cancelled
@@ -1837,12 +1830,9 @@ the others are planned.
   (`MovedTest.kt::followsEachRefresh`).
 - R19, R50: once the whole history was read, the forecasts of the day are recorded again
   (`HistoryReadingTest.kt::recordsTheForecastsOfTheDayAgain`).
-- R25: `EffortEstimateTest.kt::suggestsWithoutWriting`.
 - R26: the levels, by the tests of `forecast.md` R23 (`TeamFlowTest.kt::judgesAnAgeByItsState`).
 - R27: what each case gained, then the same figures as the measure on 200 cases of the projects set aside
   (`PastReleasesTest.kt::countsWhatIsAdded`, `AdditionsParityTest.kt::givesWhatWasMeasured`).
-- R28: each reason and its dismissal (`UnusualTest.kt::listsEachReason`, `UnusualTest.kt::remembersNotUnusual`).
-- R55: the detected topics and their reason (`TopicsTest.kt::detectsTheTopicsToPrioritise`).
 - R14, R29, R52: the value that the words tell, its share and the work items that weighed the most, for any criterion, a priority as well
   (`SuggestionsTest.kt::suggestsWhatTheWordsTell`).
 - R29: nothing with too little to learn from (`SuggestionsTest.kt::asksForTwoValuesAndTenWorkItems`); the states and the themes to
@@ -2186,9 +2176,7 @@ planned.
   `core/learning/` with the examples built from events as of a day (`Examples.kt`), the resemblance and the
   comparable items (`Resemblance.kt`), the replay and the gate (`ScopeGrowth.kt`, which the other uses take), the relative
   error (`CorrectedDates.kt`), the drift of a forecast (`Drift.kt`), the mentions read in a text (`Mentions.kt`), the answers and the share they set
-  (`Answers.kt`), and one file by use (`RemainingTime.kt`, `Progress.kt`,
-  `EffortEstimate.kt`, `Unusual.kt`, `Suggestions.kt`,
-  `Topics.kt`, `Load.kt`).
+  (`Answers.kt`), and one file by use (`RemainingTime.kt`, `Suggestions.kt`, `Load.kt`).
 - **Remaining time** (R20): § The time that remains, as built. A stay has no resemblance (decision 0018).
 - **Past of the releases** (R27, R64, R65), in common code: the cases and their weights (`PastReleases.kt`), the
   corrected dates and chance (`CorrectedDates.kt`). The misses are weighed percentiles, by nearest rank.
@@ -2273,8 +2261,6 @@ has the right answer.
   (`application-theme.md` R11). The names of the lines of the bars have a line each, so they never meet; over 10 bars, the
   values over the bars leave and the table has them. The tables of the panels scroll in their card or fold their columns, as
   every table does.
-- **A place kept** for a slice to come, not its code: the work still to come (R23), as a line of the comparison of "What
-  if" and of the sentence under the rows.
 - **Without script**: a question is a form whose answer is the same page, opened on its panel. Its address can be sent.
 
 ### Data model and migrations
@@ -2302,8 +2288,7 @@ was said and what happened, as JSON, and the day it was settled; R19; for a sugg
 duration, what started it, seed, its report as JSON, failure; R62), whose rows hold any use. An older HERMES does not open a base of a newer version: it leaves the file as it is and records nothing during
 its run (R43). Planned, each in the migration of its wave: `learning_vector` (item, fingerprint of its text and of its
 pack, vector), `learning_model` (use, project, day, measures, state, and for R60 the vectors that moved) and
-`learning_answer` (use, item, what was proposed, applied or refused, day), for the answers that are not about a prediction, as
-"Not unusual". None is in an
+`learning_answer` (use, item, what was proposed, applied or refused, day), for the answers that are not about a prediction. None is in an
 export of `exports-and-sharing.md`. The state durations of `storage.md` R20, limited to 550 days, stay what the current
 figures read. The copies are `backups/learning-<day>.db.gz`: the base itself, compressed with gzip, with the version of
 its format.
@@ -2331,7 +2316,6 @@ its format.
   tracker before the number when there are several, and `answer`, `applied` or `refused`; or, from a row of "Categorise", `refuse`,
   one such name, with `back`. It redirects (303) to the page it was sent from, or to what a dry run holds. The "Apply" of a row is the field `suggested`
   of `POST /categorisation/<number>`.
-- `POST /learning/answer` (the right of the page the proposal is on), planned, for "Not unusual" (R28).
 - `GET /milestones/<title>` ("delivery", `forecast.md` R35) exists, and takes `by`, a day (R48), or `due`, a day, and
   `without`, the number of a work item, as many times as there are some to take out (R49): a read.
 - `GET /work-items/similar` ("delivery"), the page "Look for similar work" (R30, R31), which takes `title`, else `item`, the name of a work item, else
@@ -2371,11 +2355,9 @@ The first twenty rows exist; the others are planned.
 | R9, R10 (the work items of other projects) | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |
 | R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
 | R14 (the texts), R47 (the other proposals) | `Resemblance.kt`, `Answers.kt` | `ResemblanceTest.kt`, `AnswersTest.kt` |
-| R23, R24 | `Progress.kt` | `ProgressTest.kt` |
 | R50 | `Drift.kt`, `LearningStore.kt` (`timeline`), `app/Moved.kt` | `DriftTest.kt`, `LearningBaseTest.kt`, `MovedTest.kt`, `HistoryReadingTest.kt` |
 | R66 (the proposals that compare texts) | `Origin.kt`, `app` (every page with a figure or a proposal) | `OriginTest.kt` |
 | R69, R67 and R68 (the texts, the other uses) | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `TrainingRecordTest.kt` |
-| R25, R28, R55 | `EffortEstimate.kt`, `Unusual.kt`, `Topics.kt` | `EffortEstimateTest.kt`, `UnusualTest.kt`, `TopicsTest.kt` |
 | R26 | `forecast/TeamFlow.kt`, `TeamFlowPanel.kt` | `TeamFlowTest.kt`, `RemainingTimesTest.kt` |
 | R32, R58 | `Resemblance.kt`, `Texts.kt`, `app` (packs) | `ResemblanceTest.kt`, `TextModelTest.kt` |
 | R59, R60 | `Packs.kt`, `AdjustedVectors.kt`, `SubjectLabels.kt`, `app` (learning page) | `PacksTest.kt`, `AdjustedVectorsTest.kt`, `SubjectLabelsTest.kt` |
@@ -2466,6 +2448,26 @@ The first twenty rows exist; the others are planned.
   were measured without the first; what it changes was not measured.
 - **The learned weights are not shared by the trackers of a product** (2026-12-30, #222, `product.md` R40): the text asked for common weights beside
   those of the tracker. It was not measured, and each tracker has its own labels.
+- **One sign of the unusual list is kept, and four uses are withdrawn** (2026-12-30, #221; R23 to R25, R28 and R55). The rules
+  were written before the measures: a reason had to be right more often than the same words without it, by projects drawn again,
+  and to say what no page says. 180 public projects were read, 43 to choose and 137 to judge.
+  - *A week outside the usual number* (R28): the pace that drops is K10 of `insights.md`, where its figures are. A pace that
+    rises passed too, right 71 times of 100 for 40 without the sign, over 1,035 signs. Nobody has anything to do about it.
+  - *Additions above the P95 of R27* (R28): 17 days of 9,952. Against the usual weeks of the release itself, the end came after
+    its median date 21 times of 100 with the sign and 44 without: the sign says the contrary of what it was to say.
+  - *Closed without the states that 95 % go through* (R28): 7 projects of 40 have such a state. Of what was closed without it, 3 of
+    129 were reopened, for 8 of 853.
+  - *A due date before the P10* (R28): on 20 releases of 20, K4 of `insights.md` says it already. That of a work item rested on a chance
+    that is withdrawn (R22).
+  - *A stay unusually long, an end that recedes* (R28): both are said where they are (`forecast.md` R23, R50). Together in one list, they
+    would be 6.6 stays on a day in the median project, for 0.2 new ones a week.
+  - *A weight, a criterion, a blocker, a work item that looks finished* (R28): the first goes with R25, the last two with R51 and R53. The
+    criterion is a proposal, and stays beside the field that it fills (R29).
+  - *The progress by effort* (R23): on 802 releases of 52 projects, the progress by count is 29.0 points away from the share of the time
+    that went by. Weighed by what remains, it is 27.6 points away, 4.8 % nearer [0.8; 7.5] for a bar of 5 %; no better for certain than an open work item that
+    always counts 0.6, 27.8.
+  - *The detected topics* (R55): 14 public projects declare links and themes. In the 6 where 5 work items ever wait, no theme holds 5 of
+    others. With one work item in place of 5, 7 projects would name a theme: these are chains that K1 says.
 - **No work item is said to hold a release back** (2026-12-30, #220; R70 withdrawn, and with it the stake, the suggested
   order, R56, and a reason of R55). The rule was written first: the trials had to beat the best simple rule by 5
   points, and to be right half of the time; the simple rule, to beat chance by 10 points and to be right as often.
@@ -2680,7 +2682,7 @@ The first twenty rows exist; the others are planned.
   release, a priority and the labels of the criteria; the end of a release and of a work item is given as dates
   and as actions to carry out, not as due dates to write; the drift is followed for the forecasts and for the
   models; the base is recorded from now on, copied every day and saved to a file on request; the order of work
-  follows the topics the person chose and those HERMES detects.
+  follows the topics the person chose and those HERMES detects (these withdrawn on 2026-12-30, R55).
 - **One spec for the base, the rules and the uses** (2026-12-24): decision 0008 named `forecast-ml.md`; the
   forecasts are here with the other uses, so that the base and the rules are written once. Rejected: one spec by
   use, which would repeat R1 to R19 or leave them without an owner.
@@ -2743,8 +2745,8 @@ The first twenty rows exist; the others are planned.
   installation follows one project; sources let it learn from the neighbouring ones without steering them.
 - **The base keeps everything** (2026-12-24): the 550 days of `storage.md` R20 suit the current medians; learning
   needs the long history, and "Forget what was learned" is the way out (R8).
-- **Progress, unusual items and load have no gate of their own** (2026-12-24): they are computed from gated uses,
-  and a second gate would need an outcome that reality never gives ("the true progress").
+- **The load has no gate of its own** (2026-12-24): it is computed from a gated use, and a second gate would need an outcome
+  that reality never gives.
 - **Exports and shared pages unchanged** (2026-12-24): their content is frozen by the conformance fixtures, and a
   figure that has not proven itself should not leave the application.
 - **Thresholds are starting values** (2026-12-24): 60 % of 5 comparable items, 0.8 of
@@ -3252,8 +3254,8 @@ The first twenty rows exist; the others are planned.
 To report when a wave is implemented:
 
 - `forecast.md`: done on 2026-12-29 for the corrected dates and chance next to R12 and R34 (R64, R65) and for where the
-  figures of a release come from (R66); the learned figures next to R12, R13, R23, R30 and R34; the estimator behind an
-  interface and the Monte Carlo accepting durations by item (the constraints of decision 0008). Done on 2026-12-30 for R24, and
+  figures of a release come from (R66); the learned figures next to R12, R13, R30 and R34; the estimator behind an
+  interface and the Monte Carlo accepting durations by item (the constraints of decision 0008). Done on 2026-12-30 for R24 there, and
   in `backlog.md` R8 and `work-queues.md` R27 and R33: the time that remains of a work item (R20).
 - `storage.md`: the second database file, its copies and its restore; the events recorded at a refresh and at a
   backfill.
@@ -3265,8 +3267,7 @@ To report when a wave is implemented:
 - `settings.md`: the `learning` object and the sentences of its keys, `subjectLabels` included; done on 2026-12-30 for
   the selection and the switch of learning, which serve at once, and for the page "Training" as a second place that saves keys of the profile
   (R67).
-- `categorisation.md`, `links.md`, `backlog.md`, `work-queues.md`, `weekly-report.md`: the proposals, the
-  detected topics and the panel "Unusual". Done on 2026-12-30 in `backlog.md` R15 and R17 for the releases to close (R54), and
+- `categorisation.md`, `links.md`, `backlog.md`: the proposals. Done on 2026-12-30 in `backlog.md` R15 and R17 for the releases to close (R54), and
   in `categorisation.md` R10 and R11 and `product.md` R40 for the suggested values (R29); and in `backlog.md` R1 and R8, `categorisation.md` R10,
   `links.md` R3, `product.md` R23 and `dry-run.md` R11 for the similar work and the same title (R30, R31).
 - `application-theme.md`: the navigation entries "Learning" and "Load", the page "Training" under "Learning", and its
