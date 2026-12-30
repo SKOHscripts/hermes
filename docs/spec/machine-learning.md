@@ -884,7 +884,7 @@ of the texts (#222), "Over time" included, in this order.
 dates of the releases learn, from the time that past releases really took."); the switch of R1; with learning on, **"What
 was measured here"**; then "What the models learn from" (R67), with what was decided for each tracker of a product
 (`product.md` R39), the corrected dates of the open releases, 5 at most for each
-project, "What each project brings" (R68), and their figures in a folded panel. "What was measured here" has one line for
+project, none for one that is closed in its tracker with work items left open, "What each project brings" (R68), and their figures in a folded panel. "What was measured here" has one line for
 each use, from its last training (R62), and, when several trackers learn, a folded panel for each tracker, whose line says how many
 measures it holds and how many have each verdict, open when a training failed: the verdict in words ("better here", "not shown", or "shown" while the
 measure is that of public projects), the releases and the cases, how much closer the learned figure was than the current
@@ -1884,7 +1884,8 @@ the others are planned.
   `SelectionPageTest.kt::marksANewProject`). A save serves at once, with the dates before and after, from "Settings"
   too; what the page did not show stays; a lone project has a short page (`SelectionPageTest.kt::servesAtOnce`,
   `SettingsPageTest.kt::usesTheSelectionAtOnce`, `SelectionPageTest.kt::keepsWhatThePageDidNotShow`,
-  `SelectionPageTest.kt::savesTheSelectionOfAProduct`, `SelectionPageTest.kt::isShortForOneProject`). The projects of the
+  `SelectionPageTest.kt::savesTheSelectionOfAProduct`, `SelectionPageTest.kt::isShortForOneProject`,
+  `SelectionPageTest.kt::datesTheOpenReleasesAlone`). The projects of the
   product, and the tracker that goes back to its own past: `product.md` § Success criteria (R37 to R39). The base keeps
   what a profile saw at its last save (`LearningBaseTest.kt::keepsWhatASelectionSawAndMeasured`).
 - R68: a project that adds noise harms, one alike helps, and no box moves

@@ -52,8 +52,8 @@ class SelectionPageTest {
     private val clock = Clock.fixed(Instant.parse("${TODAY}T09:00:00Z"), ZoneOffset.UTC)
     private val err = mutableListOf<String>()
 
-    /** A project of the base: it did a work item of its release and as many of none as [elsewhere] each week, for as many releases of so many [weeks] as [delivered], the last one [ended] weeks ago. */
-    private inner class Project(path: String, val delivered: Int, val elsewhere: Int = 1, val ended: Int = 1, val weeks: Int = 10, apiUrl: String = profile.deliveryTracker.apiUrl, parts: Set<Part> = Part.entries.toSet(), val later: Boolean = false) {
+    /** A project of the base: it did a work item of its release and as many of none as [elsewhere] each week, for as many releases of so many [weeks] as [delivered], the last one [ended] weeks ago, with a work item [left] open in it. */
+    private inner class Project(path: String, val delivered: Int, val elsewhere: Int = 1, val ended: Int = 1, val weeks: Int = 10, apiUrl: String = profile.deliveryTracker.apiUrl, parts: Set<Part> = Part.entries.toSet(), val left: Boolean = false, val later: Boolean = false) {
         val of: Profile = profile.copy(deliveryTracker = profile.deliveryTracker.copy(apiUrl = apiUrl, project = path, name = path.substringAfterLast('-'), parts = parts))
         val id = "${apiUrl.substringAfter("://").substringBefore('/')}/$path"
 
@@ -65,7 +65,8 @@ class SelectionPageTest {
                 listOf(done(week + ended, 1000 + week, (week / weeks).takeIf { it < delivered }?.let { "0.${40 - it}" })) + (1..elsewhere).map { done(week + ended, 1000 * (it + 1) + week, null) }
             }
             val milestones = (0 until delivered).map { Milestone(40L - it, "0.${40 - it}", false, weeksAgo(weeks * (it + 1) + ended - 1), null) } + Milestone(50, "1.0", true, null, "2026-06-30")
-            val open = (1L..8L).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "", milestone = "1.0", createdAt = "${TODAY}T08:00:00Z") }
+            val open = (1L..8L).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "", milestone = "1.0", createdAt = "${TODAY}T08:00:00Z") } +
+                listOfNotNull(WorkItem(9, "Left", WorkItemState.OPEN, "", milestone = "0.40", createdAt = "${weeksAgo(1000)}T09:00:00Z").takeIf { left })
             val delivery = of.deliveryTracker
             return GitLabTracker(delivery.apiUrl, delivery.project, TEST_TOKEN, mockClient(FakeGitLab(TEST_TOKEN).apply { addProject(delivery.project, done + open, milestones) }), retries = 0)
         }
@@ -378,6 +379,14 @@ class SelectionPageTest {
             assertParts(get("/milestones/lib/1.0"), "Corrected by what the past releases really took: 5 of this project", "HERMES has not read the whole past of lib yet")
             assertEquals(before, visible(get("/milestones/app/1.0")))
         }
+    }
+
+    /** machine-learning R67: a release that is closed has no date to come, whatever work items it left open. */
+    @Test
+    fun datesTheOpenReleasesAlone() = pages(others = emptyList(), mine = Project(app, 5, left = true)) {
+        val dates = visible(get()).substringAfter("The dates of your open releases")
+        assertTrue("1.0 2026-" in dates, dates)
+        assertFalse("0.40" in dates, dates)
     }
 
     /** machine-learning R67: with one project in the base, the section says in short what the dates rest on and how to add projects, without a box nor a measure. */

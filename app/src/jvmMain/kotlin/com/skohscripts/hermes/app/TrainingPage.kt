@@ -169,7 +169,7 @@ internal fun Application.trainingPage(trackers: List<Reached>, store: LocalStore
             val project = of.record!!.project!!
             val releases = of.record.releases(store, today())
             val moved = if (project in replayed.apart) emptyList() else withContext(Dispatchers.Default) {
-                releases.rows.asSequence().mapNotNull { row ->
+                releases.rows.asSequence().filter { it.remaining > 0 && it.milestone?.open != false }.mapNotNull { row ->
                     releases.corrected(row, replayed.past, project)?.let { now -> Moved(row.release, now, former?.let { releases.corrected(row, replayed.past, project, it) }) }
                 }.take(RELEASES_SHOWN).toList()
             }
