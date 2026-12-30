@@ -29,9 +29,11 @@ class SimilarWorkTest {
     private fun similar(vararg items: Pair<ItemRef, WorkItem>) = SimilarWork((OTHERS + items).toMap())
     private fun ref(name: String) = ItemRef.parse(name)!!
     private fun List<Close>.names() = map { "${it.ref}" }
+    private fun SimilarWork.closest(ref: ItemRef) = closestIn(ref.tracker, ref)
+    private fun SimilarWork.closest(title: String) = closestIn(null, title)
     private fun SimilarWork.titles() = sameTitles.map { (one, other) -> "$one $other" }
 
-    /** machine-learning R30: the closest work items to one, or to a title, open or closed, the closest first and 5 at most, without itself nor one that shares no word; in the trackers asked. */
+    /** machine-learning R30: the closest work items to one, or to a title, open or closed, the closest first and 5 at most, without itself nor one that shares no word; open or closed ones alone when they are asked. */
     @Test
     fun findsTheClosestWork() {
         val same = similar(
@@ -45,18 +47,18 @@ class SimilarWorkTest {
         assertEquals("#1", same.closest("fix: keep the form of a session").names().first())
         assertEquals(emptyList(), same.closest("fix: giraffe").names())
         assertEquals(WorkItemState.CLOSED to "", same.items.getValue(ref("#2")).let { it.state to it.description })
-        val product = similar(item("app#1", "Keep the form when the session ends", SIGN_IN), item("lib#2", "Keep the form", SIGN_IN), item("app#3", "The session ends"))
-        assertEquals(listOf("lib#2", "app#3"), product.closest(ref("app#1")).names().filter { '#' != it[0] })
-        assertEquals(listOf("app#3"), product.closest(ref("app#1")) { it.tracker == "app" }.names())
+        // The closed ones alone are the closest of the closed ones, not what the first lines hold of them.
+        assertEquals(listOf("#2"), same.closestIn(null, ref("#1")) { it.state == WorkItemState.CLOSED }.names())
+        assertEquals(listOf("#2"), same.closestIn(null, "The form is lost") { it.state == WorkItemState.CLOSED }.names())
     }
 
-    /** machine-learning R30: the closest of one tracker, as many as asked, are not hidden by the closer ones of another, nor is the work item among those of its own. */
+    /** machine-learning R30: the closest of one tracker, as many as asked, to a work item or to a title, are not hidden by the closer ones of another, nor is the work item among those of its own. */
     @Test
     fun findsTheClosestOfOneTracker() {
         val product = similar(*(1L..6L).map { item("app#$it", "Keep the form when the session ends", SIGN_IN) }.toTypedArray(), *(1L..11L).map { item("lib#$it", "The form of session $it") }.toTypedArray())
-        assertTrue(product.closest(ref("app#1")).all { it.ref.tracker == "app" })
         assertEquals(listOf(10, 3), listOf(10, 3).map { count -> product.closestIn("lib", ref("app#1"), count).filter { it.ref.tracker == "lib" }.size })
         assertEquals((2L..6L).map { "app#$it" }, product.closestIn("app", ref("app#1"), 10).names())
+        assertEquals(listOf(10, 6), listOf("lib", "app").map { name -> product.closestIn(name, "Keep the form when the session ends", 10).count { it.ref.tracker == name } })
         assertEquals(emptyList(), product.closestIn("gone", ref("app#1"), 10))
     }
 

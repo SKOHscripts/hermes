@@ -474,11 +474,11 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   A cache of 82 MB (20,000 work items) opens after 1.0 s in clear and 3.2 s encrypted, on the development machine on
   2026-12-29; one of three real projects weighs 1.3 MB.
 - **A project of 50,000 requests** (R38), 2,500 of them open, beside a project of 800 work items, with a heap of 1 GB, what Java takes on a machine of 4 GB;
-  measured on 2026-12-30 with a tracker of invented data on the same machine, which answers at once:
+  measured on 2026-12-30 with a tracker of invented data on the same machine, which answers at once, where one request in 25 has the same title:
   - the first reading takes 12 to 23 s: 500 requests, one at a time, so 4 to 9 minutes on a tracker that answers in half a second to a second. A page asked
     meanwhile answers in 1.7 s at most;
   - `hermes.db` weighs 109 to 143 MB, twice the project, as its whole reading stood beside the cache, and `learning.db` 61 to 73 MB;
-  - in the background, with learning on, the texts are compared and the learned figures are there 15 to 44 s after the first reading, the pages saying meanwhile that HERMES compares;
+  - in the background, with learning on, the texts are compared and the learned figures are there 15 to 70 s after the first reading, the pages saying meanwhile that HERMES compares;
   - "Refresh" takes 5 to 11 s when nothing changed there, half of the texts naming other work items or not.
 
   The pages depend on the parts of the tracker (`product.md` R77), whose requests are on the lists or are only followed, one of them taken in "To do":
@@ -490,20 +490,24 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   | "Releases", "Report", "Themes" | 25 to 180 ms | 0.6 to 3.7 s |
   | "Product" | 95 to 130 ms; the bound is 1 s | 1.3 to 1.6 s |
   | the closest work items of one | 0.5 to 0.6 s | 0.8 to 1.1 s |
-  | the similar work of a title, "Load", "Links", "What HERMES sees" | 10 to 80 ms | 10 to 70 ms |
+  | the similar work of a work item, of a request or of a title, among 50,000 (`machine-learning.md` R30) | 0.1 to 0.35 s; the bound is 1 s | 60 to 220 ms; the bound is 1 s |
+  | "Load", "Links", "What HERMES sees" | 10 to 80 ms | 10 to 70 ms |
 
   These times are those of the pages once HERMES has learned what it can. While it still learns, or beside other work of the machine, they were up to three
-  times as long: 0.3 s for "Product", 0.5 s for "To do", 0.9 s for "Releases" and 1.3 s for the closest work items.
+  times as long: 0.3 s for "Product", 0.5 s for "To do", 0.9 s for "Releases" and 1.3 s for the closest work items. In the minute after the text of a request changed, while all the texts are read
+  again, the search answers in 0.5 s at most, from the texts of before.
 
 - **The memory for the requests of a project** (R38), by the heap; what is held was measured after a collection, on 2026-12-30:
 
   | Heap | Only followed | On the lists |
   | --- | --- | --- |
-  | 512 MB | 50,000, 200 MB held | 25,000, 184 MB held; with 50,000 the pages run out of memory |
-  | 1 GB | 100,000, 305 MB held | 50,000, 286 to 367 MB held; 100,000 are read, then the pages run out of memory |
-  | 2 GB | not measured | 100,000, 556 MB held |
+  | 512 MB | 50,000, 209 MB held | 25,000, 226 MB held; with 50,000 the pages run out of memory |
+  | 1 GB | 100,000, 360 MB held | 50,000, 403 MB held; 100,000 are read, then the pages run out of memory |
+  | 2 GB | not measured | 100,000, 556 MB held when the search read 10,000 work items |
 
-  With 100,000 requests the first reading asks 1,000 times, so 9 to 18 minutes on such a tracker, the pages take no longer when they are only followed, and "Refresh" takes 15 to 17 s. The test of a tracker says what the
+  The search of similar work holds 25,000 of them at 512 MB and 50,000 from 1 GB (`product.md` R77), and those of before beside them while a change is read. With 50,000 at 512 MB, pages failed.
+
+  With 100,000 requests the first reading asks 1,000 times, so 9 to 18 minutes on such a tracker, the pages take no longer when they are only followed, and "Refresh" takes 15 to 28 s. The test of a tracker says what the
   memory of the computer holds (`settings.md` R20).
 
 ### Success criteria

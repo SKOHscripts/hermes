@@ -238,7 +238,7 @@ private fun BacklogFilter.over(here: List<String>, aside: List<String>): Backlog
 /** The value of `state` that lists every work item (backlog R2): without it a page lists the open ones. */
 private const val ALL_STATES = "all"
 
-private fun WorkItemState.word() = if (this == WorkItemState.OPEN) "open" else "closed"
+internal fun WorkItemState.word() = if (this == WorkItemState.OPEN) "open" else "closed"
 
 /** The value of `state` in an address, for the state of a filter (backlog R2). */
 private fun stateWord(state: WorkItemState?) = state?.word() ?: ALL_STATES
@@ -503,6 +503,13 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
                     }
                     // Beside "Edit", a column "To do" would make the card scroll sideways (application-theme R16).
                     if (row.of.aside && written.isNotEmpty() && model.taking?.offers(row.ref, row.item) == true) under { toDo(row.of, row.item) }
+                    // It has no form that would lead there.
+                    if (row.of.aside && row.of.of.isCompared && viewer.searches()) under {
+                        a(href = similarAddress(row.ref)) {
+                            attributes["aria-label"] = message("similar.row.label", "${row.ref}")
+                            +message("similar.row")
+                        }
+                    }
                 }
             },
             column("state", Kind.STATE, 2) { row ->

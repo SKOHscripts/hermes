@@ -8,15 +8,26 @@ import com.skohscripts.hermes.core.product.AnsweredPair
 import com.skohscripts.hermes.core.product.Close
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.LinkPlace
+import com.skohscripts.hermes.core.product.SIMILAR_ACROSS
+import com.skohscripts.hermes.core.product.SIMILAR_LISTED
 import com.skohscripts.hermes.core.product.Said
 import com.skohscripts.hermes.core.product.SimilarWork
+import com.skohscripts.hermes.core.product.TimeTaken
+import com.skohscripts.hermes.core.product.daysTaken
+import com.skohscripts.hermes.core.product.timeTaken
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
 import io.ktor.http.encodeURLParameter
+import io.ktor.http.formUrlEncode
+import io.ktor.http.parametersOf
+import io.ktor.http.parseQueryString
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
+import io.ktor.server.request.queryString
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
@@ -47,9 +58,13 @@ import java.time.LocalDate
 /** The address of the search and of its answers (machine-learning § Interfaces). */
 internal const val SIMILAR_PAGE = "/work-items/similar"
 
-/** The pages that an answer comes back to, but for the search itself. */
+/** The pages that an answer comes back to. */
 internal const val FROM_ITEM = "item"
 internal const val FROM_TRIAGE = "categorisation"
+internal const val FROM_SEARCH = "similar"
+
+/** What the address of the search may ask for. */
+private val ASKED = listOf("title", "item", "request", "tracker", "state")
 
 /** The older work item [ref] that has the same title as another (machine-learning R30), and whether a person [refused] it. */
 internal class SameTitle(val ref: ItemRef, val item: WorkItem, val refused: Boolean)
@@ -58,7 +73,7 @@ internal class SameTitle(val ref: ItemRef, val item: WorkItem, val refused: Bool
 internal class SimilarWorks(val product: List<Reached>, private val store: LocalStore, today: () -> LocalDate) {
     val trackers: List<Reached> = product.filter { it.isCompared }
     val links = ConfirmedLinks(product, store)
-    private val texts = Drawn<SimilarWork>(trackers, store, today) { items, _, before -> SimilarWork(items, before, OwnWriting(product.map { it.profile })) }
+    private val texts = Drawn<SimilarWork>(trackers, store, today, searchedAtMost()) { items, _, before -> SimilarWork(items, before, OwnWriting(product.map { it.profile })) }
 
     /** How many work items it leaves out. */
     val older: Int get() = texts.older
@@ -119,17 +134,33 @@ internal fun Application.similarWorkPage(similar: SimilarWorks, store: LocalStor
             val asked = call.request.queryParameters
             val names = trackers.mapNotNull { it.name }
             val kept = keptTrackers(asked.getAll("tracker").orEmpty(), names)
-            // What a person types comes first: the page may already be about something else.
-            val title = asked["title"].orEmpty().trim()
-            val named = if (title.isEmpty()) asked["item"].orEmpty().trim() else ""
+            val state = WorkItemState.entries.firstOrNull { it.word() == asked["state"] }
+            val known = similar.now()
+            fun find(name: String) = ItemRef.parse(name)?.takeIf { known != null && it in known.items }
+            // What a person types comes first: the page may already be about something else. It may be the name of a work item, "desk#12".
+            val typed = asked["title"].orEmpty().trim()
+            val byName = typed.takeIf { '#' in it }?.let(::find)
+            val title = if (byName == null) typed else ""
+            val named = byName?.toString() ?: if (title.isEmpty()) asked["item"].orEmpty().trim() else ""
             val number = if (title.isEmpty() && named.isEmpty()) asked["request"].orEmpty().trim() else ""
             val request = if (number.isEmpty() || !call.viewer.mayRead("/links")) null else withContext(Dispatchers.IO) { requests.all() }.firstOrNull { "${it.request}" == number && it.subject.isNotEmpty() }
-            val known = similar.now()
-            val ref = ItemRef.parse(named)?.takeIf { known != null && it in known.items }
-            fun among(one: ItemRef) = if (request == null) one.keptBy(kept) else one.tracker == product.linked.name
-            val near = if (known == null) emptyList() else withContext(Dispatchers.Default) {
-                ref?.let { known.closest(it, ::among) } ?: (request?.subject ?: title).takeIf { it.isNotEmpty() }?.let { known.closest(it, ::among) }.orEmpty()
+            // Of a request that HERMES reads whole, the whole text is known.
+            val ref = find(named) ?: request?.let { product.whole()?.ref(it.request) }?.takeIf { known != null && it in known.items }
+            val from = trackers.firstOrNull { ref != null && it.name == ref.tracker }
+            // The links name the work items of their tracker alone (links R5).
+            val searched = if (request != null && ref == null) trackers.filter { it === product.linked } else trackers.filter { kept.isEmpty() || it.name in kept }
+            // The requests are the other side of the work of a team, and this work that of a request.
+            fun across(one: Reached) = one !== from && one.follows != (from?.follows == true)
+            val lists = if (known == null) emptyList() else withContext(Dispatchers.Default) {
+                val text = request?.subject ?: title
+                fun among(item: WorkItem) = state == null || item.state == state
+                searched.sortedBy { if (across(it)) 0 else if (it === from) 1 else 2 }.map { one ->
+                    val count = if (across(one)) SIMILAR_ACROSS else SIMILAR_LISTED
+                    val near = if (ref != null) known.closestIn(one.name, ref, count, ::among) else if (text.isEmpty()) emptyList() else known.closestIn(one.name, text, count, ::among)
+                    CloseList(one, near.map { it to known.items.getValue(it.ref) }, timeTaken(one.counted(near.map { known.items.getValue(it.ref) })))
+                }
             }
+            val offers = Offers(ref, request, similar, call, withContext(Dispatchers.IO) { ref?.let { store.tiedTo(it, product) } ?: Ties() })
             val taking = call.taking(product, store)
             call.respondHtml {
                 pageHead(message("similar.pageTitle"))
@@ -139,30 +170,44 @@ internal fun Application.similarWorkPage(similar: SimilarWorks, store: LocalStor
                     }
                     lastNotice(shown)
                     form(action = SIMILAR_PAGE, method = FormMethod.get, classes = "filters") {
-                        if (ref != null) hiddenInput(name = "item") { value = "$ref" }
+                        if (request != null) hiddenInput(name = "request") { value = number } else if (ref != null) hiddenInput(name = "item") { value = "$ref" }
                         label {
                             +"${message("similar.field")} "
                             input(type = InputType.text, name = "title") { value = title }
                         }
-                        trackerFilter(names, kept)
+                        if (request == null || ref != null) trackerFilter(names, kept)
+                        label {
+                            +"${message("filter.state")} "
+                            select {
+                                name = "state"
+                                for (one in listOf(null) + WorkItemState.entries) option {
+                                    value = one?.word().orEmpty()
+                                    if (one == state) selected = true
+                                    +message("filter.state.${one?.word() ?: "all"}")
+                                }
+                            }
+                        }
                         button(type = ButtonType.submit) { +message("closest.find") }
                     }
-                    leftOut(similar.older)
+                    leftOut(similar.older, searchedAtMost())
                     when {
                         title.isEmpty() && named.isEmpty() && number.isEmpty() -> return@page
                         known == null -> return@page empty(message("sameWork.comparing"))
                         named.isNotEmpty() && ref == null -> return@page empty(message(if (similar.older > 0) "closest.older" else "closest.unknown", named))
                         number.isNotEmpty() && request == null -> return@page empty(message("similar.noRequest", number))
                     }
-                    if (ref != null) p { workItem(ref, known.items.getValue(ref)) }
-                    if (request != null) p { +message("similar.request", number, request.subject) }
-                    if (near.isEmpty()) return@page empty(message("similar.none"))
-                    closeOnes(near, known, when {
-                        request != null -> requestLink(request).takeIf { call.viewer.let { it == null || Permission.LINKS_WRITE in it.permissions } }
-                        ref != null && call.writes -> itemLink(ref, near, similar)
+                    if (request != null) p { +message("similar.request", number, request.subject) } else if (ref != null) p { workItem(ref, known.items.getValue(ref)) }
+                    if (lists.all { it.near.isEmpty() }) return@page empty(message("similar.none"))
+                    lists.forEachIndexed { place, one -> closeOnes(one, offers, taking, several = names.isNotEmpty(), id = "similar-items".takeIf { place == 0 }) }
+                    val worth = when {
+                        // What was measured is a list of the open ones and of the closed ones.
+                        state != null -> null
+                        ref == null -> "similar.worth.title"
+                        lists.any { it.of.follows && across(it.of) } -> "similar.worth.elsewhere"
+                        from in searched -> "similar.worth"
                         else -> null
-                    }, taking)
-                    note { +message(if (ref == null) "similar.worth.title" else "similar.worth") }
+                    }
+                    listOfNotNull(worth, "closest.note".takeIf { names.isNotEmpty() }).takeIf { it.isNotEmpty() }?.let { note { +it.joinToString(" ") { key -> message(key) } } }
                 }
             }
         }
@@ -177,64 +222,138 @@ internal fun Application.similarWorkPage(similar: SimilarWorks, store: LocalStor
                 when (form["from"]) {
                     FROM_ITEM -> "${of.workItems}/${refs[0].number}/edit"
                     FROM_TRIAGE -> triageAddress(product, form["back"].orEmpty())
-                    else -> similarAddress(refs[0])
+                    else -> form["back"]?.let { similarAddress(parseQueryString(it)) } ?: similarAddress(refs[0])
                 },
             )
         }
     }
 }
 
-private fun ItemRef.keptBy(names: List<String>) = names.isEmpty() || tracker in names
+/** Whether HERMES reads the requests of this tracker whole (product R77). */
+private val Reached.follows: Boolean get() = profile.deliveryTracker.followed
 
-private fun similarAddress(ref: ItemRef) = "$SIMILAR_PAGE?item=${"$ref".encodeURLParameter()}"
+/** The tracker of the requests that the page "Links" names, when HERMES reads them whole. */
+private fun List<Reached>.whole(): Reached? = firstOrNull { it.follows && it.profile.deliveryTracker.apiUrl == linked.profile.requestTracker?.apiUrl }
+
+/** The address of the search that this [query] asks for: what it knows, and nothing else. */
+internal fun similarAddress(query: Parameters): String = Parameters.build {
+    for (name in ASKED) appendAll(name, query.getAll(name).orEmpty().filter(String::isNotEmpty))
+}.formUrlEncode().let { if (it.isEmpty()) SIMILAR_PAGE else "$SIMILAR_PAGE?$it" }
+
+internal fun similarAddress(ref: ItemRef) = similarAddress(parametersOf("item", "$ref"))
 
 private fun FlowContent.workItem(ref: ItemRef, item: WorkItem) {
     span(MONO) { linked("$ref", item.webUrl) }
     +" ${item.title}"
 }
 
-/** The work items [near] to what was asked, the closest first, each with what a person may [do][act] with it, [taking] it in "To do" included (work-queues R43). */
-private fun FlowContent.closeOnes(near: List<Close>, known: SimilarWork, act: (FlowContent.(ItemRef) -> Unit)?, taking: Taking?) = dataTable(
-    listOfNotNull(
-        Column<Close>(message("product.column.item"), Kind.MAIN) { workItem(it.ref, known.items.getValue(it.ref)) },
-        Column(message("backlog.column.state"), Kind.STATE) { stateChip(known.items.getValue(it.ref).state == WorkItemState.OPEN) },
-        Column(message("backlog.column.milestone"), Kind.KEY, 2) { one -> known.items.getValue(one.ref).milestone?.let { +it } ?: absent() },
-        Column(message("closest.column.words"), Kind.TEXT, 3) { +it.words.joinToString(", ") },
-        if (act == null && near.none { taking?.offers(it.ref, known.items[it.ref]) == true }) null else Column(message("productRelease.column.answer"), Kind.CONTROLS) { one ->
-            act?.invoke(this, one.ref)
-            taking?.offer(this, one.ref, known.items[one.ref])
-        },
-    ),
-    near, name = message("similar.table"), id = "similar-items",
-)
+/** The work items of one tracker that are the closest to what was asked, the closest first, and how long most of the closed ones [took]. */
+private class CloseList(val of: Reached, val near: List<Pair<Close, WorkItem>>, val took: TimeTaken?)
 
-/** "Link" beside each line of the search of a [request]: its work items and that one, as the page "Links" records them (links R5). */
-private fun requestLink(request: RequestLink): FlowContent.(ItemRef) -> Unit = { line ->
-    form(action = "/links/${request.request}", method = FormMethod.post) {
+/** The work items that are [linked] to one already, and those that a person said to be something [else][apart]. */
+private class Ties(val linked: Set<ItemRef> = emptySet(), val apart: Set<ItemRef> = emptySet())
+
+/** What the trackers, the page "Links" and the answers of a person tie to [ref] in the [product]. */
+private fun LocalStore.tiedTo(ref: ItemRef, product: List<Reached>): Ties {
+    val profiles = product.map { it.profile }
+    fun Iterable<Pair<ItemRef, ItemRef>>.other() = mapNotNull { (one, other) -> if (one == ref) other else one.takeIf { other == ref } }.toSet()
+    val (apart, said) = (answersOf(profiles) + answersWithin(product)).partition { it.said == Said.REFUSED }.let { (no, yes) -> no.map { it.one to it.other }.other() to yes.map { it.one to it.other }.other() }
+    return Ties(keptTies(profiles).map { it.first to it.third }.other() + recordedPairs(profiles).other() + said, apart)
+}
+
+/** What a person may do with a line of the search beside the work item [ref] or the [request] of the page "Links", and what is [tied] already; nothing beside a title. */
+private class Offers(private val ref: ItemRef?, private val request: RequestLink?, private val similar: SimilarWorks, call: ApplicationCall, private val tied: Ties) {
+    private val several = compared(similar.product).map { it.name }
+    private val writes = call.writes
+    private val records = call.viewer.let { it == null || Permission.LINKS_WRITE in it.permissions }
+    private val back = call.request.queryString()
+
+    /** Whether the page "Links" records that line: it asks for its own tracker alone. */
+    private fun recorded(line: ItemRef) = request != null && line.tracker == similar.product.linked.name
+
+    private fun linked(line: ItemRef) = if (recorded(line)) line.number in request!!.workItems else line in tied.linked
+
+    private fun others(line: ItemRef) = ref != null && line.tracker != ref.tracker && ref.tracker in several && line.tracker in several
+
+    /** Whether "Link" keeps, and writes where it may, what the page of the same work in several trackers does. */
+    private fun confirms(line: ItemRef) = writes && !linked(line) && !recorded(line) && others(line) && line !in tied.apart
+
+    /** Which of the two is said to be related to the other, and where that is written. */
+    private fun related(line: ItemRef) = similar.links.related(ref!!, line).first().let { it to similar.links.places(Said.RELATED, it.first, it.second).firstOrNull() }
+
+    /** Where "Link" writes beside these [lines], all of one tracker; `null` when none has it. */
+    fun where(lines: List<ItemRef>): String? = lines.firstOrNull(::confirms)?.let { line ->
+        val (said, place) = related(line)
+        when (place) {
+            null -> message("similar.where.HERMES")
+            LinkPlace.TRACKER -> message("similar.where.TRACKER", placeName(place, said.first, said.second))
+            LinkPlace.DESCRIPTION -> message("similar.where.DESCRIPTION", said.second.tracker.orEmpty())
+        }
+    }
+
+    fun of(line: ItemRef): List<FlowContent.() -> Unit> = buildList {
+        if (linked(line)) add { span(SECONDARY) { +message("similar.linked") } }
+        else if (recorded(line)) { if (records) add { record(line) } }
+        else if (confirms(line)) add { confirm(line) }
+        else if (writes && ref != null && line.tracker == ref.tracker && similar.links.places(Said.RELATED, ref, line).isNotEmpty()) add { link(ref, line) }
+        if (writes && others(line)) add {
+            a(href = "$CLOSEST_PAGE?item=${"$ref".encodeURLParameter()}&with=${"$line".encodeURLParameter()}") {
+                attributes["aria-label"] = message("similar.say.label", "$ref", "$line")
+                +message("similar.say")
+            }
+        }
+    }
+
+    /** The work items of the request and that one, as the page "Links" records them (links R5). */
+    private fun FlowContent.record(line: ItemRef) = form(action = "/links/${request!!.request}", method = FormMethod.post) {
         hiddenInput(name = "workItems") { value = (request.workItems + line.number).distinct().joinToString(", ") }
         button(type = ButtonType.submit) {
             attributes["aria-label"] = message("similar.link.request", "$line", "${request.request}")
             +message("similar.link")
         }
     }
+
+    private fun FlowContent.confirm(line: ItemRef) = form(action = SAME_WORK_PAGE, method = FormMethod.post) {
+        val (said, place) = related(line)
+        pair(ref!!, line)
+        hiddenInput(name = "by") { value = "hand" }
+        hiddenInput(name = "as") { value = listOfNotNull(if (said.first == ref) "related" else "related-back", place?.name?.lowercase()).joinToString(" ") }
+        hiddenInput(name = "from") { value = FROM_SEARCH }
+        hiddenInput(name = "back") { value = back }
+        answer("confirm", message("similar.link"), message("similar.link.label", "$ref", "$line"))
+    }
+
+    private fun FlowContent.link(ref: ItemRef, line: ItemRef) = form(action = SIMILAR_PAGE, method = FormMethod.post, classes = "controls") {
+        hiddenInput(name = "back") { value = back }
+        // The blockers of a work item stand in its form, which a request does not have (product R77).
+        if (similar.links.follows(ref) && LinkPlace.TRACKER in similar.links.places(Said.BLOCKS, ref, line)) linkChoice(ref, line) else linkButton(ref, line)
+    }
 }
 
-/** What a person may do with a line beside the work item [ref]: "Link" in its tracker, or the page of the two trackers; `null` when no line of these [near] ones has either. */
-private fun itemLink(ref: ItemRef, near: List<Close>, similar: SimilarWorks): (FlowContent.(ItemRef) -> Unit)? {
-    val several = compared(similar.product).map { it.name }
-    fun links(line: ItemRef) = line.tracker == ref.tracker && similar.links.places(Said.RELATED, ref, line).isNotEmpty()
-    fun says(line: ItemRef) = line.tracker != ref.tracker && ref.tracker in several && line.tracker in several
-    if (near.none { links(it.ref) || says(it.ref) }) return null
-    return { line ->
-        if (links(line)) form(action = SIMILAR_PAGE, method = FormMethod.post, classes = "controls") {
-            // The blockers of a work item stand in its form, which a request does not have (product R77).
-            if (similar.links.follows(ref) && LinkPlace.TRACKER in similar.links.places(Said.BLOCKS, ref, line)) linkChoice(ref, line) else linkButton(ref, line)
-        }
-        if (says(line)) a(href = "$CLOSEST_PAGE?item=${"$ref".encodeURLParameter()}&with=${"$line".encodeURLParameter()}") {
-            attributes["aria-label"] = message("similar.say.label", "$ref", "$line")
-            +message("similar.say")
-        }
-    }
+/** One [list] of the search, with what a person may do with a line, [taking] it in "To do" included (work-queues R43); the tracker names it when there are [several]. */
+private fun FlowContent.closeOnes(list: CloseList, offers: Offers, taking: Taking?, several: Boolean, id: String?) {
+    val name = if (several) message("similar.table.of", list.of.name.orEmpty()) else message("similar.table")
+    val rows = list.near
+    if (rows.isEmpty()) return empty(message("similar.none.of", list.of.name.orEmpty()), id)
+    val acts = rows.associate { (line) -> line.ref to offers.of(line.ref) }
+    val closed = rows.any { it.second.state == WorkItemState.CLOSED }
+    dataTable(
+        listOfNotNull(
+            Column<Pair<Close, WorkItem>>(message("product.column.item"), Kind.MAIN) { (line, item) -> workItem(line.ref, item) },
+            Column(message("backlog.column.state"), Kind.STATE) { (_, item) -> stateChip(item.state == WorkItemState.OPEN) },
+            Column(message("backlog.column.milestone"), Kind.KEY, 2) { (_, item) -> item.milestone?.let { +it } ?: absent() },
+            Column<Pair<Close, WorkItem>>(message("similar.column.closed"), Kind.DATE, 3) { (_, item) -> item.closedAt?.let { span(MONO) { +it.take(10) } } ?: absent() }.takeIf { closed },
+            Column<Pair<Close, WorkItem>>(message("similar.column.took"), Kind.TEXT, 4) { (_, item) -> daysTaken(item)?.let { +message("similar.took", it.toInt()) } ?: absent() }.takeIf { closed },
+            Column(message("closest.column.words"), Kind.TEXT, 5) { (line) -> +line.words.joinToString(", ") },
+            if (acts.values.all { it.isEmpty() } && rows.none { (line, item) -> taking?.offers(line.ref, item) == true }) null else Column(message("productRelease.column.answer"), Kind.CONTROLS) { (line, item) ->
+                acts.getValue(line.ref).forEach { it(); +" " }
+                taking?.offer(this, line.ref, item)
+            },
+        ),
+        rows, caption = name.takeIf { several }, name = name, id = id,
+    )
+    val took = list.took?.let { message("similar.taken.${it.unit}", it.count, it.of, it.from, it.to) }
+    listOfNotNull(took, offers.where(rows.map { it.first.ref })).takeIf { it.isNotEmpty() }?.let { note { +it.joinToString(" ") } }
 }
 
 private fun FORM.linkButton(ref: ItemRef, other: ItemRef) {

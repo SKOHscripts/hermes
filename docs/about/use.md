@@ -302,9 +302,19 @@ the others, which you read, search and count.
    tracker", as `273`; HERMES asks for the name of the tracker when two of them have this number open. What you took stays on the page, however long the list.
 8. If you want this Redmine on "What HERMES sees" too, tick "Work items": the choice "We follow it" leaves it out.
 
-To find what was already asked, open one of your work items and press "Look for similar work": the closest requests are there, open or
-closed. "Say what the two are" leads to the choice: "related" writes a line in the description of your work item, or in that of the
-request, and "blocks" a line under "Blocked by". Between two requests, "Link" writes a relation of Redmine.
+From day to day, once this Redmine is followed:
+
+- **Find what was already asked.** Open one of your work items and press "Look for similar work". The ten closest requests come first, then five of your own work
+  items. "State" keeps the open or the closed ones, "Tracker" the lists that you want. From a request, press "Similar work" in the list of step 6, or type its name in the
+  field, `desk#273`: your work items come first.
+- **See how long it took.** A closed request gives its day and its days, and a sentence under the list says how long most of them took. It is what happened to them, not when
+  yours will end: for that, see "Closed within 6 months".
+- **Link.** "Link" says that the two are related, and the page says where it is written: a line in the description of your work item, or of the request when HERMES may write there only. "Say what the
+  two are" is for the rest, "blocks" for example, which writes a line under "Blocked by". Between two requests, "Link" writes a relation of Redmine. What is linked already says so. "Answers given", on
+  "Product", takes back what you said.
+- **Take a request, and give it back.** "Put in “To do”" is there too, beside each open request. "Give back", in "To do", takes it out; it leaves by itself once it is closed.
+
+What HERMES reads and writes there:
 
 - HERMES reads the requests of the project and of those under it, 100 at a time, while you work. The page "Product" says how
   far it is. If you quit, it goes on at the next start. It then asks only for what changed.
@@ -694,10 +704,11 @@ well; "Training" gives the figures and the reason. A state is never suggested. T
 [machine learning specification](../spec/machine-learning.md).
 
 **Look for similar work, since 1.5.0.** Before you create a work item, "Work items" leads to a page where you type its title: HERMES gives the five work items
-that are the closest to it, open or closed, each with its state and its release. The form of a work item leads there too, and so does a request without
-work item on the "Links" page. "Link" records what you found: for a request, on the "Links" page; for two work items of one GitLab project, in the tracker. For a work item
-of another tracker, "Say what the two are" opens the page of the two. Nothing is learned and nothing is claimed: of 100 known duplicates on public projects, 59 were in these
-five lines, 46 with a search of the words of the title. With a title alone, 50 were.
+that are the closest to it, open or closed, each with its state, its release and how long it took. With several trackers, each has its list. The form of a work item leads there too, and so does a request without
+work item on the "Links" page. "Link" records what you found: for a request, on the "Links" page; for two work items, in the tracker or where the page says. For two
+trackers, "Say what the two are" gives the other choices. Nothing is learned and nothing is claimed: of 100 known duplicates on public projects, 59 were in the
+first five lines of their tracker, 46 with a search of the words of the title. With a title alone, 50 were. Of 100 work items linked to one of another tracker, 54 had it in the ten
+lines of that tracker, 33 with a search of the words of the title.
 
 HERMES also says "Same title as #12" when an open work item has the same words in its title as an older one, on its form and in "Categorise". On public projects, two
 such work items were the same work 23 times out of 30, 9 out of 15 in French: look before you close one. "Not the same" removes the line, and the
