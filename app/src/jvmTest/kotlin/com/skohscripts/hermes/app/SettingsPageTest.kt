@@ -507,7 +507,7 @@ class SettingsPageTest {
         assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", edited(stored(), "has:insights" to "on", "v:$key" to "K3\nK1\n")).status)
         assertEquals(listOf("K3", "K1"), parseProfile(Files.readString(file)).insights.hidden)
         assertParts(client.get("/settings").bodyAsText(), "${field.replace("rows=\"2\"", "rows=\"3\"")}K3\nK1</textarea>")
-        assertParts(client.form("/settings/profile", edited(stored(), "v:$key" to "K1\nK11")).bodyAsText(), "$key[1]: must be one of: K1, K2, K3, K4, K5, K6, K7, K8")
+        assertParts(client.form("/settings/profile", edited(stored(), "v:$key" to "K1\nK11")).bodyAsText(), "$key[1]: must be one of: K1, K2, K3, K4, K5, K6, K7, K8, K10")
     }
 
     /** settings R1: the page shows the secrets, the profile, the entry of the menu, the encryption, then the link to the roles; so it does for a product and for a file that cannot be read, whose profile has no form. */

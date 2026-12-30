@@ -39,14 +39,15 @@ import kotlin.test.assertTrue
 
 private const val API = "https://gitlab.example.org/api/v4"
 
-/** What K5 to K8 say on the pages; when they say it is in TrendsTest. */
+/** What K5 to K8 and K10 say on the pages; when they say it is in TrendsTest and PaceTest. */
 class TrendsPageTest {
     private var day = LocalDate.parse("2026-12-28")
     private lateinit var insights: Insights
     private val example = parseProfile(File("../profiles/example.json").readText())
     private val format = example.dependencies!!.sectionFormat(GitLabTracker.WORK_ITEM_LINK, example.requestLink)
     private val steering = example.dependencies!!.steeringMarkers.let { Markers(it.start, it.end) }
-    private val store = LocalStore.open(createTempDirectory("trends-page").resolve("hermes.db"), Time(Instant.parse("${day}T10:00:00Z")))
+    private val clock = Time(Instant.parse("${day}T10:00:00Z"))
+    private val store = LocalStore.open(createTempDirectory("trends-page").resolve("hermes.db"), clock)
     private val notice = Notice()
     private val errors = mutableListOf<String>()
     private var number = 0L
@@ -70,6 +71,16 @@ class TrendsPageTest {
     private fun old() = many(30) { work(400 + it) } + many(2) { work(700 + it, 200) }
     private fun rising() = many(6) { work(40 + 28 * it, 5, "theme:login") } + many(5) { work(2 + 3 * it, 1, "theme:login") } + work(20, null, "theme:login")
     private fun slow() = many(30) { work(100 + 20 * it, if (it < 8) 10 else null, "theme:reports") }
+
+    /** The day of the check, on which the trackers are read from now on. */
+    private fun on(that: LocalDate) {
+        day = that
+        clock.now = Instant.parse("${that}T10:00:00Z")
+    }
+
+    /** 4 work items done each week, from 60 weeks ago to so many [weeks] ago. */
+    private fun steady(weeks: Int) = (weeks until 60).flatMap { week -> many(4) { work(7 * week + 6 + it, 5) } }
+    private fun doing() = work(50, null, "state::doing")
 
     private fun reached(items: List<WorkItem>, profile: Profile = example, name: String? = null): Reached {
         val delivery = profile.deliveryTracker.let { if (name == null) it else it.copy(name = name, project = "group/$name") }
@@ -180,11 +191,109 @@ class TrendsPageTest {
             })
             insights.outcomes.follow()
             assertInOrder(told(), "2026-12-28 · The open work grows", "The open work grows: 30 work items opened in 12 weeks, 21 closed.", "The list of these work items was opened that day. HERMES will say after 2027-03-22 what came of it.")
+            fun read() = store.replaceProjectCache(API, tracker.profile.deliveryTracker.project, items.map { if (it.state == WorkItemState.OPEN) it.copy(state = WorkItemState.CLOSED, closedAt = "2027-02-01T12:00:00Z") else it }, emptyList())
             day = day.plusDays(85)
-            store.replaceProjectCache(API, tracker.profile.deliveryTracker.project, items.map { if (it.state == WorkItemState.OPEN) it.copy(state = WorkItemState.CLOSED, closedAt = "2027-02-01T12:00:00Z") else it }, emptyList())
+            read()
+            insights.outcomes.follow()
+            // The tracker was not read since the last of these days: what it says of them is not whole.
+            assertTrue("HERMES will say after 2027-03-22" in told(), told())
+            on(day)
+            read()
             insights.outcomes.follow()
             assertInOrder(told(), "Hoped for: over the next 12 weeks, no more work items opened than closed.", "List opened: 1 of 1.", "As hoped.")
             assertFalse("Followed" in told())
+        }
+    }
+
+    /** insights R2, R8, R10: a pace that drops, with both numbers, what it does not say, the days off of the profile and those of the example, the panel to look at, and the list of what is in progress; "Today" says it, and no page that lists work items. */
+    @Test
+    fun saysThatThePaceDrops() {
+        on(LocalDate.parse("2026-05-30"))
+        pages(reached(steady(3) + work(8, 2) + doing(), example.copy(example = example))) { client ->
+            val html = client.page()
+            val fact = "The pace drops: 1 work item done in 3 weeks, for 12 usually."
+            val card = cards(html).single { fact in said(it) }
+            assertInOrder(
+                said(card), fact,
+                "The next 4 weeks usually stay under the usual pace too. It does not say that a release will be late: on public projects, releases were not late more often after such a drop. 3 of the 15 working days of these weeks were off in the profile.",
+                "Look at what holds the work, its bottlenecks and its stuck work items, and plan less for the next 4 weeks.",
+                "Right 80 times of 100 on public projects; without this sign, the same came true 51 times of 100: not measured here yet", "Open what is in progress",
+                "Counted over the 3 weeks up to 2026-05-29, the last whole day that HERMES knows.", "Some of the days off of the profile come from the example profile: the public holidays of FR, 2026-05-15.",
+            )
+            assertTrue("<a href=\"/work-items#team-flow\">its bottlenecks and its stuck work items</a>" in card, card)
+            assertTrue("id=\"team-flow\"" in client.page("/work-items"))
+            assertEquals(listOf("/to-do"), opened(card))
+            assertInOrder(checked(html, "The pace drops"), "A prediction. On public projects, it came true 80 times of 100 with this sign, 51 without it. 1 now.")
+            assertTrue(fact in said(client.page("/").substringAfter("<section class=\"card today\">").substringBefore("</section>")))
+            for (path in listOf("/to-do", "/themes", "/product")) assertEquals(emptyList(), held(client.page(path)), path)
+        }
+        // Nothing is in progress: the list is that of the open work items, and the panel says where they wait, but for a profile that names no workflow state.
+        for ((profile, suggests) in listOf(example to "Look at what holds the work, its bottlenecks and its stuck work items, and plan less for the next 4 weeks.", example.copy(dependencies = null) to "Look at what holds the work, and plan less for the next 4 weeks.")) {
+            pages(reached(steady(3) + work(50, null, "state::ready"), profile)) { client ->
+                val card = cards(client.page()).single { "The pace drops: no work item done in 3 weeks" in said(it) }
+                assertTrue(suggests in said(card), card)
+                assertEquals(listOf("/work-items"), opened(card))
+                val flow = client.page("/work-items").substringAfter("id=\"team-flow\"").substringBefore("</details>")
+                assertEquals("#team-flow" in card, "Stuck work items: 0 unusually long, 1 beyond" in said(flow), said(flow))
+            }
+        }
+    }
+
+    /** insights R2: a pace that drops in French, as it did last year at the same time. */
+    @Test
+    fun saysThatThePaceDropsInFrench() = try {
+        useLanguage("fr")
+        on(LocalDate.parse("2026-06-30"))
+        val twice = (3 until 52).flatMap { week -> many(4) { work(7 * week + 6 + it, 5) } } + (55 until 100).flatMap { week -> many(4) { work(7 * week + 6 + it, 5) } }
+        pages(reached(twice + doing())) { client ->
+            val text = said(client.page()).replace(Regex("\\p{Z}+"), " ")
+            assertInOrder(
+                text, "Le rythme baisse, comme l’an dernier à la même période : aucune fiche faite en 3 semaines, contre 12 d’habitude.", "Cela ne dit pas qu’une version sera en retard",
+                "Regardez ce qui retient le travail, ses goulots et ses fiches immobiles, et prévoyez moins pour les 4 prochaines semaines.", "Ouvrir ce qui est en cours",
+                "Compté sur les 3 semaines qui finissent le 2026-06-29, dernier jour entier que HERMES connaît. D’habitude : le milieu de ce que donnent 3 semaines tirées parmi les 26 d’avant.",
+            )
+        }
+    } finally {
+        useLanguage("en")
+    }
+
+    /** insights R15: the pace is that of each tracker, on the last whole day before it was read: one insight for each that drops, which names it, none for a tracker that HERMES did not read since, nor for a team that has not closed yet what it closes on this day of the week. */
+    @Test
+    fun readsThePaceOfEachTracker() {
+        on(LocalDate.parse("2026-06-09"))
+        val late = reached(many(300) { work(-1 + 2 * it, 1) }, name = "web")
+        on(LocalDate.parse("2026-06-30"))
+        pages(reached(steady(3) + doing(), name = "app"), reached(steady(0), name = "lib"), late) { client ->
+            val html = client.page()
+            assertEquals(listOf("The pace drops in app: no work item done in 3 weeks, for 12 usually."), facts(html).filter { "pace" in it })
+            val card = cards(html).single { "pace" in it }
+            assertTrue("<a href=\"/work-items?tracker=app#team-flow\">" in card, card)
+            assertEquals(listOf("/to-do?tracker=app"), opened(card))
+            assertEquals(emptyList(), held(client.page("/product")))
+        }
+        pages(reached(steady(3), name = "app"), reached(steady(3), name = "lib")) { client -> assertEquals(2, facts(client.page()).count { "The pace drops in " in it }) }
+        val weekly = (1 until 60).flatMap { week -> many(4) { work(7 * week + 5, 5) } }
+        pages(reached(weekly)) { client -> assertInOrder(checked(client.page(), "The pace drops"), "51 without it. None now.") }
+    }
+
+    /** insights R13: what was hoped for of a pace that drops is as much done as usual over the next 4 weeks. */
+    @Test
+    fun saysWhetherThePaceCameBack() {
+        on(LocalDate.parse("2026-06-30"))
+        val items = steady(3)
+        val tracker = reached(items)
+        pages(tracker) { client ->
+            client.submitForm("/insights/answer", Parameters.build {
+                append("insight", Regex("name=\"insight\" value=\"(K10[^\"]*)\"").find(client.page())!!.groupValues[1])
+                append("answer", "later")
+            })
+            on(day.plusDays(29))
+            store.replaceProjectCache(API, tracker.profile.deliveryTracker.project, items + many(16) { work(20, 2) }, emptyList())
+            insights.outcomes.follow()
+            assertInOrder(
+                said(client.page().substringAfter("id=\"insights-outcomes\"").substringBefore("</details>")), "Hoped for: over the next 4 weeks, as many work items done as usual, or more.", "Put aside: 1 of 1.",
+                "2026-06-30 · The pace drops", "Over the next 4 weeks, 16 work items were done, for 16 usually. As hoped.",
+            )
         }
     }
 
@@ -299,6 +408,16 @@ class TrendsPageTest {
             assertInOrder(checked(html, names.first()), "None now.")
         }
         pages(reached(quiet() + growing(), example.copy(insights = InsightSettings(hidden = listOf("K5"))))) { client -> assertFalse(names.first() in client.page()) }
+        // On 28 December, then on a day like the others, in a tracker too young, and in one that was last read in January.
+        val year = "Not checked from 22 November to 23 January: this sign was not measured at the end of a year."
+        pages(reached(quiet())) { client -> assertInOrder(checked(client.page(), "The pace drops"), year) }
+        on(LocalDate.parse("2027-01-20"))
+        val old = reached(quiet(), name = "old")
+        on(LocalDate.parse("2027-02-20"))
+        pages(old, reached(quiet().take(59), name = "young"), reached(quiet(), name = "app")) { client ->
+            assertInOrder(checked(client.page(), "The pace drops"), "old: $year", "young: Not checked: the usual pace needs 60 work items, and 29 weeks of past with work done in 4 of them at least.")
+        }
+        pages(reached(quiet()), computed = false) { client -> assertInOrder(checked(client.page(), "The pace drops"), "Not checked yet: HERMES is computing this prediction.") }
     }
 
     /** insights R7, R9: a kind that was wrong on the past of the product is not shown, and the page says what it was worth there. */
@@ -310,6 +429,14 @@ class TrendsPageTest {
             val html = client.page()
             assertFalse("rises:" in said(html), html)
             assertInOrder(checked(html, "A subject rises"), "Not shown: right 0 times of 20 here, less than once in two.")
+        }
+        // In each of 20 trackers, the pace dropped 4 weeks ago, then came back at once; in another one, it drops today.
+        on(LocalDate.parse("2026-06-30"))
+        fun paced(vararg weeks: IntRange) = weeks.flatMap { it }.flatMap { week -> many(4) { work(7 * week + 6 + it, 5) } }
+        pages(*Array(20) { reached(paced(0..3, 7..36), name = "t$it") }, reached(paced(3..36), name = "app")) { client ->
+            val html = client.page()
+            assertFalse("The pace drops in" in said(html), html)
+            assertInOrder(checked(html, "The pace drops"), "Not shown: right 0 times of 20 here, less than once in two.")
         }
     }
 }

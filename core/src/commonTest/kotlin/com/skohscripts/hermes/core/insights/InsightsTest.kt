@@ -96,6 +96,7 @@ class InsightsTest {
     fun everyPredictingKindHasAControl() {
         assertEquals(publicWorth.keys + InsightKind.K4, InsightKind.entries.filter { it.predicts }.toSet())
         assertEquals(emptyMap(), publicWorth.filterValues { !it.passes })
+        assertEquals(Right(80, 100) to Right(51, 100), publicWorth.getValue(InsightKind.K10).let { it.sign.of100 to it.control.of100 })
         assertEquals(emptyList(), (0 until UNLIKELY).filterNot { publicLate(it).passes })
         assertEquals(listOf(Right(69, 100), Right(52, 100), Right(34, 100)), listOf(publicLate(32).sign, publicLate(33).sign, publicLate(33).control))
     }

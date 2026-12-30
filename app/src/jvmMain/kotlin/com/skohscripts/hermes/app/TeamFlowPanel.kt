@@ -76,8 +76,11 @@ internal fun stayText(profile: Profile, item: WorkItem, cached: List<WorkItem>, 
 
 private fun days(value: Number) = message("flow.days", if (value is Double) "%.1f".format(Locale.ROOT, value) else "$value")
 
+/** Where the panel "Team flow" is in its page. */
+internal const val TEAM_FLOW = "team-flow"
+
 /** The panel "Team flow" of the page of work items (forecast R24), with a block for each tracker (product R43). */
-internal fun FlowContent.teamFlow(flows: List<TeamFlow>) = fold("team-flow", message("flow.heading"), message("flow.holds")) {
+internal fun FlowContent.teamFlow(flows: List<TeamFlow>) = fold(TEAM_FLOW, message("flow.heading"), message("flow.holds")) {
     for (flow in flows) {
         trackerHeading(flow.tracker)
         flowOf(flow)

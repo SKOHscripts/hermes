@@ -157,7 +157,7 @@ class InsightAnswerTest {
         assertEquals(Way.ASIDE, soon.on("2026-12-12", inIt(1), release = now(inIt(1), due = "2027-02-15")).way)
     }
 
-    /** insights R13: the statement of a K5, a K7 or a K8 is read again as its replay does, over the weeks that followed the answer, and what was hoped for is that it did not come true; its list was opened, never followed. */
+    /** insights R13: the statement of a K5, a K7, a K8 or a K10 is read again as its replay does, over the weeks that followed the answer, and what was hoped for is that it did not come true; its list was opened, never followed. */
     @Test
     fun saysWhatCameOfATrend() {
         var number = 100L
@@ -179,6 +179,15 @@ class InsightAnswerTest {
         assertEquals(14 * 28 / 182.0, usual.usual!!, 0.001)
         assertEquals(Came.OTHERWISE, rises.on("2026-12-30", *(some + opened("2026-12-21")).toTypedArray()).end!!.came)
         assertEquals(null, rises.copy(key = themeKey("other")).on("2026-12-30", *some.toTypedArray()).end)
+
+        // 3 work items a week, and the 3 weeks before the answer without any: 12 in 4 weeks are the usual number.
+        val paced = (4..40).flatMap { week -> (0..2).map { one -> LocalDate.fromEpochDays(LocalDate(2026, 12, 1).toEpochDays() - 7 * week + 1 + one) } }.map { opened("$it", closed = "$it") }
+        val drops = case(Fact.DROPS, about = emptyList(), others = emptyList())
+        fun after(times: Int) = paced + List(times) { opened("2026-12-10", closed = "2026-12-29") }
+        assertEquals(null, drops.on("2026-12-29", *after(11).toTypedArray()).end)
+        assertEquals(Triple(Came.OTHERWISE, 11, 12), drops.on("2026-12-30", *after(11).toTypedArray()).ended())
+        assertEquals(Triple(Came.AS_HOPED, 12, 12), drops.on("2026-12-30", *after(12).toTypedArray()).ended())
+        assertEquals(Way.OPENED, drops.on("2026-12-30", *after(12).toTypedArray()).way)
 
         // A year and 90 days: 2028-02-29.
         val slow = case(Fact.SLOW, about = emptyList(), others = emptyList(), key = themeKey("login"))

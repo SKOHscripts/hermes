@@ -59,7 +59,10 @@ internal class Outcomes(private val insights: Insights, private val product: Lis
         val read = read()
         val day = LocalDate.parse("${insights.today()}")
         val known = read.items.values.flatten().associateBy { "${insights.at(it.ref.tracker)}#${it.ref.number}" }
+        val readOn = withContext(Dispatchers.IO) { insights.trackers.associate { insights.at(it.name) to store.readOn(it) } }
         for (one in open) {
+            // What is counted by day is not whole until its trackers are read after the last one.
+            if (day > one.until && one.trackers.mapNotNull(readOn::get).any { it <= one.until }) continue
             val (about, others) = one.about.mapNotNull(known::get) to one.others.mapNotNull(known::get)
             val now = OutcomeRead(
                 day, about, others, linked = read.unread.keys.none { of -> (about + others).any { it.ref.tracker == of.name } },
