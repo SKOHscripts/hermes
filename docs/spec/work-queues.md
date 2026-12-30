@@ -251,7 +251,7 @@ the plan, where the product owner sets the initiatives and copies the list for t
 - **R28.** When the plan has waiting groups, the page shows "Waiting (<count>): by blocker, " followed by "the first
   initiative first" when initiatives are kept and "the most penalising first" otherwise, then a table (QUE-30):
   "Initiative", only when initiatives are kept; "Blocker", a work item as in R27, linked when it is cached or when
-  the profile gives the address of a work item, and followed by "(not in the list shown)" when its line is one that the
+  the profile gives the address of a work item, and followed by "(further down its queue, not shown)" when its line is one that the
   limit leaves out of a queue (`plan-order.md` R4), a request as "<request word> #<number>", linked when the profile
   gives the address of a request, or a circle as "Circle: #a waits for #b, #b waits for #a" (`plan-order.md` R7); "Items
   held", each as "#<number> <title>" on its line. Under it, "+ 1 more blocker." or "+ <h> more blockers." when groups

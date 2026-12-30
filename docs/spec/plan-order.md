@@ -46,7 +46,7 @@ Those of `work-queues.md`: whoever may read the "To do" page. No new right.
   unblocking" if each work item it waits for stands above it in the list as shown: on a line of a queue above, or on a
   line above in the same queue. "Next to start" no longer holds any deferred item.
 - **R4.** When the queue limit hides a blocker of such an item, the item goes to the waiting list, in the group of this
-  blocker, whose cell says "not in the list shown". With "Everything is shown", no item is there for this reason.
+  blocker, whose cell says "further down its queue, not shown". With "Everything is shown", no item is there for this reason.
 - **R5.** When HERMES orders "After unblocking", it shares it between the initiatives (`work-queues.md` R15), then moves
   each item under the last of its blockers that is in the same queue, chains included. An item that waits for several
   others is there once. The limit cuts the queue by its end, so a line kept never loses its blocker.
