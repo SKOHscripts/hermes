@@ -4,7 +4,8 @@ _Role: the page where a person says what each label of their project means to HE
 and what its "Save" writes in the profile. Files covered: `LabelWords.kt`, `ExampleWords.kt`, `LabelWordsPage.kt`. Tests:
 `LabelWordsTest.kt`, `LabelWordsPageTest.kt`._
 
-Status: approved on 2026-12-28; implemented. Ticket: #354.
+Status: approved on 2026-12-28; implemented. The page of each tracker of a product (R8, R12) approved by the owner on
+2026-12-30 with decision [0024](../decisions/0024-a-tracker-is-added-from-the-settings.md); implemented. Tickets: #354, #461.
 
 Decisions: [0002](../decisions/0002-ui-architecture.md) (pages that work without script),
 [0006](../decisions/0006-instance-configuration.md) (the words of a team are in one place, its profile),
@@ -107,8 +108,7 @@ Doing  proposed            12  ○ None
 - **R2.** When there are open work items and none bears a state of the profile (`dependencies.workflowStates`), "To do"
   says under its title "None of the 49 open work items bears a state of the profile.", followed by the link "Say what
   your labels mean", to this page, unless the profile takes an item without state for one that is ready.
-  Whoever may not open the page, or whose profile lists its trackers (R12), reads the
-  sentence alone; a view shared by a link says neither. The home page says the same to whoever may open the page, when it
+  Whoever may not open the page reads the sentence alone; a view shared by a link says neither. The home page says the same to whoever may open the page, when it
   asks for nothing else (`skeleton.md` R37). "Settings" has the same link at the top of "Profile", whatever
   the work items bear.
 
@@ -153,6 +153,10 @@ Doing  proposed            12  ○ None
   "Settings" does (`settings.md` R3, R4): the profile is checked before it is written, the former file is kept beside it
   as ".bak", and the page comes back with "Settings saved: restart HERMES to apply them." and, in the same cases, the
   button "Restart HERMES", followed by "What you saved waits for it. HERMES then comes back to "Settings"."
+  - With several delivery trackers (`product.md` R1), what a tracker says goes in its `context` (`product.md` R5), and the
+    others read what they did. A `context` cannot take a key out: one that goes and that the shared conventions hold
+    leaves them, and goes in the `context` of each other tracker, which reads the same as before.
+  - With one delivery tracker in the list, the shared conventions change, unless its `context` holds the key already.
 - **R9.** When the profile holds words of the example that no work item bears, open or closed, the page names them above
   "Save", in four groups: the steps, "Blocked", the priorities and the themes. "Save" takes them out, even when nothing
   was pressed. A group with one word that a work item bears is the project's and stays whole, by the rule of
@@ -173,10 +177,15 @@ Doing  proposed            12  ○ None
   "Nothing was saved: "High" and "Urgent" are both on priority 1. Keep one.", where each label leads to its row.
 - **R12.** When there is nothing to choose, the page says why in place of the form:
   - in the demo, "The demo has no settings to change.";
-  - with a profile that lists its trackers in `product`, "This profile lists its trackers in its product key: change it
-    in the file." (`settings.md` R2; § Decisions and pitfalls);
+  - for a tracker that runs and that the file no longer lists, at this address and with this project, "The profile no
+    longer lists this tracker.";
   - for a project never read, "Nothing was read yet: "Refresh", on the page "Work items", reads the project and changes
     nothing in it.", with the link (`feature-guide.md` R8).
+
+  When the product has several delivery trackers, the page is that of one of them: `GET /settings/labels?tracker=<name>`,
+  the first one without a name. A line under its title names them all, "Tracker: app · lib", each with the link to its
+  page. "To do" and the home page lead to that of the tracker that they speak of (R2). A name that the product does not
+  have answers 404.
 
   When the open work items bear no label, the page says "No open work item bears a label.", and "Save" still takes out
   the words of R9.
@@ -269,7 +278,7 @@ press: 7 clicks if it knew neither. A HERMES without window is restarted where i
 | **GitLab, scoped labels** (`state::doing`) | Read by R5 and written whole. That a work item bears one label of a scope at a time changes nothing here. |
 | **GitHub, plain prefixes** (`state: doing`) | The same. The prefix of the themes keeps its space, "area: ", so that the theme is "web", not " web"; "Categorise" gets the criterion "area:", which it reads the same. |
 | **200 labels** | Those with a meaning, proposed or to choose are in sight, the others in "Other labels", the most borne first. "Save" sends the rows of the closed panel too. |
-| **A product of several trackers** | R12: no form, as on "Settings" (§ Decisions and pitfalls). |
+| **A product of several trackers** | One page for each delivery tracker, whose words go in its `context` (R8, R12). |
 | **A label of the profile on no open work item** | Its row says 0, and keeps its meaning until somebody presses "None". |
 | **A team without states** | It saves with "None" everywhere, and nothing is proposed again. The sentence of R2 stays on "To do", where every work item is in "To qualify". |
 | **Nothing to change** | "Nothing was changed.": the file and its copy stay as they are. |
@@ -316,7 +325,13 @@ press: 7 clicks if it knew neither. A HERMES without window is restarted where i
 - R10: the fallback state and the three criteria, that follow, go or stay
   (`LabelWordsTest.kt::movesWhatRestsOnTheWords`).
 - R11: two labels on one level, two on "Blocked" (`LabelWordsPageTest.kt::givesBackARefusedForm`).
-- R12: the demo, a product, a project never read, no label (`LabelWordsPageTest.kt::saysWhyThereIsNothingToChoose`).
+- R12: the demo, a tracker that the file no longer lists, a project never read, no label
+  (`LabelWordsPageTest.kt::saysWhyThereIsNothingToChoose`).
+- R8, R12: the page of each tracker, its links and its labels, a save that changes one tracker and no other, one tracker
+  in a list (`LabelWordsPageTest.kt::saysTheLabelsOfEachTracker`).
+- R8: the `context` and the shared conventions, key by key
+  (`TrackerFileTest.kt::changesTheSharedConventionsOfOneTracker`,
+  `TrackerFileTest.kt::changesTheContextOfOneTrackerOfSeveral`).
 - R13: each circle has its name in its cell, which the narrow layout shows (`LabelWordsPageTest.kt::namesEachCircle`);
   its widths by A1, since the demo, which the layout check opens, has no such page.
 - The path: from the page that a first refresh ends on to both queues, through the links and the forms of the pages
@@ -337,7 +352,6 @@ Acceptance:
   joins the page with its first work item.
 - **Creating or renaming a label**: in the tracker, or on "Themes" for a theme.
 - **Proposing a label for a work item**: #222. **The tips, which would name this page**: #339.
-- **A product of several trackers**: § Decisions and pitfalls.
 
 ## 2. Technical solution
 
@@ -364,7 +378,7 @@ None: the answers are the profile.
 | Route | Right | Answer |
 |---|---|---|
 | `GET /settings/labels` | `settings.admin` | 200, the page, or what R12 says |
-| `POST /settings/labels` | `settings.admin` | 303 to the page; 400 (R11); 403; 404 in the demo and 409 for a product, as `POST /settings/profile` |
+| `POST /settings/labels` | `settings.admin` | 303 to the page; 400 (R11); 403; 404 in the demo and for a `tracker` that the product does not have (R12) |
 
 Fields of the form, two for each row `<n>`: `label.<n>`, the label, sent as a value since Ktor does not read back a
 space in the name of a field, and `meaning.<n>`, with `none`, `toDraftRequirements`, `toSpecify`, `nextToStart`,
@@ -379,7 +393,7 @@ ignored. No key of the profile, no right and no command is added.
 | R1, R4, R11 to R13 | `LabelWordsPage.kt`, `app.css` | `LabelWordsPageTest.kt` |
 | R2 | `ToDoView.kt`, `SettingsPage.kt` | `ToDoPageTest.kt`, `SettingsPageTest.kt` |
 | R3, R5 to R7 | `LabelWords.kt`, `LabelWordsPage.kt` | `LabelWordsTest.kt`, `LabelWordsPageTest.kt` |
-| R8 to R10 | `LabelWords.kt`, `ExampleWords.kt`, `SettingsPage.kt` | `LabelWordsTest.kt`, `LabelWordsPageTest.kt` |
+| R8 to R10 | `LabelWords.kt`, `ExampleWords.kt`, `SettingsPage.kt`, `core/product/TrackerFile.kt` (`conventionsOf`, `withConventions`) | `LabelWordsTest.kt`, `LabelWordsPageTest.kt`, `TrackerFileTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -419,8 +433,12 @@ The choices of 2026-12-27, approved by the owner on 2026-12-28:
   Rejected: out of the list, since "Work items" would say that its state is missing (`backlog.md` R5).
 - **"Save", then "Restart HERMES", as on "Settings"**, whose decision stands (`settings.md` § Decisions and pitfalls).
   Rejected: one button for both, which a HERMES without window could not have.
-- **A profile that lists its trackers gets the page later**, with the last step of #257: one page for each tracker,
-  whose words go into the `context` of this tracker (`product.md` R5). Whoever has such a profile wrote it by hand.
+- **One page for each tracker of a product** (owner, 2026-12-30, #461; announced here on 2026-12-28 for later): the labels
+  are those of one project, and so are their number and their meaning. Rejected: one page for all, where one label would
+  need as many rows as trackers that read it another way.
+- **A word that leaves one tracker stays for the others** (2026-12-30, #461): the shared conventions are laid under the
+  `context` of a tracker, which can say another value of a key but not its absence. Rejected: a refusal that asks for a
+  change by hand in the file; an empty value, which a label does not have.
 - **The row of a label is named by its number**, its label sent as a value: Ktor does not read back a space in the name
   of a field.
 - **Nothing is said to a profile that takes an item without state for one that is ready** (`product.md` R14).

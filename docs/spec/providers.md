@@ -519,9 +519,9 @@ configured address.
   | A web page | "A web page came in place of the answer of the tracker: this network probably asks to sign in. Open a browser, sign in, then try again." | none |
   | Any other status, or an answer that HERMES cannot read | "HERMES does not understand what this address answers. Check that it is that of the API of the tracker." | the address |
 
-  In a product of several trackers, the sentence starts with the name of its tracker. A profile that lists its trackers
-  has no form (`settings.md` R2): the link of an address or of a project leads to the page "Settings", which says how to
-  change it. The other failures have nothing after their message: a work item, a milestone, a label or a request that
+  In a product of several trackers, the sentence starts with the name of its tracker. In a profile that lists its
+  trackers, the link of an address or of a project leads to them on the page "Settings" (`settings.md` R10). The other
+  failures have nothing after their message: a work item, a milestone, a label or a request that
   was not found, a bound of R2, what the connector does not support, and what HERMES itself refuses to write.
 - **R47.** When the address of the delivery tracker is that of web pages, HERMES knows it from its text alone, asks
   nothing, and gives the address to write in its place (R46, `settings.md` R3). For GitHub, it is

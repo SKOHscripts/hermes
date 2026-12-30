@@ -230,7 +230,7 @@ class LabelWordsPageTest {
         }
     }
 
-    /** label-words R12: the demo, a product and a project never read say why there is no form; without any label the page says so and "Save" stays. */
+    /** label-words R12: the demo, a tracker that the profile no longer lists and a project never read say why there is no form; without any label the page says so and "Save" stays. */
     @Test
     fun saysWhyThereIsNothingToChoose() {
         pages { client -> assertParts(client.page(), "Nothing was read yet: \"Refresh\", on the page \"Work items\"") }
@@ -240,10 +240,55 @@ class LabelWordsPageTest {
             assertParts(client.page(), "The demo has no settings to change.")
             assertEquals(HttpStatusCode.NotFound, client.form(LABELS_PAGE, emptyList()).status)
         }
-        Files.writeString(file, """{"name": "team-1", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "$API", "project": "7"}]}}""")
+        // The file names another project than the one that runs.
+        val other = """{"name": "team-1", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "$API", "project": "7"}]}}"""
+        Files.writeString(file, other)
         pages { client ->
-            assertParts(client.page(), "This profile lists its trackers in its product key: change it in the file.")
-            assertEquals(HttpStatusCode.Conflict, client.form(LABELS_PAGE, emptyList()).status)
+            assertParts(client.page(), "The profile no longer lists this tracker.")
+            assertEquals(HttpStatusCode.SeeOther, client.form(LABELS_PAGE, listOf("label.0" to "To Do", "meaning.0" to "blocked")).status)
+            assertEquals(other, Files.readString(file))
+        }
+    }
+
+    /** label-words R8, R12: with several delivery trackers each one has its page, which its address names, with its own labels and links to the others; a save changes the conventions of this tracker and of no other, and comes back to its page. */
+    @Test
+    fun saysTheLabelsOfEachTracker() {
+        val names = listOf("app", "lib")
+        fun listed(vararg names: String) = """{"name": "team-1", "product": {"trackers": [${names.joinToString { """{"name": "$it", "provider": "gitlab", "apiUrl": "$API", "project": "group/$it"}""" }}]}, "dependencies": {"workflowStates": ["Doing"]}, "workQueues": {"stateQueues": {"development": ["Doing"]}}}"""
+        fun hold(name: String, vararg labels: String) = store.replaceProjectCache(API, "group/$name", labels.mapIndexed { index, label ->
+            WorkItem(number = index + 1L, title = "Title", state = WorkItemState.OPEN, webUrl = "", description = "", labels = listOf(label), assignees = emptyList(), createdAt = "2026-01-05T09:00:00Z", dueDate = null)
+        }, emptyList())
+        hold("app", "Doing", "Checking")
+        hold("lib", "Doing", "Waiting")
+        fun conventions() = parseProduct(Files.readString(file)).trackers.map { it.dependencies?.workflowStates to it.dependencies?.blockedLabel }
+
+        fun product(vararg names: String, check: suspend (HttpClient) -> Unit) = testApplication {
+            Files.writeString(file, listed(*names))
+            val product = parseProduct(listed(*names))
+            application {
+                labelWordsPage(product.trackers.map { Reached(it, tracker, writing(it, store), name = it.deliveryTracker.name.takeIf { _ -> names.size > 1 }) }, product, file, store, Notice())
+            }
+            check(createClient { followRedirects = false })
+        }
+        product(*names.toTypedArray()) { client ->
+            assertParts(client.page(), "Tracker: app · lib", "group/app on", "Checking 1")
+            val html = client.page("$LABELS_PAGE?tracker=lib")
+            assertParts(html, "Tracker: app · lib", "group/lib on", "Waiting 1")
+            assertTrue("<strong>lib</strong>" in html && "<a href=\"/settings/labels?tracker=app\">app</a>" in html, html)
+            assertEquals(HttpStatusCode.NotFound, client.get("$LABELS_PAGE?tracker=site").status)
+            val field = "meaning.${row(html, "Waiting")}"
+            val saved = client.form(LABELS_PAGE, sent(html).filterNot { it.first == field } + (field to "blocked"))
+            assertEquals(HttpStatusCode.SeeOther to "$LABELS_PAGE?tracker=lib", saved.status to saved.headers["Location"])
+            assertEquals(listOf(listOf("Doing") to null, listOf("Waiting", "Doing") to "Waiting"), conventions())
+        }
+        // One tracker, in a list too: what it says is that of the product, and its page needs no name.
+        product("app") { client ->
+            val html = client.page()
+            assertFalse("Tracker" in visible(html), visible(html))
+            val field = "meaning.${row(html, "Checking")}"
+            assertEquals(LABELS_PAGE, client.form(LABELS_PAGE, sent(html).filterNot { it.first == field } + (field to "blocked")).headers["Location"])
+            assertEquals(listOf(listOf("Checking", "Doing") to "Checking"), conventions())
+            assertFalse("context" in Files.readString(file))
         }
     }
 

@@ -7,7 +7,7 @@ A feature may need more than a project that HERMES reads, on GitLab or on GitHub
 
 - `dependencies`, for example, is a key of the profile, the file that describes your project to HERMES. The
   [example](../../profiles/example.json), which `hermes --demo` runs on, has all those that follow "Needs:". You change
-  the profile on the page "Settings", or in the file when it lists its trackers in `product`;
+  the profile on the page "Settings";
 - a tracker that HERMES may write to is a project of GitLab or a repository of GitHub, with a token that may write.
   When the profile lists it in `product`, it has the access `write` there. HERMES only reads a repository of GitHub
   that is not listed so ([how](use.md#write-to-github));

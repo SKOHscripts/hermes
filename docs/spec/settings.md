@@ -10,10 +10,12 @@ setting on 2026-12-22 (#203), the key no longer used on 2026-12-27 (#288), one p
 (#346), what was refused at the top of the page on 2026-12-27 (#347), a secret that serves at once on 2026-12-27 (#348),
 the link of a page to the setting that it lacks (R10) on 2026-12-27 (#349), what a token must be (a part of R5) on
 2026-12-27 (#353), the boxes of the parts of each tracker (R14, #284), the tokens of several trackers (R16, #257) and
-the address that a secret was given for (R17, R18, #257) on 2026-12-28.
+the address that a secret was given for (R17, R18, #257) on 2026-12-28, the form of a profile that lists its trackers
+(R2, R10, R14, #461) on 2026-12-30, approved by the owner the same day with decision
+[0024](../decisions/0024-a-tracker-is-added-from-the-settings.md) ("carte blanche").
 The home page is `skeleton.md` R11. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it
 names; the roles are in `roles-permissions.md`.
-Tickets: #23, #155, #203, #257, #288, #346, #347, #348, #349, #353.
+Tickets: #23, #155, #203, #257, #288, #346, #347, #348, #349, #353, #461.
 
 ## 1. Business need
 
@@ -37,7 +39,8 @@ changes without opening a specification.
 #### The settings page
 
 - **R1.** `GET /settings`, for "own settings", says where the settings live: the profile file and the data
-  folder. It then shows, in this order, the secrets (R5); for "settings and roles", the profile (R2); the entry of the
+  folder. It then shows, in this order, for "settings and roles", the trackers of a profile that lists them (R14); the
+  secrets (R5); for "settings and roles", the profile (R2); the entry of the
   applications menu (`desktop.md` R5); and, for "settings and roles", the encryption of the installation
   (`encryption.md` R9, R11) and a link to the roles. One form holds all that its button saves: for "settings and roles"
   the secrets and the profile are one form, whose button is "Save the settings" (R3). In a demo, which has no profile
@@ -54,8 +57,11 @@ changes without opening a specification.
   an object with the box ticked and no key filled is written empty. A field left blank, or on "default", writes no key
   (CFG-01), but for a list that the profile must hold and that may be empty, `categorisation.criteria`: it is written
   empty, and its field is not marked "(required)" as those of the other keys that the profile must hold. A profile that
-  lists its trackers in `product` (`product.md` R1) has no form of this kind: the page has the boxes of R14, and
-  `POST /settings/profile` answers 409 and leaves the file as it is. When the
+  lists its trackers in `product` (`product.md` R1) has the same form, without the keys that name a tracker,
+  `deliveryTracker` and `requestTracker`: its trackers have a place of their own (R14). A save changes the other keys, and
+  leaves `product`, the `context` of each tracker among it, word for word. The form of a profile that names one tracker,
+  sent once the file lists them, or the reverse, answers 409 and leaves the file as it is: it would name a tracker twice,
+  or drop the list. When the
   file, of either form, holds a key that HERMES no longer uses (`skeleton.md` R6), a text under "Profile" says so: what
   replaces the key, that a save takes it out (R3), and which version of WALL-E still needs it.
 - **R3.** `POST /settings/profile`, for "settings and roles", builds a profile from the form and checks it as a
@@ -70,7 +76,8 @@ changes without opening a specification.
     API. Write <address> in its place.", followed by a link to its field.
   - *With a problem*, it leaves the file as it is and answers 400 with the form as it was sent. The page starts with a
     notice of failure (`application-theme.md` R27), "Nothing was saved: 2 settings are refused.", then one line for
-    each of these settings: its key, a link to its field, and what is expected there (`skeleton.md` R6). Each problem
+    each of these settings: its key, a link to its field, and what is expected there (`skeleton.md` R6); what is wrong in a tracker of the list leads to the
+    trackers (R14). Each problem
     is under the field of its key too, and the sections that have one are opened. A page never sends a secret back, so
     those typed are stored all the same, and the notice becomes "The profile was not saved: 2 settings are refused.
     Secrets: 1 stored, 0 cleared." A number that is not one is a problem of its field, as any other.
@@ -108,21 +115,23 @@ changes without opening a specification.
   A page that names a window says the one of the profile.
 - **R10.** When a page lacks a setting for what it shows, it says so, followed by "Settings", a link to the field of
   that setting for whoever may change it; the link leads to the box of the object around it when the profile leaves this
-  object out, since the keys of a box that is not ticked are not written (R2). For a profile that lists its trackers,
-  which has no field for them (R2), and in a demo, which has no setting, the sentence stands alone. These pages are "To do" (`work-queues.md` R23), "Categorise"
+  object out, since the keys of a box that is not ticked are not written (R2). For a profile that lists its trackers, a key
+  of `deliveryTracker` or of `requestTracker` leads to the trackers (R14). In a demo, which has no setting, the sentence
+  stands alone. These pages are "To do" (`work-queues.md` R23), "Categorise"
   (`categorisation.md` R10), "Themes" (`themes.md` R4), "Links" (`links.md` R3) and "What HERMES sees"
   (`insights.md` R17); the table of the features and the
   home page lead to the same place (`feature-guide.md` R3). The line of "To do" on the work items that a label leaves
   out ends with this link too (`work-queues.md` R42).
 
-- **R14.** For a profile that lists its trackers in `product`, the page shows under "Profile", for "settings and roles",
+- **R14.** For a profile that lists its trackers in `product`, the page starts with "Trackers", for "settings and roles",
   a form of its own: what each of the six parts does, one sentence each, then one group of boxes for each tracker of the
   product, request trackers included, in the order of the file, one box for each part (`product.md` R48), ticked as the
   file says or, without the key `parts`, as the role of the tracker says. The box of a part that the connector cannot
   feed is greyed, and the group says why in words: "HERMES reads this tracker one request at a time: it cannot feed the
-  greyed parts." Its button is "Save the parts". Under the form: "This profile lists its trackers in its product key:
-  change everything else in the file." A file that cannot be read as a profile has no such form: the page then says
-  "This profile lists its trackers in its product key: change it in the file."
+  greyed parts." Its button is "Save the parts", a plain one, since the main one of
+  the page saves the settings (`application-theme.md` R9). Under the form: "The address and the own settings of a tracker
+  are changed in the key product of the file." A list that cannot be read has no such form: the page then says "HERMES
+  cannot read the trackers of the key product: correct them in the file."
   - `POST /settings/parts`, for "settings and roles", changes the `parts` of the trackers in the file and nothing else:
     the other keys, known or not, those that HERMES no longer uses among them, keep their order and their values (the
     spacing of the file is that of a save of R3). A tracker whose boxes are those of its role gets no `parts` key; one
@@ -151,8 +160,8 @@ changes without opening a specification.
   others. It says the sentence of R4, then "Secrets: 1 stored, 0 cleared.", or "Nothing was changed."; when the keyring
   refuses, the notice is one of failure that says "1 secret was not changed, the keyring
   refused: <its answer>." before what was saved, and what could be saved is. The secrets are in the form of the profile
-  when the page shows one (R1, R3). Otherwise, for "own settings" alone, for a profile that lists its trackers or whose
-  file cannot be read, they have a form of their own, with one button, "Save the secrets", and
+  when the page shows one (R1, R3). Otherwise, for "own settings" alone or for a file that cannot be read, they have a
+  form of their own, with one button, "Save the secrets", and
   `POST /settings/secrets`, for "own settings". The accounts are those of the name that the profile file gives, which
   the next start reads. A secret is never written to a file by HERMES (CFG-03, CFG-10, CFG-27).
 - **R9.** A secret that the page stores serves at once: the next refresh, the next synchronisation and every page take
@@ -213,8 +222,8 @@ changes without opening a specification.
   the secret serves at the next start, without being given again. A secret that a variable gives is given at each start:
   it has no address, and nothing of this applies to it.
 - **R18.** The address kept with a secret is the one that the person had in front of them: that of the form sent, saved or
-  refused, or that of the profile for `hermes token set`. The form of the secrets alone (R5) sends back the address that
-  the page was shown with.
+  refused, or that of the profile for `hermes token set`. A form that has no field for the address, that of the secrets
+  alone (R5) or that of a profile that lists its trackers (R2), sends back the one that the page was shown with.
   - *There is none to keep* while the address is not that of the API of a tracker: that of the example, one that is
     refused, or one of web pages (R3). The secret then takes the address of the profile at the first save or the first
     start that finds one, and nobody types it twice.
@@ -249,7 +258,8 @@ changes without opening a specification.
   in a profile that lists its trackers as well (`machine-learning.md` R67), and `load`, `loadWeeks` and `loadShares` turn on the page
   "Load", say how many weeks it covers and who does not work full time (`machine-learning.md` R33, R34). The sentence of each (R7) says what is
   recorded and what its absence means; the learning page shows what the base holds (`machine-learning.md` R35).
-- **The file written** is JSON, indented, its keys in the order of the rule table.
+- **The file written** is JSON, indented, its keys in the order of the rule table; those of a profile that lists its
+  trackers keep the order of the file, a new one at the end.
 - **The accounts of the keyring** are those of `skeleton.md` R8, `product.md` R6 and `links.md` R7, each with that of its
   address (R17).
 
@@ -291,14 +301,16 @@ changes without opening a specification.
   (`SettingsPageTest.kt::ordersThePage`).
 - R2: the fields of each kind with the values of the example profile, the sections and the boxes; the example
   profile sent back as the form shows it gives the same profile
-  (`SettingsPageTest.kt::showsTheSettings`, `SettingsPageTest.kt::savesTheProfile`); for a product, no form, and a form
-  sent all the same refused, the file untouched (`SettingsPageTest.kt::leavesAProductToItsFile`); the list that may be
+  (`SettingsPageTest.kt::showsTheSettings`, `SettingsPageTest.kt::savesTheProfile`); for a product, a
+  field for every key but those that name a tracker, the list and the order of the keys as they were, a problem in a
+  context that leads to the trackers (`SettingsPageTest.kt::changesTheRestOfAProduct`), and each form refused for the
+  other kind of profile, the file untouched (`SettingsPageTest.kt::keepsEachFormForItsProfile`); the list that may be
   empty, saved so from a blank field, and the keys that a blank field leaves out, whose defaults apply
   (`SettingsPageTest.kt::savesAnEmptyList`); a list whose values are known, typed as any list
   (`SettingsPageTest.kt::typesAListOfKnownTexts`).
 - R2, R3: a key no longer used, named with what replaces it for both forms of the profile, left out by a save and
   kept in the copy (`SettingsPageTest.kt::leavesOutAKeyNoLongerUsed`).
-- R14: the boxes of each tracker, ticked, greyed with the reason, the sentence under them
+- R14: the boxes of each tracker, ticked, greyed with the reason, and the sentence of a list that cannot be read
   (`SettingsPageTest.kt::showsTheBoxesOfTheParts`); only the parts changed, the order kept, the file read again with the
   same trackers, nothing written for the same boxes (`SettingsPageTest.kt::savesTheParts`); a greyed part, no box and
   what a start would refuse, refused (`SettingsPageTest.kt::refusesParts`); another site, a file changed meanwhile
@@ -308,6 +320,8 @@ changes without opening a specification.
 - R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals counted at the top of the
   page, each with a link to its field, the file untouched; a file that cannot be written
   (`SettingsPageTest.kt::savesTheProfile`).
+- R3: the form of a profile that lists its trackers, saved and refused
+  (`SettingsPageTest.kt::changesTheRestOfAProduct`).
 - R3: the address of a project typed for that of the API, saved, with what to write in its place, and the address of the
   API, with nothing more (`SettingsPageTest.kt::saysWhatToWriteForTheAddressOfWebPages`).
 - R3, R5: one press for a change and a secret; a secret alone, which leaves the copy; nothing changed; the secrets
@@ -316,8 +330,8 @@ changes without opening a specification.
 - R7: a sentence for every key of the rule table and for no other, in both languages, tied to its field or its box; the
   two examples of an address of the API; the text that applies to each blank word of the steering block and of the
   blocked-by section is the code's own (`SettingsPageTest.kt::saysWhatEachSettingIsFor`).
-- R10: the sentence of each page with its link, to the field or to the box around it, and without it for a role that may
-  not change the settings, for a profile that lists its trackers and for a demo
+- R10: the sentence of each page with its link, to the field or to the box around it, or to the trackers of
+  a profile that lists them, and without it for a role that may not change the settings and for a demo
   (`CategorisationPageTest.kt::leadsToTheSettingItLacks`, `ThemesPageTest.kt::leadsToTheSettingItLacks`,
   `LinksPageTest.kt::leadsToTheSettingItLacks`; those of "To do" in `work-queues.md` R23).
 - R8: the value of each key, its default and its refusal (`ProfileTest.kt::readsTheWindowsOfThePages`); the pages that
@@ -410,7 +424,7 @@ None: the profile file, its copy ".bak" next to it, and the keyring, where each 
 | Interface | Detail |
 |---|---|
 | `GET /settings` | The page (R1, R2, R5). |
-| `POST /settings/profile` | Fields `v:<key>`, the value of a key, `has:<key>`, the box of an optional object, and those of `POST /settings/secrets` (R3, R5). |
+| `POST /settings/profile` | Fields `v:<key>`, the value of a key, `has:<key>`, the box of an optional object, `listed`, sent by the form of a profile that lists its trackers, and those of `POST /settings/secrets` (R2, R3, R5). |
 | `POST /settings/parts` | Fields `tracker`, one for each tracker of the form, and `parts:<name>`, one for each box ticked (R14). |
 | `POST /settings/secrets` | Fields `token`, `requestKey`, and the boxes `clear:token`, `clear:requestKey` (R5); with several trackers `token:<name>`, `clear:token:<name>` and `for:token:<name>` (R16); `v:deliveryTracker.provider`, `v:deliveryTracker.apiUrl` and those of `requestTracker`, the addresses that the page was shown with (R18). |
 | `hermes --check-keyring [--profile PATH]` | The diagnostic (R6). |
@@ -526,6 +540,9 @@ None: the profile file, its copy ".bak" next to it, and the keyring, where each 
 - **The boxes of a product change its JSON, not a model of it** (2026-12-28, #284): the file is read, `parts` set or
   removed tracker by tracker, and written back, so no key that HERMES does not know of is lost. Rejected: writing the
   profile from what was read, which would drop the shared keys and the context as written.
+- **A product has the form of every other profile** (owner, 2026-12-30, #461; reopens the choice of 2026-12-26 in
+  `product.md`, no form for a product): the form writes over the file that it finds, so it no longer drops the list. Its
+  secrets join it, as for any other profile: two buttons on one page lose what the other form holds (#346).
 - **Boxes that a start would refuse are not saved** (2026-12-28, #257): the restart that the page offers would end
   HERMES with its window (`desktop.md` R13), and the reason would be read on a terminal only.
 - **The copy ".bak" is the one before the last save**: one level, enough to undo a mistake seen at the next

@@ -475,11 +475,11 @@ class LinksPageTest {
         }
     }
 
-    /** settings R10: a profile without request tracker leads to the box that gives it, unless it lists its trackers, which has no form on "Settings". */
+    /** settings R10: a profile without request tracker leads to the box that gives it, or to the trackers when it lists them. */
     @Test
     fun leadsToTheSettingItLacks() {
         val none = example.copy(requestTracker = null)
-        for ((profile, link) in listOf(none to " <a href=\"/settings#has:requestTracker\">Settings</a>", none.copy(deliveryTracker = none.deliveryTracker.copy(name = "app")) to "")) {
+        for ((profile, link) in listOf(none to " <a href=\"/settings#has:requestTracker\">Settings</a>", none.copy(deliveryTracker = none.deliveryTracker.copy(name = "app")) to " <a href=\"/settings#trackers\">Settings</a>")) {
             pages(profile) { client ->
                 val html = client.get("/links").bodyAsText()
                 assertTrue("<p>The profile names no request tracker: links need one.$link</p>" in html, html)

@@ -328,9 +328,9 @@ private fun FlowContent.lacking(model: ToDoModel, reading: Boolean, viewer: View
         if (viewer?.shared == true) return
         p {
             +model.of.said(message("toDo.noStateBorne", model.total))
-            if (model.of.profile.changedBy(viewer)) {
+            if (changesTheProfile(viewer)) {
                 +" "
-                a(href = LABELS_PAGE) { +message("labels.link") }
+                a(href = model.of.labelsPage) { +message("labels.link") }
             }
         }
         return

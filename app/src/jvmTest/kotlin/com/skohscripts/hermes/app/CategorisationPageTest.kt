@@ -189,11 +189,12 @@ class CategorisationPageTest {
         }
     }
 
-    /** settings R10: a profile without criteria leads to the box that gives them, unless it lists its trackers, which has no form on "Settings". */
+    /** settings R10: a profile without criteria leads to the box that gives them, one that lists its trackers too. */
     @Test
     fun leadsToTheSettingItLacks() {
         val none = example.copy(categorisation = null)
-        for ((profile, link) in listOf(none to " <a href=\"/settings#has:categorisation\">Settings</a>", none.copy(deliveryTracker = none.deliveryTracker.copy(name = "app")) to "")) {
+        val link = " <a href=\"/settings#has:categorisation\">Settings</a>"
+        for (profile in listOf(none, none.copy(deliveryTracker = none.deliveryTracker.copy(name = "app")))) {
             pages(profile) { client ->
                 val html = client.get("/categorisation").bodyAsText()
                 assertTrue("<p>The profile has no categorisation criteria.$link</p>" in html, html)

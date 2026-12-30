@@ -44,8 +44,8 @@ internal class TodayLine(val page: String, val name: String, val value: String? 
 /** A card of the home page (skeleton R35): the [heading] of the navigation, its [lines], and the [fact] of the first insight. */
 internal class TodayCard(val heading: String, val lines: List<TodayLine>, val fact: (FlowOrPhrasingContent.() -> Unit)? = null)
 
-/** What the work items give, whoever asks (skeleton R38): the lines of two cards, those of the releases on a [shared] view too, which says nothing of the record, the [closed] work items of the tracker of "Links", and what "To do" says when none [bearsNoState]. */
-private class Counted(val workItems: List<TodayLine>, val releases: List<TodayLine>, val shared: List<TodayLine>, val closed: Set<Long>, val bearsNoState: String?)
+/** What the work items give, whoever asks (skeleton R38): the lines of two cards, those of the releases on a [shared] view too, which says nothing of the record, the [closed] work items of the tracker of "Links", and what "To do" says of the first tracker where none [bearsNoState]. */
+private class Counted(val workItems: List<TodayLine>, val releases: List<TodayLine>, val shared: List<TodayLine>, val closed: Set<Long>, val bearsNoState: Pair<String, Reached>?)
 
 /**
  * The figures of the home page (skeleton R35 to R38), those of the pages that they lead to: over the [trackers] of the product, the
@@ -118,7 +118,7 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
         )
         val (releases, shared) = releases(day) { cached.getValue(it) }
         val closed = cached.getValue(trackers.linked).filter { it.state == WorkItemState.CLOSED }.map { it.number }.toSet()
-        return Counted(workItems, releases, shared, closed, listed.firstOrNull { it.of.profile.asksForState && it.bearsNoState }?.let { it.of.said(message("toDo.noStateBorne", it.total)) })
+        return Counted(workItems, releases, shared, closed, listed.firstOrNull { it.of.profile.asksForState && it.bearsNoState }?.let { it.of.said(message("toDo.noStateBorne", it.total)) to it.of })
     }
 
     /** The figure [key] of that [count], or its sentence for none (skeleton R35), over the last [days] when it says a number of days. */
@@ -197,8 +197,8 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
     /** What moved since last time, or since the day that the address asks by the word [since] (skeleton R35), as the [viewer] may read it. */
     fun moved(viewer: Viewer?, since: String): WhatMoved? = whatMoved(trackers, viewer, movedSince(since, kotlinx.datetime.LocalDate.parse("${today()}")))
 
-    /** The cards that the viewer of [call] may read (skeleton R35, R37), and the sentence of "To do" when no open work item bears a state of the profile. */
-    suspend fun cards(call: ApplicationCall): Pair<List<TodayCard>, String?> {
+    /** The cards that the viewer of [call] may read (skeleton R35, R37), and the sentence of "To do" when no open work item of a tracker bears a state of the profile. */
+    suspend fun cards(call: ApplicationCall): Pair<List<TodayCard>, Pair<String, Reached>?> {
         val viewer = call.viewer
         val pages = pagesFor(viewer).map { it.first }.filter(viewer::mayRead).toSet()
         val counted = orElse(null) { counted() }

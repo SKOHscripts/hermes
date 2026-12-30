@@ -7,6 +7,7 @@ import com.skohscripts.hermes.conformance.InMemoryRequestTracker
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HermesBuild
+import com.skohscripts.hermes.core.product.NAMED_TRACKERS
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.PROFILE_RULES
 import com.skohscripts.hermes.core.profile.Part
@@ -83,11 +84,12 @@ class FeaturesTest {
         assertEquals("Needs the right: Work items: write" to null, reason("edit-item", installation(), reader))
         assertEquals("HERMES only reads this tracker, as the profile gives it no access \"write\"" to null, reason("edit-item", installation(tracker = reading), reader))
 
-        // The form does not change a profile that lists its trackers: no reason leads to it.
+        // A profile that lists its trackers has the same form, and its trackers in a place of their own.
         val listed = parseProduct("""{"name": "listed", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "example-group/example-project", "access": "write"}]}}""").trackers.single()
-        assertEquals(message("settings.product") to null, reason("holidays", installation(listed)))
+        assertEquals(null, reason("holidays", installation(listed)))
+        assertEquals("/settings#trackers" to "/settings#v:forecast.holidayCountry", listOf("auto-refresh", "holidays").map { id -> installation(listed).placeOf(FEATURES.single { it.id == id }) }.let { it[0] to it[1] })
         assertEquals(null, reason("tracker-parts", installation(listed)))
-        assertEquals("The profile names no request tracker" to null, reason("links", installation(listed)))
+        assertEquals("The profile names no request tracker" to "/settings#trackers", reason("links", installation(listed)))
     }
 
     /** product R51: with several trackers, a feature is available when one of them gives it, and the trackers that do not are named with the reason; when none does, these are the reason. What the product lacks as a whole comes first. */
@@ -201,7 +203,6 @@ class FeaturesTest {
         Need.REQUESTS -> "a request tracker"
         Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA, Need.LOAD -> "`${need.key}`"
         Need.RECORD -> "the record of the history (on by default)"
-        Need.FORM -> null // Said once, above the table: without its form, a key is changed in the file.
         Need.REQUEST_KEY -> "an API key for the request tracker"
         Need.SEVERAL_TRACKERS -> "several delivery trackers in the profile"
         Need.LISTED -> "a profile that lists its trackers in `product`"
@@ -260,7 +261,7 @@ class FeaturesTest {
     /**
      * feature-guide R2, R3, R6: for the administrator, a page has the place of a feature when the table leads there, and does not when the
      * table gives a reason, on a tracker that HERMES writes to, on one that it only reads, on a profile that has the required keys only, on
-     * one whose `dependencies` are empty and in a demo, whose lists of links and of drafts are empty; every key of the profile is in the form of "Settings", whatever it needs; and each folded panel of a page is one of its
+     * one whose `dependencies` are empty and in a demo, whose lists of links and of drafts are empty; every key of the profile is in the form of "Settings", whatever it needs, but for those of a tracker in a profile that lists them; and each folded panel of a page is one of its
      * features.
      */
     @Test
@@ -286,7 +287,7 @@ class FeaturesTest {
                     val html = pages.getValue(feature.page)
                     val leads = "<dt><a href=\"${feature.place}\">" in table.replace(Regex(">\\s+<"), "><")
                     val there = if (feature.element != null) " id=\"${feature.element}\"" in html else nothingToShow[feature.page].orEmpty().none { it in visible(html) }
-                    val expected = if (feature.key != null) " id=\"profile\"" in pages.getValue("/settings") else leads
+                    val expected = if (feature.key != null) " id=\"profile\"" in pages.getValue("/settings") && (feature.key.substringBefore('.') !in NAMED_TRACKERS || "\"product\"" !in profile!!) else leads
                     "${feature.id}: the table ${if (leads) "leads there" else "gives a reason"}, the page ${if (there) "has it" else "does not"}".takeIf { there != expected }
                 }
                 assertEquals(emptyList(), wrong, name)

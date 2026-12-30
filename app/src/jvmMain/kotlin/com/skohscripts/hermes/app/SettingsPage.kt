@@ -1,8 +1,11 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.product.NAMED_TRACKERS
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.product.trackerBoxes
+import com.skohscripts.hermes.core.product.trackersIn
+import com.skohscripts.hermes.core.product.withTrackers
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.InsightSettings
@@ -13,7 +16,6 @@ import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.profile.ProfileRule
 import com.skohscripts.hermes.core.profile.ValueType
 import com.skohscripts.hermes.core.profile.at
-import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.addressToWrite
 import com.skohscripts.hermes.storage.Protection
@@ -72,8 +74,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -83,22 +83,31 @@ private val RULES = PROFILE_RULES.associateBy { it.key }
 /** The identifier of the field of [key] on the page: its box when the key holds others, its value otherwise. */
 internal fun fieldOf(key: String): String = (if (RULES[key]?.type == ValueType.OBJECT) "has:" else "v:") + key
 
+/** The place of the trackers of a profile that lists them (settings R14). */
+private const val TRACKERS = "trackers"
+
+/** Whether the profile [json] lists its trackers in `product` (product R1). */
+private val JsonObject.listsTrackers get() = "product" in this
+
 /**
  * The address of the setting [key] of this profile (settings R10): its field, or the box of the object around it when the profile
- * leaves this object out, since the form drops what is under a box that is not ticked (settings R2).
+ * leaves this object out, since the form drops what is under a box that is not ticked (settings R2). A profile that lists its
+ * trackers has them in a place of their own.
  */
 internal fun Profile.settingAddress(key: String): String {
     val around = key.substringBefore('.')
+    // A tracker has a name when the profile lists it in "product" (product R3).
+    if (deliveryTracker.name.isNotEmpty() && around in NAMED_TRACKERS) return "/settings#$TRACKERS"
     val closed = (around == "dependencies" && dependencies == null) || (around == "workQueues" && workQueues == null) || (around == "insights" && insights == InsightSettings())
     return "/settings#" + fieldOf(if (closed) around else key)
 }
 
-/** Whether [viewer] has the field of a key of this profile on the page "Settings", which has no form for a profile that lists its trackers (settings R2), nor for a demo. */
-internal fun Profile.changedBy(viewer: Viewer?) = deliveryTracker.name.isEmpty() && (viewer == null || Permission.ADMIN_SETTINGS in viewer.permissions && !viewer.demo)
+/** Whether [viewer] has the fields of the profile on the page "Settings" (settings R2): with the right to, and not in a demo. */
+internal fun changesTheProfile(viewer: Viewer?) = viewer == null || Permission.ADMIN_SETTINGS in viewer.permissions && !viewer.demo
 
 /** After a sentence, the link to the setting [key] that it speaks of, for whoever may change it (settings R10). */
 internal fun FlowOrPhrasingContent.settingLink(profile: Profile, key: String, viewer: Viewer?) {
-    if (!profile.changedBy(viewer)) return
+    if (!changesTheProfile(viewer)) return
     +" "
     a(href = profile.settingAddress(key)) { +message("nav.settings") }
 }
@@ -137,14 +146,23 @@ internal fun fieldValue(json: JsonObject, rule: ProfileRule): String = when (val
 /** Whether [this] rule is a list that a profile must hold and that may be empty: a blank field writes it empty (settings R2). */
 private val ProfileRule.mayBeEmpty get() = type == ValueType.STRINGS && required && minItems == 0
 
+/** The keys that a profile that lists its trackers has in its form (settings R2): all but those that name one. */
+private val SHARED_RULES = PROFILE_RULES.filter { it.key.substringBefore('.') !in NAMED_TRACKERS }
+
+/** The profile [was], which lists its trackers, with its other keys as the form [fields] says them (settings R2): those that stay keep their place. */
+private fun sharedOf(was: JsonObject, fields: Parameters): JsonObject {
+    val said = profileOf(fields, SHARED_RULES) + ("product" to was.getValue("product"))
+    return JsonObject((was.keys + said.keys).filter(said::containsKey).associateWith(said::getValue))
+}
+
 /**
- * The profile that the form [fields] describes (settings R2): `v:<key>` is the value of a key and `has:<key>` the
- * box of an object that a profile may leave out, whose keys count only when it is ticked.
+ * The profile that the form [fields] of the keys of these [rules] describes (settings R2): `v:<key>` is the value of a key and
+ * `has:<key>` the box of an object that a profile may leave out, whose keys count only when it is ticked.
  */
-internal fun profileOf(fields: Parameters): JsonObject {
+internal fun profileOf(fields: Parameters, rules: List<ProfileRule> = PROFILE_RULES): JsonObject {
     fun kept(rule: ProfileRule) = rule.required || fields["has:${rule.key}"] != null
     val root = LinkedHashMap<String, Any>()
-    for (rule in PROFILE_RULES) {
+    for (rule in rules) {
         val path = rule.key.split('.')
         if ((1 until path.size).any { depth -> RULES[path.take(depth).joinToString(".")]?.let(::kept) == false }) continue
         val text = fields["v:${rule.key}"].orEmpty()
@@ -165,15 +183,12 @@ internal fun profileOf(fields: Parameters): JsonObject {
     return json(root)
 }
 
-/** The trackers of the profile [json], which lists them in `product`. */
-private fun listedIn(json: JsonObject): List<JsonObject> = json.getValue("product").jsonObject.getValue("trackers").jsonArray.map { it.jsonObject }
-
 /**
  * The profile [json] with the parts that the boxes of [fields] tick (settings R14): `parts:<name>` holds the key of each
  * box of a tracker. Nothing else changes; a tracker whose set stays as it was keeps what it wrote.
  */
 internal fun withParts(json: JsonObject, fields: Parameters): JsonObject {
-    val trackers = listedIn(json).map { tracker ->
+    val trackers = trackersIn(json).map { tracker ->
         val boxes = trackerBoxes(tracker)
         val sent = fields.getAll("parts:${boxes.name}").orEmpty().toSet()
         // A key that is no part stays, for the reading of the profile to refuse it.
@@ -184,8 +199,7 @@ internal fun withParts(json: JsonObject, fields: Parameters): JsonObject {
             else -> JsonObject(tracker + ("parts" to JsonArray(keys.map(::JsonPrimitive))))
         }
     }
-    val product = json.getValue("product").jsonObject
-    return JsonObject(json + ("product" to JsonObject(product + ("trackers" to JsonArray(trackers)))))
+    return withTrackers(json, trackers)
 }
 
 /**
@@ -422,6 +436,9 @@ private fun FlowContent.field(rule: ProfileRule, value: String, problems: List<S
 /** The name of the form of the profile, which its button names from the bar under it (application-theme R28). */
 private const val PROFILE_FORM = "profile"
 
+/** The field that only the form of a profile that lists its trackers has (settings R2). */
+private const val LISTED = "listed"
+
 /**
  * The form of the parts (settings R14): what each part does, once, then one group of boxes for each tracker of [json],
  * ticked as it says, with the [problems] of each under it.
@@ -443,8 +460,7 @@ private fun FlowContent.partsForm(json: JsonObject, problems: Map<String, List<S
                 }
             }
         }
-        listedIn(json).forEachIndexed { index, tracker ->
-            val boxes = trackerBoxes(tracker)
+        trackersIn(json).map(::trackerBoxes).forEachIndexed { index, boxes ->
             val key = "product.trackers[$index].parts"
             fieldSet {
                 id = fieldOf(key)
@@ -478,7 +494,16 @@ private fun FlowContent.partsForm(json: JsonObject, problems: Map<String, List<S
                 }
             }
         }
-        p { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("settings.parts.save") } }
+        // A plain button: the main one of the page saves the settings (application-theme R9).
+        p { button(type = ButtonType.submit) { +message("settings.parts.save") } }
+    }
+}
+
+/** The addresses that the secrets of [states] are typed for, which a form without a field for them sends back (settings R18). */
+private fun FlowContent.secretAddresses(states: List<Pair<Secret, SecretState>>) {
+    for ((secret, _) in states) if (secret.of == null) {
+        hiddenInput(name = "v:${secret.tracker}.provider") { value = secret.provider }
+        hiddenInput(name = "v:${secret.tracker}.apiUrl") { value = secret.apiUrl }
     }
 }
 
@@ -557,15 +582,14 @@ internal fun Application.settingsPage(
 
     /** The secrets under the name that the file gives, where the next start looks for them (R5). */
     fun secrets(): List<Secret> = secretsOf(saved() ?: product)
-    val sections = listOf("" to PROFILE_RULES.filter { '.' !in it.key && it.type != ValueType.OBJECT }) +
-        PROFILE_RULES.filter { '.' !in it.key && it.type == ValueType.OBJECT }.map { top -> top.key to PROFILE_RULES.filter { it.key == top.key || it.key.startsWith("${top.key}.") } }
+    fun sections(rules: List<ProfileRule>) = listOf("" to rules.filter { '.' !in it.key && it.type != ValueType.OBJECT }) +
+        rules.filter { '.' !in it.key && it.type == ValueType.OBJECT }.map { top -> top.key to rules.filter { it.key == top.key || it.key.startsWith("${top.key}.") } }
 
     /** The title of the profile [json], and what the file holds that is of no use any more (R2). */
     fun FlowContent.profileHeading(json: JsonObject?) {
         h2 { +message("settings.profile") }
         for (key in json?.let { runCatching { parseProduct("$it").retired }.getOrNull() }.orEmpty()) p { +message("settings.retired.$key") }
-        // The page of the labels has no form either for a profile that lists its trackers (label-words R2, R12).
-        if (json != null && "product" !in json) p {
+        if (json != null) p {
             id = "labels"
             a(href = LABELS_PAGE) { +message("labels.link") }
         }
@@ -573,7 +597,7 @@ internal fun Application.settingsPage(
 
     /** The sections of the profile [json] (R2), whose boxes are [ticked] or not, with the [problems] of each key (R3). */
     fun FlowContent.profileFields(json: JsonObject, ticked: (String) -> Boolean, problems: Map<String, List<String>>) {
-        for ((name, rules) in sections) {
+        for ((name, rules) in sections(if (json.listsTrackers) SHARED_RULES else PROFILE_RULES)) {
             // Each section is a folded panel, as the panels of the other pages (application-theme R11).
             details("fold") {
                 if (name.isEmpty() || rules.any { it.key in problems }) attributes["open"] = "open"
@@ -631,7 +655,8 @@ internal fun Application.settingsPage(
                 ul {
                     for ((key, found) in problems) {
                         li {
-                            a(href = "#${fieldOf(key)}") { code { +key } }
+                            // What is wrong in the context of a tracker has no field here.
+                            a(href = "#${if (key.startsWith("product.") && !key.endsWith(".parts")) TRACKERS else fieldOf(key)}") { code { +key } }
                             +": ${found.map { it.substringAfter(": ") }.distinct().joinToString("; ")}"
                         }
                     }
@@ -644,11 +669,29 @@ internal fun Application.settingsPage(
             p { +message("settings.restart") }
             p { +message("settings.where", "$file", "$dataFolder") }
             val administers = viewer == null || Permission.ADMIN_SETTINGS in viewer.permissions
-            if (administers && json != null && "product" !in json) {
+            if (administers && json?.listsTrackers == true) {
+                h2 {
+                    id = TRACKERS
+                    +message("settings.trackers")
+                }
+                // Not for a list that cannot be read.
+                if (runCatching { trackersIn(json).map(::trackerBoxes) }.isSuccess) {
+                    partsForm(json, problems)
+                    p { +message("settings.trackers.rest") }
+                } else {
+                    p { +message("settings.product") }
+                }
+            }
+            if (administers && json != null) {
                 // One form holds all that its button saves (R1).
                 form(action = "/settings/profile", method = FormMethod.post) {
                     id = PROFILE_FORM
                     secretFields(states)
+                    if (json.listsTrackers) {
+                        secretAddresses(states)
+                        // Which of the two forms of a profile this one is of (R2).
+                        hiddenInput(name = LISTED) { value = "yes" }
+                    }
                     profileHeading(json)
                     profileFields(json, ticked, problems)
                 }
@@ -664,22 +707,12 @@ internal fun Application.settingsPage(
             } else {
                 form(action = "/settings/secrets", method = FormMethod.post) {
                     secretFields(states)
-                    // The addresses that the secrets are typed for, which the form of the profile has in its fields (R18).
-                    for ((secret, _) in states) if (secret.of == null) {
-                        hiddenInput(name = "v:${secret.tracker}.provider") { value = secret.provider }
-                        hiddenInput(name = "v:${secret.tracker}.apiUrl") { value = secret.apiUrl }
-                    }
+                    secretAddresses(states)
                     p { button(type = ButtonType.submit) { +message("settings.secrets.save") } }
                 }
                 if (administers) {
-                    profileHeading(json)
-                    // Not for a file that cannot be read; a form that was refused comes back as it was sent.
-                    if (json != null && (problems.isNotEmpty() || runCatching { parseProduct("$json") }.isSuccess)) {
-                        partsForm(json, problems)
-                        p { +message("settings.product.rest") }
-                    } else {
-                        p { +message(if (json == null) "settings.unreadable" else "settings.product") }
-                    }
+                    profileHeading(null)
+                    p { +message("settings.unreadable") }
                 }
             }
             entry?.let { menuSettings(it) }
@@ -815,12 +848,13 @@ internal fun Application.settingsPage(
         post("/settings/profile") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             if (file == null || keyring == null) return@post call.respond(HttpStatusCode.NotFound)
-            // The form writes the keys it knows: it would drop the list of the trackers (product R1).
-            if (withContext(Dispatchers.IO) { stored() }?.containsKey("product") == true) return@post call.respond(HttpStatusCode.Conflict)
             val fields = call.receiveParameters()
-            val sent = profileOf(fields)
+            val was = withContext(Dispatchers.IO) { stored() }
+            // The page was shown for the other form of the profile: this one would name trackers that the file lists now, or drop the only one it names (product R1).
+            if ((was?.listsTrackers == true) != (LISTED in fields)) return@post call.respond(HttpStatusCode.Conflict)
+            val sent = if (was?.listsTrackers == true) sharedOf(was, fields) else profileOf(fields)
             val text = profileText(sent)
-            keyring.saves(call, fields, sent, text, { parseProfile(text) }, { addressAdvice(parseProfile(text)) }) { fields["has:$it"] != null || RULES[it]?.required == true }
+            keyring.saves(call, fields, sent, text, { parseProduct(text).served() }, { addressAdvice(parseProduct(text)) }) { fields["has:$it"] != null || RULES[it]?.required == true }
         }
         post("/settings/parts") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
@@ -828,11 +862,11 @@ internal fun Application.settingsPage(
             val fields = call.receiveParameters()
             // The boxes are those of the trackers that the page showed: the file may list others since, or none.
             val was = withContext(Dispatchers.IO) { stored()?.takeIf { "product" in it && runCatching { parseProduct("$it") }.isSuccess } }
-            if (was == null || listedIn(was).map { trackerBoxes(it).name } != fields.getAll("tracker")) return@post call.respond(HttpStatusCode.Conflict)
+            if (was == null || trackersIn(was).map { trackerBoxes(it).name } != fields.getAll("tracker")) return@post call.respond(HttpStatusCode.Conflict)
             val sent = withParts(was, fields)
             val text = profileText(sent)
             // As a start reads it (product R50): HERMES would not come back from the restart that follows.
-            keyring.saves(call, fields, sent, text, { parseProduct(text).served() }) { false }
+            keyring.saves(call, fields, sent, text, { parseProduct(text).served() }) { sent.at(it) != null }
         }
         post("/settings/secrets") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)

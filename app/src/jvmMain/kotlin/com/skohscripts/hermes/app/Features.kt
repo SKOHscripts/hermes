@@ -35,9 +35,6 @@ internal enum class Need(val key: String? = null) {
 
     /** The load by person, off by default (machine-learning R34). */
     LOAD("learning.load"),
-
-    /** The form of the profile, which a profile that lists its trackers does not have (settings R2). */
-    FORM,
     REQUEST_KEY,
 
     /** A profile that lists its trackers in `product`: without the list, the feature is not listed at all (product R2). */
@@ -122,10 +119,9 @@ internal class Here(
         Need.REQUESTS -> profile.requestTracker != null
         Need.RECORD -> profile.learning?.record != false
         Need.LOAD -> profile.learning?.load == true
-        // A tracker has a name when the profile lists it in "product" (product R3).
-        Need.FORM -> !demo && profile.deliveryTracker.name.isEmpty()
         Need.REQUEST_KEY -> requests != null
         Need.SEVERAL_TRACKERS -> severalTrackers
+        // A tracker has a name when the profile lists it in "product" (product R3).
         Need.LISTED -> profile.deliveryTracker.name.isNotEmpty()
         else -> trackers.any { it.gives(need) }
     }
@@ -143,6 +139,8 @@ internal class Here(
 
     /** The place of [feature] (feature-guide R2): in a product of several trackers, what its page has one of for each is that of the first tracker that gives it (product R51). */
     fun placeOf(feature: Feature): String? = feature.place?.let { place ->
+        // The field of a key is where this profile has it (settings R10).
+        if (feature.key != null) return profile.settingAddress(feature.key)
         val gives = trackers.firstOrNull { it.lacks(feature) == null && (Need.ANY_WRITES !in feature.needs || it.tracker.writes) }
         if (!severalTrackers || !feature.each) place else gives?.let { "$place-${it.name}" } ?: feature.page
     }
@@ -155,7 +153,7 @@ internal class Here(
         if (need == null && trackers.all { it.lacks(feature) != null }) return Reason(if (severalTrackers) notFor(feature).joinToString(" ") else trackers.single().lacks(feature)!!)
         if (need != null) {
             val settings = when {
-                need.key != null && Need.FORM in this && may(Permission.ADMIN_SETTINGS) -> profile.settingAddress(need.key)
+                need.key != null && !demo && may(Permission.ADMIN_SETTINGS) -> profile.settingAddress(need.key)
                 need == Need.REQUEST_KEY && may(Permission.OWN_SETTINGS) -> "/settings#secrets"
                 else -> null
             }
@@ -173,7 +171,6 @@ internal class Here(
         Need.HISTORY -> message("feature.lacks.history", of.profile.deliveryTracker.provider)
         Need.REQUESTS -> message("feature.lacks.requests")
         Need.RECORD -> message("feature.lacks.record")
-        Need.FORM -> message("settings.product")
         Need.REQUEST_KEY -> message(if (keyWaits) "links.keyWaits" else if (keyElsewhere) "links.keyElsewhere" else "feature.lacks.requestKey")
         Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA, Need.LOAD -> message("feature.lacks.key", need.key!!)
         Need.SEVERAL_TRACKERS, Need.LISTED -> message("feature.lacks.product")
@@ -236,7 +233,7 @@ private val WRITES = setOf(Need.WRITES)
 
 /** What the [key] of the profile turns on: its place is the field of the key. */
 private fun setting(id: String, key: String, needs: Set<Need> = emptySet(), since: String? = null) =
-    Feature(id, "/settings", fieldOf(key), needs + Need.NOT_A_DEMO + Need.FORM, "POST /settings/profile", key = key, since = since)
+    Feature(id, "/settings", fieldOf(key), needs + Need.NOT_A_DEMO, "POST /settings/profile", key = key, since = since)
 
 /**
  * Everything HERMES can do, page by page in the order of the navigation, then the settings of the profile and the commands:
@@ -324,9 +321,9 @@ internal val FEATURES: List<Feature> = listOf(
 
     Feature("load", LOAD_PAGE, "load", BASE + Need.LOAD, since = "1.5.0"),
 
-    Feature("profile", "/settings", "profile", setOf(Need.NOT_A_DEMO, Need.FORM), "POST /settings/profile"),
-    Feature("label-words", "/settings", "labels", setOf(Need.NOT_A_DEMO, Need.FORM), "POST /settings/labels", setOf("GET /settings/labels"), since = "1.2.0"),
-    Feature("tracker-parts", "/settings", "parts", setOf(Need.NOT_A_DEMO, Need.LISTED), "POST /settings/parts", since = "1.2.0"),
+    Feature("profile", "/settings", "profile", setOf(Need.NOT_A_DEMO), "POST /settings/profile"),
+    Feature("label-words", "/settings", "labels", setOf(Need.NOT_A_DEMO), "POST /settings/labels", setOf("GET /settings/labels"), since = "1.2.0"),
+    Feature("tracker-parts", "/settings", "trackers", setOf(Need.NOT_A_DEMO, Need.LISTED), "POST /settings/parts", since = "1.2.0"),
     Feature("tokens", "/settings", "secrets", setOf(Need.NOT_A_DEMO), "POST /settings/secrets"),
     Feature("encryption", "/settings", "encryption", setOf(Need.NOT_A_DEMO), "POST /protect", setOf("GET /protect", "POST /settings/passphrase")),
     Feature("menu-entry", "/settings", "menu-entry", setOf(Need.NOT_A_DEMO, Need.MENU), "POST /settings/menu-entry"),
