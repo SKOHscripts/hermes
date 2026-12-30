@@ -63,7 +63,8 @@ private fun worthText(by: Trained): String = when {
     else -> message("additions.held", by.trial.held, by.trial.releases)
 }
 
-private fun publicText(trial: Trial) = message("additions.public", trial.cases, FEWEST_CASES, trial.releases, FEWEST_JUDGED)
+internal fun publicText(trial: Trial, key: String = "additions.public") =
+    message(key, minOf(trial.cases, FEWEST_CASES), FEWEST_CASES, minOf(trial.releases, FEWEST_JUDGED), FEWEST_JUDGED)
 
 private fun restsText(releases: Int) = if (releases == 0) message("additions.rests.public") else message("additions.rests", releases, OTHERS_WEIGHT)
 
@@ -120,7 +121,7 @@ private fun measured(use: String, report: String): TrainingSaid? = runCatching {
         val trial = Json.decodeFromString(Trial.serializer(), report)
         return@runCatching TrainingSaid(
             trial.verdict,
-            if (trial.verdict == Verdict.PUBLIC) message("training.public", trial.cases, FEWEST_CASES, trial.releases, FEWEST_JUDGED)
+            if (trial.verdict == Verdict.PUBLIC) publicText(trial, "training.public")
             else trial.scores!!.let { message("training.measured", trial.releases, trial.cases, gap(it.closer), gap(it.closer(it.high)), gap(it.closer(it.low)), trial.held) + if (trial.inside < LEAST_HELD) " " + message("training.measured.held", trial.inside, LEAST_HELD) else "" },
         )
     }
