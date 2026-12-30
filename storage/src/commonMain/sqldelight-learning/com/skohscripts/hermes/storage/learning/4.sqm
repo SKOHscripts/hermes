@@ -1,0 +1,14 @@
+-- Version 5: what a training made of the texts of a project (docs/spec/machine-learning.md R60, § Data model).
+-- One row for each project, replaced by each training, and in no copy of the base, as it holds traces of the texts: the
+-- day of the training, the words by the 64-bit number of each, in order, the vector of each, a byte for each of its 256
+-- numbers, what a word starts from on that scale, and what the trial gave, as JSON.
+CREATE TABLE learning_texts (
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    day TEXT NOT NULL,
+    words BLOB NOT NULL,
+    vectors BLOB NOT NULL,
+    start REAL NOT NULL,
+    trials TEXT NOT NULL,
+    PRIMARY KEY (tracker, project)
+);

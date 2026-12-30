@@ -2616,7 +2616,7 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
   roadmap (R25 to R28) is not changed: no requirement asks for a release of the product there, and each tracker keeps its own.
 - [`machine-learning.md`](machine-learning.md): R10 (the order of R37), R33 (one line for a person over the trackers), R35
   and R61 (the tracker that learns alone), R64 and R67 (the reach "product"), done on 2026-12-30. R21 is withdrawn, and
-  the key `textsReach` comes with #222. R7 is not changed: a source is still a
+  the key `textsReach` is withdrawn (#222). R7 is not changed: a source is still a
   project of the first tracker, as no requirement asks for more. Its R64, built on
   2026-12-29, corrects the releases of each tracker with its own past, and with that of every other project of the base,
   5 releases in all at most, those of the product first since 2026-12-30 (R37), when R67 got the reach "product". The

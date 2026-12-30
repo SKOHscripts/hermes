@@ -67,7 +67,7 @@ class PastBudgetTest {
 
     /**
      * machine-learning R18, R29: on 10,000 work items of some 150 words, a fifth of them open without type nor theme, 5 types and 30 themes are learned, replayed on
-     * 300 past cases each and suggested in under 90 s, and hold less than 10 MB; a training that is stopped stops at once.
+     * 300 past cases each and suggested in under 90 s, and hold less than 10 MB; a training that is stopped stops at once. So does that of the texts (R60), under 90 s for 1,000.
      */
     @Test
     fun trainsTheSuggestionsOfTenThousandWorkItems() {
@@ -93,6 +93,17 @@ class PastBudgetTest {
             assertEquals(listOf(300, 300), learned.map { it.trial.cases })
             var asked = 0
             assertFailsWith<IllegalStateException> { suggestions(items, added, profile) { check(++asked < 100) } }
+
+            // machine-learning R60: the texts of 1,000 work items, their comments and their links are learned, and judged, in under 90 s; a training that is stopped stops at once.
+            if (count > 2_000) continue
+            val read = items.take(1_000)
+            val comments = read.associate { it.number to toRead(List(4) { index -> RecordedComment(it.createdAt!!, it.description.lines().drop(index).take(3).joinToString(" ")) }, OwnWriting()) }
+            val links = read.drop(150).map { DatedLink(it.number, it.number - 150, it.createdAt!!.take(10)) }
+            val (texts, reading) = measureTimedValue { trainTexts(read, added, comments, links, profile)!! }
+            println("texts of ${read.size} work items: ${texts.vectors.seeds.size} words in $reading, ${texts.trials.report()}")
+            assertTrue(reading < 90.seconds, "$reading")
+            asked = 0
+            assertFailsWith<IllegalStateException> { trainTexts(read, added, comments, links, profile) { check(++asked < 5_000) } }
         }
     }
 

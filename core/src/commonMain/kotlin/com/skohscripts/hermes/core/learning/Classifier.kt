@@ -81,7 +81,19 @@ internal fun classifier(close: List<FloatArray>, bears: List<BooleanArray>, aliv
     val size = close.size
     fun products(all: List<DoubleArray>): List<DoubleArray> {
         val sums = all.map { DoubleArray(size) }
-        for (row in 0 until size) {
+        // Four rows at once, for the time: the sums are made in the same order, so to the same bits.
+        val fours = size - size % 4
+        for (row in 0 until fours step 4) {
+            val (first, second, third) = Triple(close[row], close[row + 1], close[row + 2])
+            val fourth = close[row + 3]
+            for (one in all.indices) {
+                val (by, sum) = all[one] to sums[one]
+                val (byFirst, bySecond, byThird) = Triple(by[row], by[row + 1], by[row + 2])
+                val byFourth = by[row + 3]
+                for (index in 0 until size) sum[index] = sum[index] + byFirst * first[index] + bySecond * second[index] + byThird * third[index] + byFourth * fourth[index]
+            }
+        }
+        for (row in fours until size) {
             val line = close[row]
             for (one in all.indices) {
                 val by = all[one][row]

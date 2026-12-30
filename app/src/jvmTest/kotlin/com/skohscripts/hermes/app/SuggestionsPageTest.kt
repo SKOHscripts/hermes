@@ -4,9 +4,13 @@ import com.skohscripts.hermes.conformance.FakeGitLab
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.HistoryEvent
+import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.learning.SUGGESTIONS
+import com.skohscripts.hermes.core.learning.TEXTS
+import com.skohscripts.hermes.core.learning.TextTrial
+import com.skohscripts.hermes.core.learning.TextTrials
 import com.skohscripts.hermes.core.profile.CategorisationSettings
 import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.Profile
@@ -14,6 +18,7 @@ import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.providers.requestLink
+import com.skohscripts.hermes.storage.KeptTexts
 import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.client.HttpClient
@@ -39,7 +44,10 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
 
 private const val TODAY = "2026-03-18"
 
@@ -289,6 +297,67 @@ class SuggestionsPageTest {
             assertFalse("learned HERMES" in said("/categorisation"))
             assertParts(said("/categorisation"), "Where this comes from")
             assertParts(said(TRAINING_PAGE), "not shown Suggested values, Type: not suggested")
+        }
+        assertEquals(emptyList(), err)
+    }
+
+    /**
+     * machine-learning R8, R11, R60, R61, R62, R63, R69: once a criterion has 50 past cases, HERMES reads the texts of the project after a refresh; where it is right more often with them, they
+     * serve and the pages say so, with the figures of the words alone and what was read. It reads them again after a week, not at each refresh, and forgets them with the rest.
+     */
+    @Test
+    fun learnsFromTheTextsOfTheProject() {
+        val random = Random(5)
+        fun word() = List(3) { "bdfglmnprstv".random(random).toString() + "aeiou".random(random) }.joinToString("")
+        val about = List(6) { List(60) { word() } }
+        val common = List(40) { word() }
+        fun words(type: Int, count: Int) = (List(count) { about[type].random(random) } + List(count) { common.random(random) }).shuffled(random).joinToString(" ")
+        // The titles say little; the comments tell which words go together.
+        val items = (1L..420L).map { number ->
+            val created = "${ago(430 - number.toInt())}T08:00:00Z"
+            val type = (number % 6).toInt()
+            fake.setNotes(settings.project, number, HumanComment("Ada Example", words(type, 12), "${ago(429 - number.toInt())}T08:00:00Z") to false)
+            if (number > 400) WorkItem(number, words(type, 3), WorkItemState.OPEN, "", createdAt = created)
+            else WorkItem(number, words(type, 3), WorkItemState.CLOSED, "", labels = listOf("type::$type"), createdAt = created, closedAt = "${ago(425 - number.toInt())}T08:00:00Z")
+        }
+        fun <T> base(read: (LearningStore) -> T): T = LearningStore.open(dir.resolve(LEARNING_FILE)).use(read)
+        fun kept() = base { it.texts(settings.apiUrl, settings.project) }
+        pages(items) {
+            assertParts(said("/categorisation"), "Found by the words of the titles and of the descriptions. Type, read too with what HERMES learned from the texts of this project: right ")
+            assertParts(said("/categorisation"), "Where it was right more often, HERMES also weighs what it learned from this project")
+            val shown = said(TRAINING_PAGE)
+            val (with, without) = Regex("better here What the texts of this project taught, Type: of 100 work items without a value, HERMES suggests (\\d+) good ones with it, (\\d+) by the words alone\\.").find(shown).let { assertNotNull(it, shown) }.destructured
+            assertTrue(with.toInt() > 1.2 * without.toInt(), "$with, $without")
+            assertParts(shown, "It read the 420 latest work items of this project alone: 0 with a description, 420 with comments, 0 links between them, 0 with a theme.")
+
+            // The next refresh, on the same day, trains the suggestions again, not the texts.
+            val first = kept()!!
+            assertEquals(TODAY, first.day)
+            val marked = KeptTexts(TODAY, first.vectors, first.trials.replaceFirst(Regex("\"frequent\":\\d+"), "\"frequent\":77"))
+            base { it.saveTexts(settings.apiUrl, settings.project, marked) }
+            send("/categorisation/401", "back" to "", "label" to "type::5")
+            refresh()
+            assertEquals(marked.trials, kept()!!.trials)
+            // A week later, and with a change, it reads them again.
+            base { it.saveTexts(settings.apiUrl, settings.project, KeptTexts("${ago(7)}", marked.vectors, marked.trials)) }
+            send("/categorisation/402", "back" to "", "label" to "type::0")
+            refresh()
+            assertEquals(TODAY to false, kept()!!.let { it.day to ("\"frequent\":77" in it.trials) })
+
+            // Each training has its line, the last first; where the words alone serve, there is no verdict, as the values are shown all the same.
+            val run = base { it.trainings(settings.apiUrl, settings.project, TEXTS) }.first()
+            fun keep(at: String, change: (TextTrial) -> TextTrial) = base { base ->
+                val trials = Json.decodeFromString(TextTrials.serializer(), run.report!!)
+                base.recordTraining(settings.apiUrl, settings.project, TEXTS, run.copy(at = at, report = Json.encodeToString(TextTrials.serializer(), trials.copy(criteria = trials.criteria.map(change)))))
+            }
+            keep("${ago(1)}T08:00:00Z") { it }
+            keep(run.at) { it.copy(words = it.trained) }
+            assertParts(said(TRAINING_PAGE), "2 trainings", "Criterion Trained on Learned Words alone Type Trained on $TODAY $TODAY", "Type Trained on ${ago(1)} ${ago(1)}")
+            assertParts(said(TRAINING_PAGE), "What the texts of this project taught, Type: the words alone serve. ")
+            assertFalse(Regex("(better here|not shown) What the texts").containsMatchIn(said(TRAINING_PAGE)))
+
+            record.forget()
+            assertNull(kept())
         }
         assertEquals(emptyList(), err)
     }

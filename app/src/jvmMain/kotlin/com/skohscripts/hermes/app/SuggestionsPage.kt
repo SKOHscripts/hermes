@@ -37,6 +37,7 @@ import kotlinx.html.FlowOrPhrasingContent
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
 import kotlinx.html.a
+import kotlinx.html.br
 import kotlinx.html.button
 import kotlinx.html.dl
 import kotlinx.html.form
@@ -289,13 +290,16 @@ private fun FlowContent.suggestionsOrigin(of: Reached) {
     fun each(ones: List<LearnedCriterion>, said: (CriterionTrial) -> String?) = ones.mapNotNull { one -> said(one.trial)?.let { "${one.trial.name}${colon()}$it" } }
     note {
         +of.said(message("suggest.found"))
-        for (one in each(shown, ::suggestionsWorth)) +" $one"
+        for (one in shown.map { it.trial }) {
+            br()
+            +"${if (one.trained) message("suggest.found.texts", one.name) else one.name}${colon()}${suggestionsWorth(one)}"
+        }
         +" "
         a(href = "$TRAINING_PAGE#measured") { +message("training.heading") }
     }
     fold("origin", message("origin.heading"), message("origin.holds"), tracker = of.name) {
         dl("origin") {
-            line("method", listOf(message("suggest.method", LEAST_RIGHT), message("suggest.trained", learned.day)))
+            line("method", listOfNotNull(message("suggest.method", LEAST_RIGHT), message("suggest.method.texts").takeIf { shown.any { one -> one.trial.trained } }, message("suggest.trained", learned.day)))
             line("data", listOf(message("suggest.data", LATEST_CATEGORISED)) + each(learned.criteria) { trial -> message("suggest.data.one", trial.categorised) + trial.level?.takeIf { trial.verdict != Verdict.REFUSED }?.let { " " + message("suggest.data.level", percent(it)) }.orEmpty() })
             line("right", each(learned.criteria) { listOfNotNull(suggestionsWorth(it), suggestionsAnswered(it)).joinToString(" ") })
             line("unknown", listOf(message("suggest.unknown", LEAST_BORNE)))

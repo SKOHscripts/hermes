@@ -3,6 +3,7 @@ package com.skohscripts.hermes.storage
 import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.learning.AdjustedVectors
 import com.skohscripts.hermes.core.learning.RecordedForecast
 import com.skohscripts.hermes.core.learning.RecordedItem
 import java.io.ByteArrayInputStream
@@ -50,7 +51,8 @@ class EncryptedCopiesTest {
     /**
      * encryption R12: the automatic copy of an encrypted installation is compressed, then encrypted with the key of
      * the installation; it reads back as the rows of the base, shows none of its texts, leaves nothing beside it,
-     * and is no larger than the compressed copy of the same base in clear, within 5 %.
+     * and is no larger than the compressed copy of the same base in clear, within 5 %. What was learned from the texts
+     * is not in it (machine-learning R60).
      */
     @Test
     fun aCopyIsCompressedThenEncrypted() {
@@ -61,6 +63,7 @@ class EncryptedCopiesTest {
         lateinit var content: BaseContent
         LearningStore.open(dir.resolve("learning.db"), key.of(KeyUse.LEARNING)).use { base ->
             fill(base)
+            base.saveTexts("https://tracker.example.org/api/v4", "group/app", KeptTexts("2026-03-18", AdjustedVectors(longArrayOf(1), ByteArray(256), 1f), "{}"))
             content = base.content()
             copy = copies.write("2026-03-18", base.snapshot(copies.snapshotFile("2026-03-18")))
         }
@@ -77,9 +80,9 @@ class EncryptedCopiesTest {
         assertTrue(copy.bytes <= clear.bytes * 1.05, "the encrypted copy has ${copy.bytes} bytes, and the compressed one in clear ${clear.bytes}")
 
         val read = copies.rows(copy).use { Rows.read(it) }
-        assertEquals(4L, read.version)
+        assertEquals(5L, read.version)
         assertEquals(
-            mapOf("learning_comment" to 1L, "learning_event" to content.events, "learning_forecast" to content.forecasts, "learning_item" to content.items, "learning_mention" to 0L, "learning_prediction" to 1L, "learning_training" to 0L),
+            mapOf("learning_comment" to 1L, "learning_event" to content.events, "learning_forecast" to content.forecasts, "learning_item" to content.items, "learning_mention" to 0L, "learning_prediction" to 1L, "learning_texts" to 0L, "learning_training" to 0L),
             read.rows - "learning_meta",
         )
         assertEquals(1L, content.comments)

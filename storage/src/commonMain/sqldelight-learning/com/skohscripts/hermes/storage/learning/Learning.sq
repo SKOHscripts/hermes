@@ -214,3 +214,16 @@ DELETE FROM learning_training WHERE tracker = ? AND project = ?;
 
 deleteAllTrainings:
 DELETE FROM learning_training;
+
+-- What a training made of the texts of a project (R60).
+saveTexts:
+INSERT OR REPLACE INTO learning_texts (tracker, project, day, words, vectors, start, trials) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+textsOfProject:
+SELECT day, words, vectors, start, trials FROM learning_texts WHERE tracker = ? AND project = ?;
+
+deleteTextsOfProject:
+DELETE FROM learning_texts WHERE tracker = ? AND project = ?;
+
+deleteAllTexts:
+DELETE FROM learning_texts;

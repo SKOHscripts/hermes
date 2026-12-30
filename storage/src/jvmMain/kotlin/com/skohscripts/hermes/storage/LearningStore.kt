@@ -6,6 +6,7 @@ import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.forecast.FlowItem
+import com.skohscripts.hermes.core.learning.AdjustedVectors
 import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.learning.DESCRIPTION
 import com.skohscripts.hermes.core.learning.EventKind
@@ -28,6 +29,7 @@ import com.skohscripts.hermes.core.learning.eventsOf
 import com.skohscripts.hermes.storage.learning.LearningDatabase
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
@@ -65,12 +67,15 @@ data class Prediction(val subject: String, val day: String, val said: String, va
 /** A training (machine-learning R62): its instant, how long it [took] in milliseconds, what started it, its seed, and its [report] as JSON, or why it failed. */
 data class TrainingRun(val at: String, val took: Long, val cause: String, val seed: Long, val report: String?, val failure: String? = null)
 
+/** What a training made of the texts of a project on a [day] (machine-learning R60): the [vectors] of its words, and its [trials] as JSON. */
+class KeptTexts(val day: String, val vectors: AdjustedVectors, val trials: String)
+
 /**
  * The learning base, one SQLite file apart from the cache (docs/spec/machine-learning.md R5, R41): what is known of
  * every work item of the projects recorded, open or closed, and what happened to each. Its functions are blocking,
  * as those of [LocalStore]. A tracker is its API address, a project its path on that tracker.
  */
-class LearningStore private constructor(private val driver: JdbcSqliteDriver, private val database: LearningDatabase) : AutoCloseable {
+class LearningStore private constructor(private val driver: JdbcSqliteDriver, private val database: LearningDatabase, private val key: ByteArray?) : AutoCloseable {
 
     /**
      * Records what a refresh of [day], `YYYY-MM-DD`, read of a project at the instant [at], in ISO 8601, in one
@@ -216,9 +221,16 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
             q.deleteCommentsOfProject(tracker, project)
             q.deleteCommentMentionsOfProject(tracker, project)
             q.deleteMeta("$COMMENTS_READ $tracker $project")
+            // What was learned from the texts holds traces of the comments (R60).
+            q.deleteTextsOfProject(tracker, project)
             changed()
         }
         held
+    }
+
+    /** The comments the base holds for the work items of these [numbers], by work item (machine-learning R39, R60). */
+    fun comments(tracker: String, project: String, numbers: List<Long>): Map<Long, List<RecordedComment>> = database.transactionWithResult {
+        numbers.associateWith { database.learningQueries.commentsOfItem(tracker, project, it, ::RecordedComment).executeAsList() }
     }
 
     /** The comments the base holds for a project, by work item, each list in the order of the comments (machine-learning R39). */
@@ -290,6 +302,7 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         database.learningQueries.deleteForecastsOfProject(tracker, project)
         database.learningQueries.deletePredictionsOfProject(tracker, project)
         database.learningQueries.deleteTrainingsOfProject(tracker, project)
+        database.learningQueries.deleteTextsOfProject(tracker, project)
         database.learningQueries.deleteCommentsOfProject(tracker, project)
         database.learningQueries.deleteMentionsOfProject(tracker, project)
         database.learningQueries.deleteMeta("$DESCRIPTIONS_READ $tracker $project")
@@ -443,6 +456,17 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
     /** The trainings of a [use] for a project that the base keeps, the last first (machine-learning R62). */
     fun trainings(tracker: String, project: String, use: String): List<TrainingRun> = database.learningQueries.trainingsOfUse(tracker, project, use, ::TrainingRun).executeAsList()
 
+    /** Keeps what a training made of the texts of a project, in place of the one before (machine-learning R60). No copy is owed to it: none holds it. */
+    fun saveTexts(tracker: String, project: String, texts: KeptTexts) {
+        val words = ByteBuffer.allocate(texts.vectors.seeds.size * Long.SIZE_BYTES).also { it.asLongBuffer().put(texts.vectors.seeds) }.array()
+        database.learningQueries.saveTexts(tracker, project, texts.day, words, texts.vectors.vectors, texts.vectors.start.toDouble(), texts.trials)
+    }
+
+    /** What the last training made of the texts of a project (machine-learning R60), `null` before the first one. */
+    fun texts(tracker: String, project: String): KeptTexts? = database.learningQueries.textsOfProject(tracker, project) { day, words, vectors, start, trials ->
+        KeptTexts(day, AdjustedVectors(LongArray(words.size / Long.SIZE_BYTES).also { ByteBuffer.wrap(words).asLongBuffer().get(it) }, vectors, start.toFloat()), trials)
+    }.executeAsOneOrNull()
+
     /** What the base holds, for the learning page (machine-learning R35). */
     fun counts(): BaseCounts {
         val q = database.learningQueries
@@ -466,6 +490,7 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
             database.learningQueries.deleteAllForecasts()
             database.learningQueries.deleteAllPredictions()
             database.learningQueries.deleteAllTrainings()
+            database.learningQueries.deleteAllTexts()
             database.learningQueries.deleteAllComments()
             database.learningQueries.deleteAllMentions()
             database.learningQueries.deleteAllItems()
@@ -494,16 +519,22 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
     /**
      * Writes the base as it is now into the file [into], which must not exist, without stopping its readers
      * (machine-learning R42): SQLite's `VACUUM INTO`, which keeps the version of the format. The caller lets no
-     * write run meanwhile, so that what the snapshot says it holds is what the file holds. A snapshot that fails
-     * leaves no file.
+     * write run meanwhile, so that what the snapshot says it holds is what the file holds. What was learned from the
+     * texts is not in it (R60): it is learned again. A snapshot that fails leaves no file.
      */
     fun snapshot(into: Path): BaseSnapshot {
         val taken = BaseSnapshot(into, content(), revision())
         try {
             driver.execute(null, "VACUUM INTO ?", 1) { bindString(0, into.toString()) }
+            storeDriver(into, key).use { copy ->
+                if (copy.long("SELECT count(*) FROM learning_texts") > 0) {
+                    copy.execute(null, "DELETE FROM learning_texts", 0)
+                    copy.execute(null, "VACUUM", 0)
+                }
+            }
         } catch (e: Exception) {
             // What a full disk left of the snapshot is no copy.
-            Files.deleteIfExists(into)
+            SavedBase.deleteStore(into)
             throw e
         }
         return taken
@@ -621,7 +652,7 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
                 }
                 driver.check(file)
                 if (copy != null) UpgradeCopies.prune(file, copy)
-                return LearningStore(driver, database)
+                return LearningStore(driver, database, key)
             } catch (e: Throwable) {
                 driver.close()
                 throw e

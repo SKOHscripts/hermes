@@ -708,6 +708,12 @@ page says that nothing was measured on it yet. After that, HERMES suggests nothi
 well; "Training" gives the figures and the reason. A state is never suggested. The rules are in the
 [machine learning specification](../spec/machine-learning.md).
 
+Since 1.6.0, HERMES also learns which words go together in your project, from the titles, the descriptions, the comments, the links and
+the themes of its 5,000 latest work items. It needs no download and nothing leaves your machine: it works in the background after a refresh, for some
+seconds, or up to 4 minutes when the history is very long, once a week or when the project has grown by a tenth. The words serve meanwhile, so there is nothing to wait for. On 19 public projects, of 100 work items without
+a theme, 28 then got a good suggestion, against 21 before; the gain is smaller in French. HERMES uses it only where it did better on your own past, and "Training" says so for each criterion.
+What it learned stays in `learning.db`: no copy and no export holds it, and "Forget what was learned" deletes it.
+
 **Look for similar work, since 1.5.0.** Before you create a work item, "Work items" leads to a page where you type its title: HERMES gives the five work items
 that are the closest to it, open or closed, each with its state, its release and how long it took. With several trackers, each has its list. The form of a work item leads there too, and so does a request without
 work item on the "Links" page. "Link" records what you found: for a request, on the "Links" page; for two work items, in the tracker or where the page says. For two
