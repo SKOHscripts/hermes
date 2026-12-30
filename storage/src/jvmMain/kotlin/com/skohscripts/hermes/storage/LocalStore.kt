@@ -280,6 +280,13 @@ class LocalStore private constructor(
         database.settingQueries.save(tracker, project, key, value)
     }
 
+    /** [saveSetting] of what a refresh read beside the work items: another text than the one kept is a change of the cache (insights R6). */
+    fun saveRead(tracker: String, project: String, key: String, value: String) {
+        if (setting(tracker, project, key) == value) return
+        saveSetting(tracker, project, key, value)
+        changed.incrementAndGet()
+    }
+
     /**
      * Keeps [note] as a new draft of a project and returns its number, from 1 and never given twice (storage R21);
      * the two times, in milliseconds, are given for a draft that another application kept (storage R27).
@@ -325,7 +332,7 @@ class LocalStore private constructor(
     /** How many entries the project has (storage R22). */
     fun historySize(tracker: String, project: String): Long = database.historyQueries.countOfProject(tracker, project).executeAsOne()
 
-    /** How often the cached work items, their links, what a person said of two of them or a product release have changed since the store was opened (insights R6, product R23, R68): it moves once a change is written. */
+    /** How often the cached work items, what a refresh read beside them, their links, what a person said of two of them or a product release have changed since the store was opened (insights R6, product R23, R68): it moves once a change is written. */
     val changes: Long get() = changed.get()
 
     /** The day, `YYYY-MM-DD`, on which HERMES first saw each insight [inForce] on [today], by kind and subject (insights R6): those that left are forgotten, but for the kinds [unknown] for now. */

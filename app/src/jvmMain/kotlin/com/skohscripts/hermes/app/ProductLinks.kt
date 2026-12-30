@@ -137,15 +137,14 @@ internal suspend fun LocalStore.movedFrom(of: Reached, product: List<Profile>, p
 /** Keeps what a refresh [read] of the moves, of the names of the assignees and of the links of the tracker [of] of the [product] (storage R34); of the links, nothing when it did not ask for them. */
 internal fun LocalStore.keepLinks(of: Reached, read: ProjectRead, product: List<Reached>) {
     val settings = of.profile.deliveryTracker
-    if (of.name != null) saveSetting(settings.apiUrl, settings.project, MOVED, Json.encodeToString(read.moved))
+    if (of.name != null) saveRead(settings.apiUrl, settings.project, MOVED, Json.encodeToString(read.moved))
     keepNames(of, read.items)
     val links = read.links ?: return
     val numbers = read.items.map { it.number }.toSet()
     // A tracker that refuses them leaves the last ones; the mentions come from what it did give.
     val last = if (links.failure == null) emptyList() else itemLinks(settings.apiUrl, settings.project).filter { it.kind != LinkKind.MENTION && it.number in numbers }
     val comments = (read.comments as? CommentsRead.Read)?.recent.orEmpty()
-    // First: the insights read it again as soon as the links have changed (insights R6).
-    saveSetting(settings.apiUrl, settings.project, LINKS_FAILURE, links.failure.orEmpty())
+    saveRead(settings.apiUrl, settings.project, LINKS_FAILURE, links.failure.orEmpty())
     replaceItemLinks(settings.apiUrl, settings.project, last + itemLinks(links.native, read.items, comments, of.profile, references(product.map { it.profile })))
 }
 

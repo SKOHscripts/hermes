@@ -169,6 +169,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   the dry run (key `dryRun`, `dry-run.md` R2), the hierarchy that the last refresh read (key `hierarchy`,
   `backlog.md` R19), how long its last synchronisations lasted (key `sync.durations`, `dependencies.md` R43), the events
   that the readings of the history gave, and how far one that stopped is (keys `history.events` and `history.cut`, R25).
+  What a refresh reads beside the work items (the hierarchy, `links.moved` and `links.failure`, R34) is a change of the
+  cache when it is another text than the one kept (`insights.md` R6); the other settings are none.
   The settings of the application itself, which belong to no project, are kept the same way under an empty tracker and
   an empty project (`roles-permissions.md` § Data model and migrations; key `guide:<role>`, `feature-guide.md` R21).
 - **R18.** When the application saves one work item of a project, after it changed it in the tracker (`backlog.md`
@@ -633,7 +635,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   - `workItems(tracker, project)` and `milestones(tracker, project)` (R9, R13): the cache of a project, as the core's
     `WorkItem` and `Milestone`. Labels and assignees are each one column, a JSON array of texts.
   - `refreshedAt(tracker, project)` (R12): the time of the project's last refresh, or `null`.
-  - `setting(tracker, project, key)` and `saveSetting(tracker, project, key, value)` (R17).
+  - `setting(tracker, project, key)`, `saveSetting(tracker, project, key, value)`, and `saveRead`, the same for what a
+    refresh read beside the work items (R17).
   - `changes`, `seeInsights`, `insightAnswers`, `answerInsight` and `forgetAnswer`: how often the cached work items and
     their links have changed, the insights in force with the day each was first seen, and the last answer to each (`insights.md` R6, R11,
     R12).
@@ -746,7 +749,8 @@ The version is SQLite's `PRAGMA user_version`.
 | `refreshedAt` | `tracker`, `project` | `Instant?` |
 | `setting` | `tracker`, `project`, `key` | `String?` |
 | `saveSetting` | `tracker`, `project`, `key`, `value` | nothing |
-| `changes` | none | `Long`, one more once the work items of a project were replaced (R9), one was saved (R18), their links were replaced (R34), what a person said of two work items changed (`product.md` R23), or a product release was saved (`product.md` R68) |
+| `saveRead` | `tracker`, `project`, `key`, `value` | nothing; `changes` moves when the text is another one (R17) |
+| `changes` | none | `Long`, one more once the work items of a project were replaced (R9), one was saved (R18), what was read beside them is another text (R17), their links were replaced (R34), what a person said of two work items changed (`product.md` R23), or a product release was saved (`product.md` R68) |
 | `seeInsights` | `inForce: Set<Pair<InsightKind, String>>`, a kind and a subject, `today`, `unknown`: the kinds that are not known for now | the day each of them was first seen; those that are not in force any more are forgotten, but for the kinds `unknown` |
 | `subjectLabels` | `tracker`, `project` | `Map<String, String>`: the subject that a person gave to a label, empty for none (`product.md` R65) |
 | `saveSubjectLabels` | `tracker`, `project`, `said: Map<String, String?>`: the subject of each label, `null` to forget what was said of it | nothing; one transaction (`product.md` R65) |
@@ -799,6 +803,12 @@ The version is SQLite's `PRAGMA user_version`.
 
 ### Decisions and pitfalls
 
+- **What a refresh reads beside the work items is a change too** (2026-12-30, #256, R17): the hierarchy and the moves
+  are kept after the work items, as settings, which nothing counted. A refresh that reads the links replaces them last,
+  which counts. One that does not, after a write or for a tracker without the part `links`, could leave the insights on the
+  hierarchy of before until the replay that ends it, and "None now." said of a product release that was not counted
+  whole. Counting every setting was set aside: a run, a share or a page of the history would have the insights computed
+  again for nothing.
 - **HERMES copies the file before it changes its format** (2026-12-29, #258, R36). The documentation asked the user to
   copy the folder first; whoever forgot had no way back, as an older HERMES refuses the upgraded file. Set aside: a copy of
   the bytes, which misses what a journal holds; the compressed copy of the learning base, which only a restore opens,

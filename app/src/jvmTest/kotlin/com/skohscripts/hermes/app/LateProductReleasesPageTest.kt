@@ -92,7 +92,8 @@ class LateProductReleasesPageTest {
                 productPage(trackers, store, notice, insights) { LocalDate.parse(TODAY) }
             }
             for (one in trackers) refreshCache(one.tracker, store, one.profile.deliveryTracker, one.tracking(), one.record)
-            record.replay().join()
+            // The first readings end with a replay, which would draw the signs again at any moment.
+            for (one in trackers) one.record!!.catchUp(one.tracker, store).join()
             insights.signs.compute()
             check(createClient { followRedirects = false }, insights, store)
         }
@@ -148,16 +149,16 @@ class LateProductReleasesPageTest {
         useLanguage("en")
     }
 
-    /** insights R18: what a parent brings to a release of the product stays in it, and what the chance of 85 % does without stays in its tracker. */
+    /** insights R18, R6: what a parent brings to a release of the product stays in it, as soon as the hierarchy is read, and what the chance of 85 % does without stays in its tracker. */
     @Test
     fun leavesWhatAParentBrings() {
         pages(app = 12, lib = 12, dues = listOf("2026-05-22", "2026-05-22")) { client, _, _ ->
             assertParts(client.page(), "Take lib#2 , lib#3 , lib#4 , lib#5 , lib#6 and 6 more out of it: its chance becomes 100 %. Or move its due date to 2026-06-05.")
         }
         pages(more = listOf(part("app", 1001, "Work 1001", PartKind.PARENT))) { client, insights, store ->
-            store.saveSetting(example.deliveryTracker.apiUrl, "group/app", "hierarchy", """{"parents": {"7": 1001, "8": 1001}}""")
-            for (name in listOf("app", "lib")) store.saveSetting(example.deliveryTracker.apiUrl, "group/$name", "links.failure", "")
-            store.saveSetting(example.deliveryTracker.apiUrl, "group/lib", "hierarchy", """{"parents": {}}""")
+            store.saveRead(example.deliveryTracker.apiUrl, "group/app", "hierarchy", """{"parents": {"7": 1001, "8": 1001}}""")
+            for (name in listOf("app", "lib")) store.saveRead(example.deliveryTracker.apiUrl, "group/$name", "links.failure", "")
+            store.saveRead(example.deliveryTracker.apiUrl, "group/lib", "hierarchy", """{"parents": {}}""")
             insights.signs.compute()
             assertParts(client.page(), "Move app#4 , app#5 , app#6 to 1.1 · app. Take lib#1 , lib#2 out of Spring. Its chance becomes 100 %.")
         }

@@ -139,9 +139,10 @@ changes, what to do, and how often it was right. The person reads five lines, an
   suggestion make one, with both facts.
   - They are computed again too when the page needs them after the cache changed, so that a change made in HERMES counts
     at once.
-  - In the background, HERMES looks every 10 seconds whether the cache or the day has changed, or the past of the
-    releases that K4 rests on, from its start: what it reads by itself (`storage.md` R28) and an edit count as a refresh
-    does. A failure is written once on the standard error, after "insights: ", and the next look tries again.
+  - In the background, HERMES looks every 10 seconds whether the cache, with the hierarchy, the moves and the links read
+    beside it, or the day has changed, or the past of the releases that K4 rests on, from its start: what it reads by
+    itself (`storage.md` R28) and an edit count as a refresh does. A failure is written once on the standard error, after
+    "insights: ", and the next look tries again.
   - Likewise, a K5 to K8 stays while it is computed again, as long as its work items keep their state, their release and
     their labels: giving a release to those of a K6 takes it away at once.
   - The age is counted from the first day HERMES saw the insight, in days up to 6, then in whole weeks. An insight that
@@ -602,7 +603,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   (`StorageTest.kt::keepsTheFirstDayOfAnInsight`, `StorageTest.kt::countsTheChangesOfTheCache`); a change computes them
   again, and the page says since when (`InsightsPageTest.kt::followsTheCache`, `InsightsPageTest.kt::saysSinceWhen`); a
   release pointed out stays until its work or its date changes
-  (`LateReleasesPageTest.kt::keepsAReleaseWhileItIsReadAgain`, `LateProductReleasesPageTest.kt::leavesWhenItChanges`), a
+  (`LateReleasesPageTest.kt::keepsAReleaseWhileItIsReadAgain`, `LateProductReleasesPageTest.kt::leavesWhenItChanges`), and
+  follows the hierarchy once it is read (`LateProductReleasesPageTest.kt::leavesWhatAParentBrings`), a
   K5 to K8 until its work items do (`TrendsPageTest.kt::leavesWhatHasChanged`), what predicts is computed in its budget
   (`InsightsBudgetTest.kt::replaysTenTrackersInTime`), and the signs follow the past of the releases by themselves
   (`LateReleasesPageTest.kt::followsThePastOfTheReleases`).
