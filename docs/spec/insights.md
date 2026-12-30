@@ -9,13 +9,15 @@ answer. Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/i
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/insights/Trends.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/insights/InsightGate.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/insights/InsightWeight.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/insights/Outcomes.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Insights.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/InsightSigns.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/InsightEffects.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/InsightOutcomes.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/InsightsPage.kt`; § Design names the planned ones. Tests:
 `InsightKindsTest.kt`, `InsightsTest.kt`, `InsightWeightTest.kt`, `InsightAnswerTest.kt`, `InsightsBudgetTest.kt`,
 `InsightsPageTest.kt`, `InsightGateTest.kt`, `SignsTest.kt`, `LateReleasesPageTest.kt`,
-`LateProductReleasesPageTest.kt`, `TrendsTest.kt`, `TrendsPageTest.kt`; § Success criteria names the planned ones._
+`LateProductReleasesPageTest.kt`, `TrendsTest.kt`, `TrendsPageTest.kt`._
 
 Status: approved by the owner on 2026-12-26; not implemented, except:
 
@@ -23,7 +25,7 @@ Status: approved by the owner on 2026-12-26; not implemented, except:
   answers (R1 to R6, R10 to R12, R14 to R18);
 - of lot 2, on 2026-12-30 (#256): K4 for the releases of a tracker, then for those of the product, the gate and the
   reliability (R7 to R9), and the weight by the chance of a release (R5); then K5 to K8; then the weight by the days
-  that a P85 date moves (R5). K9 was measured the same day and is not shown: it was right less than once in two (§ The
+  that a P85 date moves (R5); then what came of the suggestions (R13). K9 was measured the same day and is not shown: it was right less than once in two (§ The
   kinds).
 
 Of lot 1, two things wait for another change:
@@ -33,7 +35,7 @@ Of lot 1, two things wait for another change:
 - On a GitHub repository that HERMES only reads, alone in its product, K1 and K2 are not checked: a refresh reads the
   links of the trackers in a product of several only (`product.md` R18). The page says so (R17).
 
-Of lot 2, there remains R13. K10 waits for the reasons of `machine-learning.md` R28, most of which are not built, and
+Of lot 2, there remains K10: it waits for the reasons of `machine-learning.md` R28, most of which are not built, and
 comes with them (#221). Tickets: #256, #273 (lot 1).
 
 Decisions: [0020](../decisions/0020-show-what-the-person-does-not-see.md),
@@ -204,9 +206,32 @@ changes, what to do, and how often it was right. The person reads five lines, an
   "Rarely followed here", with its counts, and leaves the other pages. "Show again" brings it back.
   - A kind is folded from its 20th answer, not before, and "Show again" starts the count again. A cancelled answer (R11)
     does not count, and pressing the button of one insight twice counts once.
-- **R13.** (lot 2) When a suggestion was applied, HERMES keeps the forecast of that day. The section "What came of it"
-  gives, for the last 10, the forecast of the day, and what happened since: "4 items moved on 3 March: P85 was 12
-  April, the release ended on 9 April". It says what came after, never that the suggestion caused it.
+- **R13.** When a person answers an insight, by its button or by putting it aside, HERMES keeps what it said that day: the
+  fact and what it changes, with the chance and the cautious date of a release. The panel "What came of it" of the page
+  gives, for the last 10, what HERMES said, what was done, and what happened since. It says what came after, never that the
+  suggestion caused it.
+  - **Applied is a button, followed is a change.** The answer "applied" (R10) says that the button was pressed; the form may
+    not have been sent. A suggestion is **followed** when the tracker shows the change that it asks for, within 4 weeks of
+    the answer, whoever made it, and even after "Later" or "Not useful". § What came of a suggestion gives the change of
+    each kind, what was hoped for, and the day on which HERMES says whether it came: the same for what was followed and for
+    what was put aside.
+  - "1.0 has a chance of 24 % to be done by its due date, 2026-06-12. As planned, its cautious date is 2026-07-01, 19 days
+    late." Then: "2 work items had left it on 2026-05-12. Its chance was then 58 %." Then: "It was done on 2026-06-10, by its
+    due date, 2026-06-12. As hoped."
+  - The button of a K5, a K7 or a K8 opens a list, and no change of the tracker is that of its suggestion: HERMES says that
+    the list was opened, never that the suggestion was followed.
+  - A button pressed whose change the tracker does not show within 4 weeks is said so, and counts on neither side.
+  - Above these 10, each kind that has an outcome says how often what was hoped for came, for the suggestions followed (or the
+    lists opened) and for those put aside: "Followed: 4 of 5, 3 of them with a later due date. Put aside: 1 of 3." These are
+    counts, without a percentage. Under them stands "This says what came after, not why: what was followed and what was put
+    aside are not the same work. With few cases, a difference may be chance."
+  - The panel is after "Rarely followed here"; it is open once an outcome is known, and absent while nothing was answered. Who
+    may not read the work items does not have it (R14).
+  - An insight has one case at a time. Until the change is seen, another answer than the first one starts it again, with the
+    forecast of its own day; the same answer keeps that of the first day. "Show again" of an insight put aside removes it. A
+    new answer after the outcome is a new case.
+  - What happens is read in the background, after the signs, when the cache or the day has changed, only while a case has
+    no outcome. No page and no refresh waits for it.
 - **R14.** When a person may not read the page an insight comes from, they do not see it, and the count says "<n> not
   shown to your role".
   - `GET /insights` asks for no right of its own, as the home page: each insight asks for the right that reads the page
@@ -411,6 +436,36 @@ So they weigh a suggestion when it takes work out of a release (R5):
   forecasts moves by no day.
 - The rank counts working days (`forecast.md` R9); the sentence gives calendar days, as "What if" does.
 
+#### What came of a suggestion
+
+| Kind | Followed: what the tracker shows within 4 weeks | What was hoped for | Read |
+|---|---|---|---|
+| K1 | the one that holds the others is started or done, or none of them waits for it any more | one at least of the work items that waited is done | after 90 days |
+| K2 | the plan no longer contradicts itself, while the work on both sides is still to do | the same as K1 | after 90 days |
+| K3 | the open ones are closed | the same thing: they are closed | after 90 days |
+| K4 | open work left the release, or its due date is later | nothing is left in it on its due date | after its due date |
+| K5 | nothing: the list was opened | no more work items opened than closed over the next 12 weeks | after 12 weeks |
+| K6 | one of these work items at least is closed or has a release | half of them at least are | after 180 days |
+| K7 | nothing: the list was opened | no more new ones than the usual number of that day over the next 4 weeks | after 4 weeks |
+| K8 | nothing: the list was opened | of what is opened in the next year, a share done within 90 days no lower than that of the others | after a year and 90 days |
+
+- For K4, K5, K7 and K8, what was hoped for is that the statement of their replay (§ The kinds) does not come true.
+- **The due date of a K4** is that of the day of the answer when it was not followed. When it was, it is the one that the
+  release had at the end of the day on which the change was seen. One that is put off again later is judged on this one: a
+  release that slips each time would always be on time. After the first due date, no change counts as following.
+- **What was left on the due date** is the work items of the release still to do, and those done after that day. It is read
+  at the first look after it, and kept: what moves out afterwards changes nothing. A release whose milestone is closed, with
+  nothing left in it, is read before its due date. A work item closed without being done counts nowhere.
+- **The chance after the change** is the corrected one that the signs gave the release on the day the change was seen. Without
+  one, HERMES says the change alone. Both days are said: other things may have changed between them.
+- **A K2 whose waiting work is put off too** has nothing more to hope for: HERMES says so, and counts it on neither side.
+- **A K3 that is followed** has no count: closing the copy is both the change and what was hoped for. Only what was put aside
+  tells something: "Put aside: 1 of 3".
+- **Outcomes that cannot be said**: the work items or the release are no longer there, nothing was done in the release, or a
+  subject has fewer than 5 work items on a side (K8). HERMES says it, and counts them nowhere.
+- What HERMES said is kept as its page wrote it, in the language of that day. The work items are kept by the address of their
+  tracker, which outlives the name that the profile gives it.
+
 #### The sentences of the facts
 
 | Fact | What it says | What it changes | What HERMES suggests |
@@ -564,6 +619,9 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   one could be checked; the releases of the trackers are checked all the same.
 - *The tracker of the work item to move has no open release of that name*: no button proposes the move, and the link to
   the work item in its tracker takes its place.
+- *The links of a tracker are no longer read* (R17): no K1 nor K2 counts as followed meanwhile.
+- *HERMES was not started for weeks*: what is read of a due date, and of what was opened, closed or done by a day, comes from
+  the days that the tracker gives; a change made meanwhile bears the day on which HERMES saw it.
 - *The trials fail or take too long* (10 s for all the effects of K2 and K3): the weight is the number of work items, and
   the insight says "Effect on the dates of its release not computed." They are tried again when the cache, the day or the
   past changes. A failure is written on the standard error (R6).
@@ -632,7 +690,14 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   (`InsightsPageTest.kt::putsAsideAndShowsAgain`, `InsightsPageTest.kt::foldsAKindRarelyFollowed`,
   `InsightsPageTest.kt::showsOnAPageWhatItHolds`,
   `InsightsPageTest.kt::keepsNoAnswerToWhatLeft`).
-- R13: `InsightAnswerTest.kt::saysWhatCameOfIt`.
+- R13: for each kind, the change that is seen, what was hoped for, and the day it is read
+  (`InsightAnswerTest.kt::saysWhatCameOfIt`, `InsightAnswerTest.kt::seesThatAReleaseIsFollowed`,
+  `InsightAnswerTest.kt::keepsTheDueDateOfTheChange`, `InsightAnswerTest.kt::saysWhatCameOfATrend`); an answer without a
+  change, and one that says nothing (`InsightAnswerTest.kt::countsOnNeitherSide`); one case at a time
+  (`StorageTest.kt::keepsOneCaseByInsight`); the page, from the answer to the counts, for a release
+  (`LateReleasesPageTest.kt::saysWhatCameOfARelease`), a release of the product
+  (`LateProductReleasesPageTest.kt::saysWhatCameOfAProductRelease`), a fact, in French too and to whom
+  (`InsightsPageTest.kt::saysWhatCameOfAFact`), and a sign (`TrendsPageTest.kt::saysWhatCameOfASign`).
 - R14, R16: `InsightsPageTest.kt::hidesWhatTheRoleCannotRead`, `InsightsPageTest.kt::showsNoBlockToWhoMayNotSee`,
   `InsightsPageTest.kt::namesNoPerson`.
 - R15: `InsightsTest.kt::readsTheLinksOfTheProduct`, `InsightsPageTest.kt::followsTheLinksBetweenTrackers`,
@@ -694,7 +759,10 @@ Acceptance, by the owner:
     and its figure; `InsightItem`, what a fact reads of a work item, made by `insightItems` from what the planner reads
     (`work-queues.md` R20);
   - `Facts.kt`: `facts`, K1 to K3 over all the work items of the product, in the order of R5;
-  - `InsightAnswers.kt`: later, not useful, rarely followed (R11, R12), and in lot 2 what came of it (R13);
+  - `InsightAnswers.kt`: later, not useful, rarely followed (R11, R12);
+  - `Outcomes.kt`: `InsightOutcome`, what is kept of an insight answered, whose `read` gives the change and what came of it on a
+    day, and `tally`, the counts of a kind (R13); `after` in `Trends.kt` asks the replays of K5, K7 and K8 about one
+    past day;
   - `Signs.kt`: `holdsTooMuch`, K4 for a release whose chance is given, which looks for the fewest work items by halves,
     as less work never ends later (`machine-learning.md` R49), then gives back those of a tracker that it does without,
     and `publicLate`, what it was worth on public projects;
@@ -713,6 +781,8 @@ Acceptance, by the owner:
 - `app/InsightEffects.kt` computes what the facts change to the releases (R5), in the background too, after the signs, and
   again after the texts are compared for K3: `Effects.compute` asks `Releases.scenario` once by release and set of work
   items, and keeps the answers until the cache, the day, the past or the facts change.
+- `app/InsightOutcomes.kt` keeps an outcome when an answer arrives, reads those without an end in the background, after the
+  signs, whose chances it takes: it runs no trial. It holds the panel of the page.
 - A kind reads the state of a day and never the clock, so the replay calls the same code as the page.
 - The core gives data, without a sentence: `app/InsightsPage.kt` writes them in the language of the pages. It holds the
   page and the block that the other pages show.
@@ -724,11 +794,13 @@ Acceptance, by the owner:
 
 ### Data model and migrations
 
-The local database has two tables for the insights (`storage.md` § Data model and migrations):
+The local database has three tables for the insights (`storage.md` § Data model and migrations):
 
 - `insight_seen` (kind, subject, first day): the insights in force, replaced as a whole by each computation;
 - `insight_answer` (kind, subject, answer, reason, day, figure): the last answer to each insight, in the order they were
-  given; a row without a subject is the "Show again" of a kind (R12). In lot 2, the forecast of the day joins it (R13).
+  given; a row without a subject is the "Show again" of a kind (R12);
+- `insight_outcome` (number, kind, subject, document): what each answer became (R13), in the order they were given, the
+  document being an `InsightOutcome` in JSON. An answer that takes the place of another removes no outcome that is known.
 
 The subject is made of the fact and of what the insight is about: the address of the tracker, the project and the number
 of each work item, a theme or a release. Nothing is added to the learning base: K4 is replayed on the past
@@ -768,7 +840,8 @@ a day, as `GET /product/releases/<id>` does. What the page does not offer is lef
 | R5 | `core/insights/InsightWeight.kt`, `app/InsightEffects.kt` | `InsightWeightTest.kt`, `InsightsBudgetTest.kt`, `LateReleasesPageTest.kt`, `InsightsPageTest.kt` |
 | R6 | `app/Insights.kt`, `app/InsightSigns.kt`, `storage/LocalStore.kt` | `InsightsTest.kt`, `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `LateProductReleasesPageTest.kt`, `TrendsPageTest.kt`, `StorageTest.kt` |
 | R7 to R9 | `core/insights/InsightGate.kt`, `core/insights/Trends.kt`, `core/learning/CorrectedDates.kt`, `app/InsightSigns.kt` | `InsightGateTest.kt`, `TrendsTest.kt`, `CorrectedDatesTest.kt`, `LateReleasesPageTest.kt`, `LateProductReleasesPageTest.kt`, `TrendsPageTest.kt` |
-| R11 to R13 | `core/insights/InsightAnswers.kt`, `storage/LocalStore.kt`, `app/InsightsPage.kt` | `InsightAnswerTest.kt`, `StorageTest.kt`, `InsightsPageTest.kt` |
+| R11, R12 | `core/insights/InsightAnswers.kt`, `storage/LocalStore.kt`, `app/InsightsPage.kt` | `InsightAnswerTest.kt`, `StorageTest.kt`, `InsightsPageTest.kt` |
+| R13 | `core/insights/Outcomes.kt`, `core/insights/Trends.kt`, `storage/LocalStore.kt`, `app/InsightOutcomes.kt` | `InsightAnswerTest.kt`, `StorageTest.kt`, `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `LateProductReleasesPageTest.kt`, `TrendsPageTest.kt` |
 | R15 to R18 | `core/insights/Insight.kt`, `core/insights/Facts.kt`, `core/insights/Signs.kt`, `core/insights/Trends.kt`, `app/InsightSigns.kt`, `app/ProductDates.kt` | `InsightsTest.kt`, `InsightKindsTest.kt`, `SignsTest.kt`, `TrendsTest.kt`, `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `LateProductReleasesPageTest.kt`, `TrendsPageTest.kt` |
 
 ### Decisions and pitfalls
@@ -892,6 +965,22 @@ a day, as `GET /product/releases/<id>` does. What the page does not offer is lef
 - **The go/no-go says the K4, and does not count it** (2026-12-30, #256): a check is a state that anyone can read in the
   tracker, and what HERMES predicts is right 52 to 69 times of 100. A seventh check would say "NO GO" of releases that
   were on time. The page says the fact twice, in its block and there: the block may fold it behind two heavier insights.
+- **Followed is read in the tracker, not in the button** (2026-12-30, #256, R13): a button opens a form that may never be sent,
+  and a colleague may make the change in the tracker. R12 still counts the buttons: it asks whether a kind is of use to
+  those who read it, not what came of it. Set aside: asking the person whether they did it.
+- **Those put aside are read too** (2026-12-30, #256, R13): "4 of 5 on time" says nothing until one knows how many were on time
+  without the change. It remains no proof: nobody drew lots, and people follow what they believe in. The page says it, and
+  gives counts, as 3 cases of 4 are no "75 %". Set aside: the insights that nobody answered, whose reader is unknown.
+- **4 weeks to follow** (2026-12-30, #256, R13), as long as "Later": work taken out of a late release three months later is
+  what the insight wanted to avoid, not a suggestion followed, and it would make every put-aside release a success of the
+  other side.
+- **What is hoped for is not the change** (2026-12-30, #256, R13): "the plan no longer contradicts itself" would be true of
+  every K2 followed. The work that waited has to be done. For K3 the two are one, so that no count is given.
+- **Nothing left on the due date** (2026-12-30, #256, R13): the replay of K4 ends a release when 95 % of its work is done, as
+  its last work items may stay open for years. Here a person reads the figure of a release that they know: "3 work items were
+  left in it" is what they see in their tracker, and they judge.
+- **The words of that day** (2026-12-30, #256, R13): HERMES quotes itself. Made again from kept figures, the sentence would follow
+  the changes of the catalogue, and would not be what the person read when they chose.
 - **The demo holds an insight** (2026-12-27, #273): its work item 8 holds three others. A page that says "Nothing to
   point out" shows nobody what it is for.
 

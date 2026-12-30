@@ -67,6 +67,7 @@ class InsightsPageTest {
     private val notice = Notice()
     private val errors = mutableListOf<String>()
     private var day = LocalDate.parse("2026-03-18")
+    private lateinit var insights: Insights
 
     @AfterTest
     fun close() = store.close()
@@ -94,7 +95,7 @@ class InsightsPageTest {
     }
 
     private fun pages(vararg trackers: Reached, roles: RoleStore? = null, notHere: List<String> = emptyList(), weighed: Boolean = false, check: suspend (HttpClient) -> Unit) = testApplication {
-        val insights = Insights(trackers.toList(), store) { day }
+        insights = Insights(trackers.toList(), store) { day }
         if (weighed) insights.weigh()
         application {
             if (roles != null) install(RoleGate) { this.roles = roles }
@@ -402,6 +403,39 @@ class InsightsPageTest {
             // A reason has a bound.
             client.press("Later", listOf("reason" to "x".repeat(5000)))
             assertEquals(500, store.insightAnswers().single().reason.length)
+        }
+    }
+
+    /** insights R13: a fact put aside is followed when the tracker shows its change all the same, and the work that waited says 90 days later what came of it, in French too; "Show again" keeps nothing of it, and who may not read the work items has no panel. */
+    @Test
+    fun saysWhatCameOfAFact() {
+        val roles = RoleStore(store, rounds = 1)
+        roles.save(mapOf("Admin" to roles.role(Permission.entries, "a"), "Links" to roles.role(listOf(Permission.LINKS_READ), "l")))
+        val (admin, links) = listOf("Admin", "Links").map { "$SESSION_COOKIE=${roles.cookie(it)}" }
+        val held = (9L..12).map { item(it, 8) }
+        fun done(number: Long, on: String) = item(number, open = false).copy(closedAt = "${on}T08:00:00Z")
+        pages(reached(fake(listOf(item(8)) + held)), roles = roles) { client ->
+            suspend fun told(cookie: String = admin) = said(client.page(cookie).substringAfter("id=\"insights-outcomes\"", "").substringBefore("</details>")).replace(Regex("\\p{Z}+"), " ")
+            client.press("Later", cookie = admin)
+            assertInOrder(told(), "What came of it", "2026-03-18 · Holds the others", "#8 holds 4 open work items. 4 of them can start as soon as it is done.", "Put aside, \"Later\". HERMES will say after 2026-06-16 what came of it.")
+            assertEquals("", told(links))
+            client.press("Show again", cookie = admin)
+            assertEquals("", told())
+            client.press("Not useful", cookie = admin)
+            day = day.plusDays(9)
+            fake(listOf(done(8, "2026-03-26")) + held)
+            insights.outcomes.follow()
+            assertInOrder(told(), "Put aside, \"Not useful\". The tracker showed the change on 2026-03-27. HERMES will say")
+            day = LocalDate.parse("2026-06-17")
+            fake(listOf(done(8, "2026-03-26"), done(9, "2026-04-02"), done(10, "2026-06-17")) + held.drop(2))
+            insights.outcomes.follow()
+            assertInOrder(told(), "Hoped for: one at least of the work items that waited is done within 90 days.", "Followed: 1 of 1.", "Within 90 days, 1 of the 4 work items that waited was done. As hoped.")
+            try {
+                useLanguage("fr")
+                assertInOrder(told(), "Ce qui s’est passé ensuite", "Suivies : 1 sur 1.", "L’outil de suivi montrait le changement le 2026-03-27.", "Sous 90 jours, 1 des 4 fiches qui attendaient a été faite. Comme espéré.")
+            } finally {
+                useLanguage("en")
+            }
         }
     }
 

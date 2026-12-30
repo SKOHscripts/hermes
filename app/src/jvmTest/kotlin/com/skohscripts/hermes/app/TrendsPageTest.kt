@@ -41,7 +41,8 @@ private const val API = "https://gitlab.example.org/api/v4"
 
 /** What K5 to K8 say on the pages; when they say it is in TrendsTest. */
 class TrendsPageTest {
-    private val day = LocalDate.parse("2026-12-28")
+    private var day = LocalDate.parse("2026-12-28")
+    private lateinit var insights: Insights
     private val example = parseProfile(File("../profiles/example.json").readText())
     private val format = example.dependencies!!.sectionFormat(GitLabTracker.WORK_ITEM_LINK, example.requestLink)
     private val steering = example.dependencies!!.steeringMarkers.let { Markers(it.start, it.end) }
@@ -81,7 +82,7 @@ class TrendsPageTest {
     }
 
     private fun pages(vararg trackers: Reached, roles: RoleStore? = null, computed: Boolean = true, check: suspend (HttpClient) -> Unit) = testApplication {
-        val insights = Insights(trackers.toList(), store) { day }
+        insights = Insights(trackers.toList(), store) { day }
         application {
             if (roles != null) install(RoleGate) { this.roles = roles }
             insightsPage(insights, store, notice)
@@ -162,6 +163,29 @@ class TrendsPageTest {
         }
     } finally {
         useLanguage("en")
+    }
+
+    /** insights R13: the button of a sign opens a list, which the tracker never shows as a change: the page says that the list was opened, and once its weeks are over whether what the sign said came true. */
+    @Test
+    fun saysWhatCameOfASign() {
+        val items = quiet() + growing()
+        val tracker = reached(items)
+        pages(tracker) { client ->
+            suspend fun told() = said(client.page().substringAfter("id=\"insights-outcomes\"").substringBefore("</details>"))
+            val html = client.page()
+            client.submitForm("/insights/answer", Parameters.build {
+                append("insight", Regex("name=\"insight\" value=\"([^\"]*)\"").find(html)!!.groupValues[1])
+                append("answer", "applied")
+                append("open", Regex("name=\"open\" value=\"([^\"]*)\"").find(html)!!.groupValues[1].replace("&amp;", "&"))
+            })
+            insights.outcomes.follow()
+            assertInOrder(told(), "2026-12-28 · The open work grows", "The open work grows: 30 work items opened in 12 weeks, 21 closed.", "The list of these work items was opened that day. HERMES will say after 2027-03-22 what came of it.")
+            day = day.plusDays(85)
+            store.replaceProjectCache(API, tracker.profile.deliveryTracker.project, items.map { if (it.state == WorkItemState.OPEN) it.copy(state = WorkItemState.CLOSED, closedAt = "2027-02-01T12:00:00Z") else it }, emptyList())
+            insights.outcomes.follow()
+            assertInOrder(told(), "Hoped for: over the next 12 weeks, no more work items opened than closed.", "List opened: 1 of 1.", "As hoped.")
+            assertFalse("Followed" in told())
+        }
     }
 
     /** insights R18: the day of a burst is said, and what was opened in it is not counted. */

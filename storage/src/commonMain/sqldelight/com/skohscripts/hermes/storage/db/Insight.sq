@@ -17,3 +17,16 @@ INSERT OR REPLACE INTO insight_answer (kind, subject, answer, day, figure, reaso
 
 forgetAnswer:
 DELETE FROM insight_answer WHERE kind = ? AND subject = ?;
+
+-- What came of the answers, in the order they were given (insights R13).
+outcomes:
+SELECT id, kind, document FROM insight_outcome ORDER BY id;
+
+addOutcome:
+INSERT INTO insight_outcome (kind, subject, document) VALUES (?, ?, ?);
+
+saveOutcome:
+UPDATE insight_outcome SET document = ? WHERE id = ?;
+
+deleteOutcome:
+DELETE FROM insight_outcome WHERE id = ?;

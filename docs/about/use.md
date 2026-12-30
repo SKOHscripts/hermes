@@ -657,7 +657,11 @@ with its figure, what it changes, what HERMES suggests, and the work items that 
 following a fact takes work out of a release, HERMES also says by how many days its cautious date comes earlier, and
 what its chance becomes. Its button opens the form that makes the change, filled in: nothing is written until you save.
 "Put aside" hides it for four weeks ("Later"), or until its figure grows by half ("Not useful"), with a reason if you
-like, which stays on your machine. The page ends with what HERMES checks, and says what it could not check and why. It
+like, which stays on your machine. From version 1.5.0, HERMES keeps what it said on the day of your answer, and the panel
+"What came of it" gives what happened then: whether the tracker showed the change within 4 weeks, and, once it can be
+read, whether what was hoped for came, for the suggestions you followed as for those you put aside. A release is judged
+the day after its due date; the panel says until when HERMES waits for the others. It shows what came after, not what
+caused it. The page ends with what HERMES checks, and says what it could not check and why. It
 names nobody. The keys are under `insights` in your profile: the labels that mean "postponed", from how many work items
 one is said to hold the others, how many insights the page shows, and the checks to leave out. The rules are in the
 [insights specification](../spec/insights.md).

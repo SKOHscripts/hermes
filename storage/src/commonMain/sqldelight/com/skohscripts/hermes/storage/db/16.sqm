@@ -1,0 +1,9 @@
+-- What each answer to an insight became (docs/spec/insights.md R13): the document holds what HERMES said that day, the change that the
+-- tracker showed and what came of it, as JSON. It is never replaced by the next answer once it has an outcome, unlike insight_answer.
+-- A number is never given twice: what is read of a case that another answer has just replaced is saved nowhere.
+CREATE TABLE insight_outcome (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    document TEXT NOT NULL
+);

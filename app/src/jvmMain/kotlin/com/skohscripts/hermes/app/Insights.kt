@@ -43,7 +43,7 @@ internal class ItemsRead(val items: Map<Reached, List<InsightItem>>, val unread:
 }
 
 /** The characters of a day, `YYYY-MM-DD`. */
-private const val DAY_LENGTH = 10
+internal const val DAY_LENGTH = 10
 
 /** An insight in force: the [subject] that names it in its answers (insights R11), and the day that HERMES first saw it (R6). */
 internal class Pointed(val insight: Insight, val subject: String, val since: LocalDate) {
@@ -72,6 +72,9 @@ internal class Insights(private val product: List<Reached>, private val store: L
 
     /** What the suggestions of the facts change to the releases, in the background (insights R5). */
     private val effects = Effects(trackers, store, limit, today, ::itemsRead)
+
+    /** What came of those that a person answered (insights R13). */
+    val outcomes = Outcomes(this, product, store, ::itemsRead)
 
     private val computing = Mutex()
     private var kept: Pair<List<Any?>, Found>? = null
@@ -153,9 +156,11 @@ internal class Insights(private val product: List<Reached>, private val store: L
     /** Whether the last refresh read the links that the tracker of [one] holds (product R18). */
     private fun LocalStore.keepsLinks(one: Reached) = one.takesLinks && linksRead(one.profile.deliveryTracker)
 
+    /** The address of a [tracker] and its project, which outlive the name that the profile gives it. */
+    fun at(tracker: String?): String = trackers.first { it.name == tracker }.profile.deliveryTracker.let { "${it.apiUrl} ${it.project}" }
+
     /** What names [one] from one computation to the next: its fact and the work items or the release it is about, or the trackers it was read in and its theme or type, by the address of their tracker, which outlives the name that the profile gives it. */
     private fun subjectOf(one: Insight): String {
-        fun at(tracker: String?) = trackers.first { it.name == tracker }.profile.deliveryTracker.let { "${it.apiUrl} ${it.project}" }
         one.trend?.let { trend -> return (listOf("${one.fact}") + trend.byTracker.keys.map(::at).sorted() + listOfNotNull(trend.subject?.key)).joinToString(" ") }
         one.release?.product?.let { return "${one.fact} product ${it.id}" }
         return one.release?.let { "${one.fact} ${at(it.tracker)} ${it.title}" } ?: one.about.joinToString(" ", "${one.fact} ") { "${at(it.ref.tracker)}#${it.ref.number}" }
@@ -177,6 +182,7 @@ internal fun Application.followInsights(insights: Insights, err: (String) -> Uni
                 insights.signs.compute()
                 insights.weigh()
                 insights.current()
+                insights.outcomes.follow()
                 // Longer: the page has the others meanwhile (product R21).
                 insights.same.compare()
                 insights.weigh()

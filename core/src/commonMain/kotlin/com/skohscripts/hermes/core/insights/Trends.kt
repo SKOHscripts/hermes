@@ -155,6 +155,28 @@ fun trendReplays(items: List<InsightItem>, day: LocalDate, kinds: Set<InsightKin
     }
 }
 
+/** The days after which HERMES reads what came of an insight of this [kind] (insights R13): those that its replay reads, else those in which a work item is done soon. */
+internal fun daysRead(kind: InsightKind): Int = when (kind) {
+    InsightKind.K5 -> GROWTH_DAYS
+    InsightKind.K6 -> DONE_WITHIN
+    InsightKind.K7 -> RISE_DAYS
+    InsightKind.K8 -> YEAR + SOON_DAYS
+    else -> SOON_DAYS
+}
+
+/** The two numbers that say whether the statement of a sign [cameTrue]: a [count], and what it is compared with, [of] or its [usual] number. */
+internal class After(val cameTrue: Boolean, val count: Int, val of: Int = 0, val usual: Double? = null)
+
+/** What the [items] of its trackers say of the statement that a K5, a K7 or a K8 made on a [day] about the subject of that [key] (insights R13), as its replay does; `null` when they are too few to say it. */
+internal fun after(items: List<InsightItem>, kind: InsightKind, key: String?, day: Long): After? = Past(items).let { past ->
+    when (kind) {
+        InsightKind.K5 -> past.afterGrowth(day)
+        InsightKind.K7 -> past.afterRise(key.orEmpty(), day)
+        InsightKind.K8 -> past.afterSlow(key.orEmpty(), day)
+        else -> null
+    }
+}
+
 /** A work item by its days, [closed] being `null` while it is open. */
 private class Life(val of: InsightItem, val opened: Long, val closed: Long?) {
     val delivered: Boolean get() = !of.item.notDelivered
@@ -238,6 +260,8 @@ private class Past(items: List<InsightItem>, private val product: List<InsightIt
     fun replaysOfGrowth(day: Long): List<Replay> =
         generateSequence(day - GROWTH_DAYS) { it - GROWTH_DAYS }.takeWhile { first <= it - GROWTH_DAYS && knows(it) }.map { Replay(grows(it), net(it, it + GROWTH_DAYS) > 0) }.toList()
 
+    fun afterGrowth(on: Long): After = (opened.within(on, on + GROWTH_DAYS) to closed.within(on, on + GROWTH_DAYS)).let { (came, went) -> After(came > went, came, went) }
+
     /** An age of the project: of the work items that [reached] it, [done] were within the next 180 days. */
     private class Age(val days: Int, val reached: Int, val done: Int)
 
@@ -296,9 +320,17 @@ private class Past(items: List<InsightItem>, private val product: List<InsightIt
         }
     }
 
+    fun afterRise(key: String, on: Long): After? {
+        if (key !in subjects) return null
+        val opened = daysOf(key)
+        val (new, usual) = opened.within(on, on + RISE_DAYS) to opened.coming(on).usual
+        return After(new > usual, new, usual = usual)
+    }
+
     /** The work items [read] of a subject, or of the others, and those [done] within 90 days. */
     private class Pace(val done: Int, val read: Int) {
         val share: Double get() = done.toDouble() / read
+        val percent: Int get() = done * PERCENT / read
     }
 
     /** What K8 reads of the work items of one subject, and of all of them: those closed without being done count nowhere. */
@@ -331,14 +363,18 @@ private class Past(items: List<InsightItem>, private val product: List<InsightIt
         return Insight(Fact.SLOW, emptyList(), open.map { it.of }, trend = trend) to read.map { it.of.ref }.toSet()
     }
 
+    /** Both sides over the year after [on]; `null` with too few work items on one of them. */
+    private fun Paces.yearAfter(on: Long): Pair<Pace, Pace>? = sides(on, on + YEAR).takeIf { (own, others) -> own.read >= YEAR_ITEMS && others.read >= YEAR_ITEMS }
+
+    fun afterSlow(key: String, on: Long): After? = subjects[key]?.let { Paces(it).yearAfter(on) }?.let { (own, others) -> After(own.share < others.share, own.percent, others.percent) }
+
     fun replaysOfSlow(day: Long): List<Replay> {
         val days = generateSequence(day - YEAR - SOON_DAYS) { it - YEAR }.takeWhile { first < it - SOON_DAYS && knows(it) }.toList()
         return subjects.values.flatMap { lives ->
             val paces = Paces(lives)
             days.mapNotNull { on ->
                 val (_, _, sign) = paces.slower(on) ?: return@mapNotNull null
-                val (own, others) = paces.sides(on, on + YEAR)
-                if (own.read < YEAR_ITEMS || others.read < YEAR_ITEMS) null else Replay(sign, own.share < others.share)
+                paces.yearAfter(on)?.let { (own, others) -> Replay(sign, own.share < others.share) }
             }
         }
     }

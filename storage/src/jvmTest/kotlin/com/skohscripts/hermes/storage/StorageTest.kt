@@ -10,8 +10,14 @@ import com.skohscripts.hermes.core.backlog.Stay
 import com.skohscripts.hermes.core.backlog.StateDuration
 import com.skohscripts.hermes.core.backlog.TrackedItem
 import com.skohscripts.hermes.core.insights.Answered
+import com.skohscripts.hermes.core.insights.Came
+import com.skohscripts.hermes.core.insights.Fact
 import com.skohscripts.hermes.core.insights.InsightAnswer
 import com.skohscripts.hermes.core.insights.InsightKind
+import com.skohscripts.hermes.core.insights.InsightOutcome
+import com.skohscripts.hermes.core.insights.OutcomeEnd
+import com.skohscripts.hermes.core.insights.OutcomeRelease
+import com.skohscripts.hermes.core.insights.SeenChange
 import com.skohscripts.hermes.core.releasenotes.NoteSection
 import com.skohscripts.hermes.core.forecast.BurnPoint
 import com.skohscripts.hermes.core.history.HistoryEntry
@@ -786,6 +792,10 @@ class StorageTest {
     @Test
     fun losesNothingWhenThePeopleCome() = losesNothing(mapOf(13L to 17, 14L to 18)) { store -> assertEquals(emptyList(), store.personAnswers()) }
 
+    /** storage R2: a file of version 15, and one of version 16, with rows in each of their tables, open with every row as it was, twice, and without an outcome. */
+    @Test
+    fun losesNothingWhenTheOutcomesCome() = losesNothing(mapOf(15L to 19, 16L to 19)) { store -> assertEquals(emptyList(), store.outcomes()) }
+
     /** product R74: an answer about two accounts is kept with its day, in the order given, whatever is refreshed; another about the same two, in either order, takes its place; one is forgotten in either order, and no other with it. */
     @Test
     fun keepsTheAnswersOnThePeople() {
@@ -934,6 +944,37 @@ class StorageTest {
             assertEquals(setOf(InsightKind.K1 to "HOLDS #8"), store.seeInsights(setOf(InsightKind.K1 to "HOLDS #8"), "2026-12-21").keys)
         }
         java.sql.DriverManager.getConnection("jdbc:sqlite:$file").use { c -> c.createStatement().use { s -> s.executeQuery("SELECT count(*) FROM insight_answer WHERE kind = 'K99'").use { it.next(); assertEquals(1, it.getInt(1)) } } }
+    }
+
+    /** insights R13: an insight has one open case, that of its first answer, which another answer starts again until the change was seen, and "Show again" removes; one with an outcome stays beside the next; none of this is a change of the cache, and one that a newer HERMES wrote is left out and stays. */
+    @Test
+    fun keepsOneCaseByInsight() {
+        val file = file()
+        fun case(answer: InsightAnswer, day: String, subject: String = "TOO_MUCH 1.0") =
+            InsightOutcome(Fact.TOO_MUCH, subject, answer, day, "1.0 has a chance of 24 %.", others = listOf("https://t.example group/app#1"), release = OutcomeRelease("1.0", "2026-12-31", "https://t.example group/app"))
+        LocalStore.open(file).use { store ->
+            val before = store.changes
+            store.keepOutcome(case(InsightAnswer.LATER, "2026-12-01"))
+            store.keepOutcome(case(InsightAnswer.LATER, "2026-12-05"))
+            assertEquals(listOf(case(InsightAnswer.LATER, "2026-12-01").copy(id = 1)), store.outcomes())
+            store.keepOutcome(case(InsightAnswer.APPLIED, "2026-12-06"))
+            // Read before that answer, saved after it.
+            store.saveOutcome(case(InsightAnswer.LATER, "2026-12-01").copy(id = 1, change = SeenChange("2026-12-06")))
+            store.keepOutcome(case(InsightAnswer.USELESS, "2026-12-06", "TOO_MUCH 2.0"))
+            assertEquals(listOf("2026-12-06" to InsightAnswer.APPLIED, "2026-12-06" to InsightAnswer.USELESS), store.outcomes().map { it.day to it.answer })
+            store.forgetOutcome(InsightKind.K4, "TOO_MUCH 2.0")
+            val seen = store.outcomes().single().copy(change = SeenChange("2026-12-07", 2, "2027-01-10", 58))
+            store.saveOutcome(seen)
+            store.keepOutcome(case(InsightAnswer.LATER, "2026-12-08"))
+            store.forgetOutcome(InsightKind.K4, "TOO_MUCH 1.0")
+            assertEquals(listOf(seen), store.outcomes())
+            store.saveOutcome(seen.copy(end = OutcomeEnd("2027-01-11", Came.AS_HOPED, on = "2027-01-09")))
+            store.keepOutcome(case(InsightAnswer.LATER, "2027-02-01"))
+            assertEquals(before, store.changes)
+        }
+        sql(file, "INSERT INTO insight_outcome (kind, subject, document) VALUES ('K99', 'NEW #1', '{\"fact\": \"NEW\"}')", "UPDATE insight_outcome SET document = replace(document, '{\"fact\"', '{\"later\":1,\"fact\"') WHERE kind = 'K4'")
+        LocalStore.open(file).use { store -> assertEquals(listOf("2026-12-06", "2027-02-01"), store.outcomes().map { it.day }) }
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$file").use { c -> c.createStatement().use { s -> s.executeQuery("SELECT count(*) FROM insight_outcome").use { it.next(); assertEquals(3, it.getInt(1)) } } }
     }
 
     /** insights R11, R12: the last answer to each insight is kept with its reason and its figure, in the order the answers were given; one that is forgotten leaves the others. */
