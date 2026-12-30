@@ -12,25 +12,29 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/CorrectedDates.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Origin.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Scenario.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Selection.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningStore.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningCopies.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/SavedBase.kt`, the migrations and queries of
 `storage/src/commonMain/sqldelight-learning/`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Record.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LearningPage.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/OriginPanel.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReleaseQuestions.kt`; § Design names the planned ones. Tests:
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReleaseQuestions.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/TrainingPage.kt`; § Design names the planned ones. Tests:
 `RecordRulesTest.kt`, `CopyRulesTest.kt`, `TextRulesTest.kt`, `LearningBaseTest.kt`, `LearningCopiesTest.kt`,
 `SavedBaseTest.kt`, `RecordTest.kt`, `SourcesTest.kt`,
 `CatchUpTest.kt`, `BackupTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt`, `PastReleasesTest.kt`,
-`CorrectedDatesTest.kt`, `OriginTest.kt`, `ScenarioTest.kt`, `CorrectedDatesPageTest.kt`; § Success criteria names the planned
-ones._
+`CorrectedDatesTest.kt`, `OriginTest.kt`, `ScenarioTest.kt`, `CorrectedDatesPageTest.kt`, `SelectionTest.kt`,
+`SelectionPageTest.kt`; § Success criteria names the planned ones._
 
 Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the corrected dates and the record
 of a refresh with the history of the tracker. The first, on 2026-12-29 (#220): the corrected dates and chance of a
 release (R64, R65), beside its forecasts on the page of a release and in the list "Releases", recorded at each refresh
 (R19), and "Where this comes from" for the figures of a release (R66, not yet for the scope growth nor for a proposal);
 § The past of the releases says exactly what; on 2026-12-30, the share by week and the chance by a day (R48) and "What if"
-(R49), on these dates until the learned end exists. The second, on 2026-12-24 (#218): the base in its own file (R41), the work
+(R49), on these dates until the learned end exists, and the page "Training" with what these dates learn from (R67) and
+what each project brings to them (R68), with the keys `unselected` and `datesReach` (R36): not the reach of the texts,
+nor what the page says of a model, as none exists. The second, on 2026-12-24 (#218): the base in its own file (R41), the work
 items and the events that a refresh shows (R5, R6), the history of the tracker with its real days and its first reading
 in the background, the closed work items first (R6, R57), the comments people wrote and what the texts mention (R39,
 R40), the learning sources (R7), the forecast of each open release at each refresh (the second sentence of R19), the
@@ -102,8 +106,8 @@ a person applies.
 
 - **R1.** When the profile does not turn learning on, HERMES trains nothing, loads no text model, shows no learned
   figure and no proposal, and every page, export and conformance output is what it is without this spec. The record
-  of the base has a switch of its own (R38). Two things show on the pages all the same: the corrected dates of a
-  release (R64, R65), and where a current figure comes from (R66).
+  of the base has a switch of its own (R38). Three things show on the pages all the same: the corrected dates of a
+  release (R64, R65), where a current figure comes from (R66), and what these dates learn from (R67, R68).
 - **R2.** When learning is on, a learned figure is shown **next to** the current figure, marked "learned", and never
   in its place. A corrected date or chance (R64, R65) is marked "corrected" in the same way.
 - **R3.** With the record or learning on, HERMES sends nothing more out of the machine: its only requests are the
@@ -504,7 +508,7 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
     more weighs 1 more. The page says it: "Corrected by what the past releases of this project really took: <n>
     releases.", or "Corrected by what the past releases really took: <n> of this project, and <m> of <p> other projects
     in <t> trackers.", followed, while the public releases count, by "Public projects count beside them, as much as <k>
-    releases in all." R67 will narrow the other projects to those within reach. When the base holds no delivered
+    releases in all." The other projects are those within reach (R67). When the base holds no delivered
     release, they are alone: "Corrected by public projects: HERMES knows no delivered release of this project yet. From
     the first one, its own past counts too."
   - The release that is corrected never counts for itself.
@@ -518,8 +522,9 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
 - **R65.** When a release has corrected dates read in the base (R64) and a due date, HERMES gives the **corrected
   chance** that it is done by that date: the share of the past misses, weighed, that, multiplied by what the days to the
   current P50 count for (R64), end on or before it, as a whole percentage, rounded down. Beside it stands what such
-  chances were worth, by thirds (under 33 %, 33 to 66 %, 67 % or more): of the past releases of the base to which their
-  own past gave a chance of the same third to end **in as many days**, how many did: "such chances held for <k> of <n>
+  chances were worth, by thirds (under 33 %, 33 to 66 %, 67 % or more): of the past releases that the project learns
+  from, its own and those within its reach (R67), to which their own past gave a chance of the same third to end **in
+  as many days**, how many did: "such chances held for <k> of <n>
   past releases", or "too few past releases to say what it is worth" under 5 of them. A due date that has passed gives 0
   %, and nothing beside it. A project without a delivered release has no corrected chance, whatever the other projects
   of its base. The risk of `forecast.md` R13 reads neither.
@@ -547,32 +552,46 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
     texts not read, or a work item without description or comment; a history that HERMES has still to read in the
     tracker; otherwise "It knows the past of this project, not a change in the team or in the way of working."
 
-  A work item of another project is counted and never named. The panel ends with the link "Training" (R61), once
-  that page exists. The exports and the shared pages hold no panel. In a product of several trackers, the list "Releases"
-  has a panel by tracker, which bears its name. When none of the releases listed has a date, it says "No date is given for
-  these releases yet: there is nothing to explain."
+  A work item of another project is counted and never named. The panel ends with the link "Training" (R61) for a
+  project that HERMES records. The exports and the shared pages hold no panel. In a product of several trackers, the
+  list "Releases" has a panel by tracker, which bears its name. When none of the releases listed has a date, it says
+  "No date is given for these releases yet: there is nothing to explain."
 
 #### What the models learn from (every wave)
 
 - **R67.** When `GET /learning/training` is requested, its section "What the models learn from" lists the projects of
-  the base, followed ones and learning sources, by tracker, each with a box, and a box by tracker that selects or
-  unselects all of its projects. An unselected project **teaches nothing to the others**: it stays in the base, is
-  still recorded, and goes on learning from its own past. Two choices, the **reach**, say where a project looks for
-  the past of others, one for the dates and the durations, one for the texts and the labels: "this project only",
-  "the projects of the same tracker", "every selected project". By default every project is selected, the dates and
-  the durations reach every selected project, and the texts and the labels stay in this project. The administrator
-  (the right "settings and roles") saves the selection with "Save"; other readers see it without boxes. It is a
-  setting: it applies at the next start (`settings.md` R4), to the corrected dates at once and to the models at the
-  next training, and the page says "Changed on <day>: from the next training." until then. With learning off, the
-  page "Training" shows this section all the same, with the reach of the dates alone, since the corrected dates read
-  it (R64). A project that enters the base later, from a tracker already there or from a new one, is selected and
-  marked "new" until the administrator saves the selection.
-- **R68.** When the administrator asks "Measure what each project brings", HERMES replays in the background, for the
-  project of the profile, each use that is in place, with and without each other selected project within reach, 10 at
-  most, those with the most resolved cases first. For each project and use the page gives the two scores, their gap
-  with its 95 % interval, and a word: "helps" when the whole interval is in favour of the project, "harms" when it is
-  against it, "no measurable effect" otherwise, "too few cases" under 50 cases, or 15 releases for the dates. It
-  unticks nothing by itself (R4). The result is kept, with its day, until the next one.
+  the base, followed ones and learning sources, by tracker, each with a box and the number of its delivered releases,
+  which is what it can teach to the dates, and, for a tracker of two boxes or more, a box that selects or unselects all
+  of its projects. An unselected project **teaches nothing to the others**: it stays in the base, is still recorded,
+  and goes on learning from its own past. A choice, the **reach**, says where a project looks for the past of others
+  for the dates: "this project only", "the projects of the same tracker", offered once the base holds two trackers,
+  "every selected project". The texts and the labels get a reach of their own with the first use that reads it (#222).
+  By default every project is selected, the dates reach every selected project, and the texts and the labels stay in
+  this project. The administrator (the right "settings and roles") saves the selection with "Save"; other readers see
+  it without boxes.
+  - **It serves at once**, without a restart, whether it is saved there or in the form of "Settings" (`settings.md`
+    R4): the corrected dates, their chance and what each was worth (R64 to R66) are read again on the releases already
+    replayed. After a save, the page gives the corrected dates of the open releases as they are and as they were before
+    it. The models will follow at the next training; from the first model on, the page says "Changed on <day>: from the
+    next training." until then.
+  - **The project of the profile** has no box when the profile follows no other: it always learns from its own past,
+    and nobody else would learn from it. In a product of several trackers, each followed project has one.
+  - **With one project in the base**, or no other that can teach and nothing chosen before, the section is short: what
+    the dates rest on, in one sentence, and how to add projects, without a box.
+  - **A project that enters the base later**, from a tracker already there or from a new one, is selected and marked
+    "new" until the administrator saves the selection. Before the first save, nothing is new.
+  - **With learning off**, the page "Training" shows this section all the same, since the corrected dates read it
+    (R64).
+- **R68.** When the administrator asks "Measure what each project brings", HERMES replays in the background, for each
+  project that the profile follows, each use that is in place, with and without each other selected project within
+  reach, 10 at most, those with the most resolved cases first. For each project and use the page gives the two scores,
+  their gap with its interval (95 % for all the projects of a measure together), and a word: "helps" when the whole
+  interval is in favour of the project, "harms" when it is against it, "no measurable effect" otherwise, "too few cases" under 50 cases, or 15 releases for the dates
+  (§ What a project brings). It unticks nothing by itself (R4): when a project harms, one sentence above the boxes says
+  it, with its figure and what to do. The result is kept, with its day, until the next one; when the selection has
+  changed since, or another project can teach since, the page says so. The page has the button only when the measure
+  can say something: a project within reach that has a delivered release, and 15 delivered releases of the project that
+  learns; under these, it says how many are known and how many are needed.
 - **R69.** When a training ends, its record (R62) also holds the projects it learned from, by tracker, with the
   number of examples of each, and the two reaches. The page marks, in "Over time", each training that followed a
   change of the selection, so that a score that moves can be told from a selection that moved.
@@ -715,6 +734,14 @@ Under "Learning", with the right "delivery", in this order.
 - **The other uses**, a table: for each use its state (R35), its measure against the current method with the number of
   cases, its reliability (R13), its relative error (R45), the answers it got (R47), and the day of its last training.
 
+**Today** (#220), as no model is trained yet, the page holds this: the sentence "No model is trained yet: only the
+dates of the releases learn, from the time that past releases really took.", then "What the models learn from" (R67),
+the corrected dates of the open releases, 5 at most for each project, "What each project brings" (R68), and their
+figures in a folded panel. The answer to the button waits 3 seconds for the measure, which has most often ended by
+then; the page says of a longer one that it is running, with a link that shows it again. In a demo, with the record
+off, with a base that is not open or for a project that the profile excludes, it says why nothing is learned, as
+"Learning" does.
+
 #### The past of the releases
 
 What R21, R24, R27, R64 and R65 read in the base. Implemented for R64 and R65 (#220), in `PastReleases.kt` and
@@ -756,6 +783,23 @@ What R21, R24, R27, R64 and R65 read in the base. Implemented for R64 and R65 (#
   learned date that falls on a day off moves to the next working day.
 - **The model** of R21 is a linear regression, with a penalty, of the logarithm of the time that remains; its range
   is the weighed spread of its own misses, each release judged by a model that did not see it.
+
+#### What a project brings
+
+What R68 measures for the dates. Implemented (#220), in `Selection.kt` of `core/learning/`.
+
+- **The cases** are those of the past releases of the project that learns (§ The past of the releases), kept only from
+  the day when the other project had a delivered release: before it, the two corrections are the same, and nothing is
+  measured. A release that keeps no case does not count among the 15.
+- **The score** of a case is the quantile loss of the corrected P50 and that of the corrected P85, added, on the
+  logarithm of the time that remained: 0 for a perfect date, and lower is better. It is the loss that chose the factors
+  of the corrected dates (§ Decisions and pitfalls). A release has one vote: the mean of its cases.
+- **With and without**: the corrected dates as the selection gives them, then as they would be with the box of this
+  project unticked. The public releases then take the place it leaves, up to 5 (R10).
+- **The interval** of the gap draws the releases again 2,000 times, from the seed 1234 (R16), and keeps the means from
+  the 2.5th to the 97.5th percentile, by nearest rank, when one project is compared. With several, the 5 % left out are
+  shared between them, 10 projects leaving 0.25 % on each side. A gap under 0 is in favour of the project.
+- **In words**, the gap is a share of the score without the project: "dates 8 % closer" or "dates 8 % further".
 
 #### What a refresh records
 
@@ -997,7 +1041,7 @@ its own. It is the third page of the heading "Set up" (`application-theme.md` R4
   and says "The base was restored from <the automatic copy of <day> | the file <name>>: it holds <n> work items
   and <m> events.", followed by what became of the base replaced. A form that another site sends is refused (403),
   and a HERMES without record answers 404.
-- **What is learned**: nothing yet, and the page says so.
+- **What is learned**: the corrected dates alone, and the page says so, with the link "Training" (R61).
 - **"Forget what was learned"** (R8) is a form of the page. It names what it deletes, counted (the work items, the
   events, the comments, the forecasts, the automatic copies), behind a box to tick; who may not change the settings does
   not see it. Sent without the box, it deletes nothing. Confirmed, HERMES stops the first reading and the copy that run,
@@ -1036,11 +1080,13 @@ own: each is shown when the uses it rests on are (ML1 and ML6; the use of each r
 
 #### Settings
 
-The keys of the `learning` object of the profile. Read today: `record`, `excluded`, a list of texts of 1
-character or more, `sources`, such a list of 50 paths at most ("must hold from 0 to 50 items"), `comments`,
-`backupDays` and `backupWeeks`, the last two refused out of their bounds with
-"expected a whole number from <min> to <max>". The others arrive with the wave that reads them, and are unknown
-keys until then: a key that changes nothing is not accepted.
+The keys of the `learning` object of the profile. Read today: `record`, `excluded`, a list of texts of 1 character or
+more, `sources`, such a list of 50 paths at most ("must hold from 0 to 50 items"), `comments`, `backupDays` and
+`backupWeeks`, the last two refused out of their bounds with "expected a whole number from <min> to <max>",
+`unselected`, refused beyond 200 items and for a text that is not a host, "/" and a path, and `datesReach`. The page
+"Training" writes these last two (R67), and leaves out the one that says its default, which a WALL-E older than them
+does not know. The others arrive with the wave that reads them, and are unknown keys until then: a key that changes
+nothing is not accepted.
 
 | Key | Meaning | Default | Bounds |
 |---|---|---|---|
@@ -1052,7 +1098,7 @@ keys until then: a key that changes nothing is not accepted.
 | `backupDays` | days whose automatic copy is kept (R42) | 7 | 0 to 30 |
 | `backupWeeks` | weeks whose first copy is kept (R42) | 4 | 0 to 52 |
 | `minimumExamples` | examples below which other projects help (R10) and a use waits | 300 | 30 or more |
-| `unselected` | projects that teach nothing to the others (R67), each "<host of the tracker>/<path>" | none | 200 at most |
+| `unselected` | projects that teach nothing to the others (R67), each "<host of the tracker>/<path>", the host with its port when its address has one | none | 200 at most |
 | `datesReach` | reach of the dates and the durations (R67) | `selected` | `project`, `tracker`, `selected` |
 | `textsReach` | reach of the texts and the labels (R67) | `project` | `project`, `tracker`, `selected` |
 | `replay` | resolved cases replayed (R11) | 300 | 50 or more |
@@ -1157,7 +1203,16 @@ keys until then: a key that changes nothing is not accepted.
   the default windows.
 - **Every project unselected, or a reach of "this project only"**: each project learns from its own past, and a young
   one waits for its history, or is corrected by the public releases.
-- **An unselected project that is no longer in the base**: the key is kept, and the page lists it as "not in the base".
+- **An unselected project that is no longer in the base**: the key is kept, and the page lists it as "not in the base",
+  with its box, which takes it out of the key.
+- **A project that entered the base while the page was open**: a save says nothing of a project that the page did not
+  show; it stays as it was.
+- **A selection saved while a replay runs**: the replay ends with the selection saved.
+- **A project taken out of the base** (R8): the measures that name it are deleted with it, and it is new if it comes
+  back.
+- **A measure that fails**: the error output says why, the page says that it failed, and the last one stays.
+- **The profile file changed by hand while HERMES runs**: its selection serves at the next start; a save of the page
+  replaces it for the projects that the page shows.
 - **A project both excluded and unselected**: excluded wins, it is not in the base (R8).
 - **A new tracker whose workflow states have no counterpart in the profile**: its work items give their creation and
   their closing (R9); its releases count all the same.
@@ -1169,7 +1224,9 @@ keys until then: a key that changes nothing is not accepted.
 - **Performance**, on the JVM with 4 cores and 8 GB of memory: a training on 100,000 closed work items in less than
   60 s; the learned figures of 10,000 open work items in less than 1 s once the model is trained; 10,000 trials of
   R70 on 500 work items in less than 2 s; a scenario of R49 in less than 200 ms; the replay of 200 delivered releases
-  (§ The past of the releases) in less than 60 s, in the background, after a refresh that changed their project; a pack reads 20 work items or more a
+  (§ The past of the releases) in less than 60 s, in the background, after a refresh that changed their project; what the
+  forecasts of 2,000 past releases were worth in less than 30 s and 50 MB of memory
+  (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`); a pack reads 20 work items or more a
   second, in the background, on half of the cores at most; the adjusting of R60 is within the 60 s of a training; a
   copy of a base of 100,000 work items in less than 60 s, in the background. No page waits for any of them (R18).
 - **Requests**: the record adds no request to a refresh, the comments being read by the request the refresh already
@@ -1319,8 +1376,8 @@ the others are planned.
   `CorrectedDatesPageTest.kt::keepsTheCurrentDates`, `CorrectedDatesPageTest.kt::aSharedPageShowsNeither`,
   `CorrectedDatesPageTest.kt::correctsEachTrackerByItsPast`); on drawn histories the corrected P85 holds 85 % of the
   time within a justified tolerance (`CorrectedDatesTest.kt::holdsTheShareItSays`).
-- R65: the chance of known misses, by thirds what it was worth, 0 % once the date has passed
-  (`CorrectedDatesTest.kt::givesTheCorrectedChance`, `CorrectedDatesTest.kt::saysWhatChancesWereWorth`,
+- R65: the chance of known misses, by thirds what it was worth, 0 % once the date has passed, the past of 2,000 releases
+  held in little memory (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`, `CorrectedDatesTest.kt::givesTheCorrectedChance`, `CorrectedDatesTest.kt::saysWhatChancesWereWorth`,
   `CorrectedDatesPageTest.kt::saysWhatAChanceWasWorth`).
 - R10, R15, R64: which releases are delivered (§ The past of the releases), their start and their end; the days of the
   replay and what it gives; a release counts once whatever its length, those of the others 5 in all at most, the public
@@ -1341,9 +1398,15 @@ the others are planned.
 - R67: an unselected project teaches nothing and stays in the base; each reach reads the projects it says; only the
   administrator saves; a new project is selected and marked (`SelectionTest.kt::anUnselectedProjectTeachesNothing`,
   `SelectionTest.kt::readsWithinItsReach`, `SelectionPageTest.kt::onlyTheAdministratorSaves`,
-  `SelectionPageTest.kt::marksANewProject`).
+  `SelectionPageTest.kt::marksANewProject`). A save serves at once, with the dates before and after, from "Settings"
+  too; what the page did not show stays; a lone project has a short page (`SelectionPageTest.kt::servesAtOnce`,
+  `SettingsPageTest.kt::usesTheSelectionAtOnce`, `SelectionPageTest.kt::keepsWhatThePageDidNotShow`,
+  `SelectionPageTest.kt::savesTheSelectionOfAProduct`, `SelectionPageTest.kt::isShortForOneProject`). The base keeps
+  what a profile saw at its last save (`LearningBaseTest.kt::keepsWhatASelectionSawAndMeasured`).
 - R68, R69: a project that adds noise harms, one alike helps, and no box moves; the record names the projects
-  (`SelectionTest.kt::saysWhatAProjectBrings`, `SelectionPageTest.kt::changesNoBox`,
+  (`SelectionTest.kt::saysWhatAProjectBrings`, `SelectionTest.kt::countsTheReleasesThatAProjectCouldTeach`,
+  `SelectionPageTest.kt::changesNoBox`, `SelectionPageTest.kt::saysWhatTheMeasureNeeds`,
+  `LearningBaseTest.kt::keepsWhatASelectionSawAndMeasured`,
   `TrainingRecordTest.kt::recordsTheProjects`).
 - R70: without randomness the trials are the deterministic plan, and give the items a release waits for
   (`EffortForecastTest.kt::equalsThePlanWithoutRandomness`, `EffortForecastTest.kt::givesTheItemsAReleaseWaitsFor`).
@@ -1459,6 +1522,17 @@ planned.
   `correctedFigures` and `originPanel` write it. `ReleaseQuestions.kt`: `Asked` is what the address asks, `byWhen` and
   `whatIf` write the panels of R48 and R49. `versionDashboard` and the page "Releases" compute the corrected dates with the
   readiness, on `Dispatchers.Default`, as the scenario that the address asks (`Releases.scenario`).
+- `Selection.kt` of `core/learning/` (R67, R68): `Selection` says who teaches whom (`teaches`, `read`), a project being
+  named by its `BaseProject.id`; `Past` holds one, and `Past.readBy(project)` is the only past that a correction or the
+  worth of a figure reads. `contributions(past, project)` gives what each project brings, one `Contribution` after the
+  other, and `Measure` is what the base keeps of them.
+- `Record.select(selection)` reads the past again by another selection, at once and under the lock of the replay, and
+  `Record.former` is the one before it. `Record.measure()` measures in the background, one measure at a time for each
+  project, and `Record.measured()` gives the last one.
+- `TrainingPage.kt` of `app` serves the page and its two forms. A save changes the keys of `learning` alone in the
+  file, checks it as a start reads it, then writes it as "Settings" does (`settings.md` R3), and does so for a profile
+  that lists its trackers too. `savedProduct` compares the file with what runs without the selection: it waits for no
+  restart.
 
 ### The record of a refresh, as built
 
@@ -1603,8 +1677,8 @@ planned.
   the same bits everywhere (R16); the weight of a word is its coefficient times its value in the work item.
 - **Origin** (R66): each figure carries an `Origin` (`Origin.kt`), filled where it is computed; the pages only write
   it, so that no page can show a figure without its origin.
-- **Selection** (R67 to R69): the reach is applied where the examples are read (`Examples.kt`, `Selection.kt`), never
-  by the uses.
+- **Selection** (R67 to R69): the reach is applied where the examples are read (`Selection.kt` for the past of the
+  releases, `Examples.kt`, planned, for the others), never by the uses.
 - **Trials by work item** (R70): the existing plan of `work-queues.md` replayed with drawn durations, one
   scheduling engine; each trial and each item draws from a generator derived from the seed, the trial and the
   identity of the item, so that the same release gives the same trials. In each trial, the items a
@@ -1675,30 +1749,32 @@ has the right answer.
 
 ### Data model and migrations
 
-The base is a database of its own, `learning.db`, with its own migrations, numbered from 1. Version 1:
-`learning_item` (tracker, project, number, and what is known of the item, its labels, assignees and blockers as JSON
-lists, with the day it entered the base, the instant of the last refresh that listed it and the day its history was
-read, empty while it waits), `learning_forecast` (release, day, the P50, P85 and P95 ends of the current forecast,
-scope, done items, due date; the learned ends join it with their wave), `learning_event` (item,
-day, kind, value, whether the day comes from the tracker; kept in the order of their recording) and `learning_meta`
-(the day the record began, the day of the last refresh recorded, the count of the writes of the base and its value at
-the last copy kept, and from version 2 the signature of the rule that read the mentions of the descriptions and of
-the comments of each project; without a new version, the day of the last refresh of each project a profile follows,
-and the day each learning source was last read, under the project of the profile that lists it). Version 2, which
-exists (`1.sqm`): `learning_comment` (item, the instant the tracker gives the comment, text; no author, and no
-identifier of the tracker's) and `learning_mention` (item, where it was read, `description` or the instant of the
-comment, day, kind, project and number of what is named, sentence). Version 3, which exists (`2.sqm`): `not_delivered`
-in `learning_item`, whether the item was closed without being done (`product.md` R12), false until the next refresh says
-it, and `corrected_p50` and `corrected_p85` in `learning_forecast` (R64), empty for the days before. A base of an older
-version is upgraded when it is opened, in one transaction, and keeps every row; no copy is made just before. An older
-HERMES does not open a base of a newer version: it leaves the file as it is and records nothing during its run (R43). Planned, each in the migration of its wave: `learning_vector` (item, fingerprint of its text and of its pack,
-vector), `learning_model` (use, project, day, measures, state, and for R60 the vectors that moved),
+The base is a database of its own, `learning.db`, with its own migrations, numbered from 1. Version 1: `learning_item`
+(tracker, project, number, and what is known of the item, its labels, assignees and blockers as JSON lists, with the
+day it entered the base, the instant of the last refresh that listed it and the day its history was read, empty while
+it waits), `learning_forecast` (release, day, the P50, P85 and P95 ends of the current forecast, scope, done items, due
+date; the learned ends join it with their wave), `learning_event` (item, day, kind, value, whether the day comes from
+the tracker; kept in the order of their recording) and `learning_meta` (the day the record began, the day of the last
+refresh recorded, the count of the writes of the base and its value at the last copy kept, and from version 2 the
+signature of the rule that read the mentions of the descriptions and of the comments of each project; without a new
+version, the day of the last refresh of each project a profile follows, and the day each learning source was last read,
+under the project of the profile that lists it; and, for each project a profile follows, the projects that the base
+held when its selection was last saved, a row each, R67, and its last measure as JSON, its day and selection included,
+R68). Version 2, which exists (`1.sqm`): `learning_comment` (item, the instant the tracker gives the comment, text; no
+author, and no identifier of the tracker's) and `learning_mention` (item, where it was read, `description` or the
+instant of the comment, day, kind, project and number of what is named, sentence). Version 3, which exists (`2.sqm`):
+`not_delivered` in `learning_item`, whether the item was closed without being done (`product.md` R12), false until the
+next refresh says it, and `corrected_p50` and `corrected_p85` in `learning_forecast` (R64), empty for the days before.
+A base of an older version is upgraded when it is opened, in one transaction, and keeps every row; no copy is made just
+before. An older HERMES does not open a base of a newer version: it leaves the file as it is and records nothing during
+its run (R43). Planned, each in the migration of its wave: `learning_vector` (item, fingerprint of its text and of its
+pack, vector), `learning_model` (use, project, day, measures, state, and for R60 the vectors that moved),
 `learning_training` (project, use, instant, duration, what started it, pack and revision, seed, counts read, scores,
-error by pass, scores by subject, verdict, failure; R62), `learning_prediction` (use, item or release, day, range)
-and `learning_answer` (use, item, what was proposed, applied or refused, day; "Not unusual" is one of them). None is
-in an export of `exports-and-sharing.md`. The state durations of `storage.md` R20, limited to 550 days, stay what the
-current figures read. The copies are `backups/learning-<day>.db.gz`: the base itself, compressed with gzip, with the
-version of its format.
+error by pass, scores by subject, verdict, failure; R62), `learning_prediction` (use, item or release, day, range) and
+`learning_answer` (use, item, what was proposed, applied or refused, day; "Not unusual" is one of them). None is in an
+export of `exports-and-sharing.md`. The state durations of `storage.md` R20, limited to 550 days, stay what the current
+figures read. The copies are `backups/learning-<day>.db.gz`: the base itself, compressed with gzip, with the version of
+its format.
 
 ### Interfaces
 
@@ -1710,9 +1786,11 @@ version of its format.
   `POST /learning/restore/give-up`. `POST /learning/train` is planned, and so are `POST /learning/packs/download`,
   `POST /learning/packs/file` (the file `file`) and `POST /learning/packs/remove` (the field `confirm`), each with the
   field `pack`.
-- `GET /learning/training` and `GET /learning/training/progress` (the right "delivery"), planned: reads, for the pages
-  of R61. `POST /learning/training/selection` (R67) and `POST /learning/training/contributions` (R68), for "settings and
-  roles", planned.
+- `GET /learning/training` (the right "delivery") exists, as do, for "settings and roles", `POST
+  /learning/training/selection` (R67: `shown`, the identifier of each project with a box; `teaches`, those ticked;
+  `tracker`, the hosts whose box is ticked, and `was`, those whose box was; `reach`) and `POST
+  /learning/training/contributions` (R68, without a field). `GET /learning/training/progress` (the right "delivery") is
+  planned, for R61.
 - `GET /load` (the new right `load.read`, which no existing role gets by itself).
 - `POST /learning/answer` (the right of the page the proposal is on), for "Not this" and "Not unusual" (R47, R28).
 - `GET /milestones/<title>` ("delivery", `forecast.md` R35) exists, and takes `by`, a day (R48), or `due`, a day, and
@@ -1725,7 +1803,7 @@ version of its format.
 
 ### Traceability
 
-The first thirteen rows exist; the others are planned.
+The first fourteen rows exist; the others are planned.
 
 | Req. | Code | Tests |
 |------|------|-------|
@@ -1733,6 +1811,7 @@ The first thirteen rows exist; the others are planned.
 | R48 | `CorrectedDates.kt`, `ReleaseQuestions.kt`, `ReleasePages.kt`, `ReleasePage.kt` | `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt` |
 | R49 | `Scenario.kt`, `ReleaseQuestions.kt`, `ReleasePages.kt`, `ReleasePage.kt` | `ScenarioTest.kt`, `ForecastBudgetTest.kt`, `CorrectedDatesPageTest.kt` |
 | R66 (the figures of a release), R45 (their error) | `Origin.kt`, `OriginPanel.kt`, `Features.kt` | `OriginTest.kt`, `CorrectedDatesPageTest.kt` |
+| R67, R68 (the dates), R36 (the keys `unselected` and `datesReach`) | `Selection.kt`, `CorrectedDates.kt`, `Origin.kt`, `Profile.kt`, `LearningStore.kt`, `app/Record.kt`, `TrainingPage.kt`, `SettingsPage.kt`, `RoleGate.kt`, `Features.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `LearningBaseTest.kt`, `ProfileTest.kt`, `SettingsPageTest.kt` |
 | R35 (the record, the base and its copies on the page), R8 ("Forget what was learned") | `LearningPage.kt`, `app/Record.kt`, `LearningStore.kt`, `Learning.sq`, `RoleGate.kt`, `ToDoView.kt`, `Main.kt` | `LearningPageTest.kt`, `LearningBaseTest.kt` |
 | R43 (a damaged base set aside) | `app/Record.kt`, `LearningStore.kt` | `BackupTest.kt` |
 | R44 (the file on request, the restore), R43 ("Restore the copy of <day>") | `SavedBase.kt`, `LearningCopies.kt`, `app/Record.kt`, `LearningPage.kt` | `SavedBaseTest.kt`, `BackupTest.kt`, `LearningPageTest.kt` |
@@ -1749,7 +1828,7 @@ The first thirteen rows exist; the others are planned.
 | R11 to R19, R45 to R47 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `Survival.kt`, `RelativeError.kt`, `Drift.kt`, `Answers.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `SurvivalTest.kt`, `LearningJobsTest.kt`, `RelativeErrorTest.kt`, `DriftTest.kt`, `AnswersTest.kt` |
 | R20 to R24, R50, R70 | `RemainingTime.kt`, `ReleaseEnd.kt`, `EffortForecast.kt`, `Progress.kt`, `Drift.kt` | `RemainingTimeTest.kt`, `ReleaseEndTest.kt`, `EffortForecastTest.kt`, `ProgressTest.kt`, `DriftTest.kt` |
 | R66 (the scope growth, the learned figures, the proposals) | `Origin.kt`, `app` (every page with a figure or a proposal) | `OriginTest.kt` |
-| R67 to R69 | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `TrainingRecordTest.kt` |
+| R69, R67 and R68 (the texts, the other uses) | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `TrainingRecordTest.kt` |
 | R71 | `WorkableDay.kt`, `app` ("To do", the links, the form of a work item) | `WorkableDayTest.kt` |
 | R25 to R28, R55, R56 | `EffortEstimate.kt`, `Stuck.kt`, `ScopeGrowth.kt`, `Unusual.kt`, `Order.kt` | `EffortEstimateTest.kt`, `StuckTest.kt`, `ScopeGrowthTest.kt`, `UnusualTest.kt`, `OrderTest.kt` |
 | R29 to R32, R51, R52, R58, R72 | `Suggestions.kt`, `Classifier.kt`, `Resemblance.kt`, `Texts.kt`, `app` (packs) | `SuggestionsTest.kt`, `ClassifierTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
@@ -1761,6 +1840,32 @@ The first thirteen rows exist; the others are planned.
 
 ### Decisions and pitfalls
 
+- **A saved selection serves at once** (2026-12-30, #220): the replay of the base does not depend on it, so that the
+  page can show what a change does to the dates of the open releases, which a restart would hide. It is the one part of
+  the profile that waits for no restart, from "Settings" too. A page of the releases never reads a past without its
+  selection: `Past` holds both.
+- **The score of a project** (2026-12-30, #220) is the loss that chose the factors of the corrected dates (#255), on
+  every case of a release and not on the middle of its life alone: one case a release would leave most installations
+  without an answer. A release has one vote, as its cases say nearly the same. The cases before the first release of
+  the other project are left out, since they would bring every gap closer to 0; so the 15 releases are counted on what
+  is left.
+- **The interval is shared between the projects compared** (2026-12-30, #220): each with its own 95 %, ten projects that
+  change nothing would have "helps" or "harms" said of one of them by chance in about four measures out of ten, and a
+  person would clear a box for nothing. Shared, it is one measure in twenty at most, for an interval about half as
+  wide again.
+- **A correction keeps 100 misses, not all** (2026-12-30, #220): the past holds one correction for each delivered release, and
+  each held the misses of every release before it. The memory grew with the square of the releases: 333 MB for 1,100, and
+  HERMES would have stopped near 2,200. A chance is a whole percentage, so the miss that each percentage of the past did not exceed says
+  the same (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`).
+- **The result of a measure is in `learning_meta`** (2026-12-30, #220), one JSON text for each project that learns,
+  replaced by the next: a table would ask for a migration, for one row that nothing else reads. A project taken out of
+  the base deletes them all, as they name it.
+- **A lone project has no box** (2026-12-30, #220): the box would say that it can stop learning from itself, and nobody
+  else learns from it.
+- **The box of a tracker works without script** (2026-12-30, #220): the form says whether it was ticked, and only a
+  change of it moves the boxes of its projects.
+- **"Changed on <day>: from the next training." waits for the first model** (2026-12-30, #220): until then there is no
+  training, and the change already serves.
 - **The owner's three answers** (2026-12-24, decision 0012): one base per installation with every project; every
   steering figure that can profit; a small text model shipped, offline.
 - **Approved by the owner on 2026-12-24**, with the recommended answers of the questions that were open: a learning
@@ -2274,11 +2379,12 @@ To report when a wave is implemented:
 - `providers.md`: R32 answers every comment a person wrote among the notes it reads, where it answers the latest
   one today; the older comments are read in the background (R28). For the request tracker: the day a request was
   created, the days its status changed, and the open requests of a project (R71, R72).
-- `roles-permissions.md`: the right `load.read`, the addresses `/learning`, `/learning/training`,
-  `/learning/training/progress`, `/learning/training/selection`, `/learning/training/contributions`, `/load` and the
-  new ones of § Interfaces, the inventory tests.
-- `settings.md`: the `learning` object and the sentences of its keys, `subjectLabels` and the selection included; the
-  page "Training" as a second place that saves keys of the profile (R67).
+- `roles-permissions.md`: done for `/learning`, `/learning/training`, `/learning/training/selection` and
+  `/learning/training/contributions`; the right `load.read`, the addresses `/learning/training/progress`, `/load` and
+  the new ones of § Interfaces, the inventory tests.
+- `settings.md`: the `learning` object and the sentences of its keys, `subjectLabels` included; done on 2026-12-30 for
+  the selection, which serves at once, and for the page "Training" as a second place that saves keys of the profile
+  (R67).
 - `dependencies.md`, `guards.md`, `dry-run.md`: the action "Add as blocker" (R51).
 - `categorisation.md`, `links.md`, `backlog.md`, `work-queues.md`, `weekly-report.md`: the proposals, the
   suggested order and the panel "Unusual".

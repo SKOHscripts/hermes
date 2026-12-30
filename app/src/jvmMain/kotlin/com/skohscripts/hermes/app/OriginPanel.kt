@@ -23,6 +23,7 @@ import com.skohscripts.hermes.core.learning.origins
 import java.util.Locale
 import kotlinx.datetime.LocalDate
 import kotlinx.html.FlowContent
+import kotlinx.html.a
 import kotlinx.html.dd
 import kotlinx.html.div
 import kotlinx.html.dl
@@ -50,7 +51,7 @@ internal class Learned(val project: BaseProject?, val replayed: Replayed?) {
 internal fun learned(record: Record?, viewer: Viewer?): Learned? = if (viewer?.shared == true) null else Learned(record?.project, record?.past)
 
 /** What a correction rests on: the releases of the project and of the others, counted and never named, and the public projects (machine-learning R64). */
-private fun correctionText(correction: Correction): String {
+internal fun correctionText(correction: Correction): String {
     if (correction.shipped) return message("corrected.shipped")
     val read = if (correction.others == 0) message("corrected.own", correction.own) else message("corrected.base", correction.own, correction.others, correction.projects, correction.trackers)
     return if (correction.shippedReleases == 0) read else read + " " + message("corrected.public", correction.shippedReleases)
@@ -59,12 +60,12 @@ private fun correctionText(correction: Correction): String {
 /** A corrected [date], or that it is beyond the horizon of the forecasts (machine-learning R64). */
 internal fun correctedDate(date: LocalDate?): String = date?.toString() ?: message("corrected.far")
 
-/** The [corrected] figures of the release of [row], in a row of their own under the current ones (machine-learning R64), with what the [past] says of the chance (R65). */
-internal fun FlowContent.correctedFigures(row: Readiness, corrected: CorrectedDates, past: Past) = dl("figures") {
+/** The [corrected] figures of the release of [row], in a row of their own under the current ones (machine-learning R64), with what the [past] that [project] reads says of the chance (R65). */
+internal fun FlowContent.correctedFigures(row: Readiness, corrected: CorrectedDates, past: Past, project: BaseProject) = dl("figures") {
     dateFigure("corrected.figure.half", row, corrected.p50, message("corrected.far"))
     dateFigure("corrected.figure.cautious", row, corrected.p85, message("corrected.far"))
     corrected.chance?.let { chance ->
-        val worth = chanceWorth(row, corrected, past)
+        val worth = chanceWorth(row, corrected, past, project)
         val note = worth?.let { if (it.releases < WORTH_RELEASES) message("corrected.chance.few") else message("corrected.chance.worth", it.held, it.releases) }
         figure(message("corrected.figure.chance", "${row.dueDate}"), message("readiness.percent", "$chance"), note)
     }
@@ -95,7 +96,7 @@ internal fun FlowContent.originPanel(
 ) {
     if (figures.isEmpty()) return
     val replayed = learned.replayed
-    val chance = one?.let { (row, corrected) -> replayed?.let { chanceWorth(row, corrected, it.past) } }
+    val chance = one?.let { (row, corrected) -> replayed?.let { chanceWorth(row, corrected, it.past, learned.project!!) } }
     val origins = origins(figures, replayed?.past, learned.project ?: BaseProject("", ""), correction?.own == 0, waiting = replayed != null && learned.project in replayed.waits, chance)
     val weeks = listOfNotNull(
         message("origin.data.weeks", "${releases.sampleWeeks}", "${releases.activeWeeks}"),
@@ -138,5 +139,6 @@ internal fun FlowContent.originPanel(
                 line("unknown", listOf(message("origin.unknown.${origin.notKnown.name.lowercase()}", "$FEW_RELEASES")))
             }
         }
+        if (learned.project != null) p { a(href = TRAINING_PAGE) { +message("training.heading") } }
     }
 }

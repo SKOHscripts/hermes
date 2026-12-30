@@ -6,6 +6,7 @@ import com.skohscripts.hermes.core.forecast.SAMPLE_WEEKS
 import com.skohscripts.hermes.core.forecast.STUCK_LISTED
 import com.skohscripts.hermes.core.forecast.THROUGHPUT_WEEKS
 import com.skohscripts.hermes.core.insights.InsightKind
+import com.skohscripts.hermes.core.learning.Reach
 import com.skohscripts.hermes.core.priorities.DEFAULT_STAKEHOLDERS
 import com.skohscripts.hermes.core.priorities.Stakeholder
 import com.skohscripts.hermes.core.priorities.WEIGHT_SUFFIX
@@ -110,7 +111,8 @@ data class WeeklyReportSettings(val flagLabel: String? = null)
  * recorded, which it is without the key, the projects kept out of the base, each by its path, whether the
  * [comments] people wrote are read (R39), which they are without the key, the learning [sources], other projects of
  * the delivery tracker read for the base only (R7), and the automatic copies kept: those of [backupDays] days and
- * the first one of [backupWeeks] weeks.
+ * the first one of [backupWeeks] weeks; the projects [unselected], which teach nothing to the others, and how far the
+ * dates look for their past, [datesReach] (R67).
  */
 @Serializable
 data class LearningSettings(
@@ -120,6 +122,8 @@ data class LearningSettings(
     val backupWeeks: Int = 4,
     val comments: Boolean = true,
     val sources: List<String> = emptyList(),
+    val unselected: List<String> = emptyList(),
+    val datesReach: String = Reach.SELECTED.key,
 )
 
 /**
@@ -523,6 +527,12 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
     ProfileRule("learning.comments", ValueType.BOOLEAN, required = false),
     ProfileRule("learning.backupDays", ValueType.INTEGER, required = false, minimum = 0, maximum = 30),
     ProfileRule("learning.backupWeeks", ValueType.INTEGER, required = false, minimum = 0, maximum = 52),
+    ProfileRule(
+        "learning.unselected", ValueType.STRINGS, required = false,
+        pattern = TextPattern("^[^/\\s]+/\\S+$", "the host of a tracker, / and the path of a project", "tracker.example.com/group/project"),
+        minLength = 1, minItems = 0, maxItems = 200,
+    ),
+    ProfileRule("learning.datesReach", ValueType.STRING, required = false, allowed = Reach.entries.map { it.key }),
     ProfileRule("weeklyReport", ValueType.OBJECT, required = false),
     ProfileRule("weeklyReport.flagLabel", ValueType.STRING, required = false, minLength = 1),
     ProfileRule("priorities", ValueType.OBJECT, required = false),

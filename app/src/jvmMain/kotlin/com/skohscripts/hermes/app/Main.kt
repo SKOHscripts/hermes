@@ -589,7 +589,7 @@ private suspend fun serve(
         sharePages(link, notice)
         // The secrets that run, by the field of the page that stores each.
         val live = product.trackers.map { tokenOf(product, it.deliveryTracker.name).field }.zip(tokens).toMap() + (REQUEST_KEY to requestKey)
-        settingsPage(product, profileFile, dataFolder, env, keyring, notice, door, menu, live, restarts = desktop.window)
+        settingsPage(product, profileFile, dataFolder, env, keyring, notice, door, menu, live, restarts = desktop.window) { record?.select(it) }
         labelWordsPage(ready.trackers, product, profileFile, store, notice, restarts = desktop.window)
         val history = HistoryReading(ready.trackers, store, err)
         refreshRoute(ready.trackers, store, notice, err, refreshing, auto, history)
@@ -607,6 +607,7 @@ private suspend fun serve(
         historyPage(ready.trackers, store)
         productPage(ready.trackers, store, notice, insights)
         learningPage(profile, record, dataFolder, saidOfTheBase, notice, door?.elsewhere ?: { false })
+        trainingPage(ready.trackers, store, profileFile, notice)
         toDoPage(ready.trackers, store, notice, product.without(Part.QUEUES), insights)
         reportPage(ready.trackers, store, notice, product.without(Part.REPORT), insights)
         themesPages(ready.trackers, store, notice, err, product.without(Part.BACKLOG), insights)

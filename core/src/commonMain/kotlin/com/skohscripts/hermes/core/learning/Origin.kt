@@ -14,7 +14,7 @@ const val FEW_RELEASES = 10
 /**
  * Where a [figure] comes from (machine-learning R66). Its method and its data are the numbers of the figure itself; here
  * is what it was worth: for the dates, on the past releases of their project, [dates] (one for each date it rests on, none
- * when nothing measured it yet); for the corrected chance, on those of the base, [chance]; and what it does [notKnown].
+ * when nothing measured it yet); for the corrected chance, on those that it learns from, [chance]; and what it does [notKnown].
  */
 class Origin(val figure: ReleaseFigure, val dates: List<Worth>, val chance: ChanceWorth?, val notKnown: NotKnown)
 
@@ -27,8 +27,8 @@ fun figuresOf(row: Readiness, corrected: CorrectedDates?): List<ReleaseFigure> =
     ReleaseFigure.CORRECTED_CHANCE.takeIf { corrected?.chance != null },
 )
 
-/** What the corrected chance of the release of [row] is worth (machine-learning R65); `null` without one, or when its due date is not to come. */
-fun chanceWorth(row: Readiness, corrected: CorrectedDates?, past: Past): ChanceWorth? = corrected?.let { dates -> row.dueDate?.let { past.worth(dates, it) } }
+/** What the corrected chance of the release of [row], one of [project], is worth (machine-learning R65); `null` without one, or when its due date is not to come. */
+fun chanceWorth(row: Readiness, corrected: CorrectedDates?, past: Past, project: BaseProject): ChanceWorth? = corrected?.let { dates -> row.dueDate?.let { past.worth(project, dates, it) } }
 
 /**
  * The origin of each of the [figures] of a page (machine-learning R66), the corrected ones resting on

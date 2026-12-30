@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.forecast.FlowItem
+import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.learning.DESCRIPTION
 import com.skohscripts.hermes.core.learning.EventKind
 import com.skohscripts.hermes.core.learning.Mention
@@ -299,6 +300,28 @@ class LearningBaseTest {
                 base.projects(),
             )
         }
+    }
+
+    /**
+     * machine-learning R67, R68: the base keeps, for each profile, the projects it held when the selection was last saved, and
+     * the last measure of what each project brings; a project that leaves takes both with it, and one that was not there does not.
+     */
+    @Test
+    fun keepsWhatASelectionSawAndMeasured() {
+        LearningStore.open(file()).use { base ->
+            for (one in listOf(project, "group/other", "group/third")) base.refresh(tracker, one, listOf(item(1)), "2026-03-10")
+            assertEquals(emptySet(), base.seen(tracker, project))
+            base.markSeen(tracker, project, "2026-03-11")
+            for (measure in listOf("first", "second")) base.saveMeasure(tracker, project, measure)
+            base.refresh(tracker, "group/fourth", listOf(item(1)), "2026-03-12")
+            assertEquals(0, base.removeProject(tracker, "group/never"))
+            assertEquals(setOf(project, "group/other", "group/third").map { BaseProject(tracker, it) }.toSet(), base.seen(tracker, project))
+            assertEquals(listOf("second", null), listOf(project, "group/other").map { base.measure(tracker, it) })
+            base.removeProject(tracker, "group/other")
+            assertEquals(setOf(project, "group/third").map { BaseProject(tracker, it) }.toSet(), base.seen(tracker, project))
+            assertEquals(null, base.measure(tracker, project))
+        }
+        assertFalse(holds(file(), "group/other").also { LearningStore.open(file()).use { it.compact() } } && holds(file(), "group/other"))
     }
 
     /**

@@ -47,6 +47,7 @@ import com.skohscripts.hermes.core.learning.Correction
 import com.skohscripts.hermes.core.learning.EndKind
 import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.ReleaseEnd
+import com.skohscripts.hermes.core.learning.Selection
 import com.skohscripts.hermes.core.learning.WeekShare
 import com.skohscripts.hermes.core.learning.correctedDates
 import com.skohscripts.hermes.core.learning.correction
@@ -107,8 +108,9 @@ internal class Releases(
     val sampleWeeks: Int get() = samples.size
     val activeWeeks: Int get() = samples.count { it > 0 }
 
-    /** The corrected dates of the release of [row] (machine-learning R64), a release of [project], by the [past] of the base. */
-    fun corrected(row: Readiness, past: Past, project: BaseProject): CorrectedDates? = corrected(row, correction(past.releases, project, today, row.release))
+    /** The corrected dates of the release of [row] (machine-learning R64), a release of [project], by the [past] of the base within the reach of a [selection] (R67). */
+    fun corrected(row: Readiness, past: Past, project: BaseProject, selection: Selection = past.selection): CorrectedDates? =
+        corrected(row, correction(selection.read(past.releases, project), project, today, row.release))
 
     private fun corrected(row: Readiness, correction: Correction): CorrectedDates? = correctedDates(row, samples, correction, holidays)
 
@@ -238,7 +240,7 @@ internal class VersionDashboard(
 
     /** The share that ends each week, as far as the latest date of the page, and what the chance by the day asked was worth (machine-learning R48). */
     val weeks: List<WeekShare> = corrected?.let { dates -> dates.byWeek(listOfNotNull(dates.p50, dates.p85, row.forecastP50, row.forecastP85, row.dueDate).max()) }.orEmpty()
-    val dayWorth: ChanceWorth? = corrected?.let { dates -> asked.day?.let { learned!!.replayed!!.past.worth(dates, it) } }
+    val dayWorth: ChanceWorth? = corrected?.let { dates -> asked.day?.let { learned!!.replayed!!.past.worth(learned.project!!, dates, it) } }
 
     /** The end that the page reads first, and what it becomes under the change that the address asks (machine-learning R49). */
     val end: ReleaseEnd? = releaseEnd(row, corrected)
@@ -329,7 +331,7 @@ private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section(
     }
     dashboard.corrected?.let {
         note { +message("dashboard.kind.corrected") }
-        correctedFigures(row, it, dashboard.learned!!.replayed!!.past)
+        correctedFigures(row, it, dashboard.learned!!.replayed!!.past, dashboard.learned.project!!)
     }
     div("method $SECONDARY") {
         dashboard.learned?.sentence(dashboard.corrected?.correction, row.forecastP50 != null)?.let { p { +it } }

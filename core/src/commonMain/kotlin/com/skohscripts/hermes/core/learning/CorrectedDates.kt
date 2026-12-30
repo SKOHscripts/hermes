@@ -47,28 +47,41 @@ class Correction(read: List<Percentiles.Sample>, val own: Int, val others: Int =
     /** The releases that the public ones count for: they complete those of the other projects (machine-learning R10). */
     val shippedReleases: Int = maxOf(0, OTHERS_WEIGHT - others)
 
-    // In the order in which their weights are added for the dates: the chance adds them the same way.
-    private val misses = (read + PUBLIC_MISSES.map { Percentiles.Sample(it, shippedReleases.toDouble() / PUBLIC_MISSES.size) }).filter { it.weight > 0 }.sortedBy { it.value }
-
     /** The base holds no delivered release: the public ones are alone. */
     val shipped: Boolean get() = own + others == 0
 
     /** The misses that 10 % of the past, then half and 85 % of it, did not exceed: they multiply what the forecast counts for. */
-    val early: Double = Percentiles.weighted(misses, 0.1)!!
-    val half: Double = Percentiles.weighted(misses, 0.5)!!
-    val cautious: Double = Percentiles.weighted(misses, 0.85)!!
+    val early: Double
+    val half: Double
+    val cautious: Double
+
+    /**
+     * The misses that 1, 2, … 100 % of the past did not exceed: all that a chance reads. The past keeps a correction for each of
+     * its releases, and with every miss in each, 2,000 releases would fill the memory of HERMES.
+     */
+    private val shares: DoubleArray
+
+    init {
+        val misses = (read + PUBLIC_MISSES.map { Percentiles.Sample(it, shippedReleases.toDouble() / PUBLIC_MISSES.size) }).filter { it.weight > 0 }.sortedBy { it.value }
+        early = Percentiles.weighted(misses, 0.1)!!
+        half = Percentiles.weighted(misses, 0.5)!!
+        cautious = Percentiles.weighted(misses, 0.85)!!
+        // In the order in which their weights are added for the dates: the chance adds them the same way.
+        var sum = 0.0
+        val reached = DoubleArray(misses.size) { index -> misses[index].weight.let { sum += it; sum } }
+        var at = 0
+        shares = DoubleArray(100) { share ->
+            while (reached[at] < (share + 1) / 100.0 * sum) at++
+            misses[at].value
+        }
+    }
 
     /**
      * The chance that a release ends in time, when a miss is [inTime] or not: the share of the misses that are, a whole
      * percentage rounded down (machine-learning R65); `null` for a project without a delivered release. It is 85 or more exactly
      * when the corrected P85 is in time, as both add the same weights in the same order.
      */
-    fun chance(inTime: (Double) -> Boolean): Int? {
-        if (own == 0) return null
-        val reached = misses.takeWhile { inTime(it.value) }.sumOf { it.weight }
-        val total = misses.sumOf { it.weight }
-        return (100 downTo 0).first { reached >= it / 100.0 * total }
-    }
+    fun chance(inTime: (Double) -> Boolean): Int? = if (own == 0) null else shares.takeWhile(inTime).size
 }
 
 /** The [median] time to the P50, in calendar days, corrected by a [miss]: a day at least. */
@@ -174,12 +187,18 @@ class Judged(val release: PastRelease, val case: PastCase, val correction: Corre
     fun chance(days: Int): Int? = correction.chance { corrected(case.p50, it) <= days }
 }
 
-/** The past of the [releases] of the base, and what their forecasts were worth, one forecast a release (machine-learning R65, R66). */
-class Past(val releases: List<PastRelease>) {
+/**
+ * The past of the [releases] of the base, and what their forecasts were worth, one forecast a release (machine-learning R65, R66),
+ * each project learning from those that the [selection] gives it (R67).
+ */
+class Past(val releases: List<PastRelease>, val selection: Selection = Selection()) {
     private val judged = releases.map { release ->
         val case = release.cases[(release.cases.size - 1) / 2]
-        Judged(release, case, correction(releases, release.project, case.day))
+        Judged(release, case, correction(readBy(release.project), release.project, case.day))
     }
+
+    /** The releases that [project] learns from, its own and those of the projects within its reach (machine-learning R67). */
+    fun readBy(project: BaseProject): List<PastRelease> = selection.read(releases, project)
 
     /** What the date that [gave] gives, in days from the forecast, was worth on the releases of [project]; `null` without one. */
     fun worth(project: BaseProject, gave: (Judged) -> Int?): Worth? {
@@ -190,15 +209,15 @@ class Past(val releases: List<PastRelease>) {
         return Worth(pairs.count { (given, took) -> took <= given }, pairs.size, error(50), error(85))
     }
 
-    /** What the chance that [dates] give to be done by [day] was worth (machine-learning R48, R65); `null` without a chance, or when no day is left before it. */
-    fun worth(dates: CorrectedDates, day: LocalDate): ChanceWorth? {
+    /** What the chance that [dates] give to be done by [day] was worth to [project] (machine-learning R48, R65); `null` without a chance, or when no day is left before it. */
+    fun worth(project: BaseProject, dates: CorrectedDates, day: LocalDate): ChanceWorth? {
         val said = dates.chanceBy(day) ?: return null
-        return dates.from.daysUntil(day).takeIf { it > 0 }?.let { worth(said, it) }
+        return dates.from.daysUntil(day).takeIf { it > 0 }?.let { worth(project, said, it) }
     }
 
-    /** What the chances of the third of [said], for as many [days], were worth on the releases of the base (machine-learning R65). */
-    fun worth(said: Int, days: Int): ChanceWorth {
-        val alike = judged.filter { one -> one.chance(days)?.let { third(it) == third(said) } == true }
+    /** What the chances of the third of [said], for as many [days], were worth on the releases that [project] learns from (machine-learning R65). */
+    fun worth(project: BaseProject, said: Int, days: Int): ChanceWorth {
+        val alike = judged.filter { one -> selection.teaches(one.release.project, project) && one.chance(days)?.let { third(it) == third(said) } == true }
         return ChanceWorth(alike.count { it.case.took <= days }, alike.size, third(said))
     }
 }
