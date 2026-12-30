@@ -92,15 +92,16 @@ class SelectionPageTest {
         fun unselected() = saved()["unselected"]?.jsonArray?.map { it.jsonPrimitive.content }
     }
 
-    /** Runs [check] on the pages of an installation whose project delivered as many releases as [own], once it and the [others] are read. */
-    private fun pages(own: Int = 5, others: List<Project> = listOf(lib), check: suspend Pages.() -> Unit) {
+    /** Runs [check] on the pages of an installation whose project delivered as many releases as [own], once it and the [others] are read; these are trackers of the [product], when its file is given. */
+    private fun pages(own: Int = 5, others: List<Project> = listOf(lib), product: String? = null, check: suspend Pages.() -> Unit) {
         val dir = createTempDirectory("selection-page-test")
-        val file = dir.resolve("profile.json").also { Files.writeString(it, text) }
+        val file = dir.resolve("profile.json").also { Files.writeString(it, product ?: text) }
         val store = LocalStore.open(dir.resolve("hermes.db"), clock)
         val roles = RoleStore(store, rounds = 1000)
         val record = openRecord(profile, dir, err::add, clock, milestones = store::milestones)!!
         val mine = Project(app, own)
-        val trackers = listOf(Reached(profile, mine.tracker(), writing(profile, store), record))
+        val trackers = listOf(Reached(profile, mine.tracker(), writing(profile, store), record, "app".takeIf { product != null })) +
+            others.filter { product != null }.map { Reached(it.of, it.tracker(), writing(it.of, store), record.of(it.of), "lib") }
         testApplication {
             application {
                 install(RoleGate) { this.roles = roles }
@@ -206,6 +207,29 @@ class SelectionPageTest {
         record.select(Selection(setOf("gone.example.com/group/gone")))
         assertParts(get(), "group/gone", "teaches nothing to the others · not in the base")
         assertTrue("teaches gone.example.com/group/gone" to false in boxes(get()))
+    }
+
+    /**
+     * machine-learning R67: in a product of several trackers, each project has a box and its own sentence; a save writes the selection beside
+     * the list of the trackers, which stays as it was, serves the dates of the others at once, and waits for no restart.
+     */
+    @Test
+    fun savesTheSelectionOfAProduct() {
+        fun tracker(name: String, path: String) = """{"name": "$name", "provider": "gitlab", "apiUrl": "${profile.deliveryTracker.apiUrl}", "project": "$path"}"""
+        val product = """{"name": "team", "product": {"trackers": [${tracker("app", app)}, ${tracker("lib", "example-group/example-lib")}]}}"""
+        pages(product = product) {
+            val html = get()
+            assertEquals(listOf("tracker ${lib.id.substringBefore('/')}" to true, "teaches ${lib.id.replace("example-lib", app.substringAfter('/'))}" to true, "teaches ${lib.id}" to true).toSet(), boxes(html).toSet())
+            assertParts(html, "app: $fromBoth", "lib: $fromBoth", "1.0 · app", "1.0 · lib")
+            val shown = boxes(html).map { it.first }.filter { it.startsWith("teaches ") }.map { "shown" to it.removePrefix("teaches ") }.toTypedArray()
+            post("selection", *shown, "was" to lib.id.substringBefore('/'), "tracker" to lib.id.substringBefore('/'), "teaches" to shown.first { it.second != lib.id }.second, "reach" to "selected")
+            assertEquals(listOf(lib.id), unselected())
+            val saved = Json.parseToJsonElement(Files.readString(file)).jsonObject
+            assertEquals(Json.parseToJsonElement(product).jsonObject.getValue("product"), saved.getValue("product"))
+            assertParts(get(), "app: $own", "lib: $fromBoth")
+            val runs = parseProduct(product)
+            assertEquals(runs, savedProduct(file, runs))
+        }
     }
 
     /** machine-learning R67: with one project in the base, the section says in short what the dates rest on and how to add projects, without a box nor a measure. */

@@ -1398,8 +1398,8 @@ the others are planned.
   `SelectionPageTest.kt::marksANewProject`). A save serves at once, with the dates before and after, from "Settings"
   too; what the page did not show stays; a lone project has a short page (`SelectionPageTest.kt::servesAtOnce`,
   `SettingsPageTest.kt::usesTheSelectionAtOnce`, `SelectionPageTest.kt::keepsWhatThePageDidNotShow`,
-  `SelectionPageTest.kt::isShortForOneProject`). The base keeps what a profile saw at its last save
-  (`LearningBaseTest.kt::keepsWhatASelectionSawAndMeasured`).
+  `SelectionPageTest.kt::savesTheSelectionOfAProduct`, `SelectionPageTest.kt::isShortForOneProject`). The base keeps
+  what a profile saw at its last save (`LearningBaseTest.kt::keepsWhatASelectionSawAndMeasured`).
 - R68, R69: a project that adds noise harms, one alike helps, and no box moves; the record names the projects
   (`SelectionTest.kt::saysWhatAProjectBrings`, `SelectionTest.kt::countsTheReleasesThatAProjectCouldTeach`,
   `SelectionPageTest.kt::changesNoBox`, `SelectionPageTest.kt::saysWhatTheMeasureNeeds`,

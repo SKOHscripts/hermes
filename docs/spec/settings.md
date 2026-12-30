@@ -80,8 +80,9 @@ changes without opening a specification.
     The former entry then leaves the keyring (R13), and the address of each secret follows it (R18).
   The page of the labels writes the file by the same check, copy and move (`label-words.md` R8).
 - **R4.** A profile saved applies once HERMES restarts, a secret at once (R9), and so do the two keys that say what the
-  corrected dates learn from, `learning.unselected` and `learning.datesReach` (`machine-learning.md` R67). The page
-  says so under its heading: "What you save here applies once HERMES restarts. A token or a key serves at once." The
+  corrected dates learn from, `learning.unselected` and `learning.datesReach` (`machine-learning.md` R67), whose own
+  sentences say it (R7). Under its heading, the page says: "What you save here applies once HERMES restarts. A token or
+  a key serves at once." The
   notice of a save says "Settings saved: restart HERMES to apply them." while the file differs from the profile that
   runs or a secret waits (R9), and "Settings saved, and in use." otherwise (CFG-26). As long as something waits, the
   page of a HERMES started with a window has, on the machine itself, the button "Restart HERMES" under its notice, with
