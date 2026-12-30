@@ -104,7 +104,7 @@ class BacklogPageTest {
             "<summary>Team flow <span class=\"muted\">throughput, delivery time, where the work waits</span></summary>", "<p>Team throughput: 0.17 work items a week, over the last 12 weeks.</p>",
             "<p>Delivery time: 85 % of the closed work items were delivered within 12.3 days (median 8.2 days, over 2 work items).</p>",
             "<p>Bottlenecks: no open work item listed below has the day it entered its state, tracking has not started yet.</p>",
-            "<p>Stuck work items: 0 unusually long, 1 beyond the 85th percentile, 0 beyond the median, 1 within bounds. Each one is compared with the past stays in its state; with fewer than 20 of them, with the delivery time (85 % within 12.3 d, median 8.2 d).</p>",
+            "<p>Stuck work items: 0 unusually long, 1 beyond the 85th percentile, 0 beyond the median, 1 within bounds. Each one is compared with the past stays in its state, and with those that go on, counted up to today; with fewer than 20 past stays, with the delivery time (85 % within 12.3 d, median 8.2 d).</p>",
             "<caption>Stuck work items: the open work items upstream, with the days since they entered their state, or since their creation when that day is not known</caption>",
             "<td class=\"col-main\"><a href=\"https://gitlab.example.org/$PROJECT/-/issues/3\">#3</a> Title 3",
         )) assertTrue(part in flow, "$part\n$flow")
@@ -137,7 +137,7 @@ class BacklogPageTest {
         // No closed dated item: no delivery time, and no threshold to rate against.
         cache(dated(item(3, "state::doing"), "2026-02-25T10:00:00Z"), dated(item(5, "state::review"), "2026-01-10T10:00:00Z"))
         val undated = panel("/work-items")
-        assertTrue("with fewer than 20 of them, with the delivery time.</p>" in undated && "<td class=\"col-text\">within bounds</td>" in undated, undated)
+        assertTrue("with fewer than 20 past stays, with the delivery time.</p>" in undated && "<td class=\"col-text\">within bounds</td>" in undated, undated)
         assertFalse("Delivery time:" in undated, undated)
         cache(dated(item(5, "state::review"), "2026-01-10T10:00:00Z"))
         assertTrue("<p>Stuck work items: no open work item is in an upstream state.</p>" in panel("/work-items"))

@@ -38,7 +38,7 @@ internal class TeamFlow(
     val remaining: Map<Long, ItemTime> = emptyMap(),
 )
 
-/** The team flow on [today]: the bottlenecks over the [listed] work items, the rest over the whole cache and the past stays of the [durations] (forecast R24), with what was learned of their [times]. */
+/** The team flow on [today]: the bottlenecks over the [listed] work items, the rest over the whole cache and the stays of the [durations] (forecast R24), with what was learned of their [times]. */
 internal fun teamFlow(profile: Profile, cached: List<WorkItem>, listed: List<WorkItem>, durations: List<StateDuration>, today: LocalDate, tracker: String? = null, times: Times? = null): TeamFlow {
     val states = profile.dependencies?.workflowStates.orEmpty()
     val nearFinal = profile.dependencies?.nearFinalStates.orEmpty()
@@ -60,7 +60,7 @@ internal fun teamFlow(profile: Profile, cached: List<WorkItem>, listed: List<Wor
 }
 
 /**
- * What the form of [item] says of its days in its state beside the past stays there (forecast R23), from the [cached] work items and the
+ * What the form of [item] says of its days in its state beside the other stays there (forecast R23), from the [cached] work items and the
  * recorded [durations] of its project; `null` with too few of them, without the day it entered its state, and for a closed one.
  */
 internal fun stayText(profile: Profile, item: WorkItem, cached: List<WorkItem>, durations: List<StateDuration>, today: LocalDate): String? {
@@ -70,7 +70,8 @@ internal fun stayText(profile: Profile, item: WorkItem, cached: List<WorkItem>, 
     val entered = epochDay(one.stateSince) ?: return null
     val usual = usualStays(durations, flowItems(cached, states), today)[state.lowercase()] ?: return null
     val age = (today.toEpochDays() - entered).toInt()
-    return message("flow.stay", state, age, message("flow.level.${usual.level(age).name.lowercase()}"), usual.p90, usual.median, usual.count)
+    val level = message("flow.level.${usual.level(age).name.lowercase()}")
+    return usual.p90?.let { message("flow.stay", state, age, level, it, usual.median!!, usual.count, usual.open) } ?: message("flow.stay.open", state, age, level, usual.count, usual.open)
 }
 
 private fun days(value: Number) = message("flow.days", if (value is Double) "%.1f".format(Locale.ROOT, value) else "$value")
@@ -131,7 +132,7 @@ private fun FlowContent.flowOf(flow: TeamFlow) {
             column("level", Kind.TEXT) { row ->
                 +message("flow.level.${row.level.name.lowercase()}")
                 val usual = row.usual
-                if (usual != null) under { +message("flow.level.usual", usual.p90, usual.count) } else if (delivery.days != null) +" ${message("flow.level.delivery")}"
+                if (usual != null) under { +(usual.p90?.let { message("flow.level.usual", it, usual.count) } ?: message("flow.level.open", usual.count)) } else if (delivery.days != null) +" ${message("flow.level.delivery")}"
             },
         ) + if (flow.remaining.isEmpty()) emptyList() else listOf(left("first", 3) { it.first }, left("second", 4) { it.second })
         dataTable(columns, stuck.rows, caption = message("flow.stuck"))

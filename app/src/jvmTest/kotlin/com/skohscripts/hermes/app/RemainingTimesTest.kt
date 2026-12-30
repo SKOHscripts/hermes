@@ -198,27 +198,33 @@ class RemainingTimesTest {
 
     /**
      * forecast R23: from 20 past stays in its state on, the form of a work item and the list of the stuck ones say how its days there compare
-     * with them, whether learning is on or off; the days learned come after, without the age again. An older work item within bounds comes last.
+     * with them and with those that go on, whether learning is on or off; the days learned come after, without the age again. An older work item within
+     * bounds comes last. When more than one stay in 10 is not over yet, they say it in place of the day.
      */
     @Test
     fun comparesTheAgeWithThePastStays() {
         // They stayed 6 to 25 days, and were closed there.
         val items = open + past(20) { 5 + it }
-        val old = "state::doing for 40 days: unusually long. 9 past stays in 10 in this state were over by day 23, half of them by day 15 (20 past stays)."
-        val young = "state::doing for 3 days: within bounds. 9 past stays in 10 in this state were over by day 23, half of them by day 15 (20 past stays)."
+        val old = "state::doing for 40 days: unusually long. 9 stays in 10 in this state are over by day 24, half of them by day 16 (20 past stays, 2 still going on)."
+        val young = "state::doing for 3 days: within bounds. 9 stays in 10 in this state are over by day 24, half of them by day 16 (20 past stays, 2 still going on)."
         pages(items) {
             assertTrue(form(said("/work-items/2/edit")).startsWith("$old learned "), said("/work-items/2/edit"))
             assertTrue(form(said("/work-items/1/edit")).startsWith("$young learned One chance in two that it leaves this state by "), said("/work-items/1/edit"))
-            assertFalse("past stays in 10" in said("/work-items/3/edit") || "past stays in 10" in said("/work-items/101/edit"))
+            assertFalse("stays in 10" in said("/work-items/3/edit") || "stays in 10" in said("/work-items/101/edit"))
         }
         dir = createTempDirectory("remaining-times-test")
         pages(items, recorded = false) {
             assertEquals(listOf(old, young), listOf(2, 1).map { form(said("/work-items/$it/edit")) })
             assertParts(
                 said("/work-items"),
-                "Stuck work items: 1 unusually long, 0 beyond the 85th percentile, 0 beyond the median, 1 within bounds. Each one is compared with the past stays in its state; with fewer than 20 of them, with the delivery time (85 % within ",
-                "Level #2 Work item 2 state::doing 40 d unusually long 9 past stays in 10 were over by day 23 (20 stays) #1 Work item 1 state::doing 3 d within bounds 9 past stays in 10 were over by day 23 (20 stays)",
+                "Stuck work items: 1 unusually long, 0 beyond the 85th percentile, 0 beyond the median, 1 within bounds. Each one is compared with the past stays in its state, and with those that go on, counted up to today; with fewer than 20 past stays, with the delivery time (85 % within ",
+                "Level #2 Work item 2 state::doing 40 d unusually long 9 stays in 10 are over by day 24 (20 past stays) #1 Work item 1 state::doing 3 d within bounds 9 stays in 10 are over by day 24 (20 past stays)",
             )
+        }
+        dir = createTempDirectory("remaining-times-test")
+        pages(items + Lived(4, 40) + Lived(5, 40), recorded = false) {
+            assertEquals("state::doing for 40 days: beyond the 85th percentile. More than one stay in 10 in this state is not over yet: no usual end here (20 past stays, 4 still going on).", form(said("/work-items/2/edit")))
+            assertParts(said("/work-items"), "40 d beyond the 85th percentile more than one stay in 10 is not over yet: no usual end here (20 past stays)")
         }
         assertEquals(emptyList(), err)
     }
@@ -245,9 +251,9 @@ class RemainingTimesTest {
         val random = Random(7)
         pages(open + past(140) { 1 + (ln(1 - random.nextDouble()) / ln(0.95)).toInt() }) {
             val refused = "Time until a work item leaves its state: not shown. On your past work items, it did not come clearly closer to what happened than a simple count (average error: "
-            assertTrue(form(said("/work-items/1/edit")).startsWith("state::doing for 3 days: within bounds. 9 past stays in 10 in this state were over by day "), said("/work-items/1/edit"))
-            assertParts(form(said("/work-items/1/edit")), " past stays). $refused")
-            assertTrue(Regex("within bounds 9 past stays in 10 were over by day \\d+ \\(\\d+ stays\\) ${Regex.escape(refused)}") in said("/work-items"), said("/work-items"))
+            assertTrue(form(said("/work-items/1/edit")).startsWith("state::doing for 3 days: within bounds. 9 stays in 10 in this state are over by day "), said("/work-items/1/edit"))
+            assertParts(form(said("/work-items/1/edit")), " still going on). $refused")
+            assertTrue(Regex("within bounds 9 stays in 10 are over by day \\d+ \\(\\d+ past stays\\) ${Regex.escape(refused)}") in said("/work-items"), said("/work-items"))
             assertFalse("learned" in said("/to-do"))
             assertParts(said(TRAINING_PAGE), "not shown Time until a work item leaves its state: over ")
         }

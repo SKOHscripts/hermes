@@ -345,19 +345,24 @@ random computation owes its reader: the number of trials, the seed, the history 
   with neither is left out. It gives the count of each level over them all, their total, and the list: the furthest level first,
   then the oldest, 20 by default (`settings.md` R8). It corrects FCS-27: the reference compares with statistics that carry no 85th
   percentile, so that level never shows there.
-  - **An age is judged by the state**, beside the past stays in it. Above what 90 % of them lasted it is "unusually long", else
-    above what 85 % of them lasted "beyond the 85th percentile", else above what half of them lasted "beyond the median", else
-    "within bounds". An age equal to a threshold is not above it.
+  - **An age is judged by the state**, beside the other stays in it. After the day by which 90 % of them are over it is "unusually long",
+    else after that by which 85 % are over "beyond the 85th percentile", else after that by which half are over "beyond the median",
+    else "within bounds". An age equal to a threshold is not above it.
   - **The past stays in a state** are those of 1 day or more that ended over the last 550 days, the state being read without
     case: those of the work items that left it for another state or for none (`storage.md` R20), and those of the closed work items that
     still bear it, from the day they entered it to their closing. A work item closed without being done has none
-    (`product.md` R12). What a share of them lasted is the length of one of them, in whole days (nearest rank).
+    (`product.md` R12).
+  - **The stays that go on count too**, those of the open work items whose day of entry is known, at their age of the day: such a stay lasts at
+    least that long. The day by which a share of the stays are over is the first one at which the survival curve of the shared module
+    (`Survival`, SKOHscripts/wip) leaves no more than the rest. When more than one stay in 10 is not over yet and the curve does not come
+    down to 10 %, there is no such day: nothing is "unusually long" in this state, and the pages say why.
   - **With fewer than 20 past stays**, or without the day the item entered its state, the age is compared with the delivery time
     (R21): above its 85th percentile it is "beyond the 85th percentile", else above its median "beyond the median", else "within
     bounds"; without a delivery time every item is within bounds.
   - **The form of an open work item** (`backlog.md` R8) says the same of its state, near-final or not, from 20 past stays on, under its title:
-    "<state> for <n> days: <level>. 9 past stays in 10 in this state were over by day <d>, half of them by day <m>
-    (<k> past stays)."
+    "<state> for <n> days: <level>. 9 stays in 10 in this state are over by day <d>, half of them by day <m>
+    (<k> past stays, <o> still going on).", or, without a day for 9 in 10, "More than one stay in 10 in this state is not over yet: no usual end
+    here (<k> past stays, <o> still going on)." after the level.
   - This is a count: it is the same with learning on or off.
 - **R24.** When the page of work items is shown with a cache that is not empty, a folded panel "Team flow" stands
   among the panels above the filters (`backlog.md` R1), a folded panel of the theme (`application-theme.md` R11)
@@ -369,7 +374,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   entered its state, tracking has not started yet."; and the stuck work items of the whole cache (R23): their counts
   by level and what they are compared with, "The first <n> of <total> are listed, the least usual ones first." when some are not, and a table of work
   item, linked, state, milestone, age and level, or "Stuck work items: no open work item is in an upstream state.". Beside a
-  level stands what it was compared with: "9 past stays in 10 were over by day <d> (<k> stays)", or "of the delivery time". On a phone the
+  level stands what it was compared with: "9 stays in 10 are over by day <d> (<k> past stays)", "more than one stay in 10 is not over yet: no usual end
+  here (<k> past stays)", or "of the delivery time". On a phone the
   item, its age and its level keep their columns, as do the state and its median age in the bottlenecks, and the rest folds (`application-theme.md` R16). With learning
   on, the table gains the two days when each will probably have left its state, and says under it what they were worth, or why
   they are not there (`machine-learning.md` R20).
@@ -583,7 +589,8 @@ random computation owes its reader: the number of trials, the seed, the history 
 - R23: the ages from the entry day and from the creation, the items left out, the levels beside the delivery time, an age equal to
   a threshold, the number listed, one threshold, none (`TeamFlowTest.kt::ratesTheStuckItems`); the past stays that count, 19
   and 20 of them, the four levels, an entry day that is not known, a young one listed before an older one within bounds
-  (`TeamFlowTest.kt::judgesAnAgeByItsState`); the form, with learning on and off, and the list
+  (`TeamFlowTest.kt::judgesAnAgeByItsState`); the stays that go on, those of today and of an unknown day, too many of them for one day or for
+  all (`TeamFlowTest.kt::countsTheStaysThatGoOn`); the form, with learning on and off, and the list, with a usual end and without
   (`RemainingTimesTest.kt::comparesTheAgeWithThePastStays`).
 - R24: with learning on, the two days of the stuck items, by the tests of `machine-learning.md` R20.
 - R24: the panel with its sentences and the table of stuck items, the same under a filter, no delivery time, no
@@ -709,7 +716,7 @@ None.
 | `releaseRoadmap(releases, today, throughput, holidays)` | a `ReleaseSpan` each, with `remaining` and `empty` | a `Roadmap` of `RoadmapRow(release, start, end, declaredStart, dueDate, projectedEnd, remaining, windowCapacity, overloaded, excess, late, nextRelease)`, or `null` (R25 to R27) |
 | `deliveryTime(items, target = 0.85, horizonDays = null)` | `FlowItem` with `createdAt` and `closedAt` | a `DeliveryTime(sampleSize, targetPercent, days, medianDays, horizonDays, hitRatePercent)` (R21) |
 | `stateBottlenecks(items, workflowStates, nearFinalStates, today)` | `FlowItem` with `workflowState` and `stateSince` | a `Bottleneck(state, count, medianDays, maxDays, oldest, nearFinal, bottleneck)` each (R22) |
-| `usualStays(durations, items, today)` | the recorded `StateDuration`, the `FlowItem` with `workflowState`, `stateSince` and `closedAt` | a `UsualStay(count, median, p85, p90)` by state in lower case, from 20 past stays on, whose `level(ageDays)` judges an age (R23) |
+| `usualStays(durations, items, today)` | the recorded `StateDuration`, the `FlowItem` with `workflowState`, `stateSince` and `closedAt` | a `UsualStay(count, open, median, p85, p90)` by state in lower case, from 20 past stays on, a day being `null` when too many go on, whose `level(ageDays)` judges an age (R23) |
 | `stuckItems(items, nearFinalStates, today, p50, p85, listed = 20, usual = none)` | the same, with `createdAt` and `release`; the thresholds of the delivery time in days or `null`; the `usualStays` | a `StuckItems`: `rows` of `StuckItem(item, state, release, ageDays, level, usual)`, `usual` being `null` for one compared with the delivery time, `counts` by `AgeLevel`, `total` (R23) |
 
 `FlowItem(id, open, closedAt, workflowState, stateSince, release, releaseDue)`: "Business rules and data".
@@ -919,11 +926,29 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   projects the median held, as 52 to 54 % of the new stays went past it, but more than 10 % went past the day by which 9 in 10 were over: 28 %
   [22; 36] with 20 to 29 past stays, 25 % [17; 36] with 30 to 49, 24 % [15; 33] from 50 on. The number of past stays is beside each level.
   Without a key, as `MIN_COST_SAMPLES`.
-- **Known limit: the stays that are not over do not count** (2026-12-30, #221, R23), which is why the day by which 9 in 10 were over comes too
-  soon, and why 42 % [26; 57] of the open work items of these projects were unusually long. With those still in the state counted up to the
-  day, as the survival curve of the shared module does, 14 to 20 % of the new stays went past that day, 21 % of the open work items were
-  unusually long, and the gap at 30 days was 14 points [5; 24]. This was read after the figures above, on the same projects: to judge on others
-  before the count changes.
+- **The stays that go on count too** (2026-12-30, #221, R23). At first those that were over counted alone, which leaves the long ones out: the day
+  by which 9 in 10 were over came too soon, and 42 % [26; 57] of the open work items of the projects above were "unusually long", which the
+  words themselves contradict. The two entries above give the figures of that first count. The survival curve of the shared module takes a stay
+  that goes on at its age of the day. It was chosen on the projects above, where it gave 14 %, 12 % and 11 points for the first three lines of
+  this table, then judged once on 45 public projects not read for this question, 19 of which had a state with 20 past stays on one of the days, by
+  a rule written before that reading:
+
+  | | The rule | Those that are over alone | Those that go on too |
+  |---|---|---|---|
+  | New stays past the day of "9 in 10" | 5 to 15 % | 23 % [14; 34], 10 projects | 9 % [8; 11], 7 projects |
+  | Open work items unusually long | under 25 % | 57 % [45; 68], 17 projects | 8 % [3; 13], 17 projects |
+  | Still there 30 days later, more than the others | above 0 for sure | 9 points [2; 16], 16 projects | 10 points [3; 19], 10 projects |
+  | Projects behind each figure | 8 | reached | **7 for the first figure** |
+
+  The three figures meet the rule. **Its last line is not met**: it said that under 8 projects nothing could be told and that the count would not
+  change, and the first figure has 7. The count was changed all the same, once the figures were known, by the conductor of this work, under the
+  mandate that the owner gave on 2026-12-30: one project is missing for one figure of three, the count of before was wrong in a known direction, and
+  its words were false. What would reopen it: a judgement on projects not read yet, 8 or more for each figure, where one of the first three lines
+  is not met.
+- **A state may have no usual end** (2026-12-30, #221, R23): in 55 % [36; 73] of the states and days of these projects, too many stays go on for
+  the curve to come down to 1 in 10. The rule did not look at it, and it lowers the 8 %. The line says so in plain words, "more than one stay in 10
+  is not over yet: no usual end here", which is always true then: the curve never leaves more than the share of the stays that go on. Set
+  aside: a line without a word, and the delivery time in its place, which says nothing of a state.
 - **The stays come from the cache, not from the learning base** (2026-12-30, #221, R23): the count is the same with learning off and without a
   record, and a view shared by a link has it. Hence two gaps to the days learned (`machine-learning.md` R20), which look 730 days back and count
   a work item closed without being done: the numbers of past stays of the two sentences may differ. As there, a stay of 0 days, a label

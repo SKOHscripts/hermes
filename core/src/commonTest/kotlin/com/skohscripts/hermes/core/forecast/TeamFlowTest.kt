@@ -99,7 +99,7 @@ class TeamFlowTest {
         // 1 to 18 days, then two work items closed in the state after 19 and 20 days.
         val left = (1..18).map { StateDuration("doing", it) }
         val closed = listOf(item(101, "Doing", "2026-02-01", "2026-02-20T08:00:00Z"), item(102, "doing", "2026-02-01", "2026-02-21T08:00:00Z"))
-        val doing = UsualStay(20, median = 10, p85 = 17, p90 = 18)
+        val doing = UsualStay(20, 0, median = 10, p85 = 17, p90 = 18)
         // Not counted: a stay of 0 days, one that ended too long ago, one without its first day or its state, and a state of 19 stays.
         val rest = listOf(item(103, "doing", "2026-02-01", "2026-02-01T08:00:00Z"), item(104, "doing", "2024-05-01", "2024-06-01T08:00:00Z"), item(105, "doing", null, "2026-02-01T08:00:00Z"), item(106, null, "2026-01-01", "2026-02-01T08:00:00Z"))
         val usual = usualStays(left + StateDuration("doing", 0) + (1..19).map { StateDuration("ready", it) }, closed + rest, today)
@@ -118,5 +118,25 @@ class TeamFlowTest {
             stuck.rows,
         )
         assertEquals(listOf(1, 2, 0, 1), stuck.counts.values.toList())
+    }
+
+    /**
+     * forecast R23: a stay that goes on counts up to today, as one that lasts longer, and gives no past stay; when too many go on, there is no day by
+     * which 9 in 10 are over, and nothing is unusually long.
+     */
+    @Test
+    fun countsTheStaysThatGoOn() {
+        fun open(id: Long, since: String?) = FlowItem(id, true, workflowState = "Doing", stateSince = since)
+        val left = (1..20).map { StateDuration("doing", it) }
+        // Those of 40 days lengthen every share; that of 5 days counts among those there up to day 5; those of today and of an unknown day do not count.
+        val going = listOf(open(1, "2026-02-06"), open(2, "2026-02-06"), open(3, "2026-03-13"), open(4, "2026-03-18"), open(5, null))
+        assertEquals(mapOf("doing" to UsualStay(20, 3, median = 12, p85 = 19, p90 = 20)), usualStays(left, going, today))
+        val many = usualStays(left, (1L..4).map { open(it, "2026-02-06") }, today).getValue("doing")
+        assertEquals(UsualStay(20, 4, median = 12, p85 = null, p90 = null), many)
+        assertEquals(listOf(AgeLevel.WITHIN_BOUNDS, AgeLevel.BEYOND_MEDIAN), listOf(12, 400).map(many::level))
+        assertEquals(emptyMap(), usualStays(left.drop(1), going, today))
+        // Half of the stays go on: no day at all.
+        val none = usualStays(left, (1L..30).map { open(it, "2026-02-06") }, today).getValue("doing")
+        assertEquals(UsualStay(20, 30, null, null, null) to AgeLevel.WITHIN_BOUNDS, none to none.level(400))
     }
 }

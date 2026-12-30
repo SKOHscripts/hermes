@@ -50,7 +50,7 @@ passwords, a role also needs the right that goes with a feature.
 - **Close or reopen a work item** (since 1.1.0): Say that a work item is finished, or open it again, without opening the tracker: HERMES writes it there.\
   Needs: a tracker that HERMES may write to.
 - **See where the work waits**: The pace of the team, the days that a work item takes, and those that have been stuck the longest.
-- **See that a work item is stuck** (since 1.5.0): Its days in its state beside the past stays there: by which day 9 in 10 were over, and whether it is unusually long.
+- **See that a work item is stuck** (since 1.5.0): Its days in its state beside the other stays there: by which day 9 in 10 are over, and whether it is unusually long.
 - **See what each blocked item waits for**: What still holds each blocked work item, and those that nothing holds any more.\
   Needs: `dependencies.headings`.
 - **Find the stale and incomplete items**: The open work items without release, assignee or label, and those that nobody has touched for a while.
