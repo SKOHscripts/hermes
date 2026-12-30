@@ -39,7 +39,10 @@ private const val NAMED = 3
 /** What a title starts with that is no part of it: "[Bug]", "feat:", "fix(export):". */
 private val PREFIX = Regex("^\\s*(?:\\[[^\\]]{1,30}\\]\\s*[:-]?\\s*)+|^\\s*[A-Za-zé]{2,14}(?:\\([^)]{1,30}\\))?\\s*:\\s+(?=\\S)")
 
-/** The texts of the [items] of a tracker as a criterion is learned from them: the title without its prefix, three times, then the lines that are no habit of the tracker. */
+/** A [title] without what is no part of it, whole when nothing else is left. */
+internal fun titleAlone(title: String): String = title.replaceFirst(PREFIX, "").ifEmpty { title }
+
+/** The texts of the [items] of a tracker as they are learned from and searched: the title without its prefix, then the lines that are no habit of the tracker. */
 internal class LearnedTexts(items: List<WorkItem>) {
     private val borne = HashMap<String, Int>()
 
@@ -47,11 +50,12 @@ internal class LearnedTexts(items: List<WorkItem>) {
         for (item in items) for (line in lines(item).toSet()) borne[line] = (borne[line] ?: 0) + 1
     }
 
-    private fun lines(item: WorkItem) = linesOf(comparedText(item.copy(title = item.title.replaceFirst(PREFIX, "").ifEmpty { item.title })))
+    private fun lines(item: WorkItem) = linesOf(comparedText(item.copy(title = titleAlone(item.title))))
 
-    fun of(item: WorkItem): String {
+    /** The text of the [item], its title as many [times]: three for a criterion, which most titles tell. */
+    fun of(item: WorkItem, times: Int = 3): String {
         val lines = lines(item).toList()
-        return (List(3) { lines.firstOrNull().orEmpty() } + lines.drop(1).filter { (borne[it] ?: 0) <= HABIT }).joinToString("\n")
+        return (List(times) { lines.firstOrNull().orEmpty() } + lines.drop(1).filter { (borne[it] ?: 0) <= HABIT }).joinToString("\n")
     }
 }
 

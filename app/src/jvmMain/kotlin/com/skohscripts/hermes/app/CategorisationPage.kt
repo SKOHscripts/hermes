@@ -15,6 +15,7 @@ import com.skohscripts.hermes.core.categorisation.statePrefix
 import com.skohscripts.hermes.core.categorisation.triageOrder
 import com.skohscripts.hermes.core.categorisation.triageView
 import com.skohscripts.hermes.core.categorisation.unknownStateLabels
+import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.storage.LocalStore
@@ -84,6 +85,10 @@ private val TriageQuery.query: String
 
 private val TriageQuery.address: String get() = if (query.isEmpty()) "/categorisation" else "/categorisation?$query"
 
+/** The address of the page for the [trackers] of the product, with the filters of this [query]: those it knows, and nothing else. */
+internal fun triageAddress(trackers: List<Reached>, query: String): String =
+    parseQueryString(query).triageQuery(trackers.filter { Part.BACKLOG in it.profile.deliveryTracker.parts }.withCriteria().keys.mapNotNull { it.name }).address
+
 /** A criterion of the page (product R43): its [name], and its rank among the criteria of each tracker that has it. */
 private class PageCriterion(val name: String, val ranks: Map<Reached, Int>)
 
@@ -136,6 +141,7 @@ internal fun Application.categorisationPage(
     notice: Notice,
     err: (String) -> Unit,
     notHere: List<String> = emptyList(),
+    similar: SimilarWorks? = null,
     today: () -> String = { LocalDate.now().toString() },
 ) {
     val covered = trackers.filter { Part.BACKLOG in it.profile.deliveryTracker.parts }
@@ -155,6 +161,9 @@ internal fun Application.categorisationPage(
             val old = withContext(Dispatchers.IO) { store.oldReadings(triages.map { it.of }) }
             val learned = triages.mapNotNull { one -> call.learnedFor(one.of)?.let { one to it } }
             val offers = learned.flatMap { (one, by) -> one.offers(by).also(one.of::showed) }
+            // A tracker that HERMES only reads has no form where an answer is taken back: its rows keep it.
+            val onlyRead = covered.filterNot { it.tracker.writes }.map { it.name }
+            val titles = similar?.sameTitles().orEmpty().filter { (ref, title) -> !title.refused || ref.tracker in onlyRead }
             // The rows follow the filters of the page; the link counts all that its page has.
             val suggested = learned.sumOf { (one, by) -> triage(one.of, one.criteria, one.items, TriageQuery(), day).offers(by).size }
             call.respondHtml {
@@ -184,7 +193,8 @@ internal fun Application.categorisationPage(
                         a(href = SUGGESTIONS_PAGE) { +message("suggest.see") }
                     }
                     val rows = triages.flatMap { one -> one.rows.map { TriageRow(one, it) } }.sortedWith(compareBy(triageOrder(query.leastFilled)) { it.row })
-                    if (rows.isEmpty()) empty(message("categorise.empty"), id = "to-categorise".takeIf { triages.any { it.of.tracker.writes } }) else rowsTable(rows, triages.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }, query, offers.associateBy { it.of.of.value(it.item.number) to it.criterion })
+                    if (rows.isEmpty()) empty(message("categorise.empty"), id = "to-categorise".takeIf { triages.any { it.of.tracker.writes } }) else rowsTable(rows, triages.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }, query, offers.associateBy { it.of.of.value(it.item.number) to it.criterion }, titles, similar?.links?.takeIf { call.writes })
+                    if (rows.any { (one, row) -> titles[one.of.ref(row.item.number)]?.refused == false }) note { +message("sameTitle.worth") }
                     for (one in triages) {
                         val unfilled = one.criteria.filterIndexed { rank, _ -> one.view.choices[rank].isEmpty() }
                         if (unfilled.isNotEmpty()) p { +one.of.said(message("categorise.noLabel", unfilled.joinToString(", ") { it.prefix })) }
@@ -298,13 +308,14 @@ private fun FlowContent.choices(counts: TriageCounts, criteria: List<PageCriteri
  * offered for a tracker that HERMES only reads (product R7). [title] names what the rows are of; [offers] are the values
  * suggested for what they lack, by work item and criterion (machine-learning R29).
  */
-private fun FlowContent.rowsTable(rows: List<TriageRow>, title: String, query: TriageQuery, offers: Map<Pair<String, Criterion>, Offer>) {
+private fun FlowContent.rowsTable(rows: List<TriageRow>, title: String, query: TriageQuery, offers: Map<Pair<String, Criterion>, Offer>, titles: Map<ItemRef, SameTitle>, links: ConfirmedLinks?) {
     fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(TriageRow) -> Unit) = Column(message("categorise.column.$name"), kind, rank, cell = cell)
     val writes = rows.any { it.of.of.tracker.writes }
     val columns = listOfNotNull(
         column("item", Kind.MAIN) { (one, row) ->
             span(MONO) { linked("${one.of.ref(row.item.number)}", row.item.webUrl) }
             +" ${row.item.title}"
+            titles[one.of.ref(row.item.number)]?.let { sameTitle(one.of.ref(row.item.number), it, links, FROM_TRIAGE, query.query) }
         },
         Column<TriageRow>(message("backlog.column.tracker"), Kind.KEY, 3, said = true) { (one) -> span(MONO) { +one.of.name.orEmpty() } }.takeIf { rows.any { it.of.of.name != null } },
         column("author", Kind.TEXT, 4) { (_, row) -> +(row.item.author ?: message("categorise.unknownAuthor")) },

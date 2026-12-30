@@ -55,8 +55,17 @@ internal fun LocalStore.answersOf(product: List<Profile>): List<Answer> {
     if (product.size < 2) return emptyList()
     val names = product.associate { one -> one.deliveryTracker.let { (it.apiUrl to it.project) to it.name } }
     fun ref(item: ItemAddress) = names[item.tracker to item.project]?.let { ItemRef(it, item.number) }
-    return proposalAnswers().mapNotNull { kept -> ref(kept.one)?.let { one -> ref(kept.other)?.let { Answer(one, it, kept) } } }
+    return proposalAnswers().mapNotNull { kept -> ref(kept.one)?.let { one -> ref(kept.other)?.takeIf { it.tracker != one.tracker }?.let { Answer(one, it, kept) } } }
 }
+
+/** What a person said of two work items of one tracker, any of these [trackers] (machine-learning R30): the pages of the product leave it alone. */
+internal fun LocalStore.answersWithin(trackers: List<Reached>): List<Answer> = proposalAnswers().mapNotNull { kept ->
+    val of = trackers.firstOrNull { it.address(kept.one.number) == kept.one && it.address(kept.other.number) == kept.other }
+    of?.let { Answer(it.ref(kept.one.number), it.ref(kept.other.number), kept) }
+}
+
+/** The work item of that [number], as the answers name it whatever the product calls its tracker. */
+internal fun Reached.address(number: Long) = profile.deliveryTracker.let { ItemAddress(it.apiUrl, it.project, number) }
 
 /** The groups that these answers say are the same work (product R25). */
 internal val List<Answer>.same: List<Set<ItemRef>> get() = groupsOf(filter { it.said == Said.SAME_WORK }.map { it.pair })

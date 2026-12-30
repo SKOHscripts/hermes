@@ -67,6 +67,9 @@ internal class Insights(private val product: List<Reached>, private val store: L
     /** The same work in several trackers, which K3 reads (insights K3). */
     val same = SameWorks(product, store, today)
 
+    /** The work items as a person searches them, read again in the background as the insights are (machine-learning R30). */
+    val similar = SimilarWorks(product, store, today)
+
     /** What predicts, in the background (insights R6), less what the profile hides. */
     val signs = Signs(product, trackers, kinds, store, today, ::itemsRead)
 
@@ -187,6 +190,7 @@ internal fun Application.followInsights(insights: Insights, err: (String) -> Uni
                 insights.same.compare()
                 insights.weigh()
                 insights.current()
+                insights.similar.read()
             }.exceptionOrNull()
             if (failure is CancellationException) throw failure
             // The page computes them too, and what stops both is said once.

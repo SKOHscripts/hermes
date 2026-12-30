@@ -1,18 +1,31 @@
 package com.skohscripts.hermes.core.learning
 
+import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.product.ItemRef
+import com.skohscripts.hermes.core.product.SimilarWork
 import com.skohscripts.hermes.core.profile.parseProfile
 import kotlin.math.pow
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTimedValue
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+
+/** Words as a language has them: a few are everywhere, most are rare. */
+private class Language(private val random: Random) {
+    private val syllables = "ba be bi do da fa go ka lo lu ma mi na po ra re ri sa se ta te ti va vi plan mor vex tril".split(" ")
+    val vocabulary = List(6_000) { List(random.nextInt(2, 5)) { syllables.random(random) }.joinToString("") }
+
+    fun word() = vocabulary[(vocabulary.size * random.nextDouble().pow(3)).toInt()]
+}
 
 class PastBudgetTest {
     private fun used(): Long {
@@ -59,16 +72,14 @@ class PastBudgetTest {
     @Test
     fun trainsTheSuggestionsOfTenThousandWorkItems() {
         val random = Random(1234)
-        val syllables = "ba be bi do da fa go ka lo lu ma mi na po ra re ri sa se ta te ti va vi plan mor vex tril".split(" ")
-        val vocabulary = List(6_000) { List(random.nextInt(2, 5)) { syllables.random(random) }.joinToString("") }
-        // Few words are everywhere, most are rare, as in a language.
-        fun word() = vocabulary[(vocabulary.size * random.nextDouble().pow(3)).toInt()]
+        val language = Language(random)
+        val vocabulary = language.vocabulary
         val profile = parseProfile("""{"name": "budget", "deliveryTracker": {"provider": "gitlab", "apiUrl": "https://tracker.example/api/v4", "project": "group/app"},
             "dependencies": {"themes": {"prefix": "theme:", "separator": ":"}}, "categorisation": {"criteria": ["Type=type::", "Theme=theme:"]}}""")
         for (count in listOf(2_000, 10_000)) {
             val items = (1..count).map { number ->
                 val (type, theme) = random.nextInt(5) to random.nextInt(30)
-                val text = List(150) { if (it % 12 == 0) vocabulary[5_000 + type * 10 + random.nextInt(10)] else if (it % 12 == 1) vocabulary[5_100 + theme * 10 + random.nextInt(10)] else word() }
+                val text = List(150) { if (it % 12 == 0) vocabulary[5_000 + type * 10 + random.nextInt(10)] else if (it % 12 == 1) vocabulary[5_100 + theme * 10 + random.nextInt(10)] else language.word() }
                 val open = number % 5 == 0
                 RecordedItem(number.toLong(), text.take(7).joinToString(" "), text.drop(7).chunked(12).joinToString("\n") { it.joinToString(" ") }, if (open) WorkItemState.OPEN else WorkItemState.CLOSED,
                     if (open) emptyList() else listOf("type::$type", "theme:$theme"), createdAt = "${LocalDate(2016, 1, 4).plus(number / 4, DateTimeUnit.DAY)}T09:00:00Z")
@@ -83,6 +94,34 @@ class PastBudgetTest {
             var asked = 0
             assertFailsWith<IllegalStateException> { suggestions(items, added, profile) { check(++asked < 100) } }
         }
+    }
+
+    /**
+     * machine-learning R30: among 10,000 work items of some 150 words, a search answers in under 300 ms, and what it keeps from one change of the cache to the
+     * next is read in under 60 s, in under 5 s when no text has changed, and holds less than 100 MB; among them, those of one title out of 2,000 are told apart as fast.
+     */
+    @Test
+    fun searchesAmongTenThousandWorkItems() {
+        fun items() = Language(Random(1234)).let { language ->
+            (1L..10_000L).associate { number ->
+                val title = if (number % 5 == 0L) "Plan of the week ahead" else List(7) { language.word() }.joinToString(" ")
+                ItemRef(null, number) to WorkItem(
+                    number, title, if (number % 4 == 0L) WorkItemState.OPEN else WorkItemState.CLOSED, "", List(12) { List(12) { language.word() }.joinToString(" ") }.joinToString("\n"),
+                    createdAt = "${LocalDate(2016, 1, 4).plus((number / 4).toInt(), DateTimeUnit.DAY)}T09:00:00Z", closedAt = if (number % 4 == 0L) null else "2026-01-01T09:00:00Z",
+                )
+            }
+        }
+        val before = used()
+        // Their work items are counted too: HERMES reads them for it.
+        val (similar, reading) = items().let { measureTimedValue { SimilarWork(it) } }
+        val held = (used() - before) / 1_000_000
+        val searches = (1L..20L).map { measureTimedValue { similar.closest(ItemRef(null, it * 500)) } }
+        assertTrue(searches.all { it.value.size == 5 })
+        val slowest = searches.drop(5).maxOf { it.duration }
+        val (edited, again) = items().mapValues { it.value.copy(labels = listOf("bug")) }.let { measureTimedValue { SimilarWork(it, similar) } }
+        assertSame(similar.texts, edited.texts)
+        println("similar work among 10,000 work items: read in $reading, $again after an edit, $held MB, ${similar.sameTitles.size} of the same title, then $slowest at most, ${searches.first().duration} the first time")
+        assertTrue(reading < 60.seconds && again < 5.seconds && held < 100 && slowest < 300.milliseconds, "$held MB in $reading, $again after an edit, then $slowest")
     }
 
     /** machine-learning R18, R20: the time that remains is trained on 100,000 work items that went through four states in under 20 s, and given for 10,000 open ones in under 1 s. */

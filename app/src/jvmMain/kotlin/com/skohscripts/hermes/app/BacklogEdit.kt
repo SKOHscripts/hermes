@@ -111,9 +111,9 @@ private fun Parameters.filled(profile: Profile, item: WorkItem, milestones: List
 }
 
 /** The edits of the work items of the product: that of one, at the address of its tracker, and that of several (backlog R8 to R14, product R4). */
-internal fun Application.backlogEdit(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit, today: () -> String = { "${java.time.LocalDate.now()}" }) {
+internal fun Application.backlogEdit(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit, similar: SimilarWorks? = null, today: () -> String = { "${java.time.LocalDate.now()}" }) {
     routing {
-        for (one in trackers) itemEdit(one, trackers, store, notice, err, today)
+        for (one in trackers) itemEdit(one, trackers, store, notice, err, similar, today)
         bulkEdit(trackers, store, notice, err)
     }
 }
@@ -124,7 +124,7 @@ internal fun Application.backlogEdit(trackers: List<Reached>, store: LocalStore,
  * have written (dry-run R11).
  */
 // All that a tracker decides comes from [of]: its words, its milestones, its links, its dry run (product R4).
-private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit, today: () -> String) {
+private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit, similar: SimilarWorks?, today: () -> String) {
     val profile = of.profile
     val tracker = of.tracker
     val delivery = profile.deliveryTracker
@@ -237,6 +237,8 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
         val times = times(of, call.viewer, day)?.let { withContext(Dispatchers.Default) { it.of(item) } }.orEmpty()
         val stay = withContext(Dispatchers.IO) { stayText(profile, item, cached, store.stateDurations(delivery.apiUrl, delivery.project), day) }
         of.showed(times)
+        val searched = similar?.takeIf { of in it.trackers }
+        val title = searched?.sameTitles()?.get(of.ref(item.number))?.takeIf { item.state == WorkItemState.OPEN }
         call.respondHtml {
             pageHead(message("edit.title", "${of.ref(item.number)}"))
             page(call.request.path(), call.viewer) {
@@ -254,7 +256,7 @@ private fun Route.itemEdit(of: Reached, product: List<Reached>, store: LocalStor
                 ) {
                     a(href = back, classes = LINK_BUTTON) { +message(if (back == INSIGHTS_PAGE) "insights.back" else "edit.back") }
                 }
-                if (listed(product).let { it.size > 1 && of in it }) closestLink(of.ref(item.number))
+                searched?.let { similarWork(of.ref(item.number), title, it.links.takeIf { call.writes }) }
                 timeThatRemains(times, of, stay)
                 val filled = call.request.queryParameters.filled(profile, item, milestones, blockers)
                 if (filled.isNotEmpty()) note { +message("insights.filled") }

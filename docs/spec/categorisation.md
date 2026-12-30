@@ -103,7 +103,8 @@ fixing a row each need their right (`roles-permissions.md` R10).
   A profile whose list of criteria is empty, which the page of the labels may leave, is shown as one without criteria.
   With learning on, HERMES suggests a value for a criterion that a row lacks, between its chips and its list, says over the table how
   many it suggests, with the link to the page that answers them value by value, and under the table where they come from
-  (`machine-learning.md` R29 and § The suggested values); with learning off, the page is what this requirement says.
+  (`machine-learning.md` R29 and § The suggested values); with learning off, the page is what this requirement says. With learning on or off, a row whose work item has the
+  title of an older one says "Same title as #<n>" under it, with what a person may answer (`machine-learning.md` R30).
 - **R11.** When `POST /categorisation/<number>` is requested for an open work item of the cache, HERMES takes the
   labels the form gives, one list per criterion on the row, which offers the values of R7 that the item lacks
   after "no change" for an exclusive criterion and "add none" for another, a criterion with nothing to offer
@@ -236,7 +237,7 @@ fun unknownStateLabels(items: List<WorkItem>, prefix: String?, workflowStates: L
 |---|---|---|
 | R1 | `Categorisation.kt`, `Profile.kt` | `ProfileTest.kt` |
 | R2 to R9 | `Categorisation.kt` | `CategorisationTest.kt`, `ConformanceReplayTest.kt` |
-| R10, R11 | `CategorisationPage.kt`, `SuggestionsPage.kt`, `ToDoView.kt` | `CategorisationPageTest.kt`, `SuggestionsPageTest.kt` |
+| R10, R11 | `CategorisationPage.kt`, `SuggestionsPage.kt`, `SimilarWorkPage.kt`, `ToDoView.kt` | `CategorisationPageTest.kt`, `SuggestionsPageTest.kt`, `SimilarWorkPageTest.kt` |
 
 ### Decisions and pitfalls
 

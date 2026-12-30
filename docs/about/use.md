@@ -358,7 +358,7 @@ Nothing is written without your click. "Answers given" lists what you said and w
 tracker holds, "Write it in …" writes it, also after a dry run or a refusal of the tracker. "Take back" returns to before
 in HERMES, and leaves in the tracker what is written there: the page says where to take it away.
 
-For any work item, "Closest items in the other trackers" gives the three closest of each, to help you search. From there
+On "Product", "Closest items to" gives, for the work item that you name, the three closest of each other tracker. From there
 you can also say what two work items are when HERMES did not propose them: choose, then "Confirm". "Another work item" adds
 the one that you name, such as lib#7.
 
@@ -619,6 +619,16 @@ it was less: 77 and 79 times. Any other criterion that your profile names is sug
 page says that nothing was measured on it yet. After that, HERMES suggests nothing for a criterion where the most frequent value does as
 well; "Training" gives the figures and the reason. A state is never suggested. The rules are in the
 [machine learning specification](../spec/machine-learning.md).
+
+**Look for similar work, since 1.5.0.** Before you create a work item, "Work items" leads to a page where you type its title: HERMES gives the five work items
+that are the closest to it, open or closed, each with its state and its release. The form of a work item leads there too, and so does a request without
+work item on the "Links" page. "Link" records what you found: for a request, on the "Links" page; for two work items of one GitLab project, in the tracker. For a work item
+of another tracker, "Say what the two are" opens the page of the two. Nothing is learned and nothing is claimed: of 100 known duplicates on public projects, 59 were in these
+five lines, 46 with a search of the words of the title. With a title alone, 50 were.
+
+HERMES also says "Same title as #12" when an open work item has the same words in its title as an older one, on its form and in "Categorise". On public projects, two
+such work items were the same work 23 times out of 30, 9 out of 15 in French: look before you close one. "Not the same" removes the line, and the
+form of the work item takes that back. The rules are in the [machine learning specification](../spec/machine-learning.md).
 
 The "To do" page shows the open work of a project as a list to follow from its first line to its last. "Almost
 finished" comes first: what only needs a last push, by the near-final states of your profile. Then comes one queue per
