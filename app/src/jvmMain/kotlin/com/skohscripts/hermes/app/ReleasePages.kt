@@ -10,6 +10,7 @@ import com.skohscripts.hermes.core.forecast.BurnupChart
 import com.skohscripts.hermes.core.forecast.ChartPoint
 import com.skohscripts.hermes.core.forecast.FORECAST_SEED
 import com.skohscripts.hermes.core.forecast.FORECAST_TRIALS
+import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.forecast.GateCheck
 import com.skohscripts.hermes.core.forecast.GoNoGo
 import com.skohscripts.hermes.core.forecast.MIN_ACTIVE_WEEKS
@@ -28,6 +29,7 @@ import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.gateItems
 import com.skohscripts.hermes.core.forecast.goNoGo
 import com.skohscripts.hermes.core.forecast.inVersionOrder
+import com.skohscripts.hermes.core.forecast.isDone
 import com.skohscripts.hermes.core.forecast.nothingToCompare
 import com.skohscripts.hermes.core.forecast.reconstructBurn
 import com.skohscripts.hermes.core.forecast.releaseReadiness
@@ -38,13 +40,18 @@ import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.forecast.versionOverlaps
 import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
 import com.skohscripts.hermes.core.learning.BaseProject
+import com.skohscripts.hermes.core.learning.Change
 import com.skohscripts.hermes.core.learning.ChanceWorth
 import com.skohscripts.hermes.core.learning.CorrectedDates
+import com.skohscripts.hermes.core.learning.Correction
 import com.skohscripts.hermes.core.learning.Past
+import com.skohscripts.hermes.core.learning.ReleaseEnd
 import com.skohscripts.hermes.core.learning.WeekShare
 import com.skohscripts.hermes.core.learning.correctedDates
 import com.skohscripts.hermes.core.learning.correction
 import com.skohscripts.hermes.core.learning.figuresOf
+import com.skohscripts.hermes.core.learning.releaseEnd
+import com.skohscripts.hermes.core.learning.scenario
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.ExampleWord
@@ -92,14 +99,25 @@ internal val RELEASE_ORDER: Comparator<Readiness> = compareBy({ it.milestone?.op
 internal class Releases(
     val throughput: Throughput, val rows: List<Readiness>, val overlaps: Map<String, Overlap>, val today: LocalDate, private val samples: List<Int>, val roadmap: Roadmap?,
     val costs: StateCosts?, val scopeGrowth: Double, private val holidays: Set<LocalDate>, val exampleDays: List<ExampleWord>,
+    private val flow: List<FlowItem>, private val readiness: (List<FlowItem>, List<Milestone>) -> List<Readiness>,
 ) {
     val sampleWeeks: Int get() = samples.size
     val activeWeeks: Int get() = samples.count { it > 0 }
 
     /** The corrected dates of the release of [row] (machine-learning R64), a release of [project], by the [past] of the base. */
-    fun corrected(row: Readiness, past: Past, project: BaseProject): CorrectedDates? =
-        correctedDates(row, samples, correction(past.releases, project, today, row.release), holidays)
+    fun corrected(row: Readiness, past: Past, project: BaseProject): CorrectedDates? = corrected(row, correction(past.releases, project, today, row.release))
+
+    private fun corrected(row: Readiness, correction: Correction): CorrectedDates? = correctedDates(row, samples, correction, holidays)
+
+    /** The release of [row] under a [change], and its end, of the kind of that of the page, [now], by the same [correction] (machine-learning R49). */
+    fun scenario(row: Readiness, now: ReleaseEnd, correction: Correction?, change: Change): Scenario {
+        val then = scenario(row, flow, change, readiness)
+        return Scenario(change, then, releaseEnd(then, correction?.let { corrected(then, it) }, now.kind))
+    }
 }
+
+/** What a release becomes under a [change] (machine-learning R49): its [row], and its [end], `null` once nothing remains. */
+internal class Scenario(val change: Change, val row: Readiness, val end: ReleaseEnd?)
 
 /**
  * The readiness of the releases on [today], from the whole cache whatever a page filters (forecast R11, R16), the
@@ -116,9 +134,11 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
     val samples = weeklyThroughputSamples(flow, nearFinal, today.toString(), forecast.sampleWeeks)
     val costs = if (states.isEmpty()) null else stateCosts(durations, flow, states, today)
     val growth = if (historyRead) scopeGrowth(flow, milestones) else 0.0
-    val rows = releaseReadiness(flow, milestones, states, nearFinal, today, throughput.perWeek, holidays, samples, costs = costs?.costs, scopeGrowth = growth)
+    fun readiness(items: List<FlowItem>, milestones: List<Milestone>) =
+        releaseReadiness(items, milestones, states, nearFinal, today, throughput.perWeek, holidays, samples, costs = costs?.costs, scopeGrowth = growth)
+    val rows = readiness(flow, milestones)
     val spans = rows.map { it.span }
-    return Releases(throughput, rows.sortedWith(RELEASE_ORDER), versionOverlaps(spans), today, samples, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth, holidays, profile.exampleWords().filter { it.key.startsWith("forecast.") })
+    return Releases(throughput, rows.sortedWith(RELEASE_ORDER), versionOverlaps(spans), today, samples, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth, holidays, profile.exampleWords().filter { it.key.startsWith("forecast.") }, flow, ::readiness)
 }
 
 /** The team throughput with its measurement period (forecast R16). */
@@ -207,6 +227,8 @@ internal fun barState(risk: Risk) = when (risk) {
  */
 internal class VersionDashboard(
     val releases: Releases, val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?, val tracker: String? = null, val learned: Learned? = null, asked: Asked = Asked(),
+    /** The work items that remain, the least advanced first, each with its workflow state (machine-learning R49). */
+    val left: List<Pair<WorkItem, String?>> = emptyList(),
 ) {
     // Computed with the dashboard, off the request thread.
     val corrected: CorrectedDates? = learned?.corrected(releases, row)
@@ -214,6 +236,10 @@ internal class VersionDashboard(
     /** The share that ends each week, as far as the latest date of the page, and what the chance by the day asked was worth (machine-learning R48). */
     val weeks: List<WeekShare> = corrected?.let { dates -> dates.byWeek(listOfNotNull(dates.p50, dates.p85, row.forecastP50, row.forecastP85, row.dueDate).max()) }.orEmpty()
     val dayWorth: ChanceWorth? = corrected?.let { dates -> asked.day?.let { learned!!.replayed!!.past.worth(dates, it) } }
+
+    /** The end that the page reads first, and what it becomes under the change that the address asks (machine-learning R49). */
+    val end: ReleaseEnd? = releaseEnd(row, corrected)
+    val scenario: Scenario? = end?.let { now -> asked.change(row, left.map { it.first.number })?.let { releases.scenario(row, now, corrected?.correction, it) } }
 }
 
 /** The dashboard of [release] on [today]; `null` when no milestone and no work item bears that title (forecast R17). */
@@ -225,12 +251,15 @@ internal fun versionDashboard(
     val row = releases.rows.firstOrNull { it.release == release } ?: return null
     val own = items.filter { it.milestone == release }
     val series = burnSeries(reconstructBurn(flowItems(own, emptyList()), today), snapshots)
+    val states = profile.dependencies?.workflowStates.orEmpty()
+    val flow = flowItems(own, states).filterNot { isDone(it, profile.dependencies?.nearFinalStates.orEmpty()) }.associateBy { it.id }
+    val left = own.filter { it.number in flow }.map { it to flow.getValue(it.number).workflowState }.sortedWith(compareBy({ (_, state) -> states.indexOf(state) }, { (item) -> item.number }))
     val gate = profile.dependencies?.takeIf { it.workflowStates.isNotEmpty() && it.headings.isNotEmpty() }?.let { dependencies ->
         val all = gateItems(items, dependencies, profile.workQueues?.importance?.mustHave, profile.deliveryTracker.workItemLink, requestLink = profile.requestLink, links = links)
         val numbers = own.map { it.number }.toSet()
         goNoGo(all.filter { it.id in numbers }, all, dependencies.nearFinalStates, row.dueDate, row.slip(row.projectedEnd))
     }
-    return VersionDashboard(releases, row, series.lastOrNull(), burnupChart(series, today, row.dueDate, row.projectedEnd, row.forecastP50, row.forecastP85), gate, tracker, learned, asked)
+    return VersionDashboard(releases, row, series.lastOrNull(), burnupChart(series, today, row.dueDate, row.projectedEnd, row.forecastP50, row.forecastP85), gate, tracker, learned, asked, left)
 }
 
 private fun points(line: List<ChartPoint>) = line.joinToString(" ") { "${it.x},${it.y}" }
@@ -304,6 +333,7 @@ internal fun FlowContent.versionDashboard(address: String, dashboard: VersionDas
     milestone?.description?.let(::plainText)?.takeIf { it.isNotEmpty() }?.let { p { +it } }
     dashboardFigures(dashboard)
     byWhen(address, dashboard, asked)
+    whatIf(address, dashboard, asked)
     dashboard.learned?.let { originPanel(dashboard.releases, it, figuresOf(row, dashboard.corrected), dashboard.corrected?.correction, dashboard.corrected?.let { dates -> row to dates }) }
 
     h2 { +message("dashboard.states") }

@@ -362,6 +362,36 @@
             <p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>
           </div>
         </section>
+        <details class="fold" id="what-if"><summary>What if <span class="muted">this release without some of its work items, or with another due date</span></summary>
+          <form action="/milestones/0.2#what-if" method="get">
+            <p><label>Due date <input type="date" name="due" value="2026-04-15" placeholder="YYYY-MM-DD"></label></p>
+            <div class="table-card" role="region" tabIndex="0" aria-label="Tick the work items to take out">
+              <table>
+                <caption>Tick the work items to take out</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-check">Out</th>
+                    <th scope="col" class="col-key">Item</th>
+                    <th scope="col" class="col-main">Title</th>
+                    <th scope="col" class="col-state fold-2">State</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="col-check"><input type="checkbox" name="without" value="12" aria-label="Take out #12"></td>
+                    <td class="col-key"><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/12">#12</a></span></td>
+                    <td class="col-main">Title 12
+                      <div class="folded"><span class="folded-2"><span class="folded-name">State</span> <span class="chip" title="state::doing">doing</span></span></div>
+                    </td>
+                    <td class="col-state fold-2"><span class="chip" title="state::doing">doing</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p><button type="submit">Compare</button></p>
+          </form>
+          <p class="note">HERMES computes it for this page and writes it nowhere. To keep it, copy the address.</p>
+        </details>
         <details class="fold" id="origin"><summary>Where this comes from <span class="muted">the method, the data, how often it was right here, and what it does not know</span></summary>
           <h3>Projected end</h3>
           <dl class="origin">
@@ -526,6 +556,34 @@
             <p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>
           </div>
         </section>
+        <details class="fold" id="what-if"><summary>What if <span class="muted">this release without some of its work items, or with another due date</span></summary>
+          <form action="/milestones/Later#what-if" method="get">
+            <p><label>Due date <input type="date" name="due" placeholder="YYYY-MM-DD"></label></p>
+            <div class="table-card" role="region" tabIndex="0" aria-label="Tick the work items to take out">
+              <table>
+                <caption>Tick the work items to take out</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-check">Out</th>
+                    <th scope="col" class="col-key">Item</th>
+                    <th scope="col" class="col-main">Title</th>
+                    <th scope="col" class="col-state fold-2">State</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="col-check"><input type="checkbox" name="without" value="15" aria-label="Take out #15"></td>
+                    <td class="col-key"><span class="mono"><a href="https://gitlab.example.org/example-group/example-project/-/issues/15">#15</a></span></td>
+                    <td class="col-main">Title 15</td>
+                    <td class="col-state fold-2"><span class="zero">–</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p><button type="submit">Compare</button></p>
+          </form>
+          <p class="note">HERMES computes it for this page and writes it nowhere. To keep it, copy the address.</p>
+        </details>
         <details class="fold" id="origin"><summary>Where this comes from <span class="muted">the method, the data, how often it was right here, and what it does not know</span></summary>
           <h3>Projected end</h3>
           <dl class="origin">

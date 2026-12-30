@@ -29,7 +29,7 @@ internal fun Application.releasePages(
 ) {
     suspend fun respond(call: ApplicationCall, of: Reached?, title: String) {
         // Asked before the cache is read, as the page of work items does (storage R29).
-        val asked = Asked(call.parameters["by"])
+        val asked = Asked(call.parameters["by"], call.parameters["due"], call.parameters.getAll("without").orEmpty())
         val reading = (of?.let(::listOf) ?: covered).any { call.viewer?.reading?.invoke(it) == true }
         val shown = of?.let { one ->
             val delivery = one.profile.deliveryTracker

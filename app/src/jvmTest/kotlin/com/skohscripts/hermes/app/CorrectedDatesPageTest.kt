@@ -221,6 +221,48 @@ class CorrectedDatesPageTest {
     }
 
     /**
+     * machine-learning R49: the panel "What if" is closed when the page opens. The address of a change opens it on one sentence, then the
+     * figures of the release as it is beside those of the change, all of the kind that the page reads first: the corrected
+     * ones, those of the trials without a record and on a shared page, which has the panel too. An address that changes nothing says so.
+     */
+    @Test
+    fun comparesWhatIf() {
+        fun asked(query: String, delivered: Int = 5, due: String? = "2026-06-30", recorded: Boolean = true, shared: Boolean = false) =
+            fold(page("/milestones/1.0$query", delivered, due, recorded, shared = shared), "what-if")
+        val closed = asked("")
+        assertTrue(" open" !in closed.substringBefore(">") && "role=\"status\"" !in closed, closed)
+        assertTrue("<form action=\"/milestones/1.0#what-if\" method=\"get\">" in closed, closed)
+        assertEquals((1..8).map { "Open $it" }, rows(closed).drop(1).map { it[2] })
+
+        val four = asked("?due=2026-06-30&without=1&without=2&without=3&without=4&without=99")
+        assertTrue(" open" in four.substringBefore(">"), four)
+        // Two weeks of work in place of four: their 14 days count for 24, so 36 days in place of 41.
+        assertParts(four, "Without these 4 work items: 5 days earlier, 85 % chance to be on time instead of 82 %.", "Both columns read the corrected dates")
+        assertEquals(
+            listOf(
+                listOf("Figure", "As it is", "With this change"), listOf("Work items remaining", "8", "4"), listOf("Projected end", "2026-04-16", "2026-04-01"),
+                listOf("Median date, corrected", "2026-04-28", "2026-04-23"), listOf("Cautious date, corrected", "2026-07-07", "2026-06-23"), listOf("Chance to be on time", "82 %", "85 %"),
+            ),
+            rows(four.substringBefore("<form")),
+        )
+        assertEquals(4, Regex("<input[^>]*checked").findAll(four).count())
+
+        assertParts(asked("?due=2026-09-30"), "Due on 2026-09-30: 90 % chance to be on time instead of 82 %.", "Due date 2026-06-30 2026-09-30", "Median date, corrected 2026-04-28 2026-04-28")
+        assertParts(asked("?due=2026-09-30", due = null), "Due on 2026-09-30: 90 % chance to be on time.")
+        assertParts(asked("?due=2026-09-30&without=8"), "Without this work item, and due on 2026-09-30: the date does not move, as the forecast counts whole weeks, 90 % chance to be on time instead of 82 %.")
+        assertParts(asked("?" + (1..8).joinToString("&") { "without=$it" }), "Without these 8 work items: nothing remains to do.")
+        for (same in listOf("?due=2026-06-30", "?due=", "?without=99")) assertParts(asked(same), "Nothing changes: tick a work item, or type another due date.")
+        assertTrue("<p role=\"alert\">A date is written YYYY-MM-DD.</p>" in asked("?due=soon&without=1"))
+        // Without a delivered release, no corrected chance: that of the trials does not stand beside corrected dates.
+        assertParts(asked("?due=2026-05-01", delivered = 0), "Due on 2026-05-01: the median date is 10 days after it.")
+
+        val query = "?without=1&without=2&without=3&without=4"
+        val alone = asked(query, recorded = false)
+        assertParts(alone, "Without these 4 work items: 15 days earlier, still 100 % chance to be on time.", "Median date (P50) 2026-04-16 2026-04-01", "Both columns read the dates at the pace of the team")
+        assertEquals(visible(alone), visible(asked(query, shared = true)))
+    }
+
+    /**
      * machine-learning R66: the panel "Where this comes from" is closed when the page opens, and gives the four lines of each
      * figure of the page. Without a record, it says that nothing was measured.
      */

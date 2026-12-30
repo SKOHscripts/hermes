@@ -212,7 +212,7 @@ class ReleasePageTest {
             "<li>no: no open work item is blocked (#4)</li>", "<li>no: the open work items are in a near-final state (2 upstream)</li>",
             "<li>ok: the release has a due date (2026-04-15)</li>", "<li>no: no projected slip (projected end ${due.daysUntil(end)} days after the due date)</li>",
         )) assertTrue(part in section, "$part\n$section")
-        assertEquals(listOf(listOf("State", "Open", "Share"), listOf("state::doing", "1", "33 %"), listOf("state::review (near-final)", "1", "33 %")), rows(section))
+        assertEquals(listOf(listOf("State", "Open", "Share"), listOf("state::doing", "1", "33 %"), listOf("state::review (near-final)", "1", "33 %")), rows(section.substringAfter("<h2>Open work items by state</h2>")))
         // A release without work item: nothing to project or to draw, and nothing fails but the due date.
         val empty = dashboard(client.get("/milestones/0.3").bodyAsText())
         for (part in listOf(

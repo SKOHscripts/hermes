@@ -1,10 +1,16 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.forecast.Readiness
+import com.skohscripts.hermes.core.learning.Change
 import com.skohscripts.hermes.core.learning.ChanceWorth
 import com.skohscripts.hermes.core.learning.CorrectedDates
 import com.skohscripts.hermes.core.learning.DAYS_PER_WEEK
+import com.skohscripts.hermes.core.learning.EndKind
+import com.skohscripts.hermes.core.learning.ReleaseEnd
 import com.skohscripts.hermes.core.learning.WORTH_RELEASES
 import com.skohscripts.hermes.core.learning.WeekShare
+import com.skohscripts.hermes.core.product.ItemRef
 import java.util.Locale
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
@@ -19,13 +25,30 @@ import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.p
 import kotlinx.html.role
+import kotlinx.html.span
 import kotlinx.html.summary
 import kotlinx.html.svg
 import kotlinx.html.unsafe
 
-/** What the address of the page of a release asks, as it was typed (machine-learning R48): the chance to be done [by] a day. */
-internal class Asked(val by: String? = null) {
+/**
+ * What the address of the page of a release asks, as it was typed (machine-learning R48, R49): the chance to be done [by] a
+ * day, and what the release becomes with another [due] date and [without] these work items.
+ */
+internal class Asked(val by: String? = null, val due: String? = null, private val without: List<String> = emptyList()) {
     val day: LocalDate? get() = by?.let(::typedDay)
+
+    /** Whether the address holds a scenario, that changes something or not. */
+    val whatIf: Boolean get() = due != null || without.isNotEmpty()
+
+    /** Whether the due date of the scenario is no day; an empty field leaves the release its own. */
+    val badDue: Boolean get() = !due.isNullOrBlank() && typedDay(due) == null
+
+    /** Whether the address takes the work item [number] out. */
+    fun takesOut(number: Long): Boolean = "$number" in without
+
+    /** The change that the address asks of the release of [row], among the work items that are [left] in it; `null` when it changes nothing. */
+    fun change(row: Readiness, left: List<Long>): Change? =
+        if (badDue) null else Change(left.filter(::takesOut).toSet(), due?.let(::typedDay)?.takeIf { it != row.dueDate }).takeIf { it != Change() }
 }
 
 /** A day that a person typed; `null` when it is not one. */
@@ -57,6 +80,105 @@ private fun FlowContent.answered(text: String) = p {
 private fun FlowContent.badDay() = p {
     role = "alert"
     +message("milestones.badDate")
+}
+
+/**
+ * The panel "What if" of the release of [dashboard], at [address] (machine-learning R49): what the release becomes under the change that
+ * the address [asked], in one sentence then beside what it is, and the form of a change. Nothing without a date to compare.
+ */
+internal fun FlowContent.whatIf(address: String, dashboard: VersionDashboard, asked: Asked) {
+    val now = dashboard.end ?: return
+    val row = dashboard.row
+    fold("what-if", message("whatIf.heading"), message("whatIf.holds"), open = asked.whatIf) {
+        val scenario = dashboard.scenario
+        when {
+            asked.badDue -> badDay()
+            scenario != null -> {
+                answered(whatIfAnswer(now, scenario))
+                compared(row, now, scenario)
+                note { +message("whatIf.reads.${now.kind.name.lowercase()}") }
+            }
+            asked.whatIf -> answered(message("whatIf.unchanged"))
+        }
+        question(address, "what-if") {
+            dayField("due", message("milestones.dueDate"), asked.due?.takeIf { it.isNotBlank() } ?: row.dueDate?.toString())
+            dataTable(
+                listOf(
+                    Column<Pair<WorkItem, String?>>(message("whatIf.takeOut"), Kind.CHECK) { (item) ->
+                        input(type = InputType.checkBox, name = "without") {
+                            value = "${item.number}"
+                            checked = asked.takesOut(item.number)
+                            attributes["aria-label"] = message("whatIf.takeOut.one", "${ItemRef(dashboard.tracker, item.number)}")
+                        }
+                    },
+                    Column(message("backlog.column.item"), Kind.KEY) { (item) -> span(MONO) { linked("${ItemRef(dashboard.tracker, item.number)}", item.webUrl) } },
+                    Column(message("backlog.column.title"), Kind.MAIN) { (item) -> +item.title },
+                    Column(message("backlog.column.state"), Kind.STATE, 2) { (_, state) -> if (state == null) absent() else valueChip(state) },
+                ),
+                dashboard.left, caption = message("whatIf.items"),
+            )
+            send(message("whatIf.compare"))
+        }
+        note { +message("whatIf.kept") }
+    }
+}
+
+/** What a [scenario] changes to the end that is given [now], in one sentence (machine-learning R49). */
+private fun whatIfAnswer(now: ReleaseEnd, scenario: Scenario): String {
+    val change = scenario.change
+    val taken = change.without.size
+    val said = when {
+        change.due == null -> message("whatIf.without", taken)
+        taken == 0 -> message("whatIf.due", "${change.due}")
+        else -> message("whatIf.both", taken, "${change.due}")
+    }
+    val then = scenario.end ?: return "$said${colon()}${message("whatIf.nothing")}"
+    val before = now.median
+    val after = then.median
+    val moved = when {
+        // Another due date moves no date.
+        taken == 0 -> null
+        after == null -> message("whatIf.far")
+        before == null -> message("whatIf.around", "$after")
+        after < before -> message("whatIf.earlier", after.daysUntil(before))
+        else -> message("whatIf.same")
+    }
+    val chance = when {
+        then.chance == null -> change.due?.let { due -> after?.let { if (it > due) message("whatIf.late", due.daysUntil(it)) else message("whatIf.inTime") } }
+        now.chance == null -> message("whatIf.chance", "${then.chance}")
+        then.chance == now.chance -> message("whatIf.chance.same", "${then.chance}")
+        else -> message("whatIf.chance.instead", "${then.chance}", "${now.chance}")
+    }
+    return "$said${colon()}${listOfNotNull(moved, chance).joinToString(", ")}."
+}
+
+/** The figures of a release as it is, [now], beside those of the [scenario] (machine-learning R49), all of one kind. */
+private fun FlowContent.compared(row: Readiness, now: ReleaseEnd, scenario: Scenario) {
+    val then = scenario.row
+    // Without a cautious date, that of the throughput alone, the median is the projected end of the line above.
+    val dates = when (now.kind) {
+        EndKind.CORRECTED -> "corrected.figure.half" to "corrected.figure.cautious"
+        EndKind.FORECAST -> "whatIf.median" to "dashboard.figure.cautious"
+        EndKind.PROJECTED -> null
+    }
+    fun date(end: ReleaseEnd?, day: LocalDate?) = if (end == null) NO_VALUE else correctedDate(day)
+    fun chance(end: ReleaseEnd?) = end?.chance?.let { message("readiness.percent", "$it") } ?: NO_VALUE
+    val lines = listOfNotNull(
+        Triple(message("whatIf.remaining"), "${row.remaining}", "${then.remaining}"),
+        Triple(message("milestones.dueDate"), row.dueDate?.toString() ?: NO_VALUE, then.dueDate?.toString() ?: NO_VALUE).takeIf { scenario.change.due != null },
+        Triple(message("readiness.projectedEnd"), row.projectedEnd?.toString() ?: NO_VALUE, then.projectedEnd?.toString() ?: NO_VALUE),
+        dates?.let { Triple(message(it.first), date(now, now.median), date(scenario.end, scenario.end?.median)) },
+        dates?.let { Triple(message(it.second), date(now, now.cautious), date(scenario.end, scenario.end?.cautious)) },
+        Triple(message("whatIf.onTime"), chance(now), chance(scenario.end)).takeIf { now.chance != null || scenario.end?.chance != null },
+    )
+    dataTable(
+        listOf(
+            Column<Triple<String, String, String>>(message("whatIf.figure")) { (name) -> +name.replaceFirstChar(Char::uppercase) },
+            Column(message("whatIf.now"), Kind.DATE) { (_, said) -> dated(said) },
+            Column(message("whatIf.then"), Kind.DATE) { (_, _, said) -> dated(said) },
+        ),
+        lines, name = message("whatIf.heading"),
+    )
 }
 
 /** A mark of the chart of the weeks: its [name] and its [day] stand beside a line of that [stroke]. */

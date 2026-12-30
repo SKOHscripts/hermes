@@ -296,11 +296,29 @@ a person applies.
   - A project without a delivered release has no corrected chance (R65), so neither shares nor question: the panel gives the
     three dates, and says "The share of each week and the chance by a day come with the first delivered release of this
     project: until then, its dates rest on public projects alone.".
-- **R49.** (ML2) When the person asks "What if" on a release, HERMES computes R21 again under one change, and gives
-  the end and the chance of being late next to those of the release as it is: without the work items the person
-  unticks; with another due date. A scenario is computed for the page and written nowhere. (Two scenarios withdrawn
-  on 2026-12-26, decision 0018: one place more or less, which the model does not read, and the usual additions, which
-  its end already holds.)
+- **R49.** (ML2) When the person asks "What if" on a release that has work items remaining and an end, HERMES computes its
+  end again under one change, and gives it beside that of the release as it is, in the folded panel "What if": without the
+  work items that the person ticks to take out; with another due date; or both. The scenario reads the learned end (R21)
+  when the page shows it, else the corrected one (R64), else that of the trials (`forecast.md` R12), else the projected
+  end alone (`forecast.md` R11): it needs neither a training nor learning on, and whoever may read the page may ask it, a
+  view shared by a link included, which reads the third as it holds no corrected date (R64, R66).
+  - **One sentence first**: what is changed, by how many days the median date comes earlier, and the chance to hold the
+    due date beside what it was: "Without these 4 work items: 12 days earlier, 71 % chance to be on time instead of 48 %.",
+    "Due on 2026-07-15: 91 % chance to be on time instead of 82 %.". When the median date stays: "the date does not move,
+    as the forecast counts whole weeks". When its kind of end has no chance (R65), the median date is compared with the due
+    date asked: "the median date is 10 days after it" or "the median date holds it". Once every work item is taken out:
+    "nothing remains to do.".
+  - **Then the figures**, as it is and with the change: the work items remaining, the due date when it changes, the
+    projected end, the median and the cautious dates and the chance, these three of one kind, which a line names.
+  - **The form** holds the due date and the work items that remain (`forecast.md` R1), the least advanced first, each with a
+    box to tick. The change is in the address of the page, which opens on the panel: it can be sent, and works without
+    script. An empty due date is that of the release; a work item that is not one of those that remain is ignored; a text
+    that is no day gives "A date is written YYYY-MM-DD."; a change that changes nothing, "Nothing changes: tick a work item,
+    or type another due date.".
+  - The pace, the trials, their seed and the correction are those of the page: a change that changes nothing gives the same
+    figures (R16), and taking work out never ends later. A scenario is computed for the page and written nowhere. (Two
+    scenarios withdrawn on 2026-12-26, decision 0018: one place more or less, which the model does not read, and the usual
+    additions, which its end already holds.)
 - **R70.** (ML3, ML16) When R22 or R56 needs to know which work items a release waits for, HERMES runs **trials by
   work item**: each trial draws the remaining time of every open item (R20), starts an item when its blockers are
   done (`dependencies.md`) and a place is free, the places being the median number of items in progress at once over
@@ -505,9 +523,11 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
 
 #### Where a figure comes from (every wave)
 
-- **R66.** When a page shows a figure of this spec, a proposal, or one of the current figures of `forecast.md` R11,
-  R12, R30 and R34, the folded panel "Where this comes from" stands under the figures of the page of a release, and under
-  the table of the list "Releases", without script and without a request (`application-theme.md` R11). It gives each figure of the page, and no other, with four lines in
+- **R66.** When a page shows a figure of this spec, a proposal, or one of the current figures of `forecast.md` R11, R12,
+  R30 and R34, the folded panel "Where this comes from" stands under the figures of the page of a release, and under the
+  table of the list "Releases", without script and without a request (`application-theme.md` R11). It gives each figure
+  of the page, and no other, with the four lines below. What a person asks of the page has no entry of its own: the
+  shares and the chance of R48 and the scenario of R49 read dates and chances that the panel explains. The four lines, in
   this order:
   - **Method**: how it was computed, in one sentence, with the day of the model or the number of trials and the seed.
     For a criterion suggested by the classifier, the words of the work item that weighed most, 5 at most, as they are
@@ -1280,7 +1300,12 @@ the others are planned.
   (`CorrectedDatesPageTest.kt::aSharedPageShowsNeither`).
 - R49: a scenario that changes nothing gives the same end, and removing work never
   ends later (`ScenarioTest.kt::changesNothingWhenNothingChanges`,
-  `ScenarioTest.kt::removingWorkNeverEndsLater`).
+  `ScenarioTest.kt::removingWorkNeverEndsLater`); another due date moves the chance alone, one kind of end for the dates
+  and the chance (`ScenarioTest.kt::anotherDueDateMovesTheChanceAlone`,
+  `ScenarioTest.kt::readsTheBestEndThatThePageShows`); the panel, its sentences, an address that changes nothing or that
+  cannot be read, a project without a delivered release, one without a record and a shared page
+  (`CorrectedDatesPageTest.kt::comparesWhatIf`); 500 work items in less than 200 ms
+  (`ForecastBudgetTest.kt::computesAScenarioInTime`).
 - R64: the corrected dates of known misses; the public releases alone without a past, then beside the first one, with
   their sentences; no chance without a release of the project (R65); a short forecast that counts for more; the current
   dates still there, unchanged; absent with the record off and on a shared page; each tracker by its own past; a date
@@ -1418,7 +1443,9 @@ planned.
   panel says a forecast is multiplied by, `correctedDates(row, samples, correction, holidays)` the dates of a release,
   whose `chanceBy(day)` gives the chance by any day (R65) and `byWeek(until)` the share of each week (R48), and
   `Past` what a figure was worth (`Worth`, `ChanceWorth`). `Origin.kt`: `figuresOf` lists the figures that a page
-  shows, `origins` what each one was worth and what it does not know.
+  shows, `origins` what each one was worth and what it does not know. `Scenario.kt`: `releaseEnd(row, corrected, kind)`
+  gives the end that a page reads first, and `scenario(row, items, change, readiness)` what a release becomes under a
+  `Change`, by the function that gave its readiness.
 - `storage`: `LearningStore.flow(tracker, project)` reads the work items as the forecasts do, without their texts, those
   not delivered and those that left the tracker, and `events(tracker, project, kinds)` their events.
 - `Record.kt` of `app`: `Record.replay()` replays in the background, one replay at a time for the whole base, and answers
@@ -1426,7 +1453,7 @@ planned.
   until the first one ends. A hash of what the replay reads of a project says whether it changed. `openRecord` takes what
   reads the milestones in the cache.
 - `OriginPanel.kt` of `app`: `learned(record, viewer)` is what a page knows of the past, nothing for a shared view;
-  `correctedFigures` and `originPanel` write it, and `byWhen` of `ReleaseQuestions.kt` the panel of R48. `versionDashboard` and the page "Releases" compute the corrected dates
+  `correctedFigures` and `originPanel` write it, and `byWhen` and `whatIf` of `ReleaseQuestions.kt` the panels of R48 and R49. `versionDashboard` and the page "Releases" compute the corrected dates
   with the readiness, on `Dispatchers.Default`.
 
 ### The record of a refresh, as built
@@ -1648,7 +1675,8 @@ version of its format.
   roles", planned.
 - `GET /load` (the new right `load.read`, which no existing role gets by itself).
 - `POST /learning/answer` (the right of the page the proposal is on), for "Not this" and "Not unusual" (R47, R28).
-- `GET /milestones/<id>/what-if` ("delivery"), for the scenarios of R49: a read.
+- `GET /milestones/<title>` ("delivery", `forecast.md` R35) exists, and takes `by`, a day (R48), or `due`, a day, and
+  `without`, the number of a work item, as many times as there are some to take out (R49): a read.
 - `POST /work-items/<number>/blockers` (the right to write the work items), for "Add as blocker" (R51): the one
   new write, which plans the link the mirror already plans (`dependencies.md` R17).
 - The other proposals use the existing `POST /categorisation/<number>`, `POST /links`, `POST /work-items/<number>`,
@@ -1657,12 +1685,13 @@ version of its format.
 
 ### Traceability
 
-The first twelve rows exist; the others are planned.
+The first thirteen rows exist; the others are planned.
 
 | Req. | Code | Tests |
 |------|------|-------|
 | R64, R65, R10 (the weights of the releases) | `PastReleases.kt`, `CorrectedDates.kt`, `Learning.sq`, `2.sqm`, `LearningStore.kt`, `app/Record.kt`, `OriginPanel.kt`, `ReleasePages.kt`, `ReleasePage.kt`, `MilestonesPage.kt` | `PastReleasesTest.kt`, `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt`, `LearningBaseTest.kt` |
 | R48 | `CorrectedDates.kt`, `ReleaseQuestions.kt`, `ReleasePages.kt`, `ReleasePage.kt` | `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt` |
+| R49 | `Scenario.kt`, `ReleaseQuestions.kt`, `ReleasePages.kt`, `ReleasePage.kt` | `ScenarioTest.kt`, `ForecastBudgetTest.kt`, `CorrectedDatesPageTest.kt` |
 | R66 (the figures of a release), R45 (their error) | `Origin.kt`, `OriginPanel.kt`, `Features.kt` | `OriginTest.kt`, `CorrectedDatesPageTest.kt` |
 | R35 (the record, the base and its copies on the page), R8 ("Forget what was learned") | `LearningPage.kt`, `app/Record.kt`, `LearningStore.kt`, `Learning.sq`, `RoleGate.kt`, `ToDoView.kt`, `Main.kt` | `LearningPageTest.kt`, `LearningBaseTest.kt` |
 | R43 (a damaged base set aside) | `app/Record.kt`, `LearningStore.kt` | `BackupTest.kt` |
@@ -1678,7 +1707,7 @@ The first twelve rows exist; the others are planned.
 | R9, R10 (the examples) | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |
 | R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
 | R11 to R19, R45 to R47 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `Survival.kt`, `RelativeError.kt`, `Drift.kt`, `Answers.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `SurvivalTest.kt`, `LearningJobsTest.kt`, `RelativeErrorTest.kt`, `DriftTest.kt`, `AnswersTest.kt` |
-| R20 to R24, R49, R50, R70 | `RemainingTime.kt`, `ReleaseEnd.kt`, `EffortForecast.kt`, `Scenario.kt`, `Progress.kt`, `Drift.kt` | `RemainingTimeTest.kt`, `ReleaseEndTest.kt`, `EffortForecastTest.kt`, `ScenarioTest.kt`, `ProgressTest.kt`, `DriftTest.kt` |
+| R20 to R24, R50, R70 | `RemainingTime.kt`, `ReleaseEnd.kt`, `EffortForecast.kt`, `Progress.kt`, `Drift.kt` | `RemainingTimeTest.kt`, `ReleaseEndTest.kt`, `EffortForecastTest.kt`, `ProgressTest.kt`, `DriftTest.kt` |
 | R66 (the scope growth, the learned figures, the proposals) | `Origin.kt`, `app` (every page with a figure or a proposal) | `OriginTest.kt` |
 | R67 to R69 | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `TrainingRecordTest.kt` |
 | R71 | `WorkableDay.kt`, `app` ("To do", the links, the form of a work item) | `WorkableDayTest.kt` |
@@ -2143,6 +2172,26 @@ The first twelve rows exist; the others are planned.
 - **A duration has no resemblance** (2026-12-27, #277): the design gave each stay of the curve of R20 the weight of its
   resemblance, against R20 and decision 0018. The decision wins: on public trackers the closest texts made the error
   worse (0.045 to 0.052, against 0.045 by age alone). A stay counts by its project and its workflow state.
+- **A scenario reads the end that the page reads first** (2026-12-30, R49): the text had it read the learned end (R21), which
+  asks for a training and 20 past releases, and many installations will have neither. The corrected dates exist for
+  everyone whose project is recorded, and the trials for the others. One kind at a time: corrected dates beside the chance
+  of the trials would say "after the due date" and "95 %" of one release.
+- **A box ticked takes a work item out** (2026-12-30, R49): the text had the person untick what leaves. The change is in the
+  address, so that a scenario works without script and can be sent, and a form sends the boxes that are ticked: with all of
+  them ticked, a release of 700 work items would go past the 8,192 characters that the server reads of an address. Set
+  aside: a form that posts, which a reader and a shared view may not send.
+- **The questions are asked of the page of the release** (2026-12-30, R48, R49), and not of an address of their own as
+  planned: `/milestones/<title>/what-if` is, in a product of several trackers, the page of the release "what-if" of the
+  tracker "<title>". The rights are then those of the page, without a line more.
+- **A share by week is a difference of chances** (2026-12-30, R48), each rounded down as R65 says. Shares rounded one by one
+  would not add up to 100 %, and their sum would contradict the chance above them by a point or two.
+- **26 bars at most** (2026-12-30, R48): half a year, week by week, on a screen of 1280 px with the value over each bar. The
+  cautious date of a release without much past is often further, and a bar then holds 2 weeks or 3. On a phone, over 10
+  bars, their values are in the table alone.
+- **No share without a delivered release of the project** (2026-12-30, R48): the shares add up to a chance, and that of
+  public projects alone was measured no better than a plain share (R65, below). The three dates stay, as those of R64 do.
+- **Neither R48 nor R49 adds a figure to "Where this comes from"** (2026-12-30, R66): they read the corrected dates and
+  chance, whose method, data and record the panel gives already.
 - **Unselected is not excluded** (2026-12-26). `excluded` takes a project out of the base and deletes its
   history (R8); `unselected` only stops it from teaching the others. One key for both would make a trial of the
   selection destroy a history that cannot be read again.
