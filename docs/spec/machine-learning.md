@@ -2588,8 +2588,8 @@ The first twenty rows exist; the others are planned.
     of the cases for the first on projects that had no part in its constants.
   - *"from <day>" and "Learning… (<n> of <m>)"* (R18): a training follows each refresh and takes some seconds, but for that of
     the suggested values, and "Training" says that the first one is running.
-  - *The keys* `replay`, `margin`, `seed` and `minimumExamples` (R11, R16): nobody could say what to put there.
-    `driftFactor` and `ageingDays` go with R46.
+  - *The keys* `replay`, `margin`, `seed` and `minimumExamples` (R11, R16): nobody could say what to put there, and the figures
+    below are what one would need to. `driftFactor` and `ageingDays` go with R46.
   - *The predictions settled, in the usual error* (R45): the replay takes in each release once it is delivered, so that they
     would count twice.
   - *The record of a training that was stopped* (R62): it starts again at the next refresh, and gives nothing to read.
@@ -2597,6 +2597,35 @@ The first twenty rows exist; the others are planned.
 - **What waits for the texts is #222's** (2026-12-30, #220): the work items of other projects (R10, R69), "Training in progress" (R61),
   "Over time", and what R14, R62 and R66 say of a proposal that compares texts. Only the suggested values train for more than
   some seconds (44 to 69 s on a busy machine), no page waits for them, and a list of the projects learned from would always say "this project".
+- **The gate keeps its 5 %, its 50 cases and its 70 %** (2026-12-30, #220, R11). It was replayed as HERMES uses it, on public
+  projects that gave the method no constant (to leave a state, each project with the public curve that the others give): it decides on what had ended before, and what it shows is judged on what comes
+  next, the following releases for R27 (49 projects, 723 releases), the next 26 weeks for R20 (15 projects to leave a state,
+  47 until the closing). The loss is that of § Measures; under 0 is better; between brackets, 95 %, the projects drawn again.
+
+  | In % of the loss | R27 | R20, to leave a state | R20, until the closing |
+  |---|---|---|---|
+  | the learned figure everywhere, against the current one | -14.4 [-19.0; -9.7] | -41.2 [-55.4; -19.3] | -17.0 [-22.1; -12.0] |
+  | the gate, against the current one everywhere | -13.9 [-18.6; -8.9] | -38.7 [-54.8; -13.4] | -15.7 [-20.8; -10.8] |
+  | the gate, against the learned figure everywhere | +0.6 [0.1; 1.3] | +4.2 [0.2; 10.5] | +1.6 [0.1; 3.8] |
+  | refusals after which the current figure was the better one | 19 % of 32 | 26 % of 88 | 39 % of 175 |
+  | a margin of 0 %, against the gate as it is | -0.14 [-0.32; 0.00] | -0.41 [-0.91; -0.001] | -0.23 [-0.59; 0.12] |
+  | a margin of 2 % | -0.11 [-0.25; 0.00] | -0.03 [-0.19; 0.10] | -0.24 [-0.54; -0.002] |
+  | a margin of 20 % | +1.7 [0.4; 3.1] | +0.3 [-1.6; 2.5] | +4.1 [2.2; 6.2] |
+  | a range that held 80 % | +1.0 [0.1; 2.0] | -0.6 [-2.0; 0.1] | +0.9 [0.1; 2.0] |
+
+  - **The gate costs a little there**: after a refusal, the current figure did better next in 19 to
+    39 % of the cases only. These are the projects on which both methods were proven; it is kept for a project that is not like them, which such projects cannot measure.
+  - **The margin stays at 5 %, against the letter of the rule** written before the run: a value changes when another has its
+    whole interval under 0 on one use and is surely worse on none. 0 % and 2 % pass, each on one use, by two thousandths of a
+    percent at most, among 27 comparisons that the rule did not allow for, and it does not say which of the two to take. What
+    they would bring is under half a percent.
+  - A margin of 10 %, 20 or 100 cases, a range that held 0 or 60 %: no sure difference on any use.
+- **Three thresholds are choices, not measures** (2026-12-30, #220):
+  - *30 settled predictions of the last 50, and the band of 70 to 90 %* (R13). Three projects only have the 40 releases that a judgement
+    asks for: marked 5 times and not marked 16 times, the word cannot be judged yet. By count alone, a range that truly holds
+    80 % would be marked by mistake 11 times in 100 with 30 predictions, 5 with 50.
+  - *15 delivered releases to measure what a project brings* (R68).
+  - *7 days without a new work item before a release is said to be ready to close* (R54), a due date that has passed doing as well.
 - **The owner's three answers** (2026-12-24, decision 0012): one base per installation with every project; every
   steering figure that can profit; a small text model shipped, offline.
 - **Approved by the owner on 2026-12-24**, with the recommended answers of the questions that were open: a learning
@@ -2719,7 +2748,7 @@ The first twenty rows exist; the others are planned.
 - **Exports and shared pages unchanged** (2026-12-24): their content is frozen by the conformance fixtures, and a
   figure that has not proven itself should not leave the application.
 - **Thresholds are starting values** (2026-12-24): 60 % of 5 comparable items, 0.8 of
-  right suggestions, 70 to 90 % of reliability, the 5 % margin, the 5
+  right suggestions, 70 to 90 % of reliability and the 5 % margin (replayed on 2026-12-30, above), the 5
   working days a week of a receding end, the 85 % of the wait of a finished item: each is measured on the reference
   base before its wave ships, and the measured value is recorded here. The 0.6 and 0.9 of resemblance written the same
   day are withdrawn (2026-12-26): by words, almost no linked pair reaches 0.6; with one of the models measured, every
