@@ -16,22 +16,30 @@ import com.skohscripts.hermes.core.forecast.FORECAST_SEED
 import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.learning.ADDITIONS
 import com.skohscripts.hermes.core.learning.BaseProject
+import com.skohscripts.hermes.core.learning.CLOSING
+import com.skohscripts.hermes.core.learning.EventKind
+import com.skohscripts.hermes.core.learning.LEAVING
 import com.skohscripts.hermes.core.learning.Measure
 import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.PastRelease
 import com.skohscripts.hermes.core.learning.REPLAYED_KINDS
 import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.Selection
+import com.skohscripts.hermes.core.learning.StayTrial
+import com.skohscripts.hermes.core.learning.Stays
 import com.skohscripts.hermes.core.learning.Trial
 import com.skohscripts.hermes.core.learning.additionsTrial
+import com.skohscripts.hermes.core.learning.closingTrial
 import com.skohscripts.hermes.core.learning.contributions
 import com.skohscripts.hermes.core.learning.copiesToKeep
 import com.skohscripts.hermes.core.learning.copyIsDue
 import com.skohscripts.hermes.core.learning.forecastsOf
+import com.skohscripts.hermes.core.learning.leavingTrial
 import com.skohscripts.hermes.core.learning.mentionRules
 import com.skohscripts.hermes.core.learning.pastReleases
 import com.skohscripts.hermes.core.learning.recording
 import com.skohscripts.hermes.core.learning.selection
+import com.skohscripts.hermes.core.learning.stays
 import com.skohscripts.hermes.core.learning.trackerHistory
 import com.skohscripts.hermes.core.product.FarReader
 import com.skohscripts.hermes.core.product.PartKind
@@ -56,6 +64,7 @@ import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.NewerStoreException
 import com.skohscripts.hermes.storage.NotUpgradedException
+import com.skohscripts.hermes.storage.Prediction
 import com.skohscripts.hermes.storage.ProjectCounts
 import com.skohscripts.hermes.storage.RecordCounts
 import com.skohscripts.hermes.storage.SavedBase
@@ -88,6 +97,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 
 /** The file of the learning base in the data directory, apart from the cache (machine-learning R41). */
@@ -235,6 +245,11 @@ private class SharedBase(
     /** The followed projects, each with a training of its own, and what the last one of the run gave each (machine-learning R18). */
     val learners: MutableSet<BaseProject> = ConcurrentHashMap.newKeySet()
     val trained = ConcurrentHashMap<BaseProject, Trained>()
+    val leaving = ConcurrentHashMap<BaseProject, LearnedStays>()
+    val closing = ConcurrentHashMap<BaseProject, LearnedStays>()
+
+    /** Nothing that a training gave serves any more, once the base is another one. */
+    fun untrain() = listOf(trained, leaving, closing).forEach { it.clear() }
 
     /** What the last replay gave, `null` until the first one of the run ends, and the one that runs. */
     @Volatile
@@ -349,6 +364,7 @@ internal class Record private constructor(
     /** Whether learning is on (machine-learning R1), and then what the last training of the run gave the project, `null` before it. */
     val learns: Boolean get() = shared.learns
     val trained: Trained? get() = if (learns) project?.let(shared.trained::get) else null
+    val remaining: Pair<LearnedStays?, LearnedStays?>? get() = if (learns) project?.let { shared.leaving[it] to shared.closing[it] } else null
 
     /** Has learning [on] or off from now on (machine-learning R1): the job of the training that starts at once, on the releases already replayed, `null` without one. */
     fun learn(on: Boolean): Job? = synchronized(shared) {
@@ -363,11 +379,12 @@ internal class Record private constructor(
         learn(settings?.enabled == true)
     }
 
-    /** Records in the background what a page [said] of a [subject] today by a learned [use] (machine-learning R19): no page waits for it. */
-    fun showed(use: String, subject: String, said: String) {
+    /** Records in the background what a page [said] today by a learned [use], by subject (machine-learning R19): no page waits for it. */
+    fun showed(use: String, said: Map<String, String>) {
         val own = project ?: return
+        if (said.isEmpty()) return
         val day = today()
-        background.launch { writing { if (base.holds(own)) base.recordPrediction(own.tracker, own.project, use, subject, day, said) } }
+        background.launch { writing { if (base.holds(own)) for ((subject, one) in said) base.recordPrediction(own.tracker, own.project, use, subject, day, one) } }
     }
 
     /** The trainings of a [use] for the project that the base keeps, the last first (machine-learning R62). */
@@ -549,30 +566,50 @@ internal class Record private constructor(
             shared.past = shared.replayed(past, held.filter { it.waits }.map { it.project }.toSet())
         }
         if (shared.learns) for (one in held) if (one.project in shared.learners) {
-            train(one.project, one.items, one.events, one.milestones, shared.profiles[one.project]?.dependencies?.nearFinalStates.orEmpty(), cause)
+            val dependencies = shared.profiles[one.project]?.dependencies
+            train(
+                one.project, ADDITIONS, cause, Trial.serializer(), { additionsTrial(shared.past!!.past.releases.filter { it.project == one.project }) },
+                { outcomes(it, one.items, one.events, one.milestones, dependencies?.nearFinalStates.orEmpty()) },
+            ) { trial, said -> shared.trained[one.project] = Trained(today(), trial, worthOf(said)) }
+            trainStays(one.project, one.events, one.waits, dependencies?.workflowStates.orEmpty().isNotEmpty(), cause)
         }
     }
 
     private fun LearningStore.holds(project: BaseProject): Boolean = projects().any { it.tracker == project.tracker && it.project == project.project }
 
     /**
-     * Trains the additions of a [learner] (machine-learning R11, R18, R27): their replay on its past, what became of the ranges
-     * that the pages showed (R19), and the record of the training (R62), of one that fails too.
+     * Trains the time that remains of the work items of a [learner] (machine-learning R20) on its [events]: until they are closed, and with
+     * [states] until they leave theirs. While the history of the tracker is half read ([waits]), those that are still in a state are missing: the last
+     * training serves on, and none runs before a stay has ended.
      */
-    private suspend fun train(learner: BaseProject, items: List<FlowItem>, events: List<RecordedEvent>, milestones: List<Milestone>, nearFinal: List<String>, cause: String) {
+    private suspend fun trainStays(learner: BaseProject, events: List<RecordedEvent>, waits: Boolean, states: Boolean, cause: String) {
+        val stays = stays(turn.withLock { io { base.flow(learner.tracker, learner.project, refused = true) } }, events)
+        val day = kotlinx.datetime.LocalDate.parse(today())
+        suspend fun train(use: String, trained: MutableMap<BaseProject, LearnedStays>, replay: (Stays, Long) -> StayTrial) =
+            train(learner, use, cause, StayTrial.serializer(), { replay(stays, day.toEpochDays()) }, { whatCame(it, stays, day) }) { trial, said -> trained[learner] = LearnedStays(day, stays, trial, worthOfDays(said)) }
+        val halfRead = waits && (events.any { it.fromTracker && it.kind == EventKind.STATE_ENTERED } || stays.states.values.flatten().none { it.end != null })
+        if (states && !halfRead) train(LEAVING, shared.leaving, ::leavingTrial)
+        train(CLOSING, shared.closing, ::closingTrial)
+    }
+
+    /**
+     * Trains a [use] for a [learner] (machine-learning R11, R18): its [replay] on the past of the project, what became of what the pages
+     * said ([came], R19), and the record of the training (R62), of one that fails too. What it gave then [serves], with all that the pages said.
+     */
+    private suspend fun <T> train(learner: BaseProject, use: String, cause: String, report: KSerializer<T>, replay: () -> T, came: (List<Prediction>) -> List<Prediction>, serves: (T, List<Prediction>) -> Unit) {
         val at = now()
         fun run(report: String?, failure: String? = null) = TrainingRun("$at", Duration.between(at, now()).toMillis(), cause, FORECAST_SEED.toLong(), report, failure)
         val (tracker, path) = learner
         try {
-            val trial = additionsTrial(past!!.past.releases.filter { it.project == learner })
-            val over = outcomes(turn.withLock { io { base.predictions(tracker, path, ADDITIONS) } }, items, events, milestones, nearFinal)
+            val trial = replay()
+            val over = came(turn.withLock { io { base.predictions(tracker, path, use) } })
             turn.withLock {
                 io {
                     // What was forgotten meanwhile stays so (R8), here and on a failure.
                     if (!base.holds(learner)) return@io
-                    base.settle(tracker, path, ADDITIONS, over, today())
-                    base.recordTraining(tracker, path, ADDITIONS, run(Json.encodeToString(Trial.serializer(), trial)))
-                    shared.trained[learner] = Trained(today(), trial, worthOf(base.predictions(tracker, path, ADDITIONS)))
+                    base.settle(tracker, path, use, over, today())
+                    base.recordTraining(tracker, path, use, run(Json.encodeToString(report, trial)))
+                    serves(trial, base.predictions(tracker, path, use))
                 }
             }
         } catch (e: CancellationException) {
@@ -580,7 +617,7 @@ internal class Record private constructor(
         } catch (e: Exception) {
             val failure = e.message ?: e::class.java.simpleName
             err("learning base: the training failed: $failure")
-            writing { if (base.holds(learner)) base.recordTraining(tracker, path, ADDITIONS, run(null, failure)) }
+            writing { if (base.holds(learner)) base.recordTraining(tracker, path, use, run(null, failure)) }
         }
     }
 
@@ -990,7 +1027,7 @@ internal class Record private constructor(
         failing = false
         copyFailure = null
         shared.past = null
-        shared.trained.clear()
+        shared.untrain()
         replay(RESTORED)
         Restored(ready.from, content, kept)
     }
@@ -1013,7 +1050,7 @@ internal class Record private constructor(
         }
         copyFailure = null
         shared.past = null
-        shared.trained.clear()
+        shared.untrain()
         replay()
         return deleted
     }

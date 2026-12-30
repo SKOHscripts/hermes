@@ -62,6 +62,9 @@ private const val MARGIN = 0.05
 const val LEAST_HELD = 70
 const val MOST_HELD = 90
 
+/** Whether a learned figure is better than the current one by the margin (machine-learning R11). */
+internal val Scores.beats: Boolean get() = with <= (1 - MARGIN) * without
+
 /** What a replay says of a learned figure (machine-learning R11): shown, and proven here or on the public projects alone; or not shown. */
 enum class Verdict { PROVEN, PUBLIC, REFUSED }
 
@@ -75,7 +78,7 @@ data class Trial(val cases: Int, val releases: Int, val held: Int, val inside: I
     val verdict: Verdict
         get() = when {
             cases < FEWEST_CASES || releases < FEWEST_JUDGED -> Verdict.PUBLIC
-            scores!!.with <= (1 - MARGIN) * scores.without && inside >= LEAST_HELD -> Verdict.PROVEN
+            scores!!.beats && inside >= LEAST_HELD -> Verdict.PROVEN
             else -> Verdict.REFUSED
         }
 }
@@ -103,16 +106,16 @@ fun additionsTrial(releases: List<PastRelease>): Trial {
 private const val FEWEST_SETTLED = 30
 private const val LAST_SETTLED = 50
 
-/** How the ranges that the pages showed stood once the releases were over (machine-learning R13): [held] for that many of the last [releases]. */
-data class Settled(val held: Int, val releases: Int) {
-    val reliable: Boolean get() = held * 100 in LEAST_HELD * releases..MOST_HELD * releases
+/** How what the pages showed stood once it was over (machine-learning R13): [held] for that many of the last [releases], or work items, [most] % at most when it is reliable. */
+data class Settled(val held: Int, val releases: Int, val most: Int = MOST_HELD) {
+    val reliable: Boolean get() = held * 100 in LEAST_HELD * releases..most * releases
 }
 
-/** A range shown on a [day] for a [release], and what the release really [added] once it was over (machine-learning R19). */
-data class Shown(val release: String, val day: LocalDate, val range: Additions, val added: Int)
+/** What was shown on a [day] for a [release], or a work item, and whether it [held] once it was over (machine-learning R19). */
+data class Shown(val release: String, val day: LocalDate, val held: Boolean)
 
-/** What the ranges [shown] were worth, the middle one of each release, the latest releases first; `null` under 30 releases (machine-learning R13). */
-fun settled(shown: List<Shown>): Settled? {
+/** What was [shown] was worth, the middle one of each release, the latest releases first; `null` under 30 releases (machine-learning R13). */
+fun settled(shown: List<Shown>, most: Int = MOST_HELD): Settled? {
     val one = shown.groupBy { it.release }.values.map { days -> days.sortedBy { it.day }.let { it[(it.size - 1) / 2] } }.sortedByDescending { it.day }.take(LAST_SETTLED)
-    return if (one.size < FEWEST_SETTLED) null else Settled(one.count { it.added in it.range }, one.size)
+    return if (one.size < FEWEST_SETTLED) null else Settled(one.count { it.held }, one.size, most)
 }

@@ -129,9 +129,12 @@ internal class Releases(
 /** What a release becomes without [taken] of its work items and with another [due] date, `null` for its own (machine-learning R49): its [row], and its [end], `null` once nothing remains. */
 internal class Scenario(val taken: Int, val due: LocalDate?, val row: Readiness, val end: ReleaseEnd?)
 
+/** The days off of the team around [today] (forecast R3). */
+internal fun Profile.holidays(today: LocalDate): Set<LocalDate> = Workdays.holidaysFor(today, forecast.holidayCountry, forecast.extraHolidays.joinToString(","))
+
 /** What the trials of every release of a team draw from on [today] (forecast R3, R29): its weekly [samples], the [costs] of its states, `null` without workflow, and the [holidays]. */
 internal class TeamPace(profile: Profile, flow: List<FlowItem>, today: LocalDate, durations: List<StateDuration>) {
-    val holidays: Set<LocalDate> = Workdays.holidaysFor(today, profile.forecast.holidayCountry, profile.forecast.extraHolidays.joinToString(","))
+    val holidays: Set<LocalDate> = profile.holidays(today)
     val samples: List<Int> = weeklyThroughputSamples(flow, profile.dependencies?.nearFinalStates.orEmpty(), today.toString(), profile.forecast.sampleWeeks)
     val costs: StateCosts? = profile.dependencies?.workflowStates.orEmpty().let { states -> if (states.isEmpty()) null else stateCosts(durations, flow, states, today) }
 }

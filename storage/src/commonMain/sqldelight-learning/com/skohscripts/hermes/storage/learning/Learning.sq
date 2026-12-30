@@ -2,12 +2,12 @@ itemsOfProject:
 SELECT number, title, description, state, labels, assignees, weight, author, release, parent, created_at, closed_at, due_date, workflow_state, blocked, blockers, not_delivered
 FROM learning_item WHERE tracker = ? AND project = ? ORDER BY number;
 
--- What the forecasts read of the work items of a project, without their texts: neither those closed without being done, nor
--- those that its last refresh no longer listed, which the pages do not count either.
+-- What the forecasts read of the work items of a project, without their texts: not those that its last refresh no longer
+-- listed, which the pages do not count either, nor, while :refused is 0, those closed without being done.
 flowOfProject:
 SELECT number, state, closed_at, workflow_state, release, created_at
 FROM learning_item
-WHERE tracker = :tracker AND project = :project AND not_delivered = 0
+WHERE tracker = :tracker AND project = :project AND not_delivered <= :refused
     AND seen_at = (SELECT max(seen_at) FROM learning_item WHERE tracker = :tracker AND project = :project)
 ORDER BY number;
 

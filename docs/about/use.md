@@ -423,6 +423,15 @@ on your machine; nothing leaves it. While your project has fewer than 50 past ca
 measured on public projects and not on yours. After that, HERMES shows it only if it beats the plain share that your past releases
 gained, and says so when it does not. "Training" gives both, measured on your own past. The same button turns learning off,
 and the pages are then what they were.
+
+**When a work item will leave its state.** With learning on, the form of a work item says, under its title: "state::review for
+12 days. One chance in two that it leaves this state by 2026-04-02, 85 in 100 by 2026-05-11." HERMES reads how long the past work items
+stayed in that state, and counts from the days that this one has already spent there: the longer it waits, the later the days. When
+the day is near, it adds when the work item will be closed. The stuck work items have the same two days under "Team flow", on the
+page "Work items", and so do the work items in progress of "To do", for you alone: no copy of the list takes them. One work item in
+six goes past the second day: it is not a promise. "Where this comes from", on the form, gives the last work items that left the state
+after a longer stay. As above, HERMES says how often such days held, and shows none where a simple count does as well.
+
 Under the table, the folded panel "Roadmap" places the dated releases on one time axis
 and tells which ones overlap, as the table does, where a gap is left between two, and which release holds more than the
 team delivers in its window, with what to carry over to the next one; its line says how many releases are placed, and

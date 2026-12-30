@@ -295,7 +295,7 @@ internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null, insights: (FlowCo
         toDo.list?.let {
             figures(it.plan)
             leftOut(it.models, viewer)
-            p("$SECONDARY sheet-label") { +message("list.sheet", message("copy.full")) }
+            p("$SECONDARY sheet-label") { +message(if (it.remaining.isEmpty()) "list.sheet" else "list.sheet.learned", message("copy.full")) }
             list(it, toDo.today)
             releaseView(listed, toDo.today)
             capacityPanel(listed)
@@ -959,6 +959,18 @@ private fun TABLE.queueRows(list: OneList, queue: InitiativeQueue, named: Boolea
                 td {
                     style = TD
                     +cached?.title.orEmpty()
+                    list.remaining[number]?.let { time ->
+                        span {
+                            // Each copy leaves out what the other says alone, and so what was learned here (machine-learning R20).
+                            for (mark in listOf("data-full-only", "data-brief-only")) attributes[mark] = ""
+                            // The card is a mail, light in both themes: so are the line and its chip.
+                            style = listOf("fill", "text-2").joinToString(" ") { "--$it: ${lightColour(it)};" }
+                            under {
+                                chip(message("additions.learned"))
+                                +" ${time.text()}"
+                            }
+                        }
+                    }
                 }
                 if (queue.solvableColumn) {
                     td {

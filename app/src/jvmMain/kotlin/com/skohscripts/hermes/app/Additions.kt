@@ -1,18 +1,23 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.forecast.FORECAST_SEED
 import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.forecast.Risk
+import com.skohscripts.hermes.core.learning.ADDITIONS
 import com.skohscripts.hermes.core.learning.Additions
+import com.skohscripts.hermes.core.learning.CLOSING
 import com.skohscripts.hermes.core.learning.FEWEST_CASES
 import com.skohscripts.hermes.core.learning.FEWEST_JUDGED
 import com.skohscripts.hermes.core.learning.FEW_RELEASES
 import com.skohscripts.hermes.core.learning.LEAST_HELD
+import com.skohscripts.hermes.core.learning.LEAVING
 import com.skohscripts.hermes.core.learning.OTHERS_WEIGHT
 import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.Settled
 import com.skohscripts.hermes.core.learning.Shown
+import com.skohscripts.hermes.core.learning.StayTrial
 import com.skohscripts.hermes.core.learning.Trial
 import com.skohscripts.hermes.core.learning.Verdict
 import com.skohscripts.hermes.core.learning.gained
@@ -42,7 +47,7 @@ internal fun outcomes(said: List<Prediction>, items: List<FlowItem>, events: Lis
 
 /** What the ranges that the pages [said] were worth, once their releases were over (machine-learning R13). */
 internal fun worthOf(said: List<Prediction>): Settled? =
-    settled(said.mapNotNull { one -> one.outcome?.let { Shown(one.subject, LocalDate.parse(one.day), Json.decodeFromString(Additions.serializer(), one.said), it.toInt()) } })
+    settled(said.mapNotNull { one -> one.outcome?.let { Shown(one.subject, LocalDate.parse(one.day), it.toInt() in Json.decodeFromString(Additions.serializer(), one.said)) } })
 
 /** The sentence on the work items still to come (machine-learning § The page of a release). */
 internal fun additionsText(range: Additions): String = when {
@@ -106,30 +111,57 @@ internal fun additionsOrigin(added: ToBeAdded, waiting: Boolean): List<Pair<Stri
     )
 }
 
-/** What the trainings of the additions measured on the past of the project of each tracker [of], the last first (machine-learning R61, R62): the learned figure beside the current one, with its verdict. */
-internal fun FlowContent.measuredHere(trainings: List<Pair<Reached, List<TrainingRun>>>) {
+/** What a training measured (machine-learning R61, R62), as "Training" says it. */
+private class TrainingSaid(val verdict: Verdict, val text: String)
+
+/** What the [report] of a training of a [use] says; `null` for one of a restored base that this version cannot read. */
+private fun measured(use: String, report: String): TrainingSaid? = runCatching {
+    if (use == ADDITIONS) {
+        val trial = Json.decodeFromString(Trial.serializer(), report)
+        return@runCatching TrainingSaid(
+            trial.verdict,
+            if (trial.verdict == Verdict.PUBLIC) message("training.public", trial.cases, FEWEST_CASES, trial.releases, FEWEST_JUDGED)
+            else trial.scores!!.let { message("training.measured", trial.releases, trial.cases, gap(it.closer), gap(it.closer(it.high)), gap(it.closer(it.low)), trial.held) + if (trial.inside < LEAST_HELD) " " + message("training.measured.held", trial.inside, LEAST_HELD) else "" },
+        )
+    }
+    val trial = Json.decodeFromString(StayTrial.serializer(), report)
+    TrainingSaid(
+        trial.verdict,
+        if (trial.verdict == Verdict.PUBLIC) publicDays(USES.getValue(use), trial).replaceFirstChar { it.lowercase() }
+        else listOfNotNull(
+            trial.scores!!.let { message("training.remaining", trial.items, trial.cases, gap(it.closer), gap(it.closer(it.high)), gap(it.closer(it.low))) },
+            trial.second?.let { if (it < LEAST_HELD) message("training.remaining.under", it, LEAST_HELD) else message("training.remaining.held", it) },
+        ).joinToString(" "),
+    )
+}.getOrNull()
+
+/** The uses that "Training" lists, each with the start of the keys of its messages, in its order (machine-learning § The training page). */
+internal val USES = linkedMapOf(ADDITIONS to "additions", LEAVING to "remaining.leaves", CLOSING to "remaining.closes")
+
+/** Why a [use] of the tracker [of] has no measure yet (machine-learning § Errors and edge cases). */
+private fun waits(of: Reached, use: String): String = when {
+    use == LEAVING && of.profile.dependencies?.workflowStates.isNullOrEmpty() -> message("training.states")
+    use == LEAVING && of.record?.let { it.project in it.past?.waits.orEmpty() } == true -> message(if (Capability.HISTORY in of.tracker.capabilities) "training.history" else "training.nobody")
+    else -> message("training.waits")
+}
+
+/** What the trainings measured on the past of the project of each tracker, by use, the last first (machine-learning R61, R62): the learned figure beside the current one, with its verdict. */
+internal fun FlowContent.measuredHere(trainings: List<Pair<Reached, Map<String, List<TrainingRun>>>>) {
     h2 {
         id = "measured"
         +message("training.measured.heading")
     }
-    for ((of, runs) in trainings) {
+    for ((of, byUse) in trainings) for ((use, runs) in byUse) {
         val ended = runs.firstOrNull { it.failure == null }
-        // A restored base may hold one that this version cannot read.
-        val trial = ended?.report?.let { runCatching { Json.decodeFromString(Trial.serializer(), it) }.getOrNull() }
+        val measured = ended?.report?.let { measured(use, it) }
         p {
-            if (trial != null) {
-                chip(message("training.verdict.${trial.verdict.name.lowercase()}"), when (trial.verdict) { Verdict.PROVEN -> "done"; Verdict.PUBLIC -> null; Verdict.REFUSED -> "watch" })
+            if (measured != null) {
+                chip(message("training.verdict.${measured.verdict.name.lowercase()}"), when (measured.verdict) { Verdict.PROVEN -> "done"; Verdict.PUBLIC -> null; Verdict.REFUSED -> "watch" })
                 +" "
             }
-            +of.said(
-                "${message("training.additions")}${colon()}" + when (trial?.verdict) {
-                    null -> message("training.waits")
-                    Verdict.PUBLIC -> message("training.public", trial.cases, FEWEST_CASES, trial.releases, FEWEST_JUDGED)
-                    else -> trial.scores!!.let { message("training.measured", trial.releases, trial.cases, gap(it.closer), gap(it.closer(it.high)), gap(it.closer(it.low)), trial.held) + if (trial.inside < LEAST_HELD) " " + message("training.measured.held", trial.inside, LEAST_HELD) else "" }
-                },
-            )
+            +of.said("${message(if (use == ADDITIONS) "training.additions" else "${USES.getValue(use)}.name")}${colon()}${measured?.text ?: waits(of, use)}")
         }
-        if (trial != null) p(SECONDARY) { +message("training.measured.day", ended.at.take(10), message("training.cause.${ended.cause}"), "${ended.seed}") }
+        if (measured != null) p(SECONDARY) { +message("training.measured.day", ended.at.take(10), message("training.cause.${ended.cause}"), "${ended.seed}") }
         runs.firstOrNull { it.failure != null }?.let { failed ->
             p {
                 chip(message("learning.failed"), "error")

@@ -64,12 +64,12 @@ class ScopeGrowthTest {
     /** machine-learning R13: from 30 releases on, one range a release, the ranges once shown are reliable when 70 to 90 % of them held. */
     @Test
     fun judgesTheRangesOnceShown() {
-        fun shown(releases: Int, held: Int) = (1..releases).map { Shown("$it", start.plus(it, DateTimeUnit.DAY), Additions(1, 2, 3), if (it <= held) 3 else 4) }
+        fun shown(releases: Int, held: Int) = (1..releases).map { Shown("$it", start.plus(it, DateTimeUnit.DAY), it <= held) }
         assertNull(settled(shown(29, 23)))
         assertEquals(listOf(20 to false, 21 to true, 27 to true, 28 to false), listOf(20, 21, 27, 28).map { held -> settled(shown(30, held))!!.let { it.held to it.reliable } })
         // The last 50 releases, and the middle range of each.
         assertEquals(Settled(30, 50), settled(shown(70, 50)))
-        val days = shown(30, 30).flatMap { one -> listOf(one.copy(added = 9), one.copy(day = one.day.plus(1, DateTimeUnit.DAY)), one.copy(day = one.day.plus(2, DateTimeUnit.DAY), added = 9)) }
+        val days = shown(30, 30).flatMap { one -> listOf(one.copy(held = false), one.copy(day = one.day.plus(1, DateTimeUnit.DAY)), one.copy(day = one.day.plus(2, DateTimeUnit.DAY), held = false)) }
         assertEquals(30, settled(days)!!.held)
         assertFalse(settled(days)!!.reliable)
     }

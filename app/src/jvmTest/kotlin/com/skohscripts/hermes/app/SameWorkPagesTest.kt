@@ -96,7 +96,7 @@ class SameWorkPagesTest {
         application {
             val insights = Insights(trackers, store) { today }
             backlogPage(trackers, store, notice) { today }
-            backlogEdit(trackers, store, notice) {}
+            backlogEdit(trackers, store, notice, {})
             toDoPage(trackers, store, notice, insights = insights) { today }
             themesPages(trackers, store, notice, {}, insights = insights)
             insightsPage(insights, store, notice)

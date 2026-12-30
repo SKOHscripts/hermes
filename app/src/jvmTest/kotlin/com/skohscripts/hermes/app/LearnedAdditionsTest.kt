@@ -152,7 +152,7 @@ class LearnedAdditionsTest {
             assertEquals(emptyList(), trainings())
             for (from in listOf("/learning", TRAINING_PAGE)) {
                 assertEquals(HttpStatusCode.SeeOther, turn(true, from))
-                assertParts(get(from), "Learning is on: the page of a release now says what will probably be added to it.", "Learning is on.", "Turn learning off", *lines.toTypedArray())
+                assertParts(get(from), "Learning is on: the page of a release now says what will probably be added to it, and a work item when it will probably leave its state.", "Learning is on.", "Turn learning off", *lines.toTypedArray())
                 assertTrue(parseProfile(Files.readString(file)).learning!!.enabled)
                 assertParts(get(), "more work items will probably be added before its end")
                 assertEquals(HttpStatusCode.SeeOther, turn(false, from))
