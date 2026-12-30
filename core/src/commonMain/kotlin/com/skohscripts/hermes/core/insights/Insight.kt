@@ -120,12 +120,12 @@ data class InsightItem(
  * The cached [items] of one tracker of the product, [tracker] being its name when the product has others, read through its [profile] and,
  * in a product of several, with its [links] (product R18): without what they wait for unless it is known, [linked] (R17). A blocker
  * outside the trackers read [together] with this one is known by its state alone, and makes wait as a request does. What a person [said] of its
- * labels says which subject each is in (product R65).
+ * labels says which subject each is in (product R65). Of the other trackers, those that a person has [taken] in "To do" are read too (work-queues R43).
  */
 fun insightItems(
     items: List<WorkItem>, profile: Profile, tracker: String?, workItemLink: Regex, requestLink: Regex,
     links: TrackerLinks? = null, linked: Boolean = profile.linksUnread() == null, together: Set<String?> = emptySet(),
-    said: Map<String, String> = emptyMap(),
+    said: Map<String, String> = emptyMap(), taken: Set<ItemRef> = emptySet(),
 ): List<InsightItem> {
     val subjectOf = profile.subjectReader(said)
     // Many work items bear the same few labels.
@@ -138,7 +138,7 @@ fun insightItems(
     val plans = planItems(items.filter { it.state == WorkItemState.OPEN }, dependencies, queues, workItemLink, requestLink, links).associateBy { it.id }
     return items.map { item ->
         val plan = plans[item.number] ?: return@map InsightItem(ItemRef(tracker, item.number), item, subjects = subjects(item))
-        val (read, outside) = links?.blockers?.get(item.number)?.elsewhere.orEmpty().partition { it.ref?.tracker in together }
+        val (read, outside) = links?.blockers?.get(item.number)?.elsewhere.orEmpty().partition { it.ref?.tracker in together || it.ref in taken }
         InsightItem(
             ref = ItemRef(tracker, item.number),
             item = item,

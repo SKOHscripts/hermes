@@ -445,7 +445,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   version 16, with rows in each of their tables, open at the current version with every row as it was
   (`StorageTest.kt::losesNothingWhenTheSubjectsCome`, `StorageTest.kt::losesNothingWhenTheReleasesCome`,
   `StorageTest.kt::losesNothingWhenTheAnswersCome`, `StorageTest.kt::losesNothingWhenThePeopleCome`,
-  `StorageTest.kt::losesNothingWhenTheOutcomesCome`).
+  `StorageTest.kt::losesNothingWhenTheOutcomesCome`, `StorageTest.kt::losesNothingWhenWhatIsTakenComes`).
 - R36: a file in clear and an encrypted one, each with rows in every table, give one copy that holds them and opens with
   the key of the file only, a second start, a new file and a current one none
   (`UpgradeCopiesTest.kt::keepsACopyBeforeAnUpgrade`); each version from the first gives its copy
@@ -712,6 +712,7 @@ version is the number of migration files.
 | 15 | `14.sqm` | `person_answer` (`id` integer, the key, in the order given; `tracker`, `username`, `other_tracker`, `other_username` texts; `same` 1 or 0; `day` text; one row for the two accounts, in either order): what the administrator said of two accounts, one person or two (`product.md` R74) |
 | 16 | `15.sqm` | nothing: HERMES 1.4.0 writes in `insight_seen` and `insight_answer` a kind of insight that HERMES 1.3.0 fails on (§ Decisions and pitfalls) |
 | 17 | `16.sqm` | `insight_outcome` (`id` integer, the key, in the order given and never given twice; `kind`, `subject` texts; `document`, the outcome as JSON): what an answer to an insight became, one row at most without an outcome for a `kind` and a `subject` (`insights.md` R13) |
+| 18 | `17.sqm` | `taken_item` (`tracker`, `project` texts, `number` integer, the key; `name` text, the name of the tracker; `title`, `day` texts; `role` text or null): the work items that a person took in "To do" (`work-queues.md` R43); a refresh keeps them all |
 
 The version is SQLite's `PRAGMA user_version`.
 
@@ -782,7 +783,7 @@ The version is SQLite's `PRAGMA user_version`.
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R4 | `LocalStore.kt` (`open`), `0.sqm`, `1.sqm`, `2.sqm`, `11.sqm`, `12.sqm`, `13.sqm`, `14.sqm`, `15.sqm`, `16.sqm` | `StorageTest.kt` |
+| R1 to R4 | `LocalStore.kt` (`open`), `0.sqm`, `1.sqm`, `2.sqm`, `11.sqm`, `12.sqm`, `13.sqm`, `14.sqm`, `15.sqm`, `16.sqm`, `17.sqm` | `StorageTest.kt` |
 | R36 | `UpgradeCopies.kt`, `LocalStore.kt` (`open`), `Encrypting.kt` | `UpgradeCopiesTest.kt` |
 | R37 | `UpgradeCopies.kt` (`prune`), `LocalStore.kt` (`copyBefore`), `Store.kt` (`openStore`), `Lock.kt` (`lockPages`) | `UpgradeCopiesTest.kt`, `StoreTest.kt`, `LockTest.kt` |
 | R5 to R8 | `LocalStore.kt`, `DescriptionBackup.sq` | `StorageTest.kt` |

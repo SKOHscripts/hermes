@@ -2,9 +2,12 @@ package com.skohscripts.hermes.core.queues
 
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.dependencies.DependencyItem
+import com.skohscripts.hermes.core.dependencies.blockerStatus
 import com.skohscripts.hermes.core.dependencies.declaredBlockers
 import com.skohscripts.hermes.core.dependencies.priorityLevel
 import com.skohscripts.hermes.core.dependencies.sectionFormat
+import com.skohscripts.hermes.core.product.ItemAddress
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.NEXT_TO_START
@@ -78,6 +81,23 @@ fun planItems(items: List<WorkItem>, dependencies: DependencySettings, queues: W
         )
     }
 }
+
+/** A work item that a person took in "To do" from a tracker that is not in it (work-queues R43): the name of its [tracker] and its [title] as they were, the [role] that took it, `null` while none signs in, and the [day]. */
+data class TakenItem(val item: ItemAddress, val tracker: String, val title: String, val role: String?, val day: String)
+
+/**
+ * The open ones of [items] that a person took from this tracker, by number ([taken], work-queues R43): of what each waits for there, only what is not
+ * lifted, since the list holds nothing else of the tracker; and no label leaves out what a person took.
+ */
+fun takenItems(items: List<WorkItem>, taken: Set<Long>, dependencies: DependencySettings, queues: WorkQueueSettings, workItemLink: Regex, requestLink: Regex, links: TrackerLinks? = null): List<PlanItem> {
+    val read = items.associateBy { it.number }
+    fun lifted(number: Long) = read[number]?.let { blockerStatus(DependencyItem(number, it.state == WorkItemState.OPEN, labels = it.labels), dependencies.nearFinalStates).lifted } == true
+    return planItems(taken.mapNotNull(read::get).filter { it.state == WorkItemState.OPEN }, dependencies, queues, workItemLink, requestLink, links)
+        .map { one -> one.copy(blockedBy = one.blockedBy.filterNot(::lifted), leftOut = emptyList()) }
+}
+
+/** These rules for the work items taken from a tracker (work-queues R43): one without state is ready to start, and what one lacks is for the team of its tracker to say. */
+fun QueueRules.ofTaken(): QueueRules = copy(withoutState = Queue.NEXT_TO_START, untold = AnomalyKind.entries.toSet() - AnomalyKind.BLOCKED_STATE_WITHOUT_BLOCKER)
 
 /** The state among [workflowStates] that [labels] name, without case; the most advanced one wins when they name two. */
 fun workflowState(labels: List<String>, workflowStates: List<String>): String? =

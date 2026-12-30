@@ -36,8 +36,14 @@ import java.time.LocalDate
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** What the insights read (insights § The kinds): the [items] of each tracker, the trackers where what waits for what is [unread], each with the reason (R17), and the [links] of the others with one another (R15). */
-internal class ItemsRead(val items: Map<Reached, List<InsightItem>>, val unread: Map<Reached, LinksUnread>, val links: Map<Reached, TrackerLinks>) {
+/**
+ * What the insights read (insights § The kinds): the [items] of each tracker, the trackers where what waits for what is [unread], each with the reason (R17), and the [links] of the others
+ * with one another (R15); the facts read those [taken] in "To do" from another tracker too.
+ */
+internal class ItemsRead(val items: Map<Reached, List<InsightItem>>, val unread: Map<Reached, LinksUnread>, val links: Map<Reached, TrackerLinks>, taken: List<InsightItem>) {
+    /** What the facts are about. */
+    val all: List<InsightItem> = items.values.flatten() + taken
+
     /** The work items of each tracker, as the cache holds them. */
     val cached: Map<Reached, List<WorkItem>> by lazy { items.mapValues { (_, those) -> those.map { it.item } } }
 }
@@ -82,7 +88,7 @@ internal class Insights(private val product: List<Reached>, private val store: L
     private val computing = Mutex()
     private var kept: Pair<List<Any?>, Found>? = null
 
-    fun of(item: InsightItem): Reached = trackers.first { it.name == item.ref.tracker }
+    fun of(item: InsightItem): Reached = product.first { it.name == item.ref.tracker }
 
     /** What the facts say now: computed again when the cache or the day has changed since. */
     suspend fun current(): Found = computing.withLock {
@@ -96,29 +102,41 @@ internal class Insights(private val product: List<Reached>, private val store: L
     suspend fun weigh() = effects.compute(current().insights.map { it.insight })
 
     private suspend fun itemsRead(): ItemsRead {
+        val taken = withContext(Dispatchers.IO) { store.taken(product) }
+        val some = taken.here.filterKeys { it !in trackers }
+        val here = trackers + some.keys
         val (cached, links, unread) = withContext(Dispatchers.IO) {
-            val cached = trackers.associateWith { store.workItemsOf(it) }
-            Triple(cached, store.linksOf(product, cached), trackers.mapNotNull { one -> one.profile.linksUnread(store.keepsLinks(one))?.let { one to it } }.toMap())
+            val cached = here.associateWith { taken.items(it, store) }
+            Triple(cached, store.linksOf(product, cached), here.mapNotNull { one -> one.profile.linksUnread(store.keepsLinks(one))?.let { one to it } }.toMap())
         }
-        val said = withContext(Dispatchers.IO) { trackers.associateWith(store::subjectLabels) }
+        val said = withContext(Dispatchers.IO) { here.associateWith(store::subjectLabels) }
         val together = trackers.map { it.name }.toSet()
+        val refs = some.flatMap { (one, those) -> those.keys.map(one::ref) }.toSet()
         val items = cached.mapValues { (one, items) ->
-            insightItems(items, one.profile, one.name, one.profile.deliveryTracker.workItemLink, one.profile.requestLink, links[one], one !in unread, together, said.getValue(one))
+            insightItems(items, one.profile, one.name, one.profile.deliveryTracker.workItemLink, one.profile.requestLink, links[one], one !in unread, together, said.getValue(one), refs)
         }
-        return ItemsRead(items, unread, links)
+        return ItemsRead(items.filterKeys { it in trackers }, unread.filterKeys { it in trackers }, links, some.keys.flatMap { takenOf(items.getValue(it), refs) })
+    }
+
+    /** Those of the [items] of a tracker that are [taken] in "To do" (work-queues R43): what one waits for there, and that nobody took, makes it wait as a request does. */
+    private fun takenOf(items: List<InsightItem>, taken: Set<ItemRef>): List<InsightItem> {
+        val lifted = items.filter { it.lifted }.map { it.ref }.toSet()
+        return items.filter { it.ref in taken }.map { one ->
+            val (outside, read) = one.blockers.partition { it.tracker == one.ref.tracker && it !in taken }
+            one.copy(blockers = read, requests = one.requests || !lifted.containsAll(outside))
+        }
     }
 
     private suspend fun found(day: String, compared: Compared?, signed: Signed?, upToDate: Boolean): Found {
         val answers = withContext(Dispatchers.IO) { store.answersOf(product.map { it.profile }) }
         val read = itemsRead()
-        val items = read.items.values.flatten()
-        val works = sameWorks(compared?.found.orEmpty(), items.associate { it.ref to it.item }, answers.apart, answers.same)
-        val facts = facts(items, day, settings.holdsAtLeast, kinds, works).map { one -> effects.weigh(one) { it.stands(read) } }
+        val works = sameWorks(compared?.found.orEmpty(), read.all.associate { it.ref to it.item }, answers.apart, answers.same)
+        val facts = facts(read.all, day, settings.holdsAtLeast, kinds, works).map { one -> effects.weigh(one) { it.stands(read) } }
         val named = byWeight(facts + stillHeld(signed, read)).associateBy { it.fact.kind to subjectOf(it) }
         // Until the texts are compared, a K3 that is not found is not one that left; nor is a sign until the signs are drawn on what is read now.
         val unknown = setOfNotNull(InsightKind.K3.takeIf { compared == null && same.compares }, InsightKind.K4.takeIf { signed?.unread.orEmpty().containsValue(SignUnread.READING) }) + if (upToDate) emptySet() else kinds.filter { it.predicts }
         val since = withContext(Dispatchers.IO) { store.seeInsights(named.keys, day, unknown) }
-        return Found(items.size, named.map { (name, one) -> Pointed(one, name.second, LocalDate.parse(since.getValue(name))) }, read.unread, read.links, signed)
+        return Found(read.items.values.sumOf { it.size }, named.map { (name, one) -> Pointed(one, name.second, LocalDate.parse(since.getValue(name))) }, read.unread, read.links, signed)
     }
 
     /** What was [signed] and is still true of what is [read] now, while the signs are drawn again: the same work left in a release due on the same day, or work items whose state, release and labels are the same. */
@@ -160,7 +178,7 @@ internal class Insights(private val product: List<Reached>, private val store: L
     private fun LocalStore.keepsLinks(one: Reached) = one.takesLinks && linksRead(one.profile.deliveryTracker)
 
     /** The address of a [tracker] and its project, which outlive the name that the profile gives it. */
-    fun at(tracker: String?): String = trackers.first { it.name == tracker }.profile.deliveryTracker.let { "${it.apiUrl} ${it.project}" }
+    fun at(tracker: String?): String = product.first { it.name == tracker }.profile.deliveryTracker.let { "${it.apiUrl} ${it.project}" }
 
     /** What names [one] from one computation to the next: its fact and the work items or the release it is about, or the trackers it was read in and its theme or type, by the address of their tracker, which outlives the name that the profile gives it. */
     private fun subjectOf(one: Insight): String {

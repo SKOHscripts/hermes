@@ -165,6 +165,7 @@ writes there, its token, when it was last read, and "Change". To add one:
    says why, and what to do.
 3. Say what you do with this tracker. "We work in it" ticks every box. "We follow it" is for the tracker of another team:
    HERMES reads its links and says when its work items may end, keeps them out of your "To do", and writes nothing there.
+   You can still put one of its work items in "To do" when you want it there.
    Then change each box as you like: the sentence under it says what it does.
 4. Press "Add this tracker", then "Restart HERMES".
 
@@ -659,10 +660,14 @@ list for a message to the team: all of it, or only the next developments and ana
 With several trackers, the page is one list for them all: each step holds the work items of every tracker. Within a
 step, a work item comes after the one of another tracker that it waits for, and the page says how it compares the
 priorities of each. The filter "Tracker" gives back the list of one of them, with its own settings.
+When a tracker is not in "To do", you can still take one of its work items: press "Put in “To do”" on its form, beside it
+on "Links" or in a search of similar work, or write its name in the panel "Taken from another tracker", under the list. It
+takes its place among the others, with the day you took it and your role, until it is closed or you press "Give back".
+Nothing changes in its tracker.
 Under the figures, the page shows that list as a mail displays it: first how it is built, with the share of the places
 that each initiative gets, then the queues. The last column of a queue names what a work item unblocks, comes after
 or still waits for, and is empty when nothing ties it to another.
-Three folded panels follow the list: the same work items grouped by release and by theme, with a copy button of
+Folded panels follow the list: the same work items grouped by release and by theme, with a copy button of
 their own; "Capacity", which compares, for each dated release, the rate its remaining work needs with what the team
 delivers a week, and says which releases are overdue or above that throughput; and "Settings of this page", where
 you choose how many lines each queue shows and which initiatives come first.

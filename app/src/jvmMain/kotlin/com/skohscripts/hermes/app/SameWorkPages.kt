@@ -283,17 +283,20 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
         val near = item?.let { same.closest(ref!!, named) }
         val answers = if (item == null) emptyList() else withContext(Dispatchers.IO) { store.answersOf(profiles) }.filter { ref in it.pair }
         val held = withContext(Dispatchers.IO) { links.held(answers, cached) }
+        val taking = call.taking(trackers, store)
+        val said = notice.take()
         call.respondHtml {
             pageHead(message("closest.pageTitle"))
             page("/product", call.viewer, WIDE) {
                 pageTitle(message("closest.heading"), line = null) { a(href = "/product", classes = LINK_BUTTON) { +message("closest.back") } }
+                lastNotice(said, call.viewer)
                 closestForm(asked)
                 when {
                     asked.isEmpty() -> return@page
                     item == null -> empty(message("closest.unknown", asked))
                     near == null -> empty(message("sameWork.comparing"))
                     else -> {
-                        if (near.isEmpty()) empty(message("closest.none", asked)) else closestTable(ref!!, item, near, cached, answers, held, links.takeIf { call.writes })
+                        if (near.isEmpty()) empty(message("closest.none", asked)) else closestTable(ref!!, item, near, cached, answers, held, links.takeIf { call.writes }, taking)
                         if (call.writes) otherForm(ref!!, with, message(if (known(ItemRef.parse(with)) == null) "closest.unknown" else "closest.sameTracker", with).takeIf { with.isNotEmpty() && named == null })
                     }
                 }
@@ -337,7 +340,7 @@ private fun FlowContent.otherForm(ref: ItemRef, asked: String, wrong: String?) {
 }
 
 /** The work items [near] to [ref], each with the form that says what the two are, or with what was said of them (product R72); without form when [links] is `null`, for who may not write. */
-private fun FlowContent.closestTable(ref: ItemRef, item: WorkItem, near: List<Close>, cached: Map<ItemRef, WorkItem>, answers: List<Answer>, held: Map<Answer, LinkPlace>, links: ConfirmedLinks?) {
+private fun FlowContent.closestTable(ref: ItemRef, item: WorkItem, near: List<Close>, cached: Map<ItemRef, WorkItem>, answers: List<Answer>, held: Map<Answer, LinkPlace>, links: ConfirmedLinks?, taking: Taking?) {
     p { far(far(ref, item), titled = true) }
     val columns = listOfNotNull(
         Column<Close>(message("product.column.item"), Kind.MAIN) { far(far(it.ref, cached.getValue(it.ref)), titled = true) },
@@ -351,6 +354,7 @@ private fun FlowContent.closestTable(ref: ItemRef, item: WorkItem, near: List<Cl
                     hiddenInput(name = "by") { value = "hand" }
                     pairAnswer(ref, one.ref, "same", links)
                 }
+                taking?.offer(this, one.ref, cached[one.ref])
             }
         },
     )

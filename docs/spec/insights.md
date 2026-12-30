@@ -255,6 +255,9 @@ changes, what to do, and how often it was right. The person reads five lines, an
     the links that the trackers hold.
   - A blocker that the page does not read, outside the product or in a tracker that it leaves out, makes wait as a
     request does, as long as it is open.
+  - Of a tracker that the page leaves out, the work items taken in "To do" (`work-queues.md` R43) are read by K1 to K3, and by these alone. What one
+    of them waits for in its tracker, and that nobody took, makes it wait as a request does. Once it is closed it is read no more, and
+    what came of an insight about it is still told (R13).
   - In lot 1, K3 is the kind that needs two trackers.
   - K5 to K8 are computed over the work items of the whole product first. A sign that the whole does not show is looked
     for in each tracker, and those that show it make one insight, over them alone, or one each where they do not show it together; the others

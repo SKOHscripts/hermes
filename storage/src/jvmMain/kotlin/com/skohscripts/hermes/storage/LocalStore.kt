@@ -28,6 +28,7 @@ import com.skohscripts.hermes.core.product.PartKind
 import com.skohscripts.hermes.core.product.ProductRelease
 import com.skohscripts.hermes.core.product.ReleasePart
 import com.skohscripts.hermes.core.product.Said
+import com.skohscripts.hermes.core.queues.TakenItem
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.storage.db.HermesDatabase
@@ -333,7 +334,7 @@ class LocalStore private constructor(
     /** How many entries the project has (storage R22). */
     fun historySize(tracker: String, project: String): Long = database.historyQueries.countOfProject(tracker, project).executeAsOne()
 
-    /** How often the cached work items, what a refresh read beside them, their links, what a person said of two of them or a product release have changed since the store was opened (insights R6, product R23, R68): it moves once a change is written. */
+    /** How often the cached work items, what a refresh read beside them, their links, what a person said of two of them, which ones were taken in "To do" or a product release have changed since the store was opened (insights R6, product R23, R68, work-queues R43): it moves once a change is written. */
     val changes: Long get() = changed.get()
 
     /** The day, `YYYY-MM-DD`, on which HERMES first saw each insight [inForce] on [today], by kind and subject (insights R6): those that left are forgotten, but for the kinds [unknown] for now. */
@@ -423,6 +424,21 @@ class LocalStore private constructor(
 
     private fun forget(one: ItemAddress, other: ItemAddress) {
         for ((a, b) in listOf(one to other, other to one)) database.proposalQueries.forget(a.tracker, a.project, a.number, b.tracker, b.project, b.number)
+    }
+
+    /** The work items that a person took in "To do" (work-queues R43), in the order they were. */
+    fun takenItems(): List<TakenItem> = database.takenQueries.taken { tracker, project, number, name, title, role, day -> TakenItem(ItemAddress(tracker, project, number), name, title, role, day) }.executeAsList()
+
+    /** Keeps that a person took [one] in "To do" (work-queues R43); one taken before stays as it was. */
+    fun take(one: TakenItem) {
+        database.takenQueries.take(one.item.tracker, one.item.project, one.item.number, one.tracker, one.title, one.role, one.day)
+        changed.incrementAndGet()
+    }
+
+    /** Forgets that [item] was taken (work-queues R43). */
+    fun giveBack(item: ItemAddress) {
+        database.takenQueries.giveBack(item.tracker, item.project, item.number)
+        changed.incrementAndGet()
     }
 
     /** What was said of two accounts (product R74), the last answer last. */

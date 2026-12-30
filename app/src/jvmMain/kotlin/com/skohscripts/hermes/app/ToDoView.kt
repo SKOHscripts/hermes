@@ -266,7 +266,7 @@ internal fun FlowContent.pagesNav(current: String, viewer: Viewer? = null) {
 }
 
 /** The "To do" page (work-queues R22 to R33, R38, R39), with one list for its trackers (product R45) and a block for each in its folded panels (product R43). */
-internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null, insights: (FlowContent.() -> Unit)? = null) {
+internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null, insights: (FlowContent.() -> Unit)? = null, writes: Boolean = false) {
     pageHead(message("toDo.title"))
     page("/to-do", viewer) {
         val shown = toDo.shown
@@ -291,19 +291,27 @@ internal fun HTML.toDoView(toDo: ToDo, viewer: Viewer? = null, insights: (FlowCo
         notInThisPage(toDo.notHere)
         oldReadingsLine(toDo.old)
         lastNotice(toDo.notice, viewer)
-        if (shown.isEmpty()) return@page
+        leftItems(toDo.taken.left, writes)
+        val takenPanel: FlowContent.() -> Unit = { if (toDo.takenFrom.isNotEmpty()) takenPanel(toDo.taken, toDo.takenFrom, writes) }
+        if (shown.isEmpty()) {
+            takenPanel()
+            return@page
+        }
         trackerForm("/to-do", toDo.names, toDo.kept)
-        for (model in shown) lacking(model, model.of in toDo.reading, viewer)
+        // The pace and the settings of a tracker are not asked for the few work items taken from it (R43).
+        val (some, whole) = shown.partition { it.taken != null }
+        for (model in whole) lacking(model, model.of in toDo.reading, viewer)
         insights?.invoke(this)
         toDo.list?.let {
             figures(it.plan)
             leftOut(it.models, viewer)
             p("$SECONDARY sheet-label") { +message(if (it.remaining.isEmpty()) "list.sheet" else "list.sheet.learned", message("copy.full")) }
             list(it, toDo.today)
-            releaseView(listed, toDo.today)
-            capacityPanel(listed)
         }
-        settingsPanel(shown, toDo.kept, toDo.list)
+        takenPanel()
+        if (listed.isNotEmpty()) releaseView(listed, toDo.today)
+        (listed - some.toSet()).takeIf { it.isNotEmpty() }?.let { capacityPanel(it) }
+        if (whole.isNotEmpty()) settingsPanel(whole, toDo.kept, toDo.list)
         if (listed.isNotEmpty()) script { unsafe { +COPY_SCRIPT } }
     }
 }
@@ -316,10 +324,10 @@ internal val ToDoModel.bearsNoState: Boolean get() {
 private val ToDoModel.stateQueues: Map<Queue, List<String>> get() = queueRules(dependencies, queues).stateQueues
 
 /** Whether the short copy, which holds two queues, has something to take of the tracker: a state that feeds one of them (work-queues R23). */
-private val ToDoModel.inBrief: Boolean get() = BRIEF.any { !stateQueues[it].isNullOrEmpty() || (it == Queue.NEXT_TO_START && queues.withoutState != null) }
+private val ToDoModel.inBrief: Boolean get() = taken != null || BRIEF.any { !stateQueues[it].isNullOrEmpty() || (it == Queue.NEXT_TO_START && queues.withoutState != null) }
 
 /** Whether the queue "Next to start" says what is ready: the profile feeds it, with an item without state or with states that the open work items bear (skeleton R36). */
-internal val ToDoModel.saysWhatIsReady: Boolean get() = !of.profile.asksForState || (!stateQueues[Queue.NEXT_TO_START].isNullOrEmpty() && !bearsNoState)
+internal val ToDoModel.saysWhatIsReady: Boolean get() = taken != null || !of.profile.asksForState || (!stateQueues[Queue.NEXT_TO_START].isNullOrEmpty() && !bearsNoState)
 
 /** That the tracker of [model] has no open work item to show (work-queues R24), or what its queues lack to sort them, outside what a copy takes (R23); HERMES may be [reading] it by itself (product R52). */
 private fun FlowContent.lacking(model: ToDoModel, reading: Boolean, viewer: Viewer?) {
@@ -402,7 +410,7 @@ private fun FlowContent.leftOut(models: List<ToDoModel>, viewer: Viewer?) {
  * return to the trackers [kept]; what the [list] of several trackers makes of them comes first (product R45).
  */
 private fun FlowContent.settingsPanel(shown: List<ToDoModel>, kept: List<String>, list: OneList?) = fold("to-do-settings", message("toDo.settings"), message("toDo.settings.holds")) {
-    val several = list?.takeIf { it.several }
+    val several = list?.takeIf { one -> one.models.count { it.taken == null } > 1 }
     if (several != null) p { +"${limited(several.plan.queueLimit)} ${message("toDo.settings.several", several.plan.otherWeight)}" }
     val subjects = if (shown.size > 1) subjectsOf(shown.map { it.subjects }).filter { it.shared }.map { it.name } else emptyList()
     for (model in shown) {
@@ -737,7 +745,10 @@ private fun FlowContent.plan(list: OneList) {
             style = BULLET
             +message(key, *arguments)
         }
-        if (list.several) rule("how.trackers", false, list.models.joinToString(", ") { it.of.name.orEmpty() })
+        val (some, whole) = list.models.partition { it.taken != null }
+        fun named(models: List<ToDoModel>) = models.joinToString(", ") { it.of.name.orEmpty() }
+        if (whole.size > 1) rule("how.trackers", false, named(whole))
+        if (whole.isNotEmpty() && some.isNotEmpty()) rule("how.taken", false, named(some))
         rule("how.queues", full = true)
         if (list.models.any { it.dependencies.nearFinalStates.isNotEmpty() }) rule("how.almostFinished", full = true)
         if (named) rule("how.sharing")
@@ -959,6 +970,13 @@ private fun TABLE.queueRows(list: OneList, queue: InitiativeQueue, named: Boolea
                 td {
                     style = TD
                     +cached?.title.orEmpty()
+                    list.of(number).taken?.get(numberOf(number))?.let { one ->
+                        br
+                        span {
+                            style = DIM
+                            +one.said()
+                        }
+                    }
                     list.remaining[number]?.let { time ->
                         span {
                             // Each copy leaves out what the other says alone, and so what was learned here (machine-learning R20).

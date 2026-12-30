@@ -423,6 +423,8 @@ internal fun Application.linksPage(
             }
             val suffix = profile.dependencies?.releaseSuffix.orEmpty()
             val releaseOf = { version: String -> version.takeIf { it in releases } ?: conventionRelease(version, suffix).takeIf { it in releases } }
+            val taking = of?.let { call.taking(listOf(it), store) }
+            val offer: FlowContent.(Long) -> Unit = { number -> taking?.offer(this, of.ref(number), cached[number]) }
             call.respondHtml {
                 pageHead(message("links.pageTitle"))
                 page("/links", call.viewer) {
@@ -487,14 +489,14 @@ internal fun Application.linksPage(
                         if (query.view == LinkView.WORK_ITEMS) {
                             val targeted = linkedWorkItems(recorded, listed.map { it.link }, profile.requestTracker?.solvableStatuses.orEmpty())
                             if (targeted.isNotEmpty()) {
-                                workItemTable(targeted, cached, profile.dependencies?.requestAddress)
+                                workItemTable(targeted, cached, profile.dependencies?.requestAddress, offer)
                             } else if (listed.isNotEmpty()) {
                                 empty(message("links.workItems.none"))
                             }
                         } else {
                             groupRows(listed, query.byVersion).forEachIndexed { index, (name, group) ->
                                 val caption = message("links.group", name ?: message(if (query.byVersion) "links.noVersion" else "links.noBatch"), group.size)
-                                linkTable(group, caption, cached, profile.dependencies?.requestAddress, query, requests != null, stakeholders, id = "links".takeIf { index == 0 }, releaseOf = releaseOf, tracker = of?.name, searches = Part.BACKLOG in delivery.parts && call.viewer.searches())
+                                linkTable(group, caption, cached, profile.dependencies?.requestAddress, query, requests != null, stakeholders, id = "links".takeIf { index == 0 }, releaseOf = releaseOf, tracker = of?.name, searches = Part.BACKLOG in delivery.parts && call.viewer.searches(), offer = offer)
                             }
                         }
                     }
@@ -734,7 +736,7 @@ private fun FlowOrPhrasingContent.subRequestMark() = span {
  * The view by work item (links R26): each work item that the listed links target, with every request that targets
  * it and what to check, after the sentence that says why. A row is a work item, so it has no form of a link.
  */
-private fun FlowContent.workItemTable(workItems: List<LinkedWorkItem>, cached: Map<Long, WorkItem>, requestAddress: String?) {
+private fun FlowContent.workItemTable(workItems: List<LinkedWorkItem>, cached: Map<Long, WorkItem>, requestAddress: String?, offer: FlowContent.(Long) -> Unit) {
     note { +message("links.workItems.hint") }
     cardTable(message("links.workItems.caption", workItems.size)) {
         thead {
@@ -745,7 +747,10 @@ private fun FlowContent.workItemTable(workItems: List<LinkedWorkItem>, cached: M
         tbody {
             for (workItem in workItems) {
                 tr {
-                    td { target(workItem.number, cached[workItem.number]) }
+                    td {
+                        target(workItem.number, cached[workItem.number])
+                        offer(workItem.number)
+                    }
                     td {
                         for (link in workItem.links) {
                             div {
@@ -786,6 +791,8 @@ private fun FlowContent.linkTable(
     tracker: String?,
     /** Whether a request without work item leads to the search of similar work (machine-learning R31). */
     searches: Boolean,
+    /** What puts a work item in "To do" (work-queues R43). */
+    offer: FlowContent.(Long) -> Unit,
 ) = cardTable(caption, id = id) {
     val owner = stakeholders.first { it.owner }.id
     val back = query.query
@@ -859,7 +866,10 @@ private fun FlowContent.linkTable(
                             +message("similar.heading")
                         }
                     }
-                    for (number in link.workItems) div { target(number, cached[number]) }
+                    for (number in link.workItems) div {
+                        target(number, cached[number])
+                        offer(number)
+                    }
                 }
                 for (stakeholder in stakeholders) td { span(MONO) { +(link.reviews[stakeholder.id]?.priority?.toString() ?: "·") } }
                 td {

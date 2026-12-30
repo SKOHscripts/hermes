@@ -67,7 +67,7 @@ Once an administrator exists, reading the links and changing them each need thei
   "#<number>" in the monospace, linked to the cached item's address and followed by its title, and by the green chip
   "closed" when it is closed, a number the cache does not hold shown alone, and "no work item", in the secondary
   colour, for none, then, when the request has a subject, "Look for similar work" (`machine-learning.md` R31), for who may read the work
-  items; and "Edit", a menu (`application-theme.md` R13) named "Edit the link of request #<number>" for
+  items; an open work item has "Put in “To do”" under it when its tracker is not in "To do" (`work-queues.md` R43); and "Edit", a menu (`application-theme.md` R13) named "Edit the link of request #<number>" for
   who does not see the row, which opens the two forms of that link (R5, R6). A table has no column for what its
   caption says: the batch in the tables by batch, the version in those by version. A version that a release has for
   title, as it is or as the dependencies name it, leads to the page of that release (`forecast.md` R36). Above the tables, between the

@@ -123,6 +123,7 @@ internal fun Application.similarWorkPage(similar: SimilarWorks, store: LocalStor
             val near = if (known == null) emptyList() else withContext(Dispatchers.Default) {
                 ref?.let { known.closest(it, ::among) } ?: (request?.subject ?: title).takeIf { it.isNotEmpty() }?.let { known.closest(it, ::among) }.orEmpty()
             }
+            val taking = call.taking(product, store)
             call.respondHtml {
                 pageHead(message("similar.pageTitle"))
                 page("/work-items", call.viewer, WIDE) {
@@ -152,7 +153,7 @@ internal fun Application.similarWorkPage(similar: SimilarWorks, store: LocalStor
                         request != null -> requestLink(request).takeIf { call.viewer.let { it == null || Permission.LINKS_WRITE in it.permissions } }
                         ref != null && call.writes -> itemLink(ref, near, similar)
                         else -> null
-                    })
+                    }, taking)
                     note { +message(if (ref == null) "similar.worth.title" else "similar.worth") }
                 }
             }
@@ -184,14 +185,17 @@ private fun FlowContent.workItem(ref: ItemRef, item: WorkItem) {
     +" ${item.title}"
 }
 
-/** The work items [near] to what was asked, the closest first, each with what a person may [do][act] with it. */
-private fun FlowContent.closeOnes(near: List<Close>, known: SimilarWork, act: (FlowContent.(ItemRef) -> Unit)?) = dataTable(
+/** The work items [near] to what was asked, the closest first, each with what a person may [do][act] with it, [taking] it in "To do" included (work-queues R43). */
+private fun FlowContent.closeOnes(near: List<Close>, known: SimilarWork, act: (FlowContent.(ItemRef) -> Unit)?, taking: Taking?) = dataTable(
     listOfNotNull(
         Column<Close>(message("product.column.item"), Kind.MAIN) { workItem(it.ref, known.items.getValue(it.ref)) },
         Column(message("backlog.column.state"), Kind.STATE) { stateChip(known.items.getValue(it.ref).state == WorkItemState.OPEN) },
         Column(message("backlog.column.milestone"), Kind.KEY, 2) { one -> known.items.getValue(one.ref).milestone?.let { +it } ?: absent() },
         Column(message("closest.column.words"), Kind.TEXT, 3) { +it.words.joinToString(", ") },
-        act?.let { Column(message("productRelease.column.answer"), Kind.CONTROLS) { one -> it(one.ref) } },
+        if (act == null && near.none { taking?.offers(it.ref, known.items[it.ref]) == true }) null else Column(message("productRelease.column.answer"), Kind.CONTROLS) { one ->
+            act?.invoke(this, one.ref)
+            taking?.offer(this, one.ref, known.items[one.ref])
+        },
     ),
     near, name = message("similar.table"), id = "similar-items",
 )

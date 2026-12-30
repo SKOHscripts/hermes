@@ -21,11 +21,14 @@ import com.skohscripts.hermes.core.queues.InitiativeRow
 import com.skohscripts.hermes.core.queues.PlanItem
 import com.skohscripts.hermes.core.queues.PlanSource
 import com.skohscripts.hermes.core.queues.ReleasePlan
+import com.skohscripts.hermes.core.queues.TakenItem
 import com.skohscripts.hermes.core.queues.initiativePlan
 import com.skohscripts.hermes.core.queues.normalizeInitiatives
+import com.skohscripts.hermes.core.queues.ofTaken
 import com.skohscripts.hermes.core.queues.planItems
 import com.skohscripts.hermes.core.queues.queueRules
 import com.skohscripts.hermes.core.queues.releasePlan
+import com.skohscripts.hermes.core.queues.takenItems
 import com.skohscripts.hermes.core.themes.ThemeRules
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
@@ -87,6 +90,8 @@ internal class ToDoModel(
     val same: Map<Long, List<FarItem>> = emptyMap(),
     /** The time that remains of its work items (machine-learning R20), `null` when nothing learned shows. */
     val times: Times? = null,
+    /** What a person took of it, by number, when its parts leave the rest out of "To do" (R43); `null` for a tracker that is there whole. */
+    val taken: Map<Long, TakenItem>? = null,
 )
 
 /**
@@ -133,11 +138,11 @@ internal fun oneList(models: List<ToDoModel>, day: String): OneList? = models.fi
 /**
  * The "To do" page of [today]: the trackers [shown], those of its [names] that the filter has [kept] (product R43), with their [list], the names
  * of those that are [notHere] (product R48), those that were read long before the others ([old], product R10), the [notice] of the last
- * action, and the trackers that HERMES was [reading] by itself (storage R29).
+ * action, the trackers that HERMES was [reading] by itself (storage R29), and what was [taken] from the trackers of the names that it is [takenFrom] (R43).
  */
 internal class ToDo(
     val shown: List<ToDoModel>, val list: OneList?, val names: List<String>, val kept: List<String>, val notHere: List<String>, val old: List<String>, val notice: Said?,
-    val reading: List<Reached>, val today: String,
+    val reading: List<Reached>, val today: String, val taken: Taken, val takenFrom: List<String?>,
 )
 
 /** The rows of the initiatives form in the order of their ranks; a rank that is no whole number counts as its position (work-queues R31). A form without [subjects] has none (product R45). */
@@ -150,8 +155,9 @@ internal fun orderedRows(ranks: List<String>, names: List<String>, themes: List<
 /**
  * What "To do" shows of the [cached] work items of the tracker [of] on that [day], with their [links] to other projects (product R18) and its settings
  * kept in [store]; [oneOffLimit] takes the place of its limit (work-queues R30), and [times] is what was learned of them (machine-learning R20).
+ * Of a tracker whose work items are [taken] one by one, it has these alone, and none of its settings (R43).
  */
-internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?, store: LocalStore, oneOffLimit: Int?, day: String, times: Times? = null): ToDoModel {
+internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?, store: LocalStore, oneOffLimit: Int?, day: String, times: Times? = null, taken: Map<Long, TakenItem>? = null): ToDoModel {
     val profile = of.profile
     val delivery = profile.deliveryTracker
     val settings = ToDoSettings(store, delivery.apiUrl, delivery.project)
@@ -159,12 +165,13 @@ internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?
     val queues = profile.workQueues ?: WorkQueueSettings()
     val keptLimit = settings.queueLimit
     val limit = oneOffLimit ?: keptLimit
-    val initiatives = settings.initiatives
-    val otherWeight = settings.otherWeight
-    val planned = planItems(cached, dependencies, queues, delivery.workItemLink, requestLink = profile.requestLink, links = links)
+    val initiatives = if (taken == null) settings.initiatives else emptyList()
+    val otherWeight = if (taken == null) settings.otherWeight else 0
+    val planned = if (taken == null) planItems(cached, dependencies, queues, delivery.workItemLink, requestLink = profile.requestLink, links = links)
+    else takenItems(cached, taken.keys, dependencies, queues, delivery.workItemLink, profile.requestLink, links)
     val separator = dependencies.themes?.separator ?: ":"
-    // The throughput of the forecast, over the whole cache (forecast R2).
-    val throughput = teamThroughput(flowItems(cached, dependencies.workflowStates), dependencies.nearFinalStates, day, profile.forecast.throughputWeeks)
+    // The throughput of the forecast, over the whole cache (forecast R2); that of another team is not looked for.
+    val throughput = teamThroughput(flowItems(if (taken == null) cached else emptyList(), dependencies.workflowStates), dependencies.nearFinalStates, day, profile.forecast.throughputWeeks)
     return ToDoModel(
         of = of,
         dependencies = dependencies,
@@ -176,7 +183,7 @@ internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?
         otherWeight = otherWeight,
         knownThemes = planned.flatMap { it.themes }.distinct().sorted(),
         subjects = SubjectSource(cached, dependencies.themes, store.subjectLabels(of)),
-        source = PlanSource(planned, queueRules(dependencies, queues), separator, initiatives, otherWeight, limit, of.name, profile.priorityRanks),
+        source = PlanSource(planned, queueRules(dependencies, queues).let { if (taken == null) it else it.ofTaken() }, separator, initiatives, otherWeight, limit, of.name, profile.priorityRanks),
         total = planned.count { it.open },
         items = cached.associateBy { it.number },
         releases = releasePlan(planned, ThemeRules(separator, dependencies.workflowStates, dependencies.nearFinalStates, dependencies.blockedLabel), throughput.perWeek, day),
@@ -184,7 +191,20 @@ internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?
         planned = planned.associateBy { it.id },
         same = links?.same.orEmpty(),
         times = times,
+        taken = taken,
     )
+}
+
+/**
+ * What "To do" shows of each tracker of those [cached]: all of it when its parts hold it, else what was [taken] from it, with the limit of
+ * the others, 10 lines when there is none (R43). The rest is as [toDoModel] takes it.
+ */
+internal fun toDoModels(
+    cached: Map<Reached, List<WorkItem>>, taken: Taken, links: Map<Reached, TrackerLinks>, store: LocalStore, oneOffLimit: Int?, day: String, times: (Reached) -> Times? = { null },
+): List<ToDoModel> {
+    val whole = cached.filterKeys { !it.takenOnly }.mapValues { (one, items) -> toDoModel(one, items, links[one], store, oneOffLimit, day, times(one)) }
+    val limit = oneOffLimit ?: whole.values.map { it.limit }.let { limits -> if (0 in limits) 0 else limits.maxOrNull() } ?: 10
+    return cached.map { (one, items) -> whole[one] ?: toDoModel(one, items, links[one], store, limit, day, times(one), taken.here.getValue(one)) }
 }
 
 /**
@@ -192,28 +212,38 @@ internal fun toDoModel(of: Reached, cached: List<WorkItem>, links: TrackerLinks?
  * names of the others being [notHere], and their settings, kept in [store]; [notice] is what the last action said.
  */
 internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, notice: Notice, notHere: List<String> = emptyList(), insights: Insights? = null, today: () -> LocalDate = LocalDate::now) {
-    val covered = trackers.filter { Part.QUEUES in it.profile.deliveryTracker.parts }
-    val names = covered.mapNotNull { it.name }
+    val covered = trackers.filter { !it.takenOnly }
+    val takenFrom = trackers.filter { it.takenOnly }.map { it.name }
+    val every = trackers.mapNotNull { it.name }
     routing {
         get("/to-do") {
             // Asked before the cache is read: a reading that ends in between is in the page (storage R29).
             val reading = covered.filter { call.viewer?.reading?.invoke(it) == true }
             val oneOff = call.request.queryParameters["limit"]?.toIntOrNull()?.takeIf { it >= 0 }
-            val kept = call.keptTrackers(names)
             val day = today().toString()
             val page = withContext(Dispatchers.IO) {
-                val cached = covered.filter { it.keptBy(kept) }.associateWith { store.workItemsOf(it) }
+                val taken = store.taken(trackers)
+                val here = taken.shown(trackers)
+                val names = here.mapNotNull { it.name }
+                val kept = call.keptTrackers(names)
+                val cached = here.filter { it.keptBy(kept) }.associateWith { taken.items(it, store) }
                 val links = store.linksOf(trackers, cached)
-                val shown = cached.map { (one, items) -> toDoModel(one, items, links[one], store, oneOff, day, times(one, call.viewer, kotlinx.datetime.LocalDate.parse(day))) }
-                ToDo(shown, oneList(shown, day), names, kept, notHere, store.oldReadings(shown.map { it.of }), notice.take(), reading, day)
+                val shown = toDoModels(cached, taken, links, store, oneOff, day) { times(it, call.viewer, kotlinx.datetime.LocalDate.parse(day)) }
+                // Said once, to somebody who may take another one (R43).
+                if (call.writes) for (one in taken.left) if (one.why == Departure.CLOSED) store.giveBack(one.taken.item)
+                ToDo(
+                    shown, oneList(shown, day), names, kept, notHere - here.map { it.profile.deliveryTracker.name }.toSet(), store.oldReadings(shown.map { it.of }), notice.take(), reading, day,
+                    taken, takenFrom,
+                )
             }
             page.list?.let { list -> list.remaining.entries.groupBy({ list.of(it.key).of }) { it.value }.forEach { (of, times) -> of.showed(times) } }
             val rows = page.shown.map { it.of.name }.toSet()
             // A release that ends before the one that waits is for "Releases", and what is counted over many work items for the pages of the product (insights § Where an insight is shown).
             val block = insights.block(call, store) { insight -> insight.ofWorkItems && !insight.ofReleases && insight.trackers.any { it in rows } }
-            call.respondHtml { toDoView(page, call.viewer, block) }
+            call.respondHtml { toDoView(page, call.viewer, block, call.writes) }
         }
-        for (one in covered) settingRoutes(one, names, store)
+        for (one in covered) settingRoutes(one, every, store)
+        takenRoute(trackers, store, notice, today)
     }
 }
 
