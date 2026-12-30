@@ -62,11 +62,14 @@ class SimilarWork(items: Map<ItemRef, WorkItem>, before: SimilarWork? = null, wr
     /** The closest work items to that one, [among] the others. */
     fun closest(ref: ItemRef, among: (ItemRef) -> Boolean = { true }): List<Close> = search(texts.written.getValue(ref)) { it != ref && among(it) }
 
-    /** The closest work items to a [title] that names none of them. */
-    fun closest(title: String, among: (ItemRef) -> Boolean = { true }): List<Close> = search(titleAlone(title), among)
+    /** The [count] closest work items to that one in one [tracker], which those of another cannot hide (machine-learning § Similar work, and the same title). */
+    fun closestIn(tracker: String?, ref: ItemRef, count: Int): List<Close> = search(texts.written.getValue(ref), count) { it != ref && it.tracker == tracker }
 
-    private fun search(text: String, among: (ItemRef) -> Boolean) = texts.resemblance.let { by ->
-        nearest(by.read(text), texts.words.filter { among(it.first) }, SIMILAR_LISTED, by.telling(text), texts::characters).map { (ref, close) -> Close(ref, close, by.shared(text, texts.written.getValue(ref), 3)) }
+    /** The closest work items to a [title] that names none of them. */
+    fun closest(title: String, among: (ItemRef) -> Boolean = { true }): List<Close> = search(titleAlone(title), among = among)
+
+    private fun search(text: String, count: Int = SIMILAR_LISTED, among: (ItemRef) -> Boolean) = texts.resemblance.let { by ->
+        nearest(by.read(text), texts.words.filter { among(it.first) }, count, by.telling(text), texts::characters).map { (ref, close) -> Close(ref, close, by.shared(text, texts.written.getValue(ref), 3)) }
     }
 
     private fun sameTitles(): Map<ItemRef, ItemRef> {

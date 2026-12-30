@@ -1914,7 +1914,7 @@ the others are planned.
 - R18, R29: the training in time (`PastBudgetTest.kt::trainsTheSuggestionsOfTenThousandWorkItems`).
 - R30: the 5 closest, open or closed, by a work item or by a title, in one tracker or in all; a title that many bear still counts, a line of a
   form does not, nor a word that tells nothing; no text read again when none has changed; each condition of the same title; the search and the lines with nothing recorded nor learned; "Link", held back by a dry run and
-  not sent twice; "Not the same", remembered and taken back; what each right opens (`SimilarWorkTest.kt::findsTheClosestWork`,
+  not sent twice; "Not the same", remembered and taken back; what each right opens (`SimilarWorkTest.kt::findsTheClosestWork`, `SimilarWorkTest.kt::findsTheClosestOfOneTracker`,
   `SimilarWorkTest.kt::leavesOutWordsThatTellNothing`, `SimilarWorkTest.kt::readsTheTextsOnce`,
   `SimilarWorkTest.kt::keepsATitleThatManyBear`, `SimilarWorkTest.kt::saysTheSameTitle`, `SimilarWorkTest.kt::forgetsAnOldClosing`,
   `SimilarWorkTest.kt::saysNothingInACrowd`, `SimilarWorkPageTest.kt::findsFromATitle`, `SimilarWorkPageTest.kt::linksInTheTracker`,
@@ -2110,7 +2110,7 @@ planned.
 
 - `SimilarWork.kt` of `core/product/`: `SimilarWork(items)` reads the texts of the work items of a product once, by the `LearnedTexts` of
   `Suggestions.kt` with the title once, and keeps the words of each; `closest` answers for a work item or for a title, `sameTitles` holds the older
-  one by the later one. `nearest` of `SameWork.kt` finds the closest, here and for `product.md` R22: by the words, then by the characters too for the first 100.
+  one by the later one. `closestIn` gives as many as asked of one tracker, for a list by tracker that no page shows yet. `nearest` of `SameWork.kt` finds the closest, here and for `product.md` R22: by the words, then by the characters too for the first 100.
 - `SameWorkPages.kt` of `app`: `Drawn` keeps what is drawn from the cached work items until they or the day change, here and for `product.md` R21.
 - `SimilarWorkPage.kt` of `app`: `SimilarWorks`, which `Insights` holds and `followInsights` reads again in the background, gives the search and the
   same titles that nobody answered; `similarWorkPage` is the page and the answers, `sameTitle` the line of "Categorise" and of the form.
@@ -2496,6 +2496,24 @@ The first twenty rows exist; the others are planned.
   - *3 in 10 and not 1 in 10*: any share from 1 in 10 to 1 in 2 holds as many duplicates in these projects, of 380 work items or more. At 1 in 10, 8 work
     items of one title among 50 made their own words common, and a person who typed this title was told that nothing was close.
   - *"Same title as" does not have this condition*: its count was measured without it.
+- **A word keeps its weight over the whole product** (2026-12-30, #461, R30). The question: from a work item of a small tracker, is the one of a much
+  bigger tracker that goes with it among the five closest of that tracker? The rule was written first, and asked for 5 % more. A small tracker was
+  drawn from a public repository, 50 times smaller than the other one or of 50 issues at least. On 2,452 cases of 9 organisations, where an issue and one of the
+  other repository name each other under different titles, the answer is yes 50.2 % of the time [41.7; 58.2]. With a word weighed by its rarity in its own
+  tracker, 1.4 points less [2.1; 0.8]; with the lower of its two weights, 1.4 points less [2.4; 0.1]. Where the other was 40 times bigger or more, 1,808
+  cases, 2.1 points less [3.0; 1.1] and 1.0 less [2.0 less; 0.2 more]. No other project was read, as the rule said.
+  - *A template that one tracker alone uses* ("as a", "I want") was suspected, on 20 invented pairs. There too, the other weights found no more: 12 and 13 in
+    the five of the other tracker, 13 with the weight kept.
+  - *By tracker or in all*: between two whole trackers, one 3 times bigger or more (394 cases, 5 organisations), the five closest of the bigger one held it
+    44.5 % of the time [37.0; 49.7], the five closest of all 40.9 %, 3.6 points less [4.7; 2.5]. Ten lines in one list held it 46.0 % of the time, more than five
+    for each of two trackers, by 1.5 points [0.1; 3.2]. **The ten closest of the bigger one held it 49.7 %** [42.8; 55.4], 5.1 points more than its five [2.6; 7.6].
+    So the lines are best spent on the tracker where the other one is looked for: `closestIn` gives as many as asked of one tracker. The number of
+    lines was read beside the question, not judged by the rule.
+  - *What the lines of another tracker are worth*: all titles together, on 423 cases, the five closest held it 48.8 % of the time [42.2; 54.0], against 29.5 %
+    [23.8; 36.9] for a search of the title's words, and the ten closest 53.7 % [47.2; 58.4]. These are pairs that somebody linked, not known duplicates:
+    this is not the 59 of the page.
+  - *Its cost*: 50,000 invented texts of some 150 words were read in 31 s and held in 71 MB. The five closest of one tracker took 124 ms, 201 at most; ten for
+    each tracker, 142 ms for two (244 at most), 237 for five (398 at most), 395 for ten (459 at most). HERMES compares 10,000 of them (`product.md` R77).
 - **What HERMES wrote is never compared** (2026-12-30, #461, R32). On invented work items, the request that goes with one was hidden by
   others that shared "blocking" and "Request": the words of the table that HERMES writes in both. This needs no measure of its worth: a
   text that the tool writes says nothing of the work. It costs 1 s for 50,000 descriptions that all hold a table and a steering block, beside

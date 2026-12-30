@@ -50,6 +50,16 @@ class SimilarWorkTest {
         assertEquals(listOf("app#3"), product.closest(ref("app#1")) { it.tracker == "app" }.names())
     }
 
+    /** machine-learning R30: the closest of one tracker, as many as asked, are not hidden by the closer ones of another, nor is the work item among those of its own. */
+    @Test
+    fun findsTheClosestOfOneTracker() {
+        val product = similar(*(1L..6L).map { item("app#$it", "Keep the form when the session ends", SIGN_IN) }.toTypedArray(), *(1L..11L).map { item("lib#$it", "The form of session $it") }.toTypedArray())
+        assertTrue(product.closest(ref("app#1")).all { it.ref.tracker == "app" })
+        assertEquals(listOf(10, 3), listOf(10, 3).map { count -> product.closestIn("lib", ref("app#1"), count).filter { it.ref.tracker == "lib" }.size })
+        assertEquals((2L..6L).map { "app#$it" }, product.closestIn("app", ref("app#1"), 10).names())
+        assertEquals(emptyList(), product.closestIn("gone", ref("app#1"), 10))
+    }
+
     /** machine-learning R32: two work items are not close by the section that HERMES wrote in both, once it knows the headings of the profile. */
     @Test
     fun leavesOutWhatHermesWrote() {
