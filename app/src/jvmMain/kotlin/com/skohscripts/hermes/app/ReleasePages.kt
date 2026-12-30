@@ -55,6 +55,7 @@ import com.skohscripts.hermes.core.learning.WeekShare
 import com.skohscripts.hermes.core.learning.correctedDates
 import com.skohscripts.hermes.core.learning.figuresOf
 import com.skohscripts.hermes.core.learning.releaseEnd
+import com.skohscripts.hermes.core.learning.riskOf
 import com.skohscripts.hermes.core.learning.scenario
 import com.skohscripts.hermes.core.learning.standing
 import com.skohscripts.hermes.core.learning.withEntryDays
@@ -222,8 +223,10 @@ internal fun tone(risk: Risk): String? = when (risk) {
     Risk.EMPTY, Risk.OK -> null
 }
 
-internal fun FlowOrPhrasingContent.risk(row: Readiness, overlap: Overlap?) {
-    chip(message("readiness.risk.${row.risk.name.lowercase()}"), tone(row.risk))
+/** The risk of the release of [row], which its [corrected] dates decide when the page has some (forecast R13), and its [overlap]. */
+internal fun FlowOrPhrasingContent.risk(row: Readiness, corrected: CorrectedDates?, overlap: Overlap?) {
+    val risk = riskOf(row, corrected)
+    chip(message("readiness.risk.${risk.name.lowercase()}"), tone(risk))
     overlap?.next?.let { +" · ${message("readiness.overlapsNext", it, overlap.nextDays!!)}" }
     overlap?.previous?.let { +" · ${message("readiness.overlapsPrevious", it, overlap.previousDays!!)}" }
 }
@@ -353,7 +356,7 @@ private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section(
     if (row.forecastP50 != null && releases.activeWeeks < MIN_ACTIVE_WEEKS) p(SECONDARY) { +message("dashboard.answer.unreliable", "$MIN_ACTIVE_WEEKS", "${releases.sampleWeeks}") }
     note { +message("dashboard.kind.pace") }
     dl("figures") {
-        figure(message("dashboard.figure.progress"), message("readiness.percent", "${row.progressPercent}"), message("dashboard.figure.done", "${row.done}", "${row.total}"))
+        figure(message("dashboard.figure.progress"), message("readiness.percent", "${row.progressPercent}"), message("dashboard.figure.done", "${row.done}", "${row.total}", row.done - row.closed))
         val units = "%.1f".format(Locale.ROOT, row.remainingEffort)
         figure(message("dashboard.figure.remaining", row.remaining), "${row.remaining}", message("readiness.effort", units).takeIf { units != "${row.remaining}.0" })
         dateFigure("dashboard.figure.projectedEnd", row, row.projectedEnd, message("readiness.undetermined").takeIf { row.remaining > 0 })
@@ -386,7 +389,7 @@ internal fun FlowContent.versionDashboard(
     val milestone = row.milestone
     // The line under the title: the risk first, then the dates of the milestone and the way to the tracker.
     p(SECONDARY) {
-        risk(row, dashboard.releases.overlaps[row.release])
+        risk(row, dashboard.corrected, dashboard.releases.overlaps[row.release])
         row.startDate?.let {
             +" · ${message("dashboard.start")} "
             span(MONO) { +"$it" }

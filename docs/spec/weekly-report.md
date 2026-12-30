@@ -9,7 +9,8 @@ and the ongoing releases, on the page "Report". Files covered:
 
 Status: implemented on 2026-12-19 (#135); the days off of the example (the end of R10) on 2026-12-27 (#345); a block for each
 tracker of a product (R11) on 2026-12-28 (#257), replaced on 2026-12-29 by one report of the product (#258, `product.md`
-R46); no figure for the days that HERMES does not know (R12) on 2026-12-29 (#258). Tickets: #19, #135, #257, #258, #345.
+R46); no figure for the days that HERMES does not know (R12) on 2026-12-29 (#258); the corrected dates of the releases (a
+part of R10) on 2026-12-30 (#220). Tickets: #19, #135, #220, #257, #258, #345.
 
 ## 1. Business need
 
@@ -56,17 +57,17 @@ look back at an old period. The reference is the report of the Python HERMES, in
 - **R3.** When the page shows a period, HERMES compares it with the previous period, of the same length, that ends
   the day before, in a table "Period statistics" captioned "Against the previous period, from <day> to <day>", of
   six indicators: "Created", "Closed", "Net balance (created − closed)", "New blockages", "Release entries" and
-  "Median lead time (days)", to one decimal. Each row gives the figure of the period, the one of the previous
+  "Median delivery time (days)", to one decimal. Each row gives the figure of the period, the one of the previous
   period and the change: "=" when equal, else "↑ +<n>" or "↓ -<n>", followed by ", better" or ", worse" when the
   indicator has a good direction, up for the closed items, down for the net balance, the new blockages and the
-  lead time, none for the created items and the release entries; "n/a" for a figure that is missing and for the
+  delivery time, none for the created items and the release entries; "n/a" for a figure that is missing and for the
   change when either is (RPT-07).
 - **R4.** When work items closed in the period have a readable creation and a closing not before it, HERMES writes
-  under the table "Lead time of the <n> work items closed in the period: median <m> days, 85th percentile <p>
-  days.", the lead time being the time from the creation to the closing, hours included, and the percentile taken
+  under the table "Delivery time of the <n> work items closed in the period: median <m> days, 85th percentile <p>
+  days.", the delivery time being the time from the creation to the closing, hours included, and the percentile taken
   between two values in proportion; and, when the period has new blockages, "The new blockages are <a> days old on
   average.", the age being the days from the blocked day to the end of the period (RPT-08). A work item closed without
-  being done (`product.md` R12) is among the closed of the period, but has no lead time here nor in R3.
+  being done (`product.md` R12) is among the closed of the period, but has no delivery time here nor in R3.
 - **R5.** When the page shows a period, HERMES cuts it in slices of 7 days from its first day, the last one possibly
   shorter, and shows for each, in a table "Created and closed, by slice of 7 days", its days and the work items
   created and closed in it, each count with a bar scaled to the highest count of the period (RPT-09); the days and
@@ -83,8 +84,8 @@ look back at an old period. The reference is the report of the Python HERMES, in
 - **R7.** When the page shows a period, HERMES writes the essentials in a card of figures above the statistics
   (`application-theme.md` R11): "created", "closed", "new blockages" and "release entries", each over its count of
   the period; then "delivery time (days)", the days within which 85 % of the closed work items were delivered, with
-  "85 %" beside the number: the delivery time of the team flow (`forecast.md` R21) over the whole cache, when closed
-  items give one; then "to raise", whose name links the panel of R9, when the profile has a flag label (RPT-11). The
+  "85 %, over all time" beside the number: the delivery time of the team flow (`forecast.md` R21) over the whole cache,
+  when closed items give one; then "to raise", whose name links the panel of R9, when the profile has a flag label (RPT-11). The
   period of R1 is the line under the figures, in the same card. Under the statistics it lists "Created (<n>)" and
   "Closed (<n>)": each work item with its number, in the monospace and linked to the tracker, its title, the day it
   was created or closed, in the monospace, and its release; 12 at most, then "and <n> others"; "None." when empty
@@ -113,7 +114,9 @@ look back at an old period. The reference is the report of the Python HERMES, in
 - **R10.** When the page shows a period, HERMES ends with "Ongoing releases": the releases of the readiness
   (`forecast.md` R16) that are neither done nor empty, each with its title, which leads to the page of the release (`forecast.md` R36; its tracker's, `product.md` R43), its due date with the days left, its projected end with its slip, its
   cautious date, what remains and its risk, written as on the page "Releases"; "No ongoing release." when there is
-  none (RPT-14). When one has a projected end, the sentence of `forecast.md` R16 on the days off of the example follows.
+  none (RPT-14). When the release has corrected dates (`machine-learning.md` R64), which are those of its page,
+  "corrected: <day>" stands under the cautious date with its slip, and "N % chance to hold its due date", the corrected
+  chance (R65 there), under the risk, unless there is none or the due date has passed. A shared view has neither. When one has a projected end, the sentence of `forecast.md` R16 on the days off of the example follows.
 
 #### A product of several trackers
 
@@ -154,7 +157,7 @@ look back at an old period. The reference is the report of the Python HERMES, in
   covers N + 1 days. The day of an instant is the one written in it, its first ten characters, as everywhere in
   the forecast.
 - **Previous period.** It ends the day before the period starts and covers as many days.
-- **Rounding.** The median and the 85th percentile of the lead time, the average age of the new blockages and the
+- **Rounding.** The median and the 85th percentile of the delivery time, the average age of the new blockages and the
   differences are rounded to one decimal, a half going to the even digit; a share is a whole percent of the active
   items, rounded the same way, so the shares by assignee may add up to more than 100.
 - **Groups of equal size** come in the order the items give them, newest created first, then latest closed.
@@ -164,12 +167,12 @@ look back at an old period. The reference is the report of the Python HERMES, in
 
 ### Errors and edge cases
 
-- **Empty cache or empty period**: every count is 0, the lists say "None.", the lead time is "n/a", the
+- **Empty cache or empty period**: every count is 0, the lists say "None.", the delivery time is "n/a", the
   distribution says that nothing was created or closed, and the slices show empty bars.
 - **A parameter that does not read** (`days`, `since`, `until`) is ignored, as R1 says; the page never answers an
   error for its address.
 - **A work item closed before it was created**, or without one of the two instants, counts as closed in its
-  period and gives no lead time.
+  period and gives no delivery time.
 - **A profile without `dependencies`**: no workflow state, so every open active item is in "no state", and the
   cache records no blocked day, so the new blockages stay empty.
 - **First refresh**: the figures that rest on the entry days are "–" until HERMES knows them (R12).
@@ -218,7 +221,10 @@ look back at an old period. The reference is the report of the Python HERMES, in
   (`ReportPageTest.kt::showsTheFlaggedItems`); the key of the profile, optional, refused empty or misnamed
   (`ProfileTest.kt::readsTheWeeklyReportSettings`).
 - R10: one ongoing release among a closed and an empty one, its link, and none; the days off of the example, said with a
-  projected end alone (`ReportPageTest.kt::showsTheOngoingReleases`).
+  projected end alone (`ReportPageTest.kt::showsTheOngoingReleases`); the corrected date, chance and risk of the page of
+  the release, with the history of the tracker read or not, for one tracker and for a product, no chance for a project
+  without a delivered release, and none of them on a shared view
+  (`CorrectedDatesPageTest.kt::theReportGivesTheDatesOfThePageOfTheRelease`).
 - R11: the block of the one tracker that the filter keeps, with its headings and numbers, one never read and one
   without workflow states, the filter and the period kept by each form (`ProductPagesTest.kt::reportsEachTracker`);
   several trackers are `product.md` R46; the page of one tracker is unchanged, byte for byte
@@ -245,7 +251,7 @@ look back at an old period. The reference is the report of the Python HERMES, in
 
 - `WeeklyReport.kt` (core, common): `reportWindow` bounds the period and gathers the four lists (R1, R2);
   `reportPeriodStats` builds the window of the previous period with the same function, then the indicators, the
-  lead times (`leadDays`, `percentile` and `oneDecimal` of `TeamFlow.kt`), the slices and the distributions (R3 to
+  delivery times (`leadDays`, `percentile` and `oneDecimal` of `TeamFlow.kt`), the slices and the distributions (R3 to
   R6), by the state and the release that the caller reads of each work item, which the report of several trackers sets
   (`product.md` R46); `flaggedItems` filters and orders the items to raise (R9).
 - `ReportPage.kt` (app): `reportPage` takes the trackers of the product and shows the report of the one covered, or
@@ -282,7 +288,7 @@ None: the report reads the cache of `storage.md`, with the entry days and the da
 | R3 to R6 | `WeeklyReport.kt` (`reportPeriodStats`), `ReportPage.kt` | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ConformanceReplayTest.kt` |
 | R7, R8 | `ReportPage.kt`, `Moved.kt` | `ReportPageTest.kt`, `MovedTest.kt` |
 | R9 | `WeeklyReport.kt` (`flaggedItems`), `ReportPage.kt`, `Profile.kt` | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt` |
-| R10 | `ReportPage.kt`, `ReleasePages.kt` (`releases`), `UnknownWords.kt` (`exampleDaysOff`) | `ReportPageTest.kt` |
+| R10 | `ReportPage.kt`, `ReleasePages.kt` (`releases`), `OriginPanel.kt` (`learned`), `UnknownWords.kt` (`exampleDaysOff`) | `ReportPageTest.kt`, `CorrectedDatesPageTest.kt` |
 | R12 | `WeeklyReport.kt` (`KnownFrom`, `reportWindow`, `reportPeriodStats`), `ReportPage.kt` (`knownFrom`, `notKnown`), `LocalStore.kt` (`firstReadOn`) | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ProductPagesTest.kt` |
 | R11 | `ReportPage.kt`, `Theme.kt` (`trackerForm`, `projectLines`, `notInThisPage`) | `ProductPagesTest.kt`, `ReportPageTest.kt` |
 
@@ -310,7 +316,13 @@ None: the report reads the cache of `storage.md`, with the entry days and the da
   made of buttons. Each one sends `days`, so the address stays `/report?days=<n>`, and the free range keeps a form
   of its own, as its first day is required.
 - **Pitfall: the delivery time of the essentials is the whole cache's**, as in the reference, not the period's:
-  the lead-time line of R4 is the period's. The two differ on purpose.
+  the line of R4 is the period's. The two differ on purpose.
+- **One word for one thing: "delivery time"** (2026-12-30, #220, R3, R4, R7): the statistics said "lead time", counted
+  from the creation to the closing like the delivery time of the essentials and of the team flow. As one word now names a
+  figure of the period and one of the whole cache, the second says "over all time".
+- **The releases ahead say what their page says** (2026-12-30, #220, R10): the table said "ok" and "on time" of a release
+  that the insight above it gave a chance of 24 %. The corrected date and the chance stand under values that were there:
+  the table already scrolls sideways on a phone, and a column more would push the risk further out.
 - **Pitfall: a sliding window of 7 days has two slices**, since it covers 8 days: the second holds the last day.
 
 - **A report of several trackers had no total** (2026-12-28, #257, R11); replaced on 2026-12-29 by the report of the

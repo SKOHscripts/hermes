@@ -30,6 +30,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -56,9 +57,9 @@ class CorrectedDatesPageTest {
 
     /**
      * A project that did two work items a week, one of its release and one of none, for as many releases of ten weeks as
-     * [delivered], the last one ended the week before today; and the release 1.0, with the work items that are [left], eight or more, its [start] and its [due] date.
+     * [delivered], the last one ended the week before today; and the release 1.0, with the work items that are [left], eight or more, its [start] and its [due] date, [created] on a day.
      */
-    private fun tracker(settings: DeliveryTrackerSettings, delivered: Int, due: String?, left: Long = 8, start: String? = null): GitLabTracker {
+    private fun tracker(settings: DeliveryTrackerSettings, delivered: Int, due: String?, left: Long = 8, start: String? = null, created: String = TODAY): GitLabTracker {
         fun weeksAgo(weeks: Int) = "${LocalDate.parse(TODAY).minusWeeks(weeks.toLong())}"
         fun done(week: Int, number: Long, release: String?) =
             WorkItem(number, "Done $number", WorkItemState.CLOSED, "", milestone = release, createdAt = "${weeksAgo(400)}T09:00:00Z", closedAt = "${weeksAgo(week)}T09:00:00Z")
@@ -67,7 +68,7 @@ class CorrectedDatesPageTest {
             listOf(done(week, 1000L + week, null), done(week, 2000L + week, release))
         }
         val milestones = (0 until delivered).map { Milestone(LAST - it.toLong(), "0.${LAST - it}", false, weeksAgo(10 * (it + 1)), null) } + Milestone(50, "1.0", true, start, due)
-        val open = (1L..left).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "", milestone = "1.0", createdAt = "${TODAY}T08:00:00Z") }
+        val open = (1L..left).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "", milestone = "1.0", createdAt = "${created}T08:00:00Z") }
         val fake = FakeGitLab(TEST_TOKEN).apply { addProject(settings.project, done + open, milestones) }
         return GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake), retries = 0)
     }
@@ -76,7 +77,7 @@ class CorrectedDatesPageTest {
      * The [path] as it is served once the tracker was read, by a record or [recorded] by none, whose past was [replayed] or not
      * yet, on a new installation, to a view [shared] by a link or not; [libDelivered] says what a second tracker of the product delivered, when it has one. The past is [forgotten] after a first reading of the page.
      */
-    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null, left: Long = 8, start: String? = null, forgotten: Boolean = false, products: (LocalStore) -> Unit = {}): String {
+    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null, left: Long = 8, start: String? = null, created: String = TODAY, forgotten: Boolean = false, products: (LocalStore) -> Unit = {}): String {
         val dir = createTempDirectory("corrected-dates-test")
         val store = LocalStore.open(dir.resolve("hermes.db"), clock)
         val roles = RoleStore(store, rounds = 1000)
@@ -84,7 +85,7 @@ class CorrectedDatesPageTest {
         val record = if (recorded) openRecord(profile, dir, err::add, clock, milestones = store::milestones) else null
         val several = libDelivered != null
         val trackers = listOfNotNull(
-            Reached(profile, tracker(delivery, delivered, due, left, start), writing(profile, store), record, "app".takeIf { several }),
+            Reached(profile, tracker(delivery, delivered, due, left, start, created), writing(profile, store), record, "app".takeIf { several }),
             libDelivered?.let { Reached(lib, tracker(lib.deliveryTracker, it, due), writing(lib, store), record?.of(lib), "lib") },
         )
         products(store)
@@ -99,6 +100,7 @@ class CorrectedDatesPageTest {
                 sharePages(share, Notice())
                 milestonesPage(trackers, store, Notice(), err::add, today = { TODAY })
                 productPage(trackers, store, Notice()) { LocalDate.parse(TODAY) }
+                reportPage(trackers, store) { LocalDate.parse(TODAY) }
                 homePage({ installation() }, today = Today(trackers, store, LinkSync(profile, store, trackers.first().dryRun, tracker = trackers.first().tracker), Insights(trackers, store) { LocalDate.parse(TODAY) }, err::add) { LocalDate.parse(TODAY) })
             }
             for (one in trackers) refreshCache(one.tracker, store, one.profile.deliveryTracker, one.tracking(), if (replayed) one.record else null)
@@ -131,7 +133,7 @@ class CorrectedDatesPageTest {
 
     /**
      * skeleton R36, R38: the next due date says the corrected cautious date and chance that the page of the release reads first; a shared view, a record turned off and a past
-     * that is not read yet leave it the projected end and the chance of the trials.
+     * that is not read yet leave it the projected end and the chance of the trials. The releases at risk are those of that page.
      */
     @Test
     fun theHomePageSaysWhatThePageOfTheReleaseReadsFirst() {
@@ -140,9 +142,53 @@ class CorrectedDatesPageTest {
         assertTrue(note(page("/", delivered = 5)).startsWith(corrected), note(page("/", delivered = 5)))
         assertParts(page("/milestones/1.0", delivered = 5), "by 2026-06-01 to be cautious. 87 % chance to be done by its due date, 2026-06-30.")
         for (html in listOf(page("/", delivered = 5, shared = true), page("/", delivered = 5, recorded = false), page("/", delivered = 5, replayed = false))) assertTrue(note(html).startsWith("projected end: "), note(html))
+        fun atRisk(shared: Boolean) = "at risk 1 1.0" in visible(page("/", delivered = 5, due = "2026-04-20", shared = shared))
+        assertEquals(listOf(true, false), listOf(atRisk(shared = false), atRisk(shared = true)))
         // What the page has counted follows the past of the releases, which changes nothing in the cache: without a delivered release, there is no corrected chance.
         val forgotten = note(page("/", delivered = 5, forgotten = true))
         assertTrue(forgotten.startsWith("cautious date, corrected: ") && "chance" !in forgotten.substringBefore("Nothing"), forgotten)
+    }
+
+    /** The row of the release 1.0 in the table "Ongoing releases" of a report, from its due date on. */
+    private fun ongoing(report: String) = rows(report.substringAfter(">Ongoing releases</h2>")).first { "1.0" in it }.let { it.drop(it.indexOf("1.0") + 1) }
+
+    /**
+     * forecast R13: for a due date that the pace holds and the past does not, the page of the release, the list, the report and the home page
+     * say "at risk", for a project without a delivered release too. A shared view, a record turned off and a past that is not read yet keep the risk of the pace.
+     */
+    @Test
+    fun everyPageRatesTheRiskAsThePageOfTheReleaseReads() {
+        val due = "2026-04-20"
+        fun risks(read: (String) -> String) = listOf(
+            Regex("<span class=\"chip[^\"]*\">([^<]+)</span> · due on").find(read("/milestones/1.0"))!!.groupValues[1], rows(read("/milestones")).first { it[0] == "1.0" }[1],
+            ongoing(read("/report")).last().substringBefore(" %").trimEnd { it.isDigit() }.trim(), if ("Nothing is late or at risk." in visible(read("/"))) "ok" else "at risk",
+        )
+        for (delivered in listOf(0, 5)) assertEquals(List(4) { "at risk" }, risks { page(it, delivered, due) }, "$delivered")
+        assertTrue("<progress class=\"watch\"" in page("/milestones", delivered = 5, due = due))
+        for (kept in listOf<(String) -> String>({ page(it, 5, due, shared = true) }, { page(it, 5, due, recorded = false) }, { page(it, 5, due, replayed = false) })) assertEquals(List(4) { "ok" }, risks(kept))
+    }
+
+    /**
+     * weekly-report R10: the report gives the corrected cautious date and chance of the page of the release, which count its age from the first work item that
+     * entered it once the history of the tracker was read; for a product too. A project without a delivered release has no chance, nor has a due date that has
+     * passed, and a shared view has the dates of the pace alone.
+     */
+    @Test
+    fun theReportGivesTheDatesOfThePageOfTheRelease() {
+        fun read(path: String, history: Boolean = false, due: String = "2026-04-20", lib: Int? = null, delivered: Int = 5, shared: Boolean = false) =
+            page(path, delivered, due, shared = shared, created = "2025-06-02", libDelivered = lib) { store -> if (history) store.saveSetting(delivery.apiUrl, delivery.project, "historyReadAt", "${TODAY}T09:00:00Z") }
+        val said = listOf(null to false, null to true, 5 to true).map { (lib, history) ->
+            val release = visible(read(if (lib == null) "/milestones/1.0" else "/milestones/app/1.0", history, lib = lib))
+            val (cautious, chance) = Regex("by ([0-9-]{10}) to be cautious. ([0-9]+) % chance").find(release)!!.destructured
+            val row = ongoing(read("/report", history, lib = lib))
+            assertTrue(row[2].endsWith("corrected: $cautious (+${ChronoUnit.DAYS.between(LocalDate.parse("2026-04-20"), LocalDate.parse(cautious))} d)"), "$row")
+            assertEquals("at risk $chance % chance to hold its due date", row.last())
+            cautious
+        }
+        assertTrue(said[0] != said[1], "$said")
+        assertEquals("at risk", ongoing(read("/report", delivered = 0)).last())
+        assertEquals("overdue", ongoing(read("/report", due = "2026-03-10")).last())
+        assertEquals(listOf("2026-04-16 (on time)", "8", "ok"), ongoing(read("/report", shared = true)).takeLast(3))
     }
 
     /** The cautious date of the release 1.0 in the list. */

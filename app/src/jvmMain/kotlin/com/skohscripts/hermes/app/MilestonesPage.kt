@@ -12,6 +12,7 @@ import com.skohscripts.hermes.core.forecast.ThroughputBasis
 import com.skohscripts.hermes.core.learning.CorrectedDates
 import com.skohscripts.hermes.core.learning.ReleaseFigure
 import com.skohscripts.hermes.core.learning.figuresOf
+import com.skohscripts.hermes.core.learning.riskOf
 import com.skohscripts.hermes.core.product.ProductRelease
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.roles.Permission
@@ -310,12 +311,12 @@ private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<St
                 chip(message("state.closed"), "done")
                 +" "
             }
-            risk(row, one.releases.overlaps[row.release])
+            risk(row, one.corrected[row.release], one.releases.overlaps[row.release])
         },
-        column("readiness.progress", Kind.PROGRESS) { (_, row) ->
+        column("readiness.progress", Kind.PROGRESS) { (one, row) ->
             bar(
                 row.progressPercent, message("readiness.percent", "${row.progressPercent}"), message("readiness.progress"),
-                note = message("readiness.doneUnder", "${row.done}", "${row.total}"), state = barState(row.risk),
+                note = message("readiness.doneUnder", "${row.done}", "${row.total}"), state = barState(riskOf(row, one.corrected[row.release])),
             )
         },
         // Rank 4, not 3: with it the seven columns of a card of 58rem need more than the card has, in French.

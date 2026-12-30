@@ -3,12 +3,15 @@ package com.skohscripts.hermes.core.learning
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.forecast.Readiness
+import com.skohscripts.hermes.core.forecast.Risk
 import com.skohscripts.hermes.core.forecast.releaseReadiness
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 class ScenarioTest {
     private val project = BaseProject("https://tracker.example/api/v4", "group/app")
@@ -73,6 +76,32 @@ class ScenarioTest {
         val row = readiness(items.map { it.copy(releaseDue = null) }, emptyList()).first { it.release == "0.9" }
         assertNull(row.onTimeChance)
         assertTrue(scenario(row, items.map { it.copy(releaseDue = null) }, Change(due = LocalDate(2026, 9, 30)), ::readiness).onTimeChance!! > 0)
+    }
+
+    /**
+     * forecast R13: with corrected dates, a release is at risk when their median is after its due date, or beyond the horizon, which is a chance under 50 %, whatever
+     * the pace says; the rules that no date decides stay, as does the risk of a release without due date or without corrected dates.
+     */
+    @Test
+    fun ratesTheRiskByTheCorrectedMedian() {
+        fun row(due: LocalDate?, throughput: Double = 2.0) =
+            releaseReadiness(items.filter { it.release == "0.9" }.map { it.copy(releaseDue = due?.toString()) }, emptyList(), emptyList(), emptyList(), today, throughput, samples = samples).single()
+        fun dates(row: Readiness) = correctedDates(row, standing, correction)!!
+        val median = dates(row(null)).p50!!
+        for (days in -30..30) {
+            val row = row(median.plus(days, DateTimeUnit.DAY))
+            val risk = riskOf(row, dates(row))
+            assertEquals(if (days < 0) Risk.AT_RISK else Risk.OK, risk, "$days days")
+            assertEquals(dates(row).chance!! < 50, risk == Risk.AT_RISK, "$days days")
+        }
+        val slow = row(median, throughput = 0.5)
+        assertEquals(Risk.AT_RISK to Risk.OK, slow.risk to riskOf(slow, dates(slow)))
+        assertEquals(Risk.AT_RISK, row(median).let { riskOf(it, dates(it).copy(p50 = null)) })
+        // Under 7 days, past, without a due date, without corrected dates: the risk that the readiness gave.
+        for ((due, risk) in listOf(LocalDate(2026, 3, 8) to Risk.AT_RISK, LocalDate(2026, 3, 1) to Risk.OVERDUE, null to Risk.OK)) {
+            assertEquals(risk, row(due).let { riskOf(it, dates(it).copy(p50 = today)) })
+        }
+        assertEquals(Risk.AT_RISK, riskOf(slow, null))
     }
 
     /** machine-learning R49: the end that a release is read by is the corrected one, else that of the trials, else that of the throughput alone; never one kind for its dates and another for its chance. */

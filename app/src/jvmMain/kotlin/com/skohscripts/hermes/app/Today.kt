@@ -8,6 +8,7 @@ import com.skohscripts.hermes.core.forecast.Risk
 import com.skohscripts.hermes.core.history.Outcome
 import com.skohscripts.hermes.core.history.historyRuns
 import com.skohscripts.hermes.core.learning.CorrectedDates
+import com.skohscripts.hermes.core.learning.riskOf
 import com.skohscripts.hermes.core.links.LinkFilters
 import com.skohscripts.hermes.core.links.NOT_RATED
 import com.skohscripts.hermes.core.links.dashboardRows
@@ -134,20 +135,22 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
             val delivery = one.profile.deliveryTracker
             val (milestones, durations, readAt) = withContext(Dispatchers.IO) { Triple(store.milestones(delivery.apiUrl, delivery.project), store.stateDurations(delivery.apiUrl, delivery.project), store.historyReadAt(delivery.apiUrl, delivery.project)) }
             val releases = releases(one.profile, items(one), milestones, now, durations, historyRead = readAt != null)
-            releases.rows.filter { it.dueDate != null && it.remaining > 0 && it.milestone?.open != false }.map { Triple(one, it, releases) }
+            releases.rows.filter { it.dueDate != null && it.remaining > 0 && it.milestone?.open != false }.map { Triple(one, it, Learned(one.record?.project, one.record?.past).corrected(releases, it)) }
         }
         if (dated.isEmpty()) return emptyList<TodayLine>() to emptyList()
-        fun at(risk: Risk, key: String): TodayLine? {
-            val those = dated.filter { (_, row) -> row.risk == risk }.ifEmpty { return null }
+        fun at(risk: Risk, key: String, shared: Boolean): TodayLine? {
+            val those = dated.filter { (_, row, corrected) -> riskOf(row, corrected.takeUnless { shared }) == risk }.ifEmpty { return null }
             val names = those.take(RELEASES_NAMED).joinToString(", ") { (one, row) -> one.named(row.release) } + if (those.size > RELEASES_NAMED) "…" else ""
             return TodayLine("/milestones", message(key, those.size), "${those.size}", those.singleOrNull()?.let { (one, row) -> releaseAddress(row.release, one.name) } ?: "/milestones", names)
         }
-        val risks = listOfNotNull(at(Risk.OVERDUE, "today.late"), at(Risk.AT_RISK, "today.atRisk"))
         val next = dated.filter { (_, row) -> row.dueDate!! >= now }.minWithOrNull(compareBy({ (_, row) -> row.dueDate }, { (_, row) -> row.release }))
-        fun lines(note: (Reached, Readiness, Releases) -> String) = risks.ifEmpty { listOf(TodayLine("/milestones", message("today.late.none"))) } + listOfNotNull(
-            next?.let { (one, row, releases) -> TodayLine("/milestones", message("today.nextDue", one.named(row.release)), "${row.dueDate}", releaseAddress(row.release, one.name), note(one, row, releases)) },
+        fun lines(shared: Boolean) = listOfNotNull(at(Risk.OVERDUE, "today.late", shared), at(Risk.AT_RISK, "today.atRisk", shared)).ifEmpty { listOf(TodayLine("/milestones", message("today.late.none"))) } + listOfNotNull(
+            next?.let { (one, row, corrected) ->
+                val note = corrected?.takeUnless { shared }?.let { corrected(row, it) } ?: projected(row, now)
+                TodayLine("/milestones", message("today.nextDue", one.named(row.release)), "${row.dueDate}", releaseAddress(row.release, one.name), note)
+            },
         )
-        return lines { one, row, releases -> Learned(one.record?.project, one.record?.past).corrected(releases, row)?.let { corrected(row, it) } ?: projected(row, now) } to lines { _, row, _ -> projected(row, now) }
+        return lines(shared = false) to lines(shared = true)
     }
 
     /** The [corrected] cautious date of the release of [row] and its chance, which its page reads first (forecast R17, machine-learning R65). */

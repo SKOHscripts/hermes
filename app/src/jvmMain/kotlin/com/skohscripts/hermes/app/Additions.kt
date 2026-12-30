@@ -23,6 +23,7 @@ import com.skohscripts.hermes.core.learning.SuggestionTrials
 import com.skohscripts.hermes.core.learning.Trial
 import com.skohscripts.hermes.core.learning.Verdict
 import com.skohscripts.hermes.core.learning.gained
+import com.skohscripts.hermes.core.learning.riskOf
 import com.skohscripts.hermes.core.learning.settled
 import com.skohscripts.hermes.storage.Prediction
 import com.skohscripts.hermes.storage.TrainingRun
@@ -85,7 +86,7 @@ internal fun FlowContent.toBeAdded(dashboard: VersionDashboard) {
     p {
         chip(message("additions.learned"))
         +" ${additionsText(added.range)}"
-        if (dashboard.row.risk == Risk.AT_RISK && added.range.p50 > 0) +" ${message("additions.risk")}"
+        if (riskOf(dashboard.row, dashboard.corrected) == Risk.AT_RISK && added.range.p50 > 0) +" ${message("additions.risk")}"
     }
     p(SECONDARY) {
         if (added.by.settled?.reliable == false) {

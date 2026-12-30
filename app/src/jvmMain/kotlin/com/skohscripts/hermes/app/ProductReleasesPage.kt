@@ -351,7 +351,7 @@ private fun FlowContent.releaseBody(dated: DatedRelease, dates: ProductDates, bo
         productAnswer(dated, dates)
         note { +message("productRelease.kind.pace") }
         dl("figures") {
-            figure(message("dashboard.figure.progress"), percent(count.progressPercent), count.byTracker.joinToString(" · ") { (one, items) -> "${one.name} ${doneOf(items)}" })
+            figure(message("dashboard.figure.progress"), percent(count.progressPercent), count.byTracker.joinToString(" · ") { (one, items) -> "${one.name} ${message("dashboard.figure.done", "${items.count { it.done }}", "${items.size}", items.count { it.done && it.flow.open })}" })
             figure(message("dashboard.figure.remaining", count.remaining), "${count.remaining}", count.byTracker.joinToString(" · ") { (one, items) -> "${one.name} ${items.count { !it.done }}" })
             val growth = line.growth
             figure(
