@@ -1,5 +1,46 @@
 # Changelog
 
+## [1.4.0](https://github.com/SKOHscripts/hermes/compare/v1.3.0...v1.4.0) (2026-12-30)
+
+
+### Features
+
+* **app:** choose what the dates learn from, measure each project [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([76fb7e7](https://github.com/SKOHscripts/hermes/commit/76fb7e7b06eb5459319cc1a7b316004f182a23c2))
+* **forecast:** ask what a release becomes without some work [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([fd2c93a](https://github.com/SKOHscripts/hermes/commit/fd2c93a6d1b53d04ce22c04a4e6aa0e5ae15ff90))
+* **forecast:** say by when a release really ends, week by week [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([63e40bb](https://github.com/SKOHscripts/hermes/commit/63e40bbd2b156176abed8fc19979e96cfa25f8f4))
+* **forecast:** say when a product release ends and who decides [[#259](https://github.com/SKOHscripts/hermes/issues/259)] ([5996590](https://github.com/SKOHscripts/hermes/commit/5996590619cb22b5bdeafb5ea2141f0d1921303a))
+* **forecast:** start the page of a release with its answer [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([b2d7a9a](https://github.com/SKOHscripts/hermes/commit/b2d7a9a34d1898b100e4abed7865fc10fb3bab32))
+* **insights:** say which release will be late and what to move [[#256](https://github.com/SKOHscripts/hermes/issues/256)] ([df67af4](https://github.com/SKOHscripts/hermes/commit/df67af4eb8937abec17a6807eddf8851fc5192c7))
+* **learning:** date a release on its open work, age and pace [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([0fd2bf6](https://github.com/SKOHscripts/hermes/commit/0fd2bf638226f918fe9572caf7ea2ab30a395bb8))
+* **learning:** learn the dates from the product first [[#259](https://github.com/SKOHscripts/hermes/issues/259)] ([d735891](https://github.com/SKOHscripts/hermes/commit/d7358913680b4c4861750c2fbffb6f064957d2dc))
+* **learning:** say what will still be added to a release [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([0ca30b4](https://github.com/SKOHscripts/hermes/commit/0ca30b41640dd7ee219435126e2b49b3b28f9881))
+* **learning:** say when a work item will leave its state [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([0d06e7e](https://github.com/SKOHscripts/hermes/commit/0d06e7e2af19da17ca8723f5b06a7768cd654820))
+* **milestones:** offer to close a release whose work is closed [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([bc61709](https://github.com/SKOHscripts/hermes/commit/bc61709b8049a5325baef5d7d55728b61d8607c1))
+* **storage:** keep a copy of the history before its upgrade [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([34fb198](https://github.com/SKOHscripts/hermes/commit/34fb19879947c28ea8cff79f5a7495d624d2bfb8))
+
+
+### Bug fixes
+
+* **app:** give the next due date the end that its release says [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([a207dda](https://github.com/SKOHscripts/hermes/commit/a207dda3e5ed8aec321945c9788df26e49c4f5d7))
+* **app:** put the French of the figures in plain words [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([2f09c50](https://github.com/SKOHscripts/hermes/commit/2f09c50ed486ca94a4b3a86d54c02c2f85bedeac))
+* **app:** say in plain words what a learned figure was worth [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([09228f3](https://github.com/SKOHscripts/hermes/commit/09228f3fc0c12fe7eebd0c27930897aa0ba48b3d))
+* **forecast:** drop the scope margin without a start date [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([ec215ed](https://github.com/SKOHscripts/hermes/commit/ec215ed0e5a81e6d53b509c920d607a069eb8157))
+* **insights:** name the tracker of a release that holds too much [[#256](https://github.com/SKOHscripts/hermes/issues/256)] ([6d8e420](https://github.com/SKOHscripts/hermes/commit/6d8e4207a32334d4fa4648d194cf6ee6a6856e64))
+* **learning:** count no more cases or releases than a measure asks for [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([f6cead1](https://github.com/SKOHscripts/hermes/commit/f6cead1d3121a37f5eb1379ee762ebc50a477bd2))
+* **learning:** hold the past of the releases in little memory [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([afd8dd1](https://github.com/SKOHscripts/hermes/commit/afd8dd13df6f278c0e7b1732442dde1e5eb6ca56))
+* **learning:** judge the additions here from ten releases on [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([5d36d26](https://github.com/SKOHscripts/hermes/commit/5d36d2631967079e656c35c77dfa85189ddb854a))
+* **learning:** share the interval between the projects compared [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([e199460](https://github.com/SKOHscripts/hermes/commit/e199460b3aec44300859b5f440940fb53a736564))
+* **product:** never end a product release before its trackers [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([5cbb5f7](https://github.com/SKOHscripts/hermes/commit/5cbb5f79e485934020d8e0ba7b34f2fcfe73532d))
+* **product:** say whose state a blocked work item's line shows [[#259](https://github.com/SKOHscripts/hermes/issues/259)] ([ec6ce7b](https://github.com/SKOHscripts/hermes/commit/ec6ce7b99dd6e1e844ca63e387805eac03667c04))
+* **queues:** say that a hidden blocker is further down its queue [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([b02c6a7](https://github.com/SKOHscripts/hermes/commit/b02c6a76b7b204fffbdd61e1acef08aeedff8770))
+* **storage:** keep a copy that HERMES 1.3.0 opens before this upgrade [[#256](https://github.com/SKOHscripts/hermes/issues/256)] ([d209b7c](https://github.com/SKOHscripts/hermes/commit/d209b7c752e38383f6ed82888762da053dba3eca))
+
+
+### Specs and documentation
+
+* **plan:** record what the forecasts of Phase 8 say since 2026-12-30 [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([fe5c9d2](https://github.com/SKOHscripts/hermes/commit/fe5c9d22ad929ea7e9adc88356b0ff7b9a029bbc))
+* **spec:** withdraw the items a release waits for [[#220](https://github.com/SKOHscripts/hermes/issues/220)] ([5a4ddfc](https://github.com/SKOHscripts/hermes/commit/5a4ddfc39f51951d7aa2f73968768e413258c1a7))
+
 ## [1.3.0](https://github.com/SKOHscripts/hermes/compare/v1.2.0...v1.3.0) (2026-12-29)
 
 
