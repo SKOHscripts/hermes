@@ -5,6 +5,9 @@ import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.learning.PastRelease
+import com.skohscripts.hermes.core.product.PartKind
+import com.skohscripts.hermes.core.product.ProductRelease
+import com.skohscripts.hermes.core.product.ReleasePart
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
@@ -68,7 +71,7 @@ class CorrectedDatesPageTest {
      * The [path] as it is served once the tracker was read, by a record or [recorded] by none, whose past was [replayed] or not
      * yet, on a new installation, to a view [shared] by a link or not; [libDelivered] says what a second tracker of the product delivered, when it has one.
      */
-    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null, left: Long = 8): String {
+    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null, left: Long = 8, products: (LocalStore) -> Unit = {}): String {
         val dir = createTempDirectory("corrected-dates-test")
         val store = LocalStore.open(dir.resolve("hermes.db"), clock)
         val roles = RoleStore(store, rounds = 1000)
@@ -79,6 +82,8 @@ class CorrectedDatesPageTest {
             Reached(profile, tracker(delivery, delivered, due, left), writing(profile, store), record, "app".takeIf { several }),
             libDelivered?.let { Reached(lib, tracker(lib.deliveryTracker, it, due), writing(lib, store), record?.of(lib), "lib") },
         )
+        products(store)
+        record?.products = { store.releaseBook(trackers)?.counts.orEmpty() }
         lateinit var html: String
         testApplication {
             application {
@@ -88,6 +93,7 @@ class CorrectedDatesPageTest {
                 }
                 sharePages(share, Notice())
                 milestonesPage(trackers, store, Notice(), err::add, today = { TODAY })
+                productPage(trackers, store, Notice()) { LocalDate.parse(TODAY) }
             }
             for (one in trackers) refreshCache(one.tracker, store, one.profile.deliveryTracker, one.tracking(), if (replayed) one.record else null)
             if (replayed) record?.replay()?.join()
@@ -334,6 +340,35 @@ class CorrectedDatesPageTest {
             "app: Corrected by what the past releases really took: 0 of this project, and 20 of 1 other project in 1 tracker.",
             "lib: Corrected by what the past releases of this project really took: 20 releases.",
         )
+    }
+
+    /**
+     * product R35, R42, R67: the dates of a product release are corrected by the past releases of the projects, then by its own from
+     * the first delivered product release, which gives it a corrected chance; the page says so of the product. A shared view and a record
+     * turned off leave the dates of the trials alone, and the past of a tracker is what it was.
+     */
+    @Test
+    fun correctsTheDatesOfAProductRelease() {
+        val (app, other) = delivery.project to lib.deliveryTracker.project
+        fun release(name: String, number: Long, title: String) = ProductRelease(0, name, listOf(app, other).map { ReleasePart(delivery.apiUrl, it, PartKind.MILESTONE, number, title) })
+        val next = { store: LocalStore -> store.saveProductRelease(release("Next", 50, "1.0")).let {} }
+        val both = { store: LocalStore -> next(store).also { store.saveProductRelease(release("Old", 40, "0.40")) } }
+        val alone = page("/product/releases/1", delivered = 5, libDelivered = 5, products = next)
+        assertParts(
+            alone, "Probably done around ", "With what past releases really took", "Corrected by what the past releases really took: 0 of this product, and 10 of 2 projects in 1 tracker.",
+            "The share of each week and the chance by a day come with the first delivered release of this product", "Not measured yet: HERMES knows no delivered release of this product.",
+            "What it does not know The past of this product: the correction comes from releases of one project.",
+        )
+        assertFalse("30, corrected" in visible(alone))
+        val first = page("/product/releases/1", delivered = 5, libDelivered = 5, products = both)
+        assertParts(first, "Corrected by what the past releases really took: 1 of this product, and 8 of 2 projects in 1 tracker.", "chance to be done by 2026-06-30, corrected", "The median date held for ", "of the last 1 releases")
+        assertParts(first, "Each bar is the share of the outcomes", "Dotted lines: the dates of the trials, each tracker at its own pace.")
+        for (html in listOf(page("/product/releases/1", 5, libDelivered = 5, products = both, shared = true), page("/product/releases/1", 5, libDelivered = 5, products = both, recorded = false))) {
+            assertParts(html, "Probably done around ", "What if")
+            assertFalse("corrected" in visible(html).lowercase(), visible(html))
+        }
+        assertFalse(" id=\"origin\"" in page("/product/releases/1", 5, libDelivered = 5, products = both, shared = true))
+        assertParts(page("/milestones/app/1.0", 5, libDelivered = 5, products = both), "Corrected by what the past releases really took: 5 of this project, and 5 of 1 other project in 1 tracker.")
     }
 
     /** machine-learning R64: a refresh that changes nothing replays nothing again, one that changes the project replays it, and "Forget what was learned" leaves no past. */

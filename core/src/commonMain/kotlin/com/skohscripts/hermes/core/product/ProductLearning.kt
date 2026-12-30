@@ -1,0 +1,92 @@
+package com.skohscripts.hermes.core.product
+
+import com.skohscripts.hermes.core.forecast.FlowItem
+import com.skohscripts.hermes.core.forecast.doneDay
+import com.skohscripts.hermes.core.forecast.isDone
+import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
+import com.skohscripts.hermes.core.learning.BaseProject
+import com.skohscripts.hermes.core.learning.CorrectedDates
+import com.skohscripts.hermes.core.learning.Correction
+import com.skohscripts.hermes.core.learning.Life
+import com.skohscripts.hermes.core.learning.MIN_OPEN
+import com.skohscripts.hermes.core.learning.Past
+import com.skohscripts.hermes.core.learning.PastCase
+import com.skohscripts.hermes.core.learning.PastRelease
+import com.skohscripts.hermes.core.learning.REPLAY_TRIALS
+import com.skohscripts.hermes.core.learning.RecordedEvent
+import com.skohscripts.hermes.core.learning.Selection
+import com.skohscripts.hermes.core.learning.correctedDates
+import com.skohscripts.hermes.core.learning.correction
+import com.skohscripts.hermes.core.learning.delivered
+import com.skohscripts.hermes.core.queues.epochDay
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.plus
+
+/** What the delivered product releases are the releases of, among those of the projects of the base (product R35). */
+val PRODUCT = BaseProject("product", "")
+
+/**
+ * What the dates of a product release learn from (product R35): the delivered product releases [ofProduct], and those of the [past]
+ * that one of its [projects] learns from by the [selection] (machine-learning R67), but the [milestones] that make [ofProduct], by
+ * project and title, whose work counts there. A product release teaches no project.
+ */
+fun productPast(past: List<PastRelease>, ofProduct: List<PastRelease>, milestones: Set<Pair<BaseProject, String>>, projects: Set<BaseProject>, selection: Selection): Past =
+    Past(ofProduct + past.filter { one -> (one.project to one.title) !in milestones && projects.any { selection.teaches(one.project, it) } }, Selection(unselected = setOf(PRODUCT.id)))
+
+/** The title of a product [release] among the past ones (product R35): two may have the same name. */
+fun pastTitle(release: ProductRelease): String = "${release.id}"
+
+/**
+ * What corrects the dates of the product release of [count] on [day] (product R35): the delivered releases of [past], those of
+ * the [PRODUCT] as its own, but neither this one nor the milestones that make it.
+ */
+fun productCorrection(count: ReleaseCount, past: List<PastRelease>, day: LocalDate): Correction {
+    val own = count.parts.filter { it.part.kind == PartKind.MILESTONE }.map { BaseProject(it.part.tracker, it.part.project) to it.title }.toSet()
+    return correction(past.filter { (it.project to it.title) !in own }, PRODUCT, day, pastTitle(count.release))
+}
+
+/** The corrected dates of a product release (product R35) from its [ends] and a [correction], with its [due] date; `null` without a date of the whole. */
+fun correctedDates(ends: ReleaseEnds, correction: Correction, due: LocalDate?, holidays: Set<LocalDate> = emptySet()): CorrectedDates? =
+    if (ends.forecast?.p50 == null) null else ends.median()?.let { correctedDates(it, ends.from!!, due, correction, holidays) }
+
+/**
+ * One project of a product release as the base holds it (product R35): its [items] and their [events], its settings, and what
+ * it has in the release, the [milestones] by title with their start date, the numbers of the work items [counted] now, and
+ * those that a [parent] brings.
+ */
+class PastPart(
+    items: List<FlowItem>, events: List<RecordedEvent>, internal val nearFinalStates: List<String>, private val sampleWeeks: Int,
+    private val milestones: Map<String, String?>, private val counted: Set<Long>, private val parent: Set<Long>,
+) {
+    private val lives = events.groupBy { it.number }.let { byItem -> items.associate { it.id to Life(it, byItem[it.id].orEmpty()) } }
+
+    /** Those of the release, as they are now. */
+    internal val own: List<FlowItem> = counted.mapNotNull { lives[it]?.now }
+
+    /** The epoch day on which the milestones start, else that on which the first work item entered one. */
+    internal val started: Long? = milestones.values.mapNotNull(::epochDay).minOrNull() ?: own.mapNotNull { epochDay(it.releaseSince) }.minOrNull()
+
+    /** What was left on a [day], each work item counting as one, over the weeks before it; `null` when nothing was. */
+    internal fun work(day: LocalDate): TrackerWork? {
+        val known = lives.values.mapNotNull { life -> life.on(day.toEpochDays())?.let { life.now to it } }
+        // One that bears a milestone now and does not count has given way to its children, or was not delivered.
+        val left = known.count { (now, then) -> !isDone(then, nearFinalStates) && (now.id in parent || then.release in milestones && (now.id in counted || now.release !in milestones)) }
+        return if (left == 0) null else TrackerWork("", left.toDouble(), weeklyThroughputSamples(known.map { it.second }, nearFinalStates, "$day", sampleWeeks), day)
+    }
+}
+
+/**
+ * The product release of this [title] as a past release of the [PRODUCT] (product R35), from what its [parts] did, `null` until
+ * it is delivered. Its forecasts are those of product R33 on each past day; there is none on a day when a tracker had no usable sample (R34).
+ */
+fun pastRelease(title: String, parts: List<PastPart>): PastRelease? = delivered(
+    PRODUCT, title, parts.flatMap { part -> part.own.map { it to part.nearFinalStates } }, { (item, states) -> isDone(item, states) }, { (item, states) -> doneDay(item, states) },
+    parts.mapNotNull { it.started }.minOrNull(),
+) { day, took ->
+    val work = parts.mapNotNull { it.work(day) }
+    if (work.sumOf { it.effort } < MIN_OPEN || work.any { it.samples.sum() < MIN_CLOSINGS }) return@delivered null
+    val forecast = productForecast(work, trials = REPLAY_TRIALS) { it.plus(1, DateTimeUnit.WEEK) }
+    forecast.p50?.let { PastCase(day, day.daysUntil(it), forecast.p85?.let(day::daysUntil), null, took) }
+}

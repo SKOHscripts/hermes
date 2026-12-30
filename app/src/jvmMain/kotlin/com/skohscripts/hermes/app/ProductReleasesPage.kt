@@ -16,6 +16,7 @@ import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.Lack
 import com.skohscripts.hermes.core.product.PartKind
 import com.skohscripts.hermes.core.product.PartState
+import com.skohscripts.hermes.core.product.PRODUCT
 import com.skohscripts.hermes.core.product.ProductRelease
 import com.skohscripts.hermes.core.product.ReleaseCount
 import com.skohscripts.hermes.core.product.ReleaseCounter
@@ -175,15 +176,22 @@ internal fun LocalStore.followReleases(trackers: List<Reached>, today: Day = Day
 private fun ReleasePart.value() = "${kind.name} $number $tracker $project $title"
 
 /** The page of a product release (product R67) and the forms that make, answer for and change one (product R68), which write in [store] only. */
-internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStore, notice: Notice, today: () -> LocalDate) {
+internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStore, notice: Notice, insights: Insights?, today: () -> LocalDate) {
     fun day() = Day.parse("${today()}")
     // Two clicks at once would both find the proposal, and make two releases that nothing deletes.
     val writing = Mutex()
 
     get("$PRODUCT_RELEASES/{id}") {
-        val (book, release) = withContext(Dispatchers.IO) { store.releaseBook(trackers).let { book -> book to book?.known?.firstOrNull { "${it.id}" == call.parameters["id"] } } }
+        val items = withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) } }
+        val (book, release) = withContext(Dispatchers.IO) { store.releaseBook(trackers, items).let { book -> book to book?.known?.firstOrNull { "${it.id}" == call.parameters["id"] } } }
         if (book == null || release == null) return@get call.respond(HttpStatusCode.NotFound)
+        val asked = Asked(call.parameters["by"], call.parameters["due"], call.parameters.getAll("without").orEmpty())
         val line = withContext(Dispatchers.IO) { book.line(book.count(release), day()) }
+        val dates = store.productDates(trackers, items, day(), call.viewer)
+        // The forecast is computed off the request thread (forecast § Non-functional requirements).
+        val dated = withContext(Dispatchers.Default) { dates.of(line, asked) }
+        val counted = line.count.items.map { it.ref }.toSet()
+        val block = insights.block(call, store) { insight -> insight.items.any { it.ref in counted } }
         val shown = line.count.parts.mapNotNull { it.source }.plus(line.count.byTracker.map { it.first }).map { it.name }.toSet().let { names -> trackers.filter { it.name in names } }
         val (lines, old) = withContext(Dispatchers.IO) { shown.map { it to store.refreshTime(it.profile.deliveryTracker) } to store.oldReadings(shown) }
         val said = notice.take()
@@ -196,7 +204,7 @@ internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStor
                 }
                 lastNotice(said, call.viewer)
                 oldReadingsLine(old)
-                releaseBody(line, book, day())
+                releaseBody(dated, dates, book, asked, block, day())
                 if (call.writes) changeForms(release, line.count, book)
             }
         }
@@ -206,6 +214,8 @@ internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStor
     fun keep(release: ProductRelease, done: String): String {
         val id = store.saveProductRelease(release)
         store.recordReleases(trackers, day())
+        // What it is made of now may make it a past release, or no longer one (product R35).
+        trackers.firstNotNullOfOrNull { it.record }?.replay()
         notice.set(message(done, release.name))
         return if (release.aside) "/product" else productReleaseAddress(id)
     }
@@ -285,8 +295,10 @@ private fun doneOf(items: List<CountedItem>) = message("readiness.doneUnder", "$
 private fun growthText(growth: ReleaseGrowth?, unread: List<String>): String = growth?.percent?.takeIf { unread.isEmpty() }?.let { "+${percent(it)}" } ?: NO_VALUE
 
 /** What the page of a product release shows under its title, on [today] (product R67). */
-private fun FlowContent.releaseBody(line: ReleaseLine, book: ReleaseBook, today: Day) = section("dashboard") {
+private fun FlowContent.releaseBody(dated: DatedRelease, dates: ProductDates, book: ReleaseBook, asked: Asked, insights: (FlowContent.() -> Unit)?, today: Day) = section("dashboard") {
+    val line = dated.line
     val count = line.count
+    val address = productReleaseAddress(line.release.id)
     val due = count.due
     p(SECONDARY) {
         state(line)
@@ -305,9 +317,10 @@ private fun FlowContent.releaseBody(line: ReleaseLine, book: ReleaseBook, today:
             count.parts.filter { it.state == PartState.KEPT_OUT || it.state == PartState.NO_TRACKER }.map { message("productRelease.state.${it.state.name.lowercase()}", it.named()) }
         +" ${lacks.joinToString(" ")} ${message("productRelease.notRecorded")}"
     }
-    p { +message("productRelease.noDate") }
     section("card") {
         attributes["aria-label"] = message("dashboard.figures", line.release.name)
+        productAnswer(dated, dates)
+        note { +message("productRelease.kind.pace") }
         dl("figures") {
             figure(message("dashboard.figure.progress"), percent(count.progressPercent), count.byTracker.joinToString(" · ") { (one, items) -> "${one.name} ${doneOf(items)}" })
             figure(message("dashboard.figure.remaining", count.remaining), "${count.remaining}", count.byTracker.joinToString(" · ") { (one, items) -> "${one.name} ${items.count { !it.done }}" })
@@ -321,12 +334,22 @@ private fun FlowContent.releaseBody(line: ReleaseLine, book: ReleaseBook, today:
                     else -> message("productRelease.growth.since", growth.added, "${growth.start}", "${growth.initial}")
                 },
             )
+            productFigures(dated)
         }
-        div("method $SECONDARY") { p { +message("productRelease.method") } }
+        dated.corrected?.let {
+            note { +message("dashboard.kind.corrected") }
+            correctedFigures(dated.row, it, dated.learned!!.replayed!!.past, PRODUCT)
+        }
+        productMethod(dated, dates)
     }
+    trackerEnds(dated)
+    insights?.invoke(this)
+    byWhen(address, dated, asked)
+    whatIf(address, dated, asked)
+    productOrigin(dated, dates)
     partTable(count, book)
     val series = line.series
-    burnup(line.release.name, burnupChart(series, today, due?.date), series.lastOrNull(), due?.date)
+    burnup(line.release.name, burnupChart(series, today, due?.date, p50 = dated.row.forecastP50, p85 = dated.row.forecastP85), series.lastOrNull(), due?.date)
     val open = count.items.filter { it.flow.open }
     fold("open-items", message("productRelease.open", open.size), message("productRelease.open.holds")) {
         if (open.isEmpty()) return@fold empty(message("productRelease.open.none"))
@@ -380,30 +403,30 @@ internal fun FlowOrPhrasingContent.releaseLinks(releases: List<ProductRelease>) 
     a(href = productReleaseAddress(one.id)) { +one.name }
 }
 
-/** The table "Releases of the product" (product R43, R44): the [lines], the open ones first, then by due date and by name. */
-internal fun FlowContent.productReleaseTable(lines: List<ReleaseLine>) {
-    fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(ReleaseLine) -> Unit) = Column(message(name), kind, rank, cell = cell)
+/** The table "Releases of the product" (product R43, R44, R46): the [releases], the open ones first, then by due date and by name. */
+internal fun FlowContent.productReleaseTable(releases: List<DatedRelease>) {
+    fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(ReleaseLine) -> Unit) = Column<DatedRelease>(message(name), kind, rank) { cell(it.line) }
     val columns = listOf(
         column("productRelease.column.name", Kind.MAIN) { a(href = productReleaseAddress(it.release.id)) { +it.release.name } },
         column("productRelease.column.trackers", Kind.TEXT, 5) { line -> span(MONO) { +(line.count.byTracker.map { (source, _) -> source.name } + line.count.parts.map { it.tracker() }).distinct().joinToString(", ") } },
         column("productRelease.column.state", Kind.STATE, 4) { state(it) },
-        column("readiness.progress", Kind.PROGRESS) { bar(it.count.progressPercent, percent(it.count.progressPercent), message("readiness.progress"), note = doneOf(it.count.items), state = it.risk?.let(::barState)) },
+        column("readiness.progress", Kind.PROGRESS, 2) { bar(it.count.progressPercent, percent(it.count.progressPercent), message("readiness.progress"), note = doneOf(it.count.items), state = it.risk?.let(::barState)) },
         column("readiness.remaining", Kind.NUMBER, 2) { +"${it.count.remaining}" },
+        Column(message("productRelease.column.end"), Kind.TEXT) { productEnd(it) },
         column("productRelease.column.growth", Kind.NUMBER, 3) { +growthText(it.growth, it.unread) },
         column("milestones.dueDate", Kind.DATE, 2) { +(it.count.due?.date?.toString() ?: NO_VALUE) },
     )
     val order = compareBy<ReleaseLine>({ it.risk == Risk.DONE }, { it.count.due == null }, { it.count.due?.date }, { it.release.name }, { it.release.id })
-    dataTable(columns, lines.sortedWith(order), caption = message("productRelease.table"), id = "product-releases")
-    note { +message("productRelease.noDate") }
+    dataTable(columns, releases.sortedWith(compareBy(order) { it.line }), caption = message("productRelease.table"), id = "product-releases")
 }
 
 /** What "Product" shows of the releases (product R44, R68): those of the product, what HERMES proposes to join, and to who [writes] the forms that answer, make one, and take one back. */
-internal fun FlowContent.productReleases(book: ReleaseBook, lines: List<ReleaseLine>, writes: Boolean) {
-    if (lines.isEmpty()) {
+internal fun FlowContent.productReleases(book: ReleaseBook, releases: List<DatedRelease>, writes: Boolean) {
+    if (releases.isEmpty()) {
         h2 { +message("productRelease.table") }
         empty(message("productRelease.none"), id = "product-releases")
     } else {
-        productReleaseTable(lines)
+        productReleaseTable(releases)
     }
     val proposals = book.proposals
     if (proposals.isNotEmpty()) {

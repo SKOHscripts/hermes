@@ -30,6 +30,12 @@ import com.skohscripts.hermes.core.learning.recording
 import com.skohscripts.hermes.core.learning.selection
 import com.skohscripts.hermes.core.learning.trackerHistory
 import com.skohscripts.hermes.core.product.FarReader
+import com.skohscripts.hermes.core.product.PartKind
+import com.skohscripts.hermes.core.product.PastPart
+import com.skohscripts.hermes.core.product.ReleaseCount
+import com.skohscripts.hermes.core.product.pastRelease
+import com.skohscripts.hermes.core.product.pastTitle
+import com.skohscripts.hermes.core.product.productPast
 import com.skohscripts.hermes.core.profile.ForecastSettings
 import com.skohscripts.hermes.core.profile.LearningSettings
 import com.skohscripts.hermes.core.profile.Profile
@@ -172,11 +178,17 @@ internal fun deleteRestoreLeftovers(directory: Path) {
     Files.deleteIfExists(directory.resolve(GIVEN_FILE))
 }
 
-/** What the replay of the past of the releases gave (machine-learning R64): their [past], and the projects of the base whose history [waits] to be read in part. */
-internal class Replayed(val past: Past, val waits: Set<BaseProject>)
+/**
+ * What the replay of the past of the releases gave (machine-learning R64): their [past], and the projects of the base whose history [waits] to be read in part;
+ * [ofProduct] adds the delivered product releases, for the dates of a product release alone (product R35).
+ */
+internal class Replayed(val past: Past, val waits: Set<BaseProject>, ofProduct: () -> Past = { past }) {
+    // Judged when a page of the product first asks: a product of one tracker never does.
+    val ofProduct: Past by lazy(ofProduct)
+}
 
-/** The [releases] that a project of the base gave, replayed [from] the content that this hash names. */
-private class ReplayedProject(val from: Int, val releases: List<PastRelease>)
+/** The [releases] that a project of the base gave, or a product release with its [milestones], replayed [from] the content that this hash names. */
+private class ReplayedProject(val from: Int, val releases: List<PastRelease>, val milestones: Set<Pair<BaseProject, String>> = emptySet())
 
 /**
  * What the records of a product share, one for each tracker (product R8): the base, the turn of its writes, its copies, its
@@ -215,6 +227,20 @@ private class SharedBase(opened: LearningStore, val copies: LearningCopies, @Vol
 
     // Read and written by the replay alone, one at a time.
     var replays = emptyMap<BaseProject, ReplayedProject>()
+
+    @Volatile
+    var productReplays = emptyMap<Long, ReplayedProject>()
+
+    /** Gives what each product release that is not set aside counts now (product R35); set once the trackers are known. */
+    @Volatile
+    var products: () -> List<ReleaseCount> = { emptyList() }
+
+    /** What a replay gave, [past] and the product releases, as the selection has them read now (machine-learning R67). */
+    fun replayed(past: List<PastRelease>, waits: Set<BaseProject>): Replayed {
+        val own = profiles.filter { (project, profile) -> project == profile.deliveryTracker.let { BaseProject(it.apiUrl, it.project) } }.keys.toSet()
+        val (products, chosen) = productReplays.values.filter { it.releases.isNotEmpty() } to selection
+        return Replayed(Past(past, chosen), waits) { productPast(past, products.flatMap { it.releases }, products.flatMap { it.milestones }.toSet(), own, chosen) }
+    }
 
     // One restore is prepared at a time.
     val restoring = Mutex()
@@ -293,7 +319,7 @@ internal class Record private constructor(
         if (selection != shared.selection) {
             shared.former = shared.selection
             shared.selection = selection
-            shared.past = shared.past?.let { Replayed(Past(it.past.releases, selection), it.waits) }
+            shared.past = shared.past?.let { shared.replayed(it.past.releases, it.waits) }
         }
     }
 
@@ -308,6 +334,9 @@ internal class Record private constructor(
     /** Gives those of the cached work items that the pages read, and so the forecasts of a release (product R71); set with [connect]. */
     @Volatile
     var counted: (List<WorkItem>) -> List<WorkItem> = { it }
+
+    /** Gives what the product releases count, for all the records of the product (product R35); set with [connect]. */
+    var products by shared::products
 
     /** Why a learning source could not be read during this run, by path, for the learning page (R7, R35). */
     val sourceFailures: MutableMap<String, String> = ConcurrentHashMap()
@@ -443,9 +472,30 @@ internal class Record private constructor(
                 },
             ))
         }
+        val past = shared.replays.values.flatMap { it.releases }
+        val counts = io { shared.products() }.filter { it.complete && it.items.isNotEmpty() }
+        shared.productReplays = counts.mapNotNull { count ->
+            val milestones = count.milestones.groupBy { it.source }
+            val parents = count.parts.filter { it.part.kind == PartKind.PARENT }.flatMap { part -> part.items.map { it.ref } }.toSet()
+            val parts = count.byTracker.map { (source, items) ->
+                val one = held.firstOrNull { it.project == BaseProject(source.tracker, source.project) } ?: return@mapNotNull null
+                val numbers = items.map { it.item.number }.toSet()
+                val starts = milestones[source].orEmpty().associate { it.title to it.release!!.milestone?.startDate }
+                Triple(one, starts, numbers to items.filter { it.ref in parents }.map { it.item.number }.toSet())
+            }
+            val from = parts.map { (one, starts, numbers) -> listOf(shared.replays.getValue(one.project).from, starts, numbers) }.hashCode()
+            count.release.id to (shared.productReplays[count.release.id]?.takeIf { it.from == from } ?: run {
+                currentCoroutineContext().ensureActive()
+                val read = parts.map { (one, starts, numbers) ->
+                    val followed = shared.profiles[one.project]
+                    PastPart(one.items, one.events, followed?.dependencies?.nearFinalStates.orEmpty(), (followed?.forecast ?: ForecastSettings()).sampleWeeks, starts, numbers.first, numbers.second)
+                }
+                ReplayedProject(from, listOfNotNull(pastRelease(pastTitle(count.release), read)), parts.flatMap { (one, starts) -> starts.keys.map { one.project to it } }.toSet())
+            })
+        }.toMap()
         // Under the lock of [select]: a selection saved meanwhile is the one that serves.
         synchronized(shared) {
-            shared.past = Replayed(Past(shared.replays.values.flatMap { it.releases }, shared.selection), held.filter { it.waits }.map { it.project }.toSet())
+            shared.past = shared.replayed(past, held.filter { it.waits }.map { it.project }.toSet())
         }
     }
 

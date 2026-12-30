@@ -17,13 +17,15 @@ Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/P
 ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`,
 `CommonScaleTest.kt`, `CommonCriteriaTest.kt`; § Success criteria names the planned ones._
 
-Status: approved by the owner on 2026-12-26; lot 3 is not implemented, the seven slices of lot 2 are.
+Status: approved by the owner on 2026-12-26; lot 3 is not implemented but for the dates of the releases of the product, the
+seven slices of lot 2 are. These dates, on 2026-12-30 (#259), are R33 to R36, what R42 says of them, and what R44, R46 and
+R67 do; R37 to R41, and R42 for the other figures, are still to come, and the acceptance step A3 is still to run.
 The seventh, on 2026-12-29 (#258): the people of the product, one person for several accounts (R32, R74, R75, and what R44
 and R46 say of them). The sixth, on 2026-12-29 (#258): what a person confirmed is written where the teams read it (R24,
 R72, R73, and what R18, R20, R23, R70 and R71 say of it). The fifth, on 2026-12-29 (#258): the same work in several
 trackers, proposed, confirmed or refused (R21 to R23, R25, R28, R70, R71, what R11 and R44 say of them, and A2). The
 fourth, on 2026-12-29 (#258): the releases of the product (R29 to R31, R67 to R69, and what R43, R44 and R46 say of
-them), without any end date, which comes with lot 3. The third, on 2026-12-29 (#258): the subjects of the product (R27,
+them). The third, on 2026-12-29 (#258): the subjects of the product (R27,
 R64, R65, and what R43 and R45 say of them). The
 second, on 2026-12-29 (#258): the weekly report of the product (R46, with R16 and R17, and `weightUnit` and
 `equivalents`). The first, on
@@ -722,17 +724,32 @@ taken alone.
     past, else "in progress", or "set aside", then its due date with where it comes from: "given by hand", or "the
     latest of its trackers, that of <title · name>", and the milestones without due date. The page calls a milestone a
     release of its tracker (`application-theme.md` R32).
-  - One sentence says that HERMES gives no end date for a release of several trackers yet, and that the projected ends
-    on the page "Releases" are each those of one tracker. The page shows no projected date, no chance and no risk that
-    rests on one.
-  - A card of figures gives the progress, what remains, each with the part of each tracker beside it ("app 3 of 5 done ·
-    lib 0 of 2 done"), and the scope growth (R69).
+  - A card starts with the answer, larger than the rest: the sentence of R33, or that of R34, or "Nothing remains to do in
+    this release." and "This release has no work item yet: there is no date to give."; then what `forecast.md` R17 says of
+    the due date, on the dates of the first sentence. Under it stand the sentences of R36, then, for each tracker with
+    fewer than 4 weeks with work done in the window, "<name>: fewer than 4 of the last 26 weeks had work done: do not trust
+    these dates yet."
+  - Then the figures, under the words "Today, each tracker at its own pace": the progress and what remains, each with the
+    part of each tracker beside it ("app 3 of 5 done · lib 0 of 2 done"), the scope growth (R69), the median date and the
+    cautious date of the trials, and the chance to hold the due date. The dates of R34 bear "at the earliest". A second row
+    gives the corrected dates and chance (R35), as on the page of a release of one tracker. There is no projected end, and
+    no risk that rests on a date.
+  - Under the figures: what the correction rests on, the dates at 50, 85 and 95 %, how a work item is counted, and,
+    folded, how the trials are drawn.
+  - "Each tracker at its own pace" is a table of the trackers with a work item in the release: what remains, its median
+    and its cautious date, and how often it ends last (R33); without a date, the reason of R34, or "nothing remains".
+  - Then come, as on the page of a release of one tracker (`machine-learning.md` § The page of a release), the insights
+    about a work item of the release (`insights.md` R3) and the folded panels: "By when, really?" (R48 there) on the
+    corrected dates, "What if" (R49 there), whose work items are written as in R3 and which gives no projected end, and
+    "Where this comes from" (R42). Where the first two name the pace of the team, they say "each tracker at its own pace".
+    A shared view has the dates of the trials and "What if" alone.
   - "What it is made of" is a table of its parts: the title, which leads to the page of the release of its tracker or to
     the work item; the tracker; what it brings by itself, done and in all; its due date. Under a title stand the other
     product releases that have it, and what keeps a part from being counted (R30). When the parts bring more than the
     release counts, a line under the table says how many work items several parts bring, and how many parents give way
     to their children.
-  - "Burn-up" is the chart of `forecast.md` R19 without any date to come but the due date, from the series of R69.
+  - "Burn-up" is the chart of `forecast.md` R19 without a projected end, from the series of R69: the dates to come are the
+    due date and the P50 and P85 of the trials.
   - "Open work items (<n>)", folded, lists those counted, tracker after tracker, each with its state, its milestone and
     its assignees.
 - **R68.** When a person who has the right `workItems.write` answers a proposal, makes a product release or changes one,
@@ -773,15 +790,60 @@ taken alone.
   past week, the same one for every tracker, and takes from each tracker's remaining items what that tracker closed in
   that week (`forecast.md` R3 and R4). The end of the trial is the end of the last tracker to finish. The page gives
   P50, P85 and P95, and for each tracker its own dates and the share of the trials in which it is the last.
+  - What remains in a tracker is the remaining effort of `forecast.md` R11, with the costs of its own states, and its
+    days are counted as there, from the earliest start of the work items that remain: the start date of the milestone of
+    the release that brings one, else the day. So a tracker whose part is one milestone has the dates of the page of this
+    milestone (`forecast.md` R12). A tracker where nothing remains is in no trial.
+  - A trial ends on the latest of the days on which its trackers end; one that goes beyond the horizon
+    (`forecast.md` R6) in a tracker does so for the whole. The chance to hold the due date is the share of the trials
+    that end by that day, as in `forecast.md` R34.
+  - A trial that several trackers end on the same day counts for each of them in equal parts. The shares are whole
+    percentages, rounded down.
+  - The first sentence of the page says it all: "Probably done around <P50>, and by <P85> to be cautious; it is <name>
+    that decides, last in 72 % of the trials." A tracker decides when it ends last in more than half of the trials.
+    Otherwise "…; no tracker decides alone: <name> ends last in 48 % of the trials, <name> in 41 %.", with the two that end
+    last most often; and "…; only <name> has work left." when the others have none.
 - **R34.** When a tracker of the release has no usable sample (fewer than 2 closings in the 26 weeks of the
   window), or was never read, HERMES gives no date for the whole. It gives "at the earliest" the dates of the others,
   and "without <name>: <reason>".
+  - Only a tracker where work items remain needs a sample. The window is that of the profile (`settings.md` R8).
+  - Any count that is incomplete (R67) does the same: a hierarchy or links that the last refresh did not read, and a part
+    of a tracker that the profile no longer lists or keeps out of the releases, may hold what ends last.
+  - The first sentence is then "At the earliest around <P50>, and by <P85> to be cautious, without <name>: <reason>.", or,
+    when no tracker has a sample, "No date yet, without <name>: <reason>.". These dates are those of the trials: HERMES
+    gives beside them no corrected date, no chance, and no tracker that decides.
 - **R35.** When a product release has a past of its own kind, from its first delivered product release, its dates are
   corrected as `machine-learning.md` R64 says, a product release counting as one release.
+  - The forecast that is corrected is the P50 of the trials of R33 in which each open work item counts as one, in calendar
+    days from the earliest day that a tracker starts on. The releases of the trackers, those of the other projects of the
+    base and the public ones weigh 5 in all at most beside the product releases, which weigh 1 each. Until the first
+    delivered one, they correct alone; the corrected chance waits for it, as for the first release of a project.
+  - A delivered product release is one that is not set aside, whose count is complete (R67), and that would be a delivered
+    release if its work items were those of a milestone (`machine-learning.md` § The past of the releases). It is replayed
+    as there, on each past day by the trials of R33: a work item is in it on that day when it bore one of its milestones,
+    or, brought by a parent, as soon as it was created, as no tracker says when it went under this parent. One that has
+    given way to its children since counts on no day.
+  - Neither the product release that is corrected nor the milestones that make it count for its own dates. The milestones
+    of a delivered product release count in it, and no more as releases of their projects. A product release never counts
+    for the dates of a release of one tracker.
+  - The releases of the projects are those that one of the projects of the product learns from, by what the page "Training"
+    says (`machine-learning.md` R67).
+  - The page says what the correction rests on, as R64 does, of the product and no longer of the project. With the record
+    off, or for a tracker with a work item in the release that the profile excludes, the dates of the trials stand alone.
 - **R36.** When an open item of a release waits for a blocker in another tracker, and the blocker is planned later than
   the P85 date of the release (by the P85 of the blocker's own release, else by its due date), the page says "This date
   does not hold: <item> waits for <blocker>, planned on <day>". When the blocker has no date, it says "<item> waits for
   <blocker>, which has no date".
+  - The sentences stand under the first one of the page, before the figures. Both names lead to their work item, in its
+    tracker.
+  - The two dates compared are those that a reader sees: the cautious date that the first sentence gives, corrected or
+    not, at the earliest included, and the one that the page of the blocker's release gives first (`forecast.md` R17).
+    When that page gives none, the due date of the blocker, else that of its release.
+  - The waits are those of R26, for the work items of the release that are not done (`forecast.md` R1). A blocker that the
+    release counts itself is not named: its work is in the forecast already. Of one that HERMES has not read, it says "…,
+    which HERMES has not read".
+  - The blocker planned last comes first, those without a date after. The page gives 3 of them, then "<n> more work items
+    wait for another tracker", which leads to the list of R26.
 - **R37.** When a figure is learned for a work item or a release of a tracker, the past of the tracker is completed by
   that of the other trackers of the product, whose weight is bounded: 30 examples in all for a duration, 5 releases in
   all for a date, however many there are. The past of the product is itself completed in the same way, with the same
@@ -803,6 +865,10 @@ taken alone.
 - **R42.** When "Where this comes from" is opened on a figure of the product (`machine-learning.md` R66), it has one
   line by tracker: the number of items, the day it was read, the pace taken, and the share of the trials in which it
   ended last.
+  - For the dates of a product release, the items are those that remain, and the pace is the work items done a week over
+    the window of the samples, with the number of weeks that had work done. A tracker without a usable sample (R34) has its
+    line, without a share. The other lines of R66 speak of the product, and what the dates were worth is judged on its
+    delivered releases (R35).
 
 #### The pages (lots 1 and 2)
 
@@ -914,9 +980,11 @@ taken alone.
     first, and the page says how many there are in all. "Join two accounts by hand" and the answers given (R74) follow.
   - "Releases of the product" is a table of the product releases that are not set aside and have a part in a tracker of
     the profile: the name, which leads to the page of R67; the trackers of its parts and of its work items; its state
-    (R67); the progress, with what is done; what remains; the scope growth (R69); the due date. The open ones come first, by due date, those without one last,
-    then by name. Under it stands the sentence of R67 on the end dates; without any, "No release of the product yet.",
-    and that HERMES proposes the releases of one title or one number.
+    (R67); the progress, with what is done; what remains; the probable end; the scope growth (R69); the due date. The open ones come first, by due date, those without one last,
+    then by name. The probable end is the median date that the page of R67 gives first, with "at the earliest" when it
+    is one of R34; under it "cautious: <day>", then the tracker that decides and its share, "<name> decides, 72 %", or
+    "without <name>: <reason>", then "does not hold" in an amber chip when a blocker is planned later (R36). Without any
+    release, "No release of the product yet.", and that HERMES proposes the releases of one title or one number.
   - "To confirm" lists each proposal: the milestones with their trackers, those that are closed saying so, and its
     reason, "the same title" or "the same number"; for who may answer, the two buttons of R68. Without a
     proposal, the section is absent. "New product release" and "Set aside" (R68) follow.
@@ -1019,6 +1087,8 @@ taken alone.
     is `none` is left out; one without the key is written without unit, and no total is given.
   - "Waiting for another tracker" then lists the rows of R26 whose waiting work item is of a tracker shown, with the same
     columns, the same sentence without a row and the same names of the trackers left out.
+  - "Releases of the product" is the table of R44, with the product releases that have an open work item and a part in a
+    tracker shown; without one, it is absent.
   - "Ongoing releases" is one table with a column "Tracker", tracker after tracker in the order of the profile.
   - The line "The profile names no workflow states…" of `weekly-report.md` R11 is not said: no figure of the product
     counts the open work items by their workflow state.
@@ -1348,7 +1418,10 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`StorageTest.kt::keepsTheReleasesOfAProduct`).
 - R67: the page, its figures and their parts, its table, what it says of the dates, a tracker never read, a milestone in
   two product releases (`ProductReleasesPageTest.kt::showsAReleaseOfTheProduct`,
-  `ProductReleasesPageTest.kt::saysWhatTheCountLacks`); 404 with one tracker
+  `ProductReleasesPageTest.kt::saysWhatTheCountLacks`); its dates, its first sentence and its panels
+  (`ProductReleasesPageTest.kt::givesTheDatesOfAProductRelease`, `ProductReleasesPageTest.kt::saysWhichTrackerHasNoDate`,
+  `ProductReleasesPageTest.kt::saysTheDateThatDoesNotHold`, `ProductReleasesPageTest.kt::asksWhatIfOverTheProduct`,
+  `CorrectedDatesPageTest.kt::correctsTheDatesOfAProductRelease`); 404 with one tracker
   (`ProductReleasesPageTest.kt::hasNoReleaseWithOneTracker`); "Releases", its roadmap and the page of a release of one
   tracker, byte for byte (`ReleasePageTest.kt::keepsThePagesOfOneTracker`).
 - R68: a proposal confirmed, refused, taken back, and one added to a release
@@ -1359,13 +1432,19 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   of a file of an earlier version, by the encryption and by a transaction that stops
   (`StorageTest.kt::keepsTheReleasesOfAProduct`, `StorageTest.kt::losesNothingWhenTheReleasesCome`,
   `MigrationTest.kt::encryptsAnInstallationInClear`).
-- R33, R34, R36: the last tracker gives the end, the same seed the same dates, a tracker without sample, a blocker
-  planned later (`ProductForecastTest.kt::endsWithTheLastTracker`, `::drawsTheSameWeeks`,
-  `::givesNoWholeDateWithoutATracker`, `::saysTheDateThatDoesNotHold`).
-- R35, R37, R38, R39: `ProductLearningTest.kt::correctsAProductRelease`, `::boundsTheWeightOfTheOthers`,
+- R33, R34, R36: the last tracker gives the end, the same seed the same dates, those of the page of its milestone, a
+  tracker without sample, a blocker planned later (`ProductForecastTest.kt::endsWithTheLastTracker`,
+  `ProductForecastTest.kt::drawsTheSameWeeks`, `ProductForecastTest.kt::givesNoWholeDateWithoutATracker`,
+  `ProductForecastTest.kt::saysTheDateThatDoesNotHold`); the same on the page, in the tables and in the report
+  (`ProductReleasesPageTest.kt::givesTheDatesOfAProductRelease`, `ProductReleasesPageTest.kt::saysWhichTrackerHasNoDate`,
+  `ProductReleasesPageTest.kt::saysTheDateThatDoesNotHold`).
+- R35, R42: a product release replayed, corrected by its own past and by that of the projects, never by itself nor by its
+  milestones, each delivery once (`ProductLearningTest.kt::correctsAProductRelease`); what the page says of it, tracker by tracker, with a
+  record and without, and on a shared page (`CorrectedDatesPageTest.kt::correctsTheDatesOfAProductRelease`,
+  `ProductReleasesPageTest.kt::givesTheDatesOfAProductRelease`).
+- R37, R38, R39: `ProductLearningTest.kt::boundsTheWeightOfTheOthers`,
   `::reachesTheProductForTheTexts`, `::goesBackToItsOwnHistoryWhenTheProductHarms`.
-- R40, R41, R42: `ProductLearningTest.kt::suggestsTheWordsOfTheTracker`, `LoadTest.kt::joinsTheTrackersOfAPerson`,
-  `OriginTest.kt::saysTheShareOfEachTracker`.
+- R40, R41: `ProductLearningTest.kt::suggestsTheWordsOfTheTracker`, `LoadTest.kt::joinsTheTrackersOfAPerson`.
 - R48: the defaults of each role (`ProductProfileTest.kt::readsThePartsOfEachTracker`), a part refused with its
   connector (`ProductProfileTest.kt::refusesAPartTheConnectorLacks`), a delivery tracker left out of a page and the
   line that names it (`ProductPagesTest.kt::coversTheTrackersOfEachPart`), a blocker still named when its tracker is
@@ -1401,6 +1480,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R43, R44, R46: for the product releases, the table on "Product" and on "Releases", the row of a milestone, the
   distribution by release (`ProductReleasesPageTest.kt::listsTheReleasesOfTheProduct`,
   `ProductReleasesPageTest.kt::joinsTheReleasesInTheReport`).
+- R44, R46: the probable end of a product release on "Product", on "Releases" and in the report
+  (`ProductReleasesPageTest.kt::givesTheDatesOfAProductRelease`).
 - R44: the page, its trackers, what it proposes and who it opens to (`ProductPagesTest.kt::showsTheProduct`,
   `SameWorkPagesTest.kt::proposesTheSameWork`, `PeoplePagesTest.kt::answersAProposal`,
   `PeoplePagesTest.kt::opensToTheAdministrator`, `ProductPagesTest.kt::hasNoProductPageWithOneTracker`, `ProductPagesTest.kt::opensTheProductToWhoReadsTheWorkItems`).
@@ -1462,7 +1543,9 @@ Acceptance, by the owner:
   on public projects that chose none of the thresholds: 79 of 82 with the same title (96 %) and 75 of 83 with another
   (90 %), 154 of 165 in all. One of the three products, where robots write in each repository, is at 29 of 36. Of 26 pairs
   of the same work that people had linked by hand, HERMES finds 14.
-- **A3.** On the same projects, the replay of R33 finds the figures of decision 0019 again, within 3 points.
+- **A3.** On the same projects, the replay of R33 finds the figures of decision 0019 again, within 3 points. Not run
+  yet: it needs the families A, B and C of that decision, each project with its milestones and the events of its work
+  items, which are not kept with HERMES.
 
 ### Out of scope / deferred
 
@@ -1514,7 +1597,10 @@ Acceptance, by the owner:
     `sharedMilestones` make the groups from the `TrackerRelease` of each tracker; `ReleaseCounter` counts a
     `ProductRelease` over the `ReleaseSource` of each tracker: its cached work items, its milestones, its rules, its
     parents and what it could not read; `releaseGrowth` measures the scope growth;
-  - `ProductForecast.kt`: the trials by tracker over the same weeks, and the dates that do not hold (R33 to R36).
+  - `ProductForecast.kt`: `productForecast` puts the trials of the trackers side by side (R33), `releaseEnds` makes what they
+    draw from out of a `ReleaseCount`, or says who has no date (R34), and `unheld` finds the blockers planned later (R36);
+  - `ProductLearning.kt` (R35): `pastRelease` replays a delivered product release, by the rule of `delivered`
+    (`learning/PastReleases.kt`), and `productCorrection` says what corrects one.
 - `HeldTracker.kt`: `behindAccess(settings, tracker)` puts a tracker whose access is "read" behind a lock that refuses
   every write (R7), in front of the lock of the dry run, and that does not declare "writes" nor "description writes" any
   more: the pages ask `DeliveryTracker.writes`, whether HERMES may write to the tracker, for each form. The application
@@ -1551,6 +1637,10 @@ Acceptance, by the owner:
   count (`recordReleases`, which `refreshProduct` calls), and serves the page of R67, the forms of R68 and the table and
   the proposals that `ProductPage.kt` and `MilestonesPage.kt` show. `ReleasePages.kt` draws its burn-up (`burnup`), as
   that of a release of one tracker.
+- `ProductDates.kt` in `app` measures each tracker once for all the releases of a page and gives each its dates
+  (`DatedRelease`), with the sentences, the figures and the cell that show them. The panels of the page of a release read
+  both kinds through `Questioned` (`ReleaseQuestions.kt`). `Record.kt` replays the product releases after the projects,
+  one whose content did not change being kept, and again when a person makes or changes one.
 - `PeoplePages.kt` in `app` keeps the displayed names that a refresh read (`keepNames`), gives the answers of the trackers of
   the profile (`answersOnPeople`), and serves the proposals and the answers that `ProductPage.kt` shows.
 - `ProductLinks.kt` in `app` keeps what a refresh read of the links (`keepLinks`), says whether it read them
@@ -1699,8 +1789,9 @@ repeated for several.
 | R28 | `core/learning/Resemblance.kt`, `app/SubjectPage.kt` | `SameWorkPagesTest.kt` |
 | R32, R74, R75 | `core/product/People.kt`, `app/PeoplePages.kt`, `app/ProductPage.kt`, `app/ReportPage.kt`, `app/RoleGate.kt`, `app/ProductReader.kt`, the connectors, `storage/LocalStore.kt`, `Person.sq`, `14.sqm` | `PeopleTest.kt`, `PeoplePagesTest.kt`, `GitLabTrackerTest.kt`, `GitHubTrackerTest.kt`, `StorageTest.kt`, `MigrationTest.kt` |
 | R29 to R31, R67 to R69 | `core/product/ProductReleases.kt`, `app/ProductReleasesPage.kt`, `app/ProductPage.kt`, `app/MilestonesPage.kt`, `app/ReportPage.kt`, `app/ProductReader.kt` (`refreshProduct`), `app/ReleasePages.kt` (`burnup`), `app/SharePages.kt` (`sharedOpens`), `storage/LocalStore.kt`, `ProductRelease.sq`, `12.sqm` | `ProductReleasesTest.kt`, `ProductReleasesPageTest.kt`, `ReleasePageTest.kt`, `StorageTest.kt`, `MigrationTest.kt` |
-| R33 to R36 | `core/product/ProductForecast.kt` | `ProductForecastTest.kt` |
-| R37 to R42 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt`, `OriginTest.kt` |
+| R33, R34, R36 | `core/product/ProductForecast.kt`, `app/ProductDates.kt` | `ProductForecastTest.kt`, `ProductReleasesPageTest.kt` |
+| R35, R42 | `core/product/ProductLearning.kt`, `core/learning/PastReleases.kt`, `app/ProductDates.kt`, `app/OriginPanel.kt`, `app/Record.kt` | `ProductLearningTest.kt`, `CorrectedDatesPageTest.kt`, `ProductReleasesPageTest.kt` |
+| R37 to R41 | `core/learning/` | `ProductLearningTest.kt`, `LoadTest.kt` |
 | R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ToDoPage.kt`, `app/ToDoView.kt`, `app/ReportPage.kt`, `app/SyncPage.kt`, `app/HistoryPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `app/Insights.kt`, `app/InsightsPage.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt`, `InsightsPageTest.kt` |
 | R26, R44 to R47 | `core/product/Waiting.kt`, `app/ProductPage.kt` and the current pages | `WaitingTest.kt`, `ProductPagesTest.kt` |
 | R62, R63 | `app/ReleaseNotesPage.kt` | `ProductPagesTest.kt` |
@@ -2092,9 +2183,36 @@ repeated for several.
   counts now, a part added later filled the days before the first record, and the scope fell on that day.
 - **Without a start date, the growth starts on the first day recorded** (2026-12-29, #258, R69): the first entry of a work
   item, as in `forecast.md` R30, is often one item, and fourteen more are "+1400 %". GitHub gives no start date.
-- **No projected date, and no risk that rests on one** (2026-12-29, #258, R67): the end of the whole is that of the last
-  tracker, which lot 3 computes (R33). Set aside: the latest of the projected ends of its milestones, which is wrong as
+- **No projected end, and no risk that rests on one** (2026-12-29, #258, R67): the end of the whole is that of the last
+  tracker in each trial (R33, since 2026-12-30). Set aside: the latest of the projected ends of its milestones, which is wrong as
   soon as a parent is in it, and which a reader would take for the date of the whole.
+- **A trial of the product is the trials of its trackers, side by side** (2026-12-30, #259, R33): a trial of `forecast.md`
+  R4 draws the same weeks for one seed whatever remains, and the window is one for the product. So the same trials
+  serve a tracker alone and the whole, and the dates of a tracker are those that its own page gives. Set aside: a
+  second simulation, whose figures for a tracker would differ from those of its page.
+- **A tie counts for each in equal parts** (2026-12-30, #259, R33): a trial counts whole weeks, so two trackers often end
+  on the same day. Set aside: the tie for both, whose shares add up to more than 100 %; and the place inside the last
+  week, a precision that weekly counts do not have.
+- **A tracker decides above half of the trials** (2026-12-30, #259, R33): at 40 % among three, it is the first of them, and the
+  end is still more often that of another.
+- **An incomplete count gives no date of the whole** (2026-12-30, #259, R34): what was not read may be what ends last.
+  A date with a warning beside it would be read without the warning.
+- **What the dates give at the earliest is never corrected** (2026-12-30, #259, R34, R35): a correction speaks of whole
+  releases, and a chance on a part would be a promise too high.
+- **The past of the product releases stays apart** (2026-12-30, #259, R35): counted among the releases of the base, each
+  would weigh on the dates of every tracker, which it already does by its milestones.
+- **A milestone of a delivered product release counts once, in it** (2026-12-30, #259, R35): as a release of its project
+  too, one delivery would weigh twice, and a past product release would be judged with the miss of its own milestones.
+- **The product learns from what one of its projects learns from** (2026-12-30, #259, R35): "Training" chooses project by
+  project, and the product has no line there. Set aside: every release of the base, which brings back what a person left
+  out, and those of its own trackers alone, which leaves the correction to the public ones when these have delivered little.
+- **On a past day, an item brought by a parent counts from its creation** (2026-12-30, #259, R35): HERMES sees the day it
+  goes under a parent only since it records the release (R69), and a release made after its delivery has no such day.
+  The forecasts of those days are then a little long, so the correction is a little short: the milestones and the other
+  projects, which know their days, weigh beside it.
+- **The two dates of a blocker and of a release are the ones a reader sees** (2026-12-30, #259, R36): each page gives its
+  first date by its own past, and the reader follows the link to find the same day. Set aside: the P85 of the trials on both
+  sides, which could say that a date does not hold beside two dates that agree.
 - **An address is what the profile writes** (2026-12-29, #258, R32): two spellings of one server are two addresses, and
   their accounts are proposed. Set aside: comparing the hosts, which would join by itself what a proxy, or two servers
   behind one name, tell apart. Two people taken for one is worse than one counted twice.
@@ -2144,12 +2262,13 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
   stay by tracker.
 - [`categorisation.md`](categorisation.md): R1 (criteria as a list of labels), R4 to R7 (each tracker its criteria).
 - [`forecast.md`](forecast.md): R1 to R3 (closed without being done), R10 to R13, R16, R25 to R28 (product releases: the
-  counts and the burn-up are done on 2026-12-29, in R67 to R69; the dates and the roadmap come with lot 3).
+  counts and the burn-up are done on 2026-12-29, in R67 to R69; the dates on 2026-12-30, in R33 to R36 and R67; the
+  roadmap comes with lot 3).
 - [`machine-learning.md`](machine-learning.md): R7 (a source on another tracker of the product), R10 (replaced by R37),
   R21, R35, R61, R64, R67 (the reach "product") and the keys `minimumExamples`, `textsReach`, R33. Its R64, built on
   2026-12-29, corrects the releases of each tracker with its own past, and with that of every other project of the base,
-  of the product or not, 5 releases in all at most (the bound of R37); the level of the product comes with R37, and the
-  release of a product with R35.
+  of the product or not, 5 releases in all at most (the bound of R37); the level of the product comes with R37. The
+  release of a product (R35, 2026-12-30) has a past of its own, which corrects no release of a tracker.
 - [`exports-and-sharing.md`](exports-and-sharing.md): the product, with the part of each tracker.
 - [`settings.md`](settings.md): the list of trackers in the form.
 - [`guards.md`](guards.md), [`dry-run.md`](dry-run.md): the access of the tracker before the other locks; the dry run by

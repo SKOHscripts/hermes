@@ -125,7 +125,7 @@ class ProductReleasesPageTest {
     private fun proposals(html: String) = Regex("<form action=\"/product/releases\" method=\"post\"[^>]*>(.*?)</form>", RegexOption.DOT_MATCHES_ALL).findAll(html.substringBefore("id=\"new-product-release\""))
         .map { form -> Regex("name=\"part\" value=\"([^\"]*)\"").findAll(form.groupValues[1]).map { "part" to it.groupValues[1] }.toList() }.toList()
 
-    /** product R67: the figures over the trackers with the part of each, each work item once; the table of the parts, how they add up, the due date with where it comes from, and no date to come. */
+    /** product R67: the figures over the trackers with the part of each, each work item once; the table of the parts, how they add up, the due date with where it comes from, and no date without a pace. */
     @Test
     fun showsAReleaseOfTheProduct() {
         holdTheProduct()
@@ -140,9 +140,9 @@ class ProductReleasesPageTest {
                 "in progress · due on 2026-04-01 · the latest of its trackers, that of 2.0 · app · without due date: v2.0.0 · lib",
                 "app 2 of 2 done · lib 0 of 2 done", "work items remaining 2 app 0 · lib 2",
                 "The parts bring 5 work items, 1 of them by several parts: 4 are counted. 1 work item closed without being done is left out.",
-                "HERMES gives no end date for a release of several trackers yet", "Open work items (3)", "the next refresh begins its record",
+                "No date yet, without lib: fewer than 2 work items done in the last 26 weeks.", "Open work items (3)", "the next refresh begins its record",
             )) assertTrue(said in text, "$said\n$text")
-            for (date in listOf("projected end", "cautious", "the projection", "chance")) assertFalse(date in text.replace("each projected end on the page", ""), "$date\n$text")
+            for (date in listOf("projected end", "the projection", "chance")) assertFalse(date in text, "$date\n$text")
             assertEquals(
                 listOf(
                     listOf("2.0", "app", "2 of 2 done", "2026-04-01"), listOf("v2.0.0 also in Library", "lib", "0 of 1 done", "–"), listOf("app#1 Item 1 of app", "app", "1 of 2 done", "–"),
@@ -338,7 +338,7 @@ class ProductReleasesPageTest {
             val html = client.get("/product").bodyAsText()
             val listed = table(html, "product-releases")
             assertEquals(listOf("Old", "Spring", "Autumn"), listed.map { it[0] })
-            assertEquals(listOf("Spring", "app, lib", "in progress", "76 % 2 of 3 done", "1", "+0 %", "2026-04-01"), listed[1])
+            assertEquals(listOf("Spring", "app, lib", "in progress", "76 % 2 of 3 done", "1", "– without lib: fewer than 2 work items done in the last 26 weeks", "+0 %", "2026-04-01"), listed[1])
             assertEquals("empty", listed[0][2])
             // A parent brings work items of a tracker that has no part in it.
             assertEquals("app, lib, site", listed[2][1])
@@ -368,6 +368,126 @@ class ProductReleasesPageTest {
             val after = client.get("/report?since=2026-01-01").bodyAsText()
             for (name in names) assertFalse(name in visible(after), name)
             assertTrue(rows(after).any { it.first() == "Spring" }, "${rows(after)}")
+        }
+    }
+
+    /** A version 2.0 with 4 work items left in app, which did two a week over the last 26, and 5 in lib, which did one a week over the last [weeks]. */
+    private fun holdThePaces(weeks: Int = 26) {
+        fun done(name: String, weeks: Int, each: Int) = (1..weeks).flatMap { week -> List(each) { item(name, 100L * it + 100 + week, closed = "${LocalDate.parse(today).minusDays(7L * week - 3)}", created = "2025-01-05") } }
+        hold("app", (1L..4L).map { item("app", it, "2.0") } + done("app", 26, 2), listOf(Milestone(11, "2.0", true, dueDate = "2026-04-30")))
+        hold("lib", (1L..5L).map { item("lib", it, "2.0") } + done("lib", weeks, 1), listOf(Milestone(21, "2.0", true)))
+        hold("site", listOf(item("site", 1), item("site", 2, "Autumn"), item("site", 3)), listOf(Milestone(31, "Autumn", true, dueDate = "2026-09-30")))
+    }
+
+    private suspend fun HttpClient.read(path: String) = get(path).bodyAsText()
+    private fun card(html: String) = visible(html.substringAfter("<section class=\"card\" aria-label=\"Figures of").substringBefore("</section>"))
+
+    /** product R33, R42, R44, R46, R67: the first sentence gives the dates of the whole and the tracker that decides, the table those of each one and how often it ends last, and a tracker has those of the page of its milestone; the origin has a line for each; the tables and the weekly report say it too. */
+    @Test
+    fun givesTheDatesOfAProductRelease() {
+        holdThePaces()
+        val id = release("Spring", milestone("app", 11, "2.0"), milestone("lib", 21, "2.0"))
+        pages { client ->
+            val html = client.read("/product/releases/$id")
+            val card = card(html)
+            // Two weeks for app, five for lib, whose last one holds a day off.
+            for (said in listOf(
+                "Probably done around 2026-04-23, and by 2026-04-23 to be cautious; it is lib that decides, last in 100 % of the trials. 100 % chance to be done by its due date, 2026-04-30.",
+                "Today, each tracker at its own pace progress 0 %", "median date (P50) 2026-04-23 on time cautious date (P85) 2026-04-23 on time chance to be done by 2026-04-30 100 %",
+                "50 % 2026-04-23 · 85 % 2026-04-23 · 95 % 2026-04-23", "Each draws the same past weeks for every tracker", "lib: The last 26 weeks, 26 of them with work done.",
+            )) assertTrue(said in card, "$said\n$card")
+            assertTrue("it is <strong>lib</strong> that decides" in html, html)
+            assertFalse("projected end" in visible(html))
+            val app = listOf("app", "4", "2026-04-01", "2026-04-01", "0 %")
+            assertEquals(listOf(app, listOf("lib", "5", "2026-04-23", "2026-04-23", "100 %")), table(html, "trackers"))
+            assertTrue("cautious date (P85) 2026-04-01" in visible(client.read("/milestones/app/2.0")))
+            assertTrue("P50 and P85: 2026-04-23" in visible(html) || "2026-04-23" in visible(html).substringAfter("Burn-up"), visible(html).substringAfter("Burn-up"))
+            // It says where it comes from, tracker by tracker (R42), and nothing of the past, which no record holds here.
+            val origin = visible(html.substringAfter(" id=\"origin\"").substringBefore("</details>"))
+            assertTrue("lib: 5 work items remain, last read: " in origin && "1.0 done a week, 26 of the last 26 weeks with work done. It ends last in 100 % of the trials." in origin, origin)
+            assertTrue("Not measured: HERMES does not record the work items of every tracker of this release." in origin, origin)
+
+            val end = "2026-04-23 cautious: 2026-04-23 lib decides, 100 %"
+            assertEquals(end, table(client.read("/product"), "product-releases").single()[5])
+            assertEquals(end, table(client.read("/milestones"), "product-releases").single()[5])
+            assertEquals(end, table(client.read("/report"), "product-releases").single()[5])
+            // Without a part in a tracker shown, the report has none of it.
+            assertFalse("product-releases" in client.read("/report?tracker=site"))
+
+            // The same work and the same past in both: they end together, and none decides.
+            hold("lib", (1L..4L).map { item("lib", it, "2.0") } + (1..26).flatMap { week -> List(2) { item("lib", 100L * it + 100 + week, closed = "${LocalDate.parse(today).minusDays(7L * week - 3)}", created = "2025-01-05") } }, listOf(Milestone(21, "2.0", true)))
+            assertTrue("no tracker decides alone: app ends last in 50 % of the trials, lib in 50 %." in card(client.read("/product/releases/$id")))
+            hold("lib", listOf(item("lib", 1, "2.0", closed = "2026-03-02")), listOf(Milestone(21, "2.0", true)))
+            assertTrue("Probably done around 2026-04-01, and by 2026-04-01 to be cautious; only app has work left." in card(client.read("/product/releases/$id")))
+        }
+    }
+
+    /** product R34, R67: with work left in a tracker that did fewer than 2 work items in the window, the page gives the dates of the others "at the earliest" and says who is missing and why; no chance, no scenario, no tracker that decides. */
+    @Test
+    fun saysWhichTrackerHasNoDate() {
+        holdThePaces(weeks = 1)
+        val id = release("Spring", milestone("app", 11, "2.0"), milestone("lib", 21, "2.0"))
+        pages { client ->
+            val html = client.read("/product/releases/$id")
+            val card = card(html)
+            val why = "fewer than 2 work items done in the last 26 weeks"
+            for (said in listOf("At the earliest around 2026-04-01, and by 2026-04-01 to be cautious, without lib: $why.", "median date (P50) 2026-04-01 at the earliest cautious date (P85) 2026-04-01 at the earliest")) assertTrue(said in card, "$said\n$card")
+            for (none in listOf("chance to be done", "decides", "corrected")) assertFalse(none in card, "$none\n$card")
+            assertFalse("id=\"what-if\"" in html || "id=\"by-when\"" in html, html)
+            assertEquals(listOf(listOf("app", "4", "2026-04-01", "2026-04-01", "–"), listOf("lib $why", "5", "–", "–", "–")), table(html, "trackers"))
+            assertEquals("2026-04-01 at the earliest cautious: 2026-04-01 without lib: $why", table(client.read("/product"), "product-releases").single()[5])
+            // Its line of the origin has no share.
+            assertTrue(Regex("lib: 5 work items remain, last read: [^;]*; 0.04 done a week, 1 of the last 26 weeks with work done. How often").containsMatchIn(visible(html.substringAfter(" id=\"origin\""))), visible(html.substringAfter(" id=\"origin\"")))
+        }
+        // One never read may hold what ends last: what is known is at the earliest too.
+        val unread = productOf(tracker("app"), tracker("new"))
+        val other = release("Summer", milestone("app", 11, "2.0"), milestone("new", 1, "2.0"))
+        pages(unread, reached(unread)) { client -> assertTrue("without new: never read." in card(client.read("/product/releases/$other"))) }
+    }
+
+    /** product R36, R67: the page says beside its date the work items that wait for a blocker of another tracker planned later, by the page of its release or its due date, or without a date, with a link to each; the tables bear a mark; one planned before is not said. */
+    @Test
+    fun saysTheDateThatDoesNotHold() {
+        holdThePaces()
+        val id = release("Spring", milestone("app", 11, "2.0"), milestone("lib", 21, "2.0"))
+        fun waits(vararg blockers: Pair<Long, Long>) = store.replaceItemLinks(API, "group/app", blockers.map { (item, blocker) -> ItemLink(item, LinkKind.BLOCKED_BY, at("site", blocker)) })
+        pages { client ->
+            // site has done nothing: its release Autumn has no date of its own but its due date, and its item 1 has none.
+            waits(1L to 2L, 2L to 1L)
+            val html = client.read("/product/releases/$id")
+            val card = card(html)
+            val held = "This date does not hold: app#1 Item 1 of app waits for site#2 Item 2 of site, planned on 2026-09-30."
+            assertTrue(card.substringAfter("2026-04-30.").trim().startsWith("$held app#2 Item 2 of app waits for site#1 Item 1 of site, which has no date. Today"), card)
+            assertTrue("href=\"${at("site", 2)}\"" in html.substringBefore("Today, each tracker"), html)
+            assertTrue("does not hold" in table(client.read("/product"), "product-releases").single()[5])
+
+            // The page of its release gives a date before this one.
+            hold("site", listOf(item("site", 2, "Autumn")) + (1..26).map { week -> item("site", 100L + week, closed = "${LocalDate.parse(today).minusDays(7L * week - 3)}", created = "2025-01-05") }, listOf(Milestone(31, "Autumn", true, dueDate = "2026-09-30")))
+            waits(1L to 2L)
+            assertFalse("does not hold" in visible(client.read("/product/releases/$id")))
+
+            hold("site", (1L..5L).map { item("site", it) })
+            waits(1L to 1L, 2L to 2L, 3L to 3L, 4L to 4L)
+            val more = client.read("/product/releases/$id")
+            assertEquals(3, "which has no date".toRegex().findAll(card(more)).count())
+            assertTrue("1 more work item waits for another tracker" in card(more) && "href=\"/product#waiting\"" in more, card(more))
+            assertFalse("does not hold" in table(client.read("/product"), "product-releases").single()[5])
+        }
+    }
+
+    /** product R67: "What if" takes out work items of any tracker, named as in the product, and gives no projected end; the address holds the question. */
+    @Test
+    fun asksWhatIfOverTheProduct() {
+        holdThePaces()
+        val id = release("Spring", milestone("app", 11, "2.0"), milestone("lib", 21, "2.0"))
+        pages { client ->
+            val html = client.read("/product/releases/$id?without=lib%231&without=lib%232&without=app%239&due=2026-04-01")
+            val panel = visible(html.substringAfter("id=\"what-if\"").substringBefore("id=\"origin\""))
+            assertTrue("Without these 2 work items, and due on 2026-04-01: 14 days earlier, 0 % chance to be on time instead of 100 %." in panel, panel)
+            assertTrue("Both columns read the dates of the trials, each tracker at the pace of its last weeks." in panel, panel)
+            assertTrue("Work items remaining 9 7" in panel && "projected end" !in panel.lowercase(), panel)
+            assertTrue("name=\"without\" value=\"lib#1\" checked" in html, html)
+            assertTrue("Nothing changes" in visible(client.read("/product/releases/$id?without=1")))
         }
     }
 

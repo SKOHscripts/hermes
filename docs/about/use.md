@@ -277,8 +277,7 @@ What this version does not do with several trackers:
   the profile has one request tracker at most;
 - HERMES does not say which themes of two trackers are the same subject under two names: you say it;
 - what you confirm about two work items stays in HERMES: it writes no link in the trackers;
-- a release of the product has no projected end, no chance to be on time and no place in a roadmap: the dates of
-  "Releases" are each those of one tracker;
+- a release of the product has no place in a roadmap;
 - an open milestone is proposed with others by its title or its version number only: any other group is made by hand;
 - the CI robot works on the tracker of its pipeline.
 
@@ -300,6 +299,20 @@ release without asking. You may also make a release by hand, from milestones, fr
 descendants in every tracker, or both. Its page gives the progress, the burn-up and the scope growth, each work item
 counted once, and says what is missing when a tracker could not be read. "Set aside" takes a release out of the pages
 and keeps it; "Take back" returns it. HERMES writes nothing of it to the trackers.
+
+From version 1.4.0, HERMES says when a release of the product probably ends, and which tracker decides: "Probably done
+around 2026-04-23, and by 2026-05-12 to be cautious; it is lib that decides, last in 72 % of the trials." It draws the
+same past weeks for every tracker, and the release ends with the last of them. The page gives the dates of each tracker, "By when, really?",
+"What if" with work items of any tracker, and "Where this comes from". Three things to know:
+
+- when a tracker did fewer than 2 work items in the last 26 weeks, or could not be read whole, the dates are "at the
+  earliest": HERMES names this tracker and says why;
+- "This date does not hold" names a work item that waits for another tracker, where its blocker is planned later. Move
+  one of the two, or remove the link if it no longer holds;
+- the dates are corrected by what past releases really took: those of the product from the first one delivered, those of
+  its trackers and of public projects until then.
+
+"Product", "Releases" and the report give the same dates, in the table "Releases of the product".
 
 From version 1.3.0, HERMES finds the same work opened in two trackers or more. On "Product", under "The same work in
 several trackers, to confirm", it proposes the work items created within 30 days of each other whose texts are close, with

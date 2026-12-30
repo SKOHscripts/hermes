@@ -161,7 +161,7 @@ internal fun reach(product: Product, tokens: List<LiveSecret>, dryRuns: List<Dry
             moved = { items -> if (product.trackers.size < 2) emptyMap() else stores.store.movedAway(items, one, product.trackers) },
             counted = counted,
         )
-    }
+    }.also { all -> stores.record?.products = { stores.store.releaseBook(all)?.counts.orEmpty() } }
 }
 
 /** What a refresh did of one tracker: the [counts] of what it read, or the [error] that stopped it at [at]. */

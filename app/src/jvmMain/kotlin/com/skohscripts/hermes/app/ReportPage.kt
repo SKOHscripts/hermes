@@ -244,20 +244,22 @@ internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, 
             // Figures that are all 0 would read as a quiet week: a tracker never read is in no total (product R46).
             val several = shown.size > 1
             val read = shown.filter { it.refreshedAt != null }
-            val joined = if (several) withContext(Dispatchers.IO) { store.keptReleases(trackers)?.joined } else null
+            val book = if (several) withContext(Dispatchers.IO) { store.keptReleases(trackers) } else null
+            val joined = book?.joined
             // A shared view does not say who is behind an account (product R75).
             val people = People(if (several && call.viewer?.shared != true) withContext(Dispatchers.IO) { store.answersOnPeople(trackers) } else emptyList())
             val product = if (several && read.isNotEmpty()) withContext(Dispatchers.Default) { productReport(read, query["days"], query["since"], query["until"], joined.orEmpty(), people) } else null
             val old = if (several) withContext(Dispatchers.IO) { store.oldReadings(shown.map { it.of }) } else emptyList()
-            val waits = if (product == null) emptyList() else withContext(Dispatchers.IO) {
-                val names = shown.map { it.of.name }.toSet()
-                waitingRows(trackers, trackers.associateWith { store.workItemsOf(it) }, store, today()).filter { it.wait.tracker in names }
-            }
+            val named = shown.map { it.of.name }.toSet()
+            val cached = if (product == null) emptyMap() else withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) } }
+            val waits = if (product == null) emptyList() else withContext(Dispatchers.IO) { waitingRows(trackers, cached, store, today()) }
+            // The product releases still at work with a part in a tracker of the page (product R46).
+            val lines = if (product == null) emptyList() else withContext(Dispatchers.IO) { book?.counts.orEmpty().filter { one -> one.open > 0 && one.parts.any { it.source?.name in named } }.map { book!!.line(it, day) } }
+            val dated = store.datedReleases(trackers, cached, lines, day, call.viewer, waits)
             // The period and the trackers stay in the address of each "Remove" (insights R3).
             val removed = query.getAll("remove").orEmpty()
             val asked = listOf("days", "since", "until").mapNotNull { key -> query[key]?.let { key to it } }
-            val rows = shown.map { it.of.name }.toSet()
-            val proposals = insights.proposals(call, store, removed, { insight -> insight.about.any { it.ref.tracker in rows } }) { name ->
+            val proposals = insights.proposals(call, store, removed, { insight -> insight.about.any { it.ref.tracker in named } }) { name ->
                 "/report?" + (asked + kept.map { "tracker" to it } + (removed + name).map { "remove" to it }).formUrlEncode()
             }
             call.respondHtml {
@@ -274,7 +276,8 @@ internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, 
                     proposals?.invoke(this)
                     product?.let { all ->
                         report(all.report, all.trackers.first(), all)
-                        waitingTable(waits, shown.map { it.of }.let { of -> of - listed(of).toSet() }.mapNotNull { it.name })
+                        waitingTable(waits.filter { it.wait.tracker in named }, shown.map { it.of }.let { of -> of - listed(of).toSet() }.mapNotNull { it.name })
+                        if (dated.isNotEmpty()) productReleaseTable(dated)
                         releases(null, all.parts.flatMapIndexed { place, part -> ongoing(part).map { all.trackers[place] to it } }, all.report.today, all.parts.first().releases.exampleDays)
                     }
                     for (one in shown.takeUnless { several }.orEmpty()) {

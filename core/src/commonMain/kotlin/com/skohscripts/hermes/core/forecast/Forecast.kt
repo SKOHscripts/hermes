@@ -126,16 +126,7 @@ fun monteCarloForecast(samples: List<Int>, remaining: Double, trials: Int = FORE
     val active = samples.count { it > 0 }
     if (remaining <= 0) return Forecast(0, 0, 0, 0, seed, samples.size, active)
     if (active == 0 || trials <= 0) return Forecast(null, null, null, 0, seed, samples.size, active)
-    val weeks = IntArray(trials) { trial ->
-        val random = Random(ForecastRandom.mix(seed + (trial + 1) * ForecastRandom.GOLDEN))
-        var covered = 0L
-        var drawn = 0
-        while (covered < remaining && drawn < HORIZON_WEEKS) {
-            covered += samples[random.nextInt(samples.size)]
-            drawn++
-        }
-        if (covered < remaining) BEYOND else drawn
-    }
+    val weeks = trialWeeks(samples, remaining, trials, seed)
     weeks.sort()
     fun percentile(percent: Int) = weeks[Percentiles.rank(trials, percent) - 1].takeIf { it != BEYOND }
     // A trial beyond the horizon has no week to compare: it is never in time, whatever is asked.
@@ -143,8 +134,20 @@ fun monteCarloForecast(samples: List<Int>, remaining: Double, trials: Int = FORE
     return Forecast(percentile(50), percentile(85), percentile(95), trials, seed, samples.size, active, weeks.count { it == BEYOND }, inTime)
 }
 
+/** The weeks that each of the [trials] draws, in their order, [BEYOND] for one that covers less than [remaining] within the horizon (forecast R4 to R6). */
+internal fun trialWeeks(samples: List<Int>, remaining: Double, trials: Int, seed: Long): IntArray = IntArray(trials) { trial ->
+    val random = Random(ForecastRandom.mix(seed + (trial + 1) * ForecastRandom.GOLDEN))
+    var covered = 0L
+    var drawn = 0
+    while (covered < remaining && drawn < HORIZON_WEEKS) {
+        covered += samples[random.nextInt(samples.size)]
+        drawn++
+    }
+    if (covered < remaining) BEYOND else drawn
+}
+
 /** A trial beyond the horizon: sorted after every number of weeks. */
-private const val BEYOND = Int.MAX_VALUE
+internal const val BEYOND = Int.MAX_VALUE
 
 private val NUMBER = Regex("[0-9]+")
 
