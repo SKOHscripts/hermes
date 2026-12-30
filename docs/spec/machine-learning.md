@@ -3,7 +3,7 @@
 _Role: the learning base that pools the history of every project an installation follows, its record and its
 backups, the rules every learned figure obeys, and the catalogue of the uses of machine learning in steering, ML1 to
 ML17: forecasts and their fine statistics, reliable progress, stuck items, effort, scope growth, anomalies, suggested
-categorisation, the search of similar work, suggested links, load by person, suggested
+categorisation, the search of similar work, load by person, suggested
 priority, detected topics, drift of the forecasts. Files covered, for the record of a
 refresh, the copies of the base and the corrected dates: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Record.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Copies.kt`,
@@ -87,7 +87,8 @@ training on the installation and its page), approved by the owner on 2026-12-26,
 corrected dates, the end learned on releases, the origin of every figure, the projects a model learns from, the order
 of the waves) was approved by the owner on 2026-12-26.
 [0022](../decisions/0022-each-tracker-chooses-its-parts.md) (the parts of the steering each tracker takes part in) goes
-with R71 and R72, written the same day; the owner left the choice open on 2026-12-26, and both were kept (#282).
+with R71 and R72, written the same day; the owner left the choice open on 2026-12-26, and both were kept (#282). Once
+measured, on 2026-12-30, both are withdrawn: nothing says when a work item that waits can start.
 
 ## 1. Business need
 
@@ -129,9 +130,9 @@ progress of the releases and their end dates, statistically sound.
 ### Requirements
 
 Each use keeps the number it has in decision 0008 (ML1 to ML6); the uses added by decision 0012 follow (ML7 to
-ML12), those of decision 0013 (ML13 to ML17), then that of decision 0022 (ML18). "Learned" is said of a figure that
-comes from this spec, "current" of the figure HERMES gives without it. A "proposal" is a change that HERMES suggests and
-a person applies.
+ML12), those of decision 0013 (ML13 to ML17), then that of decision 0022 (ML18, withdrawn). "Learned" is said of a figure
+that comes from this spec, "current" of the figure HERMES gives without it. A "proposal" is a change that HERMES suggests
+and a person applies.
 
 #### Switches and limits
 
@@ -504,7 +505,8 @@ a person applies.
   **subject labels** (§ Words), apart from the texts, the three scores counting the same: two work items that share a
   subject are closer, all the more as the subject is rare in the project. When a pack is in place (R59), its score is
   added to these, never used alone, and only for the uses where the sum beats the words and the subjects on the replay
-  of R11; with several packs in place, the best one is used, one at a time. The page "Training" says which method each
+  of R11; with several packs in place, the best one is used, one at a time. The scores give an order, and no level from
+  which two texts would be called similar or duplicates. The page "Training" says which method each
   use has, with the scores (R61). A text is read by a pack in the background, and again when it or the pack changes.
   HERMES writes no text of its own: what it shows of a text is a sentence quoted from a work item.
 - **R58.** When HERMES offers a pack, it comes with its **source record**, which is in the package of HERMES: its name
@@ -534,25 +536,21 @@ a person applies.
   (R8). Without comments (`learning.comments` is `false`) or without subject labels, the training reads the rest, and
   the page of R61 says what is missing.
 
-#### What waits for another tracker (R71, with the first wave; R72, with the second)
+#### What waits for another tracker
 
 A tracker may be followed without being planned (`product.md` R48): others treat its items at their own pace, and the
-work waits for them. These two uses serve whoever follows them, for a request as for a work item, whatever the parts its
-tracker takes part in. They show a figure and make a proposal; by themselves they order nothing.
+work waits for them. No figure that was measured says when such a wait ends (R71). What serves whoever waits today: the
+links page gives the status of each linked request, as the last synchronisation read it (`links.md` R10), and leads from a
+request without work item to the search of similar work (R31); the form of a blocker that is a work item gives its own days (R20).
 
-- **R71.** (ML18) When an open work item waits for one or more blockers (`work-queues.md` R4 and R9), HERMES gives the
-  day it becomes **workable**, as a range from P50 to P85: each trial draws the time that is left of every blocker not
-  lifted, and the item becomes workable on the day of the last one; 10,000 trials. For a request, what is
-  left is drawn from the time that past requests took to reach a resolved status (`links.md` R11), the days it has
-  already waited counting as in R20; for a work item, it is that of R20. The day is shown where the wait is: the waiting
-  list of "To do", the links and the form of the work item. The order of "To do" is the same with and without it. It
-  is shown only when it beats a simple count on the replay of R11 (§ Measures). For a request, the replay asks for 50
-  past ones; under that, the page says "Workable day not shown: <n> of the 50 past requests needed."
-- **R72.** (ML11) When the profile names a project of the request tracker, HERMES reads the list of its open requests
-  and proposes the links that are missing, in both directions: for a request without link, the work items of R31; for an
-  open work item without link, the 3 requests at most that are closest to it, one that its
-  texts mention (R40) first. From which closeness is to be measured first: what was tried for the work items failed (§ Decisions and pitfalls). "Link" records the link as the page does (`links.md` R4); a refused pair is not proposed
-  again (R47).
+- **R71.** (withdrawn on 2026-12-30: the day a blocked work item can start, ML18. For the work items that it waits for,
+  the range spoke in 12 % of the cases of 22 public projects, each time for a single blocker, whose own form gives its
+  days already (R20). For a request, the day by which 9 in 10 of those as old are closed held 67 % of the time on public
+  projects, where 85 to 95 % was asked. No count of the past waits is written in its place, as it said too little.
+  § Decisions and pitfalls gives the figures, and what would reopen it.)
+- **R72.** (withdrawn on 2026-12-30: the requests to link to a work item that has none, ML11. It asked for the list of the
+  open requests, which nothing else reads without R71, and nobody measured what it would find. From a request to its
+  work items, there is R31.)
 
 #### The training, in view (from the first wave)
 
@@ -572,9 +570,8 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
   and the last failed or stopped one until another ends; the copies hold these records (R42), and "Forget what was
   learned" deletes them (R8). A use that reads no text, as R27, records what it has of them: the day and hour, the
   duration, what started it, the seed, the cases, the releases, the scores and the interval, or why it failed.
-- **R63.** When a page shows proposals that come from the texts (R29, R72), it says under them, in one
-  line, which method found them and what it is worth, with a link to "Training": "Found by the words, the subjects and
-  the model of <day> · <x> % of the known links found in the first 3, <y> % without the model". For the suggested values (R29):
+- **R63.** When a page shows proposals that come from the texts (R29), it says under them, in one
+  line, which method found them and what it is worth, with a link to "Training":
   "Found by the words of the titles and of the descriptions.", then how often each criterion was right.
 
 #### Corrected dates (first wave, learning on or off)
@@ -1418,13 +1415,12 @@ The replay of R11 compares the learned method with the current one on one measur
 | ML6, effort (R25) | the median weight of the project | gap between the P50 and the real weight |
 | ML8, categorisation (R29) | the most frequent value of the criterion | share of right suggestions on the same work items, higher is better; 0.8 at least, over 20 suggestions or more of the last 300 cases |
 | ML9, similar work (R30, R31) | a search of the words of the title | share of the known duplicates that are among the first 5 lines, higher is better; measured on public projects, not on the installation, as nothing is claimed |
-| ML11, resemblance (R32, R72) | the resemblance by words | share of the recorded links found in the first 3 suggestions; then, without reading the subject labels of the item, share of the items whose subject the 5 nearest items give, and share of these 5 that have it; higher is better |
+| Resemblance of texts (R32) | the resemblance by words | share of the recorded links found in the first 3 answers; then, without reading the subject labels of the item, share of the items whose subject the 5 nearest items give, and share of these 5 that have it; higher is better |
 | ML14, priority (R52) | the most frequent value of the criterion | that of ML8, of which it is one more criterion |
-| ML18, workable day (R71) | for each blocker, the median time that past ones of its kind took (a request to be resolved, a work item to be closed), less the days already waited, 0 at least; then the latest of them | mean gap between the P50 and the real day, in working days; the page gives how often the P85 held |
 
 ML7 (progress), ML10 (unusual) and ML12 (load) have no measure of their own: each is shown when the uses it rests on are
-(ML1 and ML6; the use of each reason; ML1). ML16 (detected topics) counts links, and has nothing to measure. ML3 is
-withdrawn (R22), and ML4 is a count (R26).
+(ML1 and ML6; the use of each reason; ML1). ML16 (detected topics) counts links, and has nothing to measure. ML3 and
+ML18 are withdrawn (R22, R71), and ML4 is a count (R26).
 
 ML17 (what moved, R50) is a fact and passes no gate. What its mark is worth was measured once, on 2026-12-30, on the public
 projects that gave no constant to the corrected dates, by a rule written before the first run: 521 releases of 51 projects,
@@ -1842,11 +1838,6 @@ the others are planned.
   `SelectionPageTest.kt::changesNoBox`, `SelectionPageTest.kt::saysWhatTheMeasureNeeds`,
   `LearningBaseTest.kt::keepsWhatASelectionSawAndMeasured`,
   `TrainingRecordTest.kt::recordsTheProjects`).
-- R71: one drawn duration by blocker, the latest one kept, the days already waited, the sentence under 50, nothing shown
-  when the simple count does as well, and the same order of "To do" with and without it
-  (`WorkableDayTest.kt::keepsTheLatestBlocker`, `WorkableDayTest.kt::countsTheDaysAlreadyWaited`,
-  `WorkableDayTest.kt::staysHiddenWithoutGain`, `WorkableDayTest.kt::neverChangesTheOrder`).
-- R72: both directions, a mention first, a refusal kept (`ProposalsTest.kt::suggestsTheMissingLinks`).
 - R23, R24: the progress by effort and its record (`ProgressTest.kt::givesTheProgressByEffort`,
   `ProgressTest.kt::givesTheRecordOfTheForecasts`).
 - R50: the drift of a forecast and the release whose end recedes (`DriftTest.kt::givesTheDriftOfAForecast`), on its page, with a due
@@ -1892,8 +1883,7 @@ the others are planned.
   (`PastBudgetTest.kt::searchesAmongTenThousandWorkItems`).
 - R31: a request without work item leads to the search in the tracker of the links, and "Link" keeps the work items that it has
   (`SimilarWorkPageTest.kt::linksARequest`).
-- R32, R72: `ProposalsTest.kt::suggestsALink`, `ProposalsTest.kt::putsAMentionedItemFirst`,
-  `TextModelTest.kt::fallsBackToWords`, `TextModelTest.kt::readsTheCommentsWithTheDescription`,
+- R32: `TextModelTest.kt::fallsBackToWords`, `TextModelTest.kt::readsTheCommentsWithTheDescription`,
   `ResemblanceTest.kt::comparesByWordsAndCharacters`, `TextModelTest.kt::usesAPackOnlyWhereItBeatsTheWords`.
 - R58: the learning page shows the source record of a pack from the package, before its download, and a pack that does
   not match it is not loaded (`TextModelTest.kt::showsTheSourceRecordOfAPack`,
@@ -2244,7 +2234,7 @@ planned.
   the background reading of the older comments, the background training on `Dispatchers.Default`, the columns and
   panels added to the existing pages.
 - **Shared with Kairos**: four calculations come from the module `forecast` of SKOHscripts/wip, compiled into `core`
-  (its decision 0007, #277), and no use writes one of them again: the survival curve with its censored stays (`forecast.md` R23), the weighed percentile of the misses (R27, R64, R65), the generator drawn from an identity (R71) and the
+  (its decision 0007, #277), and no use writes one of them again: the survival curve with its censored stays (`forecast.md` R23), the weighed percentile of the misses (R27, R64, R65), the mix that seeds each trial (`forecast.md` R5) and the
   rank of a percentile. The time that remains (R20) reads the rank alone: the shared curve takes neither a stay seen from a certain age
   on nor public stays at each age (§ Decisions and pitfalls). The method (a gate on the person's own history, ranges checked against reality, a Monte Carlo by
   effort) is the one of Kairos's duration model; what reads the data of one tool stays in that tool.
@@ -2394,7 +2384,7 @@ The first twenty rows exist; the others are planned.
 | R38, R41 (the switch, the file, its copy before an upgrade) | `app/Record.kt`, `Main.kt`, `LearningStore.kt`, `UpgradeCopies.kt` | `RecordTest.kt`, `BackupTest.kt`, `LearningBaseTest.kt`, `UpgradeCopiesTest.kt` |
 | R36 (the keys `record` and `excluded`) | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | R30, R31 (the similar work, the same title) | `SimilarWork.kt`, `SameWork.kt`, `Suggestions.kt`, `app/SimilarWorkPage.kt`, `SameWorkPages.kt`, `ProductLinks.kt`, `BacklogEdit.kt`, `CategorisationPage.kt`, `LinksPage.kt` | `SimilarWorkTest.kt`, `SimilarWorkPageTest.kt`, `PastBudgetTest.kt` |
-| R3, R4 (the other proposals) | `core/learning/`, `app` (pages) | `LearningSwitchTest.kt`, `ProposalsTest.kt` |
+| R3, R4 (the other proposals) | `core/learning/`, `app` (pages) | `LearningSwitchTest.kt` |
 | R9, R10 (the examples) | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |
 | R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
 | R11 to R19, R45 to R47 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `RelativeError.kt`, `Drift.kt`, `Answers.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `LearningJobsTest.kt`, `RelativeErrorTest.kt`, `DriftTest.kt`, `AnswersTest.kt` |
@@ -2402,12 +2392,11 @@ The first twenty rows exist; the others are planned.
 | R50 | `Drift.kt`, `LearningStore.kt` (`timeline`), `app/Moved.kt` | `DriftTest.kt`, `LearningBaseTest.kt`, `MovedTest.kt`, `HistoryReadingTest.kt` |
 | R66 (the scope growth, the other learned figures, the proposals) | `Origin.kt`, `app` (every page with a figure or a proposal) | `OriginTest.kt` |
 | R69, R67 and R68 (the texts, the other uses) | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `TrainingRecordTest.kt` |
-| R71 | `WorkableDay.kt`, `app` ("To do", the links, the form of a work item) | `WorkableDayTest.kt` |
 | R25, R28, R55 | `EffortEstimate.kt`, `Unusual.kt`, `Topics.kt` | `EffortEstimateTest.kt`, `UnusualTest.kt`, `TopicsTest.kt` |
 | R26 | `forecast/TeamFlow.kt`, `TeamFlowPanel.kt` | `TeamFlowTest.kt`, `RemainingTimesTest.kt` |
-| R32, R58, R72 | `Proposals.kt`, `Resemblance.kt`, `Texts.kt`, `app` (packs) | `ProposalsTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
+| R32, R58 | `Resemblance.kt`, `Texts.kt`, `app` (packs) | `ResemblanceTest.kt`, `TextModelTest.kt` |
 | R59, R60 | `Packs.kt`, `AdjustedVectors.kt`, `SubjectLabels.kt`, `app` (learning page) | `PacksTest.kt`, `AdjustedVectorsTest.kt`, `SubjectLabelsTest.kt` |
-| R61 to R63 | `TrainingPage.kt`, `LearningStore.kt`, the pages of the proposals | `TrainingPageTest.kt`, `TrainingRecordTest.kt`, `ProposalsTest.kt` |
+| R61 to R63 | `TrainingPage.kt`, `LearningStore.kt`, the pages of the proposals | `TrainingPageTest.kt`, `TrainingRecordTest.kt` |
 | R33, R34 | `core/learning/Load.kt`, `RemainingTime.kt`, `app/LoadPage.kt`, `RemainingTimes.kt`, `ToDoView.kt`, `RoleGate.kt`, `Roles.kt`, `Profile.kt` | `LoadRulesTest.kt`, `LoadTest.kt`, `RolesTest.kt`, `LaunchTest.kt`, `ProfileTest.kt` |
 | R35 to R37 | `app` (learning page), the profile | `LearningPagesTest.kt`, `ProfileTest.kt`, `GateTest.kt` |
 
@@ -2731,7 +2720,9 @@ The first twenty rows exist; the others are planned.
   working days a week of a receding end, the 85 % of the wait of a finished item: each is measured on the reference
   base before its wave ships, and the measured value is recorded here. The 0.6 and 0.9 of resemblance written the same
   day are withdrawn (2026-12-26): by words, almost no linked pair reaches 0.6; with one of the models measured, every
-  pair drawn at random passes it. Each method has its own levels (R32).
+  pair drawn at random passes it. The levels then set for each method, "similar" and "probable duplicate", are withdrawn
+  too (2026-12-30): neither was right often enough (#222), R30 and R31 ask for none, and nothing else reads them since
+  R51, R53 and R72 are withdrawn.
 
 - **The record of a refresh, built first** (#218, 2026-12-24). What must not be decided again:
   - *The state and the blocked state are recorded as the profile reads them on the day*, beside the raw label
@@ -3179,11 +3170,40 @@ The first twenty rows exist; the others are planned.
   selection destroy a history that cannot be read again.
 - **The selection is a list of what is left out** (2026-12-26): a project that arrives with a new tracker
   takes part without a visit to the page, and is marked "new" so that the administrator sees it.
-- **The workable day passes the same gate as the other uses** (2026-12-26, #282): the text asked for 30 past requests,
-  a number nobody had measured, and left out the replay that R37 asks of every use. 50 is the least that R11 can
-  replay, and the median wait of each blocker is what a person would count by hand: a range that does no better is not
-  worth showing. Rejected: keeping R72 alone, as the day a blocked item becomes workable is what the person asks first;
-  and waiting for a measure on one installation before deciding, when the replay decides on each.
+- **No day is given to what waits for a work item or for a request** (2026-12-30, #282; R71 withdrawn, and R72 with it;
+  replaces "The workable day passes the same gate as the other uses", of 2026-12-26). Each rule was written before its
+  measure. Between brackets, 95 %, the projects drawn again.
+  - *For a work item, what was measured*: 357 links "blocked by", "depends on" and their like, whose day is known, on 25
+    public projects; 177 work items of 22 of them, each seen once a week while it waited, 3,216 cases. The range was that
+    of the last blocker, from the curve of R20 at the age of each, multiplied without trials.
+  - *It has nearly nothing to say*: a first day within 60 days, the rule of R20, in 12 % of the cases [0; 34], where 20 %
+    was asked, each project weighing the same. That is 35 cases, 22 of them in one project: too few to tell how often the
+    days hold, or whether they beat a count. All 35 had a single blocker, for which the range repeats what its own form
+    says; several blockers together, which it was written for, never had one. After 180 days, 40 % of the cases still
+    waited [20; 60].
+  - *The count of the past waits is not written either*, those that go on counted as `forecast.md` R23 counts a stay: the
+    middle of the past waits was long enough for 33 % of the new ones [12; 53] in 4 groups of projects (those with fewer
+    than 5 such work items make one group), and for 34 % [20; 47] in 9 with the links whose day is less sure, where 40 to 60 %
+    was asked. The waits last longer than those before them say.
+  - *For a request, what was measured*: "of those that were still open at that age, half are closed within n more days, 9
+    in 10 within m", from the creation, those that go on counted. The issues of public projects stood for the requests of
+    another team. The method was chosen on 25 projects and judged once on 52 others. The day of 9 in 10 held 67 % of the
+    time [54; 78], on the 16 that had one; 85 to 95 % was asked. That of half held 41 % [38; 44], on 49; 40 to 60 % was
+    asked.
+  - *No number of past requests is enough*: with 100 or more still open at that age, 9 in 10 held 55 % on the 25
+    projects. The latest 200 or 500 requests alone, which a connector would read, gave 73 and 70 % on the 52.
+  - *Nor is it the weight of old habits*: on the 25 projects, 65 % with what was seen over the last 365 days and 58 %
+    over 730, then 70 and 59 % without the days on which a project closed more than 5 % of its open issues, 5 at least.
+    Only 2 to 4 of the 25 had a day of 9 in 10.
+  - *The day of half alone is not shown*: it held, but a person who plans on it is wrong one time in two, and is not told
+    by how much.
+  - *What would reopen it*: an installation whose requests close at a regular pace. The creation and closing days of its
+    requests are read once, outside HERMES, and replayed on 50 past ones or more: the day of 9 in 10 must hold 85 to 95 %
+    of the time, that of half 40 to 60 %. Public projects need not be measured again.
+  - *What it does not say*: a blocker may be lifted by a near-final state, and a request resolved before it is closed;
+    GitHub has neither. Real waits may be shorter than those measured.
+  - *Not built, as nothing that stays reads them*: the list of the requests of a project, their days and their states,
+    and with them the links from a work item to the open requests (R72), which would need this list for itself alone.
 - **A proposal does not prove itself right** (2026-12-26): a label applied from a suggestion agrees with it
   by construction. Counted with the others, the reliability would rise with the clicks.
 
@@ -3206,8 +3226,7 @@ To report when a wave is implemented:
 - `storage.md`: the second database file, its copies and its restore; the events recorded at a refresh and at a
   backfill.
 - `providers.md`: R32 answers every comment a person wrote among the notes it reads, where it answers the latest
-  one today; the older comments are read in the background (R28). For the request tracker: the day a request was
-  created, the days its status changed, and the open requests of a project (R71, R72).
+  one today; the older comments are read in the background (R28).
 - `roles-permissions.md`: done for `/learning`, `/learning/training`, `/learning/training/selection`,
   `/learning/training/contributions` and `/learning/switch`; the right `load.read`, the addresses `/learning/training/progress`, `/load` and
   the new ones of § Interfaces, the inventory tests.
