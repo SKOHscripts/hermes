@@ -58,7 +58,7 @@ const val FEWEST_CASES = 50
 const val FEWEST_JUDGED = 10
 
 /** By how much a learned figure must be better, and how many of the real values its range must hold, in % (machine-learning R11, R13). */
-private const val MARGIN = 0.05
+internal const val MARGIN = 0.05
 const val LEAST_HELD = 70
 const val MOST_HELD = 90
 

@@ -64,7 +64,7 @@ class SuggestionsParityTest {
         val levels = listOf("type", "theme").flatMap { measured(it).objects("levels") }
         assertEquals(40, levels.size)
         for (one in levels) {
-            val past = one.getValue("past").jsonArray.map { it.jsonArray.let { (share, right) -> share.jsonPrimitive.double to right.jsonPrimitive.boolean } }
+            val past = one.getValue("past").jsonArray.map { it.jsonArray.let { (share, right) -> PastSuggestion("", share.jsonPrimitive.double, right.jsonPrimitive.boolean) } }
             assertEquals(one.getValue("level").jsonPrimitive.doubleOrNull, levelOf(past), "${past.size} cases")
         }
     }

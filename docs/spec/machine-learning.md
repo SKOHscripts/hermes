@@ -19,6 +19,8 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/RemainingTime.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Suggestions.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Classifier.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/AdjustedVectors.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/TrainedTexts.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/SimilarWork.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningStore.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningCopies.kt`,
@@ -41,7 +43,7 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 `CorrectedDatesTest.kt`, `OriginTest.kt`, `ScenarioTest.kt`, `CorrectedDatesPageTest.kt`, `SelectionTest.kt`,
 `SelectionPageTest.kt`, `ScopeGrowthTest.kt`, `AdditionsParityTest.kt`, `LearnedAdditionsTest.kt`,
 `RemainingTimeTest.kt`, `RemainingParityTest.kt`, `RemainingTimesTest.kt`, `NotBeforeTest.kt`, `SuggestionsTest.kt`,
-`SuggestionsParityTest.kt`, `SuggestionsPageTest.kt`, `LoadRulesTest.kt`, `LoadTest.kt`, `SimilarWorkTest.kt`,
+`SuggestionsParityTest.kt`, `SuggestionsPageTest.kt`, `AdjustedParityTest.kt`, `TrainedTextsTest.kt`, `LoadRulesTest.kt`, `LoadTest.kt`, `SimilarWorkTest.kt`,
 `SimilarWorkPageTest.kt`; § Success criteria names the planned ones._
 
 Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the corrected dates, the switch of
@@ -55,7 +57,8 @@ what each project brings to them (R68), with the keys `unselected` and `datesRea
 predictions (R19) and what they were worth (R13): § What will still be added says exactly what; and the time that
 remains of a work item (R20), with the same gate, trainings and predictions: § The time that remains says exactly
 what; and the value suggested for a criterion that a work item lacks (R29, with what R47, R63 and R66 say of it, #222), the
-first figure read from the texts: § The suggested values says exactly what; and the search of similar work that a person asks for,
+first figure read from the texts: § The suggested values says exactly what; and what the texts of the project teach these values (R60, R69, for 1.6.0, #222), without a download:
+§ What the texts of the project teach says exactly what, the pack that would start it from published vectors not being built (R58, R59: § The packs); and the search of similar work that a person asks for,
 with "Same title as #n", learning on or off (R30, R31, #222): § Similar work, and the same title says exactly what, the blocker read in a
 mention and the work item that looks finished being withdrawn (R51, R53). The same day too, the corrected dates read the open work items of the release, its age and what it finished
 lately (R64), in place of its forecast, and the learned end of a release is withdrawn (R21); in a product, they
@@ -70,7 +73,7 @@ what is unusual and the detected topics are withdrawn, the pace that drops being
 before when a work item will probably not be closed (R71, #461): § The word on the closing says exactly what. With these,
 the first wave is complete (#220): the drift of a model (R46), the ranges adjusted on the replay (R13) and six keys are
 withdrawn, and what R10, R14, R61, R62, R66 and R69 say of the texts, or of a use that would read the work items of another
-project, is moved to #222. The second, on 2026-12-24 (#218): the base in its own
+project, was moved to #222. The second, on 2026-12-24 (#218): the base in its own
 file (R41), the work items and the events that a refresh shows (R5, R6), the history of the tracker with its real days
 and its first reading in the background, the closed work items first (R6, R57), the comments people wrote and what the
 texts mention (R39, R40), the learning sources (R7), the forecast of each open release at each refresh (the second
@@ -154,8 +157,7 @@ and a person applies.
 - **R2.** When learning is on, a learned figure is shown **next to** the current figure, marked "learned", and never
   in its place. A corrected date or chance (R64, R65) is marked "corrected" in the same way.
 - **R3.** With the record or learning on, HERMES sends nothing more out of the machine: its only requests are the
-  readings of its connectors (R7, R39 and R57 included) and the download of a text model that the administrator asks
-  for with a click (R59), which carries nothing of the installation.
+  readings of its connectors (R7, R39 and R57 included).
 - **R4.** When HERMES proposes a change (a label, a link, a priority, a move to another
   workflow state, the closing of a milestone), it changes nothing by itself: the change is made by a person, with
   the page's own action, through the guards, the role lock and the dry run (`guards.md`, `dry-run.md`). The weight
@@ -486,8 +488,7 @@ and a person applies.
   and so is a criterion whose values are workflow states. A value is suggested when its share reaches the level of R47, and when
   the criterion passes the gate of R11 against its most frequent value. It comes with its share, the three work items that
   weighed the most, "Right <x> times out of <y> on your history" and where it comes from (R66). "Apply" sends the label as the page
-  does (`categorisation.md` R8 and R11); several suggestions are applied or refused at once, each one ticked by the person, alone or with all those of its value. The vectors of a pack
-  (R32) are to be measured with the packs.
+  does (`categorisation.md` R8 and R11); several suggestions are applied or refused at once, each one ticked by the person, alone or with all those of its value.
 - **R30.** (ML9) When a person asks for the **similar work** of a work item, or of a title that they type before they create one,
   HERMES lists the work items whose texts are the closest to it, the closest first: 5 for each tracker, and 10 of the other side when the requests
   of one tracker are read whole (`product.md` R77), from a work item to these requests or from a request to the work of the team. The person
@@ -507,44 +508,40 @@ and a person applies.
 - **R52.** (ML14) When the profile names the labels of the priority as a criterion, HERMES suggests the one that a work item lacks as
   it does for any other criterion (R29), without a rule of its own. It suggests no release: measured on 2026-12-30, it was right half of
   the time (§ Decisions and pitfalls).
-- **R32.** When texts are compared, the text of a work item is its title, its description and the comments people
-  wrote on it (R39). What HERMES wrote itself in a description is no part of it, in any use of the texts: what stands between its
-  markers, those of the profile and those that it has by default, the blocked-by section, under any heading that the profile
-  accepts (`guards.md` R3 and R4), and the line of a related work item, "Related to <address>", in each language of the interface (`product.md` R73). HERMES compares them **by words**, without any model: the single words, without accents, and the
-  sequences of 3 to 5 characters inside the words, each weighed by its rarity in the project. It adds a score of the
-  **subject labels** (§ Words), apart from the texts, the three scores counting the same: two work items that share a
-  subject are closer, all the more as the subject is rare in the project. When a pack is in place (R59), its score is
-  added to these, never used alone, and only for the uses where the sum beats the words and the subjects on the replay
-  of R11; with several packs in place, the best one is used, one at a time. The scores give an order, and no level from
-  which two texts would be called similar or duplicates. The page "Training" says which method each
-  use has, with the scores (R61). A text is read by a pack in the background, and again when it or the pack changes.
-  HERMES writes no text of its own: what it shows of a text is a sentence quoted from a work item.
-- **R58.** When HERMES offers a pack, it comes with its **source record**, which is in the package of HERMES: its name
+- **R32.** When texts are compared, the text of a work item is its title and its description. What HERMES wrote itself in a description is no part of it, in any use of
+  the texts: what stands between its markers, those of the profile and those that it has by default, the blocked-by section, under any heading that the
+  profile accepts (`guards.md` R3 and R4), and the line of a related work item, "Related to <address>", in each language of the interface
+  (`product.md` R73). Nor are its reminders (`ci-robot.md` R8) among the comments that R60 reads. HERMES compares them **by words**, without
+  any model: the single words, without accents, and the sequences of 3 to 5 characters inside the words, each weighed by its rarity in the project, the two scores counting the same. For the values that a work item lacks (R29),
+  and for nothing else, the vectors of R60 add a third score that counts as much, for each criterion where the sum
+  beats the words on the replay of R11: of 100 work items without a theme, 27.7 then get a good suggestion, against 21.0 by the words alone. The search
+  of R30 never reads them: on French projects it found fewer known links with them (41.1 % against 42.5 %). The scores give an
+  order, and no level from which two texts would be called similar or duplicates. HERMES writes no text of its own: what it
+  shows of a text is a sentence quoted from a work item.
+- **R58.** (not built, it waits for the owner: § The packs) When HERMES offers a pack, it comes with its **source record**, which is in the package of HERMES: its name
   and its publisher, the address it was fetched from, the exact revision, the day it was fetched, its licence with the
   licence text, its description as the publisher wrote it on that day (its card), the dimensions kept, its size and
   the SHA-256 of each file. The learning page shows the record, and the card in full, before the download and after
   it, without a request: they stay readable when the address changes or disappears. A pack that does not match its
   record is not loaded: the resemblance by words is used, and the learning page says so (R32). A HERMES that changes
   a pack changes its record with it.
-- **R59.** When learning is on, the learning page offers the administrator the **packs** (§ The packs), each with its
+- **R59.** (not built, it waits for the owner: § The packs) When learning is on, the learning page offers the administrator the **packs** (§ The packs), each with its
   use, its size, its licence and its record. "Download" makes one request, to the address written in the package,
   which names the pack and nothing of the installation, and follows the proxy of the installation as the other
   requests do; "Use a file" takes the same pack from a file. HERMES checks every SHA-256 before it puts the pack in
   place; a download that fails or does not match leaves nothing behind, and the page gives the reason. "Remove"
   deletes a pack, and what was adjusted from it, after a confirmation. HERMES downloads nothing by itself, at the
   start, at an update or at a training, and no page but the learning page speaks of a pack that is not in place.
-- **R60.** When the pack "Adjusted on your history" is in place, each training (R18) **adjusts** it on the project:
-  from the vectors as published, HERMES moves the vectors of the word pieces that the texts of the base use. It learns
-  from four things of each work item, open or closed: its **title**, its **description**, its **comments** (R39) and
-  its **subject labels**. Two linked work items come closer than two others; a title and its own description too; and
-  two work items that share a subject too, so that the model learns the words of each subject. The links are those the
-  base knows: a work item and one it mentions (R40), a work item and its blocker, a request and the work items linked
-  to it. A training starts again from the published vectors, never from the last adjusted ones, so that the same base
-  gives the same vectors (R16). The replay of R11 compares a case with vectors adjusted on the links, the comments and
-  the labels known before it (R15), in 4 parts. The adjusted vectors stay in the base: they hold traces of the texts,
-  so they are in no copy (R42), no export and no file saved on request, and "Forget what was learned" deletes them
-  (R8). Without comments (`learning.comments` is `false`) or without subject labels, the training reads the rest, and
-  the page of R61 says what is missing.
+- **R60.** When learning is on and a criterion has 50 past cases to be judged on (R11), HERMES **learns from the texts of the project** which
+  words go together: a vector of 256 numbers for each word. A training starts **from nothing**, without any download,
+  each word from the 256 signs that its own letters give; a start from published vectors is not built (§ The packs). It reads the 5,000 latest work items of the project, open or closed: their **titles**, their **descriptions**, their
+  **comments** (R39), the **links** between them (a work item and one that it mentions, R40, the blockers that a description
+  declares among them) and their **themes**. Two linked work items come closer than two others; a title and its own description
+  too; a work item and what was said on it too; and two work items of one theme. A training starts again from the same place, never from the last
+  one, so that the same base gives the same vectors to the bit (R16). The replay of R11 compares a case with vectors made of what was
+  known before it (R15), in 4 parts. The vectors stay in the base: they hold traces of the texts, so they are in no copy (R42), no export and
+  no file saved on request, and "Forget what was learned" deletes them (R8), as does a profile that no longer reads the comments. Without
+  comments (`learning.comments` is `false`), links or themes, the training reads the rest. § What the texts of the project teach says when it is made.
 
 #### What waits for another tracker
 
@@ -591,20 +588,18 @@ form of a blocker that is a work item gives its own days (R20).
   is, what it learned from and what it is worth (§ The training page). It opens on the model of the texts, in one of
   the states of § The states of a model, then gives the other uses. The page reads what the trainings recorded (R62)
   and computes nothing; a figure that no training gave yet is written "not measured yet", never 0.
-  **Moved to #222**: when `GET /learning/training/progress` is requested while a training runs, HERMES shows the page "Training in
-  progress", which the browser loads again every two seconds, without script, as a synchronisation does
-  (`dependencies.md` R42): the use, the step of the five and its count, the time since the start, a bar, and "The
-  training goes on if you leave this page." When none runs, it redirects (303) to `/learning/training`.
+  The page "Training in progress" is withdrawn on 2026-12-30 (#222): nobody waits for a training, as the words serve until it ends
+  (§ Decisions and pitfalls).
 - **R62.** When a training ends or fails, HERMES records it: its day and hour, its duration, what started
   it, the seed, the cases and the releases of the replay, its scores with their 95 % interval, or why it failed, and no text
   of a work item. HERMES keeps the last training that ended on each day, for the 730 most recent days that have one,
   and the last failed one until another ends; the copies hold these records (R42), and "Forget what was
-  learned" deletes them (R8). **Moved to #222**, for a model of the texts: the pack and its revision, how many titles,
-  descriptions, comments, subject labels and links it read, its error at each pass, its scores by subject, and the numbers of
-  the work items shown as examples.
-- **R63.** When a page shows proposals that come from the texts (R29), it says under them, in one
-  line, which method found them and what it is worth, with a link to "Training":
-  "Found by the words of the titles and of the descriptions.", then how often each criterion was right.
+  learned" deletes them (R8). For the training of the texts (R60), the record also
+  holds, by criterion, the good suggestions of the past cases with it and by the words alone, and what R69 says.
+- **R63.** When a page shows proposals that come from the texts (R29), it says under them which method found them and what it
+  is worth, with a link to "Training": "Found by the words of the titles and of the descriptions.", then one line for each criterion, how
+  often it was right. The name of a criterion where the training of the texts serves (R60) goes on with ", read too with what HERMES
+  learned from the texts of this project".
 
 #### Corrected dates (first wave, learning on or off)
 
@@ -726,10 +721,10 @@ form of a blocker that is a work item gives its own days (R20).
   changed since, or another project can teach since, the page says so. The page has the button only when the measure
   can say something: a project within reach that has a delivered release, and 15 delivered releases of the project that
   learns; under these, it says how many are known and how many are needed.
-- **R69.** (moved to #222 on 2026-12-30: no use that is trained reads another project yet, § Decisions and pitfalls.) When a
-  training ends, its record (R62) also holds the projects it learned from, by tracker, with the
-  number of examples of each, and the two reaches. The page marks, in "Over time", each training that followed a
-  change of the selection, so that a score that moves can be told from a selection that moved.
+- **R69.** When a training of the texts (R60) ends, its record (R62) also holds what it read: how many work items, of which how many
+  with a description, with comments and with a theme, and how many links between them. "Training" says it, and that the project
+  learns alone: no project reads the texts of another one (R10), so the key `textsReach` and a mark in "Over time" for a changed
+  selection are withdrawn on 2026-12-30 (#222).
 
 #### Proposed ends (first and second waves)
 
@@ -794,8 +789,7 @@ near-final state and the day it is closed, each next to the due date. The requir
   (on or off, since when) and of the base (projects and sources, work items of which closed, events, comments, oldest
   day, size, and the work items whose first reading still waits, R57, without those that HERMES never reads, which it names, `storage.md` R38, and how far the
   reading that runs is, `storage.md` R26), its automatic copies with their day and size
-  (R42), the packs, in place or offered, with their source records (R58, R59) and the method each project uses (R32),
-  and, with learning on, for each use its state ("shown", "not shown" with the sentence of R11, "unreliable",
+  (R42), the method each project uses (R32), and, with learning on, for each use its state ("shown", "not shown" with the sentence of R11, "unreliable",
   "waiting for history"), with a link to "Training" (R61), which gives its measures, its reliability (R13),
   its relative error (R45), the answers it got (R47) and its trainings. The administrator has "Train now", "Save the
   base to a file", "Restore" and "Forget what was learned", the last two after a confirmation that names what is
@@ -820,11 +814,10 @@ near-final state and the day it is closed, each next to the due date. The requir
 - **Corrected**: said of a date or a chance that HERMES reads on what past releases really took, and not on the pace of
   the team.
 - **Reach**: the projects whose past a project may read (R67).
-- **Pack**: a text model that HERMES offers and does not contain (R59).
+- **Pack**: a text model that HERMES would offer without containing it (R59, not built).
 - **Subject label**: a label that says what a work item is about, most often the part of the software it touches: a
-  theme of the profile or one of its sub-themes (`dependencies.themes`), or a label that `learning.subjectLabels`
-  names. A label that the profile reads as a workflow state, a priority or a blocked state is never one, even when it
-  is named: it says where the work item stands, not what it is about.
+  theme of the profile or one of its sub-themes (`dependencies.themes`). A label that the profile reads as a workflow
+  state, a priority or a blocked state is never one: it says where the work item stands, not what it is about.
 - **Resolved case**: an example whose outcome is known: a stay that ended, a release that was delivered, a
   categorised work item, a recorded link, a declared blocker, a proposal that a person applied or refused (R47).
 - **Mention**: a text of a work item that names another work item or a request (R40).
@@ -833,63 +826,42 @@ near-final state and the day it is closed, each next to the due date. The requir
 
 #### The packs
 
-| Pack | Model | Licence | Download | Offered for |
-|---|---|---|---|---|
-| Adjusted on your history (R60) | `minishlab/blink-multilingual-64M`, 256 dimensions, one byte each | MIT | 76 MB | any language |
-| English | `sentence-transformers/all-MiniLM-L6-v2` | Apache 2.0 | 24 MB | English only |
-| French or mixed | `hotchpotch/bekko-embedding-v1-a8m` | MIT | 165 MB | French, or several languages |
+HERMES offers no pack. One was planned (#222), and **is not built: it waits for the owner** (R58, R59, 2026-12-30).
 
-The last two are built only if one of them beats the first on the reference base by the margin of R11 (decision 0017,
-point 6).
+| Pack | Model | Licence | Download | For |
+|---|---|---|---|---|
+| Adjusted on your history | `minishlab/blink-multilingual-64M`, 256 dimensions, one byte each | MIT by its card, see below | 66 MB | the search of R30, any language |
+
+- **Why not now**: for 100 new work items, a person would see 0.3 more known duplicate and 0.9 more known link in the five lines of the search. For the suggested values, the training from nothing (R60) already
+  gives most of what the pack would. It asks for a file to download, a tokenizer, and a gate that does not exist for the search; and its training pairs hold data whose terms say "non-commercial". The cost, the licences and
+  the way to publish it are in [decision 0017](../decisions/0017-resemblance-of-texts.md).
+- **What would reopen it**: the owner's answer on that licence, and a measure of what it brings from one tracker to another, which nobody has made. Both are needed.
+- **The best design known** keeps no vector of a text: the search ranks again the 100 closest by their words, by the mean of the words, the characters and the vectors, and reads those 100 texts each time. On 27 public projects,
+  known duplicates in the five lines go from 58.0 to 63.0 %, and known links from 42.9 to 45.7 %: 85 and 90 % of the gain with the vectors of every text. The vectors have to be adjusted on the history: as published, over every
+  text, they add 2.1 and 0.3 points. Two texts compare only by the same vectors, so a product of several trackers would need one adjusting for all. No project of this measure has more than 4,900 work items.
+
+The two transformers of decision 0017, for English and for French or mixed texts, are withdrawn on 2026-12-30 (§ Decisions and pitfalls).
 
 #### The states of a model
 
-One at a time, the first that applies. The page writes the state in words, with its numbers.
+What the page "Training" says of the training of the texts, for each criterion of the project; the first that applies.
 
 | State | When |
 |---|---|
-| "Learning is off." | `learning.enabled` is not `true`; the page says how to turn it on |
-| "Training: step <s> of 5, <step>, <n> of <m>, since <hour>." | a training runs; the figures below are those of the last one that ended |
-| "No model in place: the words and the subjects compare." | no pack is in place (R59); the scores of the words are given all the same |
-| "Waiting for history: <n> of the 50 links the replay needs." | too few cases for R11 |
-| "The training of <day> failed: <reason>." | the last training failed; the model before it stays in use, with its day |
-| "Not used: <x> % against <y> % without the model, where <z> % is needed." | the model wins by the margin for no use (R11) |
-| "In use since <day> for <the uses>: <x> % of the known links found in the first 3, <y> % without the model." | the model wins for one use or more; the uses without it follow, each with its two scores |
+| "needs categorisation criteria, and the settings of this project name none." | the profile has none |
+| "nothing learned yet. HERMES reads the texts by itself after a refresh, in the background, once it can judge 50 past work items of a criterion. The words serve meanwhile." | no training has ended |
+| "better here": "of 100 work items without a value, HERMES suggests <x> good ones with it, <y> by the words alone. With it, right <r> times out of <s>, on <n> past work items." | the training serves for this criterion |
+| no mark: "the words alone serve: with it, HERMES was not right 80 times out of 100 on your last work items, however sure it was." | no level of R47 is right often enough |
+| no mark: "the words alone serve. Of 100 work items without a value, HERMES would suggest <x> good ones with it, <y> without: that is not clearly more (<n> past work items)." | less than 5 % more good suggestions than the words |
 
-The five steps: "Reading the texts and the links", "Replay" (its 4 parts counted), "Comparison with the words",
-"Adjusting on every link" (its passes counted), "Reading the work items again".
+"Not shown" would be wrong where the words alone serve, as the values are shown: such a criterion has no verdict, and the panel of its tracker does not count it.
+The page writes <x> and <y> without decimals from 10 on, with one under it. A training that failed says why under it, as for any use; the vectors before it stay in use.
 
 #### The training page
 
-Under "Learning", with the right "delivery". What the page holds today is said at the end; the list comes with the first model
-of the texts (#222), "Over time" included, in this order.
+Under "Learning", with the right "delivery".
 
-- **Where the model is**: its state, as a chip and a sentence; the day, the hour and the duration of the last
-  training, what started it (a refresh, "Train now"), the pack with its revision, and the seed. While a training runs,
-  "A training is running." and the link "Follow it" stand beside the title, and the figures below stay those of the
-  last training that ended. The administrator has "Train now".
-- **What it learned from**, as figures (`application-theme.md` R11): titles, descriptions, comments, subject labels,
-  links by kind, and work items, those of the other projects apart. Under them, what is missing and why: work items
-  whose history waits (R57), comments not read, no subject label in the profile, with the key that changes it.
-- **What it is worth**, a table: a row by method (the words; the words and the subjects; the pack as published, added
-  to them; the pack adjusted, added to them), a column by measure (§ Measures: links found in the first 3, subject
-  found, nearest work items that share the subject), each with its number of cases and its 95 % interval. A sentence
-  gives the verdict for each use and the margin asked (R11), and another says what the first measure means: "Out of
-  100 work items that have a known link, HERMES finds one of their links in its first 3 answers for <x>."
-- **Over time**: a drawing of the score of each recorded training, with the model and without it, on one axis, with the
-  margin asked. The day, the links learned from and the scores of each are in a table, in a folded panel.
-- **The last training, pass by pass**: a drawing of the error at each pass, on the pairs learned, and on the links that
-  came after them in the last part of the replay, so that a model that learns by heart shows: the first goes down while
-  the second goes up. The same numbers in a folded panel.
-- **By subject**, a table: each subject label of the project, its work items, how often the model finds it without
-  reading it (right, out of how many), against the words. Under 5 cases, "too few". The least well known come first.
-- **Examples** of the replay, taken in the project of the profile alone: the last 5 links found and the last 5 missed,
-  each with the two titles, the rank the model gave and the rank without it. The titles are read from the base when
-  the page is shown; the record holds the numbers of the work items alone (R62).
-- **The other uses**, a table: for each use its state (R35), its measure against the current method with the number of
-  cases, its reliability (R13), its relative error (R45), the answers it got (R47), and the day of its last training.
-
-**Today** (#220), as no text is learned yet, the page holds this: what learns, in one sentence ("Learning is off: only the
+The page holds this: what learns, in one sentence ("Learning is off: only the
 dates of the releases learn, from the time that past releases really took."); the switch of R1; with learning on, **"What
 was measured here"**; then "What the models learn from" (R67), with what was decided for each tracker of a product
 (`product.md` R39), the corrected dates of the open releases, 5 at most for each
@@ -899,7 +871,9 @@ measures it holds and how many have each verdict, open when a training failed: t
 measure is that of public projects), the releases and the cases, how much closer the learned figure was than the current
 one, with its interval, and for how many releases its range held; for the time that remains (R20), the past work items, and how often
 its second day held; for the suggested values (R29), one line for each criterion: how often they were right on the past work
-items and how often the most frequent value was, what became of those the pages made, or why there are none. Before a first measure, it says what it waits for: the first training, workflow states, the history of the
+items and how often the most frequent value was, what became of those the pages made, or why there are none; for **what the texts of the project taught** (R60), one line for each criterion (§ The states of a
+model), then what the last training read (R69) and where it is kept, and, from two trainings on, the folded panel "Training after training": the criterion, the day, which goes under the criterion where the table lacks room, and the good
+suggestions for 100 with it ("Learned") and by the words alone. Before a first measure, it says what it waits for: the first training, workflow states, the history of the
 tracker, or, on a tracker without history, a first work item seen to leave a state. Under it, the day, what started the training and the
 seed; and why the last one failed, when it did. The answer to the button waits 3 seconds for the measure, which has most often ended by
 then; the page says of a longer one that it is running, with a link that shows it again. In a demo, with the record
@@ -1071,10 +1045,11 @@ What R29 gives. Implemented (#222), in `Suggestions.kt` and `Classifier.kt` of `
 projects set aside (§ Decisions and pitfalls).
 
 - **The text** of a work item is its title three times, without a start such as "[Bug]" or "feat:", then the lines of its
-  description that at most 5 work items of the project bear: the others are those of a form. The comments are not read.
+  description that at most 5 work items of the project bear: the others are those of a form. Its comments are not read.
 - **How close** two texts are is the mean of two cosines, by words and by sequences of characters (R32), each term weighed by its
   rarity in the project: among 5,000 of its work items at most, the open ones, then the closed ones, the latest first. Beyond, an open
   work item older than these gets no suggestion.
+  For a criterion where they serve, a third one counts as much, that of the vectors of R60 (§ What the texts of the project teach).
 - **What is learned**: the latest 2,000 work items of the project, open or closed, that have a value, by the day they first got
   one. A value that fewer than 3 of them bear is left out; with fewer than two values left, or fewer than 10 work items that bear
   one of them, nothing is suggested. A theme counts
@@ -1104,7 +1079,7 @@ projects set aside (§ Decisions and pitfalls).
   "Suggested on the pages so far: <n>, of which <a> applied, <r> refused and <w> without answer.".
 - **When it is trained**: after each replay of the past, when a text, a label, an answer or a setting that it reads has changed
   (R18). With more than 1,000 work items, once a day at most, or once there are a tenth more: until then, a new work item has no
-  suggestion. While the history of the tracker is half read, the day of most labels is not known: the last training serves on.
+  suggestion. What the words teach is in memory only, so each start of HERMES learns it again, once; what the texts teach is kept, whether it serves or not (R60). While the history of the tracker is half read, the day of most labels is not known: the last training serves on.
 - **Who sees them**: with learning on, who may write the work items, for a tracker that HERMES writes to. Everything else of the
   pages is what it was. In a product, each tracker learns from its own work items and gets its own labels (`product.md` R40).
 - **In the rows of "Categorise"**: under "missing", the chip "learned", the label in its chip, its share, "as" and the three work
@@ -1121,6 +1096,30 @@ projects set aside (§ Decisions and pitfalls).
   the same sentence at the end. An exclusive criterion keeps one value, and a theme comes with those above it
   (`categorisation.md` R8).
 - **Under them**, on both pages and for each tracker, the line of R63 with the link "Training", and the folded panel of R66.
+
+#### What the texts of the project teach
+
+What R60 gives. Implemented for the start from nothing (#222), in `AdjustedVectors.kt` and `TrainedTexts.kt` of `core/learning/`.
+
+- **A word** is a run of letters and digits as R32 reads it, or a sequence of 3 to 5 of its characters. It starts from 256 numbers of 1/16, plus or minus,
+  which a 64-bit hash of its letters gives: the same on every machine, whatever words came before. A text is the sum of its words, brought to the length 1.
+- **What comes closer**, 15 times over, in batches of 128 pairs drawn in one order (R16): two linked work items; a title and its description, of 3 words or
+  more; a work item and its comments, their first 5,000 characters; and, for each work item with a theme, another one of that theme, which counts half. In a batch, each
+  text must be closer to its own than to the 127 others, but for those it is linked to or shares a theme with. A word moves less each time that it moves.
+- **What is kept**: the words that moved, a byte for each number. One that no text taught is read from its own signs.
+- **How it is judged** (R11): the days of the last 300 past cases (§ The suggested values) are cut in 4 parts, and each case is given to the vectors made of what was known
+  before the first day of its part. No text, comment, link or theme of that day or later taught them. The training serves for a criterion when it passes the rule of the words, right
+  80 % of the time and more often than the most frequent value, and gives 5 % more good suggestions than the words on the same cases. Else the words serve alone.
+- **Between two trainings**, the vectors stay and the rest is learned again when the words are: the work items that have a value since, and the answers, which move the level.
+  The past is not judged again by the vectors that serve, as they have read it.
+- **When it is made**: after a refresh, once the words have been learned again and serve, when a criterion has 50 past cases and nothing was made of the texts yet; then
+  when something has changed and the project has a tenth more work items, or a week has passed. A training that failed is tried again the next day at the earliest. No setting and no button: whoever
+  opens the pages has the words meanwhile, and nothing to wait for.
+- **What it may take**: one thread of its own, never two trainings at once, of the lowest priority where Java applies it (Windows, not Linux). On a project of 3,000 work items, "Categorise" and "Training"
+  came in 47 and 43 ms while it ran, as the median of 32 requests each, and in 0.8 s at worst. It asks at each batch whether HERMES is closing, and then stops; the next start
+  makes it again. The base is asked for the comments of 500 work items at a time, so that a page or a refresh waits for one reading at most.
+- **What bounds it**: the 5,000 latest work items by day of creation, however long the history. Beyond them, the project never has a tenth more, so its texts are read again
+  once a week. The words have bounds of their own (§ The suggested values).
 
 #### The load by person
 
@@ -1497,7 +1496,7 @@ The replay of R11 compares the learned method with the current one on one measur
 | ML5, additions (R27) | the share that past releases gained, as a range (§ What will still be added) | quantile loss of the P50 and the P90, on the logarithm of 1 and the additions, by release |
 | ML8, categorisation (R29) | the most frequent value of the criterion | share of right suggestions on the same work items, higher is better; 0.8 at least, over 20 suggestions or more of the last 300 cases |
 | ML9, similar work (R30, R31) | a search of the words of the title | share of the known duplicates that are among the first 5 lines, higher is better; measured on public projects, not on the installation, as nothing is claimed |
-| Resemblance of texts (R32) | the resemblance by words | share of the recorded links found in the first 3 answers; then, without reading the subject labels of the item, share of the items whose subject the 5 nearest items give, and share of these 5 that have it; higher is better |
+| What the texts teach (R60) | the values suggested by the words (R29) | right suggestions for 100 past cases, over the last 300 of each criterion, higher is better; right 80 times out of 100 at least |
 | ML14, priority (R52) | the most frequent value of the criterion | that of ML8, of which it is one more criterion |
 
 ML12 (load) has no measure of its own: it is shown when the use it rests on is (ML1). ML3, ML6, ML7, ML10 and ML16 are
@@ -1543,9 +1542,7 @@ nothing is not accepted.
 | `backupWeeks` | weeks whose first copy is kept (R42) | 4 | 0 to 52 |
 | `unselected` | projects that teach nothing to the others (R67), each "<host of the tracker>/<path>", the host with its port when its address has one | none | 200 at most |
 | `datesReach` | reach of the dates (R67) | `selected` | `project`, `product`, `tracker`, `selected` |
-| `textsReach` | reach of the texts and the labels (R67) | `project` | `project`, `tracker`, `selected` |
-| `textModel` | use the packs in place (R32) | `true` | |
-| `subjectLabels` | labels that say a subject, besides the themes, each a label or a prefix that ends with a colon (§ Words) | none | 200 at most |
+| `textModel` | use the packs in place (R59, not built, nor is this key) | `true` | |
 | `load` | the load by person is on (R34) | `false` | |
 | `loadWeeks` | weeks of R33 | 4 | 1 to 12 |
 | `loadShares` | share of full time of a person (R33), each "<username>=<share>", the username without case; the smallest one for a person of several accounts | 1 for everyone | 0.1 to 1, 200 at most |
@@ -1590,21 +1587,17 @@ nothing is not accepted.
 - **Reopened work items**: a reopening ends the "done"; the earlier closing stays an event, and the item counts as
   open again.
 - **Duplicates in the base** (a learning source that is also a followed project): the project is read once.
-- **No pack in place**: the resemblance by words is used; nothing is missing, and only the learning page offers one.
-- **A pack unreadable or not matching its source record**: the resemblance by words is used, and the learning page
+- **A pack unreadable or not matching its source record** (not built): the resemblance by words is used, and the learning page
   says so (R32, R58).
-- **A download refused by the network, cut short or altered**: nothing is put in place, the learning page gives the
+- **A download refused by the network, cut short or altered** (not built): nothing is put in place, the learning page gives the
   reason and the address, and "Use a file" stays possible (R59).
-- **A project with fewer resolved links than the replay needs** (50, R11): the resemblance by words is used, and the
-  learning page gives the count.
-- **No subject label**, in the profile or on a work item: the texts alone are compared, and the page of R61 says so. A
-  subject borne by one work item only teaches nothing and is not in the table of the subjects.
+- **A criterion with fewer than 50 past cases** (R11): the words alone suggest its values, and "Training" says what is needed.
+- **No comment, no link or no theme**: the training of the texts reads the rest, and "Training" gives the counts (R69).
 - **A label renamed, added or removed**: the next training reads the labels as they are; the replay reads those of the
   day of each case, from the events of the base (R6).
 - **A training that ended while the page was read**: the page says the instant it was written; the next display shows
   the new one.
-- **An example whose work item left the base**: its number alone is shown, with "no longer in the base".
-- **A base restored** (R44): it holds no adjusted vectors; the words serve until the next training (R60).
+- **A base restored** (R44): it holds no vectors; the words serve until the next training (R60), after the next refresh or start.
 - **A mention of a work item of a project that is not followed, or of an unknown number**: kept as text; it suggests
   nothing.
 - **A suggested value whose ground changed** before the answer (filled in the tracker, refused by someone else, no longer the
@@ -1707,16 +1700,16 @@ nothing is not accepted.
   than 90 s and 10 MB held afterwards, 8 s for 1,000, 24 s for 2,000, 35 s for 10,000 and 47 s for 50,000 as measured
   (`PastBudgetTest.kt::trainsTheSuggestionsOfTenThousandWorkItems`); a search among 10,000 work items (R30) in less than 300 ms, 50 to
   130 ms as measured, on texts read in the background in less than 60 s and kept with their words in less than 100 MB, 19 to 28 s and 29 MB as measured with 2,000
-  work items of one title, and in less than 5 s when no text has changed, 0.6 s as measured (`PastBudgetTest.kt::searchesAmongTenThousandWorkItems`); a pack reads 20 work items or more a
-  second, in the background, on half of the cores at most; the adjusting of R60 is within the 60 s of a training; a
+  work items of one title, and in less than 5 s when no text has changed, 0.6 s as measured (`PastBudgetTest.kt::searchesAmongTenThousandWorkItems`); the
+  training of the texts (R60) of 1,000 work items of 150 words with 4 comments each, its judgement included, in less than 90 s, 31 s as measured; public projects of
+  2,000 to 2,700 work items took 8 to 27 s (`PastBudgetTest.kt::trainsTheSuggestionsOfTenThousandWorkItems`); a
   copy of a base of 100,000 work items in less than 60 s, in the background. No page waits for any of them (R18).
 - **Requests**: the record adds no request to a refresh, the comments being read by the request the refresh already
   makes. The first reading of a work item of a learning source, or of one that still waits, costs three requests, two
   for its history and one for its older comments, for 500 work items at most after a refresh (R57). The reading of the
   whole history of the project (`storage.md` R25) has no such bound; on GitHub one query brings both, the history and
   the older comments, for 50 work items (`providers.md` R55).
-- **Size**: the installer holds the source records and no model; a pack is 200 MB at most, its size written before
-  the download; the base takes less than 1
+- **Size**: the installer holds no text model; the base takes less than 1
   GB for 100,000 work items, comments included, and its automatic copies less than 3 GB together.
 - **Privacy**: the base, its copies, the models, the adjusted vectors and the predictions stay in the data directory,
   readable by the application alone, as the cache is. Nothing of them is sent (R3). The comments are kept without their
@@ -1737,7 +1730,7 @@ the others are planned.
   (`LearnedAdditionsTest.kt::turnsLearningOnInOneClick`).
 - R2, R12, R27: the sentence, its worth and what it rests on, a due date at risk, the panel, and the releases that have none
   (`LearnedAdditionsTest.kt::saysWhatWillBeAdded`).
-- R3: a training and a page make no request, with a pack in place or not (`LearningSwitchTest.kt::makesNoRequest`).
+- R3: a training and a page make no request (`LearningSwitchTest.kt::makesNoRequest`).
 - R4: a proposal writes nothing until applied, and is held by the dry run
   (`SuggestionsPageTest.kt::answersValueByValue`, `SuggestionsPageTest.kt::holdsWhatIsAppliedInADryRun`).
 - R38: the base is recorded with learning off, nothing with the record off, and learning without the record is
@@ -1928,7 +1921,8 @@ the others are planned.
   (`SelectionTest.kt::saysWhatAProjectBrings`, `SelectionTest.kt::countsTheReleasesThatAProjectCouldTeach`,
   `SelectionPageTest.kt::changesNoBox`, `SelectionPageTest.kt::saysWhatTheMeasureNeeds`,
   `LearningBaseTest.kt::keepsWhatASelectionSawAndMeasured`).
-- R69: the record names the projects (`TrainingRecordTest.kt::recordsTheProjects`, planned, #222).
+- R69: what a training of the texts read, in its record and on "Training" (`TrainedTextsTest.kt::sameHistorySameModel`,
+  `SuggestionsPageTest.kt::learnsFromTheTextsOfTheProject`).
 - R50: the drift of a forecast and the release whose end recedes (`DriftTest.kt::givesTheDriftOfAForecast`), on its page, with a due
   date that stayed and one that moved (`MovedTest.kt::thePageOfAReleaseGivesItsDrift`); each change and its rank, the bounds of 5 working days
   (`DriftTest.kt::ranksWhatMoved`), what came in and went out, a work item created in its release, one cancelled
@@ -1971,38 +1965,35 @@ the others are planned.
   (`PastBudgetTest.kt::searchesAmongTenThousandWorkItems`); how long most of the closed ones took, in days, weeks or months (`TimeTakenTest.kt::saysHowLongMostTook`).
 - R31: a request without work item leads to the search in the tracker of the links, and "Link" keeps the work items that it has
   (`SimilarWorkPageTest.kt::linksARequest`); one that is read whole is asked with its text (`RequestLinksTest.kt::searchesByTheWholeRequest`).
-- R32: `TextModelTest.kt::fallsBackToWords`, `TextModelTest.kt::readsTheCommentsWithTheDescription`,
-  `ResemblanceTest.kt::comparesByWordsAndCharacters`, `TextModelTest.kt::usesAPackOnlyWhereItBeatsTheWords`; what HERMES wrote
-  itself, by the default markers and by those of the profile (`ResemblanceTest.kt::leavesOutWhatHermesWrote`,
-  `SimilarWorkTest.kt::leavesOutWhatHermesWrote`), in the requests too (`RequestLinksTest.kt::comparesNothingThatItWrote`), and not learned from (`SuggestionsTest.kt::suggestsWhatTheWordsTell`).
-- R58: the learning page shows the source record of a pack from the package, before its download, and a pack that does
+- R32: a rare word weighs more (`ResemblanceTest.kt::weighsTheRareWords`); the training of the texts serves only where it beats the words, and the
+  words serve without it (`TrainedTextsTest.kt::servesOnlyWhereItWins`); what HERMES wrote itself, by the default markers and by those of the profile
+  (`ResemblanceTest.kt::leavesOutWhatHermesWrote`, `SimilarWorkTest.kt::leavesOutWhatHermesWrote`), in the requests too
+  (`RequestLinksTest.kt::comparesNothingThatItWrote`), and not learned from (`SuggestionsTest.kt::suggestsWhatTheWordsTell`,
+  `TrainedTextsTest.kt::learnsNothingThatHermesWrote`).
+- R58 (not built): the learning page shows the source record of a pack from the package, before its download, and a pack that does
   not match it is not loaded (`TextModelTest.kt::showsTheSourceRecordOfAPack`,
   `TextModelTest.kt::refusesAFileThatDoesNotMatchItsRecord`).
-- R59: nothing is downloaded without the click; the request names the pack alone; a file does as well; a failed or
+- R59 (not built): nothing is downloaded without the click; the request names the pack alone; a file does as well; a failed or
   altered download leaves nothing (`PacksTest.kt::downloadsNothingByItself`,
   `PacksTest.kt::theRequestSaysNothingOfTheInstallation`, `PacksTest.kt::takesAPackFromAFile`,
   `PacksTest.kt::aFailedDownloadLeavesNothing`, `PacksTest.kt::removesAPack`).
-- R60: two linked items come closer; the same base gives the same vectors to the bit; a replayed case reads no later
-  link; no copy and no saved file holds the vectors (`AdjustedVectorsTest.kt::bringsLinkedItemsCloser`,
-  `AdjustedVectorsTest.kt::givesTheSameVectors`, `AdjustedVectorsTest.kt::readsNoLaterLink`,
-  `AdjustedVectorsTest.kt::stayOutOfTheCopies`); the four things are read, and a training goes on without comments or
-  subject labels (`AdjustedVectorsTest.kt::learnsFromTitlesDescriptionsCommentsAndSubjects`,
-  `AdjustedVectorsTest.kt::learnsWithoutCommentsNorSubjects`).
-- R32, R60, the subject labels: a rare subject counts more than a frequent one, a workflow state is never a subject
-  (`SubjectLabelsTest.kt::aRareSubjectCountsMore`, `SubjectLabelsTest.kt::aWorkflowStateIsNoSubject`,
-  `SubjectLabelsTest.kt::readsTheThemesAndTheKey`).
+- R16, R60: the same words, starts, batches and closeness as the measure that chose the method
+  (`AdjustedParityTest.kt::startsFromTheSignsOfTheWords`, `AdjustedParityTest.kt::adjustsAsTheMeasureDid`); the same base gives the same vectors
+  to the bit (`TrainedTextsTest.kt::sameHistorySameModel`).
+- R15, R60: a replayed case reads neither a comment nor a link of its day or later, nor its own theme
+  (`TrainedTextsTest.kt::knowsNothingOfTheDayItJudges`).
+- R11, R60: the training serves only where it wins, and goes on without comments nor links (`TrainedTextsTest.kt::servesOnlyWhereItWins`).
+- R39, R60: when the texts are read again, which work items and how much of their comments
+  (`TrainedTextsTest.kt::readsTheTextsAgainWhenTheyGrew`, `TrainedTextsTest.kt::readsTheStartOfTheComments`).
+- R32, R60: neither a block, a related line nor a reminder that HERMES wrote teaches anything (`TrainedTextsTest.kt::learnsNothingThatHermesWrote`).
+- R8, R42, R60: no copy holds the vectors, and what is forgotten takes them
+  (`LearningBaseTest.kt::keepsWhatWasLearnedFromTheTextsApart`, `EncryptedCopiesTest.kt::aCopyIsCompressedThenEncrypted`).
+- R8, R11, R60, R61, R62, R63, R69: the pages, from the refresh to "Forget what was learned" (`SuggestionsPageTest.kt::learnsFromTheTextsOfTheProject`).
 - R61: what was measured, one line for each use (`RemainingTimesTest.kt::showsWhatWasProvenHere`,
-  `SuggestionsPageTest.kt::saysWhatItIsWorthHere`). Planned, #222: each state, in its
-  order; the figures of the last training; no figure computed by the page nor invented; no
-  title of another project (`TrainingPageTest.kt::saysEachState`,
-  `TrainingPageTest.kt::givesWhatTheModelLearnedFrom`, `TrainingPageTest.kt::givesTheScoresWithTheirCases`,
-  `TrainingPageTest.kt::saysNotMeasuredYet`, `TrainingPageTest.kt::followsATraining`,
-  `TrainingPageTest.kt::showsNoTitleOfAnotherProject`, `TrainingPageTest.kt::givesEveryDrawingAsATable`).
+  `SuggestionsPageTest.kt::saysWhatItIsWorthHere`, `SuggestionsPageTest.kt::learnsFromTheTextsOfTheProject`).
 - R62: the last training of each day stays, and the last that failed until another ends, with its reason on the page
-  (`LearningBaseTest.kt::keepsTheTrainings`, `LearnedAdditionsTest.kt::saysThatATrainingFailed`). Planned, #222: a
-  training leaves its record, a failed one too, without any text; the last of each day stays
-  (`TrainingRecordTest.kt::recordsATraining`, `TrainingRecordTest.kt::recordsAFailure`,
-  `TrainingRecordTest.kt::holdsNoText`, `TrainingRecordTest.kt::keepsTheLastOfEachDay`).
+  (`LearningBaseTest.kt::keepsTheTrainings`, `LearnedAdditionsTest.kt::saysThatATrainingFailed`). The record of
+  the texts holds figures alone (`TrainedTextsTest.kt::sameHistorySameModel`).
 - R54: which releases are to close, then the line, its buttons and the form, with learning off
   (`ReadinessTest.kt::saysWhichReleasesToClose`, `MilestonesPageTest.kt::proposesToCloseADoneRelease`,
   `ProductPagesTest.kt::closesAReleaseInItsTracker`).
@@ -2153,6 +2144,17 @@ planned.
 - `SuggestionsPage.kt` of `app`: `Triage.offers` gives the `Offer`s of the rows of a tracker, for "Categorise" and for the page
   "Suggested values" alike; `suggested` writes the cell of a row, `suggestionsOrigin` the line of R63 and the panel of R66. The bulk
   edit and this page send their changes by the same function, `send` of `BacklogEdit.kt`.
+
+### What the texts teach, as built
+
+- `AdjustedVectors.kt` of `core/learning/`: `seedOf` gives the number of a word, `signs` what it starts from; `Vocabulary` counts the words of a text, its title apart;
+  `Adjusting.learn` takes one batch and `adjusted` a whole training, from what is `Known`; `AdjustedVectors` holds the words that moved, by their numbers, and reads a text; `Nearness` compares one with many. The sums are written so
+  that the JVM does eight at a time, in one order (R16).
+- `TrainedTexts.kt`: `trainTexts` makes the 4 parts, judges them and trains once more on everything; `TextTrial` holds the figures of a criterion, with `wins`, `TextsRead` what was read, `TextTrials` both, whose `report` is the record
+  without the cases; `latest` and `toRead` bound what is read, `textsDue` says when to read again.
+- `Suggestions.kt`: `CategorisedProject` and `TaughtCriterion` hold what the words and the texts are judged on alike: the same past cases, the same `replay`, the same `levelOf`.
+- `Record.kt` of `app`: `trainSuggestions` serves the words, or the vectors kept, then `trainTexts` when it is due, under the use "R60" of the record, and serves again.
+- `LearningStore.kt`: `saveTexts` and `texts`; `snapshot` takes them out of each copy.
 
 ### The search of similar work, as built
 
@@ -2305,20 +2307,12 @@ planned.
   it, so that no page can show a figure without its origin.
 - **Selection** (R67 to R69): the reach is applied where the examples are read (`Selection.kt` for the past of the
   releases, `Examples.kt`, planned, for the others), never by the uses.
-- **Resemblance of texts** (R32): by words and sequences of characters, in common code (`Resemblance.kt`), each score
-  brought to the same scale over the items compared, then added; a pack adds its own score, brought to the same scale
-  and counting as much as each of them. The subjects add the cosine of their labels, each weighed by its rarity,
-  brought to the same scale and counting as much as each of them (`SubjectLabels.kt`). The two cosines, by words and by
-  characters, exist since 2026-12-29 (`product.md` R21, #258), as their plain mean, on the title and the description; the
-  comments, the common scale and the rest of R32 are to come.
-- **Packs** (R59), on the JVM, in `app` (`Packs.kt`): the download, the check and the files, in `packs/` of the data
+- **Resemblance of texts** (R32): by words and sequences of characters, in common code (`Resemblance.kt`), as the plain mean of the two cosines;
+  the vectors of R60 add their own, for the suggested values.
+- **Packs** (R59, not built), on the JVM, in `app` (`Packs.kt`): the download, the check and the files, in `packs/` of the data
   directory. They hold public files only and are not encrypted.
-- **Adjusted vectors** (R60), in common code (`AdjustedVectors.kt`), without a native runtime: a text is the mean of
-  the vectors of its word pieces; a few passes over the linked pairs and the pairs of a title and its description,
-  against the other pairs of the same batch, with a pull back to the published vectors; the pairs that share a
-  subject, one drawn for each work item at each pass, count half, and two items of one subject are never set against
-  each other; one order of the sums and the strict functions of Java, for the same bits everywhere. Only the vectors
-  that moved are kept.
+- **Adjusted vectors** (R60), in common code (`AdjustedVectors.kt`), without a native runtime: § What the texts of the project
+  teach.
 - **Storage** in `storage`: the base in its own database file, with its copies, their check and the restore
   (§ Data model). **Application** in `app`: the learning page, the load page, the record at the end of a refresh,
   the background reading of the older comments, the background training on `Dispatchers.Default`, the columns and
@@ -2405,9 +2399,10 @@ the file just before (R41). Version 4, which exists (`3.sqm`): `learning_predict
 was said and what happened, as JSON, and the day it was settled; R19; for a suggested value, R29, the use is "ML8", the subject
 "<number> <label>" and what happened "applied" or "refused") and `learning_training` (tracker, project, use, instant,
 duration, what started it, seed, its report as JSON, failure; R62), whose rows hold any use. An older HERMES does not open a base of a newer version: it leaves the file as it is and records nothing during
-its run (R43). Planned, each in the migration of its wave: `learning_vector` (item, fingerprint of its text and of its
-pack, vector), `learning_model` (use, project, day, measures, state, and for R60 the vectors that moved) and
-`learning_answer` (use, item, what was proposed, applied or refused, day), for the answers that are not about a prediction. None is in an
+its run (R43). Version 5, which exists (`4.sqm`): `learning_texts`
+(tracker, project, the day of the training, the numbers of the words that moved, their vectors, what a word starts from on that scale, and the figures with each past case, as JSON; R60), one row for each project,
+which each training replaces, about 270 bytes a word: 3 to 5 MB for 2,000 work items, 12 MB at most as measured. A copy never holds these rows (R42), and writing them asks for no copy. A migration to come
+must empty this table in the copy that it keeps of the file (R41). Planned, in the migration of its wave: `learning_answer` (use, item, what was proposed, applied or refused, day), for the answers that are not about a prediction. None is in an
 export of `exports-and-sharing.md`. The state durations of `storage.md` R20, limited to 550 days, stay what the current
 figures read. The copies are `backups/learning-<day>.db.gz`: the base itself, compressed with gzip, with the version of
 its format.
@@ -2420,14 +2415,13 @@ its format.
   `POST /learning/restore/file` (the file `file`), `GET /learning/restore`, `POST /learning/restore/open` (the
   field `passphrase`), `POST /learning/restore/confirm` (the field `confirm`) and
   `POST /learning/restore/give-up`, and `POST /learning/switch` (R1: `on`, `yes` or anything else, and `from`, the page to come
-  back to). `POST /learning/train` is planned, and so are `POST /learning/packs/download`,
+  back to). `POST /learning/train` is planned. With the packs, which are not built (R59), would come `POST /learning/packs/download`,
   `POST /learning/packs/file` (the file `file`) and `POST /learning/packs/remove` (the field `confirm`), each with the
   field `pack`.
 - `GET /learning/training` (the right "delivery") exists, as do, for "settings and roles", `POST
   /learning/training/selection` (R67: `shown`, the identifier of each project with a box; `teaches`, those ticked;
   `tracker`, the hosts whose box is ticked, and `was`, those whose box was; `reach`) and `POST
-  /learning/training/contributions` (R68, without a field). `GET /learning/training/progress` (the right "delivery") is
-  planned, for R61.
+  /learning/training/contributions` (R68, without a field).
 - `GET /load` (the new right `load.read`, which no existing role gets by itself).
 - `GET /categorisation/suggestions`, the page "Suggested values", which takes `tick`, a label, with the name of its tracker before it when
   there are several, whose work items it ticks; and `POST /categorisation/suggestions`, its answers (R29, R47), under
@@ -2447,7 +2441,7 @@ its format.
 
 ### Traceability
 
-The first twenty rows exist; the others are planned.
+The first twenty rows exist; the others are planned, but for the packs (R58, R59), which are not built.
 
 | Req. | Code | Tests |
 |------|------|-------|
@@ -2478,16 +2472,60 @@ The first twenty rows exist; the others are planned.
 | R14 (the texts), R47 (the other proposals) | `Resemblance.kt`, `Answers.kt` | `ResemblanceTest.kt`, `AnswersTest.kt` |
 | R50 | `Drift.kt`, `LearningStore.kt` (`timeline`), `app/Moved.kt` | `DriftTest.kt`, `LearningBaseTest.kt`, `MovedTest.kt`, `HistoryReadingTest.kt` |
 | R66 (the proposals that compare texts) | `Origin.kt`, `app` (every page with a figure or a proposal) | `OriginTest.kt` |
-| R69, R67 and R68 (the texts, the other uses) | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `TrainingRecordTest.kt` |
+| R60, R69, R11, R15, R16 and R62 (the training of the texts), R8 and R42 (its vectors) | `AdjustedVectors.kt`, `TrainedTexts.kt`, `Suggestions.kt`, `Learning.sq`, `LearningStore.kt`, `app/Record.kt`, `Additions.kt`, `SuggestionsPage.kt` | `AdjustedParityTest.kt`, `TrainedTextsTest.kt`, `PastBudgetTest.kt`, `LearningBaseTest.kt`, `EncryptedCopiesTest.kt`, `SuggestionsPageTest.kt` |
+| R67 and R68 (the other uses) | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt` |
 | R26 | `forecast/TeamFlow.kt`, `TeamFlowPanel.kt` | `TeamFlowTest.kt`, `RemainingTimesTest.kt` |
 | R32, R58 | `Resemblance.kt`, `Texts.kt`, `app` (packs) | `ResemblanceTest.kt`, `TextModelTest.kt` |
-| R59, R60 | `Packs.kt`, `AdjustedVectors.kt`, `SubjectLabels.kt`, `app` (learning page) | `PacksTest.kt`, `AdjustedVectorsTest.kt`, `SubjectLabelsTest.kt` |
-| R61 ("Training in progress"), R62 (the texts), R63 | `TrainingPage.kt`, `LearningStore.kt`, the pages of the proposals | `TrainingPageTest.kt`, `TrainingRecordTest.kt` |
+| R59, R60 (from a pack) | `Packs.kt`, `AdjustedVectors.kt`, `app` (learning page) | `PacksTest.kt` |
 | R33, R34 | `core/learning/Load.kt`, `RemainingTime.kt`, `app/LoadPage.kt`, `RemainingTimes.kt`, `ToDoView.kt`, `RoleGate.kt`, `Roles.kt`, `Profile.kt` | `LoadRulesTest.kt`, `LoadTest.kt`, `RolesTest.kt`, `LaunchTest.kt`, `ProfileTest.kt` |
 | R35 to R37 | `app` (learning page), the profile | `LearningPagesTest.kt`, `ProfileTest.kt`, `GateTest.kt` |
 
 ### Decisions and pitfalls
 
+- **The texts of a project teach its words, without any download** (2026-12-30, #222, R60, R69). It amends points 2 and 3, and "Set aside", of decision 0017 and point 3 of 0012, where a dated note says it.
+  A good suggestion is one that is right; the figures are for 100 past cases, with the 95 % interval of the gain, the projects drawn again.
+
+  | Good suggestions of 100 | The words | With the training | Gain | Right |
+  |---|---|---|---|---|
+  | theme, 19 projects, 4,488 cases | 19.4 | 27.4 | +42 % [15; 103] | 84, then 85 % |
+  | the same in French | 17.3 | 21.7 | +25 % [5; 117] | 77, then 80 % |
+  | the same in English | 20.4 | 30.4 | +49 % [14; 159] | 88 % |
+  | **theme, as HERMES serves it**: chosen for each project on its earlier cases, judged on the 2,246 later ones | 21.0 | 27.7 | +32 % [10; 77] | 87 % |
+  | type, once more | 39.2 | 41.7 | +7 % [3; 13] | 84 % |
+  | theme, by HERMES itself, 16 projects | 19.5 | 27.9 | +43 % [17; 100] | 84 % |
+  | type, by HERMES itself, 18 projects | 35.6 | 39.3 | +11 % [2; 23] | 85, then 84 % |
+
+  - *Tried after the opening, and said as such*: the packs were the question of that measure, and a start from nothing was added once its projects had been read. The rule of this table was then written on
+    projects of development (5 % more good suggestions, interval above 0, right 80 % of the time), before these figures were read, and the method did not change after. The last two lines are the code of HERMES, run on the same
+    projects: they check it, they prove nothing more. The first measure gave the theme from 20.5 to 30.9 by a vote of the 15 closest work items, which HERMES does not do: it keeps one method for every criterion, the classifier.
+  - *What it does not say*: of the 6 projects that no earlier measure had read, 4 have cases, 611 in all: 2.5 good themes of 100 against 0.8, which proves nothing (from 0.7 less to 5 more), and right 62 % of the time. Wrong suggestions go from 3.6 to 4.7 of 100, as more are made. A project where it does no better keeps the words: the training served for the theme in 8 projects of 19.
+  - *Not in the search* (R30): the links found in French go from 42.5 to 41.1 %.
+  - *The 5,000 latest work items* are read, whatever the length of the history. On the 8 of these projects that have 3,000 to 4,900, for 100 cases:
+
+    | Read | Good themes (2,093 cases) | Good types (1,594 cases) |
+    |---|---|---|
+    | none: the words alone | 21.0 | 29.3 |
+    | the 1,000 latest | 23.1 | 32.4 |
+    | the 1,000 latest, and those they are linked to | 23.5 | 34.1 |
+    | the 2,000 latest | 25.9 | 33.7 |
+    | all | 25.8 | 34.6 |
+
+    Little is gained after 2,000, and the linked ones do not make up for the latest. No project of the measure has more than 4,891 work items: nothing is known beyond, so nothing more is read.
+  - *What it costs*, on one thread, the judgement included: 8 to 27 s for the 8 projects of 2,000 to 2,700 work items, 88 s for the longest one, 4,891. Projects put together make longer histories: 2 min for 10,178 work items,
+    1 min 11 s for 50,000, in 700 MB of memory, which Java gives itself on a machine of 3 GB. The words, which then read them all, took 52 and 72 s before it, and the suggestions 27 and 72 s after it: 3 min 20 s and 3 min 35 s in all.
+    Invented texts of 150 words with 4 comments each took more: 61 to 88 s for 2,000 work items on a busy machine, over the 60 s that were hoped for.
+  - *What it gives on such a length* is not known. Those put together gained nothing: at 10,178, 106 good types against 104 for 139 cases, and a theme that is not shown, 25 against 31 for 300; at 50,000, no theme either way. Each of these projects has labels
+    and words of its own, so this says little of one real project.
+  - *When*: the words take seconds and are learned again at each change, once a day above 1,000 work items (R18); the texts take minutes and change little with one work item. A tenth more, or a week, are choices, not measures.
+  - *Left out of the page*: the error pass by pass, the scores by subject and the examples found and missed, planned in 2026-12-26 for whoever knows models. Who steers reads one figure with it and one without. "Training in progress"
+    goes too, as nobody waits.
+  - *What HERMES wrote is left out* (R32), and the gain stays: measured again on two of these projects, 600 cases, 12.7 good themes for 100 by the words and 30.5 with the training, the same vectors to the bit as before, as no work item there holds a text of HERMES.
+    Of the comments, only the reminders are its own: a line "Related to <address>" there is a person's, and is read.
+  - *Set aside*: a key `subjectLabels`, approved on 2026-12-26, for the labels that say a subject beside the themes. Its gain, +3.0 points [1.4; 4.7] of the known links found, was measured for the search, which reads no label today;
+    what it would bring to the suggested values was never measured. Every figure here is with the themes alone. A measure on the suggested values would reopen it.
+- **The two transformers are withdrawn, with their native runtime** (2026-12-30, #222, R59). The one for French or mixed texts does not beat the small model started from published vectors by the 5 % asked: type +2 % [-3; 9], theme -26 %. The English one
+  does **for one use of three: the type, from 55.4 to 59.8 good suggestions of 100, +8 % [2; 20]**. The letter of point 6 of decision 0017 would then have it built. It is not: a native runtime for each system, 0.7 GB of memory, and last bits that may change with
+  the processor (R16), for 4 more good types of 100 and in English alone. The owner may reopen it.
 - **The missing type and theme are suggested, by the words** (2026-12-30, #222, R29). The rule was written first: right 80 % of the time,
   on 20 % of the work items or more, and better than the most frequent value on the same ones, its interval above 0. It was read once on 15
   public projects by criterion that no earlier measure names, on the last 300 work items of each that a person labelled after
@@ -2810,7 +2848,9 @@ The first twenty rows exist; the others are planned.
   day on the same trackers: the subject labels, as a score of their own, bring 3 points on the links without any
   model, and in the training they help the model find the subject of a work item that has none (69 % against 64 % by
   the words). All the labels together do worse than the subjects alone: "bug" or "to review" say nothing of what an
-  item is about. The profile therefore names the subjects, HERMES does not guess them.
+  item is about. The profile therefore names the subjects, HERMES does not guess them. Since 2026-12-30 the subjects are
+  the themes alone: the key that would name other labels is set aside; the reason is in the decision
+  on the training of the texts, above.
 - **The model is judged use by use** (2026-12-26): with the subject labels already read, the trained model passes the
   margin of R11 on the links for three trackers out of seven, and on the subject for the five that have subject
   labels. A single verdict would have hidden one or the other.
@@ -3432,8 +3472,6 @@ The first twenty rows exist; the others are planned.
 - **A learning source on another tracker** than the one of the profile, with its own address and token: today a source
   is on the tracker of the profile (R7). To specify with the second provider (#46); the selection of R67 already names a
   project by its tracker and its path.
-- **The bound on the pairs that one adjusting reads** (R60), so that a base of 100,000 work items stays within the 60 s
-  of a training: to measure at the same time (#222).
 
 ### Impacts on existing specs
 
@@ -3449,9 +3487,9 @@ To report when a wave is implemented:
 - `providers.md`: R32 answers every comment a person wrote among the notes it reads, where it answers the latest
   one today; the older comments are read in the background (R28).
 - `roles-permissions.md`: done for `/learning`, `/learning/training`, `/learning/training/selection`,
-  `/learning/training/contributions` and `/learning/switch`; the right `load.read`, the addresses `/learning/training/progress`, `/load` and
+  `/learning/training/contributions` and `/learning/switch`; the right `load.read`, the addresses `/load` and
   the new ones of § Interfaces, the inventory tests.
-- `settings.md`: the `learning` object and the sentences of its keys, `subjectLabels` included; done on 2026-12-30 for
+- `settings.md`: the `learning` object and the sentences of its keys; done on 2026-12-30 for
   the selection and the switch of learning, which serve at once, and for the page "Training" as a second place that saves keys of the profile
   (R67).
 - `categorisation.md`, `links.md`, `backlog.md`: the proposals. Done on 2026-12-30 in `backlog.md` R15 and R17 for the releases to close (R54), and
@@ -3461,7 +3499,6 @@ To report when a wave is implemented:
   drawings.
 - `conformance.md`: the outputs frozen with learning off, the record on (R1, R38). The corrected dates change no
   frozen output: they are a figure of their own (R64).
-- `build.md`: the source records in the package, and the packs published with a release, fetched from their publishers
-  at a pinned revision and checked (R58, R59, decision 0017).
-- `encryption.md`: `packs/` holds public files, left in clear; the adjusted vectors are in the base, encrypted with it.
+- `build.md`, if the pack is built: its source record in the package, and the release that publishes it (R58, R59, decision 0017).
+- `encryption.md`: `packs/`, if it is built, holds public files, left in clear; the adjusted vectors are in the base, encrypted with it.
 - `docs/about/`: the user pages of each wave, the first saying what the record holds and how to turn it off.

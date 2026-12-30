@@ -191,6 +191,8 @@ passwords, a role also needs the right that goes with a feature.
   Needs: your own project (not the demo), the record of the history (on by default).
 - **Choose what the dates learn from** (since 1.4.0): The projects whose past corrects your dates, what a change does to your open releases, and which ones help, harm or learn alone.\
   Needs: your own project (not the demo), the record of the history (on by default).
+- **See what your texts taught HERMES** (since 1.6.0): How many more good values HERMES suggests once it has read your titles, descriptions, comments and links, and what it read.\
+  Needs: your own project (not the demo), `categorisation`, the record of the history (on by default).
 - **Forget what was learned**: Deletes the history that HERMES keeps, with its copies; your project and your settings stay as they are.\
   Needs: your own project (not the demo).
 

@@ -19,22 +19,32 @@ import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.learning.CLOSING
 import com.skohscripts.hermes.core.learning.NOT_BEFORE
 import com.skohscripts.hermes.core.learning.NotBeforeTrial
+import com.skohscripts.hermes.core.learning.CriterionTrial
+import com.skohscripts.hermes.core.learning.DatedLink
 import com.skohscripts.hermes.core.learning.EventKind
+import com.skohscripts.hermes.core.learning.FEWEST_CASES
 import com.skohscripts.hermes.core.learning.LEAVING
 import com.skohscripts.hermes.core.learning.LearnedCriterion
+import com.skohscripts.hermes.core.learning.Made
 import com.skohscripts.hermes.core.learning.Measure
+import com.skohscripts.hermes.core.learning.MentionKind
+import com.skohscripts.hermes.core.learning.OwnWriting
 import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.PastRelease
 import com.skohscripts.hermes.core.learning.REPLAYED_KINDS
 import com.skohscripts.hermes.core.learning.Reading
 import com.skohscripts.hermes.core.learning.RecordedEvent
+import com.skohscripts.hermes.core.learning.RecordedItem
 import com.skohscripts.hermes.core.learning.SUGGESTIONS
 import com.skohscripts.hermes.core.learning.Selection
 import com.skohscripts.hermes.core.learning.StayTrial
 import com.skohscripts.hermes.core.learning.Stays
 import com.skohscripts.hermes.core.learning.Suggestion
 import com.skohscripts.hermes.core.learning.SuggestionTrials
+import com.skohscripts.hermes.core.learning.TEXTS
+import com.skohscripts.hermes.core.learning.TextTrials
 import com.skohscripts.hermes.core.learning.Timeline
+import com.skohscripts.hermes.core.learning.TrainedTexts
 import com.skohscripts.hermes.core.learning.Trial
 import com.skohscripts.hermes.core.learning.additionsTrial
 import com.skohscripts.hermes.core.learning.closingTrial
@@ -43,6 +53,7 @@ import com.skohscripts.hermes.core.learning.contributions
 import com.skohscripts.hermes.core.learning.copiesToKeep
 import com.skohscripts.hermes.core.learning.copyIsDue
 import com.skohscripts.hermes.core.learning.forecastsOf
+import com.skohscripts.hermes.core.learning.latest
 import com.skohscripts.hermes.core.learning.leavingTrial
 import com.skohscripts.hermes.core.learning.mentionRules
 import com.skohscripts.hermes.core.learning.pastReleases
@@ -50,6 +61,9 @@ import com.skohscripts.hermes.core.learning.recording
 import com.skohscripts.hermes.core.learning.selection
 import com.skohscripts.hermes.core.learning.stays
 import com.skohscripts.hermes.core.learning.suggestions
+import com.skohscripts.hermes.core.learning.textsDue
+import com.skohscripts.hermes.core.learning.toRead
+import com.skohscripts.hermes.core.learning.trainTexts
 import com.skohscripts.hermes.core.learning.trackerHistory
 import com.skohscripts.hermes.core.product.FarReader
 import com.skohscripts.hermes.core.product.PartKind
@@ -69,6 +83,7 @@ import com.skohscripts.hermes.storage.BaseCopy
 import com.skohscripts.hermes.storage.BaseCounts
 import com.skohscripts.hermes.storage.CopyKeys
 import com.skohscripts.hermes.storage.InstallationKey
+import com.skohscripts.hermes.storage.KeptTexts
 import com.skohscripts.hermes.storage.KeyUse
 import com.skohscripts.hermes.storage.LearningCopies
 import com.skohscripts.hermes.storage.LearningStore
@@ -94,11 +109,15 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -120,6 +139,9 @@ internal const val COPIES_DIRECTORY = StoreFiles.COPIES
 
 /** The work items whose history is read from the tracker after each refresh, at most (machine-learning R57). */
 internal const val FIRST_READING_LIMIT = 500
+
+/** The work items whose comments are read from the base in one turn. */
+private const val COMMENTS_AT_ONCE = 500
 
 /**
  * What a first reading did (machine-learning R57): the work items whose history it [read], and what the tracker
@@ -283,6 +305,9 @@ private class SharedBase(
     /** The last training of the suggestions, apart from the replay that starts it: it reads every text, and nothing waits for it (machine-learning R18). */
     @Volatile
     var suggesting: Job? = null
+
+    /** The one thread of these trainings, of the lowest priority, which Java does not apply on Linux (machine-learning R60): it is born with the first of them, and ends when nothing came for a minute. */
+    val aside = ThreadPoolExecutor(1, 1, 1, TimeUnit.MINUTES, LinkedBlockingQueue()) { Thread(it, "learning").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }.apply { allowCoreThreadTimeOut(true) }.asCoroutineDispatcher()
 
     /** What the last replay gave, `null` until the first one of the run ends, and the one that runs. */
     @Volatile
@@ -712,7 +737,7 @@ internal class Record private constructor(
         }
         val learning = held.filter { it.project in shared.learners && it.project !in shared.paged && shared.profiles[it.project]?.categorisation != null }
         val before = shared.suggesting
-        if (shared.learns && learning.isNotEmpty()) shared.suggesting = background.launch {
+        if (shared.learns && learning.isNotEmpty()) shared.suggesting = background.launch(shared.aside) {
             before?.join()
             for (one in learning) trainSuggestions(one.project, one.items.size, one.waits, cause)
         }
@@ -731,12 +756,41 @@ internal class Record private constructor(
         val from = listOf(items.map { listOf(it.number, it.title, it.description, it.state, it.labels, it.createdAt) }, added, said.filter { it.outcome != null }, profile.categorisation, profile.dependencies).hashCode()
         if (shared.suggested[learner]?.from == from) return
         val context = currentCoroutineContext()
+        val alive = { context.ensureActive() }
+        val made = said.map { it.made() }
         var learned = emptyList<LearnedCriterion>()
-        train(
-            learner, SUGGESTIONS, cause, SuggestionTrials.serializer(),
-            { learned = suggestions(items, added, profile, said.map { it.made() }) { context.ensureActive() }; SuggestionTrials(learned.map { it.trial }) },
+        suspend fun suggest(by: TrainedTexts?) = train(
+            learner, SUGGESTIONS, cause, SuggestionTrials.serializer(), { learned = suggestions(items, added, profile, made, by, alive); SuggestionTrials(learned.map { it.trial }) },
             { answered(it, learned) },
         ) { _, now -> shared.suggested[learner] = LearnedValues(from, today(), count, learned, now) }
+
+        val (texts, last) = turn.withLock { io { base.texts(tracker, path) to base.trainings(tracker, path, TEXTS).firstOrNull() } }
+        val kept = texts?.let { one -> runCatching { TrainedTexts(one.vectors, Json.decodeFromString(TextTrials.serializer(), one.trials)) }.getOrNull() }
+        suggest(kept)
+        if (learned.none { it.trial.cases >= FEWEST_CASES } || last?.failure != null && last.at.take(10) == today()) return
+        if (kept != null && !textsDue(items.size, kept.trials.read, kotlinx.datetime.LocalDate.parse(texts.day), kotlinx.datetime.LocalDate.parse(today()))) return
+        trainTexts(learner, cause, items, added, made, learned.map { it.trial }, alive)?.let { now -> if ((now.trials.criteria + kept?.trials?.criteria.orEmpty()).any { it.wins }) suggest(now) }
+    }
+
+    /**
+     * Has the project of a [learner] adjust the words of its texts on its own history (machine-learning R60), and keeps what it gave for the trainings of the suggestions to come:
+     * the comments are read a few at a time, as every page and every refresh takes its turn at the base between two readings.
+     */
+    private suspend fun trainTexts(
+        learner: BaseProject, cause: String, items: List<RecordedItem>, added: List<RecordedEvent>, made: List<Made>, byWords: List<CriterionTrial>, alive: () -> Unit,
+    ): TrainedTexts? {
+        val (tracker, path) = learner
+        val wrote = OwnWriting(listOf(shared.profiles.getValue(learner)))
+        val comments = latest(items).map { it.number }.chunked(COMMENTS_AT_ONCE).flatMap { numbers ->
+            turn.withLock { io { base.comments(tracker, path, numbers) } }.mapNotNull { (number, said) -> said.ifEmpty { null }?.let { number to toRead(it, wrote) } }
+        }.toMap()
+        val links = turn.withLock { io { base.mentions(tracker, path) } }.filter { it.mention.kind == MentionKind.WORK_ITEM && it.mention.project == path }.map { DatedLink(it.number, it.mention.number, it.day.take(10)) }
+        var trained: TrainedTexts? = null
+        train(
+            learner, TEXTS, cause, TextTrials.serializer(),
+            { trainTexts(items, added, comments, links, shared.profiles.getValue(learner), made, byWords, alive).also { trained = it }?.trials?.report() }, { emptyList() },
+        ) { _, _ -> trained!!.let { base.saveTexts(tracker, path, KeptTexts(today(), it.vectors, Json.encodeToString(TextTrials.serializer(), it.trials))) } }
+        return trained
     }
 
     private fun LearningStore.holds(project: BaseProject): Boolean = projects().any { it.tracker == project.tracker && it.project == project.project }
@@ -759,14 +813,15 @@ internal class Record private constructor(
 
     /**
      * Trains a [use] for a [learner] (machine-learning R11, R18): its [replay] on the past of the project, what became of what the pages
-     * said ([came], R19), and the record of the training (R62), of one that fails too. What it gave then [serves], with all that the pages said.
+     * said ([came], R19), and the record of the training (R62), of one that fails too. What it gave then [serves], with all that the pages said. A replay that
+     * has nothing to judge leaves no record.
      */
-    private suspend fun <T> train(learner: BaseProject, use: String, cause: String, report: KSerializer<T>, replay: () -> T, came: (List<Prediction>) -> List<Prediction>, serves: (T, List<Prediction>) -> Unit) {
+    private suspend fun <T : Any> train(learner: BaseProject, use: String, cause: String, report: KSerializer<T>, replay: () -> T?, came: (List<Prediction>) -> List<Prediction>, serves: (T, List<Prediction>) -> Unit) {
         val at = now()
         fun run(report: String?, failure: String? = null) = TrainingRun("$at", Duration.between(at, now()).toMillis(), cause, FORECAST_SEED.toLong(), report, failure)
         val (tracker, path) = learner
         try {
-            val trial = replay()
+            val trial = replay() ?: return
             val over = came(turn.withLock { io { base.predictions(tracker, path, use) } })
             turn.withLock {
                 io {
@@ -1248,6 +1303,7 @@ internal class Record private constructor(
     /** Stops the first reading, the copy and the replay, closes the base, and deletes what a restore that waits wrote. */
     override fun close() {
         runBlocking { background.coroutineContext.job.cancelAndJoin() }
+        shared.aside.close()
         base.close()
         runCatching { deleteRestoreLeftovers(directory) }
     }

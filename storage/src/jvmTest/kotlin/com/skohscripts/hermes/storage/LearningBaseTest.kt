@@ -6,6 +6,7 @@ import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.learning.BaseProject
+import com.skohscripts.hermes.core.learning.AdjustedVectors
 import com.skohscripts.hermes.core.learning.DESCRIPTION
 import com.skohscripts.hermes.core.learning.EventKind
 import com.skohscripts.hermes.core.learning.Mention
@@ -29,6 +30,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LearningBaseTest {
@@ -158,13 +160,13 @@ class LearningBaseTest {
         val version = DriverManager.getConnection("jdbc:sqlite:${file()}").use { c ->
             c.createStatement().use { s -> s.executeQuery("PRAGMA user_version").use { it.next(); it.getLong(1) } }
         }
-        assertEquals(4, version)
+        assertEquals(5, version)
 
         val newer = file("newer.db")
         sql(newer, "CREATE TABLE learning_item (number INTEGER)", "PRAGMA user_version = 99")
         val bytes = newer.readBytes()
         val refused = assertFailsWith<StoreOpenException> { LearningStore.open(newer) }
-        assertTrue("schema version 99, newer than version 4" in refused.message!!, refused.message)
+        assertTrue("schema version 99, newer than version 5" in refused.message!!, refused.message)
         assertContentEquals(bytes, newer.readBytes())
 
         val foreign = file("foreign.db")
@@ -479,7 +481,7 @@ class LearningBaseTest {
     fun upgradesABaseOfTheFirstVersion() {
         LearningStore.open(file()).use { it.refresh(tracker, project, listOf(item(1)), "2026-03-10") }
         sql(
-            file(), "DROP TABLE learning_prediction", "DROP TABLE learning_training", "DROP TABLE learning_comment", "DROP TABLE learning_mention", "ALTER TABLE learning_item DROP COLUMN not_delivered",
+            file(), "DROP TABLE learning_texts", "DROP TABLE learning_prediction", "DROP TABLE learning_training", "DROP TABLE learning_comment", "DROP TABLE learning_mention", "ALTER TABLE learning_item DROP COLUMN not_delivered",
             "ALTER TABLE learning_forecast DROP COLUMN corrected_p50", "ALTER TABLE learning_forecast DROP COLUMN corrected_p85", "PRAGMA user_version = 1",
         )
         LearningStore.open(file()).use { base ->
@@ -487,7 +489,7 @@ class LearningBaseTest {
             assertEquals(1, base.recordComments(tracker, project, mapOf(1L to RecentComments(listOf(HumanComment("Ana Example", "Seen", "2026-03-10T09:00:00Z")))), "2026-03-11"))
             assertEquals(1, base.counts().comments)
         }
-        assertEquals(4, version(file()))
+        assertEquals(5, version(file()))
     }
 
     /** The rows of each of [tables], each column by its name, as SQLite holds them. */
@@ -532,7 +534,7 @@ class LearningBaseTest {
         LearningStore.open(file()).close()
         LearningStore.fromRows(file("restored.db"), saved.toByteArray().inputStream()).close()
         for (upgraded in listOf(file(), file("restored.db"))) {
-            assertEquals(4, version(upgraded))
+            assertEquals(5, version(upgraded))
             val after = rows(upgraded, tables)
             assertEquals(before, after.mapValues { (table, rows) -> rows.map { row -> row.filterKeys { it in before.getValue(table).first() } } })
             assertEquals(setOf<Any?>(0), after.getValue("learning_item").map { it["not_delivered"] }.toSet())
@@ -591,6 +593,45 @@ class LearningBaseTest {
             assertEquals(730 to "2026-03-12T09:00:00Z", kept().size to kept().last().first)
             base.forget()
             assertEquals(emptyList(), kept())
+        }
+    }
+
+    /**
+     * machine-learning R8, R42, R60: the base keeps what the last training made of the texts of each project, and owes no copy for it; no copy holds it. It goes with
+     * the comments it was learned from, with its project, and with all that is forgotten.
+     */
+    @Test
+    fun keepsWhatWasLearnedFromTheTextsApart() {
+        val mark = "what the texts gave"
+        fun texts(day: String, start: Float = 100.5f) = KeptTexts(day, AdjustedVectors(longArrayOf(-7, 12), mark.toByteArray() + ByteArray(512 - mark.length) { (it - 128).toByte() }, start), """{"of":"$day"}""")
+        fun read(base: LearningStore, project: String = this.project) = base.texts(tracker, project)?.let { listOf(it.day, it.trials, it.vectors.seeds.toList(), it.vectors.vectors.toList(), it.vectors.start) }
+        fun KeptTexts.all() = listOf(day, trials, vectors.seeds.toList(), vectors.vectors.toList(), vectors.start)
+        LearningStore.open(file()).use { base ->
+            for (one in listOf(project, "group/other")) {
+                base.refresh(tracker, one, listOf(item(1)), "2026-03-10")
+                base.recordComments(tracker, one, mapOf(1L to RecentComments(listOf(said(1, "First")))), "2026-03-10")
+            }
+            assertNull(base.texts(tracker, project))
+            base.copied(base.snapshot(file("before.db")).revision)
+            base.saveTexts(tracker, project, texts("2026-03-10"))
+            base.saveTexts(tracker, "group/other", texts("2026-03-11"))
+            base.saveTexts(tracker, project, texts("2026-03-12", 99f))
+            assertEquals(texts("2026-03-12", 99f).all(), read(base))
+            assertFalse(base.changedSinceCopy())
+            assertTrue(holds(file(), mark))
+            val copy = base.snapshot(file("copy.db"))
+            assertFalse(holds(copy.file, mark))
+            LearningStore.open(copy.file).use { assertEquals(base.content() to null, it.content() to it.texts(tracker, project)) }
+            assertEquals(mapOf(1L to listOf(kept(1, "First")), 2L to emptyList()), base.comments(tracker, project, listOf(1, 2)))
+
+            assertEquals(1, base.removeComments(tracker, project))
+            assertNull(base.texts(tracker, project))
+            assertEquals(1, base.removeProject(tracker, "group/other"))
+            assertNull(base.texts(tracker, "group/other"))
+            base.saveTexts(tracker, project, texts("2026-03-13"))
+            base.forget()
+            assertNull(base.texts(tracker, project))
+            assertFalse(holds(file(), mark))
         }
     }
 

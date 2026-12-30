@@ -82,18 +82,24 @@ private val NO_WORD = Regex("[^\\p{L}\\p{N}]+")
 fun closeness(one: ComparedText, other: ComparedText): Double = ((one.words cosine other.words) + (one.characters cosine other.characters)) / 2
 
 /** The text of a work item that is compared: its title and its description, without what HERMES [wrote], code, comments of a template, addresses nor references. */
-fun comparedText(item: WorkItem, wrote: OwnWriting = OwnWriting()): String =
-    item.title + "\n" + LEFT_OUT.fold(wrote.outOf(item.description)) { text, (part, by) -> part.replace(text, by) }.take(COMPARED_LENGTH)
+fun comparedText(item: WorkItem, wrote: OwnWriting = OwnWriting()): String = item.title + "\n" + comparedText(wrote.outOf(item.description))
+
+/** A [text] without its code, comments of a template, addresses nor references. */
+internal fun comparedText(text: String): String = LEFT_OUT.fold(text) { read, (part, by) -> part.replace(read, by) }.take(COMPARED_LENGTH)
 
 /**
  * What HERMES writes itself in the descriptions (machine-learning R32): what stands between its markers, those that it has by default and those of these
- * [profiles], the blocked-by section, under any heading that they accept, and the line of a related work item (product R73).
+ * [profiles], the blocked-by section, under any heading that they accept, and the line of a related work item (product R73); and in the comments, its reminders.
  */
 class OwnWriting(profiles: List<Profile> = emptyList()) {
     private val dependencies = profiles.mapNotNull { it.dependencies }
     private val tables = (dependencies + DependencySettings()).map { it.tableMarkers }.distinct()
     private val blocks = ((dependencies + DependencySettings()).map { it.steeringMarkers } + profiles.mapNotNull { it.requestTracker?.steeringSection?.markers } + REQUEST_MARKERS).distinct()
     private val headings = dependencies.flatMap { it.headings }.distinct()
+    private val reminders = profiles.mapNotNull { it.categorisation?.reminders?.commentMarker }.distinct()
+
+    /** Whether HERMES wrote the whole [comment]: a reminder (ci-robot R8). */
+    fun reminds(comment: String): Boolean = reminders.any { it in comment }
 
     /** The [description] without it. */
     fun outOf(description: String): String {

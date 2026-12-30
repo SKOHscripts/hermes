@@ -113,7 +113,7 @@ Proposed to the owner on 2026-12-26.
 9. **"The projects of the product" becomes a reach**, and the default one for the texts and the labels. **No loss of
    precision is a check, not a hope**: the replay compares each tracker with its own history alone, and the tracker
    goes back to it, for that use, when the product harms it. _Since 2026-12-30 it is a reach for the dates; the default for
-   the texts and the labels waits for the measure of the packs (`product.md` R38, #222)._
+   the texts and the labels waits for a measure from one tracker to another (`product.md` R38, #222)._
 10. **The load by person covers the product**, with its right and its switch as they are. HERMES still suggests no
     assignee ([0013](0013-learning-record-and-proposals.md), `machine-learning.md` R34).
 11. **Several trackers are read-only unless the profile says otherwise**, tracker by tracker: this is the list of
