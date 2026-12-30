@@ -58,16 +58,17 @@ class CorrectedDatesPageTest {
     /**
      * A project that did two work items a week, one of its release and one of none, for as many releases of ten weeks as
      * [delivered], the last one ended the week before today; and the release 1.0, with the work items that are [left], eight or more, its [start] and its [due] date, [created] on a day.
+     * The titles of what it did and delivered start with its [mark].
      */
-    private fun tracker(settings: DeliveryTrackerSettings, delivered: Int, due: String?, left: Long = 8, start: String? = null, created: String = TODAY): GitLabTracker {
+    private fun tracker(settings: DeliveryTrackerSettings, delivered: Int, due: String?, left: Long = 8, start: String? = null, created: String = TODAY, mark: String = ""): GitLabTracker {
         fun weeksAgo(weeks: Int) = "${LocalDate.parse(TODAY).minusWeeks(weeks.toLong())}"
         fun done(week: Int, number: Long, release: String?) =
-            WorkItem(number, "Done $number", WorkItemState.CLOSED, "", milestone = release, createdAt = "${weeksAgo(400)}T09:00:00Z", closedAt = "${weeksAgo(week)}T09:00:00Z")
+            WorkItem(number, "${mark}Done $number", WorkItemState.CLOSED, "", milestone = release, createdAt = "${weeksAgo(400)}T09:00:00Z", closedAt = "${weeksAgo(week)}T09:00:00Z")
         val done = (1..10 * maxOf(delivered, 3)).flatMap { week ->
-            val release = ((week - 1) / 10).takeIf { it < delivered }?.let { "0.${LAST - it}" }
+            val release = ((week - 1) / 10).takeIf { it < delivered }?.let { "${mark}0.${LAST - it}" }
             listOf(done(week, 1000L + week, null), done(week, 2000L + week, release))
         }
-        val milestones = (0 until delivered).map { Milestone(LAST - it.toLong(), "0.${LAST - it}", false, weeksAgo(10 * (it + 1)), null) } + Milestone(50, "1.0", true, start, due)
+        val milestones = (0 until delivered).map { Milestone(LAST - it.toLong(), "${mark}0.${LAST - it}", false, weeksAgo(10 * (it + 1)), null) } + Milestone(50, "1.0", true, start, due)
         val open = (1L..left).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "", milestone = "1.0", createdAt = "${created}T08:00:00Z") }
         val fake = FakeGitLab(TEST_TOKEN).apply { addProject(settings.project, done + open, milestones) }
         return GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake), retries = 0)
@@ -75,13 +76,20 @@ class CorrectedDatesPageTest {
 
     /**
      * The [path] as it is served once the tracker was read, by a record or [recorded] by none, whose past was [replayed] or not
-     * yet, on a new installation, to a view [shared] by a link or not; [libDelivered] says what a second tracker of the product delivered, when it has one. The past is [forgotten] after a first reading of the page.
+     * yet, on a new installation, to a view [shared] by a link or not; [libDelivered] says what a second tracker of the product delivered, when it has one, and [outside] what a project that the profile does not follow did, in the same base. The past is [forgotten] after a first reading of the page.
      */
-    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null, left: Long = 8, start: String? = null, created: String = TODAY, forgotten: Boolean = false, products: (LocalStore) -> Unit = {}): String {
+    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null, left: Long = 8, start: String? = null, created: String = TODAY, forgotten: Boolean = false, outside: Int? = null, products: (LocalStore) -> Unit = {}): String {
         val dir = createTempDirectory("corrected-dates-test")
         val store = LocalStore.open(dir.resolve("hermes.db"), clock)
         val roles = RoleStore(store, rounds = 1000)
         val share = ShareLink(store, roles)
+        outside?.let {
+            // Another profile of the installation recorded it.
+            val stranger = profile.copy(deliveryTracker = delivery.copy(project = "neighbours/orchard"))
+            openRecord(stranger, dir, err::add, clock, milestones = store::milestones).use { record ->
+                runBlocking { refreshCache(tracker(stranger.deliveryTracker, it, due, mark = "Orchard "), store, stranger.deliveryTracker, stranger.tracking(), record) }
+            }
+        }
         val record = if (recorded) openRecord(profile, dir, err::add, clock, milestones = store::milestones) else null
         val several = libDelivered != null
         val trackers = listOfNotNull(
@@ -416,6 +424,16 @@ class CorrectedDatesPageTest {
             for ((given, part) in listOf(page("/milestones/1.0", delivered = 5, recorded = false) to "pas un changement dans l’équipe", page("/milestones/1.0", delivered = 12) to "encore lire dans l’outil de suivi")) assertTrue(part in panel(given), panel(given))
         } finally {
             useLanguage("en")
+        }
+    }
+
+    /** machine-learning R66: a project of the base that the profile does not follow is counted where a figure comes from, and neither it, nor its releases, nor its work items are named, on the page of a release as in the list. */
+    @Test
+    fun neverNamesAnotherProject() {
+        for (path in listOf("/milestones/1.0", "/milestones")) {
+            val html = page(path, delivered = 2, outside = 3)
+            assertTrue("2 of this project, and 3 of 1 other project in 1 tracker." in panel(html), panel(html))
+            assertFalse("orchard" in html.lowercase(), html)
         }
     }
 

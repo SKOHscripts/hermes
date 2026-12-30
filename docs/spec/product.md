@@ -2372,7 +2372,7 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
   counts and the burn-up are done on 2026-12-29, in R67 to R69; the dates on 2026-12-30, in R33 to R36 and R67; the
   roadmap comes with lot 3).
 - [`machine-learning.md`](machine-learning.md): R7 (a source on another tracker of the product), R10 (replaced by R37),
-  R21, R35, R61, R64, R67 (the reach "product") and the keys `minimumExamples`, `textsReach`, R33. Its R64, built on
+  R21, R35, R61, R64, R67 (the reach "product") and the key `textsReach`, R33. Its R64, built on
   2026-12-29, corrects the releases of each tracker with its own past, and with that of every other project of the base,
   5 releases in all at most, those of the product first since 2026-12-30 (R37), when R67 got the reach "product". The
   release of a product (R35, 2026-12-30) has a past of its own, which corrects no release of a tracker.

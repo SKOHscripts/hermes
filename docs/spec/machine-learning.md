@@ -47,11 +47,10 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the corrected dates, the switch of
 learning with its first figure, and the record of a refresh with the history of the tracker. The first, on 2026-12-29 (#220): the corrected dates and chance of a
 release (R64, R65), beside its forecasts on the page of a release and in the list "Releases", recorded at each refresh
-(R19), and "Where this comes from" for the figures of a release (R66, not yet for the scope growth nor for a proposal);
+(R19), and "Where this comes from" for the figures of a release (R66);
 § The past of the releases says exactly what; on 2026-12-30, the share by week and the chance by a day (R48) and "What if"
 (R49), on these dates, and the page "Training" with what these dates learn from (R67) and
-what each project brings to them (R68), with the keys `unselected` and `datesReach` (R36): not the reach of the texts,
-nor what the page says of a model, as none exists. The same day, learning turned on and off in one click (R1, the key
+what each project brings to them (R68), with the keys `unselected` and `datesReach` (R36): not the reach of the texts. The same day, learning turned on and off in one click (R1, the key
 `enabled`) and what will still be added to a release (R27), with its gate (R11), its trainings (R18, R62), its
 predictions (R19) and what they were worth (R13): § What will still be added says exactly what; and the time that
 remains of a work item (R20), with the same gate, trainings and predictions: § The time that remains says exactly
@@ -66,7 +65,10 @@ of being late and the suggested order are withdrawn (R22, R56, R70); and the pag
 close, learning on or off (R54); and what moved, on the home page, in the weekly report and on the page of a release
 (R50, #221); and the age of a work item judged beside the past stays in its state, learning on or off, the learned chance to leave it
 being withdrawn (R26, #221); and the load by person, on a page of its own (R33, R34, #223, the keys `load`, `loadWeeks` and
-`loadShares`), where R33 changed: a work item counts for one ordinary stay, not for the days it stays open (§ Decisions and pitfalls). The second, on 2026-12-24 (#218): the base in its own
+`loadShares`), where R33 changed: a work item counts for one ordinary stay, not for the days it stays open (§ Decisions and pitfalls). With these,
+the first wave is complete (#220): the drift of a model (R46), the ranges adjusted on the replay (R13) and six keys are
+withdrawn, and what R10, R14, R61, R62, R66 and R69 say of the texts, or of a use that would read the work items of another
+project, is moved to #222. The second, on 2026-12-24 (#218): the base in its own
 file (R41), the work items and the events that a refresh shows (R5, R6), the history of the tracker with its real days
 and its first reading in the background, the closed work items first (R6, R57), the comments people wrote and what the
 texts mention (R39, R40), the learning sources (R7), the forecast of each open release at each refresh (the second
@@ -209,16 +211,16 @@ and a person applies.
 - **R9.** When work items of several projects are compared, a workflow state counts by its rank among the workflow
   states of the profile, and a criterion (theme, type, priority) by its name in the profile (`categorisation.md`
   R1). A work item whose labels match no workflow state gives its creation and its closing only.
-- **R10.** When a figure is learned for a work item, the examples of its own project come first; examples of the
-  other projects within its reach (R67) are added, each weighing 0.5 of an example of its own, while its project has
-  fewer than the minimum of examples (300 by default, at least 30). For what is learned on releases (R27, R64), a
-  release of another project weighs 1, as one of the project does, and those of all the other projects weigh 5 in all at
+- **R10.** When the dates of a release are corrected (R64), a release of another project within reach (R67) weighs 1, as
+  one of the project does, and those of all the other projects weigh 5 in all at
   most, however many they are, those of the other trackers of the product first (`product.md` R37). For the corrected
-  dates (R64), the public releases that HERMES ships complete them up to 5: they weigh 5 for a base of one project, and nothing once the other projects have 5 releases.
+  dates (R64), the public releases that HERMES ships complete them up to 5: they weigh 5 for a base of one project, and nothing once the other projects have 5 releases. The additions
+  (R27) read the releases of the project alone, beside public ones that weigh 5 in all.
   The time that remains of a work item (R20) reads the stays of its own project alone, beside public ones that weigh 10 at each
   age: other projects of the base were not measured for it.
   The figure says how many examples it rests on and how many come from
-  other projects.
+  other projects. **Moved to #222**: when a figure is learned for a work item on those of other projects, each of these weighs
+  0.5 of one of its own, while its project has fewer than 300.
 
 #### Keeping the base
 
@@ -264,41 +266,38 @@ and a person applies.
 #### What every learned figure obeys
 
 - **R11.** When a model is trained for a use and a project, HERMES replays it on the last resolved cases of the
-  project (300 by default, at least 50), oldest first, each time with what was known before that case only, and
+  project, 300 at most, oldest first, each time with what was known before that case only, and
   compares it with the current method on the measure of the use (§ Measures). The learned figure is shown only when
-  it is better by the margin (5 % by default, at least 0) and its ranges hold (R13). Otherwise the page shows the
+  it is better by the margin, 5 %, and its ranges held 70 % of these cases or more. Otherwise the page shows the
   current figure alone, with "Learned figure not shown: over <n> past cases, it did not come clearly closer to what
   happened than the current method (average error: <learned> against <current>).", where "clearly" is the margin and the
   average error the measure of the use, or "Learned figure not shown: its ranges held <x> % of the <n> past cases, under
-  the 70 % asked." **With fewer cases than the minimum**, a use whose method was measured on public
+  the 70 % asked." **With fewer than 50 cases, or cases of fewer than 10 releases or work items**, a use whose method was measured on public
   projects that gave it none of its constants is shown, and says so: "Measured on 26 public projects, not here yet: <n>
-  of <minimum> cases, <r> of 10 releases."; from both minimums on, the measure made here decides alone. Any other use then says "Learned figure
-  not shown: not enough history (<n> of <minimum> examples)."
+  of 50 cases, <r> of 10 releases."; from both minimums on, the measure made here decides alone. Any other use says how many
+  past cases it has of those it needs (R29: "60 of the 100 categorised work items needed.").
 - **R12.** When a learned figure is shown, it is a range and never a single value: P50 · P85 for a duration or a
   date, P10–P90 for a quantity or a share. With it come the number of examples (R10), the day of the model, the
   seed, its measured reliability, "<x> of the last <y> fell inside the range", and, for a duration or a date, its
   usual relative error (R45). The day and the seed may be in its panel alone (R66).
-- **R13.** When a model is trained, its ranges are adjusted on the replay of R11 so that the P10–P90 range holds
-  80 % of the past cases. When, over the last 50 predictions that reality has settled, fewer than 70 % or more than
-  90 % fell inside, the figure is marked "unreliable", with an icon and the two numbers. The additions (R27) need no such
-  adjustment, as their range is read on the gaps of the past themselves. Reality settles one range a release for them,
-  the middle one of those shown, over the last 50 releases and 30 at least; the page then gives these two numbers in
-  place of those of the replay, and marks the figure with the word alone. The time that remains (R20) is read on the past stays
-  too: what its second day held is said in place of the share inside a range, and "unreliable" comes under 70 % or over 95 %,
-  as that day is one that 85 % should not go past.
-- **R14.** When a learned figure or a proposal concerns a work item, the page gives, on request, the comparable work
-  items it rests on, 5 at most, each with its own outcome, and the 3 factors that weighed most, except for a
-  duration, whose only factors are the project and the state. For R20, they are the last ones to leave the state over the
-  last 730 days, among those that had stayed in it as long, on the form of the work item.
+- **R13.** When reality has settled 30 predictions of a use or more, the page says how many of the last 50 fell inside the
+  range, in place of what the replay gave, and marks the figure "unreliable", by the word alone, when fewer than 70 % or
+  more than 90 % did. For the additions (R27), reality settles one range a release, the middle one of those shown. For the
+  time that remains (R20), what its second day held is said in place of the share inside a range, and "unreliable" comes under
+  70 % or over 95 %, as that day is one that 85 % should not go past. No range is adjusted on the replay: the one is read on
+  the gaps of the past, the other on its stays, as they were.
+- **R14.** When a learned figure or a suggested value concerns a work item, the page gives past work items that it rests on,
+  each with its own outcome. For R20, on the form of the work item, they are the last ones to leave the state over the
+  last 730 days, among those that had stayed in it as long, 5 at most; for a suggested value (R29), the three that weighed the
+  most. **Moved to #222**: for a proposal that compares texts, 5 comparable work items at most, and the 3 factors that weighed most.
 - **R15.** When a case is replayed or an example built for a day, only the events of that day and before are read:
   no information from the future.
-- **R16.** When the same base, the same settings and the same seed (1234 by default) are given again, on the same
+- **R16.** When the same base, the same settings and the same seed (1234) are given again, on the same
   version, every learned figure is the same, to the bit.
 - **R17.** When durations are learned, the open work items count: an item still in a state after 40 days says that
   its stay lasts more than 40 days (a censored observation).
 - **R18.** When a refresh ends with learning on, a training starts in the background, one at a time, so that every
-  model follows the history and the answers (R47) as they arrive; a page never waits for it. A figure whose model is
-  older than the base says "from <day>"; a first training shows "Learning… (<n> of <m>)"; a training is stopped
+  model follows the history and the answers (R47) as they arrive; a page never waits for it. A training is stopped
   when the application closes and starts again at the next refresh. The training of the additions (R27) follows the
   replay of the past (§ The past of the releases), and is short: "Training" says "not measured yet, the
   first training is running." until then, and the page of a release shows its current figures alone. That of the time that
@@ -316,19 +315,16 @@ and a person applies.
   the predictions would count the fast ones first and look better than they are. A value that a page suggested (R29) is recorded once
   for each work item, and settled as R47 says. A shared page and a demo record nothing.
 - **R45.** When a learned duration or date is shown, it says its usual **relative error**: the median, over the
-  replay of R11 and then over the predictions that reality has settled once there are 30, of the gap between the
+  replay of R11, which each release joins once it is delivered, of the gap between the
   P50 and what happened, divided by the real duration (1 working day at least), as a whole percentage, with its
   85th percentile: "usually within 18 % (P85: 41 %)". The current figure next to it gets the same two numbers,
   computed the same way. For the end of a release, corrected or current, the replay is that of § The past of the
   releases, in calendar days, one forecast a release; a cautious date (P85) has no error, as it is far on purpose. The time
   that remains of a work item (R20) gives how often its two days held, and no relative error: the real time of those that are
   still there is not known, and leaving them out would make the error look small.
-- **R46.** When, over the last 50 settled predictions of a use, the relative error (R45) is more than 1.5 times (by
-  default, 1.1 at least) the one of the replay at training, the use is marked "model drifting", with the two numbers
-  and the day it started, on its figures and on the learning page. The next training, like the one that follows a
-  figure marked "unreliable" (R13), also tries the model with ageing examples, an example weighing half after 180
-  days (by default, 30 at least), and keeps whichever is better on the latest fifth of the replay (R11); the
-  learning page says which is in use.
+- **R46.** (withdrawn on 2026-12-30: the drift of a model, told by its relative error growing since its training, and the
+  examples that age. No use has both a training and a relative error, and R13 already tells, on real predictions, a range that
+  holds no more. § Decisions and pitfalls.)
 - **R47.** When a person applies a proposal, or refuses it with "Not this", HERMES records the answer and its day. An
   applied proposal is a resolved case from then on. A refused one is not made again for that work item and counts as
   a wrong proposal in the measure of its use. At each training, the share of comparable cases that a use asks for is
@@ -558,18 +554,17 @@ request without work item to the search of similar work (R31); the form of a blo
   is, what it learned from and what it is worth (§ The training page). It opens on the model of the texts, in one of
   the states of § The states of a model, then gives the other uses. The page reads what the trainings recorded (R62)
   and computes nothing; a figure that no training gave yet is written "not measured yet", never 0.
-  When `GET /learning/training/progress` is requested while a training runs, HERMES shows the page "Training in
+  **Moved to #222**: when `GET /learning/training/progress` is requested while a training runs, HERMES shows the page "Training in
   progress", which the browser loads again every two seconds, without script, as a synchronisation does
   (`dependencies.md` R42): the use, the step of the five and its count, the time since the start, a bar, and "The
   training goes on if you leave this page." When none runs, it redirects (303) to `/learning/training`.
-- **R62.** When a training ends, fails or is stopped, HERMES records it: its day and hour, its duration, what started
-  it, the pack and its revision, the seed, how many titles, descriptions, comments, subject labels and links it read,
-  the scores of the replay with their number of cases and their 95 % interval, its verdict, its error at each pass,
-  its scores by subject, and why it failed. It records the numbers of the work items shown as examples, and no text
+- **R62.** When a training ends or fails, HERMES records it: its day and hour, its duration, what started
+  it, the seed, the cases and the releases of the replay, its scores with their 95 % interval, or why it failed, and no text
   of a work item. HERMES keeps the last training that ended on each day, for the 730 most recent days that have one,
-  and the last failed or stopped one until another ends; the copies hold these records (R42), and "Forget what was
-  learned" deletes them (R8). A use that reads no text, as R27, records what it has of them: the day and hour, the
-  duration, what started it, the seed, the cases, the releases, the scores and the interval, or why it failed.
+  and the last failed one until another ends; the copies hold these records (R42), and "Forget what was
+  learned" deletes them (R8). **Moved to #222**, for a model of the texts: the pack and its revision, how many titles,
+  descriptions, comments, subject labels and links it read, its error at each pass, its scores by subject, and the numbers of
+  the work items shown as examples.
 - **R63.** When a page shows proposals that come from the texts (R29), it says under them, in one
   line, which method found them and what it is worth, with a link to "Training":
   "Found by the words of the titles and of the descriptions.", then how often each criterion was right.
@@ -621,8 +616,8 @@ request without work item to the search of similar work (R31); the form of a blo
 
 #### Where a figure comes from (every wave)
 
-- **R66.** When a page shows a figure of this spec, a proposal, or one of the current figures of `forecast.md` R11, R12,
-  R30 and R34, the folded panel "Where this comes from" stands under the figures of the page of a release, and under the
+- **R66.** When a page shows a figure of this spec, a suggested value, or one of the current figures of `forecast.md` R11, R12
+  and R34, the folded panel "Where this comes from" stands under the figures of the page of a release, and under the
   table of the list "Releases", without script and without a request (`application-theme.md` R11). It gives each figure
   of the page, and no other, with the four lines below. What a person asks of the page has no entry of its own: the
   shares and the chance of R48 and the scenario of R49 read dates and chances that the panel explains. The four lines, in
@@ -636,18 +631,17 @@ request without work item to the search of similar work (R31); the form of a blo
     training, and that the work items named beside each suggestion are the three that weighed the most.
   - **Data**: what it rests on, in numbers (weeks and weeks with work done, releases, work items), and how many come
     from other projects, in how many trackers. For the suggested values, the categorised work items of each criterion and the share
-    it asks for; for another proposal that comes from the texts, the 5 most similar work items with what each one bears, those
-    that contradict the proposal included and marked.
+    it asks for. **Moved to #222**: for another proposal that comes from the texts, the 5 most similar work items with what each
+    one bears, those that contradict the proposal included and marked.
   - **How often it was right here**: "<x> of the last <y>", the usual relative error for a date (R45), or "not
     measured yet". A current figure is measured in the same way, by the replay. The current chance (`forecast.md` R34)
     is read on the trials of the current dates: it is judged by how often they held. Without a record, "Not measured:
     HERMES does not record the work items of this project."
   - **What it does not know**: the first of these that applies: the past of the project, when it has no delivered
-    release: "The past of this project: the correction comes from other projects." (R64); fewer than 10 past cases;
-    texts not read, or a work item without description or comment; a history that HERMES has still to read in the
+    release: "The past of this project: the correction comes from other projects." (R64); fewer than 10 past releases; a history that HERMES has still to read in the
     tracker; otherwise "It knows the past of this project, not a change in the team or in the way of working." For the
     corrected dates and chance of a product release, it adds that they were measured on releases of projects, never on
-    those of a product (`product.md` R35).
+    those of a product (`product.md` R35). **Moved to #222**: texts not read, or a work item without description or comment.
 
   A work item of another project is counted and never named; the other trackers of the product are named with what their past
   counts for (`product.md` R42). The panel ends with the link "Training" (R61) for a
@@ -670,8 +664,7 @@ request without work item to the search of similar work (R31); the form of a blo
   - **It serves at once**, without a restart, whether it is saved there or in the form of "Settings" (`settings.md`
     R4): the corrected dates, their chance and what each was worth (R64 to R66) are read again on the releases already
     replayed. After a save, the page gives the corrected dates of the open releases as they are and as they were before
-    it. The models will follow at the next training; from the first model on, the page says "Changed on <day>: from the
-    next training." until then.
+    it.
   - **The project of the profile** has no box when the profile follows no other: it always learns from its own past,
     and nobody else would learn from it. In a product of several trackers, each followed project has one.
   - **With one project in the base**, or no other that can teach and nothing chosen before, the section is short: what
@@ -691,7 +684,8 @@ request without work item to the search of similar work (R31); the form of a blo
   changed since, or another project can teach since, the page says so. The page has the button only when the measure
   can say something: a project within reach that has a delivered release, and 15 delivered releases of the project that
   learns; under these, it says how many are known and how many are needed.
-- **R69.** When a training ends, its record (R62) also holds the projects it learned from, by tracker, with the
+- **R69.** (moved to #222 on 2026-12-30: no use that is trained reads another project yet, § Decisions and pitfalls.) When a
+  training ends, its record (R62) also holds the projects it learned from, by tracker, with the
   number of examples of each, and the two reaches. The page marks, in "Over time", each training that followed a
   change of the selection, so that a score that moves can be told from a selection that moved.
 
@@ -757,8 +751,8 @@ near-final state and the day it is closed, each next to the due date. The requir
   (on or off, since when) and of the base (projects and sources, work items of which closed, events, comments, oldest
   day, size, and the work items whose first reading still waits, R57), its automatic copies with their day and size
   (R42), the packs, in place or offered, with their source records (R58, R59) and the method each project uses (R32),
-  and, with learning on, for each use its state ("shown", "not shown" with the sentence of R11, "unreliable", "model
-  drifting", "waiting for history"), with a link to "Training" (R61), which gives its measures, its reliability (R13),
+  and, with learning on, for each use its state ("shown", "not shown" with the sentence of R11, "unreliable",
+  "waiting for history"), with a link to "Training" (R61), which gives its measures, its reliability (R13),
   its relative error (R45), the answers it got (R47) and its trainings. The administrator has "Train now", "Save the
   base to a file", "Restore" and "Forget what was learned", the last two after a confirmation that names what is
   replaced or deleted. With learning off the page says so and how to turn it on.
@@ -791,8 +785,7 @@ near-final state and the day it is closed, each next to the due date. The requir
   categorised work item, a recorded link, a declared blocker, a proposal that a person applied or refused (R47).
 - **Mention**: a text of a work item that names another work item or a request (R40).
 - **Topic to prioritise**: a theme that the person chose, as an initiative of "To do", or that HERMES detects (R55).
-- **Drift**: of a forecast, the way its end moves week after week (R50); of a model, its error growing with time
-  (R46). The slip of `forecast.md` R12 is another figure: the days from the due date to the forecast.
+- **Drift**: of a forecast, the way its end moves week after week (R50). The slip of `forecast.md` R12 is another figure: the days from the due date to the forecast.
 - **Working days**: those of `forecast.md` R9 and R15, with the holidays of the profile.
 
 #### The packs
@@ -818,7 +811,6 @@ One at a time, the first that applies. The page writes the state in words, with 
 | "Waiting for history: <n> of the 50 links the replay needs." | too few cases for R11 |
 | "The training of <day> failed: <reason>." | the last training failed; the model before it stays in use, with its day |
 | "Not used: <x> % against <y> % without the model, where <z> % is needed." | the model wins by the margin for no use (R11) |
-| "In use since <day>, drifting: <x> % on the last 50 links, <y> % at the training." | R46 |
 | "In use since <day> for <the uses>: <x> % of the known links found in the first 3, <y> % without the model." | the model wins for one use or more; the uses without it follow, each with its two scores |
 
 The five steps: "Reading the texts and the links", "Replay" (its 4 parts counted), "Comparison with the words",
@@ -826,7 +818,8 @@ The five steps: "Reading the texts and the links", "Replay" (its 4 parts counted
 
 #### The training page
 
-Under "Learning", with the right "delivery", in this order.
+Under "Learning", with the right "delivery". What the page holds today is said at the end; the list comes with the first model
+of the texts (#222), "Over time" included, in this order.
 
 - **Where the model is**: its state, as a chip and a sentence; the day, the hour and the duration of the last
   training, what started it (a refresh, "Train now"), the pack with its revision, and the seed. While a training runs,
@@ -964,7 +957,6 @@ projects: 43 gave the constants, and 26 others, set aside, the figures below.
   none at all, says it in its own words. "Where this comes from" adds a figure, "Work items still to be added", with its
   four lines (R66). The list "Releases", the product releases, the exports and
   the shared pages do not have it.
-- **The drift** (R46) is not built: it asks for 50 settled predictions of the use, which this version starts to record.
 
 #### The time that remains
 
@@ -1446,8 +1438,8 @@ more, `sources`, such a list of 50 paths at most ("must hold from 0 to 50 items"
 person: `load`, `loadWeeks`, a whole number, and `loadShares`, a list of 200 texts at most, each "<username>=<share>", refused otherwise with
 "expected a username, = and a share of full time from 0.1 to 1". The page
 "Training" writes these last two (R67), and the switch of R1 writes `enabled`; the one that says its default is left out,
-as a WALL-E older than them does not know it. The cases replayed, the margin, the seed and the fewest cases of R11 are at
-their defaults, without a key yet. The others arrive with the wave that reads them, and are unknown keys until then: a key that changes
+as a WALL-E older than them does not know it. The cases replayed, the margin, the seed and the fewest cases of R11 are
+fixed, without a key (§ Decisions and pitfalls). The others arrive with the wave that reads them, and are unknown keys until then: a key that changes
 nothing is not accepted.
 
 | Key | Meaning | Default | Bounds |
@@ -1459,15 +1451,9 @@ nothing is not accepted.
 | `comments` | the comments are read (R39) | `true` | |
 | `backupDays` | days whose automatic copy is kept (R42) | 7 | 0 to 30 |
 | `backupWeeks` | weeks whose first copy is kept (R42) | 4 | 0 to 52 |
-| `minimumExamples` | examples below which other projects help (R10) and a use waits | 300 | 30 or more |
 | `unselected` | projects that teach nothing to the others (R67), each "<host of the tracker>/<path>", the host with its port when its address has one | none | 200 at most |
 | `datesReach` | reach of the dates and the durations (R67) | `selected` | `project`, `product`, `tracker`, `selected` |
 | `textsReach` | reach of the texts and the labels (R67) | `project` | `project`, `tracker`, `selected` |
-| `replay` | resolved cases replayed (R11) | 300 | 50 or more |
-| `margin` | how much better the learned method must be (R11) | 0.05 | 0 to 0.5 |
-| `seed` | seed of every draw (R16) | 1234 | |
-| `driftFactor` | growth of the error that marks a model as drifting (R46) | 1.5 | 1.1 or more |
-| `ageingDays` | days after which an ageing example weighs half (R46) | 180 | 30 or more |
 | `textModel` | use the packs in place (R32) | `true` | |
 | `subjectLabels` | labels that say a subject, besides the themes, each a label or a prefix that ends with a colon (§ Words) | none | 200 at most |
 | `load` | the load by person is on (R34) | `false` | |
@@ -1643,7 +1629,7 @@ nothing is not accepted.
   readable by the application alone, as the cache is. Nothing of them is sent (R3). The comments are kept without their
   authors (R39). A file saved on request holds the texts of the work items: the confirmation says so. The load by
   person obeys R34.
-- **Accessibility**: a range, a chance, "unreliable" and "model drifting" are written in text, never said by colour
+- **Accessibility**: a range, a chance and "unreliable" are written in text, never said by colour
   alone; a chart has its description in text (`application-theme.md`).
 - **Observability**: the learning page (R35) is the record of what was recorded and copied, the page "Training" (R61)
   of what was learned, when, from what, and how well. It answers in less than 1 s with 730 trainings recorded.
@@ -1701,7 +1687,8 @@ the others are planned.
   `CatchUpTest.kt::stopsWhenTheTrackerRefuses`, `CatchUpTest.kt::leavesAFifthOfTheLimit`,
   `CatchUpTest.kt::readsTheOlderCommentsWithTheHistory`, `ExamplesTest.kt::trainsOnClosedItemsWhateverTheirAge`, the
   last one planned).
-- R9, R10: states compared by rank, other projects weighing half (`ExamplesTest.kt::poolsProjectsBelowTheMinimum`).
+- R9, R10: states compared by rank, other projects weighing half (`ExamplesTest.kt::poolsProjectsBelowTheMinimum`, planned,
+  #222). The weights of the releases are tested with R64.
 - R41: the base is a file of its own, which the cache takes nothing from; a file it cannot read is refused
   unchanged, a base of an older version is upgraded with what it held, and a base that fails stops neither a start
   nor a refresh (`BackupTest.kt::theCacheTakesNothingFromTheBase`, `LearningBaseTest.kt::refusesAFileItCannotRead`,
@@ -1738,10 +1725,12 @@ the others are planned.
   cases says where it was measured (`ScopeGrowthTest.kt::goesThroughTheGate`,
   `LearnedAdditionsTest.kt::showsWhatWasProvenHere`).
 - R13: "unreliable" outside 70 to 90 %, on one range a release and 30 releases at least
-  (`ScopeGrowthTest.kt::judgesTheRangesOnceShown`, `LearnedAdditionsTest.kt::judgesTheRangesThatItShowed`). To come with the
-  uses that adjust their ranges: `CalibrationTest.kt::holdsEightyPercentOfPastCases`.
-- R14: the comparable items and the factors (`ResemblanceTest.kt::explainsAFigure`).
-- R15: an event after the day changes nothing (`ExamplesTest.kt::readsNothingFromTheFuture`).
+  (`ScopeGrowthTest.kt::judgesTheRangesOnceShown`, `LearnedAdditionsTest.kt::judgesTheRangesThatItShowed`).
+- R14: the comparable items and the factors of a proposal that compares texts (`ResemblanceTest.kt::explainsAFigure`, planned,
+  #222); the past work items behind a figure are tested with R20 and R29.
+- R15: what happens after the day changes nothing, for the releases (`PastReleasesTest.kt::readsNothingFromTheFuture`), for the
+  time that remains (`RemainingTimeTest.kt::countsWhatIsStillThere`) and for the suggested values
+  (`SuggestionsTest.kt::judgesItselfOnThePast`).
 - R16, R27: expected values written out in a common test, that every platform runs
   (`ScopeGrowthTest.kt::learnsWhatWillBeAdded`).
 - R18: `PastBudgetTest.kt::trainsTheAdditionsOfTwoThousandReleases`.
@@ -1750,9 +1739,6 @@ the others are planned.
 - R19: the first thing said of a day stays, with its outcome; the forecasts of a release at each refresh
   (`LearningBaseTest.kt::keepsWhatThePagesSaid`, `RecordRulesTest.kt::keepsTheForecastOfEachOpenRelease`,
   `LearningBaseTest.kt::recordsTheForecastsOfARelease`, `RecordTest.kt::recordsTheForecastOfEachOpenRelease`).
-- R45, R46: the relative error of a known case; a model marked as drifting, and the ageing examples kept only when
-  better (`RelativeErrorTest.kt::givesTheMedianAndTheP85`, `DriftTest.kt::marksAModelDrifting`,
-  `DriftTest.kt::keepsAgeingExamplesOnlyWhenBetter`).
 - R47: a refused proposal is not made again, and refusals raise the share a use asks for
   (`AnswersTest.kt::aRefusalIsNotMadeAgain`, `AnswersTest.kt::refusalsRaiseTheShare`); an applied proposal is counted
   apart (`AnswersTest.kt::countsAppliedProposalsApart`).
@@ -1821,9 +1807,9 @@ the others are planned.
   (`OriginTest.kt::everyFigureHasItsOrigin`, `OriginTest.kt::givesWhatAFigureWasWorth`,
   `CorrectedDatesTest.kt::judgesEachReleaseOnce`,
   `CorrectedDatesPageTest.kt::saysWhereEachFigureComesFrom`, `CorrectedDatesPageTest.kt::aSharedPageShowsNeither`).
-- R66: each figure and each proposal has its four lines; the contrary items are listed; a work item of another
-  project is never named; the panel works without script (`OriginTest.kt::givesTheFourLines`,
-  `OriginTest.kt::listsTheContraryItems`, `OriginTest.kt::neverNamesAnotherProject`).
+- R66: a project that the profile does not follow is counted and never named, nor are its releases and work items
+  (`CorrectedDatesPageTest.kt::neverNamesAnotherProject`). For a proposal that compares texts, the contrary items are listed
+  (`OriginTest.kt::listsTheContraryItems`, planned, #222).
 - R67: an unselected project teaches nothing and stays in the base; each reach reads the projects it says; only the
   administrator saves; a new project is selected and marked (`SelectionTest.kt::anUnselectedProjectTeachesNothing`,
   `SelectionTest.kt::readsWithinItsReach`, `SelectionPageTest.kt::onlyTheAdministratorSaves`,
@@ -1833,11 +1819,11 @@ the others are planned.
   `SelectionPageTest.kt::savesTheSelectionOfAProduct`, `SelectionPageTest.kt::isShortForOneProject`). The projects of the
   product, and the tracker that goes back to its own past: `product.md` § Success criteria (R37 to R39). The base keeps
   what a profile saw at its last save (`LearningBaseTest.kt::keepsWhatASelectionSawAndMeasured`).
-- R68, R69: a project that adds noise harms, one alike helps, and no box moves; the record names the projects
+- R68: a project that adds noise harms, one alike helps, and no box moves
   (`SelectionTest.kt::saysWhatAProjectBrings`, `SelectionTest.kt::countsTheReleasesThatAProjectCouldTeach`,
   `SelectionPageTest.kt::changesNoBox`, `SelectionPageTest.kt::saysWhatTheMeasureNeeds`,
-  `LearningBaseTest.kt::keepsWhatASelectionSawAndMeasured`,
-  `TrainingRecordTest.kt::recordsTheProjects`).
+  `LearningBaseTest.kt::keepsWhatASelectionSawAndMeasured`).
+- R69: the record names the projects (`TrainingRecordTest.kt::recordsTheProjects`, planned, #222).
 - R23, R24: the progress by effort and its record (`ProgressTest.kt::givesTheProgressByEffort`,
   `ProgressTest.kt::givesTheRecordOfTheForecasts`).
 - R50: the drift of a forecast and the release whose end recedes (`DriftTest.kt::givesTheDriftOfAForecast`), on its page, with a due
@@ -1901,13 +1887,15 @@ the others are planned.
 - R32, R60, the subject labels: a rare subject counts more than a frequent one, a workflow state is never a subject
   (`SubjectLabelsTest.kt::aRareSubjectCountsMore`, `SubjectLabelsTest.kt::aWorkflowStateIsNoSubject`,
   `SubjectLabelsTest.kt::readsTheThemesAndTheKey`).
-- R61: each state, in its order; the figures of the last training; no figure computed by the page nor invented; no
+- R61: what was measured, one line for each use (`RemainingTimesTest.kt::showsWhatWasProvenHere`,
+  `SuggestionsPageTest.kt::saysWhatItIsWorthHere`). Planned, #222: each state, in its
+  order; the figures of the last training; no figure computed by the page nor invented; no
   title of another project (`TrainingPageTest.kt::saysEachState`,
   `TrainingPageTest.kt::givesWhatTheModelLearnedFrom`, `TrainingPageTest.kt::givesTheScoresWithTheirCases`,
   `TrainingPageTest.kt::saysNotMeasuredYet`, `TrainingPageTest.kt::followsATraining`,
   `TrainingPageTest.kt::showsNoTitleOfAnotherProject`, `TrainingPageTest.kt::givesEveryDrawingAsATable`).
 - R62: the last training of each day stays, and the last that failed until another ends, with its reason on the page
-  (`LearningBaseTest.kt::keepsTheTrainings`, `LearnedAdditionsTest.kt::saysThatATrainingFailed`). To come with the texts: a
+  (`LearningBaseTest.kt::keepsTheTrainings`, `LearnedAdditionsTest.kt::saysThatATrainingFailed`). Planned, #222: a
   training leaves its record, a failed one too, without any text; the last of each day stays
   (`TrainingRecordTest.kt::recordsATraining`, `TrainingRecordTest.kt::recordsAFailure`,
   `TrainingRecordTest.kt::holdsNoText`, `TrainingRecordTest.kt::keepsTheLastOfEachDay`).
@@ -2196,9 +2184,8 @@ planned.
 
 - **Pure rules** in `core`, common code, without clock, database or network (skill `monte-carlo`): a package
   `core/learning/` with the examples built from events as of a day (`Examples.kt`), the resemblance and the
-  comparable items (`Resemblance.kt`), the replay, the gate and
-  the adjustment of the ranges (`Gate.kt`, `Calibration.kt`), the relative error and the two drifts
-  (`RelativeError.kt`, `Drift.kt`), the mentions read in a text (`Mentions.kt`), the answers and the share they set
+  comparable items (`Resemblance.kt`), the replay and the gate (`ScopeGrowth.kt`, which the other uses take), the relative
+  error (`CorrectedDates.kt`), the drift of a forecast (`Drift.kt`), the mentions read in a text (`Mentions.kt`), the answers and the share they set
   (`Answers.kt`), and one file by use (`RemainingTime.kt`, `Progress.kt`,
   `EffortEstimate.kt`, `Unusual.kt`, `Suggestions.kt`,
   `Topics.kt`, `Load.kt`).
@@ -2211,10 +2198,6 @@ planned.
   it, so that no page can show a figure without its origin.
 - **Selection** (R67 to R69): the reach is applied where the examples are read (`Selection.kt` for the past of the
   releases, `Examples.kt`, planned, for the others), never by the uses.
-- **Ranges** (R13): the gaps between the replayed ranges and reality, on the latest fifth of the replay, widen or
-  narrow both ends by their 80 % quantile.
-- **Ageing examples** (R46): an example of age `d` days weighs 0.5 to the power `d / ageingDays`, times its
-  resemblance or, for a duration, times what R10 gives it.
 - **Resemblance of texts** (R32): by words and sequences of characters, in common code (`Resemblance.kt`), each score
   brought to the same scale over the items compared, then added; a pack adds its own score, brought to the same scale
   and counting as much as each of them. The subjects add the cosine of their labels, each weighed by its rarity,
@@ -2367,7 +2350,7 @@ The first twenty rows exist; the others are planned.
 | R1 (the switch), R2, R11 to R13, R16, R18, R19, R27, R62 (the additions), R36 and R38 (the key `enabled`) | `ScopeGrowth.kt`, `PastReleases.kt`, `Selection.kt`, `Learning.sq`, `3.sqm`, `LearningStore.kt`, `app/Record.kt`, `Additions.kt`, `LearningSwitch.kt`, `OriginPanel.kt`, `ReleasePages.kt`, `ReleasePage.kt`, `TrainingPage.kt`, `LearningPage.kt`, `SettingsPage.kt`, `Profile.kt`, `Tips.kt`, `Features.kt` | `ScopeGrowthTest.kt`, `AdditionsParityTest.kt`, `PastReleasesTest.kt`, `LearningBaseTest.kt`, `LearnedAdditionsTest.kt`, `ProfileTest.kt`, `SettingsPageTest.kt`, `TipsTest.kt` |
 | R20, R14 and R17 to R19 (the time that remains), R11 to R13, R61, R62 (its measure) | `RemainingTime.kt`, `ScopeGrowth.kt`, `CorrectedDates.kt`, `Learning.sq`, `LearningStore.kt`, `app/Record.kt`, `RemainingTimes.kt`, `Additions.kt`, `BacklogEdit.kt`, `BacklogPage.kt`, `TeamFlowPanel.kt`, `ToDoPage.kt`, `ToDoView.kt`, `TrainingPage.kt` | `RemainingTimeTest.kt`, `RemainingParityTest.kt`, `PastBudgetTest.kt`, `LearningBaseTest.kt`, `RemainingTimesTest.kt` |
 | R29, R52, R4, R11, R16, R18, R19, R47, R61 to R63 and R66 (the suggested values) | `Suggestions.kt`, `Classifier.kt`, `Resemblance.kt`, `ScopeGrowth.kt`, `app/Record.kt`, `SuggestionsPage.kt`, `CategorisationPage.kt`, `BacklogEdit.kt`, `Additions.kt`, `Features.kt` | `SuggestionsTest.kt`, `SuggestionsParityTest.kt`, `PastBudgetTest.kt`, `SuggestionsPageTest.kt`, `DryRunTest.kt` |
-| R64, R65, R10 (the weights of the releases) | `PastReleases.kt`, `CorrectedDates.kt`, `Learning.sq`, `2.sqm`, `LearningStore.kt`, `app/Record.kt`, `OriginPanel.kt`, `ReleasePages.kt`, `ReleasePage.kt`, `MilestonesPage.kt` | `PastReleasesTest.kt`, `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt`, `LearningBaseTest.kt` |
+| R64, R65, R10 (the weights of the releases), R15 | `PastReleases.kt`, `CorrectedDates.kt`, `Learning.sq`, `2.sqm`, `LearningStore.kt`, `app/Record.kt`, `OriginPanel.kt`, `ReleasePages.kt`, `ReleasePage.kt`, `MilestonesPage.kt` | `PastReleasesTest.kt`, `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt`, `LearningBaseTest.kt` |
 | R48 | `CorrectedDates.kt`, `ReleaseQuestions.kt`, `ReleasePages.kt`, `ReleasePage.kt` | `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt` |
 | R49 | `Scenario.kt`, `ReleaseQuestions.kt`, `ReleasePages.kt`, `ReleasePage.kt` | `ScenarioTest.kt`, `ForecastBudgetTest.kt`, `CorrectedDatesPageTest.kt` |
 | R54 | `Readiness.kt`, `MilestonesPage.kt` | `ReadinessTest.kt`, `MilestonesPageTest.kt`, `ProductPagesTest.kt` |
@@ -2385,18 +2368,18 @@ The first twenty rows exist; the others are planned.
 | R36 (the keys `record` and `excluded`) | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | R30, R31 (the similar work, the same title) | `SimilarWork.kt`, `SameWork.kt`, `Suggestions.kt`, `app/SimilarWorkPage.kt`, `SameWorkPages.kt`, `ProductLinks.kt`, `BacklogEdit.kt`, `CategorisationPage.kt`, `LinksPage.kt` | `SimilarWorkTest.kt`, `SimilarWorkPageTest.kt`, `PastBudgetTest.kt` |
 | R3, R4 (the other proposals) | `core/learning/`, `app` (pages) | `LearningSwitchTest.kt` |
-| R9, R10 (the examples) | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |
+| R9, R10 (the work items of other projects) | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |
 | R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
-| R11 to R19, R45 to R47 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `RelativeError.kt`, `Drift.kt`, `Answers.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `LearningJobsTest.kt`, `RelativeErrorTest.kt`, `DriftTest.kt`, `AnswersTest.kt` |
+| R14 (the texts), R47 (the other proposals) | `Resemblance.kt`, `Answers.kt` | `ResemblanceTest.kt`, `AnswersTest.kt` |
 | R23, R24 | `Progress.kt` | `ProgressTest.kt` |
 | R50 | `Drift.kt`, `LearningStore.kt` (`timeline`), `app/Moved.kt` | `DriftTest.kt`, `LearningBaseTest.kt`, `MovedTest.kt`, `HistoryReadingTest.kt` |
-| R66 (the scope growth, the other learned figures, the proposals) | `Origin.kt`, `app` (every page with a figure or a proposal) | `OriginTest.kt` |
+| R66 (the proposals that compare texts) | `Origin.kt`, `app` (every page with a figure or a proposal) | `OriginTest.kt` |
 | R69, R67 and R68 (the texts, the other uses) | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `TrainingRecordTest.kt` |
 | R25, R28, R55 | `EffortEstimate.kt`, `Unusual.kt`, `Topics.kt` | `EffortEstimateTest.kt`, `UnusualTest.kt`, `TopicsTest.kt` |
 | R26 | `forecast/TeamFlow.kt`, `TeamFlowPanel.kt` | `TeamFlowTest.kt`, `RemainingTimesTest.kt` |
 | R32, R58 | `Resemblance.kt`, `Texts.kt`, `app` (packs) | `ResemblanceTest.kt`, `TextModelTest.kt` |
 | R59, R60 | `Packs.kt`, `AdjustedVectors.kt`, `SubjectLabels.kt`, `app` (learning page) | `PacksTest.kt`, `AdjustedVectorsTest.kt`, `SubjectLabelsTest.kt` |
-| R61 to R63 | `TrainingPage.kt`, `LearningStore.kt`, the pages of the proposals | `TrainingPageTest.kt`, `TrainingRecordTest.kt` |
+| R61 ("Training in progress"), R62 (the texts), R63 | `TrainingPage.kt`, `LearningStore.kt`, the pages of the proposals | `TrainingPageTest.kt`, `TrainingRecordTest.kt` |
 | R33, R34 | `core/learning/Load.kt`, `RemainingTime.kt`, `app/LoadPage.kt`, `RemainingTimes.kt`, `ToDoView.kt`, `RoleGate.kt`, `Roles.kt`, `Profile.kt` | `LoadRulesTest.kt`, `LoadTest.kt`, `RolesTest.kt`, `LaunchTest.kt`, `ProfileTest.kt` |
 | R35 to R37 | `app` (learning page), the profile | `LearningPagesTest.kt`, `ProfileTest.kt`, `GateTest.kt` |
 
@@ -2592,8 +2575,28 @@ The first twenty rows exist; the others are planned.
   else learns from it.
 - **The box of a tracker works without script** (2026-12-30, #220): the form says whether it was ticked, and only a
   change of it moves the boxes of its projects.
-- **"Changed on <day>: from the next training." waits for the first model** (2026-12-30, #220): until then there is no
-  training, and the change already serves.
+- **No "Changed on <day>: from the next training."** (2026-12-30, #220, R67; the text had it from the first model on): no use that
+  is trained reads another project, so that a change of the selection has nothing to wait for. To write again with the first
+  that does.
+- **What a trained use does without** (2026-12-30, #220), read against what was built:
+  - *The drift of a model* (R46) compared the relative error since the training with that of the replay. No use has both: the
+    additions (R27) are no date, the time that remains (R20) gives no relative error, as those that are still there have
+    no real time yet (R45), and the corrected dates (R64) have no training, so nothing to compare with and nothing to train
+    again. R13 tells on the last 50 real predictions that a range no longer holds, and each refresh trains again. With it go
+    the examples that age: R20 reads 730 days, and no more.
+  - *The ranges adjusted on the replay* (R13): those of R27 and R20 are read on past gaps and past stays, and held 83 %
+    of the cases for the first on projects that had no part in its constants.
+  - *"from <day>" and "Learning… (<n> of <m>)"* (R18): a training follows each refresh and takes some seconds, but for that of
+    the suggested values, and "Training" says that the first one is running.
+  - *The keys* `replay`, `margin`, `seed` and `minimumExamples` (R11, R16): nobody could say what to put there.
+    `driftFactor` and `ageingDays` go with R46.
+  - *The predictions settled, in the usual error* (R45): the replay takes in each release once it is delivered, so that they
+    would count twice.
+  - *The record of a training that was stopped* (R62): it starts again at the next refresh, and gives nothing to read.
+  - *The scope growth in the panel* (R66): it is no figure of a release, and the page says how it is counted beside it.
+- **What waits for the texts is #222's** (2026-12-30, #220): the work items of other projects (R10, R69), "Training in progress" (R61),
+  "Over time", and what R14, R62 and R66 say of a proposal that compares texts. Only the suggested values train for more than
+  some seconds (44 to 69 s on a busy machine), no page waits for them, and a list of the projects learned from would always say "this project".
 - **The owner's three answers** (2026-12-24, decision 0012): one base per installation with every project; every
   steering figure that can profit; a small text model shipped, offline.
 - **Approved by the owner on 2026-12-24**, with the recommended answers of the questions that were open: a learning
@@ -2673,8 +2676,8 @@ The first twenty rows exist; the others are planned.
   (`work-queues.md` R12 to R16). A second list of priority themes would say the same thing twice.
 - **The suggested order has no gate and is never the default** (2026-12-24, withdrawn on 2026-12-30 with R56): no reality
   says what the right order was. It was to add one key, the stake, to the readable order of `work-queues.md`.
-- **Two drifts, and the slip** (2026-12-24): the drift of a forecast is a steering signal, the drift of a model a
-  warning on a figure; `forecast.md` already calls "slip" the days from the due date to the forecast.
+- **Two drifts, and the slip** (2026-12-24): the drift of a forecast is a steering signal, the drift of a model (withdrawn on
+  2026-12-30 with R46) a warning on a figure; `forecast.md` already calls "slip" the days from the due date to the forecast.
 - **Proposals reuse the actions of the pages** (2026-12-24): a criterion, a link, a priority, a release, a workflow
   state, the closing of a milestone and an initiative already have their form and their guards, as the closing of a
   work item does since 2026-12-27 (`backlog.md` R22, #224). "Add as blocker", the one new action, is withdrawn since 2026-12-30 with R51.
@@ -2706,7 +2709,7 @@ The first twenty rows exist; the others are planned.
 - **The right is in the administrator's preset, in no role that exists** (2026-12-30, #223, R34): `roles-permissions.md` says why.
 - **Other projects weigh half, below the minimum only** (2026-12-24): a project with enough history of its own is
   not diluted by the others. The 0.5 and the minimum of 300 (decision 0008) are starting values, to measure on the
-  reference base by replay.
+  reference base by replay, with the first use that reads the work items of another project (#222).
 - **Learning sources are read, never shown** (2026-12-24): pooling "every project" is worth little when the
   installation follows one project; sources let it learn from the neighbouring ones without steering them.
 - **The base keeps everything** (2026-12-24): the 550 days of `storage.md` R20 suit the current medians; learning
@@ -2716,7 +2719,7 @@ The first twenty rows exist; the others are planned.
 - **Exports and shared pages unchanged** (2026-12-24): their content is frozen by the conformance fixtures, and a
   figure that has not proven itself should not leave the application.
 - **Thresholds are starting values** (2026-12-24): 60 % of 5 comparable items, 0.8 of
-  right suggestions, 70 to 90 % of reliability, the 5 % margin, the factor 1.5 and the 180 days of the drift, the 5
+  right suggestions, 70 to 90 % of reliability, the 5 % margin, the 5
   working days a week of a receding end, the 85 % of the wait of a finished item: each is measured on the reference
   base before its wave ships, and the measured value is recorded here. The 0.6 and 0.9 of resemblance written the same
   day are withdrawn (2026-12-26): by words, almost no linked pair reaches 0.6; with one of the models measured, every
