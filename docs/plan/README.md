@@ -248,7 +248,11 @@ then shadow run with zero difference, then done.
 
 - Done on 2026-12-29: the dates of a release corrected by what past releases really took, the first slice of #220. They
   were the largest error HERMES showed, and they need neither training nor a second tracker (owner, 2026-12-29; before,
-  the product came first). WALL-E behind a proxy and a company authority went beside it (#341): only a real pipeline of
+  the product came first). Done on 2026-12-30, of #220: the page of a release that starts with its answer, "By when,
+  really?" and "What if" (#428), the projects that the dates learn from (#429), a better end of a release, learning on or
+  off (#434); and, with learning on in one click, what will still be added to a release (#432) and the time that remains
+  of a work item (#435). Measured and not built: the work item that a release waits for, and the suggested order of "To
+  do" (#437). WALL-E behind a proxy and a company authority went beside it (#341): only a real pipeline of
   a company is left to say.
 - Then the steering of a product over all its trackers, by
   [decision 0019](../decisions/0019-one-product-several-trackers.md) (#255): the linked subjects, the releases and the
@@ -257,10 +261,13 @@ then shadow run with zero difference, then done.
   (#260). Done on 2026-12-29, of #258: one list in "To do" (#416), one weekly report (#417), the subjects that trackers
   share (#419), the releases that they deliver together, without an end date before #259 (#420), the same work opened in
   several of them, proposed and confirmed in HERMES (#422), one person for several accounts (#423), and the links that a
-  person confirms, written in the trackers (#424).
+  person confirms, written in the trackers (#424). Done on 2026-12-30, of #259: the dates of these releases and the
+  tracker that decides (#431), and dates that learn from the product first, or from the past of the tracker alone when the
+  product harms them (#436).
 - The insights that predict, with the corrected dates, by
   [decision 0020](../decisions/0020-show-what-the-person-does-not-see.md) (#256); lot 2 of
-  [`insights.md`](../spec/insights.md).
+  [`insights.md`](../spec/insights.md). Done on 2026-12-30: the release that will probably miss its date, and what to do
+  about it (#433).
 - [HERMES and Kairos working together](../decisions/0007-kairos-integration.md) (#200), once the contract is in
   SKOHscripts/wip.
 - [Machine-learning forecasts](../decisions/0008-ml-forecasting.md) (#30), on the code shared with Kairos (#277).
@@ -269,11 +276,11 @@ then shadow run with zero difference, then done.
   [`machine-learning.md`](../spec/machine-learning.md).
 - [The learning base recorded from now on and backed up, and proposals from the
   texts](../decisions/0013-learning-record-and-proposals.md) (#215): the comments read, the proposals a person
-  applies, the two drifts, the suggested order. The record and the backups come first, in Phase 6 (#218); then
+  applies, the two drifts, the detected topics. The record and the backups come first, in Phase 6 (#218); then
   one wave by issue, in the order of
   [decision 0018](../decisions/0018-corrected-dates-and-origin-of-figures.md): the forecasts, with the corrected
-  dates and the usual additions (#220), the proposals from the texts (#222), the flow and the order (#221), the load
-  by person (#223). Closing and reopening a work item from HERMES, on its own, is done (#224).
+  dates and the usual additions (#220), the proposals from the texts (#222), the flow and the detected topics (#221),
+  the load by person (#223). Closing and reopening a work item from HERMES, on its own, is done (#224).
 
 ## Risks
 
