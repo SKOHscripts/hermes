@@ -51,7 +51,8 @@ data class Share(val initiative: Int?, val weight: Int, val percent: Int)
  * What the plan takes of a tracker, one of several or alone (work-queues R20, product R45): its [items], the [rules] and the
  * [themeSeparator] of its profile, and the settings of its "To do": its [initiatives], which cover its themes, and the subjects of the product in every source, the weight of
  * the themes that none covers and the limit of its queues, 0 for none. [name] is that of the tracker, and [ranks] those of the levels
- * of its priorities on the common scale, each its own rank when there are none (product R15).
+ * of its priorities on the common scale, each its own rank when there are none (product R15). What a person [took] of it is shown beyond
+ * the limit (work-queues R43).
  */
 data class PlanSource(
     val items: List<PlanItem>,
@@ -62,6 +63,7 @@ data class PlanSource(
     val queueLimit: Int = 10,
     val name: String? = null,
     val ranks: List<Int> = emptyList(),
+    val took: Boolean = false,
 )
 
 /** The plan shared between initiatives (work-queues R14 to R19), whose queues that are not started are cut at [queueLimit]. */
@@ -129,6 +131,7 @@ fun initiativePlan(
 fun initiativePlan(sources: List<PlanSource>, today: String): InitiativePlan {
     require(sources.all { it.otherWeight >= 0 }) { "the weight of the other themes must be 0 or more" }
     val sourceOf = sources.flatMap { source -> source.items.map { it.id to source } }.toMap()
+    fun taken(id: Long) = sourceOf.getValue(id).took
     // The largest limit, and none as soon as one tracker has none.
     val queueLimit = if (sources.any { it.queueLimit == 0 }) 0 else sources.maxOf { it.queueLimit }
     val otherWeight = sources.sumOf { it.otherWeight }
@@ -171,11 +174,11 @@ fun initiativePlan(sources: List<PlanSource>, today: String): InitiativePlan {
             interleave(lists, weights)
         }
         val ordered = inOrder(shared)
-        val shown = shown(queue, ordered, queueLimit)
+        val shown = if (queue.notStarted) ordered.within(queueLimit) { taken(it.line.item) } else ordered
         return InitiativeQueue(
             queue = queue,
             lines = shown,
-            cut = ordered.drop(shown.size),
+            cut = ordered - shown.toSet(),
             byInitiative = counts.withIndex().filter { it.value > 0 }.map { InitiativeCount(it.index.takeIf { index -> index < other }, it.value) },
             optionalCount = ordered.count { it.optional },
             solvableColumn = sources.any { (_, rules) -> rules.solvableState != null && rules.stateQueues[queue].orEmpty().any { it.equals(rules.solvableState, ignoreCase = true) } },
@@ -198,6 +201,7 @@ fun initiativePlan(sources: List<PlanSource>, today: String): InitiativePlan {
     val waiting = ordering.waitingGroups(ordering.waiting - placed.toSet()).map { group ->
         InitiativeWaitingGroup(group, group.items.minOf { attach(it).initiative ?: other }.takeIf { it < other })
     }.sortedBy { it.initiative ?: other }
+    val waitingShown = waiting.within(queueLimit) { group -> group.group.items.any(::taken) }
     val positive = weights.withIndex().filter { it.value > 0 }
     val total = positive.sumOf { it.value.toLong() }
     return InitiativePlan(
@@ -209,9 +213,9 @@ fun initiativePlan(sources: List<PlanSource>, today: String): InitiativePlan {
         shares = positive.map { Share(it.index.takeIf { index -> index < other }, it.value, round(100.0 * it.value / total).toInt()) },
         queues = queues,
         optionalCount = queues.sumOf { it.optionalCount },
-        waiting = if (queueLimit > 0) waiting.take(queueLimit) else waiting,
+        waiting = waitingShown,
         waitingCount = waiting.flatMap { it.group.items }.distinct().size,
-        waitingHidden = if (queueLimit > 0) maxOf(0, waiting.size - queueLimit) else 0,
+        waitingHidden = waiting.size - waitingShown.size,
         anomalies = ordering.anomalies(),
         leftOut = ordering.leftOut.size,
     )

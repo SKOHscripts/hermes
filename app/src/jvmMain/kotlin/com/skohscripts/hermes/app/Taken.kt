@@ -25,6 +25,7 @@ import kotlinx.html.button
 import kotlinx.html.div
 import kotlinx.html.form
 import kotlinx.html.hiddenInput
+import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.p
@@ -40,6 +41,12 @@ internal val Reached.takenOnly: Boolean get() = Part.QUEUES !in profile.delivery
 
 /** Those of the product where its team does not work (insights R15): not in "To do", when another tracker is. */
 internal val List<Reached>.onlyFollowed: Set<Reached> get() = filter { it.takenOnly }.toSet().takeIf { it.size < size }.orEmpty()
+
+/** Those of these [numbers] that the request tracker of the product holds, when HERMES reads it whole (product R77), each with its name. */
+internal fun LocalStore.requestsOf(trackers: List<Reached>, numbers: Set<Long>): Map<Long, Pair<ItemRef, WorkItem>> {
+    val of = trackers.firstOrNull { it.profile.deliveryTracker.followed }
+    return of?.profile?.deliveryTracker?.let { workItems(it.apiUrl, it.project, numbers) }.orEmpty().associate { it.number to (of!!.ref(it.number) to it) }
+}
 
 /** Why a work item that was taken has left "To do" (work-queues R43): only [CLOSED] is what was expected, and is said once. */
 internal enum class Departure { CLOSED, MOVED, GONE, NOT_READ }
@@ -112,19 +119,35 @@ internal class Taking(private val taken: Map<String?, Set<Long>>, private val ba
     /** Whether the page has something to say of [ref], whose work item is the [item] of the cache. */
     fun offers(ref: ItemRef, item: WorkItem?): Boolean = item?.state == WorkItemState.OPEN && ref.tracker in taken
 
-    /** "Put in “To do”" beside the work item [ref], or that it is there; nothing beside one that is closed, or of a tracker whose work items are all there. */
-    fun offer(on: FlowContent, ref: ItemRef, item: WorkItem?) = with(on) {
+    /**
+     * "Put in “To do”" beside the work item [ref], or that it is there; nothing beside one that is closed, or of a tracker whose work items are all there. The button has a form of its
+     * own, or is one of those of the [shared] one, as a form holds no other.
+     */
+    fun offer(on: FlowContent, ref: ItemRef, item: WorkItem?, shared: Boolean = false) = with(on) {
+        fun FlowContent.take(name: String, value: String) = button(type = ButtonType.submit, name = name) {
+            this.value = value
+            if (shared) attributes["form"] = TAKE
+            attributes["aria-label"] = message("taken.take.label", "$ref")
+            +message("taken.take")
+        }
         if (!offers(ref, item)) return@with
-        if (ref.number in taken.getValue(ref.tracker)) a(href = "/to-do#$TAKEN_ANCHOR") { +message("taken.there") }
+        if (ref.number in taken.getValue(ref.tracker)) {
+            +" "
+            a(href = "/to-do#$TAKEN_ANCHOR") { +message("taken.there") }
+        }
+        else if (shared) take("item", "$ref")
         else form(action = TAKEN_PAGE, method = FormMethod.post) {
             hiddenInput(name = "item") { value = "$ref" }
             hiddenInput(name = "back") { value = back }
-            button(type = ButtonType.submit, name = "answer") {
-                value = TAKE
-                attributes["aria-label"] = message("taken.take.label", "$ref")
-                +message("taken.take")
-            }
+            take("answer", TAKE)
         }
+    }
+
+    /** The one form of the buttons of a table that stands in another form. */
+    fun shared(on: FlowContent) = on.form(action = TAKEN_PAGE, method = FormMethod.post) {
+        id = TAKE
+        hiddenInput(name = "answer") { value = TAKE }
+        hiddenInput(name = "back") { value = back }
     }
 }
 
@@ -138,6 +161,9 @@ internal fun ApplicationCall.taking(trackers: List<Reached>, store: LocalStore):
     return Taking(of.associate { one -> one.name to there.filter { one.address(it.number) == it }.map { it.number }.toSet() }, request.uri)
 }
 
+/** "lib#12 or desk#12". */
+private fun eitherOf(refs: List<ItemRef>): String = refs.joinToString(" ${message("taken.or")} ")
+
 /** Takes a work item of the [trackers] in "To do", or gives it back, which HERMES alone keeps, in [store] (work-queues R43). */
 internal fun Route.takenRoute(trackers: List<Reached>, store: LocalStore, notice: Notice, today: () -> LocalDate) = post(TAKEN_PAGE) {
     if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
@@ -149,9 +175,17 @@ internal fun Route.takenRoute(trackers: List<Reached>, store: LocalStore, notice
             return@withContext
         }
         val ref = ItemRef.parse(asked)
-        val of = trackers.filter { it.takenOnly && (ref?.tracker == null || it.name == ref.tracker) }.singleOrNull()
-        val item = of?.profile?.deliveryTracker?.let { store.workItems(it.apiUrl, it.project, setOfNotNull(ref?.number)) }.orEmpty().firstOrNull { it.state == WorkItemState.OPEN }
-        if (of == null || item == null) return@withContext notice.set(message("taken.unknown", asked), failed = true)
+        val outside = trackers.filter { it.takenOnly }
+        // Without the name of a tracker, the one that has this number open.
+        val found = outside.filter { ref != null && (ref.tracker == null || it.name == ref.tracker) }.mapNotNull { one ->
+            val settings = one.profile.deliveryTracker
+            store.workItems(settings.apiUrl, settings.project, setOf(ref!!.number)).firstOrNull { it.state == WorkItemState.OPEN }?.let { one to it }
+        }
+        val (of, item) = found.singleOrNull() ?: return@withContext notice.set(
+            if (found.isNotEmpty()) message("taken.several", "${ref!!.number}", eitherOf(found.map { (one) -> one.ref(ref.number) }))
+            else message("taken.unknown", asked) + if (outside.any { it.name != null && it.name == ref?.tracker }) "" else " ${message("taken.write", eitherOf(outside.map { it.ref(12) }))}",
+            failed = true,
+        )
         store.take(TakenItem(of.address(item.number), of.profile.deliveryTracker.name, item.title, call.viewer?.role, "${today()}"))
         notice.set(message("taken.done", "${of.ref(item.number)}"))
     }
