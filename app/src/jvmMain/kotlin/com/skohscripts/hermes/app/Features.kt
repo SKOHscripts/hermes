@@ -251,6 +251,7 @@ internal val FEATURES: List<Feature> = listOf(
 
     Feature("insights", INSIGHTS_PAGE, since = "1.2.0"),
     Feature("late-releases", INSIGHTS_PAGE, needs = BASE, since = "1.4.0"),
+    Feature("trends", INSIGHTS_PAGE, since = "1.5.0"),
     Feature("insight-answers", INSIGHTS_PAGE, action = "POST $INSIGHTS_PAGE/answer", since = "1.2.0"),
 
     Feature("backlog", "/work-items"),

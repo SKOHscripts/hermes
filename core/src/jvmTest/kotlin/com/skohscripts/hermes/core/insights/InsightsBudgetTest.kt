@@ -2,7 +2,11 @@ package com.skohscripts.hermes.core.insights
 
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.parseProfile
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -30,5 +34,24 @@ class InsightsBudgetTest {
         assertEquals(500, found.size)
         assertEquals(setOf(9), found.map { it.figure }.toSet())
         assertTrue(time < 2.seconds, "found in $time")
+    }
+
+    /** insights R6, R18: K5 to K8 are replayed over ten years of 10 trackers and 50,000 work items of 200 themes, then computed, in under 60 s. */
+    @Test
+    fun replaysTenTrackersInTime() {
+        val day = LocalDate(2026, 12, 28)
+        val items = (0 until 50_000).map { number ->
+            val before = 1 + number * 7 % 3_650
+            val open = number % 9 == 0
+            val item = WorkItem(
+                number.toLong(), "Work $number", if (open) WorkItemState.OPEN else WorkItemState.CLOSED, "", author = "person ${number % 50}",
+                createdAt = "${day.minus(before, DateTimeUnit.DAY)}T08:00:00Z", closedAt = "${day.minus(before - minOf(before, number % 200), DateTimeUnit.DAY)}T08:00:00Z".takeIf { !open },
+            )
+            InsightItem(ItemRef("t${number % 10}", item.number), item, subjects = listOf("theme ${number % 200}", "type ${number % 5}").map { InsightSubject(it, it, it, true) })
+        }
+        val (cases, time) = measureTimedValue { trends(items, day, publicWorth.keys); trendReplays(items, day, publicWorth.keys) }
+        assertTrue(cases.values.all { it.isNotEmpty() }, "$cases")
+        assertTrue(time < 60.seconds, "found in $time")
+        println("K5 to K8 over 50,000 work items: $time")
     }
 }

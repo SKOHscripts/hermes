@@ -491,7 +491,7 @@ class ProfileTest {
         assertEquals(
             listOf(
                 "insights.shown: expected a whole number from 1 to 20", "insights.perPage: expected a whole number from 0 to 5", "insights.holdsAtLeast: expected a whole number from 2 to 50",
-                "insights.postponed[0]: must have at least 1 character(s)", "insights.hidden[1]: must be one of: K1, K2, K3, K4",
+                "insights.postponed[0]: must have at least 1 character(s)", "insights.hidden[1]: must be one of: K1, K2, K3, K4, K5, K6, K7, K8",
             ),
             assertFailsWith<ProfileException> { parseProfile(with(""""shown": 0, "perPage": 6, "holdsAtLeast": 1, "postponed": [""], "hidden": ["K1", "K11"]""")) }.problems,
         )

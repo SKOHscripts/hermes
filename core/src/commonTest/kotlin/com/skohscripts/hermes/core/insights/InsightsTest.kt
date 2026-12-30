@@ -88,13 +88,14 @@ class InsightsTest {
     fun hidesTheKindsOfSeveralTrackers() {
         assertEquals(InsightKind.entries.toSet() - InsightKind.K3, InsightSettings().kinds(1))
         assertEquals(InsightKind.entries.toSet(), InsightSettings().kinds(2))
-        assertEquals(setOf(InsightKind.K2), InsightSettings(hidden = listOf("K1", "K3", "K4")).kinds(2))
+        assertEquals(setOf(InsightKind.K2), InsightSettings(hidden = InsightKind.entries.map { it.name } - "K2").kinds(2))
     }
 
     /** insights R18: each kind that predicts has a control, and what it was worth on public projects passes the gate for every chance that it is shown for. */
     @Test
     fun everyPredictingKindHasAControl() {
-        assertEquals(listOf(InsightKind.K4), InsightKind.entries.filter { it.predicts })
+        assertEquals(publicWorth.keys + InsightKind.K4, InsightKind.entries.filter { it.predicts }.toSet())
+        assertEquals(emptyMap(), publicWorth.filterValues { !it.passes })
         assertEquals(emptyList(), (0 until UNLIKELY).filterNot { publicLate(it).passes })
         assertEquals(listOf(Right(69, 100), Right(52, 100), Right(34, 100)), listOf(publicLate(32).sign, publicLate(33).sign, publicLate(33).control))
     }

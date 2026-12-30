@@ -81,7 +81,7 @@ internal fun Application.productPage(trackers: List<Reached>, store: LocalStore,
             }
             val said = notice.take()
             // What one tracker alone cannot show: the insights about two or more (insights § Where an insight is shown).
-            val block = insights.block(call, store) { insight -> insight.items.distinctBy { it.ref.tracker }.size > 1 }
+            val block = insights.block(call, store) { insight -> insight.ofSeveralTrackers }
             call.respondHtml {
                 pageHead(message("product.pageTitle"))
                 page("/product", call.viewer, WIDE) {

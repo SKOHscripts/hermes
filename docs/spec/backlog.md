@@ -262,7 +262,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   page is written with "0 selected", what it holds when it opens.
   - From an insight that moves work out of a release (`insights.md` R10), the page opens with the boxes of those work
     items ticked, their number on the line of the panel, the panel open with the release chosen, the line "HERMES filled
-    this form in: nothing is written until you save." and the link back to the insights.
+    this form in: nothing is written until you save." and the link back to the insights. From the one that names old open
+    work items (K6 there), it opens in the same way, the release left to choose.
 - **R12.** When `POST /work-items/bulk` is requested, HERMES plans for each selected cached item, open or closed, the
   change of R9 that the form gives (BKL-29): the milestone set, or removed when the form says so, an unknown title
   changing nothing; the labels added and removed; the theme added with its ancestors; the theme removed, that label

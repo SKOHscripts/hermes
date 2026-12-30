@@ -103,8 +103,8 @@ class LateReleasesPageTest {
 
     private fun assertParts(html: String, vararg parts: String) = visible(html).let { text -> parts.forEach { assertTrue(it in text, "missing: $it\n$text") } }
 
-    /** The answers of the check that predicts, at the end of the page. */
-    private fun checked(html: String) = visible(html).substringAfterLast("The release holds too much").substringAfter("for a chance of 85 %. ").substringBefore(" HERMES 1.")
+    /** The answers of the check of the releases, before those of the other signs. */
+    private fun checked(html: String) = visible(html).substringAfterLast("The release holds too much").substringAfter("for a chance of 85 %. ").substringBefore(" The open work grows")
 
     /**
      * insights R8: a release that will probably be late is pointed out with its chance, how late its cautious date is, the fewest work items to move, from

@@ -412,7 +412,7 @@ private fun FlowContent.settingsPanel(shown: List<ToDoModel>, kept: List<String>
 private fun limited(limit: Int) = if (limit > 0) message("limit.limited", limit) else message("limit.all")
 
 /** A figure with one decimal, as the fixtures of the plan write it. */
-private fun decimal(value: Double) = "%.1f".format(Locale.ROOT, value)
+internal fun decimal(value: Double) = "%.1f".format(Locale.ROOT, value)
 
 /**
  * The capacity panel (work-queues R38): the team throughput and, for each release that has open items, its load

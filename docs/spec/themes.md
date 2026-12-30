@@ -73,8 +73,8 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   column for the count of all the work items, of the closed, of the must-have, of the optional ones or of those
   without state: each stands with the value it goes with; nor has it the column "By state" when the profile names no
   workflow state. When no cached work item bears a theme, the page says "No
-  work item of the cache bears a theme." and has no table. Above the table, the page shows the panel of the
-  dependencies, with the order to treat the themes in (`dependencies.md` R37, R38). When the profile has no
+  work item of the cache bears a theme." and has no table. First comes the block of the insights about the themes that rise or take longer (`insights.md` R3). Above
+  the table, the page shows the panel of the dependencies, with the order to treat the themes in (`dependencies.md` R37, R38). When the profile has no
   `dependencies.themes`, the page says "The profile <name> names no theme labels: `dependencies.themes` gives their
   prefix and their separator.", followed by the link to the setting (`settings.md` R10), and nothing else under its
   header, as does the page of a theme. In a product of several trackers, the page covers
@@ -106,7 +106,7 @@ be handled. The reference is the themes pages of the Python HERMES, inventoried 
   page "<label> · HERMES", headed "Theme <label>", with the header of R4 and, beside the title, the links "All
   themes", to the overview, and "Its work items", to the page of work items filtered on the label, where an item is
   edited and several are changed at once (SUB-04, SUB-26). First comes the block of the insights about the work items
-  of the theme (`insights.md` R3). It gives a card of figures (`application-theme.md` R11):
+  of the theme, and of what HERMES sees of the theme itself (`insights.md` R3). It gives a card of figures (`application-theme.md` R11):
   "progress", "<p> %" with "<c> % closed" (SUB-15); "work items", with "<n> closed"; "open", with "<n> must-have ·
   <n> optional"; and, when there are some, "without state" and "blocked". When the profile names workflow states, it
   gives, under "Progress by state", the states of R3, each in a chip with its count, a near-final one followed by the

@@ -213,6 +213,9 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
             val lines = refreshTimes(shown.map { it.of }.ifEmpty { covered })
             val old = withContext(Dispatchers.IO) { store.oldReadings(shown.map { it.of }) }
             val said = notice.take()
+            // What rises or takes longer among the themes that the page lists (insights § Where an insight is shown).
+            val rows = shown.map { it.of.name }.toSet()
+            val block = insights.block(call, store) { insight -> insight.trend?.subject?.theme == true && insight.trackers.any { it in rows } }
             call.respondHtml {
                 pageHead(message("themes.pageTitle"))
                 // The overview holds the table of the themes, a wide one (application-theme R18).
@@ -222,6 +225,7 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
                     notInThisPage(notHere)
                     if (shown.isNotEmpty() && without.isNotEmpty()) p(SECONDARY) { +message("themes.noneFor", without.joinToString(", ")) }
                     lastNotice(said)
+                    block?.invoke(this)
                     if (covered.isEmpty()) return@page
                     if (shown.isEmpty()) noThemes(covered.first().profile, call.viewer) else overview(shown, names, kept)
                 }
@@ -244,7 +248,9 @@ internal fun Application.themesPages(trackers: List<Reached>, store: LocalStore,
                 val report = themes?.let { themeReport(it.plan, name, it.rules) }
                 // The work items of the theme, open and closed (insights § Where an insight is shown).
                 val numbers = report?.let { (it.openItems + it.closedItems).toSet() }.orEmpty()
-                val block = insights.block(call, store) { insight -> insight.release == null && insight.items.any { it.ref.tracker == one.name && it.ref.number in numbers } }
+                val block = insights.block(call, store) { insight ->
+                    insight.ofWorkItems && insight.items.any { it.ref.tracker == one.name && it.ref.number in numbers } || insight.isOfTheme(themes?.source?.let { it.subjectOf(label) ?: it.nameOf(label) } ?: name, listOf(one.name))
+                }
                 call.respondHtml {
                     pageHead(message("theme.pageTitle", one.named(label)))
                     page("/themes", call.viewer) {
