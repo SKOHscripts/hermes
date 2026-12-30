@@ -191,8 +191,9 @@ internal class HistoryReading(
                 if (asks) one.tracker.sparedUntil(now()) { limit -> maxOf(limit / if (one in wanted) 10 else 5, synchronisation.takeIf { it < limit } ?: 0L) }?.let { throw Spared(it) }
             }
             end(one, rests = null)
-            // The past of the releases is dated by this history (machine-learning R64).
+            // The past of the releases is dated by this history (machine-learning R64), and it corrects the dates of every tracker (R19).
             one.record?.replay()
+            background.launch { for (each in trackers) each.record?.forecastsAgain(store) }
             return Ended(counts)
         } catch (e: CancellationException) {
             standings.remove(one)

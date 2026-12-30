@@ -256,6 +256,8 @@ internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, 
             // The product releases still at work with a part in a tracker of the page (product R46).
             val lines = if (product == null) emptyList() else withContext(Dispatchers.IO) { book?.counts.orEmpty().filter { one -> one.open > 0 && one.parts.any { it.source?.name in named } }.map { book!!.line(it, day) } }
             val dated = store.datedReleases(trackers, cached, lines, day, call.viewer, waits)
+            // From the evening before: what moved on the first day of the period is of the period.
+            val moved = shown.firstOrNull()?.report?.window?.let { period -> whatMoved(shown.map { it.of }, call.viewer, period.since.minus(DatePeriod(days = 1)), period.until) }
             // The period and the trackers stay in the address of each "Remove" (insights R3).
             val removed = query.getAll("remove").orEmpty()
             val asked = listOf("days", "since", "until").mapNotNull { key -> query[key]?.let { key to it } }
@@ -274,6 +276,7 @@ internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, 
                     shown.firstOrNull()?.let { periodForms(it.report, kept.map { name -> "tracker" to name } + removed.map { name -> "remove" to name }) }
                     trackerForm("/report", names, kept, asked + removed.map { "remove" to it })
                     proposals?.invoke(this)
+                    moved?.let { movedCard(it) }
                     product?.let { all ->
                         report(all.report, all.trackers.first(), all)
                         waitingTable(waits.filter { it.wait.tracker in named }, shown.map { it.of }.let { of -> of - listed(of).toSet() }.mapNotNull { it.name })

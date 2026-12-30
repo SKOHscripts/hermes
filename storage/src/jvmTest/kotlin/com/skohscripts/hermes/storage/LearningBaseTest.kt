@@ -254,6 +254,34 @@ class LearningBaseTest {
     }
 
     /**
+     * machine-learning R50: the first forecast that this version records notes since when the dates are counted as they are now, which
+     * a later one does not move, except the first one after the whole history was read; a base of before has no such day and nothing
+     * to compare, and a project that leaves takes its own.
+     */
+    @Test
+    fun notesSinceWhenTheDatesAreCountedSo() {
+        fun forecast(day: String) = listOf(RecordedForecast("0.2", day, "2026-05-11", "2026-06-01", null, 8, 4, null))
+        val file = file()
+        LearningStore.open(file).use { base ->
+            assertEquals(null, base.timeline(tracker, project))
+            base.recordForecasts(tracker, project, forecast("2026-03-10"))
+        }
+        DriverManager.getConnection("jdbc:sqlite:$file").use { it.createStatement().executeUpdate("DELETE FROM learning_meta WHERE key LIKE 'forecastMethod %'") }
+        LearningStore.open(file).use { base ->
+            assertEquals(null, base.timeline(tracker, project))
+            base.recordForecasts(tracker, project, forecast("2026-03-11"))
+            base.recordForecasts(tracker, project, forecast("2026-03-12"))
+            assertEquals("2026-03-11", base.timeline(tracker, project)?.since)
+            assertEquals("2026-03-11", base.timeline(tracker, project)?.dayFor(null))
+            for ((day, read) in listOf("2026-03-13" to true, "2026-03-14" to true, "2026-03-15" to false)) base.recordForecasts(tracker, project, forecast(day), read)
+            assertEquals("2026-03-13", base.timeline(tracker, project)?.since)
+            base.removeProject(tracker, project)
+            base.recordForecasts(tracker, project, forecast("2026-03-16"))
+            assertEquals("2026-03-16", base.timeline(tracker, project)?.since)
+        }
+    }
+
+    /**
      * machine-learning R19: the forecasts of a release are kept day after day, with its corrected dates when it has
      * any; a second record on a day replaces the forecast of that day, and a project that leaves the base takes its
      * forecasts with it.

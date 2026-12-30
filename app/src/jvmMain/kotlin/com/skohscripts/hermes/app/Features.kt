@@ -219,8 +219,8 @@ internal class Feature(
     /** The rights that it takes: that of its page, then that of what it does (roles-permissions R10). */
     val rights: List<Permission> get() = if (command != null) emptyList() else listOf("GET $page", action).mapNotNull { asked(it, ::permissionFor) }
 
-    /** Whether a view shared by a link serves it (exports-and-sharing R11). */
-    val shared: Boolean get() = command == null && asked(action, ::sharedOpens)
+    /** Whether a view shared by a link serves it (exports-and-sharing R11): it reads nothing of the record. */
+    val shared: Boolean get() = command == null && Need.RECORD !in needs && asked(action, ::sharedOpens)
 }
 
 private fun <T> asked(address: String, answer: (HttpMethod, String) -> T): T = answer(HttpMethod.parse(address.substringBefore(' ')), address.substringAfter(' '))
@@ -277,6 +277,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("roadmap", "/milestones", "roadmap", each = true),
     Feature("release-dashboard", "/milestones", "releases", action = "GET /milestones/{title}"),
     Feature("by-when", "/milestones", "releases", setOf(Need.RECORD), "GET /milestones/{title}", since = "1.4.0"),
+    Feature("drift", "/milestones", "releases", setOf(Need.RECORD), "GET /milestones/{title}", since = "1.5.0"),
     Feature("what-if", "/milestones", "releases", action = "GET /milestones/{title}", since = "1.4.0"),
     Feature("release-edit", "/milestones", "new-milestone", WRITES, "POST /milestones", setOf("POST /milestones/{id}"), each = true),
     Feature("read-history", "/milestones", "read-history", setOf(Need.HISTORY), "POST /refresh/history"),
@@ -300,6 +301,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("history", "/history"),
 
     Feature("report", "/report"),
+    Feature("what-moved", "/report", needs = setOf(Need.RECORD), since = "1.5.0"),
 
     Feature("product", "/product", "trackers", setOf(Need.SEVERAL_TRACKERS), since = "1.2.0"),
     Feature(

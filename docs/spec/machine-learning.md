@@ -12,6 +12,8 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/CorrectedDates.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Origin.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Scenario.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Drift.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Moved.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Selection.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/ScopeGrowth.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/RemainingTime.kt`,
@@ -50,7 +52,8 @@ lately (R64), in place of its forecast, and the learned end of a release is with
 learn from its other trackers first, the reach "the projects of the product" (R67) and the return of a tracker to its
 own past being `product.md` R37 to R39 (#259); and, once measured, the work items that a release waits for, the chance
 of being late and the suggested order are withdrawn (R22, R56, R70); and the page "Releases" says which releases are to
-close, learning on or off (R54). The second, on 2026-12-24 (#218): the base in its own
+close, learning on or off (R54); and what moved, on the home page, in the weekly report and on the page of a release
+(R50, #221). The second, on 2026-12-24 (#218): the base in its own
 file (R41), the work items and the events that a refresh shows (R5, R6), the history of the tracker with its real days
 and its first reading in the background, the closed work items first (R6, R57), the comments people wrote and what the
 texts mention (R39, R40), the learning sources (R7), the forecast of each open release at each refresh (the second
@@ -403,11 +406,26 @@ a person applies.
   forecasts: over the last 12 delivered releases, the median gap, in working days, between the end forecast at the
   middle of the release and its real end, and the relative error of R45, for the corrected
   figure and the current one.
-- **R50.** (ML17) When a release has forecasts recorded (R19) over 2 weeks or more, HERMES gives the **drift of its
-  forecast**: the working days by which its P50 and P85 ends moved over the last 4 weeks (by default, 2 to 12), in
-  all and by week, for the corrected forecast and the current one, and the page "Releases" draws both ends week after
-  week, next to the due date. A release whose P85 end moved back by 5 working days or more a week over that time is
-  marked "end receding as fast as time passes", outlined with an icon.
+- **R50.** (ML17) What HERMES recorded of its forecasts (R19) says **what moved**, with learning on or off: these are facts,
+  and nothing is computed again.
+  - **The drift of a release.** When an open release that has work left has forecasts recorded over 2 weeks or more, its page
+    gives, under its answer, its median and its cautious date week after week over the last 4 weeks, next to its due date:
+    the last forecast of each week, counted back from the last one. They are the dates that the page reads first, the
+    corrected ones when the first and the last week have them, else the current ones. One sentence above the table says by
+    how many working days the cautious date moved. When it moved back by as many calendar days as went by, or more, the page
+    says "Its end recedes as fast as time passes." and leads to "What if" (R49); over the whole 4 weeks, it also says how often such
+    releases took longer than usual on public projects (§ Measures).
+  - **What moved since a day.** The home page (`skeleton.md` R35) and the weekly report (`weekly-report.md` R7) say in one
+    to five lines what changed between two recorded days, the one that matters most first: a release whose cautious
+    date passed its due date; one that has no cautious date any more; a cautious date 5 working days later or more; the
+    work items that are blocked since; a release that holds its due date again; a cautious date 5 working days
+    earlier or more; the work items that are blocked no more; the work items that came into a release or left it. A
+    release has one line, which ends with what came in and went out; beyond five lines, the rest is counted. Each line
+    leads to its page: that of the release, or "To do". When nothing moved, one line says so.
+  - **Like with like.** The cautious date is the corrected one when both days have it, else the current one. A forecast
+    recorded before HERMES counted its dates as it does now is compared with none: an upgrade is no drift, nor is the first
+    whole reading of the history, which gives the past that corrects the dates. As long as the day compared with is older
+    than that, one line says since when HERMES can compare the dates.
 
 #### Flow and order (third wave; ML5, first wave)
 
@@ -1026,10 +1044,14 @@ by refresh.
 - **The forecast of each open release** (R19) is recorded once the work items are: the P50, P85 and P95 ends that
   the pages give on that day (`forecast.md` R12), computed by the same function from the cache that the refresh
   just replaced, each empty when the release has none; its corrected P50 and P85 (R64), empty when there are none or
-  when they are beyond the horizon, by the past as it was before that refresh, which waits for the first replay of the run; its work items and the done ones among them (`forecast.md`
-  R10); its due date on that day. A release whose milestone is closed has none; one that only work items name
-  counts as open, as on the pages. A release has one forecast a day: a later refresh of the day replaces it. A
-  refresh that could not be recorded records no forecast either: what failed is already said (R41).
+  when they are beyond the horizon, by the past as it was before that refresh, which waits for the first replay of the run;
+  its work items and the done ones among them (`forecast.md` R10); its due date on that day. A release whose milestone is
+  closed has none; one that only work items name counts as open, as on the pages. A release has one forecast a day: a later
+  refresh of the day replaces it. A refresh that could not be recorded records no forecast either: what failed is already
+  said (R41).
+- **The forecasts of the day are recorded again** once the reading that follows a refresh has ended and the past was
+  replayed with it, and once the whole history was read (`storage.md` R30), then for every tracker of the product: what the
+  base holds of a day is what the pages give at the end of it. A project that no refresh read that day has no forecast of it.
 
 #### What the history of the tracker gives
 
@@ -1235,9 +1257,23 @@ The replay of R11 compares the learned method with the current one on one measur
 | ML15, looks finished (R53) | the level "beyond the 85th percentile" of `forecast.md` R23 | share of the proposals followed by the move within 14 days, higher is better; 0.8 at least |
 | ML18, workable day (R71) | for each blocker, the median time that past ones of its kind took (a request to be resolved, a work item to be closed), less the days already waited, 0 at least; then the latest of them | mean gap between the P50 and the real day, in working days; the page gives how often the P85 held |
 
-ML7 (progress), ML10 (unusual), ML12 (load) and ML17 (drift of a forecast) have no measure of their own: each is shown
-when the uses it rests on are (ML1 and ML6; the use of each reason; ML1), and ML17 with the corrected dates, which have
-no gate. ML16 (detected topics) counts links, and has nothing to measure. ML3 is withdrawn (R22).
+ML7 (progress), ML10 (unusual) and ML12 (load) have no measure of their own: each is shown when the uses it rests on are
+(ML1 and ML6; the use of each reason; ML1). ML16 (detected topics) counts links, and has nothing to measure. ML3 is
+withdrawn (R22).
+
+ML17 (what moved, R50) is a fact and passes no gate. What its mark is worth was measured once, on 2026-12-30, on the public
+projects that gave no constant to the corrected dates, by a rule written before the first run: 521 releases of 51 projects,
+each on the middle one of its days that have a forecast 28 days before. The cautious date had moved back by 28 days or more
+in these 28 days for 260 of them, one in two. **55 in 100** of those (95 % interval, the projects drawn again: 50 to 59)
+then took longer than half of the releases of their project, against **38 in 100** of the others (34 to 43): a gap of 16
+points (9 to 25). What it does not say:
+
+- **It is no "late".** The question is the one of `insights.md` R8, one number of days for all the releases of a project. On
+  the due dates that GitHub gives today, moved since for many, the gap is -7 points (-22 to 10), so the page never says
+  that such a release ends late.
+- **It adds little to the chance of R65**: 26 points (2 to 51) among the releases given under 33 %, 12 (-1 to 26) from 33 to
+  66 %, -4 (-19 to 11) from 67 %. So it ranks nothing on the home page.
+- **It is not even everywhere**: 24 points (14 to 40) on the first 26 projects, 6 (-9 to 20) on the others.
 
 #### Settings
 
@@ -1270,7 +1306,6 @@ nothing is not accepted.
 | `stuckDays` | days of R26 | 7 | 1 or more |
 | `driftFactor` | growth of the error that marks a model as drifting (R46) | 1.5 | 1.1 or more |
 | `ageingDays` | days after which an ageing example weighs half (R46) | 180 | 30 or more |
-| `driftWeeks` | weeks over which the drift of a forecast is given (R50) | 4 | 2 to 12 |
 | `textModel` | use the packs in place (R32) | `true` | |
 | `subjectLabels` | labels that say a subject, besides the themes, each a label or a prefix that ends with a colon (§ Words) | none | 200 at most |
 | `load` | the load by person is on (R34) | `false` | |
@@ -1368,8 +1403,17 @@ nothing is not accepted.
 - **A scenario that takes every work item out**: no date and no chance, "nothing remains to do." (R49).
 - **No delivered release in the base**: the public releases correct the dates alone, and the page says so (R64). **None
   of the project, whatever the others**: no corrected chance, and the panel says that its past is not known (R65, R66).
-- **The version that changes how the corrected dates are read**: the dates recorded before (R19) stay those of their
-  day, so that the drift of R50 will hold a jump on the day of the upgrade, which is no news of the release.
+- **The version that changes how the dates are counted**: the dates recorded before (R19) stay those of their day, and
+  R50 compares them with none: the base keeps the day since when the dates of a project are counted as they are now. A
+  base that no refresh of this version followed has no such day, and nothing is compared until then. The day starts again,
+  once, with the first forecast recorded after the whole history of the project was read; a tracker without history keeps
+  the first one.
+- **No day to compare with** (R50): a base that holds one recorded day says that the comparison starts with the next day on
+  which it reads the tracker; without any, a project left out of the base or one without an open release, nothing is said.
+- **A day asked that HERMES did not record** (R50): the last recorded day before it, else the first one after it; the
+  line names the day compared with, and that of each tracker which has another one.
+- **A release closed, emptied or done since** (R50): the releases of the last recorded day alone have a line, and one whose
+  work is all done has not lost its date.
 - **A release whose corrected median date comes before the current one**: both stand; the corrected one no longer reads
   the pace of the team.
 - **A current P50 beyond the horizon**: no corrected date, as there is no current one. **A corrected date beyond it**: "more
@@ -1623,7 +1667,17 @@ the others are planned.
 - R72: both directions, a mention first, a refusal kept (`SuggestionsTest.kt::suggestsTheMissingLinks`).
 - R23, R24: the progress by effort and its record (`ProgressTest.kt::givesTheProgressByEffort`,
   `ProgressTest.kt::givesTheRecordOfTheForecasts`).
-- R50: the drift of a forecast and the release whose end recedes (`DriftTest.kt::givesTheDriftOfAForecast`).
+- R50: the drift of a forecast and the release whose end recedes (`DriftTest.kt::givesTheDriftOfAForecast`), on its page
+  (`MovedTest.kt::thePageOfAReleaseGivesItsDrift`); each change and its rank, the bounds of 5 working days
+  (`DriftTest.kt::ranksWhatMoved`), what came in and went out, a work item created in its release, one cancelled
+  (`DriftTest.kt::countsWhatCameInAndWentOut`), the blocked work items (`DriftTest.kt::findsWhatIsBlockedSince`), the day
+  compared with (`DriftTest.kt::choosesTheDayToCompareWith`), the corrected dates with the corrected ones
+  (`DriftTest.kt::comparesLikeWithLike`), another way to count (`DriftTest.kt::comparesNoDateCountedOtherwise`); the day
+  since when the dates are counted so, in a base of before, after the first whole reading and in a base that a project leaves
+  (`LearningBaseTest.kt::notesSinceWhenTheDatesAreCountedSo`); a refresh while HERMES runs
+  (`MovedTest.kt::followsEachRefresh`).
+- R19, R50: once the whole history was read, the forecasts of the day are recorded again
+  (`HistoryReadingTest.kt::recordsTheForecastsOfTheDayAgain`).
 - R25, R26: `EffortEstimateTest.kt::suggestsWithoutWriting`, `StuckTest.kt::givesTheChanceOfLeaving`.
 - R27: what each case gained, then the same figures as the measure on 200 cases of the projects set aside
   (`PastReleasesTest.kt::countsWhatIsAdded`, `AdditionsParityTest.kt::givesWhatWasMeasured`).
@@ -1950,6 +2004,22 @@ planned.
   on nor public stays at each age (§ Decisions and pitfalls). The method (a gate on the person's own history, ranges checked against reality, a Monte Carlo by
   effort) is the one of Kairos's duration model; what reads the data of one tool stays in that tool.
 
+### What moved, as built
+
+- `Drift.kt` of `core/learning/`, common code without clock nor storage: `Timeline(forecasts, since, items, events, refused,
+  blocked)` is what the base holds of a project over time; `Timeline.dayFor(asked)` gives the recorded day to compare with,
+  `Timeline.moved(from, to, holidays)` the changes between two days, each a `Moved` of a `Move` whose order is the rank of R50,
+  and `Timeline.drift(release, holidays)` the `Drift` of a release. What a release held on a day is what the replay of the past
+  reads (`Life` of `PastReleases.kt`): a work item created in its release has no event, and came in all the same.
+- `FORECAST_METHOD` is the number of the way the dates are counted: **a change that moves the dates of a release whose work did not
+  change raises it.** `LearningStore.recordForecasts` keeps it in `learning_meta` by project, with the day of its first
+  forecast, and whether the whole history was read by then; `LearningStore.timeline` reads all this, the events from the first recorded forecast on only.
+- `Record.kt` of `app`: `Record.forecastsAgain` records the day again, after `catchUp` and after `HistoryReading`: on an
+  invented product, the first day held a cautious date a week before the one of its own page, and the next day would have told
+  of a release that moved, when only the reading had. `Record.timeline` is read after each forecast recorded and before each replay of the past, in the
+  background, and kept: no page waits for the base. `Moved.kt` of `app` writes the lines of the home page and of the report, and
+  the drift on the page of a release.
+
 ### The page of a release
 
 Settled on 2026-12-30, before the code of R48 and R49, and written here with that code. It answers three questions, in
@@ -1964,7 +2034,8 @@ has the right answer.
      around …, and by … to be cautious. 71 % chance to be done by its due date, ….". Then, when the last weeks had too little
      work done, the sentence that says not to trust the dates. With learning on, the work items that will still be added
      (R27), in one sentence marked "learned", and under it in small what it is worth. Then the rows of figures.
-  3. "What HERMES sees" (`insights.md` R3): what threatens this answer.
+  3. "What HERMES sees" (`insights.md` R3): what threatens this answer; then, over 2 weeks of forecasts, "How its end moved"
+     (R50).
   4. The folded panels, from the question asked most to the one asked least: "By when, really?" (R48), "What if" (R49),
      "Where this comes from" (R66).
   5. "Open work items by state", "Burn-up", "Go / no-go": what the release is made of.
@@ -2073,7 +2144,8 @@ The first eighteen rows exist; the others are planned.
 | R9, R10 (the examples) | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |
 | R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
 | R11 to R19, R45 to R47 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `RelativeError.kt`, `Drift.kt`, `Answers.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `LearningJobsTest.kt`, `RelativeErrorTest.kt`, `DriftTest.kt`, `AnswersTest.kt` |
-| R23, R24, R50 | `Progress.kt`, `Drift.kt` | `ProgressTest.kt`, `DriftTest.kt` |
+| R23, R24 | `Progress.kt` | `ProgressTest.kt` |
+| R50 | `Drift.kt`, `LearningStore.kt` (`timeline`), `app/Moved.kt` | `DriftTest.kt`, `LearningBaseTest.kt`, `MovedTest.kt`, `HistoryReadingTest.kt` |
 | R66 (the scope growth, the other learned figures, the proposals) | `Origin.kt`, `app` (every page with a figure or a proposal) | `OriginTest.kt` |
 | R69, R67 and R68 (the texts, the other uses) | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `TrainingRecordTest.kt` |
 | R71 | `WorkableDay.kt`, `app` ("To do", the links, the form of a work item) | `WorkableDayTest.kt` |
@@ -2712,6 +2784,28 @@ The first eighteen rows exist; the others are planned.
   address, so that a scenario works without script and can be sent, and a form sends the boxes that are ticked: with all of
   them ticked, a release of 700 work items would go past the 8,192 characters that the server reads of an address. Set
   aside: a form that posts, which a reader and a shared view may not send.
+- **"Last time" is the last recorded day before the last one** (2026-12-30, R50). HERMES reads the tracker when it runs, so
+  that day is about the last visit, without a store of visits, which would say who came and when. The address can ask for
+  last Friday or a week ago. Set aside: "yesterday", which is the last time of whoever comes every day.
+- **An upgrade is no drift, by a number in `learning_meta`** (2026-12-30, R50), which reopens the edge case written with
+  R64 ("the drift will hold a jump on the day of the upgrade"): 1.3.0 dated a release otherwise, and the first morning after
+  the upgrade would have said that every release moved. 1.4.0 counts as 1.5.0 does but notes no day, so what it recorded is
+  compared with none either: a few days lost, rather than a day guessed. The line says since when HERMES can compare, which
+  holds for both. No migration: a column would say of each old forecast what one day says
+  of all. What a person changes, the holidays or the projects to learn from, does move the dates, and is told.
+- **5 working days** (2026-12-30, R50): under a week, a cautious date moves with each work item that is closed. A slow slip
+  does not show from one day to the next: "a week ago" and the drift of the release are there for it. A due date passed
+  or held again is told whatever the days, as it changes the answer.
+- **Recedes in calendar days, moved in working days** (2026-12-30, R50): the measure took 28 calendar days in 28 days. In
+  working days, one day off between the two dates made a release that stands still lose its sentence. How far a date moved is
+  said in working days, as every slip.
+- **4 weeks, without a key** (2026-12-30, R50): what the mark is worth was measured over 4 weeks, and would be said of
+  another length without having been. The key `driftWeeks`, never read, is withdrawn.
+- **One pair of dates and no drawing** (2026-12-30, R50): the text asked for the corrected and the current dates, and for a
+  drawing on "Releases". The page of the release reads one of them first, five weeks are a table of five lines, and a
+  second pair would give two answers to one question.
+- **The mark is not called a sign** (2026-12-30, R50): it is what happened, with what became of others. The rule set before the
+  measure has the figure given; what weakens it is in § Measures.
 - **The questions are asked of the page of the release** (2026-12-30, R48, R49), and not of an address of their own as
   planned: `/milestones/<title>/what-if` is, in a product of several trackers, the page of the release "what-if" of the
   tracker "<title>". The rights are then those of the page, without a line more.

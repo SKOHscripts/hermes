@@ -28,6 +28,7 @@ import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.Selection
 import com.skohscripts.hermes.core.learning.StayTrial
 import com.skohscripts.hermes.core.learning.Stays
+import com.skohscripts.hermes.core.learning.Timeline
 import com.skohscripts.hermes.core.learning.Trial
 import com.skohscripts.hermes.core.learning.additionsTrial
 import com.skohscripts.hermes.core.learning.closingTrial
@@ -249,6 +250,9 @@ private class SharedBase(
     val leaving = ConcurrentHashMap<BaseProject, LearnedStays>()
     val closing = ConcurrentHashMap<BaseProject, LearnedStays>()
 
+    /** What the base holds of each followed project over time (machine-learning R50), as last read. */
+    val timelines = ConcurrentHashMap<BaseProject, Timeline>()
+
     /** Nothing that a training gave serves any more, once the base is another one. */
     fun untrain() = listOf(trained, leaving, closing).forEach { it.clear() }
 
@@ -380,6 +384,14 @@ internal class Record private constructor(
     val trained: Trained? get() = if (learns) project?.let(shared.trained::get) else null
     val remaining: Pair<LearnedStays?, LearnedStays?>? get() = if (learns) project?.let { shared.leaving[it] to shared.closing[it] } else null
 
+    /** What the base holds of the project over time (machine-learning R50), with learning on or off; `null` until it was read, and when it has no forecast. */
+    val timeline: Timeline? get() = project?.let(shared.timelines::get)
+
+    /** Reads again what moved in a followed project, in the turn of the caller: no page waits for the base. */
+    private fun follow(one: BaseProject) {
+        base.timeline(one.tracker, one.project)?.let { shared.timelines[one] = it } ?: shared.timelines.remove(one)
+    }
+
     /** Has learning [on] or off from now on (machine-learning R1): the job of the training that starts at once, on the releases already replayed, `null` without one. */
     fun learn(on: Boolean): Job? = synchronized(shared) {
         if (on == shared.learns) return null
@@ -493,6 +505,7 @@ internal class Record private constructor(
         val day = today()
         // Without the first replay of the run, the corrected dates that the day may have already would be lost.
         if (past == null) shared.replaying?.join()
+        val historyRead = io { store.historyReadAt(delivery.apiUrl, delivery.project) } != null
         val rows = try {
             val releases = releases(store, day)
             withContext(Dispatchers.Default) {
@@ -505,7 +518,20 @@ internal class Record private constructor(
             err("learning base: ${e.message}")
             return
         }
-        writing { base.recordForecasts(delivery.apiUrl, delivery.project, rows) }
+        writing {
+            base.recordForecasts(delivery.apiUrl, delivery.project, rows, historyRead)
+            project?.let(::follow)
+        }
+    }
+
+    /**
+     * Records the forecasts of the day again (machine-learning R19) once the replay that runs has ended, as what was read since the refresh
+     * may date the past otherwise; none for a project that no refresh read today.
+     */
+    suspend fun forecastsAgain(store: LocalStore) {
+        shared.replaying?.join()
+        val read = io { store.refreshedAt(delivery.apiUrl, delivery.project) } ?: return
+        if ("${LocalDate.ofInstant(read, ZoneId.systemDefault())}" == today()) forecasts(store)
     }
 
     /**
@@ -533,6 +559,7 @@ internal class Record private constructor(
         class Held(val project: BaseProject, val waits: Boolean, val items: List<FlowItem>, val events: List<RecordedEvent>, val milestones: List<Milestone>)
         val held = turn.withLock {
             io {
+                shared.learners.forEach(::follow)
                 base.projects().map {
                     Held(BaseProject(it.tracker, it.project), it.waiting > 0, base.flow(it.tracker, it.project), base.events(it.tracker, it.project, REPLAYED_KINDS), shared.milestones(it.tracker, it.project))
                 }
@@ -855,13 +882,14 @@ internal class Record private constructor(
      * (machine-learning R57). The learning sources follow (R7), within what the reading of the project left of
      * its limit. Until the whole history of the project was read once, which [store] knows, that reading gives the
      * base the same events (storage R30), and this one asks for the sources only. The past of the releases is then
-     * replayed with what was read (R64).
+     * replayed with what was read (R64), and the forecasts of the day follow it (R19).
      */
     fun catchUp(tracker: DeliveryTracker, store: LocalStore): Job = synchronized(this) {
         reading?.takeIf { it.isActive } ?: background.launch {
             val waits = io { store.historyReadAt(delivery.apiUrl, delivery.project) } != null
             readSources(FIRST_READING_LIMIT - if (waits) readWaiting(tracker).read else 0)
             replay()
+            forecastsAgain(store)
         }.also { reading = it }
     }
 

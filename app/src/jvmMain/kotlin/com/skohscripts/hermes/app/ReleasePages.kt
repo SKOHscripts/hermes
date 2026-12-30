@@ -44,6 +44,7 @@ import com.skohscripts.hermes.core.learning.Change
 import com.skohscripts.hermes.core.learning.ChanceWorth
 import com.skohscripts.hermes.core.learning.CorrectedDates
 import com.skohscripts.hermes.core.learning.Correction
+import com.skohscripts.hermes.core.learning.Drift
 import com.skohscripts.hermes.core.learning.EndKind
 import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.Reading
@@ -377,8 +378,8 @@ private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section(
     }
 }
 
-/** What the page of a release, at [address], shows of [dashboard] under its title (forecast R17 to R20, R35), with the block of its [insights] and what the address [asked]. */
-internal fun FlowContent.versionDashboard(address: String, dashboard: VersionDashboard, asked: Asked, insights: (FlowContent.() -> Unit)?) = section("dashboard") {
+/** What the page of a release, at [address], shows of [dashboard] under its title (forecast R17 to R20, R35), with the block of its [insights], what the address [asked] and its [drift]. */
+internal fun FlowContent.versionDashboard(address: String, dashboard: VersionDashboard, asked: Asked, insights: (FlowContent.() -> Unit)?, drift: Drift? = null) = section("dashboard") {
     val row = dashboard.row
     val milestone = row.milestone
     // The line under the title: the risk first, then the dates of the milestone and the way to the tracker.
@@ -401,6 +402,7 @@ internal fun FlowContent.versionDashboard(address: String, dashboard: VersionDas
     milestone?.description?.let(::plainText)?.takeIf { it.isNotEmpty() }?.let { p { +it } }
     dashboardFigures(dashboard)
     insights?.invoke(this)
+    drift?.let { driftBlock(it) }
     byWhen(address, dashboard, asked)
     whatIf(address, dashboard, asked)
     dashboard.learned?.let { originPanel(dashboard.releases, it, figuresOf(row, dashboard.corrected), dashboard.corrected?.correction, dashboard.corrected?.let { dates -> row to dates }, added = dashboard.added?.takeUnless { it.by.trial.verdict == Verdict.REFUSED }) }

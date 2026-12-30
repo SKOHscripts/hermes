@@ -240,7 +240,7 @@ class HomePageTest {
             shown
         }
         assertEquals(listOf("Filter and search the work items", "Read the project again", "Edit a work item", "Edit several work items at once", "and 5 more"), whole[0]["Work items"])
-        assertEquals(listOf("Read the report of the week"), whole[0]["Report"])
+        assertEquals(listOf("Read the report of the week", "See what moved since last time"), whole[0]["Report"])
         assertEquals(listOf("Filter and search the work items", "Read the project again", "See where the work waits", "See what each blocked item waits for", "and 2 more"), whole[1]["Work items"])
         assertEquals(listOf("Needs the right: Links: read"), whole[1]["Links"])
         assertEquals(listOf("Filter and search the work items", "See where the work waits", "See what each blocked item waits for", "Find the stale and incomplete items", "Export the list as CSV"), whole[2]["Work items"])

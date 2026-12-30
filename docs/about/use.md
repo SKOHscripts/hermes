@@ -461,7 +461,8 @@ done, the cautious date, and the chance to hold its due date. Under it stand the
 progress, what remains, the projected end, the cautious date and, when the release has a due date, the chance to be
 done by it, counted on the same simulations as the cautious date. A second row, "With what past releases really took", gives the two corrected dates, the median one, which half
 of the past releases held, and the cautious one, and the chance that they give, with how many past releases that had such a
-chance did end in as many days. Three folded panels follow. "By when, really?" shows the share of the outcomes that ends each
+chance did end in as many days. Once HERMES recorded two weeks of forecasts, "How its end moved" gives these dates week after
+week, and says when the end recedes as fast as time passes. Three folded panels follow. "By when, really?" shows the share of the outcomes that ends each
 week, and tells your chances to be done by a day that you type. "What if" compares the release with itself without the work
 items that you tick, or with another due date: nothing is written, and you can send the address of the comparison.
 It follows what past releases of that size took: without half of its work, a release of up to 81 open work items comes
@@ -743,7 +744,13 @@ with their labels and their description, the refresh, and every write of the dep
 what HERMES read by itself. The entries are grouped by run, the last one open; a failure stays there after its
 notice is gone. The rules are in the [history specification](../spec/history.md).
 
-HERMES opens on "Today", its home page. Each heading of the navigation that has something to say has a card there: how
+HERMES opens on "Today", its home page. It starts with what moved since last time, in five lines at most, the one that matters
+most first: a release that no longer holds its due date or holds it again, a cautious date that moved by 5 working days or
+more, the work items that came into a release, left it, or were blocked. Each line leads to its page, and you can ask for what
+moved since last Friday or for a week. HERMES compares the dates that it recorded at each refresh; it leaves
+aside those of a version that counted them in another way, and says since when it can compare.
+
+Each heading of the navigation that has something to say has a card there: how
 many work items you can start, how many are blocked or not categorised, and the first thing that HERMES sees; the releases
 that are late or at risk, and the next due date with the cautious date and the chance that the page of its release gives;
 what a synchronisation in dry run would write, the requests that you have not rated, and the last synchronisation. Press a figure to open the page that shows
