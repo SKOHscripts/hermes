@@ -17,15 +17,16 @@ Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/P
 ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`,
 `CommonScaleTest.kt`, `CommonCriteriaTest.kt`; § Success criteria names the planned ones._
 
-Status: approved by the owner on 2026-12-26; lot 3 is not implemented but for dates, the seven slices of lot 2 are. The
-dates of the releases of the product, on 2026-12-30 (#259), are R33 to R36, what R42 says of them, and what R44, R46 and
-R67 do. The past releases in one form, the same day, are what R29, R44 and R68 say of them.
+Status: approved by the owner on 2026-12-26; one use of lot 3 is not implemented: what the texts and the labels learn from
+the rest of the product waits for the measure of the packs (R38, #222). The rest of the three lots is, with the
+acceptance steps A1 to A3. Lot 3: the dates of the releases of the product, on 2026-12-30 (#259), are R33 to R36, what
+R42 says of them, and what R44, R46 and R67 do. The past releases in one form, the same day, are what R29, R44 and R68 say of them.
 The same day, what the dates of the releases of a tracker learn from the rest of the product: R37 to R39 for this
 use, the only one that reads the past of other projects today (the time that remains, `machine-learning.md` R20, and the suggested values, R29, read their
 own project alone), and what R42 says of it; the label suggested for a criterion (R40, #222); and the load by person over the trackers
-(R41, #223). R37 to R39 for the other uses, the rest of R40, and R42 for the other figures are still to come, and the acceptance
-step A3 is still to run.
-The seventh, on 2026-12-29 (#258): the people of the product, one person for several accounts (R32, R74, R75, and what R44
+(R41, #223). The same day, the days of a work item say which tracker they are learned from (R42, #259), and the bound of R37 for a
+duration and the release suggested of R40 are withdrawn.
+Lot 2 has seven slices. The seventh, on 2026-12-29 (#258): the people of the product, one person for several accounts (R32, R74, R75, and what R44
 and R46 say of them). The sixth, on 2026-12-29 (#258): what a person confirmed is written where the teams read it (R24,
 R72, R73, and what R18, R20, R23, R70 and R71 say of it). The fifth, on 2026-12-29 (#258): the same work in several
 trackers, proposed, confirmed or refused (R21 to R23, R25, R28, R70, R71, what R11 and R44 say of them, and A2). The
@@ -842,8 +843,9 @@ taken alone.
   - The releases of the trackers, those of the other projects of the base and the public ones weigh 5 in all at most
     beside the product releases, which weigh 1 each. Until the first delivered one, they correct alone; the corrected
     chance waits for it, as for the first release of a project.
-  - The corrected dates were never measured on product releases, which no public tracker shows: "Where this comes from"
-    says it.
+  - Until the first delivered one, "Where this comes from" says that the corrected dates were not measured for a product: 8 of
+    the 79 public product releases of A3 were in that case, too few to say more. For the 71 others, the cautious date
+    held 62 times, judged in the middle of their life.
   - A delivered product release is one that is not set aside, whose count is complete (R67), and that would be a delivered
     release if its work items were those of a milestone (`machine-learning.md` § The past of the releases). It is replayed
     as there, on each past day by the trials of R33: a work item is in it on that day when it bore one of its milestones,
@@ -1224,7 +1226,7 @@ says "none" is hidden (R47).
 - GitHub lists pull requests with the issues: they are left out.
 
 **Bounds and defaults.** 20 trackers; 4 read at once; 60 s of waiting (R9); 24 hours (R10); 30 days, 0.75,
-and 0.55 with the same title (R21); 20 proposals shown (R44); 3 items and 3 words (R22); 5 labels, by 30 work items (R28); 2 closings (R34); 30 examples and 5 releases (R37); 50 cases and 15 releases (R39).
+and 0.55 with the same title (R21); 20 proposals shown (R44); 3 items and 3 words (R22); 5 labels, by 30 work items (R28); 2 closings (R34); 5 releases (R37); 50 cases and 15 releases (R39).
 
 **The suite, as the example.** Its profile is committed (0010), as `profiles/suite.json` (R59):
 
@@ -1316,8 +1318,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   against the pages written before the product releases (R67) (`ReleasePageTest.kt::keepsThePagesOfOneTracker`), and no
   product release (`ProductReleasesPageTest.kt::hasNoReleaseWithOneTracker`); and its plan on 500 products
   (`CommonScaleTest.kt::holdsEveryWorkItemOnce`).
-- R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`,
-  `ProductStoreTest.kt::keepsEqualNumbersApart`); the edits, with a tracker whose words, milestones and dry run differ
+- R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`); the edits, with a tracker whose words, milestones and dry run differ
   (`ProductPagesTest.kt::writesToTheTrackerOfTheItem`, `ProductPagesTest.kt::changesTheItemsOfSeveralTrackers`,
   `ProductPagesTest.kt::holdsTheWritesOfEachTracker`); the fix of a row of "Categorise", with trackers that hold the
   same numbers and the same labels, each write received by one tracker only, with its token, its dry run, its access
@@ -1604,7 +1605,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   filter on one tracker gives its own report (`ProductPagesTest.kt::addsUpTheReport`); with one tracker the page is
   unchanged, byte for byte (`ReportPageTest.kt::keepsThePageOfOneTracker`); a tracker that does not know its entry days
   yet, counted in no total of them (`ProductPagesTest.kt::countsNoTrackerThatDoesNotKnowYet`).
-- Performance: `ProductBudgetTest.kt`, kept out of the default run.
+- Performance: the past of a product of 20 trackers (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`). The pages of
+  10 trackers and 50,000 work items have no test.
 
 Acceptance, by the owner:
 
@@ -1621,9 +1623,21 @@ Acceptance, by the owner:
   on public projects that chose none of the thresholds: 79 of 82 with the same title (96 %) and 75 of 83 with another
   (90 %), 154 of 165 in all. One of the three products, where robots write in each repository, is at 29 of 36. Of 26 pairs
   of the same work that people had linked by hand, HERMES finds 14.
-- **A3.** On the same projects, the replay of R33 finds the figures of decision 0019 again, within 3 points. Not run
-  yet: it needs the families A, B and C of that decision, each project with its milestones and the events of its work
-  items, which are not kept with HERMES.
+- **A3.** On public products that chose none of the constants, steering the product costs no precision that can be seen: the dates of R33
+  are not surely further from the real ones than those of the main tracker alone or of one pot, and the dates of a tracker
+  are not surely further with the past of the product (R37) than with its own alone, but where R39 takes it back. Done on
+  2026-12-30, by the code of HERMES, on 8 products of 22 repositories, the rules written before the data was read:
+  - **The end of a shared release**: 79 delivered ones, in 5 products, 68 of them in one. The main tracker alone is 19 %
+    further from the real end [8; 34], one pot 12 % [7; 17]. The two products with 5 or more, each weighing the same, say 47 %
+    [11; 216] and 19 % [7; 72]. The cautious date of the trials held 42 times out of 100, against 35 and 33.
+  - **The past of the product**: 179 releases of 18 trackers. With it, the error is the same: 0 % [-8; +9], each tracker
+    weighing the same. None of the 4 trackers with 15 releases to compare is surely harmed, nor surely helped.
+  - **The corrected dates of a product release** (R35), judged in the middle of its life: the cautious one held for 69 of the
+    79, where that of the trials held for 26.
+  - The figures of decision 0019 were to be found again within 3 points. They cannot be: neither the names nor the
+    history of its three families were kept, and the correction of the dates has changed since. On these other products,
+    the main tracker alone costs as much as there (+20 %), one pot far less (+99 % there), and the cautious date of the trials
+    holds less often (62 times out of 100 there).
 
 ### Out of scope / deferred
 
@@ -1974,6 +1988,12 @@ repeated for several.
   that a work item is closed within 28 days, a figure that HERMES does not show. The days that ship are others (`machine-learning.md` R20): they rest on
   public stays from the first one on, which is what the rest of the product was to bring to a young tracker. To read the product too is a
   new measure, not a rule kept for later.
+- **A3 asks its question of other products** (2026-12-30, #259): the data of decision 0019 is gone, and its question is whether the
+  product costs precision. The products are those of A2, chosen for another measure. The rules written before the measure
+  took "it was not measured for a product" off the page from 30 releases of 3 products on. There were 79 of 5, and the sentence
+  stays all the same: it is shown for a product without a delivered release only, and a second count, made after the first
+  result, found 8 of the 79 in that case. What A3 does not show: 68 of the 79 shared releases are of one product, and a loss
+  under 9 % could hide in the interval of the second part.
 - **One bound for all the levels** (2026-12-30, #259, R37): the approved text gave the product 5 releases, then the others 5
   more, and the public ones would have come on top. The 5 were measured for all the others together, and a young tracker
   would have waited for 15 releases of its own before it weighed as much as they do. The levels take what the one before
@@ -2321,8 +2341,8 @@ repeated for several.
   and the other projects, which know their days, weigh beside it.
 - **The standing of a product release is a sum** (2026-12-30, #220, R35): it is judged as one release, by the formula
   measured on releases of one tracker. A release of three trackers has more open work items than most of these, and
-  finishes more: both numbers grow together, and nothing says how far that holds. No public product release was found to
-  measure it on.
+  finishes more: both numbers grow together, and nothing said how far that holds. Since the same day, A3 does: the
+  corrected cautious date held for 69 public product releases of 79, where that of the trials held for 26.
 - **A product release never ends before one of its trackers** (2026-12-30, #220, R35): read as one release alone, the sum
   gave "by 2027-02-02 to be cautious" to a release whose slowest tracker said 2027-02-22 on its own page. The sum stays,
   with a bound that is certain: the last of several dates is never before one of them, whatever their law. The bound is not
