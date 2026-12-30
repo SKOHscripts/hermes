@@ -267,6 +267,7 @@ internal val FEATURES: List<Feature> = listOf(
 
     Feature("triage", "/categorisation", needs = setOf(Need.CRITERIA)),
     Feature("categorise", "/categorisation", "to-categorise", WRITES + Need.CRITERIA, "POST /categorisation/{number}"),
+    Feature("suggested-values", "/categorisation", "to-categorise", WRITES + BASE + Need.CRITERIA, "POST $SUGGESTIONS_PAGE", setOf("GET $SUGGESTIONS_PAGE"), since = "1.5.0"),
 
     Feature("themes", "/themes", needs = THEMES),
     Feature("theme-report", "/themes", "themes", THEMES, "GET /themes/{name}"),

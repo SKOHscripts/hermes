@@ -1,7 +1,12 @@
 package com.skohscripts.hermes.core.learning
 
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.profile.parseProfile
+import kotlin.math.pow
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTimedValue
@@ -45,6 +50,39 @@ class PastBudgetTest {
         assertEquals(300 to 25, trial.cases to trial.releases)
         assertTrue(time < 10.seconds, "$time")
         println("additions of 2,000 releases: $time")
+    }
+
+    /**
+     * machine-learning R18, R29: on 10,000 work items of some 150 words, a fifth of them open without type nor theme, 5 types and 30 themes are learned, replayed on
+     * 300 past cases each and suggested in under 90 s, and hold less than 10 MB; a training that is stopped stops at once.
+     */
+    @Test
+    fun trainsTheSuggestionsOfTenThousandWorkItems() {
+        val random = Random(1234)
+        val syllables = "ba be bi do da fa go ka lo lu ma mi na po ra re ri sa se ta te ti va vi plan mor vex tril".split(" ")
+        val vocabulary = List(6_000) { List(random.nextInt(2, 5)) { syllables.random(random) }.joinToString("") }
+        // Few words are everywhere, most are rare, as in a language.
+        fun word() = vocabulary[(vocabulary.size * random.nextDouble().pow(3)).toInt()]
+        val profile = parseProfile("""{"name": "budget", "deliveryTracker": {"provider": "gitlab", "apiUrl": "https://tracker.example/api/v4", "project": "group/app"},
+            "dependencies": {"themes": {"prefix": "theme:", "separator": ":"}}, "categorisation": {"criteria": ["Type=type::", "Theme=theme:"]}}""")
+        for (count in listOf(2_000, 10_000)) {
+            val items = (1..count).map { number ->
+                val (type, theme) = random.nextInt(5) to random.nextInt(30)
+                val text = List(150) { if (it % 12 == 0) vocabulary[5_000 + type * 10 + random.nextInt(10)] else if (it % 12 == 1) vocabulary[5_100 + theme * 10 + random.nextInt(10)] else word() }
+                val open = number % 5 == 0
+                RecordedItem(number.toLong(), text.take(7).joinToString(" "), text.drop(7).chunked(12).joinToString("\n") { it.joinToString(" ") }, if (open) WorkItemState.OPEN else WorkItemState.CLOSED,
+                    if (open) emptyList() else listOf("type::$type", "theme:$theme"), createdAt = "${LocalDate(2016, 1, 4).plus(number / 4, DateTimeUnit.DAY)}T09:00:00Z")
+            }
+            val added = items.flatMap { item -> item.labels.map { RecordedEvent(item.number, "${LocalDate.parse(item.createdAt!!.take(10)).plus(3, DateTimeUnit.DAY)}", EventKind.LABEL_ADDED, it, fromTracker = true) } }
+            val before = used()
+            val (learned, time) = measureTimedValue { suggestions(items, added, profile) }
+            val held = (used() - before) / 1_000_000
+            println("suggestions on $count work items: $held MB in $time, ${learned.map { it.trial to it.suggested.size }}")
+            assertTrue(time < 90.seconds && held < 10, "$held MB in $time")
+            assertEquals(listOf(300, 300), learned.map { it.trial.cases })
+            var asked = 0
+            assertFailsWith<IllegalStateException> { suggestions(items, added, profile) { check(++asked < 100) } }
+        }
     }
 
     /** machine-learning R18, R20: the time that remains is trained on 100,000 work items that went through four states in under 20 s, and given for 10,000 open ones in under 1 s. */

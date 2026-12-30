@@ -63,7 +63,9 @@ const val LEAST_HELD = 70
 const val MOST_HELD = 90
 
 /** Whether a learned figure is better than the current one by the margin (machine-learning R11). */
-internal val Scores.beats: Boolean get() = with <= (1 - MARGIN) * without
+internal val Scores.beats: Boolean get() = beats(with, without)
+
+internal fun beats(with: Double, without: Double): Boolean = with <= (1 - MARGIN) * without
 
 /** What a replay says of a learned figure (machine-learning R11): shown, and proven here or on the public projects alone; or not shown. */
 enum class Verdict { PROVEN, PUBLIC, REFUSED }

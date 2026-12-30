@@ -151,6 +151,8 @@ class DryRunTest {
             Form("/work-items/{number}", true, "addLabels" to "seen", "milestone" to "0.1", "manageBlockers" to "1", "addBlockers" to "11", sentTo = "/work-items/7"),
             Form("/work-items/bulk", true, "item" to "5", "item" to "6", "addLabels" to "seen"),
             Form("/categorisation/{number}", true, "label" to "priority::3", sentTo = "/categorisation/12"),
+            // A demo learns nothing, so it suggests nothing to apply; SuggestionsPageTest has what is held back.
+            Form("/categorisation/suggestions", false, "suggestion" to "12 priority::3", "answer" to "applied"),
             Form("/milestones", true, "title" to "0.3"), Form("/milestones/{id}", true, "title" to "0.1", "dueDate" to "2027-01-31", sentTo = "/milestones/1"),
             Form("/themes", true, "name" to "fresh"), Form("/themes/rename", true, "theme" to "robot", "name" to "robots"), Form("/themes/delete", true, "theme" to "packaging", "confirm" to "yes"),
             // What a person says of a subject stays in HERMES, and the demo has one tracker (product R64, R65).

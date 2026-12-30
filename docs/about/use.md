@@ -598,6 +598,19 @@ one of them or to the items created in the last days, and gives the missing labe
 time. A theme that has sub-themes counts as missing until the item carries one of them. The rules are in the
 [categorisation specification](../spec/categorisation.md).
 
+**Suggested values, since 1.5.0.** With learning on, HERMES suggests the type or the theme that a work item lacks, from the words
+of its title and its description. It learns them from the work items of your project that have one already: 100 are needed, 200
+for the themes. Each suggestion gives its share, the three work items that weighed the most, and how often such suggestions were right on your
+history. "Apply" adds the label, "Not this" removes the suggestion for good; nothing is written until you click. If you have many to sort,
+"Go through them, value by value" shows them on one page, the surest first: "Type: bug, 14 work items". Tick those that fit, or all
+those of a value with one press, then apply it to them at once.
+
+On 15 public projects, a suggested type was right 86 times out of 100, and a suggested theme 85 times. On projects written in French
+it was less: 77 and 79 times. Any other criterion that your profile names is suggested in the same way, though little was measured there: a priority, on 6 projects. While your project has fewer than 50 past cases, the
+page says that nothing was measured on it yet. After that, HERMES suggests nothing for a criterion where the most frequent value does as
+well; "Training" gives the figures and the reason. A state is never suggested. The rules are in the
+[machine learning specification](../spec/machine-learning.md).
+
 The "To do" page shows the open work of a project as a list to follow from its first line to its last. "Almost
 finished" comes first: what only needs a last push, by the near-final states of your profile. Then comes one queue per
 step, from what is nearly done to what must still be specified. "After unblocking" comes last: what becomes possible

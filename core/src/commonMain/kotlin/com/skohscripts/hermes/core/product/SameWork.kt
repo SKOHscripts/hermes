@@ -3,10 +3,12 @@ package com.skohscripts.hermes.core.product
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.guards.fold
+import com.skohscripts.hermes.core.learning.HABIT
 import com.skohscripts.hermes.core.learning.Resemblance
 import com.skohscripts.hermes.core.learning.TermVector
 import com.skohscripts.hermes.core.learning.closeness
 import com.skohscripts.hermes.core.learning.comparedText
+import com.skohscripts.hermes.core.learning.linesOf
 import com.skohscripts.hermes.core.queues.epochDay
 
 /** The days between the creations of two work items that are the same work, at most (product R21). */
@@ -18,9 +20,6 @@ const val SAME_WORK_CLOSENESS = 0.75
 /** From which closeness two texts of the same title are: a title that two teams use may name another list of things to do (product § Business rules). */
 const val SAME_TITLE_CLOSENESS = 0.55
 
-/** What more work items of one tracker bear, a title or a line of their texts, is a habit, not a work (product § Errors and edge cases). */
-private const val HABIT = 5
-
 /** Two work items of two trackers that look like the same work (product R21): their texts are close, less so when their titles are the [same][sameTitle]. */
 data class Alike(val one: ItemRef, val other: ItemRef, val sameTitle: Boolean, val closeness: Double)
 
@@ -31,9 +30,8 @@ private fun titleKey(title: String): String? = if (fold(title).none { it.isWhite
 fun ownTexts(items: Map<ItemRef, WorkItem>): Map<ItemRef, String> {
     val texts = items.mapValues { (_, item) -> comparedText(item) }
     val borne = HashMap<Pair<String?, String>, Int>()
-    fun lines(text: String) = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }
-    for ((ref, text) in texts) for (line in lines(text).toSet()) (ref.tracker to line).let { borne[it] = (borne[it] ?: 0) + 1 }
-    return texts.mapValues { (ref, text) -> lines(text).filter { borne.getValue(ref.tracker to it) <= HABIT }.joinToString("\n") }
+    for ((ref, text) in texts) for (line in linesOf(text).toSet()) (ref.tracker to line).let { borne[it] = (borne[it] ?: 0) + 1 }
+    return texts.mapValues { (ref, text) -> linesOf(text).filter { borne.getValue(ref.tracker to it) <= HABIT }.joinToString("\n") }
 }
 
 /**

@@ -235,7 +235,7 @@ no value of its own and nothing fetched from elsewhere.
   | labels | chips | the chips wrap and never widen their column; 12rem at least; a chip longer than 16rem, or than its cell, is cut with an ellipsis, its whole text in its title; a state in the words of HERMES, "development done", takes two lines instead |
   | progress | a bar and its percentage | the bar takes the room, 3rem at least, with its percentage beside it and what the row adds under them; 9rem at least, no least width in a card under 56rem; the percentage without its bar under 36rem, on one line with what the row adds once folded |
   | actions | a link or the forms of the row | one line; the name is the word of its column, "Edit", with a label that says the row (R13); forms opened in the cell wrap, and closed they take no width |
-  | controls | the fields of a row | the fields wrap in the cell, each under its name; 20rem, or half of the card when it is narrower; in a card under 36rem the row is a block, what names it then its fields, and the table shows no header |
+  | controls | the fields of a row | the fields wrap in the cell, each under its name; 20rem, or half of the card when it is narrower; in a card under 36rem the row is a block, what names it then its fields, and the table shows no header; a value suggested for a field stands over it (`machine-learning.md` R29), and the fields of that row start on the same line |
   | check | the box of a row | the box alone |
 
   A header wraps, stands on the last line of its row and never asks for more than its longest word. A cell has 8 px
@@ -417,7 +417,8 @@ no value of its own and nothing fetched from elsewhere.
   the focus is scrolled clear of it; at the end of the page it rests in its place in the form. An open panel in a bar
   takes half the height of the window at most and scrolls past that; a row that takes the focus is scrolled clear of
   it.
-  The page of the labels keeps "Save" in a bar at the bottom of the window, as "Settings" does.
+  The page of the labels keeps "Save" in a bar at the bottom of the window, as "Settings" does, and so does each value of "Suggested
+  values" with its two answers (`machine-learning.md` R29), one under the other where the line lacks room.
 - **R29.** Under 40rem of width, the header keeps two lines above the second row: the name with the states of the
   installation beside it, at the end of the line, then the headings. Each row of the navigation is one line that
   scrolls sideways, without a scroll bar, and fades at its end, which says that a longer one goes on; a row that fits

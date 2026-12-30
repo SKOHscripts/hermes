@@ -3,7 +3,7 @@
 _Role: the learning base that pools the history of every project an installation follows, its record and its
 backups, the rules every learned figure obeys, and the catalogue of the uses of machine learning in steering, ML1 to
 ML17: forecasts and their fine statistics, reliable progress, stuck items, effort, scope growth, anomalies, suggested
-categorisation, similar work items, suggested links, load by person, suggested blockers, suggested release and
+categorisation, similar work items, suggested links, load by person, suggested blockers, suggested
 priority, work items that look finished, detected topics, drift of the forecasts. Files covered, for the record of a
 refresh, the copies of the base and the corrected dates: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Record.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Copies.kt`,
@@ -17,6 +17,8 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Selection.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/ScopeGrowth.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/RemainingTime.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Suggestions.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Classifier.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningStore.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningCopies.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/SavedBase.kt`, the migrations and queries of
@@ -26,6 +28,7 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReleaseQuestions.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Additions.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/RemainingTimes.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SuggestionsPage.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LearningSwitch.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/TrainingPage.kt`; § Design names the planned ones. Tests:
 `RecordRulesTest.kt`, `CopyRulesTest.kt`, `TextRulesTest.kt`, `LearningBaseTest.kt`, `LearningCopiesTest.kt`,
@@ -33,8 +36,8 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 `CatchUpTest.kt`, `BackupTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt`, `PastReleasesTest.kt`,
 `CorrectedDatesTest.kt`, `OriginTest.kt`, `ScenarioTest.kt`, `CorrectedDatesPageTest.kt`, `SelectionTest.kt`,
 `SelectionPageTest.kt`, `ScopeGrowthTest.kt`, `AdditionsParityTest.kt`, `LearnedAdditionsTest.kt`,
-`RemainingTimeTest.kt`, `RemainingParityTest.kt`, `RemainingTimesTest.kt`; § Success criteria names
-the planned ones._
+`RemainingTimeTest.kt`, `RemainingParityTest.kt`, `RemainingTimesTest.kt`, `SuggestionsTest.kt`,
+`SuggestionsParityTest.kt`, `SuggestionsPageTest.kt`; § Success criteria names the planned ones._
 
 Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the corrected dates, the switch of
 learning with its first figure, and the record of a refresh with the history of the tracker. The first, on 2026-12-29 (#220): the corrected dates and chance of a
@@ -47,7 +50,8 @@ nor what the page says of a model, as none exists. The same day, learning turned
 `enabled`) and what will still be added to a release (R27), with its gate (R11), its trainings (R18, R62), its
 predictions (R19) and what they were worth (R13): § What will still be added says exactly what; and the time that
 remains of a work item (R20), with the same gate, trainings and predictions: § The time that remains says exactly
-what. The same day too, the corrected dates read the open work items of the release, its age and what it finished
+what; and the value suggested for a criterion that a work item lacks (R29, with what R47, R63 and R66 say of it, #222), the
+first figure read from the texts: § The suggested values says exactly what. The same day too, the corrected dates read the open work items of the release, its age and what it finished
 lately (R64), in place of its forecast, and the learned end of a release is withdrawn (R21); in a product, they
 learn from its other trackers first, the reach "the projects of the product" (R67) and the return of a tracker to its
 own past being `product.md` R37 to R39 (#259); and, once measured, the work items that a release waits for, the chance
@@ -290,7 +294,8 @@ a person applies.
   replay of the past (§ The past of the releases), and is short: "Training" says "not measured yet, the
   first training is running." until then, and the page of a release shows its current figures alone. That of the time that
   remains (R20) comes next, until the work items leave their state then until they are closed; one that fails does not stop
-  the others.
+  the others. The training of the suggested values (R29) runs after them and apart: the button of R1 and the figures above never
+  wait for it, and it does not run when nothing that it reads has changed since the last one.
 - **R19.** When a learned figure is shown for the first time on a day, HERMES records the prediction (use, work item
   or release, range, day) so that R13 measures real predictions and not replays alone. When a refresh ends with the
   record on, HERMES also records, for each open release, its current forecast (`forecast.md` R12), its scope, its
@@ -299,7 +304,8 @@ a person applies.
   that finds the milestone of its release closed: what entered the release after that day, counted as the replay counts
   it. A day after the end of the release is not settled. What a page said of the time that remains (R20) is settled on the
   second day it gave, or 180 days later when it gave none, whether the work item has moved or not: settled as soon as one moves,
-  the predictions would count the fast ones first and look better than they are. A shared page and a demo record nothing.
+  the predictions would count the fast ones first and look better than they are. A value that a page suggested (R29) is recorded once
+  for each work item, and settled as R47 says. A shared page and a demo record nothing.
 - **R45.** When a learned duration or date is shown, it says its usual **relative error**: the median, over the
   replay of R11 and then over the predictions that reality has settled once there are 30, of the gap between the
   P50 and what happened, divided by the real duration (1 working day at least), as a whole percentage, with its
@@ -322,7 +328,7 @@ a person applies.
   use, the proposals made, applied, refused and left without answer. A label, a link or a blocker applied from a
   proposal keeps that origin in the base: it is an example like another for the training, but it is counted apart in
   "right <x> times out of <y>", so that a model is not proven right by its own proposals: "<x> of <y> without help,
-  <a> applied of <b> proposed".
+  <a> applied of <b> proposed". Built for the suggested values (R29), whose § says when an answer is known.
 
 #### Forecasts and progress (first wave; ML7 and ML17, third wave)
 
@@ -460,19 +466,20 @@ a person applies.
   was the stake of a work item, made of the two figures withdrawn with R22 and R70. "To do" has one order, that one.)
 #### Texts (second wave)
 
-- **R29.** (ML8) When a work item misses a criterion on the categorisation page, HERMES suggests a value from the
-  categorised work items, by one of two methods: the **similar items**, where the share of a value is the part of at
-  least 5 comparable work items that bear it; and the **classifier**, a logistic regression on the words and the
-  sequences of characters of the texts, to which the vectors of a pack in place are added (R32), where the share is
-  the probability it gives. The classifier needs 30 categorised work items, and leaves out a value that fewer than 3
-  bear. The replay of R11 chooses the method for each criterion, with or without the pack. A value is suggested when
-  its share is 60 % or more, raised as R47 says, with "right <x> times out of <y> on your history" and where it comes
-  from (R66). "Apply" plans the label as the page does (`categorisation.md` R8 and R11); several suggestions can be
-  ticked and applied at once, each one ticked by the person.
+- **R29.** (ML8) When an open work item has no value for a criterion of the page "Categorise", HERMES suggests one, learned from
+  the work items of its project that have one by a **classifier**: for each value, a logistic regression on the words and the
+  sequences of characters of the title and of the description, whose share is the probability it gives (§ The suggested
+  values). A criterion needs 100 categorised work items, that of the themes 200; a value that fewer than 3 of them bear is left out,
+  and so is a criterion whose values are workflow states. A value is suggested when its share reaches the level of R47, and when
+  the criterion passes the gate of R11 against its most frequent value. It comes with its share, the three work items that
+  weighed the most, "Right <x> times out of <y> on your history" and where it comes from (R66). "Apply" sends the label as the page
+  does (`categorisation.md` R8 and R11); several suggestions are applied or refused at once, each one ticked by the person, alone or with all those of its value. The vectors of a pack
+  (R32) are to be measured with the packs.
 - **R30.** (ML9) When a work item is shown, HERMES lists the work items most similar to it, open or closed, 5 at
   most, whose resemblance reaches the level "similar" of the method in use (R32); one that reaches its level "probable
   duplicate", with an item that is open or closed for less than 90 days, is a "probable duplicate". HERMES closes,
-  merges and links nothing.
+  merges and links nothing. **Not built**: measured on 2026-12-30, neither level was right often enough (§ Decisions and
+  pitfalls).
 - **R31.** (ML11) When a request has no link on the links page, HERMES suggests the work items most similar to it, 3
   at most, whose resemblance reaches the level "similar" (R32); a work item whose description or comments mention the
   request (R40) comes first, with the sentence. "Link" records the link as the page does (`links.md` R4).
@@ -482,12 +489,9 @@ a person applies.
   on your history". "Add as blocker" plans the tracker's "is blocked by" link as the mirror of the dependencies
   does (`dependencies.md` R17), through the guards and the dry run; on a tracker without links, HERMES shows the
   row to add to the blocked-by section and writes nothing. A blocker that would close a cycle is not suggested.
-- **R52.** (ML14) When an open work item has no priority level, or no release, on the work items page, HERMES
-  suggests one: the priority level that 60 % or more of at least 5 comparable work items bear; the open release that
-  holds 60 % or more of at least 5 comparable open work items, and only when that release, with the item added, still
-  has a corrected chance of 50 % or more to be done by its due date (R65). Each comes with its examples and "right <x> times
-  out of <y> on your history". "Apply" sends the form of the work item (`backlog.md` R9). A priority or a release
-  that the dependencies propagate (`dependencies.md` R10 and R11) is not suggested again.
+- **R52.** (ML14) When the profile names the labels of the priority as a criterion, HERMES suggests the one that a work item lacks as
+  it does for any other criterion (R29), without a rule of its own. It suggests no release: measured on 2026-12-30, it was right half of
+  the time (§ Decisions and pitfalls).
 - **R32.** When texts are compared, the text of a work item is its title, its description and the comments people
   wrote on it (R39). HERMES compares them **by words**, without any model: the single words, without accents, and the
   sequences of 3 to 5 characters inside the words, each weighed by its rarity in the project. It adds a score of the
@@ -564,7 +568,8 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
   duration, what started it, the seed, the cases, the releases, the scores and the interval, or why it failed.
 - **R63.** When a page shows proposals that come from the texts (R29 to R31, R51 to R53), it says under them, in one
   line, which method found them and what it is worth, with a link to "Training": "Found by the words, the subjects and
-  the model of <day> · <x> % of the known links found in the first 3, <y> % without the model".
+  the model of <day> · <x> % of the known links found in the first 3, <y> % without the model". For the suggested values (R29):
+  "Found by the words of the titles and of the descriptions.", then how often each criterion was right.
 
 #### Corrected dates (first wave, learning on or off)
 
@@ -623,11 +628,12 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
     finished 5 in the last 4 weeks: such a release usually takes 48 days.", in days under 2 weeks, in weeks under 2
     months, in months of 30 days beyond; "is at its start" on its first day or before, "has no known start" when nobody
     knows. The line ends with what a scenario says (R49): "A "What if" follows what past releases of that size took: it
-    is not a promise of what the team would do." For a criterion suggested by the classifier, the words of the work item
-    that weighed most, 5 at most, as they are written in it.
+    is not a promise of what the team would do." For the suggested values (R29), how a value gets its share, the day of the
+    training, and that the work items named beside each suggestion are the three that weighed the most.
   - **Data**: what it rests on, in numbers (weeks and weeks with work done, releases, work items), and how many come
-    from other projects, in how many trackers. For a proposal that comes from the texts, the 5 most similar work
-    items with what each one bears, those that contradict the proposal included and marked.
+    from other projects, in how many trackers. For the suggested values, the categorised work items of each criterion and the share
+    it asks for; for another proposal that comes from the texts, the 5 most similar work items with what each one bears, those
+    that contradict the proposal included and marked.
   - **How often it was right here**: "<x> of the last <y>", the usual relative error for a date (R45), or "not
     measured yet". A current figure is measured in the same way, by the replay. The current chance (`forecast.md` R34)
     is read on the trials of the current dates: it is judged by how often they held. Without a record, "Not measured:
@@ -839,7 +845,8 @@ project, "What each project brings" (R68), and their figures in a folded panel. 
 each use and tracker, from its last training (R62): the verdict in words ("better here", "not shown", or "shown" while the
 measure is that of public projects), the releases and the cases, how much closer the learned figure was than the current
 one, with its interval, and for how many releases its range held; for the time that remains (R20), the past work items, and how often
-its second day held. Before a first measure, it says what it waits for: the first training, workflow states, the history of the
+its second day held; for the suggested values (R29), one line for each criterion: how often they were right on the past work
+items and how often the most frequent value was, what became of those the pages made, or why there are none. Before a first measure, it says what it waits for: the first training, workflow states, the history of the
 tracker, or, on a tracker without history, a first work item seen to leave a state. Under it, the day, what started the training and the
 seed; and why the last one failed, when it did. The answer to the button waits 3 seconds for the measure, which has most often ended by
 then; the page says of a longer one that it is running, with a link that shows it again. In a demo, with the record
@@ -983,6 +990,61 @@ projects.
   past stays they rest on, those that ended over the last 730 days. What the second day held here is said of the cases that
   had one, beside the number of all the cases; under the table of the stuck work items, the same for the state. The exports, the shared pages and the
   copies of "To do" do not have them.
+
+#### The suggested values
+
+What R29 gives. Implemented (#222), in `Suggestions.kt` and `Classifier.kt` of `core/learning/`. Measured on 2026-12-30 on public
+projects set aside (§ Decisions and pitfalls).
+
+- **The text** of a work item is its title three times, without a start such as "[Bug]" or "feat:", then the lines of its
+  description that at most 5 work items of the project bear: the others are those of a form. The comments are not read.
+- **How close** two texts are is the mean of two cosines, by words and by sequences of characters (R32), each term weighed by its
+  rarity in the project.
+- **What is learned**: the latest 2,000 work items of the project, open or closed, that have a value, by the day they first got
+  one. A value that fewer than 3 of them bear is left out; with fewer than two values left, or fewer than 10 work items that bear
+  one of them, nothing is suggested. A theme counts
+  without those above it, which come with it (`categorisation.md` R8).
+- **The classifier**: for each value, a logistic regression, yes or no, on how close the text is to each of those learned. Its
+  weights start from zero and take 150 rounds of accelerated gradient, with a penalty of half their square over 10, in one order of
+  the sums and without any draw (R16). The value of the highest share is the one suggested. The three work items named are those
+  that bear it and weighed the most: their weight times how close they are.
+- **From how many on**: 100 categorised work items, and 200 for the criterion whose prefix is that of the themes
+  (`dependencies.themes`).
+- **The level** (R47), the share that a suggestion must reach: 80 % until 50 past cases, then the lowest of 60, 65… 95 % at which
+  20 of the last 300 or more were suggested, and 80 % of these right. When no level is, the criterion suggests nothing.
+- **On the project** (R11), a past case is a work item that stayed without a value until a later day than its creation, or that a
+  refresh saw without one, and then got one from a person. The last 300 are judged, each with what was categorised before its
+  day and with the level of that moment; HERMES learns again every 25 cases, or every twentieth of what was learned when that is
+  more. The verdict compares how often the suggestions were wrong with how often the most frequent value was, on the same work items.
+  With fewer than 50 cases, the values are shown at the fixed level of 80 %, and the row says "Not measured here yet."; under the
+  table and in "Training", the page gives what the type and the theme were worth on the public projects, and says that little was
+  measured there for another criterion.
+- **What is never suggested**: a workflow state, which says where the work stands and not what it is about; a theme that has
+  sub-themes, unless `categorisation.preciseThemes` is `false`; a value refused for that work item; a label that no work item of
+  the tracker bears any more.
+- **What became of a suggestion** (R47): "Not this" is recorded at once. The rest is read by the first training that finds a
+  value on the work item: "applied" when it is the one suggested, whoever gave it and wherever, "refused" when it is another one.
+  Until then it is without answer. The answers count in the level, by their day. A work item that got a suggestion is never a
+  past case, so "Right <x> times out of <y>" speaks of what people did without help; "Training" and the panel say apart
+  "Suggested on the pages so far: <n>, of which <a> applied, <r> refused and <w> without answer.".
+- **When it is trained**: after each replay of the past, when a text, a label, an answer or a setting that it reads has changed
+  (R18). While the history of the tracker is half read, the day of most labels is not known: the last training serves on.
+- **Who sees them**: with learning on, who may write the work items, for a tracker that HERMES writes to. Everything else of the
+  pages is what it was. In a product, each tracker learns from its own work items and gets its own labels (`product.md` R40).
+- **In the rows of "Categorise"**: under "missing", the chip "learned", the label in its chip, its share, "as" and the three work
+  items, how often the suggestions of this criterion were right, and two buttons. "Apply" sends the label, with the values
+  chosen in the other lists of the row; a criterion filled meanwhile is left as it is. "Not this" writes nothing in the tracker and
+  comes back to the same page. Over the table, when there are some: "HERMES suggests <n> values for what the open work items
+  lack." and the link "Go through them, value by value".
+- **The page "Suggested values"** is for who has many to answer: one folded panel for each value of each tracker, "Type: bug", with "<n> work
+  items, from <p> to <q>", the surest value first (the mean of its shares) and open. In it, the 50 surest work items, each with
+  its box, empty, its title and why. Over them, "Tick these <n> work items" shows the page again with this panel open and all its boxes ticked. Then, in a
+  bar that stays in sight, "Apply the ticked ones" and "Not this, for the ticked ones"; without a ticked box, both change nothing and say so. "The 50 surest of <n>: the others come once you have answered." when there are more. Nothing needs a mouse nor a
+  script.
+- **An answer** changes each work item as a bulk edit does (`backlog.md` R12): the guards, the dry run, one failure that stops no other,
+  the same sentence at the end. An exclusive criterion keeps one value, and a theme comes with those above it
+  (`categorisation.md` R8).
+- **Under them**, on both pages and for each tracker, the line of R63 with the link "Training", and the folded panel of R66.
 
 #### What a refresh records
 
@@ -1228,8 +1290,8 @@ its own. It is the third page of the heading "Set up" (`application-theme.md` R4
   and says "The base was restored from <the automatic copy of <day> | the file <name>>: it holds <n> work items
   and <m> events.", followed by what became of the base replaced. A form that another site sends is refused (403),
   and a HERMES without record answers 404.
-- **What is learned**: the corrected dates alone, or with learning on what will still be added to a release and the time that
-  remains of a work item too, and the page says so, with the link "Training" (R61). Under it, the switch of R1: its state, its three lines and its button.
+- **What is learned**: the corrected dates alone, or with learning on what will still be added to a release, the time that
+  remains of a work item and the suggested values too, and the page says so, with the link "Training" (R61). Under it, the switch of R1: its state, its three lines and its button.
 - **"Forget what was learned"** (R8) is a form of the page. It names what it deletes, counted (the work items, the
   events, the comments, the forecasts, the learned figures shown, when there are any, the automatic copies), behind a box to tick; who may not change the settings does
   not see it. Sent without the box, it deletes nothing. Confirmed, HERMES stops the first reading and the copy that run,
@@ -1253,10 +1315,10 @@ The replay of R11 compares the learned method with the current one on one measur
 | Corrected dates (R64) | the forecast by throughput (`forecast.md` R12) | shown without a gate; the panel "Where this comes from" gives how often the P50 and the P85 held, before and after correction |
 | ML5, additions (R27) | the share that past releases gained, as a range (§ What will still be added) | quantile loss of the P50 and the P90, on the logarithm of 1 and the additions, by release |
 | ML6, effort (R25) | the median weight of the project | gap between the P50 and the real weight |
-| ML8, categorisation (R29) | the most frequent value of the criterion | share of right suggestions, higher is better; 0.8 at least, on 20 % of the cases or more |
+| ML8, categorisation (R29) | the most frequent value of the criterion | share of right suggestions on the same work items, higher is better; 0.8 at least, over 20 suggestions or more of the last 300 cases |
 | ML9, ML11, resemblance (R30 to R32) | the resemblance by words | share of the recorded links found in the first 3 suggestions; then, without reading the subject labels of the item, share of the items whose subject the 5 nearest items give, and share of these 5 that have it; higher is better |
 | ML13, blockers (R51) | every mention read as a blocker | share of right suggestions, higher is better; 0.8 at least |
-| ML14, priority and release (R52) | the most frequent priority level; the open release with the most items of the theme | share of right suggestions, higher is better; 0.8 at least, on 20 % of the cases or more |
+| ML14, priority (R52) | the most frequent value of the criterion | that of ML8, of which it is one more criterion |
 | ML15, looks finished (R53) | the level "beyond the 85th percentile" of `forecast.md` R23 | share of the proposals followed by the move within 14 days, higher is better; 0.8 at least |
 | ML18, workable day (R71) | for each blocker, the median time that past ones of its kind took (a request to be resolved, a work item to be closed), less the days already waited, 0 at least; then the latest of them | mean gap between the P50 and the real day, in working days; the page gives how often the P85 held |
 
@@ -1364,6 +1426,9 @@ nothing is not accepted.
 - **A base restored** (R44): it holds no adjusted vectors; the words serve until the next training (R60).
 - **A mention of a work item of a project that is not followed, or of an unknown number**: kept as text; it suggests
   nothing.
+- **A suggested value whose ground changed** before the answer (filled in the tracker, refused by someone else, no longer the
+  surest after a training): it is left as it is, the others are written, and when none is left the page says "These values are no
+  longer suggested: nothing was changed." With no box ticked: "Nothing is ticked: nothing was changed."
 - **A proposal whose ground changed** (the blocker was declared, the item got a release, the work item moved): it is
   withdrawn at the next refresh, without an answer recorded.
 - **A base that this HERMES must not touch or cannot replace** (a base of a newer HERMES, a directory that cannot
@@ -1452,7 +1517,9 @@ nothing is not accepted.
   the trackers of a product too (`product.md` R39)
   (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`); the training of the additions of a project that delivered 2,000
   in less than 10 s (`PastBudgetTest.kt::trainsTheAdditionsOfTwoThousandReleases`); that of the time that remains of 100,000 work
-  items that went through four states in less than 20 s (`PastBudgetTest.kt::trainsTheTimeThatRemains`); a pack reads 20 work items or more a
+  items that went through four states in less than 20 s (`PastBudgetTest.kt::trainsTheTimeThatRemains`); that of the suggested values of 10,000 work items, with 5 types and 30 themes, in less
+  than 90 s and 10 MB held afterwards, 25 s for 2,000 and 37 s for 10,000 as measured
+  (`PastBudgetTest.kt::trainsTheSuggestionsOfTenThousandWorkItems`); a pack reads 20 work items or more a
   second, in the background, on half of the cores at most; the adjusting of R60 is within the 60 s of a training; a
   copy of a base of 100,000 work items in less than 60 s, in the background. No page waits for any of them (R18).
 - **Requests**: the record adds no request to a refresh, the comments being read by the request the refresh already
@@ -1484,7 +1551,7 @@ the others are planned.
   (`LearnedAdditionsTest.kt::saysWhatWillBeAdded`).
 - R3: a training and a page make no request, with a pack in place or not (`LearningSwitchTest.kt::makesNoRequest`).
 - R4: a proposal writes nothing until applied, and is held by the dry run
-  (`SuggestionsTest.kt::appliesNothingByItself`, `SuggestionsTest.kt::isHeldByTheDryRun`).
+  (`SuggestionsPageTest.kt::answersValueByValue`, `SuggestionsPageTest.kt::holdsWhatIsAppliedInADryRun`).
 - R38: the base is recorded with learning off, nothing with the record off, and learning without the record is
   refused (`RecordTest.kt::recordsWithLearningOff`, `RecordTest.kt::recordsNothingWhenOff`,
   `ProfileTest.kt::checksTheLearningKeys`).
@@ -1666,7 +1733,7 @@ the others are planned.
   when the simple count does as well, and the same order of "To do" with and without it
   (`WorkableDayTest.kt::keepsTheLatestBlocker`, `WorkableDayTest.kt::countsTheDaysAlreadyWaited`,
   `WorkableDayTest.kt::staysHiddenWithoutGain`, `WorkableDayTest.kt::neverChangesTheOrder`).
-- R72: both directions, a mention first, a refusal kept (`SuggestionsTest.kt::suggestsTheMissingLinks`).
+- R72: both directions, a mention first, a refusal kept (`ProposalsTest.kt::suggestsTheMissingLinks`).
 - R23, R24: the progress by effort and its record (`ProgressTest.kt::givesTheProgressByEffort`,
   `ProgressTest.kt::givesTheRecordOfTheForecasts`).
 - R50: the drift of a forecast and the release whose end recedes (`DriftTest.kt::givesTheDriftOfAForecast`), on its page, with a due
@@ -1686,13 +1753,25 @@ the others are planned.
   (`PastReleasesTest.kt::countsWhatIsAdded`, `AdditionsParityTest.kt::givesWhatWasMeasured`).
 - R28: each reason and its dismissal (`UnusualTest.kt::listsEachReason`, `UnusualTest.kt::remembersNotUnusual`).
 - R55: the detected topics and their reason (`TopicsTest.kt::detectsTheTopicsToPrioritise`).
-- R29 to R32: `SuggestionsTest.kt::suggestsACriterion`, `ClassifierTest.kt::findsTheWordsThatWeigh`,
-  `SuggestionsTest.kt::choosesTheMethodByCriterion`, `ResemblanceTest.kt::flagsAProbableDuplicate`,
-  `SuggestionsTest.kt::suggestsALink`, `SuggestionsTest.kt::putsAMentionedItemFirst`,
+- R14, R29, R52: the value that the words tell, its share and the work items that weighed the most, for any criterion, a priority as well
+  (`SuggestionsTest.kt::suggestsWhatTheWordsTell`).
+- R29: nothing with too little to learn from (`SuggestionsTest.kt::asksForTwoValuesAndTenWorkItems`); the states and the themes to
+  specify left out (`SuggestionsTest.kt::leavesOutTheStatesAndTheThemesToSpecify`); the page of the
+  suggested values and its answers (`SuggestionsPageTest.kt::answersValueByValue`).
+- R16, R29: the same values and the same shares as the measure, on 399 invented cases
+  (`SuggestionsParityTest.kt::givesWhatWasMeasured`).
+- R11, R15, R29: the replay, with what was known before each case, and its verdict (`SuggestionsTest.kt::judgesItselfOnThePast`).
+- R47: what became of the suggestions, counted apart, and the level they move (`SuggestionsTest.kt::followsTheAnswers`,
+  `SuggestionsParityTest.kt::setsTheLevelOfTheMeasure`).
+- R14, R29, R47, R63, R66: a row, its two answers and what is said under the table (`SuggestionsPageTest.kt::suggestsInTheRows`).
+- R4, R29: what is applied during a dry run is held (`SuggestionsPageTest.kt::holdsWhatIsAppliedInADryRun`).
+- R1, R29: nothing with learning off, nor for who may not write (`SuggestionsPageTest.kt::suggestsNothingWithLearningOff`).
+- R11, R29, R61: what each criterion is worth here, on the pages and in "Training" (`SuggestionsPageTest.kt::saysWhatItIsWorthHere`).
+- R18, R29: the training in time (`PastBudgetTest.kt::trainsTheSuggestionsOfTenThousandWorkItems`).
+- R31, R32: `ProposalsTest.kt::suggestsALink`, `ProposalsTest.kt::putsAMentionedItemFirst`,
   `TextModelTest.kt::fallsBackToWords`, `TextModelTest.kt::readsTheCommentsWithTheDescription`,
   `ResemblanceTest.kt::comparesByWordsAndCharacters`, `TextModelTest.kt::usesAPackOnlyWhereItBeatsTheWords`.
-- R51, R52: `SuggestionsTest.kt::suggestsABlockerFromAMention`, `SuggestionsTest.kt::neverClosesACycle`,
-  `SuggestionsTest.kt::suggestsAPriorityAndARelease`.
+- R51: `ProposalsTest.kt::suggestsABlockerFromAMention`, `ProposalsTest.kt::neverClosesACycle`.
 - R58: the learning page shows the source record of a pack from the package, before its download, and a pack that does
   not match it is not loaded (`TextModelTest.kt::showsTheSourceRecordOfAPack`,
   `TextModelTest.kt::refusesAFileThatDoesNotMatchItsRecord`).
@@ -1719,7 +1798,6 @@ the others are planned.
   training leaves its record, a failed one too, without any text; the last of each day stays
   (`TrainingRecordTest.kt::recordsATraining`, `TrainingRecordTest.kt::recordsAFailure`,
   `TrainingRecordTest.kt::holdsNoText`, `TrainingRecordTest.kt::keepsTheLastOfEachDay`).
-- R63: the line under the proposals (`SuggestionsTest.kt::saysWhatTheMethodIsWorth`).
 - R53: `FinishedTest.kt::proposesTheNextStep`, `FinishedTest.kt::closesThroughTheForm`.
 - R54: which releases are to close, then the line, its buttons and the form, with learning off
   (`ReadinessTest.kt::saysWhichReleasesToClose`, `MilestonesPageTest.kt::proposesToCloseADoneRelease`,
@@ -1836,6 +1914,22 @@ planned.
   what was said. In "To do", `OneList.remaining` holds those of the lines in progress, in an element that bears
   the marks of both copies, `data-full-only` and `data-brief-only`: each takes out what the other says alone.
   The card is a mail, light in both themes, and so are that line and its chip.
+
+### The suggested values, as built
+
+- `Suggestions.kt` of `core/learning/`: `suggestions(items, added, profile, made, alive)` gives for each criterion a
+  `LearnedCriterion`: its `CriterionTrial` (the counts of the replay, the level, the answers, the `verdict`), what it suggests by work
+  item, each a `Suggestion(criterion, value, share, because)`, and what became of those `Made` by the pages. `LearnedTexts` writes the text of
+  a work item, `levelOf` gives the level, `Lesson` holds what some work items teach. `alive` is called between two steps, so that
+  a training stops when the application closes.
+- `Classifier.kt`: `Closenesses` compares a text with all the others by reading its own terms once, `classifier` fits every value in the
+  same rounds. `linesOf` and `HABIT` of `Resemblance.kt` say which lines are those of a form, here and for the same work in
+  several trackers (`product.md` R21).
+- `Record.kt` of `app`: `trainSuggestions` runs in a job of its own, `Record.suggesting`, which follows the one before; `Record.suggested`
+  holds the last `LearnedValues` in memory until the base is forgotten or restored; `Record.refused` records "Not this".
+- `SuggestionsPage.kt` of `app`: `Triage.offers` gives the `Offer`s of the rows of a tracker, for "Categorise" and for the page
+  "Suggested values" alike; `suggested` writes the cell of a row, `suggestionsOrigin` the line of R63 and the panel of R66. The bulk
+  edit and this page send their changes by the same function, `send` of `BacklogEdit.kt`.
 
 ### The record of a refresh, as built
 
@@ -1974,7 +2068,7 @@ planned.
 - **Past of the releases** (R27, R64, R65), in common code: the cases and their weights (`PastReleases.kt`), the
   corrected dates and chance (`CorrectedDates.kt`). The misses are weighed percentiles, by nearest rank.
 - **Classifier** (R29), in common code (`Classifier.kt`): a fixed number of passes in a fixed order, from zero, for
-  the same bits everywhere (R16); the weight of a word is its coefficient times its value in the work item.
+  the same bits everywhere (R16): § The suggested values, as built.
 - **Origin** (R66): each figure carries an `Origin` (`Origin.kt`), filled where it is computed; the pages only write
   it, so that no page can show a figure without its origin.
 - **Selection** (R67 to R69): the reach is applied where the examples are read (`Selection.kt` for the past of the
@@ -2082,11 +2176,13 @@ instant of the comment, day, kind, project and number of what is named, sentence
 next refresh says it, and `corrected_p50` and `corrected_p85` in `learning_forecast` (R64), empty for the days before.
 A base of an older version is upgraded when it is opened, in one transaction, and keeps every row; HERMES keeps a copy of
 the file just before (R41). Version 4, which exists (`3.sqm`): `learning_prediction` (tracker, project, use, subject, day, what
-was said and what happened, as JSON, and the day it was settled; R19) and `learning_training` (tracker, project, use, instant,
+was said and what happened, as JSON, and the day it was settled; R19; for a suggested value, R29, the use is "ML8", the subject
+"<number> <label>" and what happened "applied" or "refused") and `learning_training` (tracker, project, use, instant,
 duration, what started it, seed, its report as JSON, failure; R62), whose rows hold any use. An older HERMES does not open a base of a newer version: it leaves the file as it is and records nothing during
 its run (R43). Planned, each in the migration of its wave: `learning_vector` (item, fingerprint of its text and of its
 pack, vector), `learning_model` (use, project, day, measures, state, and for R60 the vectors that moved) and
-`learning_answer` (use, item, what was proposed, applied or refused, day; "Not unusual" is one of them). None is in an
+`learning_answer` (use, item, what was proposed, applied or refused, day), for the answers that are not about a prediction, as
+"Not unusual". None is in an
 export of `exports-and-sharing.md`. The state durations of `storage.md` R20, limited to 550 days, stay what the current
 figures read. The copies are `backups/learning-<day>.db.gz`: the base itself, compressed with gzip, with the version of
 its format.
@@ -2108,25 +2204,31 @@ its format.
   /learning/training/contributions` (R68, without a field). `GET /learning/training/progress` (the right "delivery") is
   planned, for R61.
 - `GET /load` (the new right `load.read`, which no existing role gets by itself).
-- `POST /learning/answer` (the right of the page the proposal is on), for "Not this" and "Not unusual" (R47, R28).
+- `GET /categorisation/suggestions`, the page "Suggested values", which takes `tick`, a label, with the name of its tracker before it when
+  there are several, whose work items it ticks; and `POST /categorisation/suggestions`, its answers (R29, R47), under
+  the rights of `/categorisation`: `suggestion`, "<number> <label>", as many times as there are boxes ticked, with the name of the
+  tracker before the number when there are several, and `answer`, `applied` or `refused`; or, from a row of "Categorise", `refuse`,
+  one such name, with `back`. It redirects (303) to the page it was sent from, or to what a dry run holds. The "Apply" of a row is the field `suggested`
+  of `POST /categorisation/<number>`.
+- `POST /learning/answer` (the right of the page the proposal is on), planned, for "Not unusual" (R28).
 - `GET /milestones/<title>` ("delivery", `forecast.md` R35) exists, and takes `by`, a day (R48), or `due`, a day, and
   `without`, the number of a work item, as many times as there are some to take out (R49): a read.
 - `POST /work-items/<number>/blockers` (the right to write the work items), for "Add as blocker" (R51): the one
   new write, which plans the link the mirror already plans (`dependencies.md` R17).
 - `GET /milestones` ("delivery", `backlog.md` R15) takes `edit`, the number of a milestone, and `fill-state=close` (R54): a
   read. Its form is that of `POST /milestones/<id>`.
-- The other proposals use the existing `POST /categorisation/<number>`, `POST /links`, `POST /work-items/<number>` and
-  `POST /to-do/initiatives`.
+- The other proposals use the existing `POST /links` and `POST /to-do/initiatives`.
 - The profile: the `learning` object (§ Settings).
 
 ### Traceability
 
-The first eighteen rows exist; the others are planned.
+The first nineteen rows exist; the others are planned.
 
 | Req. | Code | Tests |
 |------|------|-------|
 | R1 (the switch), R2, R11 to R13, R16, R18, R19, R27, R62 (the additions), R36 and R38 (the key `enabled`) | `ScopeGrowth.kt`, `PastReleases.kt`, `Selection.kt`, `Learning.sq`, `3.sqm`, `LearningStore.kt`, `app/Record.kt`, `Additions.kt`, `LearningSwitch.kt`, `OriginPanel.kt`, `ReleasePages.kt`, `ReleasePage.kt`, `TrainingPage.kt`, `LearningPage.kt`, `SettingsPage.kt`, `Profile.kt`, `Tips.kt`, `Features.kt` | `ScopeGrowthTest.kt`, `AdditionsParityTest.kt`, `PastReleasesTest.kt`, `LearningBaseTest.kt`, `LearnedAdditionsTest.kt`, `ProfileTest.kt`, `SettingsPageTest.kt`, `TipsTest.kt` |
 | R20, R14 and R17 to R19 (the time that remains), R11 to R13, R61, R62 (its measure) | `RemainingTime.kt`, `ScopeGrowth.kt`, `CorrectedDates.kt`, `Learning.sq`, `LearningStore.kt`, `app/Record.kt`, `RemainingTimes.kt`, `Additions.kt`, `BacklogEdit.kt`, `BacklogPage.kt`, `TeamFlowPanel.kt`, `ToDoPage.kt`, `ToDoView.kt`, `TrainingPage.kt` | `RemainingTimeTest.kt`, `RemainingParityTest.kt`, `PastBudgetTest.kt`, `LearningBaseTest.kt`, `RemainingTimesTest.kt` |
+| R29, R52, R4, R11, R16, R18, R19, R47, R61 to R63 and R66 (the suggested values) | `Suggestions.kt`, `Classifier.kt`, `Resemblance.kt`, `ScopeGrowth.kt`, `app/Record.kt`, `SuggestionsPage.kt`, `CategorisationPage.kt`, `BacklogEdit.kt`, `Additions.kt`, `Features.kt` | `SuggestionsTest.kt`, `SuggestionsParityTest.kt`, `PastBudgetTest.kt`, `SuggestionsPageTest.kt`, `DryRunTest.kt` |
 | R64, R65, R10 (the weights of the releases) | `PastReleases.kt`, `CorrectedDates.kt`, `Learning.sq`, `2.sqm`, `LearningStore.kt`, `app/Record.kt`, `OriginPanel.kt`, `ReleasePages.kt`, `ReleasePage.kt`, `MilestonesPage.kt` | `PastReleasesTest.kt`, `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt`, `LearningBaseTest.kt` |
 | R48 | `CorrectedDates.kt`, `ReleaseQuestions.kt`, `ReleasePages.kt`, `ReleasePage.kt` | `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt` |
 | R49 | `Scenario.kt`, `ReleaseQuestions.kt`, `ReleasePages.kt`, `ReleasePage.kt` | `ScenarioTest.kt`, `ForecastBudgetTest.kt`, `CorrectedDatesPageTest.kt` |
@@ -2143,7 +2245,7 @@ The first eighteen rows exist; the others are planned.
 | R7 (the learning sources), R8 (a source taken out), R36 (the key `sources`) | `app/Record.kt`, `ProductReader.kt`, `LearningStore.kt`, `Learning.sq`, `LearningPage.kt`, `HeldTracker.kt`, `Profile.kt` | `SourcesTest.kt`, `LearningBaseTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt` |
 | R38, R41 (the switch, the file, its copy before an upgrade) | `app/Record.kt`, `Main.kt`, `LearningStore.kt`, `UpgradeCopies.kt` | `RecordTest.kt`, `BackupTest.kt`, `LearningBaseTest.kt`, `UpgradeCopiesTest.kt` |
 | R36 (the keys `record` and `excluded`) | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
-| R3, R4 | `core/learning/`, `app` (pages) | `LearningSwitchTest.kt`, `SuggestionsTest.kt` |
+| R3, R4 (the other proposals) | `core/learning/`, `app` (pages) | `LearningSwitchTest.kt`, `ProposalsTest.kt` |
 | R9, R10 (the examples) | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |
 | R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
 | R11 to R19, R45 to R47 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `RelativeError.kt`, `Drift.kt`, `Answers.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `LearningJobsTest.kt`, `RelativeErrorTest.kt`, `DriftTest.kt`, `AnswersTest.kt` |
@@ -2154,15 +2256,63 @@ The first eighteen rows exist; the others are planned.
 | R71 | `WorkableDay.kt`, `app` ("To do", the links, the form of a work item) | `WorkableDayTest.kt` |
 | R25, R28, R55 | `EffortEstimate.kt`, `Unusual.kt`, `Topics.kt` | `EffortEstimateTest.kt`, `UnusualTest.kt`, `TopicsTest.kt` |
 | R26 | `forecast/TeamFlow.kt`, `TeamFlowPanel.kt` | `TeamFlowTest.kt`, `RemainingTimesTest.kt` |
-| R29 to R32, R51, R52, R58, R72 | `Suggestions.kt`, `Classifier.kt`, `Resemblance.kt`, `Texts.kt`, `app` (packs) | `SuggestionsTest.kt`, `ClassifierTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
+| R31, R32, R51, R58, R72 | `Proposals.kt`, `Resemblance.kt`, `Texts.kt`, `app` (packs) | `ProposalsTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
 | R59, R60 | `Packs.kt`, `AdjustedVectors.kt`, `SubjectLabels.kt`, `app` (learning page) | `PacksTest.kt`, `AdjustedVectorsTest.kt`, `SubjectLabelsTest.kt` |
-| R61 to R63 | `TrainingPage.kt`, `LearningStore.kt`, the pages of the proposals | `TrainingPageTest.kt`, `TrainingRecordTest.kt`, `SuggestionsTest.kt` |
+| R61 to R63 | `TrainingPage.kt`, `LearningStore.kt`, the pages of the proposals | `TrainingPageTest.kt`, `TrainingRecordTest.kt`, `ProposalsTest.kt` |
 | R53 | `Finished.kt`, `app` (work items, "To do") | `FinishedTest.kt` |
 | R33, R34 | `Load.kt`, `app` (load page), the roles | `LoadTest.kt`, `RolesTest.kt` |
 | R35 to R37 | `app` (learning page), the profile | `LearningPagesTest.kt`, `ProfileTest.kt`, `GateTest.kt` |
 
 ### Decisions and pitfalls
 
+- **The missing type and theme are suggested, by the words** (2026-12-30, #222, R29). The rule was written first: right 80 % of the time,
+  on 20 % of the work items or more, and better than the most frequent value on the same ones, its interval above 0. It was read once on 15
+  public projects by criterion that no earlier measure names, on the last 300 work items of each that a person labelled after
+  they were created. A label put earlier the same day counts as not known: this check was added after the projects were opened, and
+  tunes nothing. Between brackets, 95 %.
+  - *The type*: suggested for 51 % of them [33; 68], right 86 % of the time [81; 89], where the most frequent type was right 66 %: 20 points
+    more [8; 34]. *The theme*: for 26 % [13; 40], right 85 % [80; 90], against 65 %: 21 points more [8; 42]. The served share of the
+    theme goes under the 20 % asked at the low end of its interval.
+  - *In French*, the type brings little: right 77 %, 5 points more than the most frequent one [1; 19], on 7 projects; the theme 79 %, 33
+    points more [0; 58], on 6. And 2 projects of 15 were under 70 % for the type. Hence the gate on each project (R11).
+  - *Not judged*: the work items that nobody ever labelled, as nobody knows their value.
+- **Every criterion of the profile is suggested alike, the priority among them** (2026-12-30, #222, R29, R52): one value for each work item, and each
+  criterion passes its own gate on the project. The priority was measured on 6 projects: suggested for 35 % of the work items [1; 67], right
+  87 % of the time [48; 88], where the most frequent one was right 82 %. But 466 of the 480 suggestions came from 2 projects; in the 4 others
+  it spoke for 2 % of the work items, right 8 times out of 14. So it has no code of its own: a profile that names its labels as a criterion
+  gets them suggested, most often nothing. Its measure asked for 200 categorised work items, as the theme; HERMES asks for 100, as nothing
+  tells it which criterion is the priority. No other criterion was measured, and before 50 past cases the pages say so.
+- **The release is not suggested** (2026-12-30, #222, R52): it would have been for 7 % of the work items [1; 16], right 51 % of the time [7; 68], where
+  the release of the work item put last was right 59 %.
+- **The boxes start empty, and a value ticks its own by an address** (2026-12-30, #222, R29): a type that is right 86 times out of 100, 77 in
+  French, is wrong too often to be ticked before anybody looked. Two presses answer a whole value all the same. The box of "Work items" that selects
+  every row needs a script and serves one table; an address works without, as those of the insights that open that page with rows ticked.
+- **One method for every criterion, the classifier** (2026-12-30, #222): the text had two, chosen by the replay. The share of a value among the 15
+  closest work items does as well for the theme (27 % suggested, 85 % right, 23 points more) and less for the type (48 %, 81 %, 16
+  points). One method costs a point of served share on the theme; two would ask the code to know a type from a theme, which a
+  profile does not say, and a second replay. Pitfall: the similar items were the method written for the theme before the figures were
+  read; the classifier's figures on it were read after.
+- **100 categorised work items, 200 for the themes** (2026-12-30, #222): the text had 30. From 30 to 100, the suggestions were no better than
+  the most frequent value. From 100 to 200, the type was right 80 % of the time [38; 96], the theme 44 % [0; 50]. Both numbers were read
+  on the projects of the measure, not set before.
+- **Neither the similar work items nor the probable duplicates are listed** (2026-12-30, #222, R30, R32). At the level "similar", a closeness of 0.40, 21 % of the lines
+  were the same work or related [8; 45], where 50 % was asked. From 0.80 on, 64 % of the "probable duplicates"
+  were the same work [20; 87], where 80 % was: most of the others were sisters ("export the list as PDF", "export the list as CSV").
+  The order itself is good: a known duplicate is among the first 5 for 59 % of the cases, 46 % by a search of the title's words
+  (12 points more [9; 17]). A list that a person asks for, without a claim, can be built on it.
+- **A work item that got a suggestion proves nothing** (2026-12-30, #222, R47): it is no past case, applied, refused or without answer. Leaving out the
+  applied ones alone would keep those that HERMES got wrong, and it would look worse as it is used; keeping them all, it would be
+  proven right by what it said itself. They move the level, which has to follow the answers.
+- **An answer is read on the work item, not on the button** (2026-12-30, #222, R47): a suggestion followed in the tracker, or by the list of the
+  row, was followed all the same, and an "Apply" that the dry run holds or that fails was not. Only "Not this" leaves no trace on the work item, so
+  it is recorded at once.
+- **The training of the suggested values is a job of its own** (2026-12-30, #222, R18): it takes tens of seconds on a large project, most of it for the
+  themes. In the same job, the button that turns learning on would have waited for it.
+- **Known limits of the replay** (2026-12-30, #222): the rarity of a term and the lines of a form are read once over all the work items, those that
+  came after a past case included, and a work item whose label was changed is read with the label it has now. The public figures
+  were measured without the first; what it changes was not measured.
+- **The learned weights are not shared by the trackers of a product** (2026-12-30, #222, `product.md` R40): the text asked for common weights beside
+  those of the tracker. It was not measured, and each tracker has its own labels.
 - **No work item is said to hold a release back** (2026-12-30, #220; R70 withdrawn, and with it the stake, the suggested
   order, R56, and a reason of R55). The rule was written first: the trials had to beat the best simple rule by 5
   points, and to be right half of the time; the simple rule, to beat chance by 10 points and to be right as often.
@@ -2188,8 +2338,8 @@ The first eighteen rows exist; the others are planned.
     was within 7 points. That vote had been written as information: a rule is not changed once its figures are known. It
     can be judged again, by a rule written first, on projects that this question has not read.
   - The number of work items done by the due date, as a range, was not judged, and nothing gives it any more.
-- **The chance of being late said R65 again** (2026-12-30, R22): 100 % less the corrected chance. R52 reads R65, as the insight
-  on a release that holds too much does (`insights.md` K4).
+- **The chance of being late said R65 again** (2026-12-30, R22): 100 % less the corrected chance. The insight on a
+  release that holds too much reads R65 (`insights.md` K4).
 - **The releases to close are said in one place** (2026-12-30, #220, R54): the page "Releases", where the form is. Nothing said it
   before: a release bore the chip "done" there, its own page says "Nothing remains to do in this release.", and neither the
   insights nor the tips speak of it. Set aside: "To do", which the text asked for and which holds work items, not releases; an
@@ -2847,8 +2997,6 @@ The first eighteen rows exist; the others are planned.
 - **A learning source on another tracker** than the one of the profile, with its own address and token: today a source
   is on the tracker of the profile (R7). To specify with the second provider (#46); the selection of R67 already names a
   project by its tracker and its path.
-- **The levels "similar" and "probable duplicate"** of each method, and the rule that sets them: to measure on the
-  reference base before the code of the second wave (#222).
 - **The bound on the pairs that one adjusting reads** (R60), so that a base of 100,000 work items stays within the 60 s
   of a training: to measure at the same time (#222).
 
@@ -2873,7 +3021,8 @@ To report when a wave is implemented:
   (R67).
 - `dependencies.md`, `guards.md`, `dry-run.md`: the action "Add as blocker" (R51).
 - `categorisation.md`, `links.md`, `backlog.md`, `work-queues.md`, `weekly-report.md`: the proposals, the
-  detected topics and the panel "Unusual". Done on 2026-12-30 in `backlog.md` R15 and R17 for the releases to close (R54).
+  detected topics and the panel "Unusual". Done on 2026-12-30 in `backlog.md` R15 and R17 for the releases to close (R54), and
+  in `categorisation.md` R10 and R11 and `product.md` R40 for the suggested values (R29).
 - `application-theme.md`: the navigation entries "Learning" and "Load", the page "Training" under "Learning", and its
   drawings.
 - `conformance.md`: the outputs frozen with learning off, the record on (R1, R38). The corrected dates change no
