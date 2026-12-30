@@ -153,6 +153,13 @@ class LoadTest {
         assertTrue("<a href=\"/work-items/5/edit\"" in html(), html())
     }
 
+    /** product R76: a tracker that gives no days for its work items keeps the load that is learned from its past stays. */
+    @Test
+    fun keepsTheLoadWithoutTheDates() = pages(example.copy(deliveryTracker = example.deliveryTracker.copy(dates = false)) to open + past(60)) {
+        assertEquals(listOf(lone[1], lone[2], lone[0], lone[0]), lines().map { it[2] })
+        assertTrue("learned From 60 past stays in state::doing." in said(), said())
+    }
+
     /**
      * machine-learning R33: while the time to leave a state waits for its first training, or was refused, the past stays give the load by a plain count: 10 days each are
      * 7 working days. The page says how many they are, why nothing is learned, and never "learned".
