@@ -388,7 +388,7 @@ class MilestonesPageTest {
         fun capacity(start: LocalDate, due: LocalDate) = Math.round(0.5 * Workdays.businessDaysBetween(start, due, holidays) / 5)
         val html = roadmap()
         // The line of the folded panel says what it holds: the placed releases, the ends of the axis, and what calls for attention.
-        assertTrue(html.trimStart().startsWith("<span class=\"muted\">3 releases, from 2026-01-01 to 2026-06-30 · 1 late</span></summary>"), html.take(200))
+        assertTrue(html.trimStart().startsWith("<span class=\"muted\">3 releases, from 2026-01-01 to 2026-06-30 · 1 at risk</span></summary>"), html.take(200))
         for (part in listOf(
             "<p>From 2026-01-01 to 2026-06-30. In each bar, the box is the plan of the release, filled as far as its progress; a dashed line runs from its due date to a later projected end; " +
                 "the vertical line is the current day, 2026-03-18.</p>",

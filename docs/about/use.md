@@ -475,7 +475,7 @@ a work item, the mark comes over 95 in 100. The figure stays there: read it as a
 Under the table, the folded panel "Roadmap" places the dated releases on one time axis
 and tells which ones overlap, as the table does, where a gap is left between two, and which release holds more than the
 team delivers in its window, with what to carry over to the next one; its line says how many releases are placed, and
-how many are overloaded or late. "New release", folded under it, creates one. The title of a release opens its
+how many are overloaded, overdue or at risk. "New release", folded under it, creates one. The title of a release opens its
 page, as its name does wherever HERMES says it, and the list of work items filtered on a release has a line that leads
 there. The page says its risk and its dates under its title, then answers in one sentence: when the release is probably
 done, the cautious date, and the chance to hold its due date. Under it stand the figures at the pace of the team: the
@@ -833,7 +833,7 @@ aside those of a version that counted them in another way, and says since when i
 
 Each heading of the navigation that has something to say has a card there: how
 many work items you can start, how many are blocked or not categorised, and the first thing that HERMES sees; the releases
-that are late or at risk, and the next due date with the cautious date and the chance that the page of its release gives;
+that are overdue or at risk, and the next due date with the cautious date and the chance that the page of its release gives;
 what a synchronisation in dry run would write, the requests that you have not rated, and the last synchronisation. Press a figure to open the page that shows
 these very items. When nothing waits, the card says it in words, and what your profile does not name is not there.
 

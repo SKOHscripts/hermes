@@ -161,7 +161,7 @@ class CorrectedDatesPageTest {
     private fun ongoing(report: String) = rows(report.substringAfter(">Ongoing releases</h2>")).first { "1.0" in it }.takeLast(5)
 
     /**
-     * forecast R13: for a due date that the pace holds and the past does not, the page of the release, the list, the report and the home page
+     * forecast R13: for a due date that the pace holds and the past does not, the page of the release, the list, the line of its roadmap, the report and the home page
      * say "at risk", for a project without a delivered release too. A shared view, a record turned off and a past that is not read yet keep the risk of the pace.
      */
     @Test
@@ -169,11 +169,13 @@ class CorrectedDatesPageTest {
         val due = "2026-04-20"
         fun risks(read: (String) -> String) = listOf(
             Regex("<span class=\"chip[^\"]*\">([^<]+)</span> · due on").find(read("/milestones/1.0"))!!.groupValues[1], rows(read("/milestones")).first { it[0] == "1.0" }[1],
-            ongoing(read("/report")).last().substringBefore(" %").trimEnd { it.isDigit() }.trim(), if ("Nothing is late or at risk." in visible(read("/"))) "ok" else "at risk",
+            // The projected end is before the due date, or the past alone puts it after: the line says the risk, never "late".
+            visible(read("/milestones").substringAfter(" id=\"roadmap\"").substringBefore("</summary>")).let { line -> if ("late" in line || "overdue" in line) line else if (line.endsWith(" · 1 at risk")) "at risk" else "ok" },
+            ongoing(read("/report")).last().substringBefore(" %").trimEnd { it.isDigit() }.trim(), if ("Nothing is overdue or at risk." in visible(read("/"))) "ok" else "at risk",
         )
-        for (delivered in listOf(0, 5)) assertEquals(List(4) { "at risk" }, risks { page(it, delivered, due) }, "$delivered")
+        for (delivered in listOf(0, 5)) assertEquals(List(5) { "at risk" }, risks { page(it, delivered, due) }, "$delivered")
         assertTrue("<progress class=\"watch\"" in page("/milestones", delivered = 5, due = due))
-        for (kept in listOf<(String) -> String>({ page(it, 5, due, shared = true) }, { page(it, 5, due, recorded = false) }, { page(it, 5, due, replayed = false) })) assertEquals(List(4) { "ok" }, risks(kept))
+        for (kept in listOf<(String) -> String>({ page(it, 5, due, shared = true) }, { page(it, 5, due, recorded = false) }, { page(it, 5, due, replayed = false) })) assertEquals(List(5) { "ok" }, risks(kept))
     }
 
     /**

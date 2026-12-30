@@ -406,7 +406,7 @@ random computation owes its reader: the number of trials, the seed, the history 
   first declares its start, as those of GitHub, nothing is compared, and HERMES says neither that there is an overlap or
   a gap nor that there is none. Nor does it say that no release overlaps when work remains and no end could be
   compared with a start: without a team throughput, while start dates are declared and work remains, no end is
-  projected and no overlap is found, and HERMES says that it cannot tell. A release is late when its projected end (R11) is after its due date.
+  projected and no overlap is found, and HERMES says that it cannot tell. A release spills over when its projected end (R11) is after its due date.
 - **R27.** When a release of the roadmap has a due date after its start, the capacity of its window is the
   throughput × the working days from the start, excluded, to the due date, included (R9) ÷ 5, the past part of
   the window included, given as a whole number. The release is overloaded when what remains of it (R10) exceeds
@@ -415,7 +415,8 @@ random computation owes its reader: the number of trials, the seed, the history 
 - **R28.** When the page "Releases" lists releases, a folded panel "Roadmap" follows their table (FCS-09,
   `application-theme.md` R11). Its line says "no release has a start date or a due date" without a roadmap, and
   otherwise "N releases, from <start> to <end>" ("1 release"), the two ends of the axis, followed by " · N overloaded"
-  and " · N late" when releases are. Unfolded, without a roadmap it says "No release that has work items has a start
+  when releases are, then " · N overdue" and " · N at risk", the risks that the table "Releases" gives them (R13): "overdue" is said of a release whose
+  due date has passed with work left, everywhere in HERMES, and never of one that a later projected end threatens. Unfolded, without a roadmap it says "No release that has work items has a start
   date or a due date: give one a date to place it on the roadmap." (FCS-32, whose throughput is the sentence of R16).
   Otherwise it holds a sentence with the two ends of the axis, the reading of a bar and the current day; a table of
   the placed releases: the title, which leads to the page of the release (R36), the start
@@ -428,10 +429,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   projects an end, "HERMES cannot tell: without a team throughput, no end is projected to compare with the next start
   date."; and "Rebalancing".
   A bar is a box from the start to the end, filled as far as the progress, with the month
-  ticks, a line on the current day and, for a late release, a dashed line from the due date to the projected end; its
+  ticks, a line on the current day and, for a release that spills over, a dashed line from the due date to the projected end; its
   label says the release, its dates, its progress and that projected end (FCS-29). The load reads "remaining <n>",
   then "window capacity <c>" when there is one, after "overloaded +<excess>" for an excess above 0, else "spills to
-  <projected end>" for a late release; that first part is a chip, and the bar takes its colour (`application-theme.md`
+  <projected end>" for a release that spills over; that first part is a chip, and the bar takes its colour (`application-theme.md`
   R8). "Rebalancing" gives the rule of R27 and a table of the releases whose excess is above 0: title, remaining,
   window capacity, excess, and "Carry about <excess> work items over to <next release>", linked to the inventory of
   that release, or "Move the due date or add capacity: no later release is placed." for the last one; or "No release
@@ -550,7 +551,7 @@ random computation owes its reader: the number of trials, the seed, the history 
 - R13: each rule, in order, with the 7th day and the open items that are all near-final
   (`ReadinessTest.kt::ratesTheRisk`); with corrected dates, a median after the due date, on it, before it and beyond the
   horizon, a chance under 50 % exactly when at risk, and the rules that it leaves alone
-  (`ScenarioTest.kt::ratesTheRiskByTheCorrectedMedian`); the same word on every page, and that of the pace on a shared
+  (`ScenarioTest.kt::ratesTheRiskByTheCorrectedMedian`); the same word on every page and in the line of the roadmap, and that of the pace on a shared
   view and without a record (`CorrectedDatesPageTest.kt::everyPageRatesTheRiskAsThePageOfTheReleaseReads`).
 - R14: an overlap flagged on both releases, the order of the versions, two releases of the same version, an end on
   the start day, the missing dates, and a maintenance release that starts before and after the last day of the later
@@ -769,6 +770,10 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 
 ### Decisions and pitfalls
 
+- **One word for one state** (2026-12-30, #220, R28): the line of the roadmap said "1 late" of a release that was at risk and not due yet, by its projected
+  end, beside a table and a home page that said "at risk", and in French the word was that of a due date that has passed. The line now counts the risks of
+  the table, and the home page says "overdue" as the table does. The dashed line, "spills to" and the red bar stay on the projected end (FCS-29): they
+  show a date, and do not name a state.
 - **The risk reads the corrected median when there is one** (2026-12-30, #220, R13): this reopens the rule of 2026-12-24
   below, by which nothing but the projected end fed the risk. With an invented product, the report said "ok" and "on time"
   of a release that its own top gave a chance of 24 %, and the home page did the same (#439). The corrected dates are the

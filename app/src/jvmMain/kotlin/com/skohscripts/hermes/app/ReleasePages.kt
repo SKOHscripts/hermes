@@ -528,17 +528,19 @@ internal fun FlowOrPhrasingContent.naming(says: String, name: FlowOrPhrasingCont
     +says.substringAfter(HERE)
 }
 
-/** The roadmap of the page "Releases" (forecast R28): the placed releases of the tracker [of] on one axis, their overlaps, their gaps and their overloads. */
-internal fun FlowContent.roadmap(releases: Releases, of: Reached) {
+/** The roadmap of the page "Releases" (forecast R28): the placed releases of the tracker [of] on one axis, their overlaps, their gaps and their overloads; its line counts their risks, by the [corrected] dates of the table. */
+internal fun FlowContent.roadmap(releases: Releases, corrected: Map<String, CorrectedDates>, of: Reached) {
     val placed = releases.roadmap
     val holds = if (placed == null) {
         message("roadmap.holds.none")
     } else {
-        listOfNotNull(
+        val readiness = releases.rows.associateBy { it.release }
+        val risks = placed.rows.map { riskOf(readiness.getValue(it.release), corrected[it.release]) }
+        val counted = listOf(Risk.OVERDUE, Risk.AT_RISK).mapNotNull { risk -> risks.count { it == risk }.takeIf { it > 0 }?.let { "$it ${message("readiness.risk.${risk.name.lowercase()}")}" } }
+        (listOfNotNull(
             message("roadmap.holds", placed.rows.size, "${placed.axisStart}", "${placed.axisEnd}"),
             placed.rows.count { it.excess > 0 }.takeIf { it > 0 }?.let { message("roadmap.holds.overloaded", it) },
-            placed.rows.count { it.late }.takeIf { it > 0 }?.let { message("roadmap.holds.late", it) },
-        ).joinToString(" · ")
+        ) + counted).joinToString(" · ")
     }
     fold("roadmap", message("roadmap.heading"), holds, tracker = of.name) { roadmapBody(releases, of) }
 }

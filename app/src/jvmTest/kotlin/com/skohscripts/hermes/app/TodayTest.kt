@@ -123,7 +123,7 @@ class TodayTest {
         "open work items", "open work item" -> number("Open\\s*<span class=\"mono\">(\\d+)</span>", html)
         "not updated for 30 days" -> number("(\\d+) not updated for 30 days", html)
         "seen by HERMES" -> Regex("Where this comes from").findAll(html).count()
-        "late", "at risk" -> chip(if (figure.name == "late") "overdue" else "at risk").let { risk ->
+        "overdue", "at risk" -> chip(figure.name).let { risk ->
             // The rows of the open releases when there are several, else the page of the release.
             if (figure.href == "/milestones") html.split("<tr").count { risk.containsMatchIn(it) && !chip("closed").containsMatchIn(it) } else 1.takeIf { risk.containsMatchIn(html) }
         }
@@ -172,7 +172,7 @@ class TodayTest {
                 blocked 2 /to-do
                 to categorise 1 /categorisation
                 seen by HERMES 1 /insights
-                late 1 /milestones/0.1
+                overdue 1 /milestones/0.1
                 at risk 1 /milestones/0.2
                 next due date, 0.2 2026-03-20 /milestones/0.2
                 write held back 1 /sync/held
@@ -181,7 +181,7 @@ class TodayTest {
                 """.trimIndent(),
                 said(figures),
             )
-            assertEquals("0.1", figures.getValue("late").note)
+            assertEquals("0.1", figures.getValue("overdue").note)
             assertEquals("1 failed", figures.getValue("last synchronisation").note)
             assertTrue("#8 holds 3 open work items." in visible(cards(html).getValue("Steer")), html)
             // The projected end stands with its chance, the one that the page of the release gives (forecast R34).
@@ -198,7 +198,7 @@ class TodayTest {
     fun aShortProfileHasItsFigures() {
         cache(short)
         pages(reached(short)) { client, _ ->
-            assertEquals("open work items 8 /work-items\nnot updated for 30 days 8 /work-items#hygiene\nlate 1 /milestones/0.1\nat risk 1 /milestones/0.2\nnext due date, 0.2 2026-03-20 /milestones/0.2", said(client.followed()))
+            assertEquals("open work items 8 /work-items\nnot updated for 30 days 8 /work-items#hygiene\noverdue 1 /milestones/0.1\nat risk 1 /milestones/0.2\nnext due date, 0.2 2026-03-20 /milestones/0.2", said(client.followed()))
             assertEquals(listOf("Steer", "Deliver"), cards(client.page("/")).keys.toList())
         }
     }
@@ -212,7 +212,7 @@ class TodayTest {
         cache(lib, DemoData.workItems.filter { it.number != 10L }, listOf(Milestone(3, "2.0", true, dueDate = "2027-12-31")))
         pages(reached(app, lib)) { client, _ ->
             assertEquals(
-                "to start 4 /to-do#queue-next-to-start\nblocked 3 /to-do\nto categorise 2 /categorisation\nseen by HERMES 1 /insights\nlate 1 /milestones/app/0.1\nat risk 1 /milestones/app/0.2\nnext due date, 0.2 · app 2026-03-20 /milestones/app/0.2",
+                "to start 4 /to-do#queue-next-to-start\nblocked 3 /to-do\nto categorise 2 /categorisation\nseen by HERMES 1 /insights\noverdue 1 /milestones/app/0.1\nat risk 1 /milestones/app/0.2\nnext due date, 0.2 · app 2026-03-20 /milestones/app/0.2",
                 said(client.followed()),
             )
         }
@@ -242,14 +242,14 @@ class TodayTest {
             val seen = Permission.entries.associate { it.key to client.followed("$SESSION_COOKIE=${roles.cookie(it.key)}").keys.toList() }
             assertEquals(listOf("requests without my rating"), seen.getValue("links.read"))
             assertEquals(listOf("last synchronisation"), seen.getValue("history.read"))
-            assertTrue(seen.getValue("delivery.read").containsAll(listOf("to start", "late")), "$seen")
+            assertTrue(seen.getValue("delivery.read").containsAll(listOf("to start", "overdue")), "$seen")
             assertEquals(emptyList(), seen.getValue("settings.own"))
             val none = client.page("/", "$SESSION_COOKIE=${roles.cookie("settings.own")}")
             assertEquals(emptyMap(), cards(none))
             assertTrue(Regex("<details class=\"fold\" id=\"pages\" open=").containsMatchIn(none), none)
             assertFalse(" · last refresh " in visible(none), none)
             val shared = "$SHARED_COOKIE=${share.cookie()}"
-            assertEquals(listOf("late", "at risk", "next due date, 0.2", "requests without my rating"), client.followed(shared).keys.toList())
+            assertEquals(listOf("overdue", "at risk", "next due date, 0.2", "requests without my rating"), client.followed(shared).keys.toList())
             assertFalse("holds 3 open work items" in client.page("/", shared))
         }
         // Without a label the shared view has a card of the work items, and still nothing of what HERMES sees (insights R3).
@@ -271,7 +271,7 @@ class TodayTest {
         cache(example, open, titles.mapIndexed { index, title -> Milestone(index + 1L, title, title != "0.5", dueDate = dates[index]) })
         pages(reached(example)) { client, _ ->
             val figures = client.followed()
-            assertEquals(listOf("2 /milestones 0.1, 0.2", "2 /milestones 0.3, 0.4"), listOf("late", "at risk").map { name -> figures.getValue(name).let { "${it.value} ${it.href} ${it.note}" } })
+            assertEquals(listOf("2 /milestones 0.1, 0.2", "2 /milestones 0.3, 0.4"), listOf("overdue", "at risk").map { name -> figures.getValue(name).let { "${it.value} ${it.href} ${it.note}" } })
         }
     }
 
@@ -283,7 +283,7 @@ class TodayTest {
         pages(reached(example)) { client, _ ->
             val cards = cards(client.page("/"))
             assertEquals("Steer Nothing is ready to start. No work item marked as blocked is waiting. Every open work item is categorised. HERMES has nothing to point out.", visible(cards.getValue("Steer")))
-            assertTrue("Nothing is late or at risk." in visible(cards.getValue("Deliver")), cards.getValue("Deliver"))
+            assertTrue("Nothing is overdue or at risk." in visible(cards.getValue("Deliver")), cards.getValue("Deliver"))
             assertNull(cards["Connect"])
         }
         // Without a due date, nothing says that a release is in time.

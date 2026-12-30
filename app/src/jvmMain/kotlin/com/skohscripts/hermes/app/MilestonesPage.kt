@@ -154,7 +154,7 @@ internal fun Application.milestonesPage(
                         for (one in shown) one.learned?.sentence(one.correction, one.releases.rows.any { it.forecastP50 != null })?.let { p(SECONDARY) { +one.of.said(it) } }
                         releaseTable(shown, kept, book?.joined.orEmpty())
                         for (one in shown) if (one.releases.rows.isNotEmpty()) origins(one)
-                        for (one in shown) if (one.releases.rows.isNotEmpty()) roadmap(one.releases, one.of)
+                        for (one in shown) if (one.releases.rows.isNotEmpty()) roadmap(one.releases, one.corrected, one.of)
                     }
                     for (one in shown) if (one.of.tracker.writes) {
                         fold("new-milestone", message("milestones.new"), message("milestones.new.holds"), tracker = one.of.name) { milestoneForm(keeping(kept, one.of.at("/milestones")), null, one.of.tracker) }
