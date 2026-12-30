@@ -239,11 +239,11 @@ class HomePageTest {
             }
             shown
         }
-        assertEquals(listOf("Filter and search the work items", "Read the project again", "Edit a work item", "Edit several work items at once", "and 5 more"), whole[0]["Work items"])
+        assertEquals(listOf("Filter and search the work items", "Read the project again", "Edit a work item", "Edit several work items at once", "and 6 more"), whole[0]["Work items"])
         assertEquals(listOf("Read the report of the week", "See what moved since last time"), whole[0]["Report"])
-        assertEquals(listOf("Filter and search the work items", "Read the project again", "See where the work waits", "See what each blocked item waits for", "and 2 more"), whole[1]["Work items"])
+        assertEquals(listOf("Filter and search the work items", "Read the project again", "See where the work waits", "See that a work item is stuck", "and 3 more"), whole[1]["Work items"])
         assertEquals(listOf("Needs the right: Links: read"), whole[1]["Links"])
-        assertEquals(listOf("Filter and search the work items", "See where the work waits", "See what each blocked item waits for", "Find the stale and incomplete items", "Export the list as CSV"), whole[2]["Work items"])
+        assertEquals(listOf("Filter and search the work items", "See where the work waits", "See that a work item is stuck", "See what each blocked item waits for", "Find the stale and incomplete items", "Export the list as CSV"), whole[2]["Work items"])
 
         assertEquals(listOf("The profile names no request tracker · Settings"), small[0]["Links"])
         assertEquals(listOf("The profile has no dependencies.themes · Settings"), small[0]["Themes"])
@@ -302,7 +302,7 @@ class HomePageTest {
         // The tiles stand under the headings of the navigation, the home page aside.
         assertEquals(listOf("Steer" to 5, "Deliver" to 2, "Connect" to 3, "Report" to 1, "Set up" to 3), groups(html))
         assertTrue(all.all { Regex("<p>[^<]+</p>\\s*<ul>\\s*(<li>.+?</li>\\s*)+</ul>").containsMatchIn(it) }, html)
-        assertTrue("<p>The work items of the project, as the last refresh read them.</p>" in all[2] && "<li><a href=\"/features#work-items\">and 5 more</a></li>" in all[2], all[2])
+        assertTrue("<p>The work items of the project, as the last refresh read them.</p>" in all[2] && "<li><a href=\"/features#work-items\">and 6 more</a></li>" in all[2], all[2])
 
         // A role sees every tile; the one of a page it may not read is no link and names the right.
         roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password"), "reader" to roles.role(listOf(Permission.LINKS_READ), "reader-password")))

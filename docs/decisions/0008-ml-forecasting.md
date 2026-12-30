@@ -45,6 +45,10 @@ _ML3 changed on 2026-12-30 (#220): the chance of a release is the corrected one,
 50 public projects, the work item it named was among the last ones closed no more often than the oldest open one
 ([`machine-learning.md`](../spec/machine-learning.md) R22, R70)._
 
+_ML4 changed on 2026-12-30 (#221): it is the age in the state beside the past stays in that state, a count
+([`forecast.md`](../spec/forecast.md) R23), and the probability of finishing within N days is withdrawn: on 28 public
+projects, the curve read at 7 days said 49 % where 63 % left._
+
 Later candidates, not forecasts strictly speaking: theme or label suggestions on the categorisation page, and smarter
 suggested themes in WALL-E reminders (BOT-04).
 

@@ -262,6 +262,7 @@ no value of its own and nothing fetched from elsewhere.
   | "Releases" | title, progress, edit | risk, projected end | due date | remaining, cautious date | the tracker when the product has several |
   | "Themes" | name, progress, edit | open | by state | the tracker when the product has several | |
   | "Categorise" | work item, fix | score | the tracker when the product has several | author, created | |
+  | "Stuck work items" | item, age, level | state | release, first day to leave the state | second day | |
   | "Product", trackers | tracker, open | closed, next release | access, last reading | provider | |
   | "Product", waiting | item, blocked by, days | state, release | assignee | | |
   | the releases of the product | name, probable end | progress, remaining, due date | scope growth | state | trackers |

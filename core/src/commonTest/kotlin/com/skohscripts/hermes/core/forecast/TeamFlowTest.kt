@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.core.forecast
 
+import com.skohscripts.hermes.core.backlog.StateDuration
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -60,7 +61,7 @@ class TeamFlowTest {
         assertEquals(emptyList(), stateBottlenecks(listOf(item(10, "ready", null)), states, nearFinal, today))
     }
 
-    /** forecast R23: the open upstream items by age since their entry day, or their creation, the oldest listed first, each rated against the two thresholds, and the counts of them all. */
+    /** forecast R23: the open upstream items by age since their entry day, or their creation, the oldest listed first, each rated against the two thresholds of the delivery time, and the counts of them all. */
     @Test
     fun ratesTheStuckItems() {
         fun item(id: Long, state: String?, since: String? = null, created: String? = null, open: Boolean = true, release: String? = null) =
@@ -80,11 +81,42 @@ class TeamFlowTest {
             ),
             stuck.rows,
         )
-        assertEquals(mapOf(AgeLevel.BEYOND_P85 to 1, AgeLevel.BEYOND_MEDIAN to 2, AgeLevel.WITHIN_BOUNDS to 2) to 5, stuck.counts to stuck.total)
+        assertEquals(mapOf(AgeLevel.UNUSUAL to 0, AgeLevel.BEYOND_P85 to 1, AgeLevel.BEYOND_MEDIAN to 2, AgeLevel.WITHIN_BOUNDS to 2) to 5, stuck.counts to stuck.total)
         // The counts cover every item, whatever the number listed.
         val two = stuckItems(items, nearFinal, today, 10.0, 30.0, 2)
         assertEquals(Triple(listOf(1L, 3L), stuck.counts, 5), Triple(two.rows.map { it.item }, two.counts, two.total))
-        assertEquals(listOf(0, 3, 2), stuckItems(items, nearFinal, today, 10.0, null).counts.values.toList())
-        assertEquals(listOf(0, 0, 5), stuckItems(items, nearFinal, today, null, null).counts.values.toList())
+        assertEquals(listOf(0, 0, 3, 2), stuckItems(items, nearFinal, today, 10.0, null).counts.values.toList())
+        assertEquals(listOf(0, 0, 0, 5), stuckItems(items, nearFinal, today, null, null).counts.values.toList())
+    }
+
+    /**
+     * forecast R23: an age is judged beside the past stays in its state, the closings there included, from 20 of them on; with fewer, or without the
+     * day the item entered its state, beside the delivery time. The furthest level comes first, a younger one before an older one.
+     */
+    @Test
+    fun judgesAnAgeByItsState() {
+        fun item(id: Long, state: String?, since: String?, closed: String? = null) = FlowItem(id, closed == null, closed, state, since, createdAt = "2026-01-10T08:00:00Z")
+        // 1 to 18 days, then two work items closed in the state after 19 and 20 days.
+        val left = (1..18).map { StateDuration("doing", it) }
+        val closed = listOf(item(101, "Doing", "2026-02-01", "2026-02-20T08:00:00Z"), item(102, "doing", "2026-02-01", "2026-02-21T08:00:00Z"))
+        val doing = UsualStay(20, median = 10, p85 = 17, p90 = 18)
+        // Not counted: a stay of 0 days, one that ended too long ago, one without its first day or its state, and a state of 19 stays.
+        val rest = listOf(item(103, "doing", "2026-02-01", "2026-02-01T08:00:00Z"), item(104, "doing", "2024-05-01", "2024-06-01T08:00:00Z"), item(105, "doing", null, "2026-02-01T08:00:00Z"), item(106, null, "2026-01-01", "2026-02-01T08:00:00Z"))
+        val usual = usualStays(left + StateDuration("doing", 0) + (1..19).map { StateDuration("ready", it) }, closed + rest, today)
+        assertEquals(mapOf("doing" to doing), usual)
+        assertEquals(emptyMap(), usualStays(left, closed.take(1), today))
+        assertEquals(
+            listOf(AgeLevel.WITHIN_BOUNDS, AgeLevel.BEYOND_MEDIAN, AgeLevel.BEYOND_MEDIAN, AgeLevel.BEYOND_P85, AgeLevel.UNUSUAL),
+            listOf(10, 11, 17, 18, 19).map(doing::level),
+        )
+        val stuck = stuckItems(listOf(item(1, "ready", "2026-02-06"), item(2, "DOING", "2026-02-27"), item(3, "doing", null), item(4, "doing", "2026-03-08")), nearFinal, today, 10.0, 30.0, usual = usual)
+        assertEquals(
+            listOf(
+                StuckItem(2, "DOING", null, 19, AgeLevel.UNUSUAL, doing), StuckItem(3, "doing", null, 67, AgeLevel.BEYOND_P85), StuckItem(1, "ready", null, 40, AgeLevel.BEYOND_P85),
+                StuckItem(4, "doing", null, 10, AgeLevel.WITHIN_BOUNDS, doing),
+            ),
+            stuck.rows,
+        )
+        assertEquals(listOf(1, 2, 0, 1), stuck.counts.values.toList())
     }
 }

@@ -53,7 +53,7 @@ learn from its other trackers first, the reach "the projects of the product" (R6
 own past being `product.md` R37 to R39 (#259); and, once measured, the work items that a release waits for, the chance
 of being late and the suggested order are withdrawn (R22, R56, R70); and the page "Releases" says which releases are to
 close, learning on or off (R54); and what moved, on the home page, in the weekly report and on the page of a release
-(R50, #221). The second, on 2026-12-24 (#218): the base in its own
+(R50, #221); and the age of a work item judged beside the past stays in its state, learning on or off, the learned chance to leave it being withdrawn (R26, #221). The second, on 2026-12-24 (#218): the base in its own
 file (R41), the work items and the events that a refresh shows (R5, R6), the history of the tracker with its real days
 and its first reading in the background, the closed work items first (R6, R57), the comments people wrote and what the
 texts mention (R39, R40), the learning sources (R7), the forecast of each open release at each refresh (the second
@@ -334,7 +334,9 @@ a person applies.
   days, 180 at most: beyond, HERMES says so and names no day.
   - **On the form of a work item** (`backlog.md` R8), under its title: "<state> for <n> days. One chance in two that it leaves
     this state by <day>, 85 in 100 by <day>." and "One chance in two that it is closed by <day>, about 8 in 10 by <day>.",
-    each marked "learned", with what such days were worth and what they rest on, then the panel of R66. **In the table of the
+    each marked "learned", with what such days were worth and what they rest on, then the panel of R66. From 20 past stays in this
+    state on, the count of `forecast.md` R23 stands first and gives the age, which the first sentence then leaves out; when the days are
+    not shown (R11), this count stays, with the reason under it. **In the table of the
     stuck work items** (`forecast.md` R24), two columns, the two days to leave the state. **On the lines of "To do"** that are
     in progress (`work-queues.md` R27), the first sentence, under the title, that no copy takes.
   - HERMES never writes "at the latest", as one work item in six goes past the second day, nor "probably around", as the real
@@ -431,9 +433,10 @@ a person applies.
 
 - **R25.** (ML6) When a work item has no weight, HERMES suggests its effort as a range, from the weights of
   comparable work items. It is shown as a suggestion and never written (R4).
-- **R26.** (ML4) When an open work item is in a workflow state, HERMES gives the chance that it leaves the state
-  within 7 days (by default, at least 1), given its age in it; an age beyond the 90th percentile of the comparable
-  stays is "unusually long". Both stand next to the levels of `forecast.md` R23.
+- **R26.** (ML4) When an open work item is in a workflow state, its age in it is judged beside the past stays in that state,
+  one above 90 % of them being "unusually long": a count, with learning on or off, that `forecast.md` R23 describes, with what it was worth on
+  public projects. (The learned chance that it leaves the state within 7 days is withdrawn on 2026-12-30, once measured: § Decisions and
+  pitfalls. The two days of R20 were judged apart, and stay.)
 - **R27.** (ML5) When a release is open, with 3 work items or more left to do, HERMES gives the work items that will still
   be added to it before its end, as a range, learned on what the delivered releases of its own project gained, beside
   public ones (§ What will still be added). The page of the release says it in one sentence, under its answer. When the
@@ -747,7 +750,7 @@ near-final state and the day it is closed, each next to the due date. The two re
 - **Comparable work items**: the 30 examples (at least 5) that resemble a work item most. The resemblance, from 0 to
   1, weighs the same type, the same theme, the same priority, the same project, the same rank of workflow state,
   close weights, and the resemblance of the texts (R32). The weights of these factors are fixed, in § Design. For a
-  duration (R20, R26), only the project and the rank of the workflow state count.
+  duration (R20), only the project and the rank of the workflow state count.
 - **Miss**: what a release really took, over what such a release usually takes: the days from a day to its end, over
   those that § The past of the releases counts from that day. 2 means twice as long.
 - **Corrected**: said of a date or a chance that HERMES reads on what past releases really took, and not on the pace of
@@ -1247,7 +1250,6 @@ The replay of R11 compares the learned method with the current one on one measur
 |---|---|---|
 | ML1, remaining time (R20) | the best of three simple counts (§ The time that remains) | quantile loss of the P50 and the P85, on the logarithm of the days that remained, 180 at most; one vote for each work item open on a day |
 | Corrected dates (R64) | the forecast by throughput (`forecast.md` R12) | shown without a gate; the panel "Where this comes from" gives how often the P50 and the P85 held, before and after correction |
-| ML4, leaving a state (R26) | the levels of `forecast.md` R23, read as a chance of 0, 0.5 or 1 | mean squared gap between the chance to leave within 7 days and what happened (0 or 1) |
 | ML5, additions (R27) | the share that past releases gained, as a range (§ What will still be added) | quantile loss of the P50 and the P90, on the logarithm of 1 and the additions, by release |
 | ML6, effort (R25) | the median weight of the project | gap between the P50 and the real weight |
 | ML8, categorisation (R29) | the most frequent value of the criterion | share of right suggestions, higher is better; 0.8 at least, on 20 % of the cases or more |
@@ -1259,7 +1261,7 @@ The replay of R11 compares the learned method with the current one on one measur
 
 ML7 (progress), ML10 (unusual) and ML12 (load) have no measure of their own: each is shown when the uses it rests on are
 (ML1 and ML6; the use of each reason; ML1). ML16 (detected topics) counts links, and has nothing to measure. ML3 is
-withdrawn (R22).
+withdrawn (R22), and ML4 is a count (R26).
 
 ML17 (what moved, R50) is a fact and passes no gate. What its mark is worth was measured once, on 2026-12-30, on the public
 projects that gave no constant to the corrected dates, by a rule written before the first run: 521 releases of 51 projects,
@@ -1303,7 +1305,6 @@ nothing is not accepted.
 | `replay` | resolved cases replayed (R11) | 300 | 50 or more |
 | `margin` | how much better the learned method must be (R11) | 0.05 | 0 to 0.5 |
 | `seed` | seed of every draw (R16) | 1234 | |
-| `stuckDays` | days of R26 | 7 | 1 or more |
 | `driftFactor` | growth of the error that marks a model as drifting (R46) | 1.5 | 1.1 or more |
 | `ageingDays` | days after which an ageing example weighs half (R46) | 180 | 30 or more |
 | `textModel` | use the packs in place (R32) | `true` | |
@@ -1318,7 +1319,7 @@ nothing is not accepted.
   page, which says what is recorded and how to turn learning on (R35).
 - **The record off**: the base stays as it is, the learning page says so, and learning cannot be turned on (R38).
 - **An empty base, or too little history**: every use is "waiting for history"; the pages show the current figures.
-- **A project without workflow states in its profile**: ML1 and ML4 give the time from creation to closing only; "Training"
+- **A project without workflow states in its profile**: ML1 gives the time from creation to closing only; "Training"
   says of the uses that need states "needs workflow states".
 - **A state that no work item has left yet**, or none over the last 730 days, or a project without a closed one: no time that remains (R20), as the public
   stays alone were never judged.
@@ -1678,7 +1679,8 @@ the others are planned.
   (`MovedTest.kt::followsEachRefresh`).
 - R19, R50: once the whole history was read, the forecasts of the day are recorded again
   (`HistoryReadingTest.kt::recordsTheForecastsOfTheDayAgain`).
-- R25, R26: `EffortEstimateTest.kt::suggestsWithoutWriting`, `StuckTest.kt::givesTheChanceOfLeaving`.
+- R25: `EffortEstimateTest.kt::suggestsWithoutWriting`.
+- R26: the levels, by the tests of `forecast.md` R23 (`TeamFlowTest.kt::judgesAnAgeByItsState`).
 - R27: what each case gained, then the same figures as the measure on 200 cases of the projects set aside
   (`PastReleasesTest.kt::countsWhatIsAdded`, `AdditionsParityTest.kt::givesWhatWasMeasured`).
 - R28: each reason and its dismissal (`UnusualTest.kt::listsEachReason`, `UnusualTest.kt::remembersNotUnusual`).
@@ -1965,7 +1967,7 @@ planned.
   the adjustment of the ranges (`Gate.kt`, `Calibration.kt`), the relative error and the two drifts
   (`RelativeError.kt`, `Drift.kt`), the mentions read in a text (`Mentions.kt`), the answers and the share they set
   (`Answers.kt`), and one file by use (`RemainingTime.kt`, `Progress.kt`,
-  `Stuck.kt`, `EffortEstimate.kt`, `Unusual.kt`, `Suggestions.kt`, `Finished.kt`,
+  `EffortEstimate.kt`, `Unusual.kt`, `Suggestions.kt`, `Finished.kt`,
   `Topics.kt`, `Load.kt`).
 - **Remaining time** (R20): § The time that remains, as built. A stay has no resemblance (decision 0018).
 - **Past of the releases** (R27, R64, R65), in common code: the cases and their weights (`PastReleases.kt`), the
@@ -1999,7 +2001,7 @@ planned.
   the background reading of the older comments, the background training on `Dispatchers.Default`, the columns and
   panels added to the existing pages.
 - **Shared with Kairos**: four calculations come from the module `forecast` of SKOHscripts/wip, compiled into `core`
-  (its decision 0007, #277), and no use writes one of them again: the survival curve with its censored stays (R26), the weighed percentile of the misses (R27, R64, R65), the generator drawn from an identity (R71) and the
+  (its decision 0007, #277), and no use writes one of them again: the survival curve with its censored stays (no use yet: `forecast.md` R23 says what it would change), the weighed percentile of the misses (R27, R64, R65), the generator drawn from an identity (R71) and the
   rank of a percentile. The time that remains (R20) reads the rank alone: the shared curve takes neither a stay seen from a certain age
   on nor public stays at each age (§ Decisions and pitfalls). The method (a gate on the person's own history, ranges checked against reality, a Monte Carlo by
   effort) is the one of Kairos's duration model; what reads the data of one tool stays in that tool.
@@ -2149,7 +2151,8 @@ The first eighteen rows exist; the others are planned.
 | R66 (the scope growth, the other learned figures, the proposals) | `Origin.kt`, `app` (every page with a figure or a proposal) | `OriginTest.kt` |
 | R69, R67 and R68 (the texts, the other uses) | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `TrainingRecordTest.kt` |
 | R71 | `WorkableDay.kt`, `app` ("To do", the links, the form of a work item) | `WorkableDayTest.kt` |
-| R25, R26, R28, R55 | `EffortEstimate.kt`, `Stuck.kt`, `Unusual.kt`, `Topics.kt` | `EffortEstimateTest.kt`, `StuckTest.kt`, `UnusualTest.kt`, `TopicsTest.kt` |
+| R25, R28, R55 | `EffortEstimate.kt`, `Unusual.kt`, `Topics.kt` | `EffortEstimateTest.kt`, `UnusualTest.kt`, `TopicsTest.kt` |
+| R26 | `forecast/TeamFlow.kt`, `TeamFlowPanel.kt` | `TeamFlowTest.kt`, `RemainingTimesTest.kt` |
 | R29 to R32, R51, R52, R58, R72 | `Suggestions.kt`, `Classifier.kt`, `Resemblance.kt`, `Texts.kt`, `app` (packs) | `SuggestionsTest.kt`, `ClassifierTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
 | R59, R60 | `Packs.kt`, `AdjustedVectors.kt`, `SubjectLabels.kt`, `app` (learning page) | `PacksTest.kt`, `AdjustedVectorsTest.kt`, `SubjectLabelsTest.kt` |
 | R61 to R63 | `TrainingPage.kt`, `LearningStore.kt`, the pages of the proposals | `TrainingPageTest.kt`, `TrainingRecordTest.kt`, `SuggestionsTest.kt` |
@@ -2213,6 +2216,11 @@ The first eighteen rows exist; the others are planned.
   itself, in 30 lines. To move to wip the day Kairos needs it.
 - **The stays of the project alone** (2026-12-30, R10, R20): the states of two projects are not named alike, and pooling them by rank was
   not measured. Hence no reach in "What the models learn from".
+- **No chance to leave a state within 7 days** (2026-12-30, #221, R26). On 28 public projects, 142,110 cases, the curve of R20 read at 7 days came
+  7 % closer to what happened than the share of the work items that left the state within 7 days in the past [0.5; 14], and in 24 of them.
+  But its figure does not hold: where it said 49 %, 63 % left. On 7 new projects it did worse than that share, because of one of 66 cases.
+  Set aside too: that share as a sentence, which says the same of a work item that came today and of one that has waited for a month, and
+  said 69 % where 95 % left in that small project. With it goes the key `stuckDays`, never read.
 - **No sentence for the state of a work item opened again with its label** (2026-12-30, R20): its day of entry is that before the
   closing, and its age would count the days it was closed.
 

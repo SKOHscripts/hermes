@@ -1,5 +1,8 @@
 package com.skohscripts.hermes.core.forecast
 
+import com.skohscripts.hermes.core.backlog.DURATION_KEPT_DAYS
+import com.skohscripts.hermes.core.backlog.StateDuration
+import com.skohscripts.wip.forecast.Percentiles
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlin.math.round
@@ -9,8 +12,11 @@ import kotlin.time.Instant
 /** The share of the delivered work items that the delivery time covers (forecast R21). */
 const val DELIVERY_TARGET = 0.85
 
-/** The stuck work items listed, the oldest first (forecast R23). */
+/** The stuck work items listed, the furthest level first (forecast R23). */
 const val STUCK_LISTED = 20
+
+/** The past stays in a state from which an age is judged beside them (forecast R23). */
+const val FEWEST_STAYS = 20
 
 /**
  * The delivery time of a team (forecast R21): [targetPercent] % of its [sampleSize] delivered work items took
@@ -75,30 +81,65 @@ fun stateBottlenecks(items: List<FlowItem>, workflowStates: List<String>, nearFi
     return rows.map { it.copy(bottleneck = worst > 0 && it.medianDays == worst) }
 }
 
-/** How the age of an open work item compares with the delivery time (forecast R23). */
-enum class AgeLevel { BEYOND_P85, BEYOND_MEDIAN, WITHIN_BOUNDS }
+/** How the age of an open work item compares with the past stays in its state, or with the delivery time (forecast R23), the furthest first. */
+enum class AgeLevel { UNUSUAL, BEYOND_P85, BEYOND_MEDIAN, WITHIN_BOUNDS }
 
-/** An open upstream work item and the days since it entered its [state] (forecast R23). */
-data class StuckItem(val item: Long, val state: String, val release: String?, val ageDays: Int, val level: AgeLevel)
+/** What the [count] past stays in a workflow state lasted (forecast R23): half of them [median] days at most, 85 in 100 [p85], 9 in 10 [p90]. */
+data class UsualStay(val count: Int, val median: Int, val p85: Int, val p90: Int) {
+    fun level(ageDays: Int): AgeLevel = when {
+        ageDays > p90 -> AgeLevel.UNUSUAL
+        ageDays > p85 -> AgeLevel.BEYOND_P85
+        ageDays > median -> AgeLevel.BEYOND_MEDIAN
+        else -> AgeLevel.WITHIN_BOUNDS
+    }
+}
+
+/**
+ * What the past stays lasted in each workflow state, named in lower case, that has [FEWEST_STAYS] of them (forecast R23): the recorded
+ * [durations], and the [items] closed in a state over the days that those are kept, [today] included. A stay of 0 days counts for nothing.
+ */
+fun usualStays(durations: List<StateDuration>, items: List<FlowItem>, today: LocalDate): Map<String, UsualStay> {
+    // No duration is recorded for one closed with its label still on (storage R20): it left no state.
+    val closed = items.filter { !it.open }.mapNotNull { item ->
+        val state = item.workflowState ?: return@mapNotNull null
+        val entered = day(item.stateSince) ?: return@mapNotNull null
+        val left = day(item.closedAt)?.takeIf { it.daysUntil(today) <= DURATION_KEPT_DAYS } ?: return@mapNotNull null
+        StateDuration(state, entered.daysUntil(left))
+    }
+    return (durations + closed).filter { it.days > 0 }.groupBy({ it.state.lowercase() }, { it.days }).filterValues { it.size >= FEWEST_STAYS }.mapValues { (_, stays) ->
+        val sorted = stays.sorted()
+        fun at(percent: Int) = sorted[Percentiles.rank(sorted.size, percent) - 1]
+        UsualStay(sorted.size, at(50), at(85), at(90))
+    }
+}
+
+/** An open upstream work item and the days since it entered its [state] (forecast R23), judged beside the [usual] stay there, or the delivery time without it. */
+data class StuckItem(val item: Long, val state: String, val release: String?, val ageDays: Int, val level: AgeLevel, val usual: UsualStay? = null)
 
 /** The [rows] listed of the [total] open upstream work items, and the [counts] of them all by level (forecast R23). */
 class StuckItems(val rows: List<StuckItem>, val counts: Map<AgeLevel, Int>, val total: Int)
 
 /**
- * The open [items] in a state that is not near-final, by the days on [today] since they entered it, or since their
- * creation when that day is unknown, the oldest [listed] first (forecast R23). An age above [p85] is beyond it,
- * else one above [p50] is beyond the median; without a threshold its level is not reached.
+ * The open [items] in a state that is not near-final, by the days on [today] since they entered it, or since their creation when that day is
+ * unknown, the furthest level then the oldest first, [listed] of them (forecast R23). An age is judged beside the [usual] stay in the state.
+ * Without it, or without the day of entry, one above [p85] is beyond it, else one above [p50] is beyond the median; without a threshold its
+ * level is not reached.
  */
-fun stuckItems(items: List<FlowItem>, nearFinalStates: List<String>, today: LocalDate, p50: Double?, p85: Double?, listed: Int = STUCK_LISTED): StuckItems {
+fun stuckItems(
+    items: List<FlowItem>, nearFinalStates: List<String>, today: LocalDate, p50: Double?, p85: Double?, listed: Int = STUCK_LISTED, usual: Map<String, UsualStay> = emptyMap(),
+): StuckItems {
     val rows = items.mapNotNull { item ->
         val state = item.workflowState?.takeIf { item.open && nearFinalStates.none { near -> near.equals(it, ignoreCase = true) } } ?: return@mapNotNull null
-        val age = (day(item.stateSince) ?: day(item.createdAt))?.daysUntil(today) ?: return@mapNotNull null
+        val entered = day(item.stateSince)
+        val age = (entered ?: day(item.createdAt))?.daysUntil(today) ?: return@mapNotNull null
+        val stay = if (entered == null) null else usual[state.lowercase()]
         val level = when {
+            stay != null -> stay.level(age)
             p85 != null && age > p85 -> AgeLevel.BEYOND_P85
             p50 != null && age > p50 -> AgeLevel.BEYOND_MEDIAN
             else -> AgeLevel.WITHIN_BOUNDS
         }
-        StuckItem(item.id, state, item.release, age, level)
-    }.sortedByDescending { it.ageDays }
+        StuckItem(item.id, state, item.release, age, level, stay)
+    }.sortedWith(compareBy<StuckItem> { it.level }.thenByDescending { it.ageDays })
     return StuckItems(rows.take(listed), AgeLevel.entries.associateWith { level -> rows.count { it.level == level } }, rows.size)
 }
