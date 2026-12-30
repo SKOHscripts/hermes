@@ -121,7 +121,7 @@ class TrendsPageTest {
         assertInOrder(
             never, "52 open work items that nobody planned are 6 months old or more: at that age, 4 of 100 were done within the next 6 months here.", "They are 80 % of the open work.", "Go through them: close them, or give them a release.",
             "Right 93 times of 100 on public projects; without this sign, the same came true 75 times of 100: not measured here yet", "Tick the 50 oldest", "Where this comes from",
-            "Of the 49 work items that reached 6 months here, 2 were done within the 180 days that followed. Those in a release, in progress or put off are not counted.", "and 32 more",
+            "Of the 49 work items that reached 6 months here, 2 were done within the 180 days that followed. Those in a release, in progress, put off, or that another open work item waits for are not counted.", "and 32 more",
         )
         assertInOrder(
             slow, "\"reports\" takes longer: 26 % of its work items are done within 90 days, for 85 % of the others.", "At the pace of the others, 17 more of its 30 work items of the last 2 years would have been done within 90 days.",

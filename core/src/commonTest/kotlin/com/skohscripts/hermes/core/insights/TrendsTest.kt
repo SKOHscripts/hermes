@@ -93,11 +93,32 @@ class TrendsTest {
         assertEquals(0, (signs(cleaned, InsightKind.K6).single().trend as NeverDone).done)
     }
 
-    /** insights R7: K6 is replayed once, 180 days ago, on every work item open that day: the old ones have the sign, the others are the control. */
+    /** insights R18: K6 leaves out what another work item still to do waits for, in any tracker of the product, as K1 may say to take it first; one that is finished, or that waits for itself, waits for nothing. */
+    @Test
+    fun leavesOutWhatOthersWaitFor() {
+        fun waiting(vararg on: InsightItem, tracker: String? = null) = work(20, tracker = tracker).copy(blockers = on.map { it.ref })
+        fun counted(items: List<InsightItem>) = signs(items, InsightKind.K6).map { it.figure }
+        val items = quiet() + many(10) { work(700 + it, 200, notDelivered = true) } + old(2, 11)
+        val (one, other) = items.takeLast(2)
+        assertEquals(listOf(11), counted(items + waiting(one).copy(lifted = true)))
+        assertEquals(listOf(11), counted(items - one + one.copy(blockers = listOf(one.ref))))
+        assertEquals(listOf(10), counted(items + waiting(one)))
+        assertEquals(emptyList(), counted(items + waiting(one, other)))
+        // The whole does not show the sign, as lib finishes its old work: app shows it alone, less what lib waits for.
+        val app = items.map { it.copy(ref = ItemRef("app", it.ref.number)) }
+        val lib = many(150) { work(1000, 190 + 4 * it, tracker = "lib") }
+        assertEquals(listOf(11), counted(app + lib))
+        assertEquals(listOf(10), counted(app + lib + waiting(app.first { it.ref.number == one.ref.number }, tracker = "lib")))
+    }
+
+    /** insights R7: K6 is replayed once, 180 days ago, on every work item open that day: the old ones have the sign, the others are the control, with those that another one waited for by then. */
     @Test
     fun replaysWhatIsNotDone() {
         val open = many(30) { work(700 + it) } + many(5) { work(700 + it, 600) } + many(6) { work(300 + it, 200) } + many(4) { work(200 + it) } + many(3) { work(690 + it, 600, notDelivered = true) }
-        assertEquals(listOf(33 to 38, 4 to 10), cases(many(40) { work(900 + it, 10) } + open, InsightKind.K6))
+        val items = many(40) { work(900 + it, 10) } + open
+        assertEquals(listOf(33 to 38, 4 to 10), cases(items, InsightKind.K6))
+        assertEquals(listOf(33 to 38, 4 to 10), cases(items + work(100).copy(blockers = listOf(open.first().ref)), InsightKind.K6))
+        assertEquals(listOf(32 to 37, 6 to 12), cases(items + work(190).copy(blockers = listOf(open.first().ref)), InsightKind.K6))
     }
 
     /** A subject with one work item every four weeks for 26 weeks, done soon, then so many [new] ones in the last 4 weeks. */
