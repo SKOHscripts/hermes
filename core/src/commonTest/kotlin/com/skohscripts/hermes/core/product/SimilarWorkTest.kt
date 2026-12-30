@@ -2,6 +2,9 @@ package com.skohscripts.hermes.core.product
 
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.learning.OwnWriting
+import com.skohscripts.hermes.core.profile.DependencySettings
+import com.skohscripts.hermes.core.profile.parseProfile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
@@ -45,6 +48,27 @@ class SimilarWorkTest {
         val product = similar(item("app#1", "Keep the form when the session ends", SIGN_IN), item("lib#2", "Keep the form", SIGN_IN), item("app#3", "The session ends"))
         assertEquals(listOf("lib#2", "app#3"), product.closest(ref("app#1")).names().filter { '#' != it[0] })
         assertEquals(listOf("app#3"), product.closest(ref("app#1")) { it.tracker == "app" }.names())
+    }
+
+    /** machine-learning R30: the closest of one tracker, as many as asked, are not hidden by the closer ones of another, nor is the work item among those of its own. */
+    @Test
+    fun findsTheClosestOfOneTracker() {
+        val product = similar(*(1L..6L).map { item("app#$it", "Keep the form when the session ends", SIGN_IN) }.toTypedArray(), *(1L..11L).map { item("lib#$it", "The form of session $it") }.toTypedArray())
+        assertTrue(product.closest(ref("app#1")).all { it.ref.tracker == "app" })
+        assertEquals(listOf(10, 3), listOf(10, 3).map { count -> product.closestIn("lib", ref("app#1"), count).filter { it.ref.tracker == "lib" }.size })
+        assertEquals((2L..6L).map { "app#$it" }, product.closestIn("app", ref("app#1"), 10).names())
+        assertEquals(emptyList(), product.closestIn("gone", ref("app#1"), 10))
+    }
+
+    /** machine-learning R32: two work items are not close by the section that HERMES wrote in both, once it knows the headings of the profile. */
+    @Test
+    fun leavesOutWhatHermesWrote() {
+        val section = "## Blocked by\n\n<!-- BLOCKERS:START -->\n| Blocker | Source | Version | Status | Blocking |\n| --- | --- | --- | --- | --- |\n| #7 | Request | - | New | **blocking** |\n<!-- BLOCKERS:END -->\n\n_Add a work item number or a request link here._"
+        val items = (OTHERS + listOf("Zebra", "Giraffe", "Lion", "Tiger", "Otter").mapIndexed { place, title -> item("#${place + 1}", title, section) }).toMap()
+        val profile = parseProfile("""{"name": "app", "deliveryTracker": {"provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "group/app"}}""")
+        assertEquals(emptyList(), SimilarWork(items, wrote = OwnWriting(listOf(profile.copy(dependencies = DependencySettings(headings = listOf("Blocked by")))))).closest(ref("#1")))
+        // Without the profile, its heading and its help line are read as a text of the team.
+        assertEquals(4, SimilarWork(items).closest(ref("#1")).size)
     }
 
     /** machine-learning R30: a line shares a word that tells something, which is no word of the grammar and which 3 work items in 10 bear at most, or five of them; the words of a line are only those. */

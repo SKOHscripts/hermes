@@ -3,6 +3,7 @@ package com.skohscripts.hermes.core.product
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.learning.LearnedTexts
+import com.skohscripts.hermes.core.learning.OwnWriting
 import com.skohscripts.hermes.core.learning.Resemblance
 import com.skohscripts.hermes.core.learning.TermVector
 import com.skohscripts.hermes.core.learning.titleAlone
@@ -20,10 +21,10 @@ private const val TITLE_AMONG = 10
 private const val CLOSED_DAYS = 90
 
 /** The texts of the [items] of a product as they are compared, and the words of each: the long part to read, which serves until a text changes. Their characters, ten times larger, are read for the closest ones only. */
-class ReadTexts internal constructor(items: Map<ItemRef, WorkItem>, internal val of: Int) {
+class ReadTexts internal constructor(items: Map<ItemRef, WorkItem>, internal val of: Int, wrote: OwnWriting) {
     // The first created first: of two as close, the older one.
     internal val written = items.entries.groupBy({ it.key.tracker }) { it.toPair() }.values.flatMap { own ->
-        val texts = LearnedTexts(own.map { it.second })
+        val texts = LearnedTexts(own.map { it.second }, wrote)
         own.map { (ref, item) -> ref to texts.of(item, times = 1) }
     }.sortedWith(compareBy({ items.getValue(it.first).createdAt.orEmpty() }, { it.first.number })).toMap()
     internal val resemblance = Resemblance(written.values.asSequence())
@@ -48,9 +49,9 @@ class ReadTexts internal constructor(items: Map<ItemRef, WorkItem>, internal val
 /** What the texts of the [items] come from: another state, another label or another release changes none. */
 private fun written(items: Map<ItemRef, WorkItem>): Int = items.mapValues { (_, it) -> Triple(it.title, it.description, it.createdAt) }.hashCode()
 
-/** The [work items][items] of the trackers of a product as a person searches them (machine-learning R30), with the texts read [before] when none has changed. */
-class SimilarWork(items: Map<ItemRef, WorkItem>, before: SimilarWork? = null) {
-    val texts: ReadTexts = written(items).let { of -> before?.texts?.takeIf { it.of == of } ?: ReadTexts(items, of) }
+/** The [work items][items] of the trackers of a product as a person searches them (machine-learning R30), without what HERMES [wrote] there, with the texts read [before] when none has changed. */
+class SimilarWork(items: Map<ItemRef, WorkItem>, before: SimilarWork? = null, wrote: OwnWriting = OwnWriting()) {
+    val texts: ReadTexts = written(items).let { of -> before?.texts?.takeIf { it.of == of } ?: ReadTexts(items, of, wrote) }
 
     /** What the pages show of each: without the descriptions, which would be held twice. */
     val items: Map<ItemRef, WorkItem> = items.mapValues { it.value.copy(description = "") }
@@ -61,11 +62,14 @@ class SimilarWork(items: Map<ItemRef, WorkItem>, before: SimilarWork? = null) {
     /** The closest work items to that one, [among] the others. */
     fun closest(ref: ItemRef, among: (ItemRef) -> Boolean = { true }): List<Close> = search(texts.written.getValue(ref)) { it != ref && among(it) }
 
-    /** The closest work items to a [title] that names none of them. */
-    fun closest(title: String, among: (ItemRef) -> Boolean = { true }): List<Close> = search(titleAlone(title), among)
+    /** The [count] closest work items to that one in one [tracker], which those of another cannot hide (machine-learning § Similar work, and the same title). */
+    fun closestIn(tracker: String?, ref: ItemRef, count: Int): List<Close> = search(texts.written.getValue(ref), count) { it != ref && it.tracker == tracker }
 
-    private fun search(text: String, among: (ItemRef) -> Boolean) = texts.resemblance.let { by ->
-        nearest(by.read(text), texts.words.filter { among(it.first) }, SIMILAR_LISTED, by.telling(text), texts::characters).map { (ref, close) -> Close(ref, close, by.shared(text, texts.written.getValue(ref), 3)) }
+    /** The closest work items to a [title] that names none of them. */
+    fun closest(title: String, among: (ItemRef) -> Boolean = { true }): List<Close> = search(titleAlone(title), among = among)
+
+    private fun search(text: String, count: Int = SIMILAR_LISTED, among: (ItemRef) -> Boolean) = texts.resemblance.let { by ->
+        nearest(by.read(text), texts.words.filter { among(it.first) }, count, by.telling(text), texts::characters).map { (ref, close) -> Close(ref, close, by.shared(text, texts.written.getValue(ref), 3)) }
     }
 
     private fun sameTitles(): Map<ItemRef, ItemRef> {

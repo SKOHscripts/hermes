@@ -1263,7 +1263,8 @@ taken alone.
 trackers. A group of projects is not a tracker: its projects are listed one by one.
 
 **Closeness of two texts** (R21, R22, R28): the mean of two cosines, between 0 and 1, on the title and the first 5,000
-characters of the description, without code, comments of a template, addresses or references. The first is on the words,
+characters of the description, without what HERMES wrote itself (`machine-learning.md` R32), code, comments of a template, addresses or
+references. The first is on the words,
 without accents, the second on the sequences of 3 to 5 characters inside a word, its edges counting as one
 ([decision 0017](../decisions/0017-resemblance-of-texts.md)). Each term weighs (1 + ln n) × (1 + ln((1 + N) / (1 + d))): n times in the text, in d of the
 N work items of the trackers of R21. A line that more than 5 work items of a tracker bear, as those of a form, is not

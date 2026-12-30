@@ -71,6 +71,11 @@ class SuggestionsTest {
         assertEquals(mapOf(501L to "priority::1", 502L to "priority::3"), any.getValue("Priority").suggested.mapValues { it.value.value })
         assertEquals(type.suggested.keys, any.getValue("Type").suggested.keys)
 
+        // What HERMES wrote under a heading of the profile teaches nothing (R32).
+        val waiting = RecordedItem(506, "Something else", "## Waits for\n\n" + said.getValue("type::bug").joinToString(" "), WorkItemState.OPEN)
+        val heading = profile.copy(dependencies = profile.dependencies!!.copy(headings = listOf("Waits for")))
+        assertEquals(listOf(true, false), listOf(profile, heading).map { 506L in learned(past + waiting, of = it).getValue("Type").suggested })
+
         val few = learned(types(99) + lacking).getValue("Type")
         assertTrue(few.suggested.isEmpty() && few.trial.categorised == 99)
         assertNull(few.trial.verdict)

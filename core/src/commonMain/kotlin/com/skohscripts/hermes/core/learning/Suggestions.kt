@@ -42,15 +42,15 @@ private val PREFIX = Regex("^\\s*(?:\\[[^\\]]{1,30}\\]\\s*[:-]?\\s*)+|^\\s*[A-Za
 /** A [title] without what is no part of it, whole when nothing else is left. */
 internal fun titleAlone(title: String): String = title.replaceFirst(PREFIX, "").ifEmpty { title }
 
-/** The texts of the [items] of a tracker as they are learned from and searched: the title without its prefix, then the lines that are no habit of the tracker. */
-internal class LearnedTexts(items: List<WorkItem>) {
+/** The texts of the [items] of a tracker as they are learned from and searched: the title without its prefix, then the lines that are no habit of the tracker, nor what HERMES [wrote]. */
+internal class LearnedTexts(items: List<WorkItem>, private val wrote: OwnWriting = OwnWriting()) {
     private val borne = HashMap<String, Int>()
 
     init {
         for (item in items) for (line in lines(item).toSet()) borne[line] = (borne[line] ?: 0) + 1
     }
 
-    private fun lines(item: WorkItem) = linesOf(comparedText(item.copy(title = titleAlone(item.title))))
+    private fun lines(item: WorkItem) = linesOf(comparedText(item.copy(title = titleAlone(item.title)), wrote))
 
     /** The text of the [item], its title as many [times]: three for a criterion, which most titles tell. */
     fun of(item: WorkItem, times: Int = 3): String {
@@ -145,7 +145,7 @@ fun suggestions(items: List<RecordedItem>, added: List<RecordedEvent>, profile: 
     val themes = profile.dependencies?.themes
     val criteria = settings.criteria()
     val read = items.map { WorkItem(it.number, it.title, it.state, "", it.description, labels = it.labels, createdAt = it.createdAt) }
-    val texts by lazy { LearnedTexts(read) }
+    val texts by lazy { LearnedTexts(read, OwnWriting(listOf(profile))) }
     val resemblance by lazy { Resemblance(read.asSequence().onEach { alive() }.map(texts::of)) }
     val labels = read.flatMap { it.labels }.toSet()
     val rows = read.map { categorise(it, criteria, labels, themes.takeIf { settings.preciseThemes }) }
