@@ -122,8 +122,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   middle of the two central ones. The costs come with their source: "recorded", "ages" or "uniform" when every
   state got its cost the same way, "mixed" otherwise; a profile without workflow state has no cost (FCS-02).
 - **R30.** When HERMES measures the scope growth, it takes the work items that bear a release and have the day
-  they entered it (`storage.md` R19). A release starts on the start date of its milestone, else on the earliest
-  of these days among its items. An item that entered after the start was added; the others were there. The
+  they entered it (`storage.md` R19). A release starts on the start date of its milestone; one without a start date is
+  left out, as on GitHub. An item that entered after the start was added; the others were there. The
   growth is the items added over the items that were there, all releases together: 0.5 when one was added for
   two that were there, and 0 when none was there (FCS-10).
 - **R9.** When HERMES counts in working days, it asks the shared holidays module of the suite, compiled into
@@ -207,7 +207,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   until the history of the tracker has been read once (`storage.md` R25), so neither the margin nor its sentence is
   shown before, nor ever for a tracker that gives no history. In the table of R16, after the remaining count comes
   "(≈ N units)", the remaining effort of R11 to one decimal, when it is not the count, and after the projected end
-  comes "; with scope margin: <date>", the second projection of R11, when it is another day. The dashboard of R17
+  comes "; with scope margin: <date>", the second projection of R11, when it is another day and the release has a start
+  date: without one, nothing takes its place. The dashboard of R17
   writes the first beside the remaining count, "≈ N units", and the second as a sentence under its figures,
   "Projected end with scope margin: <date>.". After the throughput sentence, or under the figures of the page of the
   milestones (`backlog.md` R15), when the profile has workflow states, a sentence says what the effort rests on:
@@ -583,14 +584,15 @@ random computation owes its reader: the number of trials, the seed, the history 
 - R29: the three ways a state gets its cost, the median between two values, the items left out of the ages, an
   entry after the day, two durations only, every source, a profile without state
   (`ReadinessTest.kt::costsTheStates`).
-- R30: a release with a start date and its start day, releases without one, a release without milestone, the
-  items left out, nothing there at a start, no entry day, no item (`ReadinessTest.kt::measuresTheScopeGrowth`).
+- R30: a release with a start date and its start day, releases without one and a release without milestone, which
+  count for nothing, the items left out, nothing there at a start, no entry day, no item (`ReadinessTest.kt::measuresTheScopeGrowth`).
 - R31: the rebuilt points cut at the first snapshot, no snapshot, no rebuilt point
   (`VersionDashboardTest.kt::joinsTheSnapshots`); the dashboard after two refreshes counts an item that has no
   creation date (`ReleasePageTest.kt::showsWhatTheRefreshesRecorded`).
 - R32: the dashboard with recorded durations, ages and means, its units, its sentence, and the scope growth and the
   end with its margin, absent before a first reading of the history and shown after it
-  (`ReleasePageTest.kt::showsWhatTheRefreshesRecorded`); the units and the sentence of equal
+  (`ReleasePageTest.kt::showsWhatTheRefreshesRecorded`), and gone, the growth and the end, without a start date (the same
+  test, and `ReadinessTest.kt::projectsTheEnd` for the end); the units and the sentence of equal
   costs on the page "Releases", by the test of R16.
 - R8: no state, an unknown state, the first, a middle and the last state, costs at 0, a missing cost, a cost
   outside the workflow (`ForecastTest.kt::weighsTheRemainingEffort`).
@@ -813,6 +815,12 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   the page "Releases" and on the dashboard, only when it is another day, and one sentence gives the growth it
   counts (R32). The growth is one figure for the project, as in the reference: a release that has just started
   has no history of its own.
+- **Without a start date, no growth and no margin** (2026-12-30, #220): the growth took the first day an item entered the
+  release for its start, as the reference does, so all that came after that day counted as added. A milestone of GitHub
+  never has a start date: on 43 public projects, the open items were multiplied by 4.7 in the median, and that end missed the
+  real additions by 182 items a release, where "nothing will be added" misses them by 18. `releaseReadiness` still
+  computes the second projection for every release, which the parity fixtures compare; the pages show it for those that
+  have a start date (`Readiness.shownMargin`). What is still to come is learned (`machine-learning.md` R27).
 - **The scope margin waits for a first reading of the history** (owner, 2026-12-22, #199): until then, an item
   created after the start of its release counts as added to it, and the growth can be several times the scope. Set
   aside: showing it as soon as the growth is above 0, as before; keeping a plain count of the items until a

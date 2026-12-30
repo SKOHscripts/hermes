@@ -200,7 +200,7 @@ internal fun remainingText(row: Readiness): String {
 
 /** The projected end of [projectedText], followed by the end with the scope margin when it is another day (forecast R32). */
 internal fun projectedWithMargin(row: Readiness, today: LocalDate): String =
-    projectedText(row, today) + (row.projectedEndWithScopeMargin?.takeIf { it != row.projectedEnd }?.let { "; ${message("readiness.margin", "$it")}" } ?: "")
+    projectedText(row, today) + (row.shownMargin?.let { "; ${message("readiness.margin", "$it")}" } ?: "")
 
 internal fun cautiousText(row: Readiness): String = row.forecastP85?.let { "$it${slipText(row.slip(it))}" }.orEmpty()
 
@@ -354,7 +354,7 @@ private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section(
         dashboard.learned?.sentence(dashboard.corrected?.correction, row.forecastP50 != null)?.let { p { +it } }
         doneBy(row)
         if (row.projectedEnd != null && row.projectedFrom > releases.today) p { +message("dashboard.from", "${row.projectedFrom}") }
-        row.projectedEndWithScopeMargin?.takeIf { it != row.projectedEnd }?.let { p { +message("dashboard.margin", "$it") } }
+        row.shownMargin?.let { p { +message("dashboard.margin", "$it") } }
         details {
             summary { +message("dashboard.method") }
             throughputLine(releases.throughput)

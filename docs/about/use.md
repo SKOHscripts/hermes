@@ -385,8 +385,8 @@ team and how it was measured, the effort that remains in all the releases, and h
 What remains is weighed: a work item far in the workflow counts for less than one that has not started, by the days
 the team spends in each state, which HERMES records at each refresh; the weighed figure follows the count when it
 differs, and a sentence under the figures says what it rests on. Once the history of the tracker has been read, and
-when work items entered releases after their start, the projected end is followed by a second one, with a scope margin
-that counts on as much growth again.
+when work items entered releases after the start date of their milestone, the projected end is followed by a second one,
+with a scope margin that counts on as much growth again. A milestone without a start date, as on GitHub, has no such end.
 Teams often finish later than these forecasts say. HERMES therefore looks at the releases you already delivered, works
 out what their forecasts would have said while they were open, and gives under the cautious date a **corrected** one: the
 days that the forecast gives, corrected so that 85 % of the past releases would have held it. A short forecast is moved

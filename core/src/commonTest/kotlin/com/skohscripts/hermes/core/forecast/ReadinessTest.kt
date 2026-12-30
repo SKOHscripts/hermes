@@ -65,7 +65,7 @@ class ReadinessTest {
         assertEquals(StateCosts(emptyMap(), CostSource.UNIFORM), stateCosts(durations("a" to 1), open, emptyList(), today))
     }
 
-    /** forecast R30: the scope growth is the items entered after the start of their release over those that were there, all releases together. */
+    /** forecast R30: the scope growth is the items entered after the start date of their milestone over those that were there, all such releases together; a release without one counts for nothing. */
     @Test
     fun measuresTheScopeGrowth() {
         fun entered(id: Long, release: String?, since: String?) = FlowItem(id, release = release, releaseSince = since)
@@ -73,13 +73,14 @@ class ReadinessTest {
         val own = listOf(
             // 1.0 starts on its start date: two items there, the one of the start day included, and two added.
             entered(1, "1.0", "2026-02-20"), entered(2, "1.0", "2026-03-02"), entered(3, "1.0", "2026-03-03"), entered(4, "1.0", "2026-03-18T10:00:00Z"),
-            // 2.0 and 3.0 have no start date: they start on their earliest entry; "Later" has no milestone at all.
+            // Left out: 2.0 and 3.0 have no start date, "Later" has no milestone at all. All that came after their first day would count as added.
             entered(5, "2.0", "2026-03-05"), entered(6, "2.0", "2026-03-05"), entered(7, "2.0", "2026-03-09"),
             entered(8, "3.0", "2026-03-01"), entered(9, "Later", "2026-03-01"), entered(10, "Later", "2026-03-02"),
             // Left out: no release, no entry day, an entry that is not a day.
             entered(11, null, "2026-03-10"), entered(12, "", "2026-03-10"), entered(13, "1.0", null), entered(14, "1.0", "soon"),
         )
-        assertEquals(4.0 / 6, scopeGrowth(own, milestones))
+        assertEquals(2.0 / 2, scopeGrowth(own, milestones))
+        assertEquals(0.0, scopeGrowth(own.filter { it.release != "1.0" }, milestones))
         // Nothing was there at a start: no growth, and none without entry days or without items.
         assertEquals(0.0, scopeGrowth(listOf(entered(1, "1.0", "2026-03-03")), milestones))
         assertEquals(0.0, scopeGrowth(listOf(entered(1, "1.0", null)), milestones))
@@ -127,7 +128,7 @@ class ReadinessTest {
         )
     }
 
-    /** forecast R11: the remainder over the throughput, in working days from the later of the day and the start, its slip, the state costs and the scope margin. */
+    /** forecast R11, R32: the remainder over the throughput, in working days from the later of the day and the start, its slip, the state costs and the scope margin. */
     @Test
     fun projectsTheEnd() {
         fun end(row: Readiness) = row.projectedEnd to row.slip(row.projectedEnd)
@@ -151,6 +152,8 @@ class ReadinessTest {
         val margin = readiness(release("2026-04-30"), scopeGrowth = 0.5).single()
         assertEquals(LocalDate(2026, 3, 30) to LocalDate(2026, 4, 2), margin.projectedEnd to margin.projectedEndWithScopeMargin)
         assertEquals(-28, margin.slip(margin.projectedEndWithScopeMargin))
+        // It is shown for a release with a start date, when it is another day.
+        assertEquals(listOf(null, LocalDate(2026, 4, 2), null), listOf(margin, readiness(release("2026-04-30", "2026-03-02"), scopeGrowth = 0.5).single(), readiness(release("2026-04-30", "2026-03-02")).single()).map { it.shownMargin })
         // No throughput, or nothing remaining: no projected end.
         assertEquals(listOf(null, null), readiness(throughput = 0.0).single().let { listOf(it.projectedEnd, it.projectedEndWithScopeMargin) })
         assertNull(readiness(items = items.take(2)).single().projectedEnd)
