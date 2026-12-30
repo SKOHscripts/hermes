@@ -55,7 +55,7 @@ class LateReleasesPageTest {
      */
     private fun pages(
         delivered: Int = 12, due: String = "2026-06-12", left: Long = 60, weeks: (Int) -> Int = { 10 }, aWeek: (Int) -> Int = { 1 }, history: Int = 30, next: Milestone? = after,
-        recorded: Boolean = true, replayed: Boolean = true, roles: (LocalStore) -> RoleStore? = { null }, check: suspend ApplicationTestBuilder.(HttpClient, Insights) -> Unit,
+        recorded: Boolean = true, replayed: Boolean = true, name: String? = null, roles: (LocalStore) -> RoleStore? = { null }, check: suspend ApplicationTestBuilder.(HttpClient, Insights) -> Unit,
     ) {
         val dir = createTempDirectory("late-releases-test")
         val delivery = profile.deliveryTracker
@@ -72,7 +72,7 @@ class LateReleasesPageTest {
         val open = (1L..left).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "https://gitlab.example.org/i/$it", labels = listOf("state::ready"), milestone = "1.0", milestoneDueDate = due, createdAt = "${TODAY}T08:00:00Z") }
         val fake = FakeGitLab(TEST_TOKEN).apply { addProject(delivery.project, done + open, milestones, listOf(Member(1, "ana", "Ana Example"))) }
         val tracker = GitLabTracker(delivery.apiUrl, delivery.project, TEST_TOKEN, mockClient(fake), descriptionWrites(profile, store), retries = 0)
-        val trackers = listOf(Reached(profile, tracker, writing(profile, store), record))
+        val trackers = listOf(Reached(profile, tracker, writing(profile, store), record, name))
         val insights = Insights(trackers, store) { LocalDate.parse(TODAY) }
         val kept = roles(store)
         testApplication {
@@ -115,7 +115,7 @@ class LateReleasesPageTest {
     fun saysWhatToMove() = pages { client, insights ->
         val html = client.page()
         assertParts(
-            html, "1.0 has a 38 % chance to be done by its due date, 2026-06-12.", "As planned, its cautious date is 2026-07-01, 19 days late.",
+            html, "1.0 has a chance of 38 % to be done by its due date, 2026-06-12.", "As planned, its cautious date is 2026-07-01, 19 days late.",
             "Move #34 , #35 , #36 , #37 , #38 and 22 more to 1.1: its chance becomes 86 %. Or move its due date to 2026-07-01.",
             "Right 52 times of 100 on public projects, 34 of 100 without the sign: not measured here yet", "Move 27 work items to 1.1", "Move the due date of 1.0 to 2026-07-01",
         )
@@ -123,8 +123,16 @@ class LateReleasesPageTest {
         assertTrue(checked(html).startsWith("A prediction. On public projects, ") && checked(html).endsWith(" 1 now."), checked(html))
         val whatIf = Regex("href=\"(/milestones/1.0[?]without[^\"]*)\"").find(html)!!.groupValues[1].replace("&amp;", "&")
         assertParts(client.page(whatIf), "Without these 27 work items: 16 days earlier, 86 % chance to be on time instead of 38 %.")
-        for (path in listOf("/milestones", "/milestones/1.0")) assertParts(client.page(path), "What HERMES sees 1.0 has a 38 % chance")
+        for (path in listOf("/milestones", "/milestones/1.0")) assertParts(client.page(path), "What HERMES sees 1.0 has a chance of 38 %")
         assertFalse("What HERMES sees" in visible(client.page("/to-do").substringAfter("<main")))
+    }
+
+    /** insights R15, R18: in a product of several trackers, two releases of the same name are told apart by their tracker, on the insight and on its buttons; the release is a link to its page. */
+    @Test
+    fun namesTheTrackerOfARelease() = pages(name = "shop") { client, _ ->
+        val html = client.page()
+        assertParts(html, "1.0 · shop has a chance of 38 % to be done by its due date, 2026-06-12.", "Move the due date of 1.0 · shop to 2026-07-01", "Compare 1.0 · shop with this change")
+        assertTrue("<a href=\"/milestones/shop/1.0\">1.0 · shop</a>" in html, html)
     }
 
     /** insights R18: without a release that follows, the work is taken out; when half of it is not enough, HERMES says so and gives the date alone, and neither when no date holds within ten years. */
@@ -223,7 +231,7 @@ class LateReleasesPageTest {
     @Test
     fun saysWhyAKindIsHidden() = pages(delivered = 60, weeks = { if (it % 2 == 0) 4 else 10 }, aWeek = { if (it % 2 == 0) 10 else 1 }) { client, _ ->
         val html = client.page()
-        assertFalse("% chance to be done by" in visible(html), html)
+        assertFalse("has a chance of" in visible(html), html)
         assertTrue(checked(html).endsWith("those of 50 % or more 34 times. Not shown: right 29 times of 59 here, less than once in two."), checked(html))
     }
 }

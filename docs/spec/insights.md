@@ -317,10 +317,13 @@ number of the others.
 
 | Sign | What it says | What it changes | What HERMES suggests |
 |---|---|---|---|
-| K4 | 1.4.0 has a 41 % chance to be done by its due date, 2027-02-15. | As planned, its cautious date is 2027-04-11, 55 days late. | Move #12, #15 to 1.5.0: its chance becomes 85 %. Or move its due date to 2027-04-11. |
+| K4 | 1.4.0 has a chance of 41 % to be done by its due date, 2027-02-15. With several trackers, "1.4.0 · hermes has…". | As planned, its cautious date is 2027-04-11, 55 days late. | Move #12, #15 to 1.5.0: its chance becomes 85 %. Or move its due date to 2027-04-11. |
 | K4, no release follows | the same | the same | Take #12, #15 out of it: its chance becomes 85 %. Or move its due date to 2027-04-11. |
 | K4, half of the work is not enough | the same | … Taking work out is not enough: without the 4 work items that could move, its chance would be 46 %. | Move its due date to 2027-04-11. |
 | K4, no date within 10 years | the same | As planned, its cautious date is more than 10 years away. | Take work out of it, or give it another due date. |
+
+The release is a link to its page, and bears the name of its tracker when the product has several, on the buttons too: the
+releases of one version often have the same name in each tracker.
 
 "Where this comes from" says that the chance is the one of the page of the release, with the link to it, which compares
 the release as it is with what HERMES suggests ("What if"), then the work items to move. Where the links were not read
@@ -441,7 +444,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   `InsightsPageTest.kt::namesNoPerson`.
 - R15: `InsightsTest.kt::readsTheLinksOfTheProduct`, `InsightsPageTest.kt::followsTheLinksBetweenTrackers`,
   `InsightsTest.kt::groupsTheTrackers`, `InsightsTest.kt::hidesTheKindsOfSeveralTrackers`; the page over several
-  trackers (`InsightsPageTest.kt::coversTheTrackers`).
+  trackers (`InsightsPageTest.kt::coversTheTrackers`), and a release named with its own
+  (`LateReleasesPageTest.kt::namesTheTrackerOfARelease`).
 - R17: the page is the same without learning (`InsightsPageTest.kt::worksWithoutLearning`); what was not checked
   (`InsightsPageTest.kt::saysWhatWasNotChecked`, `InsightsPageTest.kt::followsTheLinksBetweenTrackers`,
   `InsightsTest.kt::saysWhyTheLinksAreNotKnown`, `LateReleasesPageTest.kt::saysWhyNothingIsPredicted`); the kinds that
@@ -457,7 +461,8 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   when half of them is not enough (`SignsTest.kt::movesTheFewestWorkItems`,
   `SignsTest.kt::movesNothingWhenItIsNotEnough`); what it promises is what "What if" answers
   (`LateReleasesPageTest.kt::saysWhatToMove`); its other sentences
-  (`LateReleasesPageTest.kt::saysWhenMovingIsNotEnough`). `InsightsTest.kt::everyPredictingKindHasAControl`.
+  (`LateReleasesPageTest.kt::saysWhenMovingIsNotEnough`), with the tracker of the release
+  (`LateReleasesPageTest.kt::namesTheTrackerOfARelease`). `InsightsTest.kt::everyPredictingKindHasAControl`.
 
 Acceptance, by the owner:
 
