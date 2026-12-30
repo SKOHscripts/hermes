@@ -87,6 +87,11 @@ Once an administrator exists, reading the inventory and changing an item each ne
   the page without filters; the state is such a filter when it is "closed" or "all", never when it is "open". When no
   item passes, the page shows "No work item passes these filters." in place of the table; the segments still say how
   many items the other states hold.
+  - `order=chances` is no filter but an order: the list begins with the open items that have the best chance to be closed within
+    6 months, those without one last. It is offered above the table, "See first those that have the best chance to be closed within 6
+    months", where that chance is shown for a tracker of the list (`machine-learning.md` R71), and does nothing elsewhere. Once
+    asked, it stays with the filters, which name it "Order", and leaves with a press as they do. A child is then not under its parent (R20). The
+    export of R7 has neither this order nor the chances.
 - **R3.** When the cache holds work items, the page counts them in two places (BKL-14): the segments of the state
   say how many open, closed and all items pass the other filters (R2), and a line above the table says how many
   items the list has among the work items of the project in the cache, "<n> of <N> work items", or "<N> work items"
@@ -107,7 +112,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (`application-theme.md` R21); "Updated", the day of the last update, in the monospace; then the link of R8. The
   table has no column "Priority" without `dependencies.priorityScale`, and no column "Theme" without
   `dependencies.themes`; "Other labels" then holds those labels too. A value that the item lacks is written as R5
-  says.
+  says. In the order of the chances (R2), a column "Closed within 6 months", before the milestone, gives that of each.
 - **R5.** When the page shows an open item, each value that its completeness expects and that the item lacks is
   written "missing", in a chip with an outline (`application-theme.md` R8), in the column of that value. The
   completeness expects, among what the profile can tell (BKL-17, corrected): a workflow state of the profile,
@@ -202,7 +207,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (`application-theme.md` R10); before it, "Put in “To do”" for an open item of a tracker that is not in "To do" (`work-queues.md` R43), whose answer comes
   back here with its notice; a form that an insight opened has "Back to what HERMES sees" instead, and what HERMES
   filled in (`insights.md` R10). An open item then has its days in its state beside the other stays in it (`forecast.md` R23) and, with
-  learning on, the time that remains until it leaves its state and until it is closed (`machine-learning.md` R20). "Look for similar work" leads to the closest
+  learning on, the time that remains until it leaves its state and until it is closed (`machine-learning.md` R20), or before which day it
+  will probably not be (R71 there). "Look for similar work" leads to the closest
   work items, and an open one that has the title of an older one says so (`machine-learning.md` R30). The form then gives, each under its label and each saying what the item has: the
   workflow state and the priority, each a list of the values of the profile after "unchanged: <value of the item>",
   or "unchanged: none" when the item has none, each when the profile names some; the milestone, a list
@@ -469,6 +475,7 @@ Once an administrator exists, reading the inventory and changing an item each ne
   (`BacklogTest.kt::countsTheBacklog`); the line above the table for the whole list and for a filtered one, one
   item, no tracked request, one and several (`BacklogPageTest.kt::countsTheFilteredList`); the counts of the
   segments (`BacklogPageTest.kt::filtersByTheAddress`); the fixture `backlogCounters` replays.
+- R2, R4: the order of the chances and its column (`NotBeforeTest.kt::beginsWithTheBestChances`).
 - R4: the columns of a row and their order, the chip of a tracked request, the states of an open item and of a
   closed one, the priority, the themes with their dots, the other labels as tags, the monospace of the number, the
   milestone and the day, an item without web address, markup in a title, a profile without `dependencies` and one
@@ -674,7 +681,7 @@ catalogue.
 
 | Requirement | Code | Tests |
 |---|---|---|
-| R1 to R4 | `BacklogPage.kt`, `Backlog.kt` (`filterBacklog`, `backlogCounters`), `RefreshRoute.kt` | `BacklogPageTest.kt`, `BacklogTest.kt`, `ConformanceReplayTest.kt` |
+| R1 to R4 | `BacklogPage.kt`, `Backlog.kt` (`filterBacklog`, `backlogCounters`), `RefreshRoute.kt` | `BacklogPageTest.kt`, `BacklogTest.kt`, `NotBeforeTest.kt`, `ConformanceReplayTest.kt` |
 | R5 | `Backlog.kt` (`completeness`), `BacklogPage.kt`, `Tables.kt` (`absent`) | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R6 | `Backlog.kt` (`backlogHygiene`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R7 | `Backlog.kt` (`backlogCsvRows`, `csv`), `BacklogPage.kt` | `BacklogTest.kt`, `BacklogPageTest.kt` |
@@ -694,6 +701,8 @@ catalogue.
 
 ### Decisions and pitfalls
 
+- **The best chances first is asked for, never the order of the page** (2026-12-30, #461, R2): the page opens by number, as it always did, so
+  that a line stays where it was after a training. The list is then flat: a child with a good chance would otherwise be hidden under its parent.
 - **A closing asks nothing** (2026-12-28, #264, R17): it says what it leaves open, with the list, and the milestone
   can be reopened. Set aside: a box to confirm.
 - **The page of work items is the inventory, at the same address** (2026-12-19, #90): the skeleton's list and the

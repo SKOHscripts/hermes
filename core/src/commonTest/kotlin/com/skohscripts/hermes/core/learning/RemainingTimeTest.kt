@@ -133,4 +133,33 @@ class RemainingTimeTest {
         assertNull(outcome(Remaining(5, 20), said, emptyList(), today))
         assertNotNull(outcome(Remaining(5, null), today - AHEAD, listOf(Stay(1, today - 300)), today))
     }
+
+    /** One work item a day over [days] days: nine in ten are closed after 5 days, the others [late] days later. */
+    private fun requests(days: Int, late: Int) = Stays(emptyMap(), (0 until days).map { age -> (today - age).let { start -> Stay(age.toLong(), start, (start + if (age % 10 == 0) late else 5).takeIf { it <= today }) } })
+
+    /** machine-learning R71: a word is said of a work item when 20 in 100 at most of those as old as it were closed within its days, by what is known on the day. */
+    @Test
+    fun saysNotBefore() {
+        val curve = StayCurve(requests(1_200, 1_000).closing, today, PUBLIC_CLOSING)
+        assertEquals(listOf(false, true, false), listOf(0, 300, 850).map { saysNotBefore(curve.goesOn(it, 180)) })
+        assertEquals(true, saysNotBefore(curve.goesOn(850, 90)))
+        assertEquals(listOf(true, false), listOf(0.8, 0.79).map(::saysNotBefore))
+    }
+
+    /** machine-learning R71: a word holds where it was right 80 times in 100, over 100 cases of 30 work items, on the days since the 500th closing whose outcome is known. */
+    @Test
+    fun judgesAWordOnThePast() {
+        val (six, three) = notBeforeTrials(requests(1_200, 5_000), today)
+        assertEquals(listOf(NotBefore.SIX_MONTHS to 100, NotBefore.THREE_MONTHS to 100), listOf(six, three).map { it.word to it.right })
+        assertTrue(six.holds && three.holds && six.cases > 500 && three.cases > six.cases, "$six $three")
+        // The same days judge it until the next one, 28 days later.
+        val day = (today - 180).let { it - it % 28 } + 180 - 28
+        assertEquals(listOf(true, false), listOf(27, 28).map { notBeforeTrials(requests(1_200, 5_000), day + it).first() == notBeforeTrials(requests(1_200, 5_000), day).first() })
+        assertEquals(listOf(true, false, false, false), listOf(six.copy(cases = 100, items = 30, right = 80), six.copy(cases = 99), six.copy(items = 29), six.copy(right = 79)).map { it.holds })
+        assertEquals(listOf(0 to null, 0 to null), notBeforeTrials(requests(600, 5_000), today).map { it.cases to it.right })
+        // All that waited was closed on one day, half a year ago: the word had been wrong.
+        val swept = requests(1_200, 5_000).closing.map { if (it.end == null && it.start < today - 200) it.copy(end = today - 200) else it }
+        val wrong = notBeforeTrials(Stays(emptyMap(), swept), today).first()
+        assertTrue(wrong.enough && !wrong.holds, "$wrong")
+    }
 }

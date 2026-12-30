@@ -11,7 +11,10 @@ import com.skohscripts.hermes.core.learning.FEWEST_JUDGED
 import com.skohscripts.hermes.core.learning.LEAST_HELD
 import com.skohscripts.hermes.core.learning.LEAVING
 import com.skohscripts.hermes.core.learning.MOST_SECOND
+import com.skohscripts.hermes.core.learning.NOT_BEFORE
 import com.skohscripts.hermes.core.learning.NOT_YET
+import com.skohscripts.hermes.core.learning.NotBefore
+import com.skohscripts.hermes.core.learning.NotBeforeTrial
 import com.skohscripts.hermes.core.learning.PUBLIC_CLOSING
 import com.skohscripts.hermes.core.learning.PUBLIC_LEAVING
 import com.skohscripts.hermes.core.learning.PUBLIC_STAYS
@@ -23,13 +26,19 @@ import com.skohscripts.hermes.core.learning.StayCurve
 import com.skohscripts.hermes.core.learning.StayTrial
 import com.skohscripts.hermes.core.learning.Stays
 import com.skohscripts.hermes.core.learning.Verdict
+import com.skohscripts.hermes.core.learning.FEWEST_CLOSED
+import com.skohscripts.hermes.core.learning.WORD_CASES
+import com.skohscripts.hermes.core.learning.WORD_ITEMS
+import com.skohscripts.hermes.core.learning.WORD_RIGHT
 import com.skohscripts.hermes.core.learning.outcome
+import com.skohscripts.hermes.core.learning.saysNotBefore
 import com.skohscripts.hermes.core.learning.settled
 import com.skohscripts.hermes.core.learning.workdayFrom
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.queues.epochDay
 import com.skohscripts.hermes.storage.Prediction
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -56,6 +65,17 @@ internal fun whatCame(said: List<Prediction>, stays: Stays, today: LocalDate): L
 internal fun worthOfDays(said: List<Prediction>): Settled? = settled(
     said.mapNotNull { one -> one.outcome?.let { came -> one.days().second?.let { Shown(one.subject, LocalDate.parse(one.day), came != NOT_YET && came.toInt() <= it) } } }, MOST_SECOND,
 )
+
+/** For how many of the last work items the word that the pages [said] of the closing was right (machine-learning R13, R71): each was still open on its day. */
+internal fun worthOfWords(said: List<Prediction>): Settled? = settled(said.mapNotNull { one -> one.outcome?.let { Shown(one.subject, LocalDate.parse(one.day), it == NOT_YET) } }, most = 100)
+
+/** What the last training of the word on the closing gave (machine-learning R71): what each word was worth on the past, and what those once shown were, `null` while they are too few (R13). */
+internal class LearnedWords(val trials: List<NotBeforeTrial>, val settled: Settled?)
+
+/** The word on the closing of the work item [item] (machine-learning R71): it will probably not be closed before the day [until], as [open] in 100 like it still were after as long, by the past of the tracker, which holds so many [closed] ones; its [trial] says whether a page shows it. */
+internal class ItemWord(val item: Long, val by: LearnedWords, val trial: NotBeforeTrial, val until: LocalDate, val open: Int, val closed: Int) {
+    val text: String get() = message("notBefore", "$until", open, trial.word.days)
+}
 
 /** What the last training of the time that remains gave (machine-learning R20): the [stays] known on its [day], what their replay gave, and what the days once shown were worth, `null` while they are too few (R13). */
 internal class LearnedStays(val day: LocalDate, val stays: Stays, val trial: StayTrial, val settled: Settled?) {
@@ -89,7 +109,7 @@ internal class ItemTime(val item: Long, val by: LearnedStays, val age: Int, val 
 }
 
 /** What was learned of the work items of a project [today] (machine-learning R20): the time until they leave their state, and until they are closed, each `null` before its first training. */
-internal class Times(val leaving: LearnedStays?, private val closing: LearnedStays?, private val today: LocalDate, profile: Profile) {
+internal class Times(val leaving: LearnedStays?, private val closing: LearnedStays?, private val today: LocalDate, profile: Profile, private val words: LearnedWords? = null) {
     private val holidays = profile.holidays(today)
     private val states = profile.dependencies?.workflowStates.orEmpty()
 
@@ -117,6 +137,26 @@ internal class Times(val leaving: LearnedStays?, private val closing: LearnedSta
     fun of(item: WorkItem): List<ItemTime> = flowItems(listOf(item), states).filter { it.open }.flatMap { one ->
         listOfNotNull(leaving(one), closing?.let { by -> by.opened(one)?.let { time(one, by, it, null) } })
     }
+
+    /** The chance that an open [item] still is so many days from now, by the curve of the closings; `null` for one that is closed. */
+    private fun staysOpen(item: WorkItem, days: Int): Double? {
+        val (by, one) = (closing ?: return null) to (flowItems(listOf(item), states).firstOrNull { it.open } ?: return null)
+        return by.opened(one)?.let { since -> by.curve(null).goesOn((today.toEpochDays() - since).toInt().coerceAtLeast(0), days) }
+    }
+
+    /** Before which day [item] will probably not be closed (machine-learning R71): the longest word that applies among those that held on this tracker, else among all, which a page does not show. */
+    fun word(item: WorkItem): ItemWord? {
+        val by = words ?: return null
+        val said = by.trials.mapNotNull { trial -> staysOpen(item, trial.word.days)?.takeIf(::saysNotBefore)?.let { trial to it } }
+        val (trial, open) = said.firstOrNull { it.first.holds } ?: said.firstOrNull() ?: return null
+        return ItemWord(item.number, by, trial, today.plus(trial.word.days, DateTimeUnit.DAY), (100 * open).roundToInt().coerceAtMost(99), closing!!.curve(null).ended)
+    }
+
+    /** Whether the lists give the chance of each open work item to be closed within six months (machine-learning R71): where the word on these six months held. */
+    val givesChances: Boolean get() = words?.trials.orEmpty().any { it.word == NotBefore.SIX_MONTHS && it.holds }
+
+    /** That chance for an open [item], in 100. */
+    fun closesSoon(item: WorkItem): Int? = if (givesChances) staysOpen(item, NotBefore.SIX_MONTHS.days)?.let { (100 * (1 - it)).roundToInt() } else null
 }
 
 /** What [viewer] may see of what was learned of the time that remains of the work items of the tracker [of], as [Times] takes it; `null` with learning off, in a demo and on a shared page (machine-learning R1, R20). */
@@ -124,11 +164,30 @@ internal fun learnedStays(of: Reached, viewer: Viewer?): Pair<LearnedStays?, Lea
 
 /** What a page of [viewer] shows [today] of the time that remains of the work items of the tracker [of]; `null` too when the profile asks for none of their days (product R76). */
 internal fun times(of: Reached, viewer: Viewer?, today: LocalDate): Times? =
-    learnedStays(of, viewer)?.takeIf { of.profile.deliveryTracker.dates }?.let { (leaving, closing) -> Times(leaving, closing, today, of.profile) }
+    learnedStays(of, viewer)?.takeIf { of.profile.deliveryTracker.dates }?.let { (leaving, closing) -> Times(leaving, closing, today, of.profile, of.record?.words) }
 
 /** Records what a page showed of these [times] of work items of this tracker (machine-learning R19). */
 internal fun Reached.showed(times: Collection<ItemTime>) = times.filterNot { it.by.refused }.groupBy { it.remaining.state == null }.forEach { (closing, ones) ->
     record?.showed(if (closing) CLOSING else LEAVING, ones.associate { "${it.item}" to Json.encodeToString(Remaining.serializer(), it.remaining) })
+}
+
+/** Records what a page said of the closing of these work items of this tracker (machine-learning R19, R71): the days within which each will probably not be. */
+internal fun Reached.said(words: Collection<ItemWord>) {
+    record?.showed(NOT_BEFORE, words.filter { it.trial.holds }.associate { "${it.item}" to Json.encodeToString(Remaining.serializer(), Remaining(null, it.trial.word.days)) })
+}
+
+/** What stands under a list that gives the chance of each to be closed within six months (machine-learning R71): that it is learned, and what it counts. */
+internal fun FlowContent.chancesNote() = p(SECONDARY) {
+    chip(message("additions.learned"))
+    +" ${message("notBefore.chances.note", message("notBefore.chances"))} "
+    a(href = TRAINING_PAGE) { +message("training.heading") }
+}
+
+/** What a word was worth on the past of the tracker, or why it is not shown (machine-learning R71). */
+internal fun wordWorth(trial: NotBeforeTrial): String {
+    val word = message("notBefore.word", trial.word.days)
+    return if (trial.enough) message("notBefore.right", word, trial.right!!, trial.cases, trial.items) + if (trial.holds) "" else " " + message("notBefore.right.under", WORD_RIGHT)
+    else message("notBefore.few", word, minOf(trial.cases, WORD_CASES), WORD_CASES, minOf(trial.items, WORD_ITEMS), WORD_ITEMS, FEWEST_CLOSED)
 }
 
 /** What the measure on the project, or on the public projects while it has too few cases, says of the days of a [key] (machine-learning R11, R12). */
@@ -183,7 +242,7 @@ internal fun FlowContent.stuckDays(by: LearnedStays) {
  * such days were worth and what they rest on, or why it is not shown; then the panel "Where this comes from". Before them, how its [stay] in its
  * state compares with the past ones, which is counted (forecast R23).
  */
-internal fun FlowContent.timeThatRemains(times: List<ItemTime>, of: Reached, stay: String?) {
+internal fun FlowContent.timeThatRemains(times: List<ItemTime>, of: Reached, stay: String?, word: ItemWord? = null) {
     stay?.let { p { +it } }
     for (time in times) {
         if (time.by.refused) {
@@ -196,8 +255,23 @@ internal fun FlowContent.timeThatRemains(times: List<ItemTime>, of: Reached, sta
         }
         worth(time.key, time.by, time.rests())
     }
+    val said = word?.takeIf { it.trial.holds }
+    if (said == null) word?.let { p(SECONDARY) { +message("notBefore.refused", wordWorth(it.trial)) } }
+    else {
+        p {
+            chip(message("additions.learned"))
+            +" ${said.text}"
+        }
+        p(SECONDARY) {
+            if (said.by.settled?.reliable == false) {
+                chip(message("additions.unreliable"), "watch")
+                +" "
+            }
+            +worth(said)
+        }
+    }
     val shown = times.filterNot { it.by.refused }
-    if (shown.isEmpty()) return
+    if (shown.isEmpty() && said == null) return
     val waiting = of.record?.let { it.project in it.past?.waits.orEmpty() } == true
     fold("origin", message("origin.heading"), message("origin.holds")) {
         for (time in shown) {
@@ -209,9 +283,21 @@ internal fun FlowContent.timeThatRemains(times: List<ItemTime>, of: Reached, sta
                 line("unknown", listOfNotNull(message("remaining.unknown"), if (waiting) message("origin.unknown.history_waits") else null))
             }
         }
+        if (said != null) {
+            h3 { +message("notBefore.name") }
+            dl("origin") {
+                line("method", listOf(message("notBefore.method", message("notBefore.word", said.trial.word.days)), message("remaining.closes.method", SEEN_DAYS)))
+                line("data", listOfNotNull(message("remaining.closes.rests", said.closed, PUBLIC_STAYS), of.name?.let { message("remaining.ofTracker", it) }))
+                line("right", listOf(worth(said)))
+                line("unknown", listOf(message("remaining.unknown")))
+            }
+        }
         p { a(href = TRAINING_PAGE) { +message("training.heading") } }
     }
 }
+
+/** What the word [said] is worth: those that the pages said once enough of them are settled (machine-learning R13), else the replay on the past of the tracker. */
+private fun worth(said: ItemWord): String = said.by.settled?.let { message("notBefore.settled", it.held, it.releases) } ?: wordWorth(said.trial)
 
 /** The last ones to leave the state after a longer stay than that of [time], among those that its curve counts (machine-learning R14), by their number, each with its days. */
 private fun comparable(time: ItemTime, of: Reached): String? {

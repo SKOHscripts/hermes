@@ -96,9 +96,10 @@ internal class ToDoModel(
 
 /**
  * The list of "To do" on that [day]: the plan of the [models] together, each work item in the words of its tracker (product R45). With one
- * of them it is the plan of that tracker alone, and the key of a work item is its number.
+ * of them it is the plan of that tracker alone, and the key of a work item is its number. The [words] say before when what it waits for
+ * in other trackers will probably not be closed (machine-learning R71).
  */
-internal class OneList(val models: List<ToDoModel>, day: String) {
+internal class OneList(val models: List<ToDoModel>, day: String, val words: Map<ItemRef, ItemWord> = emptyMap()) {
     val several = models.size > 1
 
     /** The subjects of a work item are read only when an initiative of the list names one. */
@@ -133,7 +134,16 @@ internal class OneList(val models: List<ToDoModel>, day: String) {
 }
 
 /** The list of those of the [models] that have an open work item (product R45); `null` when none has. */
-internal fun oneList(models: List<ToDoModel>, day: String): OneList? = models.filter { it.total > 0 }.ifEmpty { null }?.let { OneList(it, day) }
+internal fun oneList(models: List<ToDoModel>, day: String, words: Map<ItemRef, ItemWord> = emptyMap()): OneList? = models.filter { it.total > 0 }.ifEmpty { null }?.let { OneList(it, day, words) }
+
+/** Before when each of the work items [read] that those of the [models] wait for will probably not be closed (machine-learning R71), by what was learned of each tracker, [times]. */
+private fun wordsOf(read: Map<Reached, List<WorkItem>>, models: List<ToDoModel>, times: (Reached) -> Times?): Map<ItemRef, ItemWord> {
+    val waited = models.flatMap { it.planned.values }.filter { it.open }.flatMap { it.blockedElsewhere }.mapNotNull { it.ref }.toSet()
+    return read.filterKeys { one -> waited.any { it.tracker == one.name } }.flatMap { (one, items) ->
+        val learned = times(one) ?: return@flatMap emptyList()
+        items.filter { one.ref(it.number) in waited }.mapNotNull { item -> learned.word(item)?.takeIf { it.trial.holds }?.let { one.ref(item.number) to it } }
+    }.toMap()
+}
 
 /**
  * The "To do" page of [today]: the trackers [shown], those of its [names] that the filter has [kept] (product R43), with their [list], the names
@@ -227,16 +237,23 @@ internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, no
                 val names = here.mapNotNull { it.name }
                 val kept = call.keptTrackers(names)
                 val cached = here.filter { it.keptBy(kept) }.associateWith { taken.items(it, store) }
-                val links = store.linksOf(trackers, cached)
-                val shown = toDoModels(cached, taken, links, store, oneOff, day) { times(it, call.viewer, kotlinx.datetime.LocalDate.parse(day)) }
+                // Read once for the links and for the words: a followed tracker may be long.
+                val read = trackers.associateWith { cached[it] ?: taken.items(it, store) }
+                val links = store.linksOf(trackers, read)
+                val timesOf = { one: Reached -> times(one, call.viewer, kotlinx.datetime.LocalDate.parse(day)) }
+                val shown = toDoModels(cached, taken, links, store, oneOff, day, timesOf)
+                val words = wordsOf(read, shown, timesOf)
                 // Said once, to somebody who may take another one (R43).
                 if (call.writes) for (one in taken.left) if (one.why == Departure.CLOSED) store.giveBack(one.taken.item)
                 ToDo(
-                    shown, oneList(shown, day), names, kept, notHere - here.map { it.profile.deliveryTracker.name }.toSet(), store.oldReadings(shown.map { it.of }), notice.take(), reading, day,
+                    shown, oneList(shown, day, words), names, kept, notHere - here.map { it.profile.deliveryTracker.name }.toSet(), store.oldReadings(shown.map { it.of }), notice.take(), reading, day,
                     taken, takenFrom,
                 )
             }
-            page.list?.let { list -> list.remaining.entries.groupBy({ list.of(it.key).of }) { it.value }.forEach { (of, times) -> of.showed(times) } }
+            page.list?.let { list ->
+                list.remaining.entries.groupBy({ list.of(it.key).of }) { it.value }.forEach { (of, times) -> of.showed(times) }
+                for (one in trackers) one.said(list.words.filterKeys { it.tracker == one.name }.values)
+            }
             val rows = page.shown.map { it.of.name }.toSet()
             // A release that ends before the one that waits is for "Releases", and what is counted over many work items for the pages of the product (insights § Where an insight is shown).
             val block = insights.block(call, store) { insight -> insight.ofWorkItems && !insight.ofReleases && insight.trackers.any { it in rows } }

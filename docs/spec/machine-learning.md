@@ -2,7 +2,7 @@
 
 _Role: the learning base that pools the history of every project an installation follows, its record and its
 backups, the rules every learned figure obeys, and the catalogue of the uses of machine learning in steering, ML1 to
-ML17: forecasts and their fine statistics, stuck items, scope growth, suggested
+ML18: forecasts and their fine statistics, stuck items, scope growth, suggested
 categorisation, the search of similar work, load by person, suggested
 priority, drift of the forecasts. Files covered, for the record of a
 refresh, the copies of the base and the corrected dates: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Record.kt`,
@@ -40,7 +40,7 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 `CatchUpTest.kt`, `BackupTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt`, `PastReleasesTest.kt`,
 `CorrectedDatesTest.kt`, `OriginTest.kt`, `ScenarioTest.kt`, `CorrectedDatesPageTest.kt`, `SelectionTest.kt`,
 `SelectionPageTest.kt`, `ScopeGrowthTest.kt`, `AdditionsParityTest.kt`, `LearnedAdditionsTest.kt`,
-`RemainingTimeTest.kt`, `RemainingParityTest.kt`, `RemainingTimesTest.kt`, `SuggestionsTest.kt`,
+`RemainingTimeTest.kt`, `RemainingParityTest.kt`, `RemainingTimesTest.kt`, `NotBeforeTest.kt`, `SuggestionsTest.kt`,
 `SuggestionsParityTest.kt`, `SuggestionsPageTest.kt`, `LoadRulesTest.kt`, `LoadTest.kt`, `SimilarWorkTest.kt`,
 `SimilarWorkPageTest.kt`; § Success criteria names the planned ones._
 
@@ -66,7 +66,8 @@ close, learning on or off (R54); and what moved, on the home page, in the weekly
 (R50, #221); and the age of a work item judged beside the past stays in its state, learning on or off, the learned chance to leave it
 being withdrawn (R26, #221); and, once measured or examined, the progress by effort, the record of the forecasts, the suggested effort, the list of
 what is unusual and the detected topics are withdrawn, the pace that drops being K10 of `insights.md` (R23, R24, R25, R28, R55, #221); and the load by person, on a page of its own (R33, R34, #223, the keys `load`, `loadWeeks` and
-`loadShares`), where R33 changed: a work item counts for one ordinary stay, not for the days it stays open (§ Decisions and pitfalls). With these,
+`loadShares`), where R33 changed: a work item counts for one ordinary stay, not for the days it stays open (§ Decisions and pitfalls); and, for 1.5.0,
+before when a work item will probably not be closed (R71, #461): § The word on the closing says exactly what. With these,
 the first wave is complete (#220): the drift of a model (R46), the ranges adjusted on the replay (R13) and six keys are
 withdrawn, and what R10, R14, R61, R62, R66 and R69 say of the texts, or of a use that would read the work items of another
 project, is moved to #222. The second, on 2026-12-24 (#218): the base in its own
@@ -92,6 +93,8 @@ of the waves) was approved by the owner on 2026-12-26.
 [0022](../decisions/0022-each-tracker-chooses-its-parts.md) (the parts of the steering each tracker takes part in) goes
 with R71 and R72, written the same day; the owner left the choice open on 2026-12-26, and both were kept (#282). Once
 measured, on 2026-12-30, both are withdrawn: nothing says when a work item that waits can start.
+
+R71 is written again the same day (#461), as a word on the closing and not a day, once measured on long histories.
 
 ## 1. Business need
 
@@ -133,7 +136,7 @@ progress of the releases and their end dates, statistically sound.
 ### Requirements
 
 Each use keeps the number it has in decision 0008 (ML1 to ML6); the uses added by decision 0012 follow (ML7 to
-ML12), those of decision 0013 (ML13 to ML17), then that of decision 0022 (ML18, withdrawn). "Learned" is said of a figure
+ML12), those of decision 0013 (ML13 to ML17), then that of decision 0022 (ML18, a word since decision 0024). "Learned" is said of a figure
 that comes from this spec, "current" of the figure HERMES gives without it. A "proposal" is a change that HERMES suggests
 and a person applies.
 
@@ -534,15 +537,34 @@ and a person applies.
 #### What waits for another tracker
 
 A tracker may be followed without being planned (`product.md` R48): others treat its items at their own pace, and the
-work waits for them. No figure that was measured says when such a wait ends (R71). What serves whoever waits today: the
-links page gives the status of each linked request, as the last synchronisation read it (`links.md` R10), and leads from a
-request without work item to the search of similar work (R31); the form of a blocker that is a work item gives its own days (R20).
+work waits for them. No day that was measured says when such a wait ends, but a word does, for most of these items: before
+when they will probably not be closed (R71). The links page gives the status of each linked request, as the last
+synchronisation read it (`links.md` R10), and leads from a request without work item to the search of similar work (R31); the
+form of a blocker that is a work item gives its own days (R20).
 
-- **R71.** (withdrawn on 2026-12-30: the day a blocked work item can start, ML18. For the work items that it waits for,
-  the range spoke in 12 % of the cases of 22 public projects, each time for a single blocker, whose own form gives its
-  days already (R20). For a request, the day by which 9 in 10 of those as old are closed held 67 % of the time on public
-  projects, where 85 to 95 % was asked. No count of the past waits is written in its place, as it said too little.
-  § Decisions and pitfalls gives the figures, and what would reopen it.)
+- **R71.** (ML18, a word in place of the day that was withdrawn) When an open work item will probably not be closed soon, HERMES says
+  before which day, by the curve of the closings of R20 at its age: 180 days from today when the chance that it is closed by then is
+  20 in 100 or less, else 90 days when the chance by then is. Otherwise it says nothing.
+  - **The sentence**: "Probably not closed before <day>: <n> in 100 like it were still open six months later.", or "three
+    months later", marked "learned", where <n> is what the curve gives. It never goes without its count, as it is said of nine open
+    work items in ten on some trackers, and the count is what tells one from another.
+  - **The gate**: a word is shown only where it was right on the past of **this tracker**, 80 times in 100 or more, over 100 cases of 30
+    work items or more (§ The word on the closing). Each word has its own. No measure of the public projects stands in for it.
+    When the word that applies is not shown, the form says why: "When it will probably be closed: not shown.", then how often it was right and
+    what is asked, or how many cases there are of those it takes.
+  - **On the form of a work item** (`backlog.md` R8), after the days of R20: the sentence, what the word was worth on this tracker, and
+    its four lines in "Where this comes from" (R66), which say that a closing counts whatever its reason, a refusal included. For a
+    tracker that is in "To do", the days of R20 say more: the word stands there only when they give none.
+  - **In "To do"** (`work-queues.md` R27, R28): the sentence under the blocker of another tracker of the product, in the waiting list and
+    under the dependencies of a line, by the name of the blocker when the line waits for several. No copy takes it.
+  - **What the pages said is judged on its day** (R19): right when the work item was still open then, wrong when it was closed before, and not
+    counted sooner, even once closed. From 30 work items on, the form says how many were right in place of the past of the tracker, with "unreliable" under 70 in 100 (R13).
+  - **In a list**, never the sentence on each line: a column, "Closed within 6 months", gives the chance of each, in %, where the word on six
+    months is shown for its tracker, with one line under the table that says that it is learned and what it counts. It stands beside each blocker
+    of "Waiting for another tracker" on the page "Product" (`product.md` R26), and on "Work items" for who asks for it: the link "See
+    first those that have the best chance to be closed within 6 months" (`backlog.md` R2). The gate judges the word, so the chances of 20 in 100 or
+    less; how often those above come true was not measured on the tracker, and the column serves to compare, not to promise.
+  - A tracker whose key `dates` is `false` has neither (`product.md` R76), nor do the exports, the report and the shared pages.
 - **R72.** (withdrawn on 2026-12-30: the requests to link to a work item that has none, ML11. It asked for the list of the
   open requests, which nothing else reads without R71, and nobody measured what it would find. From a request to its
   work items, there is R31.)
@@ -999,6 +1021,28 @@ projects.
   had one, beside the number of all the cases; under the table of the stuck work items, the same for the state. The exports, the shared pages and the
   copies of "To do" do not have them.
 
+#### The word on the closing
+
+What R71 gives. Implemented (#461), in `RemainingTime.kt` of `core/learning/`. Measured on 2026-12-30 on 52 public projects of 2,000
+closed work items or more, by a rule written before the first figure.
+
+- **The chance** that a work item is closed within so many days is that of the curve of § The time that remains until the closing, from its
+  age: what its tracker did over the last 730 days, with public stays that weigh 10 at each age.
+- **The cases** that judge a word on a tracker: on a day every 28 days, over the four years before the last one whose outcome is
+  known, each work item open that day of which the word would have been said, with what was known that day. It was right when the work item
+  was still open 180 days later, or 90. The days are the same ones until the next, so a word is judged again every 28 days.
+- **From the 500th closing of the tracker on**: a day before it is no case, as the measure began there. With fewer, the word is not said.
+- **On the public projects**, judged again every 28 days as HERMES does it, a word was said of 74 % of the open work items; "not before
+  six months" was right 88 % of the time (95 % interval: 83 to 92), "not before three months", where the first is not said, 88 %
+  (84 to 91). Behind the gate, the work items without the word on six months were closed by then 2.7 times as often as those that had
+  it, and 2.6 times for three months: that is what the word tells, as "not before six months" said of all of them would be right 88 % of the
+  time there. The code of HERMES, run on the 55 that have 2,000 closings, from the middle of their life on, gives 71 %, 87 % and 87 %.
+- **On younger histories**, between the 500th closing and the 2,000th of 70 public projects, the same code gives 81 % and 84 %; before
+  the 500th, "not before six months" was right 70 % of the time only (10 projects). Hence the 500.
+- **When it is trained**: with the closing, at each replay of the past (R18), under the name "ML18" in the base. What a page said is
+  settled on its day (R19), and from 30 work items on their share is said in place of the replay, with "unreliable" under 70 % (R13): a word that is
+  always right is not too cautious, so there is no upper bound. The chances of a column are no prediction, and are not recorded.
+
 #### The suggested values
 
 What R29 gives. Implemented (#222), in `Suggestions.kt` and `Classifier.kt` of `core/learning/`. Measured on 2026-12-30 on public
@@ -1409,8 +1453,9 @@ The replay of R11 compares the learned method with the current one on one measur
 | Resemblance of texts (R32) | the resemblance by words | share of the recorded links found in the first 3 answers; then, without reading the subject labels of the item, share of the items whose subject the 5 nearest items give, and share of these 5 that have it; higher is better |
 | ML14, priority (R52) | the most frequent value of the criterion | that of ML8, of which it is one more criterion |
 
-ML12 (load) has no measure of its own: it is shown when the use it rests on is (ML1). ML3, ML6, ML7, ML10, ML16 and ML18 are
-withdrawn (R22 to R25, R28, R55, R56, R71), and ML4 is a count (R26).
+ML12 (load) has no measure of its own: it is shown when the use it rests on is (ML1). ML3, ML6, ML7, ML10 and ML16 are
+withdrawn (R22 to R25, R28, R55, R56), and ML4 is a count (R26). ML18 (the word on the closing, R71) is compared with nothing: it is shown
+where it was right 80 times in 100 on the past of the tracker.
 
 ML17 (what moved, R50) is a fact and passes no gate. What its mark is worth was measured once, on 2026-12-30, on the public
 projects that gave no constant to the corrected dates, by a rule written before the first run: 521 releases of 51 projects,
@@ -1608,7 +1653,7 @@ nothing is not accepted.
   the trackers of a product too (`product.md` R39)
   (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`); the training of the additions of a project that delivered 2,000
   in less than 10 s (`PastBudgetTest.kt::trainsTheAdditionsOfTwoThousandReleases`); that of the time that remains of 100,000 work
-  items that went through four states in less than 20 s (`PastBudgetTest.kt::trainsTheTimeThatRemains`); that of the suggested values of 10,000 work items, with 5 types and 30 themes, in less
+  items that went through four states in less than 20 s, the word on the closing included (`PastBudgetTest.kt::trainsTheTimeThatRemains`); that of the suggested values of 10,000 work items, with 5 types and 30 themes, in less
   than 90 s and 10 MB held afterwards, 25 s for 2,000 and 37 s for 10,000 as measured
   (`PastBudgetTest.kt::trainsTheSuggestionsOfTenThousandWorkItems`); a search among 10,000 work items (R30) in less than 300 ms, 50 to
   130 ms as measured, on texts read in the background in less than 60 s and kept with their words in less than 100 MB, 19 to 28 s and 29 MB as measured with 2,000
@@ -1757,6 +1802,12 @@ the others are planned.
 - R11: the gate of the time that remains (`RemainingTimeTest.kt::goesThroughTheGate`).
 - R11, R20: its cases (`RemainingTimeTest.kt::judgesWhatAPageWouldSay`).
 - R11, R61, R62: its measure on the pages (`RemainingTimesTest.kt::showsWhatWasProvenHere`).
+- R71: when each word is said (`RemainingTimeTest.kt::saysNotBefore`), and its gate on the past of a tracker
+  (`RemainingTimeTest.kt::judgesAWordOnThePast`); on the form (`NotBeforeTest.kt::saysBeforeWhenOnTheForm`), in "To do"
+  (`NotBeforeTest.kt::saysItBesideWhatWaits`), its chances in the lists (`NotBeforeTest.kt::givesTheChancesInTheLists`), why it is not said
+  (`NotBeforeTest.kt::saysWhyItIsNotSaid`), on "Training" (`NotBeforeTest.kt::saysWhatItWasWorth`); what was said is judged on its day
+  (`NotBeforeTest.kt::judgesTheWordOnItsDay`); a tracker where the team works (`NotBeforeTest.kt::leavesTheFormToTheDaysOfTheStates`); learning
+  off, and a shared page (`NotBeforeTest.kt::saysNothingWithoutLearning`).
 - R19: what was said is settled on its second day (`RemainingTimeTest.kt::judgesWhatWasSaidOnItsDay`).
 - R13, R19: "unreliable" outside 70 to 95 % for these days (`RemainingTimesTest.kt::judgesTheDaysThatItShowed`).
 - R48: the bars add up to 100 % and agree with the chance, a range over 26 weeks, no share without a chance
@@ -2013,6 +2064,8 @@ planned.
 - `RemainingTimes.kt` of `app`: `learnedStays(of, viewer)` is what was learned, `null` with learning off, in a demo and on a
   shared page, which "Load" reads; `times(of, viewer, today)` is what a page may show of the work items, `null` too when the tracker
   gives no `dates`; `Times.of(item)` gives the two sentences of the form, `Times.leaving(item)` that of a list, each an `ItemTime`;
+  `Times.word(item)` gives the word of R71, an `ItemWord` whose `NotBeforeTrial` says whether a page shows it, and `Times.closesSoon(item)` the
+  chance of a column. `notBeforeTrials(stays, today)` of `RemainingTime.kt` judges each `NotBefore`, and `Record.words` holds the last;
   `timeThatRemains` writes the form and its panel, `stuckDays` what stands under the stuck work items, and `Reached.showed` records
   what was said. In "To do", `OneList.remaining` holds those of the lines in progress, in an element that bears
   the marks of both copies, `data-full-only` and `data-brief-only`: each takes out what the other says alone.
@@ -2337,6 +2390,7 @@ The first twenty rows exist; the others are planned.
 |------|------|-------|
 | R1 (the switch), R2, R11 to R13, R16, R18, R19, R27, R62 (the additions), R36 and R38 (the key `enabled`) | `ScopeGrowth.kt`, `PastReleases.kt`, `Selection.kt`, `Learning.sq`, `3.sqm`, `LearningStore.kt`, `app/Record.kt`, `Additions.kt`, `LearningSwitch.kt`, `OriginPanel.kt`, `ReleasePages.kt`, `ReleasePage.kt`, `TrainingPage.kt`, `LearningPage.kt`, `SettingsPage.kt`, `Profile.kt`, `Tips.kt`, `Features.kt` | `ScopeGrowthTest.kt`, `AdditionsParityTest.kt`, `PastReleasesTest.kt`, `LearningBaseTest.kt`, `LearnedAdditionsTest.kt`, `ProfileTest.kt`, `SettingsPageTest.kt`, `TipsTest.kt` |
 | R20, R14 and R17 to R19 (the time that remains), R11 to R13, R61, R62 (its measure) | `RemainingTime.kt`, `ScopeGrowth.kt`, `CorrectedDates.kt`, `Learning.sq`, `LearningStore.kt`, `app/Record.kt`, `RemainingTimes.kt`, `Additions.kt`, `BacklogEdit.kt`, `BacklogPage.kt`, `TeamFlowPanel.kt`, `ToDoPage.kt`, `ToDoView.kt`, `TrainingPage.kt` | `RemainingTimeTest.kt`, `RemainingParityTest.kt`, `PastBudgetTest.kt`, `LearningBaseTest.kt`, `RemainingTimesTest.kt` |
+| R71, R13, R18, R19, R61, R62 and R66 (the word on the closing) | `RemainingTime.kt`, `app/Record.kt`, `RemainingTimes.kt`, `Additions.kt`, `BacklogEdit.kt`, `BacklogPage.kt`, `ProductPage.kt`, `ToDoPage.kt`, `ToDoView.kt`, `Features.kt` | `RemainingTimeTest.kt`, `PastBudgetTest.kt`, `NotBeforeTest.kt` |
 | R29, R52, R4, R11, R16, R18, R19, R47, R61 to R63 and R66 (the suggested values) | `Suggestions.kt`, `Classifier.kt`, `Resemblance.kt`, `ScopeGrowth.kt`, `app/Record.kt`, `SuggestionsPage.kt`, `CategorisationPage.kt`, `BacklogEdit.kt`, `Additions.kt`, `Features.kt` | `SuggestionsTest.kt`, `SuggestionsParityTest.kt`, `PastBudgetTest.kt`, `SuggestionsPageTest.kt`, `DryRunTest.kt` |
 | R64, R65, R10 (the weights of the releases), R15 | `PastReleases.kt`, `CorrectedDates.kt`, `Learning.sq`, `2.sqm`, `LearningStore.kt`, `app/Record.kt`, `OriginPanel.kt`, `ReleasePages.kt`, `ReleasePage.kt`, `MilestonesPage.kt` | `PastReleasesTest.kt`, `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt`, `LearningBaseTest.kt` |
 | R48 | `CorrectedDates.kt`, `ReleaseQuestions.kt`, `ReleasePages.kt`, `ReleasePage.kt` | `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt` |
@@ -3245,6 +3299,24 @@ The first twenty rows exist; the others are planned.
 - **A proposal does not prove itself right** (2026-12-26): a label applied from a suggestion agrees with it
   by construction. Counted with the others, the reliability would rise with the clicks.
 
+- **A word, not a day, on what waits for another team** (2026-12-30, #461, R71; completes "No day is given to what waits", above, whose
+  figures stand). The owner asked again for an idea of the end, for a tracker with a long history. The rule was written before any figure,
+  the constants chosen on 32 development projects, and 52 others opened once.
+  - *Still no day*: five methods, the curve of R20 alone, corrected by its past misses, a model of what the work item says, its closest
+    precedents, and a draw of the pile. The three that served enough projects held their day of 9 in 10 for 79 to 83 % of
+    the cases, where 85 was asked, and were of use for 10 to 15 % of the open work items, where a third was asked. What the work item says
+    hardly ranks those of one day better than its age does: which of two is closed within 180 days, 73 times in 100 against 70, on 12
+    development projects.
+  - *Three other words do not stand*: "hardly ever", within two years, was right 69 % of the time, "within three months" is said of 3 % of the work
+    items, and "not within a year" passes on 15 projects of 52 only.
+  - *The gate is that of the tracker alone*: behind it, a word was said at one time or another on 49 of those 55 projects; without it, "not before six
+    months" is right under 70 % of the time on 6 projects of 46.
+  - *From 500 closings on*, a condition added to the gate as decided: § The word on the closing gives the figures.
+  - *The chance beside the count*: what the form gives, "98 in 100 like it", is the chance of this work item, and "right 88 times out of 100" is what
+    the word was worth. The two are never one figure.
+  - *A due date of a release before that day* gets no sentence: how often it would be right was not measured.
+  - *A work item of its own tracker that blocks another* has no word in "To do": it is on the same page, with its own days.
+
 ### Open questions
 
 - **A learning source on another tracker** than the one of the profile, with its own address and token: today a source
@@ -3260,7 +3332,8 @@ To report when a wave is implemented:
 - `forecast.md`: done on 2026-12-29 for the corrected dates and chance next to R12 and R34 (R64, R65) and for where the
   figures of a release come from (R66); the learned figures next to R12, R13, R30 and R34; the estimator behind an
   interface and the Monte Carlo accepting durations by item (the constraints of decision 0008). Done on 2026-12-30 for R24 there, and
-  in `backlog.md` R8 and `work-queues.md` R27 and R33: the time that remains of a work item (R20).
+  in `backlog.md` R8 and `work-queues.md` R27 and R33: the time that remains of a work item (R20). Done the same day in `backlog.md` R2 and
+  R8, `product.md` R26 and `work-queues.md` R27 and R28: before when it will probably not be closed (R71).
 - `storage.md`: the second database file, its copies and its restore; the events recorded at a refresh and at a
   backfill.
 - `providers.md`: R32 answers every comment a person wrote among the notes it reads, where it answers the latest

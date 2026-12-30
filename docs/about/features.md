@@ -54,6 +54,8 @@ passwords, a role also needs the right that goes with a feature.
   Needs: a tracker that HERMES may write to.
 - **See where the work waits**: The pace of the team, the days that a work item takes, and those that have been stuck the longest.
 - **See that a work item is stuck** (since 1.5.0): Its days in its state beside the other stays there: by which day 9 in 10 are over, and whether it is unusually long.
+- **See what will probably not end soon** (since 1.5.0): The day before which a work item will probably not be closed, and first those that have the best chance to be, within six months.\
+  Needs: your own project (not the demo), the record of the history (on by default).
 - **See what each blocked item waits for**: What still holds each blocked work item, and those that nothing holds any more.\
   Needs: `dependencies.headings`.
 - **Find the stale and incomplete items**: The open work items without release, assignee or label, and those that nobody has touched for a while.
