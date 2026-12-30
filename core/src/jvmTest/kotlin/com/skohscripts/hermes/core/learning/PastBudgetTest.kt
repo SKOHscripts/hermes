@@ -15,7 +15,7 @@ class PastBudgetTest {
         return Runtime.getRuntime().run { totalMemory() - freeMemory() }
     }
 
-    /** machine-learning R65: the past of 2,000 delivered releases, each forecast again on 12 days, is ready in under 30 s and holds less than 50 MB. */
+    /** machine-learning R65: the past of 2,000 delivered releases, each forecast again on 12 days, is ready in under 30 s and holds less than 50 MB, also when their 20 projects are the trackers of a product, each compared with its own past (product R39). */
     @Test
     fun holdsThePastOfTwoThousandReleases() {
         val start = LocalDate(2016, 1, 4)
@@ -23,12 +23,14 @@ class PastBudgetTest {
             val from = start.plus(2 * number, DateTimeUnit.DAY)
             PastRelease(BaseProject("https://tracker.example/api/v4", "group/${number % 20}"), "$number", from.plus(90, DateTimeUnit.DAY), (0 until 12).map { PastCase(from.plus(7 * it, DateTimeUnit.DAY), 28, 42, 22, 90 - 7 * it, Standing(20 - it, 7 * it, it)) })
         }
-        val before = used()
-        val (past, time) = measureTimedValue { Past(releases) }
-        val held = (used() - before) / 1_000_000
-        assertEquals(2_000, past.releases.size)
-        assertTrue(time < 30.seconds && held < 50, "$held MB in $time")
-        println("past of 2,000 releases: $held MB in $time")
+        for (product in listOf(emptySet(), releases.map { it.project }.toSet())) {
+            val before = used()
+            val (past, time) = measureTimedValue { Past(releases, product = product) }
+            val held = (used() - before) / 1_000_000
+            assertEquals(listOf(2_000, product.size), listOf(past.releases.size, past.brought.count { it.value.scores != null }))
+            assertTrue(time < 30.seconds && held < 50, "$held MB in $time")
+            println("past of 2,000 releases, a product of ${product.size}: $held MB in $time")
+        }
     }
 
     /** machine-learning R18: the additions of a project that delivered 2,000 releases, each forecast again on 12 days, are trained in under 10 s. */

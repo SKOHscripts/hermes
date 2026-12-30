@@ -464,12 +464,13 @@ class ProfileTest {
         // What the dates learn from (R67): 200 projects left out at most, each by the host of its tracker and its path.
         assertEquals(Selection(setOf("tracker.example:8443/group/lib"), Reach.TRACKER), parseProfile(with(""""unselected": ["tracker.example:8443/group/lib"], "datesReach": "tracker"""")).learning.selection())
         assertEquals(Selection(emptySet(), Reach.SELECTED), parseProfile(with("")).learning.selection())
+        assertEquals(Reach.PRODUCT, parseProfile(with(""""datesReach": "product"""")).learning.selection().dates)
         assertEquals(
             listOf(
                 "learning.unselected[0]: expected the host of a tracker, / and the path of a project, as tracker.example.com/group/project",
-                "learning.datesReach: must be one of: project, tracker, selected", "learning.textsReach: unknown key",
+                "learning.datesReach: must be one of: project, product, tracker, selected", "learning.textsReach: unknown key",
             ).sorted(),
-            assertFailsWith<ProfileException> { parseProfile(with(""""unselected": ["lib"], "datesReach": "product", "textsReach": "project"""")) }.problems.sorted(),
+            assertFailsWith<ProfileException> { parseProfile(with(""""unselected": ["lib"], "datesReach": "suite", "textsReach": "project"""")) }.problems.sorted(),
         )
         // Learning is off until it is turned on, and learns from what is recorded.
         assertEquals(listOf(false, true), listOf("", """"enabled": true""").map { parseProfile(with(it)).learning!!.enabled })

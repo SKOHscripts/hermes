@@ -10,6 +10,7 @@ import com.skohscripts.hermes.core.learning.EventKind
 import com.skohscripts.hermes.core.learning.PastCase
 import com.skohscripts.hermes.core.learning.PastRelease
 import com.skohscripts.hermes.core.learning.Reach
+import com.skohscripts.hermes.core.learning.Reading
 import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.Selection
 import com.skohscripts.hermes.core.learning.Standing
@@ -80,11 +81,11 @@ class ProductLearningTest {
         assertEquals(listOf(1, 1), listOf(first.own, first.others))
 
         // A milestone of a delivered product release counts in it, and no more in its project.
-        assertEquals(listOf("3", "1.0"), productPast(listOf(release(app, "1.0", 2), release(app, "2.0", 9)), listOf(release(PRODUCT, "3", 2)), setOf(app to "2.0"), setOf(app), Selection()).readBy(PRODUCT).map { it.title })
+        assertEquals(listOf("3", "1.0"), productPast(listOf(release(app, "1.0", 2), release(app, "2.0", 9)), listOf(release(PRODUCT, "3", 2)), setOf(app to "2.0"), setOf(app), Reading(Selection())).readBy(PRODUCT).map { it.title })
 
         // The product learns from what one of its projects learns from (machine-learning R67), and teaches none.
         val lib = BaseProject(SERVER, "group/lib")
-        fun read(selection: Selection, by: BaseProject = PRODUCT) = productPast(listOf(release(app, "1.0", 2), release(lib, "1.0", 2), release(BaseProject("https://far.example/api", "a/b"), "1.0", 2)), listOf(release(PRODUCT, "3", 2)), emptySet(), setOf(app, lib), selection)
+        fun read(selection: Selection, by: BaseProject = PRODUCT) = productPast(listOf(release(app, "1.0", 2), release(lib, "1.0", 2), release(BaseProject("https://far.example/api", "a/b"), "1.0", 2)), listOf(release(PRODUCT, "3", 2)), emptySet(), setOf(app, lib), Reading(selection))
             .readBy(by).map { it.project.project }
         assertEquals(listOf("", "group/app", "group/lib", "a/b"), read(Selection()))
         assertEquals(listOf("", "group/app", "group/lib"), read(Selection(dates = Reach.PROJECT)))

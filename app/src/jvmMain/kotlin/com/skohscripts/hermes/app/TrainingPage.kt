@@ -8,8 +8,8 @@ import com.skohscripts.hermes.core.learning.MEASURED_PROJECTS
 import com.skohscripts.hermes.core.learning.MEASURED_RELEASES
 import com.skohscripts.hermes.core.learning.Measure
 import com.skohscripts.hermes.core.learning.Reach
+import com.skohscripts.hermes.core.learning.Reading
 import com.skohscripts.hermes.core.learning.Selection
-import com.skohscripts.hermes.core.learning.correction
 import com.skohscripts.hermes.core.learning.selection
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.roles.Permission
@@ -81,28 +81,33 @@ private class Listed(val id: String, val project: BaseProject?, val delivered: I
 /** An open release with its corrected dates, [now] and [before] the last change of the selection. */
 private class Moved(val release: String, val now: CorrectedDates, val before: CorrectedDates?)
 
-/** What the page knows of a project of the profile, which learns: [of] it, its [project] in the base, its open releases, the last measure, how many releases it delivered and, with learning on, its trainings by use. */
-private class Learner(val of: Reached, val project: BaseProject, val moved: List<Moved>, val measure: Measure?, val delivered: Int, val rests: String, val trainings: Map<String, List<TrainingRun>>) {
+/**
+ * What the page knows of a project of the profile, which learns: [of] it, its [project] in the base, its open releases, the last measure, how many releases it
+ * delivered, what its dates rest on, the day since when it learns [alone], `null` when it does not (product R39), and, with learning on, its trainings by use.
+ */
+private class Learner(val of: Reached, val project: BaseProject, val moved: List<Moved>, val measure: Measure?, val delivered: Int, val rests: String, val alone: String?, val trainings: Map<String, List<TrainingRun>>) {
     val record get() = of.record!!
 }
 
-/** What one reading of the base gives the page. */
-private class Training(val selection: Selection, val learners: List<Learner>, val listed: List<Listed>) {
+/** What one reading of the base gives the page: the reach in place, whoever learns alone, and what the others [brought] to each tracker of a product (product R39). */
+private class Training(private val reach: Reading, val brought: Map<BaseProject, Contribution>, val learners: List<Learner>, val listed: List<Listed>) {
+    val selection get() = reach.selection
+
     /** Whether there is something to choose: another project that can teach, or a choice made before (machine-learning R67). */
     val chooses = learners.size > 1 || selection != Selection() || listed.any { !it.own && it.delivered > 0 }
 
     /** What `listed` brings to each project that learns, by the last measure. */
     fun brings(listed: Listed): List<Pair<Learner, Contribution>> = learners.mapNotNull { one -> one.measure?.found?.find { it.project == listed.id }?.let { one to it } }
 
-    /** The projects of the base whose past [one] reads. */
-    fun teach(one: Learner) = listed.filter { it.project != null && it.project != one.project && it.delivered > 0 && selection.teaches(it.project, one.project) }
+    /** The projects of the base whose past the reach gives to [one]. */
+    fun teach(one: Learner) = listed.filter { it.project != null && it.project != one.project && it.delivered > 0 && reach.teaches(it.project, one.project) }
 
     /** Whether the [measure] of [one] was made with other projects than those that teach it now (machine-learning R68). */
     fun stale(one: Learner, measure: Measure) =
         measure.selection != selection || measure.found.size < MEASURED_PROJECTS && teach(one).any { taught -> measure.found.none { it.project == taught.id } }
 
     /** The projects that harm and still teach (machine-learning R68). */
-    val harms = learners.flatMap { one ->
+    val harms = learners.filter { it.alone == null }.flatMap { one ->
         one.measure?.found.orEmpty().filter { found -> found.brings == Brings.HARMS && teach(one).any { it.id == found.project } }.map { one to it }
     }
 }
@@ -164,15 +169,17 @@ internal fun Application.trainingPage(trackers: List<Reached>, store: LocalStore
                     releases.corrected(row, replayed.past, project)?.let { now -> Moved(row.release, now, former?.let { releases.corrected(row, replayed.past, project, it) }) }
                 }.take(RELEASES_SHOWN).toList()
             }
-            val rests = correctionText(correction(replayed.past.readBy(project), project, kotlinx.datetime.LocalDate.parse(today())))
-            Learner(of, project, moved, of.record.measured(), delivered[project] ?: 0, rests, if (record.learns) USES.keys.associateWith { of.record.trainings(it) } else emptyMap())
+            val reading = replayed.past.reading
+            val rests = correctionText(reading.correction(replayed.past.releases, project, kotlinx.datetime.LocalDate.parse(today())), replayed.names)
+            val alone = if (project in reading.alone) of.record.aloneSince() else null
+            Learner(of, project, moved, of.record.measured(), delivered[project] ?: 0, rests, alone, if (record.learns) USES.keys.associateWith { of.record.trainings(it) } else emptyMap())
         }
         val known = held.map { one ->
             // The only project that learns has no box: it always reads its own past, and nobody else does.
             Listed(one.id, one, delivered[one] ?: 0, own = one == learners.singleOrNull()?.project, new = one in new, waits = one in replayed.waits)
         }
         val gone = (selection.unselected - known.map { it.id }.toSet()).map { Listed(it, null, 0, own = false, new = false, waits = false) }
-        return Training(selection, learners, (known + gone).sortedWith(compareBy({ !it.own }, { -it.delivered }, { it.id })))
+        return Training(replayed.past.reading.copy(alone = emptySet()), replayed.past.brought, learners, (known + gone).sortedWith(compareBy({ !it.own }, { -it.delivered }, { it.id })))
     }
 
     /** Saves in the profile what [change] makes of its selection, and has it serve at once; what the notice says. */
@@ -244,7 +251,11 @@ private fun HTML.training(profile: Profile, viewer: Viewer?, why: String?, train
             id = "selection"
             +message("training.selection.heading")
         }
-        for (one in training.learners) p { +one.of.said(one.rests) }
+        for (one in training.learners) {
+            p { +one.of.said(one.rests) }
+            // A profile of one tracker compares nothing by itself (product R39).
+            if (training.learners.size > 1 && training.teach(one).isNotEmpty()) decided(one, training.brought[one.project])
+        }
         for ((one, found) in training.harms) p {
             chip(message("training.brings.harms"), "watch")
             +" ${one.of.said(message("training.harms", found.project, -found.scores!!.closer))}"
@@ -267,6 +278,20 @@ private fun HTML.training(profile: Profile, viewer: Viewer?, why: String?, train
         moved(training)
         contributions(training, administers)
     }
+}
+
+/** What was decided for a tracker of the product, and why (product R39): it learns alone, or from the others, whom the comparison [brought] says to help or not. */
+private fun FlowContent.decided(one: Learner, brought: Contribution?) = p {
+    val scores = brought?.scores
+    if (one.alone != null) chip(message("training.past.alone.chip"), "watch")
+    val said = when {
+        scores == null -> message("training.past.few", brought?.releases ?: 0, MEASURED_RELEASES)
+        else -> {
+            val range = message("training.interval", gap(scores.closer(scores.high)), gap(scores.closer(scores.low)))
+            if (one.alone != null) message("training.past.alone", one.alone, -scores.closer, range, brought.releases) else message("training.past.kept", gap(scores.closer), range, brought.releases)
+        }
+    }
+    +"${if (one.alone != null) " " else ""}${one.of.said(said)}"
 }
 
 /** The projects by tracker, each with what it can teach and what it brings (machine-learning R67, R68), and its box when the reader may change it. */
@@ -354,7 +379,12 @@ private fun FlowContent.reach(training: Training) = fieldSet {
     legend { +message("training.reach") }
     val trackers = training.listed.mapNotNull { it.project?.tracker }.distinct().size
     for (one in Reach.entries) {
-        if (one == Reach.TRACKER && trackers < 2 && training.selection.dates != one) continue
+        val offered = when (one) {
+            Reach.PRODUCT -> training.learners.size > 1
+            Reach.TRACKER -> trackers > 1
+            Reach.PROJECT, Reach.SELECTED -> true
+        }
+        if (!offered && training.selection.dates != one) continue
         label {
             input(type = InputType.radio, name = "reach") {
                 value = one.key

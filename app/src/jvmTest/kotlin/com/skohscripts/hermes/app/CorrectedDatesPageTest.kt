@@ -361,19 +361,20 @@ class CorrectedDatesPageTest {
     }
 
     /**
-     * machine-learning R64, R10: each tracker of a product is corrected by its own past and by that of the others, which public
-     * projects complete up to 5 releases. A project without a release of its own has no corrected chance (R65), and its panel
+     * machine-learning R64, R10: each tracker of a product is corrected by its own past and by that of the others, which are named (product R37, R42) and
+     * which public projects complete up to 5 releases. A project without a release of its own has no corrected chance (R65), and its panel
      * does not say that its past is known (R66).
      */
     @Test
     fun correctsEachTrackerByItsPast() {
         val html = page("/milestones", delivered = 0, libDelivered = 3)
-        assertParts(html, "app: Corrected by what the past releases really took: 0 of this project, and 3 of 1 other project in 1 tracker. Public projects count beside them, as much as 2 releases in all.", "lib: ${own.replace("5 releases. ", "3 releases. ")}", "Where this comes from · app", "Where this comes from · lib")
+        assertParts(html, "app: Corrected by what the past releases really took: 0 of this project, and 3 of the other projects of the product (lib: 3). Public projects count beside them, as much as 2 releases in all.", "lib: ${own.replace("5 releases. ", "3 releases. ")}", "Where this comes from · app", "Where this comes from · lib")
         val app = visible(html).substringAfter("Where this comes from · app").substringBefore("Where this comes from · lib")
         assertTrue("What it does not know The past of this project: the correction comes from other projects." in app && "Corrected chance" !in app, app)
         assertParts(
             page("/milestones", delivered = 0, libDelivered = 20),
-            "app: Corrected by what the past releases really took: 0 of this project, and 20 of 1 other project in 1 tracker.",
+            "app: Corrected by what the past releases really took: 0 of this project, and 20 of the other projects of the product (lib: 20).",
+            "The releases of the other projects weigh as much as 5 releases of this one in all, however many they are: those of the product first, then the others in what is left.",
             "lib: Corrected by what the past releases of this project really took: 20 releases.",
         )
     }
@@ -405,7 +406,7 @@ class CorrectedDatesPageTest {
             assertFalse("corrected" in visible(html).lowercase(), visible(html))
         }
         assertFalse(" id=\"origin\"" in page("/product/releases/1", 5, libDelivered = 5, products = both, shared = true))
-        assertParts(page("/milestones/app/1.0", 5, libDelivered = 5, products = both), "Corrected by what the past releases really took: 5 of this project, and 5 of 1 other project in 1 tracker.")
+        assertParts(page("/milestones/app/1.0", 5, libDelivered = 5, products = both), "Corrected by what the past releases really took: 5 of this project, and 5 of the other projects of the product (lib: 5).")
     }
 
     /** machine-learning R64: a refresh that changes nothing replays nothing again, one that changes the project replays it, and "Forget what was learned" leaves no past. */

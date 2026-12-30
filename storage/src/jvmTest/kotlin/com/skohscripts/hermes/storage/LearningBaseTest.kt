@@ -302,6 +302,28 @@ class LearningBaseTest {
         }
     }
 
+    /** product R39: the base keeps the first day since when a tracker learns alone, over its restarts, until it learns from the others again or leaves. */
+    @Test
+    fun keepsSinceWhenATrackerLearnsAlone() {
+        fun days(base: LearningStore) = listOf(project, "group/other").map { base.aloneSince(tracker, it) }
+        val file = file()
+        LearningStore.open(file).use { base ->
+            for (one in listOf(project, "group/other")) base.refresh(tracker, one, listOf(item(1)), "2026-03-10")
+            for (day in listOf("2026-03-11", "2026-03-12")) base.learnsAlone(tracker, project, true, day)
+            base.learnsAlone(tracker, "group/other", false, "2026-03-11")
+            assertEquals(listOf("2026-03-11", null), days(base))
+        }
+        LearningStore.open(file).use { base ->
+            base.learnsAlone(tracker, project, true, "2026-03-13")
+            assertEquals(listOf("2026-03-11", null), days(base))
+            base.learnsAlone(tracker, project, false, "2026-03-14")
+            for (one in listOf(project, "group/other")) base.learnsAlone(tracker, one, true, "2026-03-15")
+            assertEquals(listOf("2026-03-15", "2026-03-15"), days(base))
+            base.removeProject(tracker, project)
+            assertEquals(listOf(null, "2026-03-15"), days(base))
+        }
+    }
+
     /**
      * machine-learning R67, R68: the base keeps, for each profile, the projects it held when the selection was last saved, and
      * the last measure of what each project brings; a project that leaves takes both with it, and one that was not there does not.

@@ -46,13 +46,12 @@ import com.skohscripts.hermes.core.learning.CorrectedDates
 import com.skohscripts.hermes.core.learning.Correction
 import com.skohscripts.hermes.core.learning.EndKind
 import com.skohscripts.hermes.core.learning.Past
+import com.skohscripts.hermes.core.learning.Reading
 import com.skohscripts.hermes.core.learning.ReleaseEnd
-import com.skohscripts.hermes.core.learning.Selection
 import com.skohscripts.hermes.core.learning.Standing
 import com.skohscripts.hermes.core.learning.Verdict
 import com.skohscripts.hermes.core.learning.WeekShare
 import com.skohscripts.hermes.core.learning.correctedDates
-import com.skohscripts.hermes.core.learning.correction
 import com.skohscripts.hermes.core.learning.figuresOf
 import com.skohscripts.hermes.core.learning.releaseEnd
 import com.skohscripts.hermes.core.learning.scenario
@@ -112,9 +111,9 @@ internal class Releases(
     val sampleWeeks: Int get() = samples.size
     val activeWeeks: Int get() = samples.count { it > 0 }
 
-    /** The corrected dates of the release of [row] (machine-learning R64), a release of [project], by the [past] of the base within the reach of a [selection] (R67). */
-    fun corrected(row: Readiness, past: Past, project: BaseProject, selection: Selection = past.selection): CorrectedDates? =
-        corrected(row, correction(selection.read(past.releases, project), project, today, row.release))
+    /** The corrected dates of the release of [row] (machine-learning R64), a release of [project], by what a [reading] gives it of the [past] of the base (R67). */
+    fun corrected(row: Readiness, past: Past, project: BaseProject, reading: Reading = past.reading): CorrectedDates? =
+        corrected(row, reading.correction(past.releases, project, today, row.release))
 
     private fun corrected(row: Readiness, correction: Correction, standing: Standing = standing(row)): CorrectedDates? = correctedDates(row, standing, correction, holidays)
 

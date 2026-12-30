@@ -5,11 +5,12 @@ import com.skohscripts.hermes.core.profile.LearningSettings
 import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 
-/** How far a project looks for the past of the others (machine-learning R67): nowhere, in its tracker, or in every selected project. */
+/** How far a project looks for the past of the others (machine-learning R67): nowhere, in its product (product R38), in its tracker, or in every selected project. */
 enum class Reach {
-    PROJECT, TRACKER, SELECTED;
+    PROJECT, PRODUCT, TRACKER, SELECTED;
 
     /** Its value in the profile. */
     val key: String get() = name.lowercase()
@@ -19,16 +20,26 @@ enum class Reach {
  * Which projects teach the others (machine-learning R67): all but those [unselected], each by its [BaseProject.id], and how far
  * the [dates] reach.
  */
-data class Selection(val unselected: Set<String> = emptySet(), val dates: Reach = Reach.SELECTED) {
+data class Selection(val unselected: Set<String> = emptySet(), val dates: Reach = Reach.SELECTED)
+
+/**
+ * Who learns from whom: what a person chose, the [selection], among the trackers of the [product], which come first (product R37), but
+ * for those that the others harm: they learn [alone] (product R39).
+ */
+data class Reading(val selection: Selection, val product: Set<BaseProject> = emptySet(), val alone: Set<BaseProject> = emptySet()) {
     /** Whether [project] learns from the past of [other]: from its own, always. */
-    fun teaches(other: BaseProject, project: BaseProject): Boolean = other == project || other.id !in unselected && when (dates) {
+    fun teaches(other: BaseProject, project: BaseProject): Boolean = other == project || project !in alone && other.id !in selection.unselected && when (selection.dates) {
         Reach.PROJECT -> false
+        Reach.PRODUCT -> other in product && project in product
         Reach.TRACKER -> other.tracker == project.tracker
         Reach.SELECTED -> true
     }
 
     /** Those of the [releases] that [project] learns from. */
     fun read(releases: List<PastRelease>, project: BaseProject): List<PastRelease> = releases.filter { teaches(it.project, project) }
+
+    /** The [correction] of a forecast made on [day] for a [release] of [project], by those of the [releases] that it learns from. */
+    fun correction(releases: List<PastRelease>, project: BaseProject, day: LocalDate, release: String? = null): Correction = correction(read(releases, project), project, day, release, product)
 }
 
 /** The selection that the settings of a profile say (machine-learning R67). */
@@ -63,7 +74,10 @@ data class Scores(val with: Double, val without: Double, val low: Double, val hi
     val closer: Int get() = closer(with - without)
 }
 
-/** What the [project], named by its [BaseProject.id], brings to the dates of another over so many of its [releases]; no [scores] when they are too few (machine-learning R68). */
+/**
+ * What the [project], named by its [BaseProject.id], brings to the dates of another over so many of its [releases]; no [scores] when they
+ * are too few (machine-learning R68). Or what all the others bring to those of the [project] (product R39).
+ */
 @Serializable
 data class Contribution(val project: String, val releases: Int, val scores: Scores? = null) {
     val brings: Brings
@@ -96,21 +110,35 @@ internal fun scores(pairs: List<Pair<Double, Double>>, out: Int = LEFT_OUT): Sco
     return Scores(pairs.map { it.first }.average(), pairs.map { it.second }.average(), means[out - 1], means[DRAWS - out - 1])
 }
 
-/** How far the dates of [release], corrected by the releases [read] on the day of [case], were from its end (machine-learning § What a project brings). */
-private fun loss(read: List<PastRelease>, release: PastRelease, case: PastCase): Double {
-    val judged = Judged(release, case, correction(read, release.project, case.day))
+/** How far the corrected dates of a release were from its end (machine-learning § What a project brings). */
+private fun Judged.loss(): Double {
     fun missed(given: Int, share: Double) = missed(given.toDouble(), case.took.toDouble(), share)
-    return missed(judged.correctedP50, 0.5) + missed(judged.correctedP85, 0.85)
+    return missed(correctedP50, 0.5) + missed(correctedP85, 0.85)
+}
+
+/**
+ * What the others bring to the dates of each tracker of the product that one of them teaches (product R39), by its releases [judged] with the
+ * reach in place, then with its own past [alone]. A release judged before the others had delivered one says nothing of them.
+ */
+internal fun brought(judged: List<Judged>, alone: (Judged) -> Judged): Map<BaseProject, Contribution> {
+    val taught = judged.filter { it.correction.beside > 0 }.groupBy { it.release.project }
+    val compared = taught.values.count { it.size >= MEASURED_RELEASES }
+    return taught.mapValues { (project, own) ->
+        Contribution(project.id, own.size, if (own.size < MEASURED_RELEASES) null else scores(own.map { it.loss() to alone(it).loss() }, LEFT_OUT / compared))
+    }
 }
 
 /**
  * What each project within the reach of [project] brings to its corrected dates (machine-learning R68), one after the other: the
- * dates of its past releases, with what the selection of [past] gives them to read, then without that project.
+ * dates of its past releases, with what the selection of [past] gives them to read, then without that project. A tracker that learns
+ * alone is measured with what it left out: this is how the project that harms it is found (product R39).
  * shortcut: each case weighs the whole past again, 15 s for 100 releases against 10 projects of 50; add up the weights once when bases grow past that.
  */
 fun contributions(past: Past, project: BaseProject): Sequence<Contribution> {
-    val read = past.readBy(project)
+    val reach = past.reading.copy(alone = emptySet())
+    val read = reach.read(past.releases, project)
     val own = read.filter { it.project == project }
+    fun loss(read: List<PastRelease>, release: PastRelease, case: PastCase) = Judged(release, case, correction(read, project, case.day, product = reach.product)).loss()
     val with by lazy { own.associateWith { release -> release.cases.associateWith { loss(read, release, it) } } }
     val others = read.filter { it.project != project }.groupBy { it.project }.entries.sortedWith(compareBy({ -it.value.size }, { it.key.id })).take(MEASURED_PROJECTS)
     return others.asSequence().map { (other, taught) ->
