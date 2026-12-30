@@ -50,8 +50,8 @@ the dry run of each tracker and the page "Sync log" (R4, R7, R8, R43), the links
 projects (R18 to R20), "To do" with its settings (R2, R4, R43, R48), "Release notes" (R62, R63) and the page "Product"
 with its trackers, what waits for another tracker and what a provider lacks (R26, R47, R44 as far as these); on
 2026-12-28, the weekly report with a block for each tracker (R43), the sentence on a tracker read long before the others
-(R10), the work items moved from a tracker to another (R11, R18), the boxes of the parts on the settings page (R48,
-`settings.md` R14, #284), the tracker of the page "Links" (R49), the start of a product of several delivery trackers
+(R10), the work items moved from a tracker to another (R11, R18), the boxes of the parts on the settings page (R48, #284; the page of each tracker since 2026-12-30, `settings.md` R22,
+#461), the tracker of the page "Links" (R49), the start of a product of several delivery trackers
 whatever their parts (R50), the guide over the trackers (R51), the trackers being read (R52), the state of an item
 without label (the last sentence of R14) and the profile of the suite (R59). A product of more than one request tracker
 is refused at start (R50). Tickets:
@@ -167,8 +167,9 @@ taken alone.
   without its secret is not read: the pages say "<name>: no token, not read", and the others are read.
   - With one delivery tracker in the product, its token keeps the variable and the account of `skeleton.md` R8. With
     several, each has its own: the variable `HERMES_TOKEN_<NAME>`, the name in capitals with "_" for "-", and the
-    account "<profile name>/trackers/<name>". None of them takes the token of `skeleton.md` R8, which belongs to another
-    address for all but one: once a second tracker is listed, each token is typed again.
+    account "<profile name>/trackers/<name>". A second tracker added on the page "Settings" takes the token of the first
+    to its new account, and one taken out brings it back (`settings.md` R24). For a file changed by hand, HERMES does not
+    know which tracker the token of `skeleton.md` R8 belongs to: each token is typed again.
   - A token goes only to the address that it was given for (`settings.md` R17): a tracker that takes the name of another one
     does not receive its token.
   - `hermes token set --tracker <name>` stores the token of this tracker (`skeleton.md` R9), and
@@ -205,9 +206,9 @@ taken alone.
   - What a work item waits for is named whatever the parts of the tracker that holds it (`work-queues.md` R9): the
     blocker takes no place in a queue.
   - A part that the connector of the tracker cannot feed is refused: "product.trackers[2].parts: the redmine connector
-    does not give queues". The settings page shows one box for each part, that one greyed with its reason. The boxes have a
-    form of their own, which changes the `parts` of the trackers and nothing else in the profile (`settings.md` R14); the
-    form of the other keys leaves the list as it is (`settings.md` R2).
+    does not give queues". The page of the tracker, in the settings, has one box for each part, that one greyed with its
+    reason, and changes this tracker and nothing else in the profile (`settings.md` R21, R22); the form of the other keys
+    leaves the list as it is (`settings.md` R2).
 - **R49.** (lot 1) When the product has several delivery trackers, the page "Links" (`links.md`) covers one of them: the
   first, in the order of the profile, that has the part `links`. The links, their ratings, their exports, their
   workbook and its tip, the requests that a synchronisation reads, what it writes in them (`links.md` R28) and the dry
@@ -254,7 +255,9 @@ taken alone.
     its releases keep their dates and the load by person its figures, which have their own parts (R48).
   - What the connector of the tracker cannot do is refused. The connectors of GitLab and of GitHub list the work items of a project; that
     of Redmine does not, so `true` is refused for both keys: "product.trackers[1].history: the redmine connector does not list its work
-    items", and the same for `dates`. The code that draws the boxes of a tracker (`settings.md` R14) reads there whether its connector lists them.
+    items", and the same for `dates`. The code that draws the boxes of a tracker (`settings.md` R21) reads there whether its connector lists them.
+  - A tracker whose work items are all read needs its `project`: "product.trackers[1].project: required key missing". One of requests read
+    one at a time is known by the address of its server alone, and may leave it out.
 
 #### Reading the trackers (lot 1)
 
@@ -1562,11 +1565,12 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   line that names it (`ProductPagesTest.kt::coversTheTrackersOfEachPart`), a blocker still named when its tracker is
   left out (`ProductPagesTest.kt::readsTheLinksOfTheTrackersThatTakePart`), what was kept of its links and its
   mentions then said no more (`CrossLinksTest.kt::readsTheMentions`), and the boxes of the settings page
-  (`SettingsPageTest.kt::showsTheBoxesOfTheParts`, `SettingsPageTest.kt::savesTheParts`). A request tracker put in "To do" is proved with the connector
+  (`TrackerPagesTest.kt::ticksTheUsualBoxes`, `TrackerPagesTest.kt::changesATracker`). A request tracker put in "To do" is proved with the connector
   that lists its work items (#260).
 - R76: the days given unless the profile says not, whatever the parts (`ProductProfileTest.kt::readsTheDatesOfEachTracker`), what is
   refused for the role and for the connector (`ProductProfileTest.kt::refusesAHistoryTheConnectorLacks`), and what the boxes know
-  (`ProductProfileTest.kt::saysWhatTheConnectorLists`); no day on the form, in the list nor in "To do", and none recorded
+  (`ProductProfileTest.kt::saysWhatTheConnectorLists`); the project that a tracker needs, or not
+  (`TrackerFileTest.kt::asksForAProjectWhereOneIsRead`); no day on the form, in the list nor in "To do", and none recorded
   (`RemainingTimesTest.kt::saysNothingWithoutTheDates`); the load as it was (`LoadTest.kt::keepsTheLoadWithoutTheDates`).
 - R43: the page of the work items, with equal numbers, a parent, a task, a link and a priority scale that one tracker
   only has (`ProductPagesTest.kt::listsTheItemsOfEveryTracker`), its filter and its export
@@ -1832,7 +1836,7 @@ The profile, in place of `deliveryTracker` and `requestTracker`:
 |---|---|---|---|
 | `name` | the short name (R3) | required | 1 to 16 of `a-z`, `0-9`, `-`; unique |
 | `provider` | the connector | required | `gitlab`, `github`, `redmine`; `jira` with its connector |
-| `apiUrl`, `project` | the address and the project | required | the pair is unique |
+| `apiUrl`, `project` | the address and the project | required, but for the project of a tracker of role `requests` without `history` (R76) | the pair is unique |
 | `refreshAfterHours` | the age, in hours, from which HERMES refreshes this tracker by itself (`storage.md` R28); a tracker of role `delivery` only | 24 | a whole number, 0 or more; 0 for never |
 | `role` | `delivery` or `requests` | `delivery` | one `delivery` at least |
 | `access` | `read` or `write` (R7) | `read` | |
@@ -1875,8 +1879,7 @@ What `equivalents` is refused for, with the place "product.trackers[1].context.e
 The `context` of a tracker of role "requests" holds the other keys of `requestTracker` (`providers.md` R24):
 `followedFields`, `solvableStatuses`, `versionLabelPrefix`, `relatedLinks` and `steeringSection`. The last one writes in
 the requests, so it is refused unless the `access` of the tracker is "write" (R7):
-"product.trackers[2].context.steeringSection: needs the access write". Its `project` is checked, and nothing uses it
-yet.
+"product.trackers[2].context.steeringSection: needs the access write".
 
 The profile is checked as one of a single tracker is (`skeleton.md` R6), every problem listed. What is wrong in the
 shared conventions is said once; what is wrong with a tracker names it,
@@ -2143,7 +2146,7 @@ repeated for several.
   source that names its tracker is not built: no requirement asks for it (§ Impacts, `machine-learning.md` R7).
 - **The settings form does not edit a product** (2026-12-26, #257; reopened on 2026-12-30, #461): it wrote the keys it
   knew, and would have dropped the list of the trackers. It now writes them over the file, whose list stays as it is
-  (`settings.md` R2).
+  (`settings.md` R2), and the trackers have pages of their own (`settings.md` R19 to R25).
 - **A synchronisation of a read-only tracker reads** (2026-12-26, #257): it refreshes the requests and the cache, and
   has nothing to plan. Rejected: hiding the synchronisation, which would leave the requests of the links as they were;
   and planning the writes as a dry run does, a list that nobody could ever send.
@@ -2468,7 +2471,7 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
   5 releases in all at most, those of the product first since 2026-12-30 (R37), when R67 got the reach "product". The
   release of a product (R35, 2026-12-30) has a past of its own, which corrects no release of a tracker.
 - [`exports-and-sharing.md`](exports-and-sharing.md): the product, with the part of each tracker.
-- [`settings.md`](settings.md): the list of trackers in the form.
+- [`settings.md`](settings.md): the list of trackers, and the pages that add, change and take out one.
 - [`guards.md`](guards.md), [`dry-run.md`](dry-run.md): the access of the tracker before the other locks; the dry run by
   tracker.
 - [`user-pages.md`](user-pages.md): the pages "What HERMES does" and "Use", for lots 2 and 3.

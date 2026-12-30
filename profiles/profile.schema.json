@@ -98,8 +98,7 @@
             "required": [
               "name",
               "provider",
-              "apiUrl",
-              "project"
+              "apiUrl"
             ],
             "properties": {
               "name": {
