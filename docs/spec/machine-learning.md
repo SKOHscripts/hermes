@@ -412,7 +412,8 @@ a person applies.
   and nothing is computed again.
   - **The drift of a release.** When an open release that has work left has forecasts recorded over 2 weeks or more, its page
     gives, under its answer, its median and its cautious date week after week over the last 4 weeks, next to its due date:
-    the last forecast of each week, counted back from the last one. They are the dates that the page reads first, the
+    the last forecast of each week, counted back from the last one. The due date is said once, above the table; it has a
+    column in it only when it moved. They are the dates that the page reads first, the
     corrected ones when the first and the last week have them, else the current ones. One sentence above the table says by
     how many working days the cautious date moved. When it moved back by as many calendar days as went by, or more, the page
     says "Its end recedes as fast as time passes." and leads to "What if" (R49); over the whole 4 weeks, it also says how often such
@@ -1668,8 +1669,8 @@ the others are planned.
 - R72: both directions, a mention first, a refusal kept (`SuggestionsTest.kt::suggestsTheMissingLinks`).
 - R23, R24: the progress by effort and its record (`ProgressTest.kt::givesTheProgressByEffort`,
   `ProgressTest.kt::givesTheRecordOfTheForecasts`).
-- R50: the drift of a forecast and the release whose end recedes (`DriftTest.kt::givesTheDriftOfAForecast`), on its page
-  (`MovedTest.kt::thePageOfAReleaseGivesItsDrift`); each change and its rank, the bounds of 5 working days
+- R50: the drift of a forecast and the release whose end recedes (`DriftTest.kt::givesTheDriftOfAForecast`), on its page, with a due
+  date that stayed and one that moved (`MovedTest.kt::thePageOfAReleaseGivesItsDrift`); each change and its rank, the bounds of 5 working days
   (`DriftTest.kt::ranksWhatMoved`), what came in and went out, a work item created in its release, one cancelled
   (`DriftTest.kt::countsWhatCameInAndWentOut`), the blocked work items (`DriftTest.kt::findsWhatIsBlockedSince`), the day
   compared with (`DriftTest.kt::choosesTheDayToCompareWith`), the corrected dates with the corrected ones
@@ -2812,6 +2813,8 @@ The first eighteen rows exist; the others are planned.
 - **One pair of dates and no drawing** (2026-12-30, R50): the text asked for the corrected and the current dates, and for a
   drawing on "Releases". The page of the release reads one of them first, five weeks are a table of five lines, and a
   second pair would give two answers to one question.
+- **The due date is above the table** (2026-12-30, #221, R50): on a phone, the table had to be scrolled sideways to see it, and it was the
+  same on most lines. A column that only repeats is a sentence.
 - **The mark is not called a sign** (2026-12-30, R50): it is what happened, with what became of others. The rule set before the
   measure has the figure given; what weakens it is in § Measures.
 - **The questions are asked of the page of the release** (2026-12-30, R48, R49), and not of an address of their own as
