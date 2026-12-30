@@ -63,12 +63,13 @@ encrypted as your data is; the 3 newest stay. Each version opens its own copies:
 
 | To go back to | Copy of `hermes.db` | Copy of `learning.db` |
 |---|---|---|
+| 1.4.0 | `hermes-v16-<day>.db` | none: this version opens `learning.db` as it is, so leave it |
 | 1.3.0 | `hermes-v15-<day>.db` | `learning-v3-<day>.db` |
 | 1.2.0 | `hermes-v11-<day>.db` | none: see "The history" below |
 
 First check that the copy is there, and take the newest of its number. Quit HERMES, move `hermes.db` away, and any file
 whose name starts with `hermes.db-`, then move the copy to `~/.local/share/hermes/hermes.db`. Do the same with the history,
-below, then install the version before: the lines of the installation, with `releases/download/v1.3.0` in place of
+below, then install the version before: the lines of the installation, with `releases/download/v1.4.0` in place of
 `releases/latest/download`. What you did in HERMES since the update is lost, your settings and your links among it; what
 it wrote in your trackers stays there.
 
@@ -77,7 +78,8 @@ it wrote in your trackers stays there.
   `learning.db-`, then move the copy to `~/.local/share/hermes/learning.db`. What was recorded since that copy is missing.
   Version 1.3.0 itself kept no such copy: to go back from it to version 1.2.0, move the file away, start that version, then
   press "Restore the copy of <day>" on the page "Learning", for the last day before the update.
-- **Your profile**: the version before refuses a key that it does not know, and names it when it starts; take it out.
+- **Your profile**: the version before refuses a key that it does not know, such as `learning.load` for version 1.4.0, and names
+  it when it starts; take it out.
 - When HERMES cannot keep that copy, because the disk is full for example, it changes nothing, says why, and does not
   start: free some space, then start it again, or go on with the version before. For `learning.db` alone, it starts, and
   records nothing until that copy can be kept.
