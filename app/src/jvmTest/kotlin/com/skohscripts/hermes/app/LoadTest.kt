@@ -257,7 +257,7 @@ class LoadTest {
     }
 
     /**
-     * product R41, R75: in a product, a person whose accounts were joined has one line over every tracker, with the part of each; the smallest share of their accounts counts. What could
+     * product R41, R42, R75: in a product, a person whose accounts were joined has one line over every tracker, with the part of each; the smallest share of their accounts counts. What could
      * wait names the tracker. A tracker left out of the part "load" is named and not counted.
      */
     @Test
@@ -281,6 +281,8 @@ class LoadTest {
                 ), lines(),
             )
             assertTrue("Not in this page, by the profile: site." in said() && "site#" !in said(), said())
+            val origin = said().substringAfter("Where this comes from")
+            for (name in listOf("app", "lib")) assertTrue("Time until a work item leaves its state · $name Method" in origin, origin)
             assertTrue("href=\"/work-items/app/" in html() && "/work-items/lib" !in html() && "<a href=\"https://tracker.example.org/1\"" in html(), html())
             assertTrue(Regex("you decide\\. ana \\(ana-2, ana-m\\) (app|lib)#\\d Work item") in said(), said())
         }

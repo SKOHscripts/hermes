@@ -1447,7 +1447,7 @@ nothing is not accepted.
 | `backupDays` | days whose automatic copy is kept (R42) | 7 | 0 to 30 |
 | `backupWeeks` | weeks whose first copy is kept (R42) | 4 | 0 to 52 |
 | `unselected` | projects that teach nothing to the others (R67), each "<host of the tracker>/<path>", the host with its port when its address has one | none | 200 at most |
-| `datesReach` | reach of the dates and the durations (R67) | `selected` | `project`, `product`, `tracker`, `selected` |
+| `datesReach` | reach of the dates (R67) | `selected` | `project`, `product`, `tracker`, `selected` |
 | `textsReach` | reach of the texts and the labels (R67) | `project` | `project`, `tracker`, `selected` |
 | `textModel` | use the packs in place (R32) | `true` | |
 | `subjectLabels` | labels that say a subject, besides the themes, each a label or a prefix that ends with a colon (§ Words) | none | 200 at most |

@@ -17,15 +17,16 @@ Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/P
 ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt`, `WaitingTest.kt`,
 `CommonScaleTest.kt`, `CommonCriteriaTest.kt`; § Success criteria names the planned ones._
 
-Status: approved by the owner on 2026-12-26; lot 3 is not implemented but for dates, the seven slices of lot 2 are. The
-dates of the releases of the product, on 2026-12-30 (#259), are R33 to R36, what R42 says of them, and what R44, R46 and
-R67 do. The past releases in one form, the same day, are what R29, R44 and R68 say of them.
+Status: approved by the owner on 2026-12-26; one use of lot 3 is not implemented: what the texts and the labels learn from
+the rest of the product waits for the measure of the packs (R38, #222). The rest of the three lots is, with the
+acceptance steps A1 to A3. Lot 3: the dates of the releases of the product, on 2026-12-30 (#259), are R33 to R36, what
+R42 says of them, and what R44, R46 and R67 do. The past releases in one form, the same day, are what R29, R44 and R68 say of them.
 The same day, what the dates of the releases of a tracker learn from the rest of the product: R37 to R39 for this
 use, the only one that reads the past of other projects today (the time that remains, `machine-learning.md` R20, and the suggested values, R29, read their
 own project alone), and what R42 says of it; the label suggested for a criterion (R40, #222); and the load by person over the trackers
-(R41, #223). R37 to R39 for the other uses, the rest of R40, and R42 for the other figures are still to come, and the acceptance
-step A3 is still to run.
-The seventh, on 2026-12-29 (#258): the people of the product, one person for several accounts (R32, R74, R75, and what R44
+(R41, #223). The same day, the days of a work item say which tracker they are learned from (R42, #259), and the bound of R37 for a
+duration and the release suggested of R40 are withdrawn.
+Lot 2 has seven slices. The seventh, on 2026-12-29 (#258): the people of the product, one person for several accounts (R32, R74, R75, and what R44
 and R46 say of them). The sixth, on 2026-12-29 (#258): what a person confirmed is written where the teams read it (R24,
 R72, R73, and what R18, R20, R23, R70 and R71 say of it). The fifth, on 2026-12-29 (#258): the same work in several
 trackers, proposed, confirmed or refused (R21 to R23, R25, R28, R70, R71, what R11 and R44 say of them, and A2). The
@@ -842,8 +843,9 @@ taken alone.
   - The releases of the trackers, those of the other projects of the base and the public ones weigh 5 in all at most
     beside the product releases, which weigh 1 each. Until the first delivered one, they correct alone; the corrected
     chance waits for it, as for the first release of a project.
-  - The corrected dates were never measured on product releases, which no public tracker shows: "Where this comes from"
-    says it.
+  - Until the first delivered one, "Where this comes from" says that the corrected dates were not measured for a product: 8 of
+    the 79 public product releases of A3 were in that case, too few to say more. For the 71 others, the cautious date
+    held 62 times, judged in the middle of their life.
   - A delivered product release is one that is not set aside, whose count is complete (R67), and that would be a delivered
     release if its work items were those of a milestone (`machine-learning.md` § The past of the releases). It is replayed
     as there, on each past day by the trials of R33: a work item is in it on that day when it bore one of its milestones,
@@ -870,25 +872,26 @@ taken alone.
     which HERMES has not read".
   - The blocker planned last comes first, those without a date after. The page gives 3 of them, then "<n> more work items
     wait for another tracker", which leads to the list of R26.
-- **R37.** When a figure is learned for a work item or a release of a tracker, the past of the tracker comes first. It is
-  completed by that of the other trackers of the product, then by that of the other projects within reach, then, for a
-  date, by the public releases that HERMES ships. The weight of all that is not the past of the tracker is bounded: 30
-  examples in all for a duration, 5 releases in all for a date, however many there are. The figure says how many examples
-  come from the tracker, from the product and from elsewhere. This replaces the first two sentences of
-  `machine-learning.md` R10.
+- **R37.** When the dates of a release of a tracker are corrected, the past of the tracker comes first. It is completed by
+  that of the other trackers of the product, then by that of the other projects within reach, then by the public releases
+  that HERMES ships. The weight of all that is not the past of the tracker is bounded: 5 releases in all, however many
+  there are. The figure says how many releases come from the tracker, from the product and from elsewhere. (Withdrawn on
+  2026-12-30: the same for a duration, 30 examples in all. The days that ship, `machine-learning.md` R20 and R33, read the
+  past of their own project alone, beside public stays: other projects were not measured for them.)
   - An example weighs 1. Once those of a level would go beyond the bound, they share what the levels before left of it, in
     equal parts. A level for which nothing is left teaches nothing, and the figure does not count it.
   - In a profile of one tracker, no level is that of the product: its dates are what they would be without this rule.
   - The releases that correct a product release (R35) stay one level.
-- **R38.** When the reach of a use is chosen (`machine-learning.md` R67), "the projects of the product" is a choice: the
+- **R38.** When the reach of the dates is chosen (`machine-learning.md` R67), "the projects of the product" is a choice: the
   trackers of the profile, whatever their address, but for those that are not selected. The page "Training" offers it once
-  the product has several trackers. It is the default for the texts and the labels, from the first use that reads them; the
-  dates and the durations keep "every selected project".
-- **R39.** When a training or a replay ends, HERMES compares, for each tracker of a product of several and for each use, the
-  reach in place with "this project only", on at least 50 resolved cases (15 releases for the dates). When the reach loses,
-  the whole 95 % interval being against it, this tracker goes back to its own past for this use, and the page "Training"
-  says it. With fewer cases, the reach stays, and the page says that nothing is checked yet.
-  - For the dates, the comparison is that of `machine-learning.md` § What a project brings, with its score and its interval,
+  the product has several trackers. The dates keep "every selected project" by default. What the texts and the labels learn
+  from stays the tracker alone (R40): the reach of the texts comes with the measure of the packs (#222).
+- **R39.** When the past releases are replayed, HERMES compares, for the dates of each tracker of a product of several, the
+  reach in place with "this project only", on at least 15 releases. When the reach loses, the whole 95 % interval being
+  against it, this tracker goes back to its own past, and the page "Training" says it. With fewer releases, the reach
+  stays, and the page says that nothing is checked yet. The dates are the only figure that reads another project: a use
+  that will read one is compared in the same way, on at least 50 resolved cases, from the day it ships.
+  - The comparison is that of `machine-learning.md` § What a project brings, with its score and its interval,
     shared between the trackers compared. It reads one forecast a release, that of the middle of its life, and leaves out
     the releases for which no other project had delivered anything by then. It is made again at each replay and as soon as a
     selection is saved, and no page waits for it more than for the selection itself.
@@ -904,10 +907,11 @@ taken alone.
     project, and knows <n>." The day is the first one on which this tracker learned alone without a break; a restart keeps it.
   - In a profile of one tracker, HERMES leaves nothing out by itself: a person clears the box of a project that harms
     (`machine-learning.md` R68).
-- **R40.** When HERMES suggests a label, a theme or a release for a work item, the value is one that exists in its
-  tracker, in the words of that tracker. The examples of the others count through the common scale (R16, R27). The
-  label suggested for a criterion (`machine-learning.md` R29) is learned from the work items of the tracker alone: weights common to
-  the product were not measured, so none are used. A theme or a release suggested otherwise is to come.
+- **R40.** When HERMES suggests a label for a work item, that of a theme or of a priority included, the value is one that
+  exists in its tracker, in the words of that tracker. It is learned from the work items of the tracker alone
+  (`machine-learning.md` R29): weights common to the product were not measured, so none are used. (Withdrawn on 2026-12-30:
+  a release suggested: it was right 51 % of the time, where the release of the work item put last was right 59 %,
+  `machine-learning.md` § Decisions and pitfalls.)
 - **R41.** When the load by person is on (`machine-learning.md` R33 and R34), a person has one line, whatever their accounts
   (R32, R74), written as in the report (R75), with their open items and the work that remains over every tracker, and the part of each
   tracker: its number of open items and the middle of their work. A work item assigned to two accounts of one person counts once. The
@@ -923,6 +927,10 @@ taken alone.
   - For the corrected dates of a release of one tracker, "Data" names each other tracker of the product with the number of
     its releases that count; a project from elsewhere is counted and never named. When the tracker learns alone (R39), it
     says so, with how much further the dates were with the others and over how many releases.
+  - A figure that a tracker learns from its own past alone names this tracker. The days of a work item
+    (`machine-learning.md` R20) say "Only the past work items of <name> count, not those of the other trackers of the
+    product.". The load (R41) and the suggested values (`machine-learning.md` R29) have a part for each tracker, with the
+    number of past stays, or of categorised work items, that it read.
 
 #### The pages (lots 1 and 2)
 
@@ -1218,7 +1226,7 @@ says "none" is hidden (R47).
 - GitHub lists pull requests with the issues: they are left out.
 
 **Bounds and defaults.** 20 trackers; 4 read at once; 60 s of waiting (R9); 24 hours (R10); 30 days, 0.75,
-and 0.55 with the same title (R21); 20 proposals shown (R44); 3 items and 3 words (R22); 5 labels, by 30 work items (R28); 2 closings (R34); 30 examples and 5 releases (R37); 50 cases and 15 releases (R39).
+and 0.55 with the same title (R21); 20 proposals shown (R44); 3 items and 3 words (R22); 5 labels, by 30 work items (R28); 2 closings (R34); 5 releases (R37); 50 cases and 15 releases (R39).
 
 **The suite, as the example.** Its profile is committed (0010), as `profiles/suite.json` (R59):
 
@@ -1310,8 +1318,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   against the pages written before the product releases (R67) (`ReleasePageTest.kt::keepsThePagesOfOneTracker`), and no
   product release (`ProductReleasesPageTest.kt::hasNoReleaseWithOneTracker`); and its plan on 500 products
   (`CommonScaleTest.kt::holdsEveryWorkItemOnce`).
-- R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`,
-  `ProductStoreTest.kt::keepsEqualNumbersApart`); the edits, with a tracker whose words, milestones and dry run differ
+- R4: two items number 12 in two trackers (`ItemRefTest.kt::keepsEqualNumbersApart`); the edits, with a tracker whose words, milestones and dry run differ
   (`ProductPagesTest.kt::writesToTheTrackerOfTheItem`, `ProductPagesTest.kt::changesTheItemsOfSeveralTrackers`,
   `ProductPagesTest.kt::holdsTheWritesOfEachTracker`); the fix of a row of "Categorise", with trackers that hold the
   same numbers and the same labels, each write received by one tracker only, with its token, its dry run, its access
@@ -1501,17 +1508,17 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`ProductLearningTest.kt::neverEndsBeforeOneOfItsTrackers`, `CorrectedDatesPageTest.kt::aProductReleaseWaitsForItsTrackers`); what the page says of it, tracker by tracker, with a
   record and without, and on a shared page (`CorrectedDatesPageTest.kt::correctsTheDatesOfAProductRelease`,
   `ProductReleasesPageTest.kt::givesTheDatesOfAProductRelease`).
-- R37, R38, R39, R42: for the dates of the releases, the order of the levels and their bound, for a date and for a duration, and nothing new
-  without a product (`SelectionTest.kt::theProductComesFirst`); the reach (`SelectionTest.kt::reachesTheProduct`,
+- R37, R38, R39, R42: the order of the levels and their bound, and nothing new without a product (`SelectionTest.kt::theProductComesFirst`); the reach (`SelectionTest.kt::reachesTheProduct`,
   `ProfileTest.kt::checksTheLearningKeys`); an invented product of three trackers, one with 20 releases, one with 2 that reads
   them, and one that the others harm, which goes back to its own past, comes back when they no longer harm it, and is not
   checked under 15 releases (`SelectionTest.kt::goesBackToItsOwnPast`); the same on the pages, with the three sentences,
   the day kept from one replay to the next and what "Where this comes from" says (R42)
   (`SelectionPageTest.kt::saysWhoLearnsAlone`, `LearningBaseTest.kt::keepsSinceWhenATrackerLearnsAlone`); the past of a
   product of 20 trackers and 2,000 releases in time (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`).
-- R38, R39: for the texts and the other uses, `ProductLearningTest.kt::reachesTheProductForTheTexts`,
-  `::goesBackToItsOwnHistoryWhenTheProductHarms`.
 - R40: `SuggestionsPageTest.kt::suggestsTheLabelsOfEachTracker`.
+- R42: the days of a work item name their tracker (`RemainingTimesTest.kt::namesTheTrackerThatTeaches`), the load and the
+  suggested values have a part for each (`LoadTest.kt::joinsTheTrackersOfAPerson`,
+  `SuggestionsPageTest.kt::suggestsTheLabelsOfEachTracker`).
 - R41, R75: a person of three accounts on one line with the part of each tracker, their days once, a work item of two of them once,
   a tracker left out of the part "load" named and not counted
   (`LoadTest.kt::joinsTheTrackersOfAPerson`).
@@ -1598,7 +1605,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   filter on one tracker gives its own report (`ProductPagesTest.kt::addsUpTheReport`); with one tracker the page is
   unchanged, byte for byte (`ReportPageTest.kt::keepsThePageOfOneTracker`); a tracker that does not know its entry days
   yet, counted in no total of them (`ProductPagesTest.kt::countsNoTrackerThatDoesNotKnowYet`).
-- Performance: `ProductBudgetTest.kt`, kept out of the default run.
+- Performance: the past of a product of 20 trackers (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`). The pages of
+  10 trackers and 50,000 work items have no test.
 
 Acceptance, by the owner:
 
@@ -1615,9 +1623,21 @@ Acceptance, by the owner:
   on public projects that chose none of the thresholds: 79 of 82 with the same title (96 %) and 75 of 83 with another
   (90 %), 154 of 165 in all. One of the three products, where robots write in each repository, is at 29 of 36. Of 26 pairs
   of the same work that people had linked by hand, HERMES finds 14.
-- **A3.** On the same projects, the replay of R33 finds the figures of decision 0019 again, within 3 points. Not run
-  yet: it needs the families A, B and C of that decision, each project with its milestones and the events of its work
-  items, which are not kept with HERMES.
+- **A3.** On public products that chose none of the constants, steering the product costs no precision that can be seen: the dates of R33
+  are not surely further from the real ones than those of the main tracker alone or of one pot, and the dates of a tracker
+  are not surely further with the past of the product (R37) than with its own alone, but where R39 takes it back. Done on
+  2026-12-30, by the code of HERMES, on 8 products of 22 repositories, the rules written before the data was read:
+  - **The end of a shared release**: 79 delivered ones, in 5 products, 68 of them in one. The main tracker alone is 19 %
+    further from the real end [8; 34], one pot 12 % [7; 17]. The two products with 5 or more, each weighing the same, say 47 %
+    [11; 216] and 19 % [7; 72]. The cautious date of the trials held 42 times out of 100, against 35 and 33.
+  - **The past of the product**: 179 releases of 18 trackers. With it, the error is the same: 0 % [-8; +9], each tracker
+    weighing the same. None of the 4 trackers with 15 releases to compare is surely harmed, nor surely helped.
+  - **The corrected dates of a product release** (R35), judged in the middle of its life: the cautious one held for 69 of the
+    79, where that of the trials held for 26.
+  - The figures of decision 0019 were to be found again within 3 points. They cannot be: neither the names nor the
+    history of its three families were kept, and the correction of the dates has changed since. On these other products,
+    the main tracker alone costs as much as there (+20 %), one pot far less (+99 % there), and the cautious date of the trials
+    holds less often (62 times out of 100 there).
 
 ### Out of scope / deferred
 
@@ -1866,9 +1886,10 @@ repeated for several.
 | R29 to R31, R67 to R69 | `core/product/ProductReleases.kt`, `app/ProductReleasesPage.kt`, `app/ProductPage.kt`, `app/MilestonesPage.kt`, `app/ReportPage.kt`, `app/ProductReader.kt` (`refreshProduct`), `app/ReleasePages.kt` (`burnup`), `app/SharePages.kt` (`sharedOpens`), `storage/LocalStore.kt`, `ProductRelease.sq`, `12.sqm` | `ProductReleasesTest.kt`, `ProductReleasesPageTest.kt`, `ReleasePageTest.kt`, `StorageTest.kt`, `MigrationTest.kt` |
 | R33, R34, R36 | `core/product/ProductForecast.kt`, `app/ProductDates.kt` | `ProductForecastTest.kt`, `ProductReleasesPageTest.kt` |
 | R35, R42 | `core/product/ProductLearning.kt`, `core/learning/PastReleases.kt`, `app/ProductDates.kt`, `app/OriginPanel.kt`, `app/Record.kt` | `ProductLearningTest.kt`, `CorrectedDatesPageTest.kt`, `ProductReleasesPageTest.kt` |
-| R37 to R39 (the dates) | `core/learning/CorrectedDates.kt`, `core/learning/Selection.kt`, `app/Record.kt`, `app/TrainingPage.kt`, `app/OriginPanel.kt`, `storage/LearningStore.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `CorrectedDatesPageTest.kt`, `LearningBaseTest.kt`, `PastBudgetTest.kt` |
+| R37 to R39 | `core/learning/CorrectedDates.kt`, `core/learning/Selection.kt`, `app/Record.kt`, `app/TrainingPage.kt`, `app/OriginPanel.kt`, `storage/LearningStore.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `CorrectedDatesPageTest.kt`, `LearningBaseTest.kt`, `PastBudgetTest.kt` |
+| R40 | `app/SuggestionsPage.kt`, `app/Record.kt` | `SuggestionsPageTest.kt` |
 | R41 | `app/LoadPage.kt`, `core/learning/Load.kt`, `core/product/People.kt` | `LoadTest.kt` |
-| R37 to R40 (the other uses) | `core/learning/` | `ProductLearningTest.kt` |
+| R42 (the days of a work item) | `app/RemainingTimes.kt` | `RemainingTimesTest.kt` |
 | R43 | `app/BacklogPage.kt`, `app/CategorisationPage.kt`, `app/MilestonesPage.kt`, `app/ThemesPage.kt`, `app/ToDoPage.kt`, `app/ToDoView.kt`, `app/ReportPage.kt`, `app/SyncPage.kt`, `app/HistoryPage.kt`, `app/Theme.kt`, `app/TeamFlowPanel.kt`, `app/DependencyPanels.kt`, `app/ReleasePages.kt`, `app/Insights.kt`, `app/InsightsPage.kt`, `core/backlog/Backlog.kt`, `core/categorisation/Categorisation.kt`, the other current pages | `ProductPagesTest.kt`, `BacklogTest.kt`, `InsightsPageTest.kt` |
 | R26, R44 to R47 | `core/product/Waiting.kt`, `app/ProductPage.kt` and the current pages | `WaitingTest.kt`, `ProductPagesTest.kt` |
 | R62, R63 | `app/ReleaseNotesPage.kt` | `ProductPagesTest.kt` |
@@ -1963,6 +1984,16 @@ repeated for several.
   the same work opened in each tracker by one gesture. The texts cannot tell the two cases apart.
 - **The two levels of R37 were measured for the durations**, the tracker, the product, then the others. For the dates
   of the releases, one level was: the others, 5 releases in all. The replay of R39 watches the second.
+- **No duration reads another project** (2026-12-30, #259, R37): decision 0019 measured the bound of 30 examples on the chance
+  that a work item is closed within 28 days, a figure that HERMES does not show. The days that ship are others (`machine-learning.md` R20): they rest on
+  public stays from the first one on, which is what the rest of the product was to bring to a young tracker. To read the product too is a
+  new measure, not a rule kept for later.
+- **A3 asks its question of other products** (2026-12-30, #259): the data of decision 0019 is gone, and its question is whether the
+  product costs precision. The products are those of A2, chosen for another measure. The rules written before the measure
+  took "it was not measured for a product" off the page from 30 releases of 3 products on. There were 79 of 5, and the sentence
+  stays all the same: it is shown for a product without a delivered release only, and a second count, made after the first
+  result, found 8 of the 79 in that case. What A3 does not show: 68 of the 79 shared releases are of one product, and a loss
+  under 9 % could hide in the interval of the second part.
 - **One bound for all the levels** (2026-12-30, #259, R37): the approved text gave the product 5 releases, then the others 5
   more, and the public ones would have come on top. The 5 were measured for all the others together, and a young tracker
   would have waited for 15 releases of its own before it weighed as much as they do. The levels take what the one before
@@ -2065,7 +2096,7 @@ repeated for several.
   learned across them (R37).
 - **The learning sources follow the first tracker for now** (2026-12-26, #257): the profile lists them once for the
   product, by their path alone, and a path asked through each tracker would leave with the token of another address. A
-  source that names its tracker comes with the learning over the product (§ Impacts, `machine-learning.md` R7).
+  source that names its tracker is not built: no requirement asks for it (§ Impacts, `machine-learning.md` R7).
 - **The settings form does not edit a product** (2026-12-26, #257): it writes the keys it knows, and would drop the list
   of the trackers. It says so and leaves the file to its editor until it has a form for the list (`settings.md` R2).
 - **A synchronisation of a read-only tracker reads** (2026-12-26, #257): it refreshes the requests and the cache, and
@@ -2310,8 +2341,8 @@ repeated for several.
   and the other projects, which know their days, weigh beside it.
 - **The standing of a product release is a sum** (2026-12-30, #220, R35): it is judged as one release, by the formula
   measured on releases of one tracker. A release of three trackers has more open work items than most of these, and
-  finishes more: both numbers grow together, and nothing says how far that holds. No public product release was found to
-  measure it on.
+  finishes more: both numbers grow together, and nothing said how far that holds. Since the same day, A3 does: the
+  corrected cautious date held for 69 public product releases of 79, where that of the trials held for 26.
 - **A product release never ends before one of its trackers** (2026-12-30, #220, R35): read as one release alone, the sum
   gave "by 2027-02-02 to be cautious" to a release whose slowest tracker said 2027-02-22 on its own page. The sum stays,
   with a bound that is certain: the last of several dates is never before one of them, whatever their law. The bound is not
@@ -2369,10 +2400,12 @@ None. The owner answered them all on 2026-12-26: they are in "Decisions and pitf
   stay by tracker.
 - [`categorisation.md`](categorisation.md): R1 (criteria as a list of labels), R4 to R7 (each tracker its criteria).
 - [`forecast.md`](forecast.md): R1 to R3 (closed without being done), R10 to R13, R16, R25 to R28 (product releases: the
-  counts and the burn-up are done on 2026-12-29, in R67 to R69; the dates on 2026-12-30, in R33 to R36 and R67; the
-  roadmap comes with lot 3).
-- [`machine-learning.md`](machine-learning.md): R7 (a source on another tracker of the product), R10 (replaced by R37),
-  R21, R35, R61, R64, R67 (the reach "product") and the key `textsReach`, R33. Its R64, built on
+  counts and the burn-up are done on 2026-12-29, in R67 to R69; the dates on 2026-12-30, in R33 to R36 and R67, which R12 there names). The
+  roadmap (R25 to R28) is not changed: no requirement asks for a release of the product there, and each tracker keeps its own.
+- [`machine-learning.md`](machine-learning.md): R10 (the order of R37), R33 (one line for a person over the trackers), R35
+  and R61 (the tracker that learns alone), R64 and R67 (the reach "product"), done on 2026-12-30. R21 is withdrawn, and
+  the key `textsReach` comes with #222. R7 is not changed: a source is still a
+  project of the first tracker, as no requirement asks for more. Its R64, built on
   2026-12-29, corrects the releases of each tracker with its own past, and with that of every other project of the base,
   5 releases in all at most, those of the product first since 2026-12-30 (R37), when R67 got the reach "product". The
   release of a product (R35, 2026-12-30) has a past of its own, which corrects no release of a tracker.

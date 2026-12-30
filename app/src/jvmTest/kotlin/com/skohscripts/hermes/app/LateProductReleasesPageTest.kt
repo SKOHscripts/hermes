@@ -268,4 +268,34 @@ class LateProductReleasesPageTest {
             assertTrue(checked(client.page()).endsWith("those of 50 % or more 34 times. Product releases: Not shown: right 11 times of 23 here, less than once in two."), checked(client.page()))
         }
     }
+
+    /**
+     * insights R17: a release of the product that is due and that HERMES cannot count whole is named, with the reason of each tracker, beside the other reason of the kind; one whose due date has passed
+     * is not, nor one that is set aside.
+     */
+    @Test
+    fun namesThoseThatAreNotCountedWhole() {
+        val unread = "The product releases that HERMES cannot count whole are not checked: "
+        val parent = part("app", 1001, "Work 1001", PartKind.PARENT)
+        pages(more = listOf(parent)) { client, insights, store ->
+            suspend fun said(failure: String): String {
+                store.saveRead(example.deliveryTracker.apiUrl, "group/lib", "hierarchy", """{"parents": {}$failure}""")
+                insights.signs.compute()
+                return checked(client.page())
+            }
+            store.saveRead(example.deliveryTracker.apiUrl, "group/app", "hierarchy", """{"parents": {"7": 1001, "8": 1001}}""")
+            for (name in listOf("app", "lib")) store.saveRead(example.deliveryTracker.apiUrl, "group/$name", "links.failure", "")
+            for (aside in listOf(false, true)) store.saveProductRelease(ProductRelease(0, "Summer", listOf(part("app", 300, "1.0"), parent), if (aside) null else "2026-03-17", aside))
+            said("").let { assertFalse(unread in it, it) }
+            // As a refresh leaves it when the tracker refuses the parents of its work items.
+            said(""", "failure": "403"""").let { assertTrue(it.endsWith("None now. ${unread}Spring. lib: the last refresh did not read the parents of its work items."), it) }
+        }
+        // One that is whole and has no past, and one with a part in a project that the profile no longer lists.
+        pages(delivered = emptyList()) { client, insights, store ->
+            store.saveProductRelease(ProductRelease(0, "Autumn", listOf(part("app", 301, "1.1"), part("gone", 5, "3.0"))))
+            insights.signs.compute()
+            val said = checked(client.page())
+            assertParts(said, "The product releases are not checked: none is delivered yet.", unread + "Autumn. ", "3.0", "the profile no longer lists its tracker.")
+        }
+    }
 }

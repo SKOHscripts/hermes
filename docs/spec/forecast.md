@@ -158,7 +158,8 @@ random computation owes its reader: the number of trials, the seed, the history 
 - **R12.** When weekly samples are given and a release has items remaining, HERMES forecasts the weeks of its
   remaining effort (R4) and gives P50, P85 and P95 as dates: the start point of R11 plus 5 working days for each
   week, and the slip of the P85 date against the due date. A percentile without weeks, for want of a usable sample
-  or of a trial (R4) or beyond the horizon (R6), has no date (FCS-14).
+  or of a trial (R4) or beyond the horizon (R6), has no date (FCS-14). A release of a product of several trackers has the
+  counts of `product.md` R67 and the dates of its R33 to R36: the same trials, tracker by tracker, and the last one ends it.
 - **R34.** When a release has a forecast (R12) and a due date, HERMES gives the chance that it is done by the due
   date: the chance of R33 within the largest number of weeks whose date, counted as in R12, is on or before the due
   date. A due date before the start point of R11 leaves no such number: the chance is 0 %. Without a due date, or

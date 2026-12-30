@@ -289,7 +289,7 @@ class SuggestionsPageTest {
         assertEquals(emptyList(), err)
     }
 
-    /** product R40: in a product, each tracker learns from its own project, and gets its own labels alone. */
+    /** product R40, R42: in a product, each tracker learns from its own project, and gets its own labels alone; what they come from is said tracker by tracker. */
     @Test
     fun suggestsTheLabelsOfEachTracker() {
         fun named(name: String, project: String) = example.copy(deliveryTracker = settings.copy(name = name, project = project))
@@ -301,6 +301,7 @@ class SuggestionsPageTest {
             val html = html(SUGGESTIONS_PAGE)
             assertParts(html, "value=\"app#1 type::bug\"", "value=\"lib#1 type::defect\"", "value=\"lib#3 type::evolution\"")
             assertFalse("app#1 type::defect" in html || "lib#1 type::bug" in html, html)
+            assertParts(said(SUGGESTIONS_PAGE), "Where this comes from · app", "Where this comes from · lib")
             assertEquals(listOf("lib#1 type::defect", "lib#2 type::defect"), boxes(html("$SUGGESTIONS_PAGE?tick=lib+type%3A%3Adefect")).filter { it.second }.map { it.first }.sorted())
             send(SUGGESTIONS_PAGE, "suggestion" to "lib#1 type::defect", "answer" to "applied")
             assertEquals(listOf(emptyList(), listOf("type::defect")), listOf(labels(1), labels(1, "example-group/lib")))
