@@ -1,27 +1,39 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.forecast.Readiness
+import com.skohscripts.hermes.core.learning.Drift
 import com.skohscripts.hermes.core.learning.Move
 import com.skohscripts.hermes.core.learning.Moved
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.profile.Part
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.html.FlowContent
 import kotlinx.html.FlowOrPhrasingContent
+import kotlinx.html.ThScope
 import kotlinx.html.a
 import kotlinx.html.h2
 import kotlinx.html.id
 import kotlinx.html.li
 import kotlinx.html.p
 import kotlinx.html.section
+import kotlinx.html.span
+import kotlinx.html.tbody
+import kotlinx.html.td
+import kotlinx.html.th
+import kotlinx.html.thead
+import kotlinx.html.tr
 import kotlinx.html.ul
 
 /** The lines of what moved, and the work items that one names (machine-learning R50). */
 private const val MOVED_LINES = 5
 private const val MOVED_NAMED = 3
+
+/** What an end that recedes over 4 weeks was worth on public projects (machine-learning § Measures): the projects, then the releases of 100 that took longer than half of those of their project, with it and without. Measured once, on 2026-12-30. */
+private val RECEDING = listOf(51, 55, 38)
 
 /**
  * What moved since a [day] (machine-learning R50): its [lines] with the tracker of each, the ones that matter most first, and what is
@@ -104,4 +116,22 @@ private fun FlowOrPhrasingContent.moved(of: Reached, one: Moved) {
     val says = if (one.move == Move.SCOPE) message("moved.scope", HERE, scope.orEmpty())
     else listOfNotNull(message("moved.${one.move.name.lowercase()}$put", HERE, "${one.from}", "${one.to}", "${one.days}", "${one.due}", "${one.dueBefore}"), scope?.let { "$it." }).joinToString(" ")
     naming(says) { a(href = releaseAddress(release, of.name)) { +of.named(release) } }
+}
+
+/** The [drift] of a release, on its page (machine-learning R50): how far its cautious date moved, whether it recedes, then its dates week after week. */
+internal fun FlowContent.driftBlock(drift: Drift) {
+    h2 { +message("drift.heading") }
+    val weeks = (drift.weeks.first().day.daysUntil(drift.weeks.last().day) + 3) / 7
+    drift.days?.let { days -> p { +if (days == 0) message("drift.still", weeks) else message(if (days > 0) "drift.later" else "drift.earlier", weeks, maxOf(days, -days)) } }
+    if (drift.recedes) {
+        p { naming(message("drift.recedes", HERE)) { a(href = "#what-if") { +message("whatIf.heading") } } }
+        if (drift.whole) note { +message("drift.worth", *RECEDING.toTypedArray()) }
+    }
+    val (median, cautious) = if (drift.corrected) "corrected.figure.half" to "corrected.figure.cautious" else "drift.median" to "dashboard.figure.cautious"
+    cardTable(message("drift.heading"), captioned = false) {
+        thead { tr { for (column in listOf("drift.day", median, cautious, "drift.due")) th(ThScope.col) { +message(column).replaceFirstChar(Char::uppercase) } } }
+        tbody {
+            for (week in drift.weeks) tr { for (day in listOf(week.day, week.median, week.cautious, week.due)) td { if (day == null) +NO_VALUE else span(MONO) { +"$day" } } }
+        }
+    }
 }

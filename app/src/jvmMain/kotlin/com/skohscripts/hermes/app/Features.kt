@@ -277,6 +277,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("roadmap", "/milestones", "roadmap", each = true),
     Feature("release-dashboard", "/milestones", "releases", action = "GET /milestones/{title}"),
     Feature("by-when", "/milestones", "releases", setOf(Need.RECORD), "GET /milestones/{title}", since = "1.4.0"),
+    Feature("drift", "/milestones", "releases", setOf(Need.RECORD), "GET /milestones/{title}", since = "1.5.0"),
     Feature("what-if", "/milestones", "releases", action = "GET /milestones/{title}", since = "1.4.0"),
     Feature("release-edit", "/milestones", "new-milestone", WRITES, "POST /milestones", setOf("POST /milestones/{id}"), each = true),
     Feature("read-history", "/milestones", "read-history", setOf(Need.HISTORY), "POST /refresh/history"),

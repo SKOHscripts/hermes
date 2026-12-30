@@ -1667,7 +1667,8 @@ the others are planned.
 - R72: both directions, a mention first, a refusal kept (`SuggestionsTest.kt::suggestsTheMissingLinks`).
 - R23, R24: the progress by effort and its record (`ProgressTest.kt::givesTheProgressByEffort`,
   `ProgressTest.kt::givesTheRecordOfTheForecasts`).
-- R50: the drift of a forecast and the release whose end recedes (`DriftTest.kt::givesTheDriftOfAForecast`); each change and its rank, the bounds of 5 working days
+- R50: the drift of a forecast and the release whose end recedes (`DriftTest.kt::givesTheDriftOfAForecast`), on its page
+  (`MovedTest.kt::thePageOfAReleaseGivesItsDrift`); each change and its rank, the bounds of 5 working days
   (`DriftTest.kt::ranksWhatMoved`), what came in and went out, a work item created in its release, one cancelled
   (`DriftTest.kt::countsWhatCameInAndWentOut`), the blocked work items (`DriftTest.kt::findsWhatIsBlockedSince`), the day
   compared with (`DriftTest.kt::choosesTheDayToCompareWith`), the corrected dates with the corrected ones

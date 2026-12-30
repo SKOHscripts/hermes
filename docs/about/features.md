@@ -83,6 +83,8 @@ passwords, a role also needs the right that goes with a feature.
 - **Open the page of a release**: One release on one page: what is left, the chance to end on time, and what to check before it goes out.
 - **See what a date is made of** (since 1.4.0): On the page of a release, the share that ends each week, and the chance to be done by a day that you choose.\
   Needs: the record of the history (on by default).
+- **See whether the end of a release recedes** (since 1.5.0): On the page of a release, its median and its cautious date week after week over the last 4 weeks, beside its due date.\
+  Needs: the record of the history (on by default).
 - **Try a release with less in it** (since 1.4.0): Take work items out of a release, or change its due date, and see the dates that it would have: nothing is written.
 - **Create a release, change its dates**: Plan a release or close it without opening the tracker: HERMES writes the change there.\
   Needs: a tracker that HERMES may write to.
