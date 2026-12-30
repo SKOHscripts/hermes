@@ -162,21 +162,36 @@ internal fun FlowContent.measuredHere(trainings: List<Pair<Reached, Map<String, 
         id = "measured"
         +message("training.measured.heading")
     }
-    for ((of, byUse) in trainings) for ((use, runs) in byUse) {
-        val ended = runs.firstOrNull { it.failure == null }
-        val measured = ended?.report?.let { measured(use, it) }.orEmpty()
+    val said = trainings.map { (_, byUse) -> byUse.mapValues { (use, runs) -> runs.ended()?.report?.let { measured(use, it) }.orEmpty() } }
+    // One tracker has its lines on the page; those of several are folded, but where a training failed.
+    trainings.forEachIndexed { index, (of, byUse) ->
+        if (trainings.size == 1) return@forEachIndexed measures(of, byUse, said[index]) { of.said(it) }
+        val verdicts = said[index].values.flatten().mapNotNull { it.verdict }.groupingBy { it }.eachCount().toSortedMap()
+        val holds = message("training.measures.holds", verdicts.values.sum()) + verdicts.map { (verdict, count) -> " · ${message("training.verdict.${verdict.name.lowercase()}")}${colon()}$count" }.joinToString("")
+        fold("measured", message("training.measures"), holds, open = byUse.values.any { runs -> runs.any { it.failure != null } }, tracker = of.name) { measures(of, byUse, said[index]) { it } }
+    }
+    worthElsewhere(said.flatMap { it[SUGGESTIONS].orEmpty() }.map { it.verdict })
+}
+
+private fun List<TrainingRun>.ended() = firstOrNull { it.failure == null }
+
+/** What the trainings of one tracker [found], by use, each line as [said] writes it: with the name of the tracker, unless its panel gives it. */
+private fun FlowContent.measures(of: Reached, byUse: Map<String, List<TrainingRun>>, found: Map<String, List<TrainingSaid>>, said: (String) -> String) {
+    for ((use, runs) in byUse) {
+        val ended = runs.ended()
+        val measured = found.getValue(use)
         for (one in measured.ifEmpty { listOf(TrainingSaid(nameOf(use), null, waits(of, use))) }) p {
             one.verdict?.let {
                 chip(message("training.verdict.${it.name.lowercase()}"), when (it) { Verdict.PROVEN -> "done"; Verdict.PUBLIC -> null; Verdict.REFUSED -> "watch" })
                 +" "
             }
-            +of.said("${one.name}${colon()}${one.text}")
+            +said("${one.name}${colon()}${one.text}")
         }
         if (ended != null && measured.isNotEmpty()) p(SECONDARY) { +message("training.measured.day", ended.at.take(10), message("training.cause.${ended.cause}"), "${ended.seed}") }
         runs.firstOrNull { it.failure != null }?.let { failed ->
             p {
                 chip(message("learning.failed"), "error")
-                +" ${of.said(message("training.failed", failed.at.take(10), failed.failure!!))}"
+                +" ${said(message("training.failed", failed.at.take(10), failed.failure!!))}"
             }
         }
     }

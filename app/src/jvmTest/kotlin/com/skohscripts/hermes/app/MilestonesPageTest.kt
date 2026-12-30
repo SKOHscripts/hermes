@@ -91,6 +91,9 @@ class MilestonesPageTest {
     /** The rows of the table of the releases, the first of the page. */
     private fun releaseRows(html: String) = rows(html.substringBefore("</table>"))
 
+    /** The rows of the finished releases, folded under the others, the header first. */
+    private fun finishedRows(html: String) = rows(html.substringAfter(" id=\"releases-done\"").substringBefore("</table>"))
+
     private suspend fun HttpClient.notice() = Regex("<p role=\"status\">([^<]*)</p>").find(get("/milestones").bodyAsText())?.groupValues?.get(1)
 
     /** The notice of an action that failed (application-theme R27). */
@@ -156,12 +159,17 @@ class MilestonesPageTest {
         assertEquals(
             listOf(
                 listOf("0.1.1", "2026-04-15 (in 28 days)"), listOf("0.2 Second <b> release", "2026-06-30 (in 104 days) from 2026-04-01"),
-                listOf("0.3", ""), listOf("0.1 First", "2026-03-31 (in 13 days) from 2026-01-01"),
+                listOf("0.3", ""),
             ),
             releaseRows(html).drop(1).map { listOf(it[0], it[4]) },
         )
-        // Only the closed milestone says its state, and one menu per milestone, none open.
-        assertEquals(listOf(false, false, false, true), releaseRows(html).drop(1).map { it[1].startsWith("closed ") })
+        // The finished release is folded under the others, with the same columns, and says that it is closed.
+        assertTrue("<details class=\"fold\" id=\"releases-done\"><summary>Finished releases (1) <span class=\"muted\">no open work item is left in them</span></summary>" in html, html)
+        val (columns, closed) = finishedRows(html)
+        assertEquals(releaseRows(html).first(), columns)
+        assertEquals(listOf("0.1 First", "2026-03-31 (in 13 days) from 2026-01-01"), listOf(closed[0], closed[4]))
+        assertTrue(closed[1].startsWith("closed ") && releaseRows(html).drop(1).none { it[1].startsWith("closed ") })
+        // One menu per milestone, none open.
         assertEquals(4, Regex("<td class=\"col-actions\"><details class=\"menu menu-end\" name=\"menu\">").findAll(flat(html)).count())
         assertFalse("open" in releaseRows(html).drop(1).joinToString { it[1] })
         fun states(id: Int) = Regex("<option value=\"([^\"]*)\">([^<]*)</option>").findAll(html.substringAfter("<form action=\"/milestones/$id\"").substringBefore("</form>")).map { it.groupValues[1] to it.groupValues[2] }.toList()
@@ -258,10 +266,10 @@ class MilestonesPageTest {
                 listOf("0.3", "0 % 0 of 0 done", "0", "", "", "empty"),
                 // A release that only a work item names: no state, no form.
                 listOf("Later", "0 % 0 of 1 done", "1", "2026-04-01", cautious(1.0, LocalDate(2026, 3, 18), null), "ok"),
-                listOf("0.1", "100 % 6 of 6 done", "0", "", "", "closed done"),
             ),
             releaseRows(html).drop(1).map(::cells),
         )
+        assertEquals(listOf(listOf("0.1", "100 % 6 of 6 done", "0", "", "", "closed done")), finishedRows(html).drop(1).map(::cells))
         assertEquals(listOf("", ""), releaseRows(html).single { it[0] == "Later" }.let { listOf(it[4], it[7]) })
 
         // Nothing done yet: the throughput is undetermined and no end is projected.
@@ -285,8 +293,9 @@ class MilestonesPageTest {
         val past = Milestone(5, "0.0", true, null, "2026-03-01", "")
         val done = (2L..7L).map { item(it, "0.1", closed = "2026-03-02T10:00:00Z") }
         store.replaceProjectCache(API, PROJECT, done + item(1, "0.0") + (8L..9L).map { item(it, "0.1.1") } + item(10, "0.2"), milestones + past)
-        val html = client.get("/milestones").bodyAsText().replace(Regex(">\\s+<"), "><").substringBefore("</table>")
-        val bars = Regex("<tr>(.*?)</tr>").findAll(html.substringAfter("<tbody>")).associate { row ->
+        val html = flat(client.get("/milestones").bodyAsText()).substringBefore(" id=\"origin\"")
+        // The finished release is in the second table.
+        val bars = Regex("<tr>(<td.*?)</tr>").findAll(html).associate { row ->
             val bar = Regex("<progress( class=\"([a-z]+)\")? max=\"100\" value=\"(\\d+)\" aria-label=\"Progress\">").find(row.groupValues[1])
             Regex("milestones/([0-9.]+)\"").find(row.groupValues[1])!!.groupValues[1] to bar?.let { it.groupValues[2] to it.groupValues[3] }
         }

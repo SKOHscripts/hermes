@@ -332,7 +332,8 @@ same past weeks for every tracker, and the release ends with the last of them. T
 - the dates are corrected by what past releases really took: those of the product from the first one delivered, those of
   its trackers and of public projects until then.
 
-"Product", "Releases" and the report give the same dates, in the table "Releases of the product".
+"Product", "Releases" and the report give the same dates, in the table "Releases of the product". What is finished is folded
+under each table of releases, with its number.
 
 From version 1.4.0, a young tracker learns from the rest of the product: the corrected dates of its releases read its own
 past first, then that of the other trackers of the product, then that of your other projects, then public projects. All

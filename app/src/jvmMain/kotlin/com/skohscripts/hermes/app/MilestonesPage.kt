@@ -151,7 +151,6 @@ internal fun Application.milestonesPage(
                     } else {
                         if (dated.isNotEmpty()) productReleaseTable(dated)
                         figures(shown)
-                        for (one in shown) one.learned?.sentence(one.correction, one.releases.rows.any { it.forecastP50 != null })?.let { p(SECONDARY) { +one.of.said(it) } }
                         releaseTable(shown, kept, book?.joined.orEmpty())
                         for (one in shown) if (one.releases.rows.isNotEmpty()) origins(one)
                         for (one in shown) if (one.releases.rows.isNotEmpty()) roadmap(one.releases, one.corrected, one.of)
@@ -236,19 +235,22 @@ private fun Route.writeRoutes(of: Reached, names: List<String>, store: LocalStor
     }
 }
 
-/** The figures of the page (backlog R15): a card for one tracker, a folded panel with a block for each of several (product R43). */
+/** The figures of the page (backlog R15) and, under them, what the corrected dates rest on (machine-learning R64): a card for one tracker, a folded panel with a block for each of several (product R43). */
 private fun FlowContent.figures(shown: List<TrackerReleases>) {
+    fun FlowContent.corrected(one: TrackerReleases) = one.learned?.sentence(one.correction, one.releases.rows.any { it.forecastP50 != null })?.let { p(SECONDARY) { +one.of.said(it) } }
     shown.singleOrNull()?.let { one ->
         section("card") {
             attributes["aria-label"] = message("figures.label")
             figures(one.releases, one.history)
         }
+        corrected(one)
         return
     }
     fold("figures", message("figures.label"), message("milestones.figures.holds")) {
         for (one in shown) {
             trackerHeading(one.of.name)
             figures(one.releases, one.history)
+            corrected(one)
         }
     }
 }
@@ -349,7 +351,9 @@ private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<St
         }.takeIf { shown.any { it.of.tracker.writes } },
     )
     val rows = shown.flatMap { one -> one.releases.rows.map { ReleaseRow(one, it) } }.sortedWith(compareBy(RELEASE_ORDER) { it.row })
-    dataTable(columns, rows, caption = message("milestones.caption", shown.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }), id = "releases")
+    releasesTable(columns, rows, message("milestones.caption", shown.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }), "releases", "milestones.finished") { (_, row) ->
+        row.remaining == 0 && row.milestone?.open != true
+    }
 }
 
 /** The most releases to close that the page names at once (machine-learning R54). */

@@ -132,7 +132,7 @@ internal fun Route.suggestedValues(criteria: Map<Reached, List<Criterion>>, stor
                 if (offers.isEmpty()) return@page empty(message("suggest.off"))
                 if (lines.isEmpty()) empty(message("suggest.none")) else p { +message("suggest.how") }
                 lines.forEachIndexed { index, line -> valueLine(line, index, open = line === (ticked ?: lines.first()), ticked = line === ticked) }
-                for (of in offers.keys) suggestionsOrigin(of)
+                suggestionsOrigins(offers.keys)
             }
         }
     }
@@ -266,8 +266,18 @@ internal fun suggestionsWorth(trial: CriterionTrial): String = when (trial.verdi
 internal fun suggestionsAnswered(trial: CriterionTrial): String? =
     if (trial.proposed == 0) null else message("suggest.answered", trial.proposed, trial.applied, trial.refused, trial.proposed - trial.applied - trial.refused)
 
-/** Under the suggestions of a tracker: what found them and what it is worth, with a link to "Training" (machine-learning R63), then the panel "Where this comes from" (R66). */
-internal fun FlowContent.suggestionsOrigin(of: Reached) {
+/** What the suggested values were worth on the public projects, once for all the criteria of a page, whose [verdicts] these are: it is the same for each (machine-learning R11). */
+internal fun FlowContent.worthElsewhere(verdicts: List<Verdict?>) {
+    if (Verdict.PUBLIC in verdicts) note { +message("suggest.public.worth") }
+}
+
+/** Under the suggestions of the [trackers]: what found them and what it is worth, with a link to "Training" (machine-learning R63), then the panel "Where this comes from" (R66), for each. */
+internal fun FlowContent.suggestionsOrigins(trackers: Collection<Reached>) {
+    for (of in trackers) suggestionsOrigin(of)
+    worthElsewhere(trackers.flatMap { it.record?.suggested?.criteria.orEmpty() }.map { it.trial.verdict })
+}
+
+private fun FlowContent.suggestionsOrigin(of: Reached) {
     val learned = of.record?.suggested?.takeIf { it.criteria.isNotEmpty() } ?: return
     val shown = learned.criteria.filter { it.trial.verdict == Verdict.PROVEN || it.trial.verdict == Verdict.PUBLIC }
     fun each(ones: List<LearnedCriterion>, said: (CriterionTrial) -> String?) = ones.mapNotNull { one -> said(one.trial)?.let { "${one.trial.name}${colon()}$it" } }

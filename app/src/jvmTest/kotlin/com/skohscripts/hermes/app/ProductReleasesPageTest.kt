@@ -388,6 +388,29 @@ class ProductReleasesPageTest {
         pages { client -> assertFalse("product-releases" in client.get("/milestones").bodyAsText()) }
     }
 
+    /** product R44: on "Product" and on "Releases", the finished releases are folded under the others, with their number; when all of them are, they are the table. */
+    @Test
+    fun foldsTheFinishedReleases() {
+        val titles = listOf("1.0", "1.1", "2.0")
+        hold("app", titles.mapIndexed { index, title -> item("app", index + 1L, title, closed = "2026-02-02".takeIf { title != "2.0" }) }, titles.mapIndexed { index, title -> Milestone(11L + index, title, title == "2.0") })
+        titles.forEachIndexed { index, title -> release(title, milestone("app", 11L + index, title)) }
+        pages { client ->
+            for (page in listOf("/product", "/milestones")) {
+                val html = client.get(page).bodyAsText()
+                assertEquals(listOf("2.0"), table(html, "product-releases").map { it[0] }, page)
+                val panel = html.substringAfter("<details class=\"fold\" id=\"product-releases-done\">").substringBefore("</details>")
+                assertTrue(visible(panel).startsWith("Finished releases of the product (2) no open work item is left in them Name "), visible(panel))
+                assertEquals(listOf("1.0", "1.1"), rows(panel).drop(1).map { it[0] }, page)
+            }
+        }
+        store.productReleases().single { it.name == "2.0" }.let { store.saveProductRelease(it.copy(aside = true)) }
+        pages { client ->
+            val html = client.get("/product").bodyAsText()
+            assertEquals(listOf("1.0", "1.1"), table(html, "product-releases").map { it[0] })
+            assertFalse("product-releases-done" in html, html)
+        }
+    }
+
     /** product R46: the milestones of one product release are one line of the weekly report, the others keep the name of their tracker. */
     @Test
     fun joinsTheReleasesInTheReport() {

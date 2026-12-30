@@ -538,22 +538,28 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
         /** The part of each tracker in the group of a share: the work items whose [keys] hold its value. */
         fun among(keys: (WorkItem) -> List<String?>): (Int, Share) -> String? = { _, share -> split { place -> "${active.count { placeOf(it.number) == place && share.value in keys(it) }}" } }
         val byState = if (product == null) "report.byState" else "report.byQueue"
-        shares(
-            named(message(byState)), byState, stats.byState,
-            { value ->
-                when {
-                    value == CLOSED_GROUP -> message("state.closed")
-                    value == WAITING_GROUP -> message("report.queue.waiting")
-                    value == null -> message("report.noState")
-                    product == null -> value
-                    else -> message("queue.$value")
-                }
-            },
-            among { listOf(if (it.state == WorkItemState.CLOSED) CLOSED_GROUP else product?.stateOf?.invoke(it)) },
-        )
-        shares(named(message("report.byRelease")), "report.byRelease", stats.byRelease, { it ?: message("report.noRelease") }, among { listOf(product?.releaseOf?.invoke(it)) })
-        shares(named(message("report.byAssignee")), "report.byAssignee", stats.byAssignee, { it ?: message("report.unassigned") }, among { product?.assigneesOf?.invoke(it) ?: it.assignees.ifEmpty { listOf(null) } })
-        product?.let { all -> criteria(all) }
+        fun distribution(name: String, shares: List<Share>, value: (String?) -> String, keys: (WorkItem) -> List<String?>) =
+            Distribution(message(name), shares) { shares(named(message(name)), name, shares, value, among(keys)) }
+        val distributions = listOf(
+            distribution(
+                byState, stats.byState,
+                { value ->
+                    when {
+                        value == CLOSED_GROUP -> message("state.closed")
+                        value == WAITING_GROUP -> message("report.queue.waiting")
+                        value == null -> message("report.noState")
+                        product == null -> value
+                        else -> message("queue.$value")
+                    }
+                },
+                { listOf(if (it.state == WorkItemState.CLOSED) CLOSED_GROUP else product?.stateOf?.invoke(it)) },
+            ),
+            distribution("report.byRelease", stats.byRelease, { it ?: message("report.noRelease") }, { listOf(product?.releaseOf?.invoke(it)) }),
+            distribution("report.byAssignee", stats.byAssignee, { it ?: message("report.unassigned") }, { product?.assigneesOf?.invoke(it) ?: it.assignees.ifEmpty { listOf(null) } }),
+        ) + product?.let(::criteria).orEmpty()
+        val (small, others) = distributions.partition { one -> product != null && one.groups.all { it.count < LEAST_GROUP } }
+        for (one in others) one.table(this)
+        if (small.isNotEmpty()) fold("small-groups", message("report.small", small.size), message("report.small.holds", small.joinToString(", ") { it.name })) { for (one in small) one.table(this) }
     }
 
     itemList(tracker, ::at, "report.created", window.created) { listOf(it.createdAt?.take(10), it.milestone) }
@@ -565,10 +571,16 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
     if (product == null) releases(of, report.ongoing.map { (row, corrected) -> Triple(of, row, corrected) }, report.today, report.releases.exampleDays)
 }
 
+/** A distribution of the active work items (weekly-report R6, product R46): the [table] of its [groups]. */
+private class Distribution(val name: String, val groups: List<Share>, val table: FlowContent.() -> Unit)
+
+/** The active work items that a group of the report of a product holds at least for its distribution to stay unfolded (product R46). */
+private const val LEAST_GROUP = 5
+
 /** The tables of the criteria of the product, each followed by the trackers without it (product R16, R46). */
-private fun FlowContent.criteria(product: ProductReport) {
-    for (table in product.criteria.filter { it.total > 0 }) {
-        val label = message("report.byCriterion", table.name)
+private fun criteria(product: ProductReport): List<Distribution> = product.criteria.filter { it.total > 0 }.map { table ->
+    val label = message("report.byCriterion", table.name)
+    Distribution(label, table.shares) {
         cardTable(label, captioned = false) {
             thead { tr { for (column in listOf(label, message("report.count"), message("report.share"))) th(ThScope.col) { +column } } }
             tbody {

@@ -1156,6 +1156,8 @@ class ProductPagesTest {
             assertEquals(listOf(listOf("bug", "3 app 1 · lib 2", "75 %"), listOf("enhancement", "2 app 1 · lib 1", "50 %")), table("By Type"))
             assertEquals(listOf(listOf("none", "2 app 2", "100 %")), table("By Area"))
             assertTrue("Not counted here, without this criterion: lib." in seen, seen)
+            // No group has 5 work items: the distributions are folded, under a line that names them.
+            assertTrue("Small groups (5) no group of 5 work items or more: By queue, By release, By assignee, By Type, By Area" in seen, seen)
             assertTrue("Weight of the closed work items, by tracker: app 3 points · lib 5 hours." in seen, seen)
             assertTrue("No work item waits for another tracker." in seen, seen)
             assertTrue("app#12" in seen && "lib#12" in seen && "<h2><span class=\"mono\">" !in html, html)
@@ -1264,6 +1266,9 @@ class ProductPagesTest {
                     checked++
                 }
                 assertTrue(checked > 3, "seed $seed $all")
+                val panel = pageOf.first().substringAfter("id=\"small-groups\"", "").substringBefore("</details>")
+                for ((name, table) in all) if (name.startsWith("By ")) assertEquals(table.all { it[1].substringBefore(" ").toInt() < 5 }, "aria-label=\"$name\"" in panel, "seed $seed $name $table")
+                assertFalse("small-groups" in pageOf[1] + pageOf[2], "seed $seed")
                 val median = expected.indicators.last().value?.let { "%.1f".format(Locale.ROOT, it) } ?: "n/a"
                 assertEquals(median, all.values.first { table -> table.any { it.first().startsWith("Median") } }.last()[1].substringBefore(" "), "seed $seed")
                 expected.leadTimeP85?.let { assertTrue("85th percentile $it days" in visible(pageOf.first()), "seed $seed ${visible(pageOf.first())}") }

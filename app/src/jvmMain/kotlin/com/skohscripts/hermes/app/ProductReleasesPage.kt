@@ -525,7 +525,7 @@ internal fun FlowOrPhrasingContent.releaseLinks(releases: List<ProductRelease>) 
     a(href = productReleaseAddress(one.id)) { +one.name }
 }
 
-/** The table "Releases of the product" (product R43, R44, R46): the [releases], the open ones first, then by due date and by name. */
+/** The table "Releases of the product" (product R43, R44, R46): the [releases], by due date and by name, the finished ones folded under the others. */
 internal fun FlowContent.productReleaseTable(releases: List<DatedRelease>) {
     fun column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(ReleaseLine) -> Unit) = Column<DatedRelease>(message(name), kind, rank) { cell(it.line) }
     val columns = listOf(
@@ -538,8 +538,8 @@ internal fun FlowContent.productReleaseTable(releases: List<DatedRelease>) {
         column("productRelease.column.growth", Kind.NUMBER, 3) { +growthText(it.growth, it.unread) },
         column("milestones.dueDate", Kind.DATE, 2) { +(it.count.due?.date?.toString() ?: NO_VALUE) },
     )
-    val order = compareBy<ReleaseLine>({ it.risk == Risk.DONE }, { it.count.due == null }, { it.count.due?.date }, { it.release.name }, { it.release.id })
-    dataTable(columns, releases.sortedWith(compareBy(order) { it.line }), caption = message("productRelease.table"), id = "product-releases")
+    val order = compareBy<ReleaseLine>({ it.count.due == null }, { it.count.due?.date }, { it.release.name }, { it.release.id })
+    releasesTable(columns, releases.sortedWith(compareBy(order) { it.line }), message("productRelease.table"), "product-releases", "productRelease.finished") { it.line.risk == Risk.DONE }
 }
 
 /** What "Product" shows of the releases (product R44, R68): those of the product, what HERMES proposes to join, and to who [writes] the forms that answer, make one, and take one back. */

@@ -341,7 +341,10 @@ Once an administrator exists, reading the inventory and changing an item each ne
   form of that milestone: its title, its start date and its due date as dates, its description, and its state, a
   list of "unchanged" and "close" for an open milestone, "reopen" for a closed one (BKL-06). A tracker without "start
   dates" (`providers.md` R9), such as GitHub, has no field for them, here nor in the creation. The table has no
-  column for the state, for the start date or for what is done: each stands with the value it goes with. The
+  column for the state, for the start date or for what is done: each stands with the value it goes with. A finished
+  release, a closed milestone or one that only work items name, without any open work item, is in a second table of the same
+  columns, folded under the first: "Finished releases (36)", as nothing is left to decide there. When every release is
+  finished, there is one table and no panel. The
   panel "New milestone", whose line says "its title, its dates and its description", holds the form of a creation:
   title, required, start date, due date and description (BKL-31). Without a release to list, the page has no
   figures, and says above that panel "No milestone in the cache.", which "Refresh" fills, until every tracker of the

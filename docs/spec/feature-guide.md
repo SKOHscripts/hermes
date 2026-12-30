@@ -59,7 +59,8 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   its catalogue under the name of their page, in the order of the navigation, then "Settings of the profile" and "From a
   terminal". The line of a feature has its name, one sentence that says what it is for and, when it came after 1.0.0,
   the version that brought it. The home page links to this page beside its title. The page has no entry in the
-  navigation.
+  navigation. The features of a page are a folded panel (`application-theme.md` R11) whose line says how many they are;
+  every panel is open while the table is filtered (R4).
 - **R2.** When a feature is available, its name links to its place: a page and, in it, the panel, the section or the
   button that the feature is, or the sentence that says that its list is empty. The browser goes to this element, which
   has an outline. While the project holds nothing for it, the timeline of releases without a release for example, the
@@ -189,8 +190,8 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
 - A feature is what a person can do or read in HERMES and can name. One feature has one line, and one line one feature:
   two things that a person would look for separately are two features.
 - Signing in and out, unlocking an encrypted installation, the home page, the files of the theme, "Quit",
-  "Restart HERMES" and the guide itself are no features, nor are the folded runs of "Sync log", sections of "Settings"
-  and insights of "What HERMES sees" (R6).
+  "Restart HERMES" and the guide itself are no features, nor are the folded runs of "Sync log", sections of "Settings",
+  insights of "What HERMES sees" and ends of a table, such as "Finished releases" (R6).
 - Its sentence says what it serves, not the list of its buttons, which would go stale, and says neither "always" nor
   "never".
 - The features of `docs/inventory/` (`GRD-01`) are something else: they describe the reference implementation.

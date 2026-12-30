@@ -1002,7 +1002,8 @@ taken alone.
     column "Tracker" after the title. A release is forecast from the work items, the pace and the history of its
     tracker, and overlaps those of that tracker, alone. Its menu is named "Edit <title> · <name>" for who does not see
     the row. With several trackers shown, the figures are a folded panel "Figures", with a block for each: its
-    figures, what was read of its history and what its dates rest on; with one, they are the card of `backlog.md` R15.
+    figures, what was read of its history and what its dates rest on, the correction of `machine-learning.md` R64
+    included; with one, they are the card of `backlog.md` R15.
     "Roadmap" is a panel for each tracker that has a release, and "New milestone" one for each that HERMES writes to
     (R7); their titles end with " · <name>". Without any release, the page says what was read of the history of each
     tracker, after "<name>: ". When a product release has a part in a tracker shown, the table "Releases of the
@@ -1071,7 +1072,8 @@ taken alone.
   - "Releases of the product" is a table of the product releases that are not set aside and have a part in a tracker of
     the profile: the name, which leads to the page of R67; the trackers of its parts and of its work items; its state
     (R67); the progress, with what is done; what remains; the probable end; the scope growth (R69); the due date. The open ones come first, by due date, those without one last,
-    then by name. The probable end is the median date that the page of R67 gives first, with "at the earliest" when it
+    then by name. Those whose work items are all done are in a second table of the same columns, folded under the first:
+    "Finished releases of the product (12)"; when all are, there is one table and no panel. The probable end is the median date that the page of R67 gives first, with "at the earliest" when it
     is one of R34; under it "cautious: <day>", then the tracker that decides and its share, "<name> decides, 72 %", or
     "without <name>: <reason>", then "does not hold" in an amber chip when a blocker is planned later (R36). Without any
     release, "No release of the product yet.", and that HERMES proposes the releases of one title or one number.
@@ -1168,7 +1170,9 @@ taken alone.
     is in a product release is written by the name of that one, the first made when it is in several, so its work items
     are one line; a work item that is in it by its parent only stays under its milestone. The
     distribution by assignee counts a person once, whatever their accounts (R75). Each table
-    keeps the 8 largest groups of the product, then gives their parts.
+    keeps the 8 largest groups of the product, then gives their parts. A distribution, those of the criteria included, where no
+    group has 5 active work items says little: it is folded after the others, under "Small groups (4)", whose line names
+    the folded ones.
   - After them, one table "By <criterion>" for each criterion that a tracker read has (R16): value, count, share and
     parts, over the active work items of the trackers that have it. A work item with several values counts for each;
     one without any is "none". Under a table, the trackers without the criterion are named: "Not counted here, without
@@ -1596,6 +1600,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`ProductReleasesPageTest.kt::givesTheDatesOfAProductRelease`).
 - R44: the place of the past releases (`ProductReleasesPageTest.kt::makesThePastReleases`); the page, its trackers, what
   it proposes and who it opens to (`ProductPagesTest.kt::showsTheProduct`, `ProductPagesTest.kt::passesOverAReleaseThatIsDone`,
+  `ProductReleasesPageTest.kt::foldsTheFinishedReleases`,
   `SameWorkPagesTest.kt::proposesTheSameWork`, `PeoplePagesTest.kt::answersAProposal`,
   `PeoplePagesTest.kt::opensToTheAdministrator`, `ProductPagesTest.kt::hasNoProductPageWithOneTracker`, `ProductPagesTest.kt::opensTheProductToWhoReadsTheWorkItems`).
 - R47: the lacks of the providers (`ProductPagesTest.kt::saysWhatAProviderLacks`).

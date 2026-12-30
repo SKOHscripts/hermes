@@ -294,10 +294,10 @@ class FeaturesTest {
                 val fields = Regex("href=\"/settings#([^\"]+)\"").findAll(table).map { it.groupValues[1] }.toSet()
                 assertEquals(emptySet(), fields.filterNot { " id=\"$it\"" in pages.getValue("/settings") }.toSet(), "$name: a link to a field that Settings does not have")
                 for ((root, html) in pages) {
-                    // The runs of "History" and the sections of "Settings" are folded too, and are no features.
+                    // The runs of "History" and the sections of "Settings" are folded too, and are no features, nor is the end of a table.
                     if (root == "/history" || root == "/settings") continue
                     val panels = (listOf(html) + opened[root].orEmpty().map { page(it) }).flatMap { Regex("<details class=\"fold[^\"]*\"([^>]*)>").findAll(it) }.map { it.groupValues[1] }
-                    val known = FEATURES.filter { it.page == root }.map { " id=\"${it.element}\"" }
+                    val known = FEATURES.filter { it.page == root }.map { " id=\"${it.element}\"" } + "-done\""
                     assertEquals(emptyList(), panels.filterNot { attributes -> known.any { it in attributes } }, "$name $root: a folded panel is no feature")
                 }
             }

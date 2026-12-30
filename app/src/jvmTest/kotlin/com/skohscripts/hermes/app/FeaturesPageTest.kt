@@ -36,9 +36,12 @@ class FeaturesPageTest {
         if (role != null) header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie(role)}")
     }.bodyAsText()
 
+    /** The panel of a page: its attribute "open", its heading, and how many features it says it holds. */
+    private val PANEL = "<details class=\"fold\" id=\"[^\"]*\"( open=\"open\")?>\\s*<summary>([^<]*) <span class=\"muted\">(\\d+) [^<]*</span></summary>"
+
     /** The headings of the table, each with its lines: the name of a feature, then what its line says. */
-    private fun lines(html: String): Map<String, List<Pair<String, String>>> = Regex("<h2 id=\"([^\"]*)\">([^<]*)</h2>(.*?)</dl>", RegexOption.DOT_MATCHES_ALL).findAll(html).associate { section ->
-        section.groupValues[2] to Regex("<dt>(.*?)</dt>\\s*<dd>(.*?)</dd>", RegexOption.DOT_MATCHES_ALL).findAll(section.groupValues[3]).map { visible(it.groupValues[1]) to visible(it.groupValues[2]) }.toList()
+    private fun lines(html: String): Map<String, List<Pair<String, String>>> = Regex("$PANEL(.*?)</dl>", RegexOption.DOT_MATCHES_ALL).findAll(html).associate { section ->
+        section.groupValues[2] to Regex("<dt>(.*?)</dt>\\s*<dd>(.*?)</dd>", RegexOption.DOT_MATCHES_ALL).findAll(section.groupValues[4]).map { visible(it.groupValues[1]) to visible(it.groupValues[2]) }.toList()
     }
 
     /** What the table of an installation with one tracker lists (product R2). */
@@ -61,6 +64,8 @@ class FeaturesPageTest {
         assertEquals(PAGES.drop(1).flatMap { listOfNotNull(message(it.second), message("nav.load").takeIf { _ -> it.first == "/report" }) } + listOf("Settings of the profile", "From a terminal"), lines(everybody).keys.toList())
         assertEquals(LISTED.map { shown(it.id) }, names(everybody))
         assertEquals(LISTED.size, names(everybody).toSet().size)
+        // Each page is a folded panel that says how many features it holds.
+        assertEquals(LISTED.groupBy { it.heading }.values.map { "" to "${it.size}" }, Regex(PANEL).findAll(everybody).map { it.groupValues[1] to it.groupValues[3] }.toList())
         for ((feature, line) in LISTED.zip(lines(everybody).values.flatten())) assertTrue(line.second.startsWith(visible(feature.what)), "$line")
         assertTrue("Read the plan from top to bottom since 1.1.0" in names(everybody))
         assertEquals(LISTED.count { it.since != null }, Regex(">since [0-9.]+<").findAll(everybody).count())
@@ -85,6 +90,8 @@ class FeaturesPageTest {
         assertTrue("name=\"q\" value=\"timeline overlap\"" in roadmap, roadmap)
         assertTrue("<a href=\"/features\">All the features</a>" in roadmap, roadmap)
         assertEquals(LISTED.size, names(page("?q=")).size)
+        // What is found is not folded, whichever the filter.
+        for (query in listOf("?q=release", "?since=1.1.0")) assertTrue(Regex(PANEL).findAll(page(query)).toList().let { panels -> panels.isNotEmpty() && panels.all { it.groupValues[1].isNotEmpty() } }, query)
         try {
             useLanguage("fr")
             val name = message("feature.menu-entry.name")

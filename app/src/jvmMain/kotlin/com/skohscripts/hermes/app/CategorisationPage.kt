@@ -201,7 +201,7 @@ internal fun Application.categorisationPage(
                         val states = one.of.profile.dependencies?.let { unknownStateLabels(one.items, statePrefix(it.workflowStates), it.workflowStates, it.blockedLabel) }.orEmpty()
                         if (states.isNotEmpty()) p { +one.of.said(message("categorise.unknownStates", states.joinToString(", ") { (label, count) -> "$label ($count)" })) }
                     }
-                    for ((one, _) in learned) suggestionsOrigin(one.of)
+                    suggestionsOrigins(learned.map { (one) -> one.of })
                 }
             }
         }
