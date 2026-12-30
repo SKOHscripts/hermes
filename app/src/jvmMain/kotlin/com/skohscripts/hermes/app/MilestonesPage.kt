@@ -365,9 +365,12 @@ private fun FlowContent.toClose(shown: List<TrackerReleases>, viewer: Viewer?) {
     }
 }
 
+/** The due date that an insight filled in the form of a release (insights § Interfaces), `null` for none or for what is no day. */
+internal fun Parameters.filledDue(): String? = this["fill-dueDate"]?.takeIf { this["from"] == FROM_INSIGHTS && DATE.matches(it) }
+
 /** The form of the release that the address [asked] by its number, with what its link fills in: the due date of an insight (insights R10), or its closing (machine-learning R54). Nothing without both. */
 private fun FlowContent.filledForm(shown: List<TrackerReleases>, kept: List<String>, asked: Parameters) {
-    val due = asked["fill-dueDate"]?.takeIf { asked["from"] == FROM_INSIGHTS && DATE.matches(it) }
+    val due = asked.filledDue()
     val closing = asked["fill-state"] == "close"
     if (due == null && !closing) return
     val (one, milestone) = shown.filter { it.of.tracker.writes }.firstNotNullOfOrNull { one -> one.releases.rows.firstNotNullOfOrNull { row -> row.milestone?.takeIf { "${it.id}" == asked["edit"] } }?.let { one to it } } ?: return

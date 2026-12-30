@@ -65,7 +65,7 @@ class LocalStore private constructor(
     /** The readings begun and the work items saved so far, in one count: a clock may give two of them the same time (storage R16, R18). */
     private val order = AtomicLong()
 
-    /** How often the cached work items have changed, counted once each change is written: who reads them in between reads them again (insights R6). */
+    /** How often what the insights read has changed, counted once each change is written: who reads them in between reads them again (insights R6). */
     private val changed = AtomicLong()
 
     /** The rank of the last save of each work item on its own, and that of the reading that each project was last replaced with. */
@@ -325,7 +325,7 @@ class LocalStore private constructor(
     /** How many entries the project has (storage R22). */
     fun historySize(tracker: String, project: String): Long = database.historyQueries.countOfProject(tracker, project).executeAsOne()
 
-    /** How often the cached work items, their links or what a person said of two of them have changed since the store was opened (insights R6, product R23): it moves once a change is written. */
+    /** How often the cached work items, their links, what a person said of two of them or a product release have changed since the store was opened (insights R6, product R23, R68): it moves once a change is written. */
     val changes: Long get() = changed.get()
 
     /** The day, `YYYY-MM-DD`, on which HERMES first saw each insight [inForce] on [today], by kind and subject (insights R6): those that left are forgotten, but for the kinds [unknown] for now. */
@@ -374,7 +374,7 @@ class LocalStore private constructor(
         q.forgetParts(id)
         for (part in release.parts) q.addPart(id, part.tracker, part.project, part.kind.name, part.number, part.title)
         id
-    }
+    }.also { changed.incrementAndGet() }
 
     /** What the product release [id] counted, one point for each day recorded, oldest first (product R69). */
     fun releaseDays(id: Long): List<BurnPoint> =

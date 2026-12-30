@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.insights.Effect
 import com.skohscripts.hermes.core.insights.Insight
 import com.skohscripts.hermes.core.insights.InsightItem
@@ -36,7 +37,10 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /** What the insights read (insights § The kinds): the [items] of each tracker, the trackers where what waits for what is [unread], each with the reason (R17), and the [links] of the others with one another (R15). */
-internal class ItemsRead(val items: Map<Reached, List<InsightItem>>, val unread: Map<Reached, LinksUnread>, val links: Map<Reached, TrackerLinks>)
+internal class ItemsRead(val items: Map<Reached, List<InsightItem>>, val unread: Map<Reached, LinksUnread>, val links: Map<Reached, TrackerLinks>) {
+    /** The work items of each tracker, as the cache holds them. */
+    val cached: Map<Reached, List<WorkItem>> by lazy { items.mapValues { (_, those) -> those.map { it.item } } }
+}
 
 /** The characters of a day, `YYYY-MM-DD`. */
 private const val DAY_LENGTH = 10
@@ -64,7 +68,7 @@ internal class Insights(private val product: List<Reached>, private val store: L
     val same = SameWorks(product, store, today)
 
     /** What predicts, in the background (insights R6), less what the profile hides. */
-    val signs = Signs(trackers, kinds, store, today, ::itemsRead)
+    val signs = Signs(product, trackers, kinds, store, today, ::itemsRead)
 
     /** What the suggestions of the facts change to the releases, in the background (insights R5). */
     private val effects = Effects(trackers, store, limit, today, ::itemsRead)
@@ -124,8 +128,16 @@ internal class Insights(private val product: List<Reached>, private val store: L
     }
 
     private suspend fun stillLate(one: Insight, release: LateRelease, read: ItemsRead): Insight? {
-        val (left, due) = left(release.tracker, release.title, read)
-        return if (left.keys.map { it.number }.toSet() == release.left && due == "${release.due}") one.copy(others = one.others.map { left.getValue(it.ref) }) else null
+        val made = release.product
+        val (left, due) = if (made == null) left(release.tracker, release.title, read) else ofProduct(made.id, read) ?: return null
+        return if (left.keys == release.left && due == "${release.due}") one.copy(others = one.others.map { left.getValue(it.ref) }) else null
+    }
+
+    /** What is left in the release [id] of the product as it is [read] now, and the day it is due; `null` when it is set aside, or not counted whole. */
+    private suspend fun ofProduct(id: Long, read: ItemsRead): Pair<Map<ItemRef, InsightItem>, String?>? {
+        val count = withContext(Dispatchers.IO) { store.keptReleases(product, read.cached)?.counts?.firstOrNull { it.release.id == id && it.complete } } ?: return null
+        val refs = count.left()
+        return read.items.values.flatten().filter { it.ref in refs }.associateBy { it.ref } to count.due?.let { "${it.date}" }
     }
 
     private suspend fun Effect.stands(read: ItemsRead): Boolean = left(tracker, title, read).let { (now, on) -> now.keys == left && on == due?.toString() }
@@ -145,6 +157,7 @@ internal class Insights(private val product: List<Reached>, private val store: L
     private fun subjectOf(one: Insight): String {
         fun at(tracker: String?) = trackers.first { it.name == tracker }.profile.deliveryTracker.let { "${it.apiUrl} ${it.project}" }
         one.trend?.let { trend -> return (listOf("${one.fact}") + trend.byTracker.keys.map(::at).sorted() + listOfNotNull(trend.subject?.key)).joinToString(" ") }
+        one.release?.product?.let { return "${one.fact} product ${it.id}" }
         return one.release?.let { "${one.fact} ${at(it.tracker)} ${it.title}" } ?: one.about.joinToString(" ", "${one.fact} ") { "${at(it.ref.tracker)}#${it.ref.number}" }
     }
 }

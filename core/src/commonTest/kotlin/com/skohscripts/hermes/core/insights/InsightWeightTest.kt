@@ -31,7 +31,7 @@ class InsightWeightTest {
     @Test
     fun putsTheChancesFirst() {
         fun late(title: String, chance: Int, then: Int = chance, date: LocalDate? = LocalDate(2027, 3, 1), left: Int = 6) =
-            Insight(Fact.TOO_MUCH, emptyList(), release = LateRelease(null, title, LocalDate(2027, 2, 1), chance, (1L..left).toSet(), date, then = then))
+            Insight(Fact.TOO_MUCH, emptyList(), release = LateRelease(null, title, LocalDate(2027, 2, 1), chance, (1L..left).map { ItemRef(null, it) }.toSet(), date, then = then))
         val holds = Insight(Fact.HOLDS, listOf(item(1)), (2L..10L).map { item(it) })
         val all = listOf(holds, late("A", 31, then = 90), late("B", 20), late("C", 49, then = 53, date = null), late("D", 49, then = 53, date = null, left = 12), late("E", 10, then = 15, date = null))
         assertEquals(listOf("B", "A", "E", "D", null, "C"), byWeight(all).map { it.release?.title })
@@ -51,7 +51,7 @@ class InsightWeightTest {
      */
     @Test
     fun putsTheDatesSecond() {
-        val late = Insight(Fact.TOO_MUCH, emptyList(), release = LateRelease(null, "A", LocalDate(2027, 2, 1), 70, setOf(1), LocalDate(2027, 3, 1)))
+        val late = Insight(Fact.TOO_MUCH, emptyList(), release = LateRelease(null, "A", LocalDate(2027, 2, 1), 70, setOf(ItemRef(null, 1)), LocalDate(2027, 3, 1)))
         val holds = Insight(Fact.HOLDS, listOf(item(1)), (2L..10L).map { item(it) })
         // 2026-10-20 is a Tuesday: the Friday before is 2 working days earlier, the Monday 1.
         val all = listOf(holds, leaves(54, LocalDate(2026, 10, 16)), leaves(54, LocalDate(2026, 10, 9)), leaves(55, LocalDate(2026, 10, 19)), leaves(54, LocalDate(2026, 10, 19), weight = 12), late)

@@ -66,10 +66,10 @@ data class Insight(
     val ofWorkItems: Boolean get() = release == null && trend == null
 
     /** The trackers of what it is about. */
-    val trackers: Set<String?> get() = if (release != null) setOf(release.tracker) else if (trend != null) byTracker.keys else about.map { it.ref.tracker }.toSet()
+    val trackers: Set<String?> get() = if (release != null) release.trackers else if (trend != null) byTracker.keys else about.map { it.ref.tracker }.toSet()
 
-    /** Whether what it says comes from two trackers or more (insights § Where an insight is shown). */
-    val ofSeveralTrackers: Boolean get() = (if (trend != null) byTracker.keys else items.map { it.ref.tracker }.toSet()).size > 1
+    /** Whether what it says comes from two trackers or more, as a release of the product does (insights § Where an insight is shown). */
+    val ofSeveralTrackers: Boolean get() = release?.product != null || (if (trend != null) byTracker.keys else items.map { it.ref.tracker }.toSet()).size > 1
 
     private val those get() = if (fact == Fact.CIRCLE || fact == Fact.DONE_ELSEWHERE) about else others
 

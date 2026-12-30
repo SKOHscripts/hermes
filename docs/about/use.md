@@ -638,7 +638,8 @@ out what will probably go wrong: a release with less than one chance in two to b
 past releases really took. HERMES then names the fewest work items to move to the next release for a chance of 85 %,
 from the end of "To do", when half of the work left is enough, which is rare, and the date to give the release
 otherwise. This one needs a delivered release and 60 work items in the history that HERMES records. From version 1.5.0,
-four other signs need 60 work items only: more is opened than closed for 12 weeks; open work items that nobody planned
+with several trackers, it reads the releases of the product too, and says what to move in each tracker. Four
+other signs, from the same version on, need 60 work items only: more is opened than closed for 12 weeks; open work items that nobody planned
 nor waits for are so old that yours are hardly ever done from that age on; a theme or a type brings far more new work
 items than usual in 4 weeks; the work items of a theme or a type are done within 90 days less often than the others.
 Their buttons open the list of the work items to look at, or tick the oldest ones, for you to give them a release.

@@ -155,8 +155,8 @@ internal fun LocalStore.releaseBook(trackers: List<Reached>, read: Map<Reached, 
     return ReleaseBook(sources, productReleases(), this, historyless.mapNotNull { it.name }.toSet())
 }
 
-/** [releaseBook], when a product release that is not set aside has something to say on a page about something else. */
-internal fun LocalStore.keptReleases(trackers: List<Reached>): ReleaseBook? = if (trackers.size < 2 || productReleases().all { it.aside }) null else releaseBook(trackers)
+/** [releaseBook], with what the caller has [read], when a product release that is not set aside has something to say on a page about something else. */
+internal fun LocalStore.keptReleases(trackers: List<Reached>, read: Map<Reached, List<WorkItem>> = emptyMap()): ReleaseBook? = if (trackers.size < 2 || productReleases().all { it.aside }) null else releaseBook(trackers, read)
 
 /** Records what each product release counts on [today] (product R69), but for those that a tracker keeps from being counted whole. */
 internal fun LocalStore.recordReleases(trackers: List<Reached>, today: Day) {
@@ -191,7 +191,7 @@ internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStor
         // The forecast is computed off the request thread (forecast § Non-functional requirements).
         val dated = withContext(Dispatchers.Default) { dates.of(line, asked) }
         val counted = line.count.items.map { it.ref }.toSet()
-        val block = insights.block(call, store) { insight -> insight.ofWorkItems && insight.items.any { it.ref in counted } }
+        val block = insights.block(call, store) { insight -> insight.release?.product?.id == release.id || insight.ofWorkItems && insight.items.any { it.ref in counted } }
         val shown = line.count.parts.mapNotNull { it.source }.plus(line.count.byTracker.map { it.first }).map { it.name }.toSet().let { names -> trackers.filter { it.name in names } }
         val (lines, old) = withContext(Dispatchers.IO) { shown.map { it to store.refreshTime(it.profile.deliveryTracker) } to store.oldReadings(shown) }
         val said = notice.take()
@@ -205,7 +205,7 @@ internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStor
                 lastNotice(said, call.viewer)
                 oldReadingsLine(old)
                 releaseBody(dated, dates, book, asked, block, day())
-                if (call.writes) changeForms(release, line.count, book)
+                if (call.writes) changeForms(release, line.count, book, call.request.queryParameters.filledDue())
             }
         }
     }
@@ -275,7 +275,12 @@ internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStor
             }
         }
     }
-    post("$PRODUCT_RELEASES/{id}") { call.answer { form, book, release -> asked(form, book, release!!)?.let { keep(it, "productRelease.changed") } ?: productReleaseAddress(release.id) } }
+    post("$PRODUCT_RELEASES/{id}") {
+        call.answer { form, book, release ->
+            val kept = asked(form, book, release!!)?.let { keep(it, "productRelease.changed") }
+            if (kept != null && call.request.queryParameters["from"] == FROM_INSIGHTS) INSIGHTS_PAGE else kept ?: productReleaseAddress(release.id)
+        }
+    }
     post("$PRODUCT_RELEASES/{id}/aside") {
         call.answer { form, _, release -> (form["aside"] == "yes").let { aside -> keep(release!!.copy(aside = aside), if (aside) "productRelease.setAside" else "productRelease.back") } }
     }
@@ -479,11 +484,20 @@ private fun FlowContent.asideForm(release: ProductRelease, aside: Boolean) = for
     }
 }
 
-/** What who may write does of a product [release] on its page (product R68). */
-private fun FlowContent.changeForms(release: ProductRelease, count: ReleaseCount, book: ReleaseBook) {
+/** What who may write does of a product [release] on its page (product R68), its form open on the due date that an insight [filled] in, which comes back to the insights. */
+private fun FlowContent.changeForms(release: ProductRelease, count: ReleaseCount, book: ReleaseBook, filled: String?) {
     if (release.aside) return p { asideForm(release, aside = false) }
-    fold("change", message("productRelease.change"), message("productRelease.change.holds")) {
-        releaseForm(productReleaseAddress(release.id), release, count.parts, book)
+    fold("change", message("productRelease.change"), message("productRelease.change.holds"), open = filled != null) {
+        val address = productReleaseAddress(release.id)
+        if (filled == null) releaseForm(address, release, count.parts, book)
+        else {
+            note {
+                +message("insights.filled")
+                +" "
+                a(href = INSIGHTS_PAGE) { +message("insights.back") }
+            }
+            releaseForm(address.fromInsights(), release.copy(dueDate = filled), count.parts, book)
+        }
         note { +message("productRelease.aside.note") }
         asideForm(release, aside = true)
     }
