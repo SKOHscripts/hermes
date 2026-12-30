@@ -381,6 +381,11 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     those the refreshes saw, its creation at first sight.", or "History of the tracker read on <local time>.", or, from
     30 days after the reading, "History of the tracker read on <local time>, N days ago: read it again.".
 
+  The home page and the card of the tracker on "Settings" (`settings.md` R19) say after its last refresh, and the page
+  "Learning" for each tracker by its name, how far the first reading of the history is, until its end: "past read for N of its M work items, about
+  <time> left", or "of its M open work items" for a tracker read page after page (R38). Nobody has to open "Releases", which a followed tracker
+  does not have, to know why its figures still change.
+
   "Read the history" stands among the buttons of the page, after "Refresh" (`application-theme.md` R10). When
   `POST /refresh/history` is requested, for the right of the refresh, HERMES starts the reading of R25 for each tracker
   that has a history and whose project was refreshed (`product.md` R8): one that runs or that stopped goes on, without
@@ -552,7 +557,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   do about it, the error logged, the form of another site (`MilestonesPageTest.kt::readsTheHistoryOfTheTracker`); the
   sentence of a reading that an earlier start left (`MilestonesPageTest.kt::saysWhereTheReadingStopped`); how far a
   reading is, when it goes on, what stopped it, a shared view, and the button while it runs, while it waits and once it
-  has ended (`HistoryReadingTest.kt::saysWhereItStands`), and at the very moment when it comes to rest
+  has ended (`HistoryReadingTest.kt::saysWhereItStands`); what the home page, "Settings" and "Learning" say of a first reading, and no more once it
+  has ended (`HistoryReadingTest.kt::saysTheFirstReadingElsewhere`); at the very moment when it comes to rest
   (`HistoryReadingTest.kt::goesOnFromTheMomentItRests`); the sentence of one that leaves requests to the others, without
   a notice (`HistoryReadingTest.kt::goesFurtherWhenAsked`), and that of one that waits for its turn
   (`HistoryReadingTest.kt::takesTurnsAtAnAddress`); the right, by the test of `roles-permissions.md` that lists the

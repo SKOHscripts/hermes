@@ -696,6 +696,11 @@ form of a blocker that is a work item gives its own days (R20).
     it.
   - **The project of the profile** has no box when the profile follows no other: it always learns from its own past,
     and nobody else would learn from it. In a product of several trackers, each followed project has one.
+  - **A tracker without the part `releases`** (`product.md` R37) has no box and no number, "its releases are not among its uses:
+    it teaches nothing to the dates", also once it is taken out of the profile. In place of what its dates rest on, the page says "The box
+    "Releases" of this tracker is not ticked: its past releases correct no date, neither its own nor those of the others.", none of its
+    releases is listed, and the work items to be added have "none, as the box "Releases" of this tracker is not ticked." When it
+    is the only other one, the section is short: "No other project teaches it.", and how to add projects.
   - **With one project in the base**, or no other that can teach and nothing chosen before, the section is short: what
     the dates rest on, in one sentence, and how to add projects, without a box.
   - **A project that enters the base later**, from a tracker already there or from a new one, is selected and marked
@@ -779,7 +784,8 @@ near-final state and the day it is closed, each next to the due date. The requir
 
 - **R35.** When `GET /learning` is requested, HERMES answers the page "Learning · HERMES": the state of the record
   (on or off, since when) and of the base (projects and sources, work items of which closed, events, comments, oldest
-  day, size, and the work items whose first reading still waits, R57, with those that HERMES never reads, `storage.md` R38), its automatic copies with their day and size
+  day, size, and the work items whose first reading still waits, R57, without those that HERMES never reads, which it names, `storage.md` R38, and how far the
+  reading that runs is, `storage.md` R26), its automatic copies with their day and size
   (R42), the packs, in place or offered, with their source records (R58, R59) and the method each project uses (R32),
   and, with learning on, for each use its state ("shown", "not shown" with the sentence of R11, "unreliable",
   "waiting for history"), with a link to "Training" (R61), which gives its measures, its reliability (R13),
@@ -879,7 +885,7 @@ of the texts (#222), "Over time" included, in this order.
 dates of the releases learn, from the time that past releases really took."); the switch of R1; with learning on, **"What
 was measured here"**; then "What the models learn from" (R67), with what was decided for each tracker of a product
 (`product.md` R39), the corrected dates of the open releases, 5 at most for each
-project, "What each project brings" (R68), and their figures in a folded panel. "What was measured here" has one line for
+project, none for one that is closed in its tracker with work items left open, "What each project brings" (R68), and their figures in a folded panel. "What was measured here" has one line for
 each use, from its last training (R62), and, when several trackers learn, a folded panel for each tracker, whose line says how many
 measures it holds and how many have each verdict, open when a training failed: the verdict in words ("better here", "not shown", or "shown" while the
 measure is that of public projects), the releases and the cases, how much closer the learned figure was than the current
@@ -1879,7 +1885,8 @@ the others are planned.
   `SelectionPageTest.kt::marksANewProject`). A save serves at once, with the dates before and after, from "Settings"
   too; what the page did not show stays; a lone project has a short page (`SelectionPageTest.kt::servesAtOnce`,
   `SettingsPageTest.kt::usesTheSelectionAtOnce`, `SelectionPageTest.kt::keepsWhatThePageDidNotShow`,
-  `SelectionPageTest.kt::savesTheSelectionOfAProduct`, `SelectionPageTest.kt::isShortForOneProject`). The projects of the
+  `SelectionPageTest.kt::savesTheSelectionOfAProduct`, `SelectionPageTest.kt::isShortForOneProject`,
+  `SelectionPageTest.kt::datesTheOpenReleasesAlone`). The projects of the
   product, and the tracker that goes back to its own past: `product.md` § Success criteria (R37 to R39). The base keeps
   what a profile saw at its last save (`LearningBaseTest.kt::keepsWhatASelectionSawAndMeasured`).
 - R68: a project that adds noise harms, one alike helps, and no box moves

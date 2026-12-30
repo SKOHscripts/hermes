@@ -79,7 +79,9 @@ it wrote in your trackers stays there.
   Version 1.3.0 itself kept no such copy: to go back from it to version 1.2.0, move the file away, start that version, then
   press "Restore the copy of <day>" on the page "Learning", for the last day before the update.
 - **Your profile**: the version before refuses a key that it does not know, such as `learning.load` for version 1.4.0, and names
-  it when it starts; take it out.
+  it when it starts; take it out. If you added a tracker since the update, or changed one on its page, your profile now lists its
+  trackers, in `product`. HERMES kept the one from before beside it, in `~/.config/hermes`: move `profile.json` away, then rename
+  `profile.json.before-product-<day>` to `profile.json`. What you changed in your settings since that day is not in it.
 - When HERMES cannot keep that copy, because the disk is full for example, it changes nothing, says why, and does not
   start: free some space, then start it again, or go on with the version before. For `learning.db` alone, it starts, and
   records nothing until that copy can be kept.
@@ -192,7 +194,8 @@ HERMES only reads a repository of GitHub until you say otherwise. To let it writ
 3. Press "Restart HERMES". Its dry run is on until you turn it off, as after a [first start](#first-start).
 
 When your trackers name their labels each their own way, "Say what your labels mean" has one page for each. The file as it
-was is next to it, with ".bak" after its name.
+was is next to it, with ".bak" after its name. The first time, HERMES keeps it once more, in `profile.json.before-product-<day>`,
+[to go back to the version before](#update).
 
 HERMES does on GitHub what it does on GitLab, with these differences. A milestone has no start date there. HERMES reads
 the "relates to" links of an issue but cannot add nor remove one, as GitHub offers no way to: a "blocked by" link goes
@@ -304,7 +307,7 @@ the others, which you read, search and count.
 - Your work items get the name of their tracker, `app#12`: open the pages from HERMES again, as your bookmarks of one work item no
   longer lead to it. The page "Links" and the key of the request tracker stay as they were.
 - HERMES writes nothing in this Redmine but the steering section of the requests that you link, as before. It reads the past of the open
-  requests only.
+  requests only, for some minutes after the first reading: the home page, the card of the tracker on "Settings" and "Learning" say how far it is.
 - A request deleted in Redmine leaves the pages a week later.
 - A large project needs memory: about 1 GB for 50,000 requests on the lists, or for 100,000 that are only followed. Java takes a quarter of
   the memory of the computer. When it is short, "Test" on the page of the tracker says so, and how to give HERMES more.
@@ -372,10 +375,11 @@ same past weeks for every tracker, and the release ends with the last of them. T
 under each table of releases, with its number.
 
 From version 1.4.0, a young tracker learns from the rest of the product: the corrected dates of its releases read its own
-past first, then that of the other trackers of the product, then that of your other projects, then public projects. All
-that is not its own past counts for no more than 5 of its releases, and "Where this comes from" names the trackers that
-count. A tracker that works in another way may be harmed by the others: once it has 15 releases to compare, HERMES checks it
-after each refresh. When the past of the others surely puts its dates further from the real ones, this tracker learns from
+past first, then that of the other trackers of the product whose box "Releases" is ticked, then that of your other projects,
+then public projects. All that is not its own past counts for no more than 5 of its releases, and "Where this comes from"
+names the trackers that count. From version 1.5.0, a tracker counts once HERMES has read its past to the end: the dates move
+then, once, and until then they say that they may. A tracker that works in another way may be harmed by the others: once it
+has 15 releases to compare, HERMES checks it after each refresh. When the past of the others surely puts its dates further from the real ones, this tracker learns from
 its own past alone. "Training", under "Learning", then says "learns alone", since when, by how much and over how many
 releases. To find the project that harms, use "Measure what each project brings" there, then clear its box: the tracker
 learns from the others again.
@@ -387,7 +391,8 @@ the reason. On public projects, 9 proposals in 10 were right, and it does not se
 good. The answer counts at once: "Work items" then shows the same work together, each work item still counted, and one
 that you said is blocked waits in "To do".
 
-HERMES writes the link where the teams of the two trackers read it, and each choice says where before you confirm:
+HERMES writes the link where the teams of the two trackers read it. The list says where before you confirm, in each choice
+that is written, and under it for the others:
 
 - **"written in lib, app"**: as a link of the trackers themselves, when both are on the same GitLab and HERMES writes to
   both. Between two repositories of GitHub, only "blocks" is written.
@@ -790,7 +795,7 @@ When you change the name of the profile there, the tokens follow it: once a copy
 HERMES deletes the former entry of the keyring.
 The file as it was is kept next to it, with ".bak" after its name. What
 you save applies once HERMES restarts, a token at once. In its window, HERMES then has the button "Restart HERMES" at
-the top of the page. When the home page says that a token is missing, `hermes --check-keyring`
+the top of each page. When the home page says that a token is missing, `hermes --check-keyring`
 tells where each token comes from, and what the keyring answered, without printing any. The rules are in the
 [settings specification](../spec/settings.md).
 

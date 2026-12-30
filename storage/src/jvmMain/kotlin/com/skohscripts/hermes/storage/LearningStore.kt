@@ -56,8 +56,8 @@ data class BaseCounts(
     val mentions: Long = 0,
 )
 
-/** What the learning base holds of one project: its work items, the [closed] ones among them, and those [waiting] for the first reading of their history. */
-data class ProjectCounts(val tracker: String, val project: String, val items: Long, val closed: Long, val waiting: Long)
+/** What the learning base holds of one project: its work items, the [closed] ones among them, and those [waiting] for the first reading of their history, [waitingClosed] of which are closed. */
+data class ProjectCounts(val tracker: String, val project: String, val items: Long, val closed: Long, val waiting: Long, val waitingClosed: Long)
 
 /** What a page [said] of a [subject], a release by its title or a work item by its number, on a [day], as JSON, and its [outcome] once it is known (machine-learning R19). */
 data class Prediction(val subject: String, val day: String, val said: String, val outcome: String? = null)
@@ -296,6 +296,7 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         database.learningQueries.deleteMeta("$COMMENTS_READ $tracker $project")
         database.learningQueries.deleteMeta("$FOLLOWED $tracker $project")
         database.learningQueries.deleteMeta("$ALONE $tracker $project")
+        database.learningQueries.deleteMeta("$APART $tracker $project")
         database.learningQueries.deleteMeta("$METHOD $tracker $project")
         database.learningQueries.deleteItemsOfProject(tracker, project)
         if (held > 0) {
@@ -348,6 +349,16 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
     fun learnsAlone(tracker: String, project: String, alone: Boolean, day: String) = database.transaction {
         if (alone == (aloneSince(tracker, project) != null)) return@transaction
         if (alone) database.learningQueries.saveMeta("$ALONE $tracker $project", day) else database.learningQueries.deleteMeta("$ALONE $tracker $project")
+        changed()
+    }
+
+    /** Whether the releases of [project] were not among the uses of its tracker when a profile last listed it (product R37): they teach nothing, also once it is taken out. */
+    fun isApart(tracker: String, project: String): Boolean = database.learningQueries.meta("$APART $tracker $project").executeAsOneOrNull() != null
+
+    /** Notes whether the releases of [project] are [apart] (product R37), as the profile that lists it says. */
+    fun keepApart(tracker: String, project: String, apart: Boolean) = database.transaction {
+        if (apart == isApart(tracker, project)) return@transaction
+        if (apart) database.learningQueries.saveMeta("$APART $tracker $project", "") else database.learningQueries.deleteMeta("$APART $tracker $project")
         changed()
     }
 
@@ -553,6 +564,9 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
 
         // The day since when a tracker of a product learns from its own past alone (product R39), by tracker and project.
         private const val ALONE = "aloneSince"
+
+        // That the releases of a tracker teach nothing, as they are not among its uses (product R37), by tracker and project.
+        private const val APART = "releasesApart"
 
         // The way the dates of the forecasts are counted, the day since when, and [READ] once the history is whole (machine-learning R50), by tracker and project.
         private const val METHOD = "forecastMethod"

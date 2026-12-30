@@ -196,6 +196,19 @@ class SettingsPageTest {
         }
     }
 
+    /** settings R24: the profile that names its trackers is kept once more when a save first lists them, and no later save writes over it; two profiles of one form keep nothing apart. */
+    @Test
+    fun keepsTheProfileFromBeforeItsTrackersWereListed() {
+        fun apart() = Files.list(folder).use { all -> all.filter { "before-product" in "$it" }.toList() }
+        Files.writeString(file, "{}")
+        writeProfile(file, text)
+        assertEquals(emptyList(), apart())
+        for (saved in listOf(listed, "$listed\n", text, listed)) writeProfile(file, saved)
+        assertEquals(listOf(text), apart().map(Files::readString))
+        assertTrue(Regex("profile\\.json\\.before-product-\\d{4}-\\d\\d-\\d\\d").matches(apart().single().fileName.toString()))
+        assertEquals(text, Files.readString(folder.resolve("profile.json.bak")))
+    }
+
     /** application-theme R28: "Save the settings" stands in a bar after the form of the settings, which it names, so that it stays in sight from the top of the page; it is the one button of that form, which holds the secrets too (settings R5). */
     @Test
     fun keepsSaveInSight() = pages { client ->

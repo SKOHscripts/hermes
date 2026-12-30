@@ -64,10 +64,14 @@ class RolesPagesTest {
     @AfterTest
     fun close() = store.close()
 
-    private fun pages(check: suspend (HttpClient) -> Unit) = testApplication {
+    private fun pages(inWindow: Boolean = false, saved: () -> Boolean = { false }, check: suspend (HttpClient) -> Unit) = testApplication {
         application {
             val notice = Notice()
-            install(RoleGate) { roles = this@RolesPagesTest.roles }
+            install(RoleGate) {
+                roles = this@RolesPagesTest.roles
+                window = inWindow
+                restartWaits = saved
+            }
             rolesPages(roles, notice)
             homePage()
             backlogPage(example, store, notice)
@@ -322,6 +326,32 @@ class RolesPagesTest {
         assertEquals(emptyMap(), keyring.secrets)
         assertEquals(HttpStatusCode.SeeOther to "/settings", client.form("/settings/secrets", "token" to "typed", cookie = reader).goesTo())
         assertEquals(mapOf("example/delivery-tracker" to "typed"), keyring.secrets)
+    }
+
+    /** settings R4: in a window, each page but "Settings", which has its own, starts with the button that restarts HERMES while what was saved waits, for who may press it; without window, once nothing waits and in the answer to a form, it has none. */
+    @Test
+    fun saysOnEachPageThatARestartWaits() {
+        var waits = true
+        for (window in listOf(true, false)) pages(window, { waits }) { client ->
+            roles.save(emptyMap())
+            suspend fun offered(path: String, cookie: String? = null) = "action=\"/restart\"" in client.page(path, cookie).bodyAsText().substringAfter("<main").substringBefore("<h1")
+            for (path in listOf("/", "/work-items", "/links", "/roles")) assertEquals(window, offered(path), path)
+            // That of a tracker and the one that adds it say nothing by themselves; "Settings" does, with what it saved.
+            val tracker = Regex("href=\"(/settings/trackers/[^\"]+)\"").find(client.page("/settings").bodyAsText())!!.groupValues[1]
+            for (path in listOf("/settings/add-tracker", tracker)) assertEquals(window, offered(path), path)
+            assertFalse(offered("/settings"))
+            waits = false
+            assertFalse(offered("/"))
+            waits = true
+            roles.save(mapOf("Admin" to roles.role(everything, "admin-pass"), "Guest" to roles.role(listOf(Permission.DELIVERY_READ), "guest-pass"), "Reader" to roles.role(READER, "reader-pass")))
+            assertEquals(window, offered("/", client.signIn("Admin", "admin-pass")))
+            assertFalse(offered("/", client.signIn("Guest", "guest-pass")))
+            // The same page, to read it then as the answer to a form.
+            val reader = client.signIn("Reader", "reader-pass")
+            val answer = client.form("/roles", "name" to "Other", cookie = reader)
+            assertEquals(window to HttpStatusCode.Forbidden, offered("/roles", reader) to answer.status)
+            assertFalse("action=\"/restart\"" in answer.bodyAsText())
+        }
     }
 
     /** roles-permissions R12, R13, R14, R15: the roles page lists the roles, their rights and their state in chips, and who can do what; its form creates a role from a preset, from the boxes or as a reader, and replaces one; the last administrator is neither deleted nor demoted; the roles are exported without any password. */

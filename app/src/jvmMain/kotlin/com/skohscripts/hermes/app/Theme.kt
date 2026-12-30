@@ -285,19 +285,27 @@ internal const val CONTENT = "content"
  * The body of a page of the navigation (application-theme R26): the header as [viewer] sees it from [current], then
  * the [content] in the one `main` of the page; [classes] are those of the body, [WIDE] for a wide page. Whoever may
  * refresh has there, once, what HERMES could not read by itself (storage R29), but on a page that [reloads]: it goes in seconds.
+ * So stands the restart that waits (settings R4), unless the page [says it][saysRestart] with what it saved.
  * With [top], the page says there what its forms did, and a browser shows it from there after one (application-theme R6).
  */
-internal fun HTML.page(current: String, viewer: Viewer?, classes: String? = null, reloads: Boolean = false, top: Boolean = false, content: MAIN.() -> Unit) = body(classes) {
+internal fun HTML.page(current: String, viewer: Viewer?, classes: String? = null, reloads: Boolean = false, top: Boolean = false, saysRestart: Boolean = false, content: MAIN.() -> Unit) = body(classes) {
     pagesNav(current, viewer)
     main {
         id = CONTENT
         // Before any child: the tag is sent with the first one.
         if (top) attributes["data-top"] = "true"
         if (viewer?.mayRefresh == true && !reloads) lastNotice(viewer.unread(), viewer)
+        if (viewer != null && !saysRestart && !reloads && viewer.restartWaits()) restartForm(message("restart.elsewhere"))
         viewer?.tour?.let { tourStep(it, viewer) }
         content()
     }
     versionFoot()
+}
+
+/** The button that restarts HERMES (desktop R13), then what it is for, [said] on the same line. */
+internal fun FlowContent.restartForm(said: String) = form(action = "/restart", method = FormMethod.post, classes = "actions") {
+    button(type = ButtonType.submit) { +message("restart.submit") }
+    span { +said }
 }
 
 /** The body of a page without a header (application-theme R26): its [content] in `main`, and no link to skip to it. */

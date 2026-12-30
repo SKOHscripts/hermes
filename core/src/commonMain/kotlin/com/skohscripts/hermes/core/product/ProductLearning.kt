@@ -34,10 +34,10 @@ val PRODUCT = BaseProject("product", "")
 /**
  * What the dates of a product release learn from (product R35): the delivered product releases [ofProduct], and those of the [past]
  * that one of its [projects] learns from by the [reading] (machine-learning R67), but the [milestones] that make [ofProduct], by
- * project and title, whose work counts there. A product release teaches no project.
+ * project and title, whose work counts there. A product release teaches no project, and a tracker still unread teaches it nothing yet (product R37).
  */
 fun productPast(past: List<PastRelease>, ofProduct: List<PastRelease>, milestones: Set<Pair<BaseProject, String>>, projects: Set<BaseProject>, reading: Reading): Past =
-    Past(ofProduct + past.filter { one -> (one.project to one.title) !in milestones && projects.any { reading.teaches(one.project, it) } }, Selection(unselected = setOf(PRODUCT.id)))
+    Past(ofProduct + past.filter { one -> (one.project to one.title) !in milestones && projects.any { reading.teaches(one.project, it) } }, Selection(unselected = setOf(PRODUCT.id)), unread = reading.unread)
 
 /** The title of a product [release] among the past ones (product R35): two may have the same name. */
 fun pastTitle(release: ProductRelease): String = "${release.id}"

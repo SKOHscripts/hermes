@@ -73,6 +73,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.time.LocalDate
 
 private val RULES = PROFILE_RULES.associateBy { it.key }
 
@@ -116,11 +117,21 @@ private val PRETTY = Json { prettyPrint = true }
 /** The text of the profile file that says [json]. */
 internal fun profileText(json: JsonObject) = PRETTY.encodeToString(JsonObject.serializer(), json) + "\n"
 
-/** Writes [text] in the profile [file], the former one kept beside it as ".bak" (settings R3, label-words R8). */
+/** Whether the profile of this [text] lists its trackers in `product`; one that cannot be read says nothing else, and is taken for one that does. */
+private fun listsItsTrackers(text: String) = runCatching { "product" in Json.parseToJsonElement(text) as JsonObject }.getOrDefault(true)
+
+/**
+ * Writes [text] in the profile [file], the former one kept beside it as ".bak" (settings R3, label-words R8). The last one that names its trackers in
+ * `deliveryTracker` is kept apart too, where no later save writes over it: it is the way back to a version that does not know the new keys (settings R24).
+ */
 internal fun writeProfile(file: Path, text: String) {
     val next = Files.createTempFile(file.parent, file.fileName.toString(), ".new")
     Files.writeString(next, text)
-    if (Files.exists(file)) Files.copy(file, file.resolveSibling("${file.fileName}.bak"), StandardCopyOption.REPLACE_EXISTING)
+    if (Files.exists(file)) {
+        Files.copy(file, file.resolveSibling("${file.fileName}.bak"), StandardCopyOption.REPLACE_EXISTING)
+        val before = file.resolveSibling("${file.fileName}.before-product-${LocalDate.now()}")
+        if (listsItsTrackers(text) && !listsItsTrackers(Files.readString(file)) && !Files.exists(before)) Files.copy(file, before)
+    }
     Files.move(next, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
 }
 
@@ -677,15 +688,10 @@ internal fun Application.settingsPage(
     /** The page; [json] is the profile of the file, or a form that was refused, with the [problems] of each key (R3). It offers to [restart] (R4). */
     fun HTML.settings(viewer: Viewer?, shown: Said?, json: JsonObject?, ticked: (String) -> Boolean, problems: Map<String, List<String>>, states: List<Pair<Secret, SecretState>>, cards: List<TrackerCard>?, entry: EntryState?, restart: Boolean = false) {
         pageHead(message("settings.pageTitle"))
-        page("/settings", viewer, top = true) {
+        page("/settings", viewer, top = true, saysRestart = true) {
             h1 { +message("settings.heading") }
             lastNotice(shown, viewer)
-            if (restart) {
-                form(action = "/restart", method = FormMethod.post, classes = "actions") {
-                    button(type = ButtonType.submit) { +message("restart.submit") }
-                    span { +message("restart.waits") }
-                }
-            }
+            if (restart) restartForm(message("restart.waits"))
             if (problems.isNotEmpty()) {
                 ul {
                     for ((key, found) in problems) {

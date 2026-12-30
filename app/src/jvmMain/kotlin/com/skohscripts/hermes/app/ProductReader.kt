@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.TrackerError
@@ -167,6 +168,7 @@ internal fun reach(product: Product, tokens: List<LiveSecret>, dryRuns: List<Dry
         record?.counted = counted
         val connector = deliveryTracker(settings, tokens[index]::give, client(settings.apiUrl), descriptionWrites = descriptionWrites(one, stores.store))
         if (connector.pages != null) record?.isPaged()
+        if (Capability.HISTORY in connector.capabilities) record?.waitsForHistory { stores.store.historyReadAt(settings.apiUrl, settings.project) == null }
         // The access of the profile stands first: a read-only tracker says so, whatever the dry run says (product R7).
         Reached(
             one, behindAccess(settings, dryRuns[index].lock(connector)), dryRuns[index], record, settings.name.takeIf { all.size > 1 },

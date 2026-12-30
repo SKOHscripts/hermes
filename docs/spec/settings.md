@@ -101,7 +101,8 @@ of the profile for that.
   page of a HERMES started with a window has, on the machine itself, the button "Restart HERMES" under its notice, with
   "What you saved waits for it. HERMES then comes back to this page." (`desktop.md` R13). Without window, HERMES is
   restarted where it was started, and the page has no button. Neither has the one that a refused form comes back on
-  (R3): a restart would lose what it holds.
+  (R3): a restart would lose what it holds. Meanwhile **every other page**, that of a tracker too, starts for who may press that button with one line that has it:
+  "What you saved in “Settings” applies once HERMES restarts." An answer to a form has no such line.
 - **R7.** Under the name of each key, before its field, the form says in one or two sentences what the key changes
   and what applies when it is left blank, on "default", or, for an object, left out. That of the address of the
   delivery tracker gives an example for GitLab and one for GitHub. The sentences follow the
@@ -146,7 +147,7 @@ of the profile for that.
   - its token: "token defined", "token missing", "token of another address" (R17), or "token refused" when the last
     reading that HERMES started by itself was refused with the token that it still has;
   - for a tracker that is read whole, requests with their history included, when it was last read, or how far its first
-    reading is, "12,400 of 48,000 read" (`storage.md` R38);
+    reading is, "12,400 of 48,000 read" (`storage.md` R38), then how far that of its history is (`storage.md` R26);
   - "waits for the restart" when HERMES does not run with the tracker that the file gives;
   - "Change", which leads to its page.
 
@@ -259,7 +260,9 @@ of the profile for that.
     order and its value;
   - each takes the name that R21 proposes. The page says it before "Add this tracker": "HERMES will call "app" the
     tracker that you have already, to tell them apart. You can change this name on its page.";
-  - the file before is kept as in R3.
+  - the file before is kept as in R3, and once more under its name followed by ".before-product-<day>", which no later
+    save writes over: a HERMES from before refuses the keys of a listed tracker that it does not know (`docs/about/use.md`, "To
+    go back to the version before"). A second change on the same day, once the file was put back, keeps the first copy.
 
   Any change of these pages that gives a tracker another name in the keyring takes its secret there with its address,
   as R13 does: a second tracker of work items, a name changed, the last but one taken out. A secret that an entry of
@@ -475,6 +478,7 @@ of the profile for that.
 - R23: a tracker taken out, the token of the one that is left, and the two that cannot be
   (`TrackerPagesTest.kt::takesATrackerOut`).
 - R24: the conversion, key by key, for each provider (`TrackerFileTest.kt::listsTheTrackersThatAProfileNames`); the
+  file from before kept apart, whatever is saved after (`SettingsPageTest.kt::keepsTheProfileFromBeforeItsTrackersWereListed`); the
   variables named before and after (`TrackerPagesTest.kt::namesTheVariables`); a secret of another address
   (`TrackerPagesTest.kt::carriesNoSecretToAnotherAddress`). On data written by the published 1.4.0, with a GitLab and
   a Redmine, a second tracker added in the application leaves the work items, the links, their ratings, the drafts,
@@ -512,7 +516,8 @@ of the profile for that.
   which they serve, one cleared, one that the keyring refuses, one that a variable gives, and the sentence of each save
   (`SettingsPageTest.kt::usesASecretAtOnce`).
 - R4: the button to restart, with a window only, while what was saved waits, and gone once the file is again the profile
-  that runs or cannot be read, and on the page of a profile that was refused (`SettingsPageTest.kt::offersToRestart`).
+  that runs or cannot be read, and on the page of a profile that was refused (`SettingsPageTest.kt::offersToRestart`); the line of the other pages, for
+  whom it is and while what waits (`RolesPagesTest.kt::saysOnEachPageThatARestartWaits`), and in the application that runs, by the test of `desktop.md` R13.
 - R9: the started application, which reads by itself with a token just stored; a refresh with it, without, and with one
   that waits (`LaunchTest.kt::readsWithATokenJustTyped`); what the home page and the page of the links say
   (`HomePageTest.kt::saysThatTheTokenWaits`, `LinksPageTest.kt::takesAKeyStoredWhileItRuns`). That the connectors ask at
@@ -764,6 +769,9 @@ None: the profile file, its copy ".bak" next to it, and the keyring, where each 
   writes nothing. The user page says to update both together. Rejected: asking for a project that HERMES does not use,
   to please the version before.
 - **The copy ".bak" is the one before the last save**: one level, enough to undo a mistake seen at the next start.
+- **The profile from before `product` is kept apart** (2026-12-30, #461, R24): after two saves ".bak" holds a file that version 1.4.0
+  refuses too, and the way back asked to write the profile again by hand. One copy for that one change, with its day, as those of the data have.
+  Set aside: more levels of ".bak", which would still lose it after a few saves.
 
 ### Open questions
 

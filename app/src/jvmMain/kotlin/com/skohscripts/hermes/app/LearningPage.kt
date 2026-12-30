@@ -10,6 +10,7 @@ import com.skohscripts.hermes.storage.BaseContent
 import com.skohscripts.hermes.storage.BaseCopy
 import com.skohscripts.hermes.storage.LearningCopies
 import com.skohscripts.hermes.storage.NewerStoreException
+import com.skohscripts.hermes.storage.ProjectCounts
 import com.skohscripts.hermes.storage.SavedBaseException
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -119,8 +120,10 @@ internal fun Application.learningPage(
     dataFolder: Path?,
     start: List<String>,
     notice: Notice,
-    /** The trackers of which only the open work items have their history read (storage R38). */
-    paged: List<String> = emptyList(),
+    /** The names of the trackers of which only the open work items have their history read (storage R38). */
+    paged: Map<BaseProject, String> = emptyMap(),
+    /** How far the first readings of a history are that run now (storage R26). */
+    readings: () -> List<String> = { emptyList() },
     elsewhere: (ApplicationCall) -> Boolean = { false },
 ) {
     val keeps = profile.learning ?: LearningSettings()
@@ -140,6 +143,8 @@ internal fun Application.learningPage(
             // Those kept before an upgrade are deleted with the others (R8, R41).
             val deleted = copies.size + (kept?.let { withContext(Dispatchers.IO) { it.beforeUpgrades().size } } ?: 0)
             val aside = dataFolder?.let { withContext(Dispatchers.IO) { basesSetAside(it).map { file -> file.fileName.toString() } } }.orEmpty()
+            val underWay = withContext(Dispatchers.IO) { readings() }
+            fun toRead(of: ProjectCounts) = if (BaseProject(of.tracker, of.project) in paged) of.waiting - of.waitingClosed else of.waiting
             val baseBytes = dataFolder?.resolve(LEARNING_FILE)?.let { file -> withContext(Dispatchers.IO) { if (Files.isRegularFile(file)) Files.size(file) else null } }
             val viewer = call.viewer
             call.respondHtml {
@@ -199,13 +204,18 @@ internal fun Application.learningPage(
                             }
                             // The file and what it still waits for, on a row of their own: a day needs the room of two figures.
                             dl("figures") {
-                                // What waits is read by itself: a note, not an alert.
-                                val note = if (paged.isEmpty()) message("learning.figure.waiting.note") else message("learning.figure.waiting.paged", paged.joinToString())
-                                figure(message("learning.figure.waiting"), "${held.counts.waiting}", note.takeIf { held.counts.waiting > 0 })
+                                // What waits is read by itself: a note, not an alert. What is never read is named, not counted.
+                                val waiting = held.projects.sumOf(::toRead)
+                                val note = listOfNotNull(
+                                    message("learning.figure.waiting.note").takeIf { waiting > 0 },
+                                    paged.takeIf { it.isNotEmpty() }?.let { message("learning.figure.waiting.paged", it.values.joinToString()) },
+                                )
+                                figure(message("learning.figure.waiting"), "$waiting", note.joinToString().ifEmpty { null })
                                 held.counts.since?.let { figure(message("learning.figure.since"), it) }
                                 baseBytes?.let { figure(message("learning.figure.size"), fileSize(it)) }
                             }
                         }
+                        for (line in underWay) p(SECONDARY) { +line }
                         if (held.projects.isNotEmpty()) {
                             cardTable(message("learning.base.caption")) {
                                 thead { tr { for (column in listOf("project", "tracker", "items", "closed", "waiting")) th(ThScope.col) { +message("learning.column.$column") } } }
@@ -214,7 +224,7 @@ internal fun Application.learningPage(
                                         tr {
                                             td { +project.project }
                                             td { +BaseProject(project.tracker, project.project).host }
-                                            for (count in listOf(project.items, project.closed, project.waiting)) td { span(MONO) { +"$count" } }
+                                            for (count in listOf(project.items, project.closed, toRead(project))) td { span(MONO) { +"$count" } }
                                         }
                                     }
                                 }

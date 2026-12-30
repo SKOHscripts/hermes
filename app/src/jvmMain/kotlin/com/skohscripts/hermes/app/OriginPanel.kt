@@ -53,9 +53,9 @@ internal class Learned(val project: BaseProject?, val replayed: Replayed?, val o
         return ToBeAdded(additions(own, today, row.release, row.remaining), own.count { it.end < today && it.title != row.release }, trained)
     }
 
-    /** What the page says of the corrected dates: what their [correction] rests on, or that they are still to come when it has a [forecast]. */
-    fun sentence(correction: Correction?, forecast: Boolean): String? = when {
-        correction != null -> correctionText(correction, replayed?.names.orEmpty(), ::said)
+    /** What the page says of the corrected dates: what their [correction] rests on, with what may still move them, or that they are still to come when it has a [forecast]. A page that says how far the history of the project was read has it [saidOfOwn]. */
+    fun sentence(correction: Correction?, forecast: Boolean, saidOfOwn: Boolean = false): String? = when {
+        correction != null -> listOfNotNull(correctionText(correction, replayed?.names.orEmpty(), ::said), replayed?.awaits(project!!, saidOfOwn)).joinToString(" ")
         project != null && replayed == null && forecast -> message("corrected.reading")
         else -> null
     }
@@ -78,6 +78,10 @@ internal fun correctionText(correction: Correction, names: Map<BaseProject, Stri
     val beside = if (correction.shipped || correction.shippedReleases == 0) null else message("corrected.public", correction.shippedReleases)
     return listOfNotNull(read, beside, if (correction.own == 0) message(said("corrected.young")) else null).joinToString(" ")
 }
+
+/** Whose history is still to be read before the dates of [project] move for the last time (product R37), but its own when the page has it [saidOfOwn]; `null` when they wait for none. */
+internal fun Replayed.awaits(project: BaseProject, saidOfOwn: Boolean = false): String? =
+    past.reading.awaited(project).filterNot { saidOfOwn && it == project }.ifEmpty { null }?.let { message("corrected.awaits", it.map { one -> names[one] ?: one.project }.sorted().joinToString(", ")) }
 
 /** A corrected [date], or that it is beyond the horizon of the forecasts (machine-learning R64). */
 internal fun correctedDate(date: LocalDate?): String = date?.toString() ?: message("corrected.far")

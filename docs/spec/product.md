@@ -217,6 +217,7 @@ taken alone.
     - Each has its chance to be closed within 6 months, with the short word (`machine-learning.md` R71), and "Put in “To do”" in a column "To do", when its tracker is not
       there (`work-queues.md` R43); under its title when the list also has the column "Edit", as the two would not hold in the window (`application-theme.md` R16).
     - A shared view does not offer it: who shares a page shows what the profile put there.
+  - The past of a tracker feeds what its parts say and no more: its past releases correct dates with the part `releases` only (R37).
   - What a person takes in "To do" from a tracker that is not in it is there, on the home page, in "What HERMES sees" and in "Load", and
     nowhere else (`work-queues.md` R43).
   - What a work item waits for is named whatever the parts of the tracker that holds it (`work-queues.md` R9): the
@@ -541,8 +542,9 @@ taken alone.
     name one yet.
 
   And then:
-  - The page says the place **before the click**, in each choice of the answer: "written in <a>, <b>", the two trackers,
-    "written in the description of <item>" or "known to HERMES only". For three work items or more, a line above the
+  - The page says the place **before the click**, in each choice of the answer that a tracker would hold: "written in <a>, <b>", the two trackers,
+    or "written in the description of <item>". One line under the list says it of the rest: "the others are known to HERMES only", or "known to
+    HERMES only" when no choice is written. For three work items or more, a line above the
     button says it of each pair that is written. The notice, then "Answers given" (R70), say it after.
   - HERMES reads both work items and their links again before it writes. The link that is there already is not sent again,
     and is no error: "already written in …". When a link of another kind ties the two, which the tracker would refuse,
@@ -958,6 +960,20 @@ taken alone.
   - An example weighs 1. Once those of a level would go beyond the bound, they share what the levels before left of it, in
     equal parts. A level for which nothing is left teaches nothing, and the figure does not count it.
   - In a profile of one tracker, no level is that of the product: its dates are what they would be without this rule.
+  - A tracker teaches the dates when it has the part `releases` (R48). Without it, HERMES reads none of its past releases: they correct no
+    date, neither its own, nor those of another tracker, nor those of a product release (R35), and nothing is measured of the
+    work items still to be added to a release (`machine-learning.md` R27). It stays so once the tracker is taken out of the profile, as its project stays
+    in the base, until a profile that lists it says otherwise. What it teaches of its own, the stays, the load, the closeness of
+    the texts, follows its own parts and no other tracker reads it.
+  - A tracker whose history was never read to its end (`storage.md` R30) teaches nothing to the others yet, nor to a product
+    release, and its own past stays what the first replay of the run gave, whatever a refresh finds meanwhile: the dates move once, at the end of
+    that reading. A tracker that denies its history (HTTP 403) is no longer waited for: what HERMES knows of its past counts. Until
+    then the sentence on what corrects the dates ends with "HERMES has not read the whole past of <names> yet: these dates may
+    move once, when it has.", with the trackers that the date would learn from, its own included. The list "Releases" does not
+    say it of the tracker itself, whose history has its own sentence there (`storage.md` R26). Once the work items of the tracker came for
+    the first time, then once that reading has ended, its forecasts know more than the past that corrects them, until that past is replayed, seconds later: the pages give no corrected date of it,
+    nor of a product release that it is part of, and say, as before the first replay, that HERMES is reading the past releases again
+    (`machine-learning.md` R64).
   - The releases that correct a product release (R35) stay one level.
 - **R38.** When the reach of the dates is chosen (`machine-learning.md` R67), "the projects of the product" is a choice: the
   trackers of the profile, whatever their address, but for those that are not selected. The page "Training" offers it once
@@ -1604,6 +1620,11 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   the day kept from one replay to the next and what "Where this comes from" says (R42)
   (`SelectionPageTest.kt::saysWhoLearnsAlone`, `LearningBaseTest.kt::keepsSinceWhenATrackerLearnsAlone`); the past of a
   product of 20 trackers and 2,000 releases in time (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`).
+- R37, R48: a tracker without the part `releases` moves no date of the others, and says so, also once it is taken out
+  (`SelectionPageTest.kt::aTrackerWithoutReleasesMovesNoDate`, `LearningBaseTest.kt::keepsWhoseReleasesTeachNothing`); the dates move once,
+  when a history was read to its end (`SelectionTest.kt::waitsForAWholePast`, `SelectionPageTest.kt::theDatesMoveOnceTheHistoryIsRead`,
+  `SelectionPageTest.kt::aTrackerThatArrivesWaitsForItsOwnPast`),
+  or is refused (`HistoryReadingTest.kt::aRefusedHistoryIsNotAwaited`).
 - R40: `SuggestionsPageTest.kt::suggestsTheLabelsOfEachTracker`.
 - R42: the days of a work item name their tracker (`RemainingTimesTest.kt::namesTheTrackerThatTeaches`), the load and the
   suggested values have a part for each (`LoadTest.kt::joinsTheTrackersOfAPerson`,
@@ -1995,7 +2016,7 @@ repeated for several.
 | R29 to R31, R67 to R69 | `core/product/ProductReleases.kt`, `app/ProductReleasesPage.kt`, `app/ProductPage.kt`, `app/MilestonesPage.kt`, `app/ReportPage.kt`, `app/ProductReader.kt` (`refreshProduct`), `app/ReleasePages.kt` (`burnup`), `app/SharePages.kt` (`sharedOpens`), `storage/LocalStore.kt`, `ProductRelease.sq`, `12.sqm` | `ProductReleasesTest.kt`, `ProductReleasesPageTest.kt`, `ReleasePageTest.kt`, `StorageTest.kt`, `MigrationTest.kt` |
 | R33, R34, R36 | `core/product/ProductForecast.kt`, `app/ProductDates.kt` | `ProductForecastTest.kt`, `ProductReleasesPageTest.kt` |
 | R35, R42 | `core/product/ProductLearning.kt`, `core/learning/PastReleases.kt`, `app/ProductDates.kt`, `app/OriginPanel.kt`, `app/Record.kt` | `ProductLearningTest.kt`, `CorrectedDatesPageTest.kt`, `ProductReleasesPageTest.kt` |
-| R37 to R39 | `core/learning/CorrectedDates.kt`, `core/learning/Selection.kt`, `app/Record.kt`, `app/TrainingPage.kt`, `app/OriginPanel.kt`, `storage/LearningStore.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `CorrectedDatesPageTest.kt`, `LearningBaseTest.kt`, `PastBudgetTest.kt` |
+| R37 to R39 | `core/learning/CorrectedDates.kt`, `core/learning/Selection.kt`, `app/Record.kt`, `app/HistoryReading.kt`, `app/TrainingPage.kt`, `app/OriginPanel.kt`, `storage/LearningStore.kt` | `HistoryReadingTest.kt`, `SelectionTest.kt`, `SelectionPageTest.kt`, `CorrectedDatesPageTest.kt`, `LearningBaseTest.kt`, `PastBudgetTest.kt` |
 | R40 | `app/SuggestionsPage.kt`, `app/Record.kt` | `SuggestionsPageTest.kt` |
 | R41 | `app/LoadPage.kt`, `core/learning/Load.kt`, `core/product/People.kt` | `LoadTest.kt` |
 | R42 (the days of a work item) | `app/RemainingTimes.kt` | `RemainingTimesTest.kt` |
@@ -2109,6 +2130,15 @@ repeated for several.
   more, and the public ones would have come on top. The 5 were measured for all the others together, and a young tracker
   would have waited for 15 releases of its own before it weighed as much as they do. The levels take what the one before
   leaves, so the product decides alone from 5 delivered releases on. A profile of one tracker sees no change.
+- **A tracker teaches the dates by its part `releases`** (2026-12-30, #461, R37, R48): a Redmine followed for its links alone, with a very
+  long past, moved the cautious date of a release of the main tracker from February to August, then to April, in an hour. The measure
+  of #459 says the same: the past of the tracker alone gave the best dates of the three, and that of the rest of the product brought
+  nothing measurable. Set aside: leaving the box to clear on "Training", which nobody looks for before a date is wrong; and
+  `learning.unselected` written by HERMES, which would still leave the tracker out once its box "Releases" is ticked. The base
+  keeps the mark, so a tracker taken out of the profile does not start to teach by leaving it.
+- **A past counts once it is whole** (2026-12-30, #461, R37): the mark is that of the history read to its end at least once, and not
+  the work items that still wait, which come back with each new one, and never reach 0 for a tracker read page after page.
+  Reading it again (`storage.md` R26) keeps the mark, so the dates do not go back and forth.
 - **The return is decided on one forecast a release** (2026-12-30, #259, R39), the one that says what a figure was worth, and
   which HERMES already computes with the reach in place: what is added is the correction by its own past alone, so the check
   is made at each replay for every tracker. Set aside: every case of a release, as R68 does on request, which corrects the

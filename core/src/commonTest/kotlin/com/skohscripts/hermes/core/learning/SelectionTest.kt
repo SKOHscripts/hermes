@@ -1,5 +1,7 @@
 package com.skohscripts.hermes.core.learning
 
+import com.skohscripts.hermes.core.product.PRODUCT
+import com.skohscripts.hermes.core.product.productPast
 import kotlin.math.round
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -117,6 +119,22 @@ class SelectionTest {
         // Fourteen releases are too few to decide, and without a product nothing is.
         assertEquals(emptySet(), Past(releases.filterNot { it.project == slow && it.title.toInt() > 14 }, product = product).reading.alone)
         for (one in listOf(emptySet(), setOf(slow))) assertEquals(emptyMap<BaseProject, Contribution>() to emptySet(), Past(releases, product = one).run { brought to reading.alone })
+    }
+
+    /**
+     * product R37: a tracker whose history is still to be read teaches nothing yet, neither to the other trackers nor to the product releases, and goes on
+     * learning from its own past and from theirs. The dates that will move once it is read are those of whoever would learn from it, and its own.
+     */
+    @Test
+    fun waitsForAWholePast() {
+        val releases = delivered(app, 3, 2.0) + delivered(lib, 4, 2.0) + delivered(far, 5, 2.0)
+        fun past(vararg unread: BaseProject, selection: Selection = Selection()) = Past(releases, selection, setOf(app, lib), unread.toSet())
+        fun read(of: Past) = listOf(app, lib, PRODUCT).map { by -> (if (by == PRODUCT) productPast(releases, emptyList(), emptySet(), setOf(app, lib), of.reading) else of).readBy(by).groupingBy { it.project }.eachCount() }
+        val all = mapOf(app to 3, lib to 4, far to 5)
+        assertEquals(listOf(all, all, all), read(past()))
+        assertEquals(listOf(all - lib, all, all - lib), read(past(lib)))
+        assertEquals(listOf(emptySet(), setOf(lib), setOf(lib)), listOf(past(), past(lib)).map { it.reading.awaited(app) } + listOf(past(lib).reading.awaited(lib)))
+        assertEquals(emptySet(), past(lib, selection = Selection(setOf(lib.id))).reading.awaited(app))
     }
 
     /**

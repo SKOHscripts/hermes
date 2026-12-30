@@ -24,16 +24,19 @@ data class Selection(val unselected: Set<String> = emptySet(), val dates: Reach 
 
 /**
  * Who learns from whom: what a person chose, the [selection], among the trackers of the [product], which come first (product R37), but
- * for those that the others harm: they learn [alone] (product R39).
+ * for those that the others harm: they learn [alone] (product R39). Those whose history is still [unread] teach nothing to the others yet (product R37).
  */
-data class Reading(val selection: Selection, val product: Set<BaseProject> = emptySet(), val alone: Set<BaseProject> = emptySet()) {
+data class Reading(val selection: Selection, val product: Set<BaseProject> = emptySet(), val alone: Set<BaseProject> = emptySet(), val unread: Set<BaseProject> = emptySet()) {
     /** Whether [project] learns from the past of [other]: from its own, always. */
-    fun teaches(other: BaseProject, project: BaseProject): Boolean = other == project || project !in alone && other.id !in selection.unselected && when (selection.dates) {
+    fun teaches(other: BaseProject, project: BaseProject): Boolean = other == project || project !in alone && other !in unread && other.id !in selection.unselected && when (selection.dates) {
         Reach.PROJECT -> false
         Reach.PRODUCT -> other in product && project in product
         Reach.TRACKER -> other.tracker == project.tracker
         Reach.SELECTED -> true
     }
+
+    /** The [unread] ones that the dates of [project] wait for, itself included: they may move once these are read. */
+    fun awaited(project: BaseProject): Set<BaseProject> = copy(unread = emptySet()).let { whole -> unread.filterTo(mutableSetOf()) { whole.teaches(it, project) } }
 
     /** Those of the [releases] that [project] learns from. */
     fun read(releases: List<PastRelease>, project: BaseProject): List<PastRelease> = releases.filter { teaches(it.project, project) }

@@ -212,10 +212,11 @@ class ConfirmedLinksTest {
             pages { client ->
                 assertEquals(
                     listOf(
-                        "the same work: written in lib, app", "lib#7 moved to app#12: known to HERMES only", "app#12 moved to lib#7: known to HERMES only", "related: written in lib, app",
+                        "the same work: written in lib, app", "lib#7 moved to app#12", "app#12 moved to lib#7", "related: written in lib, app",
                         "lib#7 blocks app#12: written in lib, app", "app#12 blocks lib#7: written in app, lib",
                     ), options(client.page()),
                 )
+                assertTrue("written in app, lib the others are known to HERMES only Confirm" in visible(client.page()), visible(client.page()))
                 assertEquals(emptyList(), writes())
                 val names = if (what == "blocked") "app, lib" else "lib, app"
                 assertEquals("lib#7, app#12: answer kept, written in $names.", client.confirm(what))
@@ -268,7 +269,7 @@ class ConfirmedLinksTest {
             holdTheWork(app = "$TEXT\r\n\r\n$ours")
             pages { client ->
                 val choices = options(client.page())
-                assertTrue("lib#7 blocks app#12: written in the description of app#12" in choices && "the same work: known to HERMES only" in choices, "$case $choices")
+                assertTrue("lib#7 blocks app#12: written in the description of app#12" in choices && "the same work" in choices, "$case $choices")
                 assertEquals("lib#7, app#12: answer kept, written in the description of app#12.", client.confirm("blocks"), case)
                 assertEquals("$TEXT\r\n\r\n" + ours.replace("- group/tool#4", "- [group/lib#7](${blocker.at(7)})\r\n- group/tool#4"), text("app", 12), case)
                 assertEquals(1, writes().size, "${writes()}")
@@ -298,7 +299,7 @@ class ConfirmedLinksTest {
             pages { client ->
                 val before = text("app", 12)
                 val index = listOf("same", "moved", "moved-back", "related", "blocks", "blocked").indexOf(what)
-                assertTrue(options(client.page())[index].endsWith(": known to HERMES only"), what)
+                assertTrue(": " !in options(client.page())[index] && "known to HERMES only Confirm" in visible(client.page()), what)
                 assertEquals("lib#7, app#12: answer kept, known to HERMES only.", client.confirm(what))
                 assertTrue(client.given().single().endsWith(" · 2026-03-18 · known to HERMES only Take back"), "${client.given()}")
                 assertEquals("failed: lib#7, app#12: this link can no longer be written there.", client.click("tracker"))
@@ -317,7 +318,7 @@ class ConfirmedLinksTest {
     fun writesBetweenTwoRepositories() = with(World(Tracker("app", GITHUB_API), Tracker("lib", GITHUB_API))) {
         holdTheWork()
         pages { client ->
-            assertTrue("related: known to HERMES only" in options(client.page()))
+            assertTrue("related" in options(client.page()))
             assertEquals("lib#7, app#12: answer kept, written in lib, app.", client.confirm("blocks"))
             assertEquals(listOf("BLOCKS app#12") to listOf("IS_BLOCKED_BY lib#7"), links("lib", 7) to links("app", 12))
             assertEquals(listOf("POST /repos/group/app/issues/12/dependencies/blocked_by"), writes())

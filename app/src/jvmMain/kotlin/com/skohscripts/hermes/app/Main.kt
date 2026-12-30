@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.HermesBuild
 import com.skohscripts.hermes.core.RequestTracker
 import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.guards.Markers
+import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.links.region
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.profile.Part
@@ -17,6 +18,7 @@ import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.product.linked
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.product.productOf
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.MarkerSettings
 import com.skohscripts.hermes.core.profile.SteeringSectionSettings
 import com.skohscripts.hermes.core.profile.parseProfile
@@ -568,6 +570,8 @@ private suspend fun serve(
         }
         val tour = Tour(store, here)
         val tips = Tips(store, profile, ready.trackers, linkSync.links, here)
+        // The secrets that run, by the field of the page that stores each.
+        val live = product.trackers.map { tokenOf(product, it.deliveryTracker.name).field }.zip(tokens).toMap() + (REQUEST_KEY to requestKey)
         install(RoleGate) {
             this.roles = roles
             this.share = link
@@ -581,28 +585,28 @@ private suspend fun serve(
             unread = { auto?.tell() }
             progress = { auto?.progress() }
             this.tour = tour
+            restartWaits = { savedProduct(profileFile, product)?.let { saved -> saved != product || live.values.any(LiveSecret::waits) } == true }
         }
         menu?.let { menuEntryRoute(it, notice) }
         val insights = Insights(ready.trackers, store)
-        val figures = Today(ready.trackers, store, linkSync, insights, err)
+        val history = HistoryReading(ready.trackers, store, err)
+        val figures = Today(ready.trackers, store, linkSync, insights, err, history)
         homePage(here, notice, menu, tour, tips, figures, other::get)
         featuresPage(notice, tips, here)
         tourRoute(tour, notice)
         tipsRoute(tips, notice)
         rolesPages(roles, notice, link, network)
         sharePages(link, notice)
-        // The secrets that run, by the field of the page that stores each.
-        val live = product.trackers.map { tokenOf(product, it.deliveryTracker.name).field }.zip(tokens).toMap() + (REQUEST_KEY to requestKey)
+        fun reached(of: DeliveryTrackerSettings) = ready.trackers.find { it.profile.deliveryTracker.run { apiUrl == of.apiUrl && project == of.project } }
         val trackersHere = TrackersHere(
             client = { outbound.client(it, err) },
             read = { store.refreshTime(it) },
-            reading = { of -> store.firstReading(of, "refresh.whole.short")?.let { read -> listOfNotNull(read, store.wholeReading(of)?.let { beyondMemory(it.items) }).joinToString(". ") } },
-            refused = { of -> ready.trackers.find { it.profile.deliveryTracker.run { apiUrl == of.apiUrl && project == of.project } }?.let { auto?.refused(it) } == true },
+            reading = { of -> store.firstReading(of, "refresh.whole.short")?.let { read -> listOfNotNull(read, store.wholeReading(of)?.let { beyondMemory(it.items) }).joinToString(". ") } ?: reached(of)?.let(history::progress) },
+            refused = { of -> reached(of)?.let { auto?.refused(it) } == true },
         )
         settingsPage(product, profileFile, dataFolder, env, keyring, notice, door, menu, live, restarts = desktop.window, trackersHere) { record?.serve(it) }
         // shortcut: not for a request tracker read whole, whose words go in its own context; add it once the page saves them there (label-words R8).
         labelWordsPage(ready.trackers.take(product.trackers.size), product, profileFile, store, notice, restarts = desktop.window)
-        val history = HistoryReading(ready.trackers, store, err)
         refreshRoute(ready.trackers, store, notice, err, refreshing, auto, history)
         backlogPage(ready.trackers, store, notice, product.without(Part.BACKLOG))
         backlogEdit(ready.trackers, store, notice, err, insights.similar)
@@ -619,7 +623,7 @@ private suspend fun serve(
         historyPage(ready.trackers, store)
         productPage(ready.trackers, store, notice, insights, err)
         loadPage(ready.trackers, store, product.without(Part.LOAD))
-        learningPage(profile, record, dataFolder, saidOfTheBase, notice, ready.trackers.filter { it.tracker.pages != null }.map { it.profile.deliveryTracker.name }, door?.elsewhere ?: { false })
+        learningPage(profile, record, dataFolder, saidOfTheBase, notice, ready.trackers.filter { it.tracker.pages != null }.associate { it.profile.deliveryTracker.run { BaseProject(apiUrl, project) to name } }, { ready.trackers.mapNotNull { one -> history.progress(one)?.let(one::said) } }, door?.elsewhere ?: { false })
         trainingPage(ready.trackers, store, profileFile, notice)
         learningSwitch(record, profileFile, notice)
         toDoPage(ready.trackers, store, notice, product.without(Part.QUEUES), insights)

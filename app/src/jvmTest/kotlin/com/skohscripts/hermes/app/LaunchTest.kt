@@ -535,7 +535,7 @@ class LaunchTest {
         }
     }
 
-    /** desktop R13: the button of "Settings" restarts HERMES in this process, on the same port, in the same window and with the same options, and what was saved applies; no browser opens, and neither a file nor a connection stays open; another site is refused; closing the window afterwards stops HERMES; without window there is neither button nor address. */
+    /** desktop R13: the button of "Settings", which each other page has while what was saved waits (settings R4), restarts HERMES in this process, on the same port, in the same window and with the same options, and what was saved applies; no browser opens, and neither a file nor a connection stays open; another site is refused; closing the window afterwards stops HERMES; without window there is neither button nor address. */
     @Test
     fun restartsFromThePage() = runBlocking {
         assertEquals(Permission.OWN_SETTINGS, permissionFor(HttpMethod.Post, "/restart"))
@@ -562,9 +562,10 @@ class LaunchTest {
         assertTrue(address.substringAfterLast(':').toInt() > lower.localPort, address)
         // Its connection stays open while HERMES restarts, as that of a browser does.
         val before = HttpClient { followRedirects = false }
-        assertFalse(button in before.get("$address/settings").bodyAsText())
+        for (path in listOf("/settings", "/")) assertFalse(button in before.get("$address$path").bodyAsText())
         rename("renamed")
         assertTrue(button in before.get("$address/settings").bodyAsText())
+        for (path in listOf("/", "/work-items", "/features")) before.get("$address$path").bodyAsText().let { assertTrue("$button" in it && "What you saved in “Settings” applies once HERMES restarts." in it, path) }
         assertEquals(HttpStatusCode.Forbidden, before.post("$address/restart") { header(HttpHeaders.Origin, "https://elsewhere.example.org") }.status)
         assertEquals("/settings", before.get("$address/restart").headers[HttpHeaders.Location])
         assertEquals("/restart", before.post("$address/restart").headers[HttpHeaders.Location])
@@ -590,7 +591,7 @@ class LaunchTest {
         try {
             rename("again")
             HttpClient { followRedirects = false }.use { client ->
-                assertFalse(button in client.get("http://127.0.0.1:${plain.port}/settings").bodyAsText())
+                for (path in listOf("/settings", "/")) assertFalse(button in client.get("http://127.0.0.1:${plain.port}$path").bodyAsText())
                 assertEquals(HttpStatusCode.NotFound, client.post("http://127.0.0.1:${plain.port}/restart").status)
             }
             assertFalse(plain.ending.isCompleted)
