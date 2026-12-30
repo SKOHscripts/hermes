@@ -41,9 +41,12 @@ Four questions were put to the owner, each with its options; the answers are poi
    copies, and the administrator saves the base to a file on request and restores it.
 6. **The order of work is suggested from two sources of topics**: those the person chose come first, then those
    HERMES detects, marked as detected. The suggested order stands next to the current one and never replaces it.
+   _The suggested order is withdrawn on 2026-12-30 (#220): it rested on which work item a release waits for, which no
+   trial told better than the age of the work items ([`machine-learning.md`](../spec/machine-learning.md) R56, R70)._
 7. **Finer statistics on the forecasts**: the chance that each work item of a release is done by its due date, the
    relative error of every learned duration and date, the trials of the Monte Carlo shown as a distribution, and
-   what-if scenarios on the same draws.
+   what-if scenarios on the same draws. _The chance of each work item is not shown since 2026-12-30 (#220): it missed the
+   rule written before its measure ([`machine-learning.md`](../spec/machine-learning.md) R22)._
 
 How each point is done is in the spec, where the choices that are not the owner's own are dated and flagged, to be
 approved with it: the record on by default with a switch of its own, the base in its own file, one copy a day kept

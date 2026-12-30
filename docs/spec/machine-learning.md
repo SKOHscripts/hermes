@@ -4,7 +4,7 @@ _Role: the learning base that pools the history of every project an installation
 backups, the rules every learned figure obeys, and the catalogue of the uses of machine learning in steering, ML1 to
 ML17: forecasts and their fine statistics, reliable progress, stuck items, effort, scope growth, anomalies, suggested
 categorisation, similar work items, suggested links, load by person, suggested blockers, suggested release and
-priority, work items that look finished, suggested order, drift of the forecasts. Files covered, for the record of a
+priority, work items that look finished, detected topics, drift of the forecasts. Files covered, for the record of a
 refresh, the copies of the base and the corrected dates: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Record.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Copies.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Texts.kt`,
@@ -46,9 +46,10 @@ nor what the page says of a model, as none exists. The same day, learning turned
 predictions (R19) and what they were worth (R13): § What will still be added says exactly what; and the time that
 remains of a work item (R20), with the same gate, trainings and predictions: § The time that remains says exactly
 what. The same day too, the corrected dates read the open work items of the release, its age and what it finished
-lately (R64), in place of its forecast, and the learned end of a release is withdrawn (R21); and, in a product, they
+lately (R64), in place of its forecast, and the learned end of a release is withdrawn (R21); in a product, they
 learn from its other trackers first, the reach "the projects of the product" (R67) and the return of a tracker to its
-own past being `product.md` R37 to R39 (#259). The second, on 2026-12-24 (#218): the base in its own
+own past being `product.md` R37 to R39 (#259); and, once measured, the work items that a release waits for, the chance
+of being late and the suggested order are withdrawn (R22, R56, R70). The second, on 2026-12-24 (#218): the base in its own
 file (R41), the work items and the events that a refresh shows (R5, R6), the history of the tracker with its real days
 and its first reading in the background, the closed work items first (R6, R57), the comments people wrote and what the
 texts mention (R39, R40), the learning sources (R7), the forecast of each open release at each refresh (the second
@@ -339,7 +340,7 @@ a person applies.
   training and without 20 delivered releases. On the 43 public projects that gave the constants of R64, a model that the
   installation trains did no better than these: its loss was 9.1 % higher [-2.6; 20.8] alone, and 2.2 % higher [-1.1;
   5.7] beside 3 other projects. § Decisions and pitfalls gives both judgements. The trials by work item, which gave this
-  date before 2026-12-26, are R70.)
+  date before 2026-12-26, are withdrawn too, R70.)
 - **R48.** (ML2) When the corrected end of a release is shown (R64), the page gives, on request,
   what its range is made of, if this release missed as the past ones did, in the folded panel "By when, really?". The
   sentence on the correction (R64), above it, gives the number of past releases and how many come from other projects.
@@ -385,18 +386,13 @@ a person applies.
     of the release and what it finished stay those of the day, even without the work item that entered it first. A
     scenario is computed for the page and written nowhere. (Two scenarios withdrawn on 2026-12-26, decision 0018: one
     place more or less, which the corrected dates do not read, and the usual additions, which they already hold.)
-- **R70.** (ML3, ML16) When R22 or R56 needs to know which work items a release waits for, HERMES runs **trials by
-  work item**: each trial draws the remaining time of every open item (R20), starts an item when its blockers are
-  done (`dependencies.md`) and a place is free, the places being the median number of items in progress at once over
-  the last 12 weeks (at least 1), and ends the release with its last item; 10,000 trials by default. HERMES shows no
-  date from these trials.
-- **R22.** (ML3) When a release or a work item has a due date, HERMES gives the chance that it is late: for a
-  release, what its corrected chance (R65) leaves of 100 %. For each open work item of a release that has a due
-  date, it gives the chance that the item is done by that date (R20). From the trials by work item (R70), it gives,
-  for the release, the number of its items done by that date, as a range, and, for a work item, the share of the
-  trials in which its release **waits for it**: the item is the last to end, or blocks, directly or not, the last
-  one.
-- **R23.** (ML7) When a release or a theme has work items, HERMES gives its **progress by effort** as a range: the
+- **R70.** (withdrawn on 2026-12-30: the trials by work item, ML3 and ML16, which were to say which work items a release
+  waits for. On 50 public projects, the one they named first was among the last ones closed as often as the oldest open
+  one, and no more; both were right one time in three. § Decisions and pitfalls gives the figures.)
+- **R22.** (withdrawn on 2026-12-30: the chance of being late, ML3. For a release, it was what the corrected chance leaves
+  of 100 %: R65 says the same thing. The chance that a work item is closed by a day missed the rule written before its
+  measure, and is not shown; the number of work items done by the due date and the share of the trials in which a release
+  waits for one went with R70. § Decisions and pitfalls.)
   effort done over the effort done and remaining, the effort of an item being its weight, else its learned effort
   (R25), and what remains of an open item its share of R20. It stands next to the current progress, closed items
   over all. On the burn-up, the range draws a cone up to the corrected dates (R64).
@@ -432,20 +428,11 @@ a person applies.
   removes a line for that work item and that reason, and is remembered as an answer (R47).
 - **R55.** (ML16) When "To do" is shown, HERMES lists, under the initiatives of the page (`work-queues.md` R12),
   which are the topics the person chose, the themes it **detects** as topics to prioritise and that no initiative
-  holds, each with its reason: a theme that holds an open work item whose release has a chance of 50 % or more to be
-  late (R22), and waits for that item in half or more of its trials (R70); a theme whose open work items block 5 or
-  more open work items of other themes (`dependencies.md` R33). "Add as initiative" fills the form of the initiatives
-  with the theme, and the person sends it.
-- **R56.** (ML16) When a queue of "To do" is shown and the chance of being late is shown for the project (R22), HERMES
-  gives a **suggested order** next to the order of `work-queues.md` R7: the same comparison with one key added
-  before the urgency, the **stake** of the item, highest first, which is the chance that its release is late (R22)
-  times the share of the trials in which the release waits for it, as a whole percentage. The sharing between the
-  initiatives (`work-queues.md` R15 and R16) applies to it as to the current order. Each line says its stake and its
-  move against the current order, with the reason: "3 places up: its release has a 62 % chance of being late and waits
-  for it in 41 % of the trials". The page keeps the current order until the person turns "Suggested order" on, a choice
-  kept with the settings of the page; HERMES reorders nothing in the tracker, and the copies of the page stay in the
-  current order.
-
+  holds, each with its reason: its open work items block 5 or more open work items of other themes (`dependencies.md`
+  R33). "Add as initiative" fills the form of the initiatives with the theme, and the person sends it. (A second reason
+  is withdrawn on 2026-12-30: a release that is late waits for one of its work items, R22 and R70.)
+- **R56.** (withdrawn on 2026-12-30: the suggested order of "To do", ML16. All it added to the order of `work-queues.md` R7
+  was the stake of a work item, made of the two figures withdrawn with R22 and R70. "To do" has one order, that one.)
 #### Texts (second wave)
 
 - **R29.** (ML8) When a work item misses a criterion on the categorisation page, HERMES suggests a value from the
@@ -473,7 +460,7 @@ a person applies.
 - **R52.** (ML14) When an open work item has no priority level, or no release, on the work items page, HERMES
   suggests one: the priority level that 60 % or more of at least 5 comparable work items bear; the open release that
   holds 60 % or more of at least 5 comparable open work items, and only when that release, with the item added, still
-  has a chance of 50 % or more to be done by its due date (R22). Each comes with its examples and "right <x> times
+  has a corrected chance of 50 % or more to be done by its due date (R65). Each comes with its examples and "right <x> times
   out of <y> on your history". "Apply" sends the form of the work item (`backlog.md` R9). A priority or a release
   that the dependencies propagate (`dependencies.md` R10 and R11) is not suggested again.
 - **R32.** When texts are compared, the text of a work item is its title, its description and the comments people
@@ -520,7 +507,7 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
 
 - **R71.** (ML18) When an open work item waits for one or more blockers (`work-queues.md` R4 and R9), HERMES gives the
   day it becomes **workable**, as a range from P50 to P85: each trial draws the time that is left of every blocker not
-  lifted, and the item becomes workable on the day of the last one; 10,000 trials by default. For a request, what is
+  lifted, and the item becomes workable on the day of the last one; 10,000 trials. For a request, what is
   left is drawn from the time that past requests took to reach a resolved status (`links.md` R11), the days it has
   already waited counting as in R20; for a work item, it is that of R20. The day is shown where the wait is: the waiting
   list of "To do", the links and the form of the work item. The order of "To do" is the same with and without it. It
@@ -747,7 +734,6 @@ near-final state and the day it is closed, each next to the due date. The two re
   categorised work item, a recorded link, a declared blocker, a proposal that a person applied or refused (R47).
 - **Mention**: a text of a work item that names another work item or a request (R40).
 - **Sign of completion**: what R53 reads to say that a work item looks finished.
-- **Stake**: how much the end of a release hangs on a work item (R56).
 - **Topic to prioritise**: a theme that the person chose, as an initiative of "To do", or that HERMES detects (R55).
 - **Drift**: of a forecast, the way its end moves week after week (R50); of a model, its error growing with time
   (R46). The slip of `forecast.md` R12 is another figure: the days from the due date to the forecast.
@@ -1227,8 +1213,7 @@ The replay of R11 compares the learned method with the current one on one measur
 |---|---|---|
 | ML1, remaining time (R20) | the best of three simple counts (§ The time that remains) | quantile loss of the P50 and the P85, on the logarithm of the days that remained, 180 at most; one vote for each work item open on a day |
 | Corrected dates (R64) | the forecast by throughput (`forecast.md` R12) | shown without a gate; the panel "Where this comes from" gives how often the P50 and the P85 held, before and after correction |
-| ML3, chance of being late (R22), for a work item | the corrected chance of its release (R65) | mean squared gap between the chance and what happened (0 or 1) |
-| ML4, leaving a state (R26) | the levels of `forecast.md` R23, read as a chance of 0, 0.5 or 1 | the same, for "left within 7 days" |
+| ML4, leaving a state (R26) | the levels of `forecast.md` R23, read as a chance of 0, 0.5 or 1 | mean squared gap between the chance to leave within 7 days and what happened (0 or 1) |
 | ML5, additions (R27) | the share that past releases gained, as a range (§ What will still be added) | quantile loss of the P50 and the P90, on the logarithm of 1 and the additions, by release |
 | ML6, effort (R25) | the median weight of the project | gap between the P50 and the real weight |
 | ML8, categorisation (R29) | the most frequent value of the criterion | share of right suggestions, higher is better; 0.8 at least, on 20 % of the cases or more |
@@ -1238,9 +1223,9 @@ The replay of R11 compares the learned method with the current one on one measur
 | ML15, looks finished (R53) | the level "beyond the 85th percentile" of `forecast.md` R23 | share of the proposals followed by the move within 14 days, higher is better; 0.8 at least |
 | ML18, workable day (R71) | for each blocker, the median time that past ones of its kind took (a request to be resolved, a work item to be closed), less the days already waited, 0 at least; then the latest of them | mean gap between the P50 and the real day, in working days; the page gives how often the P85 held |
 
-ML7 (progress), ML10 (unusual), ML12 (load), ML16 (order) and ML17 (drift of a forecast) have no measure of their
-own: each is shown when the uses it rests on are (ML1 and ML6; the use of each reason; ML1; ML3), and ML17 with the
-corrected dates, which have no gate.
+ML7 (progress), ML10 (unusual), ML12 (load) and ML17 (drift of a forecast) have no measure of their own: each is shown
+when the uses it rests on are (ML1 and ML6; the use of each reason; ML1), and ML17 with the corrected dates, which have
+no gate. ML16 (detected topics) counts links, and has nothing to measure. ML3 is withdrawn (R22).
 
 #### Settings
 
@@ -1270,7 +1255,6 @@ nothing is not accepted.
 | `replay` | resolved cases replayed (R11) | 300 | 50 or more |
 | `margin` | how much better the learned method must be (R11) | 0.05 | 0 to 0.5 |
 | `seed` | seed of every draw (R16) | 1234 | |
-| `trials` | trials of R70 | 10,000 | 1,000 to 100,000 |
 | `stuckDays` | days of R26 | 7 | 1 or more |
 | `driftFactor` | growth of the error that marks a model as drifting (R46) | 1.5 | 1.1 or more |
 | `ageingDays` | days after which an ageing example weighs half (R46) | 180 | 30 or more |
@@ -1368,8 +1352,8 @@ nothing is not accepted.
   copies back until the administrator deletes it (R43).
 - **A person without the right "load by person"** asking `/load`: the refusal of `roles-permissions.md` R10.
 - **A due date in the past, a release without open item**: no end date, no chance; the progress is 100 %.
-- **A release without due date**: no chance of being late, no stake; its end and the drift of its forecast are given.
-- **A scenario that unticks every work item**: the end is the day, and the chance of being late 0 %.
+- **A release without due date**: no chance; its end and the drift of its forecast are given.
+- **A scenario that takes every work item out**: no date and no chance, "nothing remains to do." (R49).
 - **No delivered release in the base**: the public releases correct the dates alone, and the page says so (R64). **None
   of the project, whatever the others**: no corrected chance, and the panel says that its past is not known (R65, R66).
 - **The version that changes how the corrected dates are read**: the dates recorded before (R19) stay those of their
@@ -1403,8 +1387,8 @@ nothing is not accepted.
 ### Non-functional requirements
 
 - **Performance**, on the JVM with 4 cores and 8 GB of memory: a training on 100,000 closed work items in less than
-  60 s; the learned figures of 10,000 open work items in less than 1 s once the model is trained; 10,000 trials of
-  R70 on 500 work items in less than 2 s; a scenario of R49 in less than 200 ms; the replay of 200 delivered releases
+  60 s; the learned figures of 10,000 open work items in less than 1 s once the model is trained; a scenario
+  of R49 in less than 200 ms; the replay of 200 delivered releases
   (§ The past of the releases) in less than 60 s, in the background, after a refresh that changed their project; what the
   forecasts of 2,000 past releases were worth in less than 30 s and 50 MB of memory, with their 20 projects compared as
   the trackers of a product too (`product.md` R39)
@@ -1557,8 +1541,6 @@ the others are planned.
 - R11, R61, R62: its measure on the pages (`RemainingTimesTest.kt::showsWhatWasProvenHere`).
 - R19: what was said is settled on its second day (`RemainingTimeTest.kt::judgesWhatWasSaidOnItsDay`).
 - R13, R19: "unreliable" outside 70 to 95 % for these days (`RemainingTimesTest.kt::judgesTheDaysThatItShowed`).
-- R22: the chance of a release and of each item (`EffortForecastTest.kt::givesTheChanceOfBeingLate`,
-  `EffortForecastTest.kt::givesTheChanceOfEachItem`).
 - R48: the bars add up to 100 % and agree with the chance, a range over 26 weeks, no share without a chance
   (`CorrectedDatesTest.kt::givesTheShareByWeek`); the panel with its three dates, its marks, its table, a day asked, one
   that has passed, a text that is no day, and a project without a delivered release
@@ -1622,8 +1604,6 @@ the others are planned.
   `SelectionPageTest.kt::changesNoBox`, `SelectionPageTest.kt::saysWhatTheMeasureNeeds`,
   `LearningBaseTest.kt::keepsWhatASelectionSawAndMeasured`,
   `TrainingRecordTest.kt::recordsTheProjects`).
-- R70: without randomness the trials are the deterministic plan, and give the items a release waits for
-  (`EffortForecastTest.kt::equalsThePlanWithoutRandomness`, `EffortForecastTest.kt::givesTheItemsAReleaseWaitsFor`).
 - R71: one drawn duration by blocker, the latest one kept, the days already waited, the sentence under 50, nothing shown
   when the simple count does as well, and the same order of "To do" with and without it
   (`WorkableDayTest.kt::keepsTheLatestBlocker`, `WorkableDayTest.kt::countsTheDaysAlreadyWaited`,
@@ -1636,9 +1616,7 @@ the others are planned.
 - R27: what each case gained, then the same figures as the measure on 200 cases of the projects set aside
   (`PastReleasesTest.kt::countsWhatIsAdded`, `AdditionsParityTest.kt::givesWhatWasMeasured`).
 - R28: each reason and its dismissal (`UnusualTest.kt::listsEachReason`, `UnusualTest.kt::remembersNotUnusual`).
-- R55, R56: the detected topics and their reasons; the order by stake, the current order by default
-  (`OrderTest.kt::detectsTheTopicsToPrioritise`, `OrderTest.kt::ordersByStake`,
-  `OrderTest.kt::keepsTheCurrentOrderByDefault`).
+- R55: the detected topics and their reason (`TopicsTest.kt::detectsTheTopicsToPrioritise`).
 - R29 to R32: `SuggestionsTest.kt::suggestsACriterion`, `ClassifierTest.kt::findsTheWordsThatWeigh`,
   `SuggestionsTest.kt::choosesTheMethodByCriterion`, `ResemblanceTest.kt::flagsAProbableDuplicate`,
   `SuggestionsTest.kt::suggestsALink`, `SuggestionsTest.kt::putsAMentionedItemFirst`,
@@ -1918,9 +1896,9 @@ planned.
   comparable items (`Resemblance.kt`), the replay, the gate and
   the adjustment of the ranges (`Gate.kt`, `Calibration.kt`), the relative error and the two drifts
   (`RelativeError.kt`, `Drift.kt`), the mentions read in a text (`Mentions.kt`), the answers and the share they set
-  (`Answers.kt`), and one file by use (`RemainingTime.kt`, `EffortForecast.kt`, `Progress.kt`,
+  (`Answers.kt`), and one file by use (`RemainingTime.kt`, `Progress.kt`,
   `Stuck.kt`, `EffortEstimate.kt`, `Unusual.kt`, `Suggestions.kt`, `Finished.kt`,
-  `Order.kt`, `Load.kt`).
+  `Topics.kt`, `Load.kt`).
 - **Remaining time** (R20): § The time that remains, as built. A stay has no resemblance (decision 0018).
 - **Past of the releases** (R27, R64, R65), in common code: the cases and their weights (`PastReleases.kt`), the
   corrected dates and chance (`CorrectedDates.kt`). The misses are weighed percentiles, by nearest rank.
@@ -1930,10 +1908,6 @@ planned.
   it, so that no page can show a figure without its origin.
 - **Selection** (R67 to R69): the reach is applied where the examples are read (`Selection.kt` for the past of the
   releases, `Examples.kt`, planned, for the others), never by the uses.
-- **Trials by work item** (R70): the existing plan of `work-queues.md` replayed with drawn durations, one
-  scheduling engine; each trial and each item draws from a generator derived from the seed, the trial and the
-  identity of the item, so that the same release gives the same trials. In each trial, the items a
-  release waits for (R22) are found by walking back from its last item along the blockers that ended last.
 - **Ranges** (R13): the gaps between the replayed ranges and reality, on the latest fifth of the replay, widen or
   narrow both ends by their 80 % quantile.
 - **Ageing examples** (R46): an example of age `d` days weighs 0.5 to the power `d / ageingDays`, times its
@@ -1957,7 +1931,7 @@ planned.
   the background reading of the older comments, the background training on `Dispatchers.Default`, the columns and
   panels added to the existing pages.
 - **Shared with Kairos**: four calculations come from the module `forecast` of SKOHscripts/wip, compiled into `core`
-  (its decision 0007, #277), and no use writes one of them again: the survival curve with its censored stays (R26), the weighed percentile of the misses (R27, R64, R65), the generator drawn from an identity (R70) and the
+  (its decision 0007, #277), and no use writes one of them again: the survival curve with its censored stays (R26), the weighed percentile of the misses (R27, R64, R65), the generator drawn from an identity (R71) and the
   rank of a percentile. The time that remains (R20) reads the rank alone: the shared curve takes neither a stay seen from a certain age
   on nor public stays at each age (§ Decisions and pitfalls). The method (a gate on the person's own history, ranges checked against reality, a Monte Carlo by
   effort) is the one of Kairos's duration model; what reads the data of one tool stays in that tool.
@@ -1978,7 +1952,7 @@ has the right answer.
      (R27), in one sentence marked "learned", and under it in small what it is worth. Then the rows of figures.
   3. "What HERMES sees" (`insights.md` R3): what threatens this answer.
   4. The folded panels, from the question asked most to the one asked least: "By when, really?" (R48), "What if" (R49),
-     "Where this comes from" (R66). The items that the release waits for (R22) will be a panel after "What if".
+     "Where this comes from" (R66).
   5. "Open work items by state", "Burn-up", "Go / no-go": what the release is made of.
 - **Always visible**: the answer, every figure, the sentence on the correction, the dates at 50, 85 and 95 %, the start of
   the projection and its scope margin. **Folded**: what is asked for (the panels), and how the figures are computed (the
@@ -1996,8 +1970,8 @@ has the right answer.
   (`application-theme.md` R11). The names of the lines of the bars have a line each, so they never meet; over 10 bars, the
   values over the bars leave and the table has them. The tables of the panels scroll in their card or fold their columns, as
   every table does.
-- **Places kept** for the slices to come, not their code: "The items it waits for" (R22) after "What if"; the work still
-  to come (R23) as a line of the comparison of "What if" and of the sentence under the rows.
+- **A place kept** for a slice to come, not its code: the work still to come (R23), as a line of the comparison of "What
+  if" and of the sentence under the rows.
 - **Without script**: a question is a form whose answer is the same page, opened on its panel. Its address can be sent.
 
 ### Data model and migrations
@@ -2052,7 +2026,7 @@ its format.
 - `POST /work-items/<number>/blockers` (the right to write the work items), for "Add as blocker" (R51): the one
   new write, which plans the link the mirror already plans (`dependencies.md` R17).
 - The other proposals use the existing `POST /categorisation/<number>`, `POST /links`, `POST /work-items/<number>`,
-  `POST /milestones/<id>` and `POST /to-do/initiatives`; "Suggested order" is kept with the settings of "To do".
+  `POST /milestones/<id>` and `POST /to-do/initiatives`.
 - The profile: the `learning` object (§ Settings).
 
 ### Traceability
@@ -2082,11 +2056,11 @@ The first seventeen rows exist; the others are planned.
 | R9, R10 (the examples) | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |
 | R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
 | R11 to R19, R45 to R47 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `RelativeError.kt`, `Drift.kt`, `Answers.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `LearningJobsTest.kt`, `RelativeErrorTest.kt`, `DriftTest.kt`, `AnswersTest.kt` |
-| R22 to R24, R50, R70 | `EffortForecast.kt`, `Progress.kt`, `Drift.kt` | `EffortForecastTest.kt`, `ProgressTest.kt`, `DriftTest.kt` |
+| R23, R24, R50 | `Progress.kt`, `Drift.kt` | `ProgressTest.kt`, `DriftTest.kt` |
 | R66 (the scope growth, the other learned figures, the proposals) | `Origin.kt`, `app` (every page with a figure or a proposal) | `OriginTest.kt` |
 | R69, R67 and R68 (the texts, the other uses) | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `TrainingRecordTest.kt` |
 | R71 | `WorkableDay.kt`, `app` ("To do", the links, the form of a work item) | `WorkableDayTest.kt` |
-| R25, R26, R28, R55, R56 | `EffortEstimate.kt`, `Stuck.kt`, `Unusual.kt`, `Order.kt` | `EffortEstimateTest.kt`, `StuckTest.kt`, `UnusualTest.kt`, `OrderTest.kt` |
+| R25, R26, R28, R55 | `EffortEstimate.kt`, `Stuck.kt`, `Unusual.kt`, `Topics.kt` | `EffortEstimateTest.kt`, `StuckTest.kt`, `UnusualTest.kt`, `TopicsTest.kt` |
 | R29 to R32, R51, R52, R58, R72 | `Suggestions.kt`, `Classifier.kt`, `Resemblance.kt`, `Texts.kt`, `app` (packs) | `SuggestionsTest.kt`, `ClassifierTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
 | R59, R60 | `Packs.kt`, `AdjustedVectors.kt`, `SubjectLabels.kt`, `app` (learning page) | `PacksTest.kt`, `AdjustedVectorsTest.kt`, `SubjectLabelsTest.kt` |
 | R61 to R63 | `TrainingPage.kt`, `LearningStore.kt`, the pages of the proposals | `TrainingPageTest.kt`, `TrainingRecordTest.kt`, `SuggestionsTest.kt` |
@@ -2096,6 +2070,33 @@ The first seventeen rows exist; the others are planned.
 
 ### Decisions and pitfalls
 
+- **No work item is said to hold a release back** (2026-12-30, #220; R70 withdrawn, and with it the stake, the suggested
+  order, R56, and a reason of R55). The rule was written first: the trials had to beat the best simple rule by 5
+  points, and to be right half of the time; the simple rule, to beat chance by 10 points and to be right as often.
+  - *What was measured*: 50 public projects that gave no constant, out of the 52 of the entry "The corrected dates read where
+    the release stands", 686 releases, every 14 days, when 6 work items or more were open. Each trial drew the time that
+    remains of each one from a closing curve (R20), here learned on the work items of the releases. Between brackets, 95 %.
+  - *The first one named was among the last quarter closed* 32.5 times out of 100 [29.1; 36.9]. The oldest open one: 32.6; the
+    first that entered the release: 32.3; one drawn at random: 26.0. Trials against the oldest: 0.0 points [-3.5; 3.2]. For
+    the first three: 36.6, 35.9, 35.6 and 31.8.
+  - *Why*: a work item is less and less likely to be closed as it ages, so the trials name the oldest one, 74 times out of
+    100. And the share misled: said to be the last in 40 to 50 % of the trials, a work item was the last 15 times out of 100 [5; 23].
+  - *The oldest one is not named either*: 6.6 points above chance [2.0; 12.2], and wrong two times out of three.
+  - *Not judged*: the blockers, as no public project of the set gives its links, hence neither the trials that follow them nor
+    the work item that blocks the most. The places of R70 showed no gain on 16 other projects, 6.4 points behind the
+    oldest [-15.5; 4.2]: the curve starts at the creation, so it counts the wait for a place already.
+- **The chance that a work item is closed by a day is not shown** (2026-12-30, #220, R22). The rule, written first, asked
+  every band of 10 points to be within 10 points of what happened, one vote a release, for 14, 30, 60 and 90 days ahead.
+  - The best curve, learned on the work items of the releases, said 70 % where 80 % were closed [76; 83]; that of R20, 86 % [82; 91].
+    Six bands out of ten were off by more than 10 points, always too low.
+  - Its squared gap was lower than that of the corrected chance of the release, by 12.8 % [1.3; 22.7], and than that of the past
+    share of the project, by 20.3 % [13.8; 26.9]: better than both, and still wrong in what it says.
+  - With one vote for each work item open on a day, as for R20, it said 70 % where 70 % were closed [64; 75], and every band
+    was within 7 points. That vote had been written as information: a rule is not changed once its figures are known. It
+    can be judged again, by a rule written first, on projects that this question has not read.
+  - The number of work items done by the due date, as a range, was not judged, and nothing gives it any more.
+- **The chance of being late said R65 again** (2026-12-30, R22): 100 % less the corrected chance. R52 reads R65, as the insight
+  on a release that holds too much does (`insights.md` K4).
 - **The time that remains is in calendar days, and stops at two events** (2026-12-30, #220, R20): the text had it in working days, until
   a near-final state, a chosen one and the closing. Calendar days are what was measured. "Until a near-final state" was not measured:
   only leaving the current state, 27 % better than the best simple count, and the closing were, and a figure that was not
@@ -2247,8 +2248,8 @@ The first seventeen rows exist; the others are planned.
   pack, could not be proven by replay, and decision 0012 rejected the external ones.
 - **The topics the person chose are the initiatives of "To do"** (2026-12-24): they exist, ranked and weighted
   (`work-queues.md` R12 to R16). A second list of priority themes would say the same thing twice.
-- **The suggested order has no gate and is never the default** (2026-12-24): no reality says what the right order
-  was. It adds one key, the stake, to the readable order of `work-queues.md`, and each line says why it moved.
+- **The suggested order has no gate and is never the default** (2026-12-24, withdrawn on 2026-12-30 with R56): no reality
+  says what the right order was. It was to add one key, the stake, to the readable order of `work-queues.md`.
 - **Two drifts, and the slip** (2026-12-24): the drift of a forecast is a steering signal, the drift of a model a
   warning on a figure; `forecast.md` already calls "slip" the days from the due date to the forecast.
 - **Proposals reuse the actions of the pages** (2026-12-24): a criterion, a link, a priority, a release, a workflow
@@ -2745,7 +2746,7 @@ To report when a wave is implemented:
   (R67).
 - `dependencies.md`, `guards.md`, `dry-run.md`: the action "Add as blocker" (R51).
 - `categorisation.md`, `links.md`, `backlog.md`, `work-queues.md`, `weekly-report.md`: the proposals, the
-  suggested order and the panel "Unusual".
+  detected topics and the panel "Unusual". Done on 2026-12-30 in `backlog.md` R15 and R17 for the releases to close (R54).
 - `application-theme.md`: the navigation entries "Learning" and "Load", the page "Training" under "Learning", and its
   drawings.
 - `conformance.md`: the outputs frozen with learning off, the record on (R1, R38). The corrected dates change no
