@@ -3,6 +3,7 @@ package com.skohscripts.hermes.core.learning
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.wip.forecast.Percentiles
+import kotlin.math.round
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -34,17 +35,22 @@ class PastReleasesTest {
     /**
      * machine-learning R64: a delivered release is replayed every 14 days from the 10th after its start, while three of
      * its work items or more are open: the days to its P50 and its P85, to its projected end, and the days it took. Twelve work items at two a week, one of them of the release: eleven are left on the
-     * 10th day, which take six weeks, and it took 74 days.
+     * 10th day, one is finished, which take six weeks, and it took 74 days.
      */
     @Test
     fun replaysADeliveredRelease() {
         val milestone = Milestone(1, "0.2", open = false, startDate = day(0))
         val found = replay(others + release, milestones = listOf(milestone)).single()
         assertEquals(LocalDate.parse(day(84)), found.end)
-        fun case(offset: Int, forecast: Int, projected: Int, took: Int) = PastCase(LocalDate.parse(day(offset)), forecast, forecast, projected, took)
-        assertEquals(listOf(case(10, 42, 38, 74), case(24, 35, 32, 60), case(38, 28, 24, 46), case(52, 21, 18, 32), case(66, 14, 10, 18)), found.cases.map { it.copy(open = 0, total = 0) })
+        fun case(offset: Int, forecast: Int, projected: Int, took: Int, open: Int, finished: Int) = PastCase(LocalDate.parse(day(offset)), forecast, forecast, projected, took, Standing(open, offset, finished), total = 12)
+        assertEquals(listOf(case(10, 42, 38, 74, 11, 1), case(24, 35, 32, 60, 9, 3), case(38, 28, 24, 46, 7, 4), case(52, 21, 18, 32, 5, 4), case(66, 14, 10, 18, 3, 4)), found.cases)
         // Without a milestone, the release starts on the first day a work item entered it.
         assertEquals(found.cases, replay(others + release).single().cases)
+        // On a past day, it is as old as the first entry of what it held that day (R15): one of 20 days before, gone since.
+        val gone = closed(562, 300)
+        val moves = listOf(RecordedEvent(562, day(-20), EventKind.RELEASE_ENTERED, "0.2"), RecordedEvent(562, day(41), EventKind.RELEASE_LEFT, "0.2"))
+        val left = replay(others + release + gone, (others + release).flatMap { events(it) } + events(gone) + moves).single().cases
+        assertEquals(listOf(Standing(12, 30, 1), Standing(10, 44, 3), Standing(8, 58, 4), Standing(5, 52, 4), Standing(3, 66, 4)), left.map { it.standing })
     }
 
     /**
@@ -96,7 +102,7 @@ class PastReleasesTest {
         val events = later.flatMap { events(it) } + joined.flatMap { events(it, entered = 41) } +
             RecordedEvent(62, day(0), EventKind.RELEASE_ENTERED, "0.2") + RecordedEvent(62, day(41), EventKind.RELEASE_LEFT, "0.2") + events(gone)
         val after = replay(others + later + joined + gone, others.flatMap { events(it) } + events).single()
-        fun forecasts(release: PastRelease) = release.cases.filter { it.day.toString() <= day(40) }.map { listOf(it.day, it.p50, it.p85, it.projected) }
+        fun forecasts(release: PastRelease) = release.cases.filter { it.day.toString() <= day(40) }.map { listOf(it.day, it.p50, it.p85, it.projected, it.standing) }
         // The one that left was of the release on these days: it counts among those left to do.
         val held = replay(others + release + closed(62, 300, "0.2")).single()
         assertEquals(forecasts(held), forecasts(after))
@@ -124,16 +130,16 @@ class PastReleasesTest {
 
     /**
      * machine-learning R10: a release weighs 1, shared between its cases, so that a long one
-     * counts no more than a short one. Four releases of one case that took what was forecast, and one of twenty cases
-     * that took ten times that, beside the public ones that weigh five: half of the past did not exceed the forecast.
+     * counts no more than a short one. Four releases of one case that took the usual time, and one of twenty cases
+     * that took ten times that, beside the public ones that weigh five: half of the past did not exceed the usual time.
      */
     @Test
     fun aReleaseWeighsOne() {
         val short = (1..4).map { past("0.$it", 1.0) }
         val long = past("1.0", *DoubleArray(20) { 10.0 })
         val correction = correction(short + long, project, LocalDate(2026, 6, 1))
-        assertEquals(1.0 to 10.0, correction.half to correction.cautious)
-        assertEquals(57, correction.chance { it <= 1.1 })
+        assertEquals(1.0, correction.half, 0.05)
+        assertEquals(listOf(67, 87), listOf(1.3, 9.0).map { most -> correction.chance { it <= most } })
     }
 
     /**
@@ -148,13 +154,17 @@ class PastReleasesTest {
         fun others(count: Int) = (1..count).map { past("0.$it", 8.0, project = BaseProject("https://other.example/api/v4", "group/${it % 2}")) }
         val many = correction(own + others(100), project, day)
         assertEquals(listOf(6, 100, 2, 1, 0), listOf(many.own, many.others, many.projects, many.trackers, many.shippedReleases))
-        assertEquals(2.0 to 8.0, many.half to many.cautious)
-        assertEquals(54, many.chance { it <= 2.0 })
-        // Three of the others weigh three, and the public ones two: half of these are under twice their forecast.
-        assertEquals(63, correction(own + others(3), project, day).chance { it <= 2.0 })
+        assertEquals(listOf(2.0, 8.0), listOf(many.half, many.cautious).map { round(10 * it) / 10 })
+        assertEquals(54, many.chance { it <= 2.1 })
+        // Three of the others weigh three, and the public ones two: fourteen of twenty are under twice the usual time.
+        assertEquals(67, correction(own + others(3), project, day).chance { it <= 2.1 })
         assertEquals(listOf(5, 2), listOf(own, own + others(3)).map { correction(it, project, day).shippedReleases })
     }
 
     private fun past(title: String, vararg misses: Double, project: BaseProject = this.project, end: LocalDate = LocalDate(2026, 5, 1)) =
-        PastRelease(project, title, end, misses.map { PastCase(LocalDate(2026, 1, 1), 28, 28, 28, (28 * it).toInt()) })
+        PastRelease(project, title, end, misses.map { PastCase(LocalDate(2026, 1, 1), 28, 28, 28, round(STANDING.counts * it).toInt(), STANDING) })
+
+    private companion object {
+        val STANDING = Standing(8, 0, 1)
+    }
 }

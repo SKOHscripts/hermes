@@ -17,13 +17,13 @@ import com.skohscripts.hermes.core.learning.OTHERS_WEIGHT
 import com.skohscripts.hermes.core.learning.Origin
 import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.ReleaseFigure
-import com.skohscripts.hermes.core.learning.USUAL_DAYS
+import com.skohscripts.hermes.core.learning.Standing
 import com.skohscripts.hermes.core.learning.WORTH_RELEASES
 import com.skohscripts.hermes.core.learning.additions
 import com.skohscripts.hermes.core.learning.chanceWorth
-import com.skohscripts.hermes.core.learning.multiplier
 import com.skohscripts.hermes.core.learning.origins
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.datetime.LocalDate
 import kotlinx.html.DL
 import kotlinx.html.FlowContent
@@ -67,9 +67,13 @@ internal fun learned(record: Record?, viewer: Viewer?): Learned? = if (viewer?.s
 
 /** What a correction rests on: the releases of the project and of the others, counted and never named, and the public projects (machine-learning R64). */
 internal fun correctionText(correction: Correction, said: (String) -> String = { it }): String {
-    if (correction.shipped) return message(said("corrected.shipped"))
-    val read = if (correction.others == 0) message(said("corrected.own"), correction.own) else message(said("corrected.base"), correction.own, correction.others, correction.projects, correction.trackers)
-    return if (correction.shippedReleases == 0) read else read + " " + message("corrected.public", correction.shippedReleases)
+    val read = when {
+        correction.shipped -> message(said("corrected.shipped"))
+        correction.others == 0 -> message(said("corrected.own"), correction.own)
+        else -> message(said("corrected.base"), correction.own, correction.others, correction.projects, correction.trackers)
+    }
+    val beside = if (correction.shipped || correction.shippedReleases == 0) null else message("corrected.public", correction.shippedReleases)
+    return listOfNotNull(read, beside, if (correction.own == 0) message(said("corrected.young")) else null).joinToString(" ")
 }
 
 /** A corrected [date], or that it is beyond the horizon of the forecasts (machine-learning R64). */
@@ -86,7 +90,21 @@ internal fun FlowContent.correctedFigures(row: Readiness, corrected: CorrectedDa
     }
 }
 
+private const val DAYS_PER_MONTH = 30
+
 private fun factor(value: Double) = "%.1f".format(Locale.ROOT, value)
+
+/** Where a release is [standing], in words, with the days that such a release usually takes (machine-learning R66). */
+private fun standingText(standing: Standing): String {
+    val started = when (val age = standing.age) {
+        null -> message("origin.started.unknown")
+        0 -> message("origin.started.now")
+        in 1..<14 -> message("origin.started", message("readiness.daysPast", age))
+        in 14..<60 -> message("origin.started", message("origin.started.weeks", age / DAYS_PER_WEEK))
+        else -> message("origin.started", message("origin.started.months", age / DAYS_PER_MONTH))
+    }
+    return message("origin.method.corrected_dates.days", standing.open, started, "${standing.finished}", maxOf(1, standing.counts.roundToInt()))
+}
 
 /** How often a figure was right here, a sentence for each of its dates or for its chance (machine-learning R45, R65, R66). */
 private fun rightText(origin: Origin, learned: Learned): List<String> {
@@ -110,7 +128,7 @@ private fun DL.line(name: String, sentences: List<String>) = div {
 /**
  * The panel "Where this comes from" (machine-learning R66), closed when the page opens: for each of the [figures] of the
  * page, its method, its data, how often it was right here and what it does not know. [one] is the only release of the
- * page with its corrected dates: the panel then says how many days they start from; [added] is what it will probably gain, when
+ * page with its corrected dates: the panel then says where it stands; [added] is what it will probably gain, when
  * the page says it. [tracker] names that of the panel.
  * For a product release, [byTracker] says what the trials draw from in each one, in place of the [releases] of a project (product R42).
  */
@@ -137,12 +155,9 @@ internal fun FlowContent.originPanel(
                             message("origin.method.projected_end"), releases?.costs?.let { message("readiness.costs.${it.source.name.lowercase()}", "$MIN_COST_SAMPLES") },
                         )
                         ReleaseFigure.FORECAST -> listOf(message(learned.said("origin.method.forecast"), "$FORECAST_TRIALS", "$FORECAST_SEED"))
-                        ReleaseFigure.CORRECTED_DATES -> {
-                            fun times(days: Int) = listOf(correction!!.half, correction.cautious).map { factor(multiplier(days, it)) }.toTypedArray()
-                            listOfNotNull(
-                                message("origin.method.corrected_dates", *times(USUAL_DAYS), *times(DAYS_PER_WEEK)), one?.let { message("origin.method.corrected_dates.days", "${it.second.median}", *times(it.second.median)) },
-                            )
-                        }
+                        ReleaseFigure.CORRECTED_DATES -> listOfNotNull(
+                            message("origin.method.corrected_dates", factor(correction!!.half), factor(correction.cautious)), one?.let { standingText(it.second.standing) }, message("origin.method.corrected_dates.whatIf"),
+                        )
                         ReleaseFigure.CHANCE, ReleaseFigure.CORRECTED_CHANCE -> listOf(message("origin.method.${origin.figure.name.lowercase()}"))
                     },
                 )
@@ -156,7 +171,8 @@ internal fun FlowContent.originPanel(
                     },
                 )
                 line("right", rightText(origin, learned))
-                line("unknown", listOf(message(if (origin.notKnown == NotKnown.FEW_RELEASES) "origin.unknown.few_releases" else learned.said("origin.unknown.${origin.notKnown.name.lowercase()}"), "$FEW_RELEASES")))
+                val unproved = if (learned.ofProduct && (origin.figure == ReleaseFigure.CORRECTED_DATES || origin.figure == ReleaseFigure.CORRECTED_CHANCE)) message("origin.unknown.product") else null
+                line("unknown", listOfNotNull(message(if (origin.notKnown == NotKnown.FEW_RELEASES) "origin.unknown.few_releases" else learned.said("origin.unknown.${origin.notKnown.name.lowercase()}"), "$FEW_RELEASES"), unproved))
             }
         }
         added?.let {

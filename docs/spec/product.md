@@ -814,10 +814,15 @@ taken alone.
     gives beside them no corrected date, no chance, and no tracker that decides.
 - **R35.** When a product release has a past of its own kind, from its first delivered product release, its dates are
   corrected as `machine-learning.md` R64 says, a product release counting as one release.
-  - The forecast that is corrected is the P50 of the trials of R33 in which each open work item counts as one, in calendar
-    days from the earliest day that a tracker starts on. The releases of the trackers, those of the other projects of the
-    base and the public ones weigh 5 in all at most beside the product releases, which weigh 1 each. Until the first
-    delivered one, they correct alone; the corrected chance waits for it, as for the first release of a project.
+  - Where a product release stands (`machine-learning.md` § The past of the releases) is read over all its trackers: its
+    open work items and those finished over the last 28 days are added up, and its age is that of its oldest milestone.
+    A tracker whose history HERMES has not read, and whose milestone has no start date, says nothing of the age. The
+    days are counted from the earliest day that a tracker starts on.
+  - The releases of the trackers, those of the other projects of the base and the public ones weigh 5 in all at most
+    beside the product releases, which weigh 1 each. Until the first delivered one, they correct alone; the corrected
+    chance waits for it, as for the first release of a project.
+  - The corrected dates were never measured on product releases, which no public tracker shows: "Where this comes from"
+    says it.
   - A delivered product release is one that is not set aside, whose count is complete (R67), and that would be a delivered
     release if its work items were those of a milestone (`machine-learning.md` § The past of the releases). It is replayed
     as there, on each past day by the trials of R33: a work item is in it on that day when it bore one of its milestones,
@@ -1439,7 +1444,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`ProductReleasesPageTest.kt::givesTheDatesOfAProductRelease`, `ProductReleasesPageTest.kt::saysWhichTrackerHasNoDate`,
   `ProductReleasesPageTest.kt::saysTheDateThatDoesNotHold`).
 - R35, R42: a product release replayed, corrected by its own past and by that of the projects, never by itself nor by its
-  milestones, each delivery once (`ProductLearningTest.kt::correctsAProductRelease`); what the page says of it, tracker by tracker, with a
+  milestones, each delivery once (`ProductLearningTest.kt::correctsAProductRelease`); where it stands over its trackers
+  (`ProductLearningTest.kt::standsAsOneRelease`); what the page says of it, tracker by tracker, with a
   record and without, and on a shared page (`CorrectedDatesPageTest.kt::correctsTheDatesOfAProductRelease`,
   `ProductReleasesPageTest.kt::givesTheDatesOfAProductRelease`).
 - R37, R38, R39: `ProductLearningTest.kt::boundsTheWeightOfTheOthers`,
@@ -1600,7 +1606,8 @@ Acceptance, by the owner:
   - `ProductForecast.kt`: `productForecast` puts the trials of the trackers side by side (R33), `releaseEnds` makes what they
     draw from out of a `ReleaseCount`, or says who has no date (R34), and `unheld` finds the blockers planned later (R36);
   - `ProductLearning.kt` (R35): `pastRelease` replays a delivered product release, by the rule of `delivered`
-    (`learning/PastReleases.kt`), and `productCorrection` says what corrects one.
+    (`learning/PastReleases.kt`), `productCorrection` says what corrects one, and `standing` where it stands over its
+    trackers.
 - `HeldTracker.kt`: `behindAccess(settings, tracker)` puts a tracker whose access is "read" behind a lock that refuses
   every write (R7), in front of the lock of the dry run, and that does not declare "writes" nor "description writes" any
   more: the pages ask `DeliveryTracker.writes`, whether HERMES may write to the tracker, for each form. The application
@@ -2208,8 +2215,12 @@ repeated for several.
   out, and those of its own trackers alone, which leaves the correction to the public ones when these have delivered little.
 - **On a past day, an item brought by a parent counts from its creation** (2026-12-30, #259, R35): HERMES sees the day it
   goes under a parent only since it records the release (R69), and a release made after its delivery has no such day.
-  The forecasts of those days are then a little long, so the correction is a little short: the milestones and the other
-  projects, which know their days, weigh beside it.
+  The release then holds a little too much open work on those days, so the correction is a little short: the milestones
+  and the other projects, which know their days, weigh beside it.
+- **The standing of a product release is a sum** (2026-12-30, #220, R35): it is judged as one release, by the formula
+  measured on releases of one tracker. A release of three trackers has more open work items than most of these, and
+  finishes more: both numbers grow together, and nothing says how far that holds. No public product release was found to
+  measure it on.
 - **The two dates of a blocker and of a release are the ones a reader sees** (2026-12-30, #259, R36): each page gives its
   first date by its own past, and the reader follows the link to find the same day. Set aside: the P85 of the trials on both
   sides, which could say that a date does not hold beside two dates that agree.

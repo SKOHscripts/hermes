@@ -16,7 +16,8 @@ class ScenarioTest {
     private val samples = listOf(3, 1, 0, 2, 4, 2, 2, 5, 1, 0, 3, 2, 1, 2, 6, 0, 1, 3, 2, 2, 4, 1, 0, 2, 3, 1)
     // One work item alone bears the due date of the release, a done one.
     private val items = (1L..30L).map { FlowItem(it, open = it > 5, closedAt = if (it > 5) null else "2026-02-20", release = "0.9", releaseDue = if (it == 1L) "2026-06-30" else null) } + FlowItem(99, release = "1.0")
-    private val past = listOf(28, 42, 56, 84, 112).map { PastRelease(project, "0.$it", LocalDate(2025, 6, 1), listOf(PastCase(LocalDate(2025, 1, 1), 28, 42, 22, it))) }
+    private val past = listOf(28, 42, 56, 84, 112).map { PastRelease(project, "0.$it", LocalDate(2025, 6, 1), listOf(PastCase(LocalDate(2025, 1, 1), 28, 42, 22, it, Standing(8, 0, 1)))) }
+    private val standing = Standing(25, 60, 5)
     private val correction = correction(past, project, today)
 
     private fun readiness(items: List<FlowItem>, milestones: List<Milestone>) = releaseReadiness(items, milestones, emptyList(), emptyList(), today, 2.0, samples = samples)
@@ -24,7 +25,7 @@ class ScenarioTest {
     /** The dates of the release 0.9 as it is, and under the [change]: both with the kind that a page shows first when it is [corrected] or not. */
     private fun both(change: Change, corrected: Boolean = true, milestones: List<Milestone> = emptyList()): Pair<ReleaseEnd, ReleaseEnd?> {
         val row = readiness(items, milestones).first { it.release == "0.9" }
-        fun dates(of: Readiness) = if (corrected) correctedDates(of, samples, correction) else null
+        fun dates(of: Readiness) = if (corrected) correctedDates(of, standing.copy(open = of.remaining), correction) else null
         val now = releaseEnd(row, dates(row))!!
         val then = scenario(row, items, change, ::readiness)
         return now to releaseEnd(then, dates(then), now.kind)
@@ -56,7 +57,7 @@ class ScenarioTest {
             }
             assertNull(both(Change((6L..30L).toSet()), corrected).second)
         }
-        // Half of the work: a forecast half as long, and corrected dates that come earlier too.
+        // Half of the work: corrected dates that come earlier, though not in half the time.
         val (now, half) = both(Change((6L..17L).toSet()))
         assertTrue(half!!.median!! < now.median!! && half.chance!! > now.chance!!)
     }
@@ -78,11 +79,11 @@ class ScenarioTest {
     @Test
     fun readsTheBestEndThatThePageShows() {
         val row = readiness(items, emptyList()).first { it.release == "0.9" }
-        val corrected = correctedDates(row, samples, correction)
+        val corrected = correctedDates(row, standing, correction)
         assertEquals(ReleaseEnd(EndKind.CORRECTED, corrected!!.p50, corrected.p85, corrected.chance), releaseEnd(row, corrected))
         assertEquals(ReleaseEnd(EndKind.FORECAST, row.forecastP50, row.forecastP85, row.onTimeChance), releaseEnd(row, null))
         // A young project: its corrected dates have no chance, and that of the trials does not stand beside them.
-        assertNull(releaseEnd(row, correctedDates(row, samples, correction(emptyList(), project, today)))!!.chance)
+        assertNull(releaseEnd(row, correctedDates(row, standing, correction(emptyList(), project, today)))!!.chance)
         val idle = releaseReadiness(items, emptyList(), emptyList(), emptyList(), today, 0.5, samples = List(26) { 0 }).first { it.release == "0.9" }
         assertEquals(ReleaseEnd(EndKind.PROJECTED, idle.projectedEnd, null, null), releaseEnd(idle, null))
         assertNull(releaseEnd(releaseReadiness(items, emptyList(), emptyList(), emptyList(), today, 0.0).first { it.release == "0.9" }, null))

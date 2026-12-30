@@ -16,7 +16,7 @@ class ScopeGrowthTest {
     /** The release [number], ten days after the one before, with a case for each of [cases]: its open work items, all of them, and those added. */
     private fun past(number: Int, vararg cases: Triple<Int, Int, Int>): PastRelease {
         val day = start.plus(10 * number, DateTimeUnit.DAY)
-        return PastRelease(project, "$number", day.plus(30, DateTimeUnit.DAY), cases.map { (open, total, added) -> PastCase(day, 28, 42, 28, 30, open, total, added) })
+        return PastRelease(project, "$number", day.plus(30, DateTimeUnit.DAY), cases.map { (open, total, added) -> PastCase(day, 28, 42, 28, 30, Standing(open, null, 0), total, added) })
     }
 
     private val later = LocalDate(2026, 1, 1)

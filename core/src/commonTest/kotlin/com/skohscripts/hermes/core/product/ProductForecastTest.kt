@@ -94,9 +94,8 @@ class ProductForecastTest {
         val end = ends.forecast!!.trackers.first()
         assertEquals(listOf(page.forecastP50, page.forecastP85, page.forecastP95), listOf(end.p50, end.p85, end.p95))
         assertEquals(page.remainingEffort, end.work.effort)
-        // The correction counts each work item as one, in calendar days from the first day of a tracker: lib starts today.
+        // The whole counts from the first day of a tracker: lib starts today.
         assertEquals(today, ends.from)
-        assertTrue(ends.median()!! >= 14)
         val row = readiness(counted, ends, null, today)
         assertEquals(listOf<Any?>("Spring", 12, 10, ends.forecast.p85, null, Risk.OK), listOf(row.release, row.total, row.remaining, row.forecastP85, row.projectedEnd, row.risk))
     }
@@ -111,14 +110,14 @@ class ProductForecastTest {
         fun ReleaseEnds.said() = without.map { (name, why) -> "$name $why" }
 
         val whole = ends(count(app, source("lib", listOf(item(1)))))
-        assertTrue(whole.whole && whole.forecast!!.chance == 100 && whole.median() == 14)
+        assertTrue(whole.whole && whole.forecast!!.chance == 100)
 
         val without = ends(count(app, source("lib", listOf(item(1)))), rare)
         assertFalse(without.whole)
         assertEquals(listOf("lib NO_SAMPLE"), without.said())
         assertEquals(listOf("app") to LocalDate(2026, 3, 16), without.forecast!!.trackers.map { it.work.name } to without.forecast.p50)
         assertEquals(listOf("app", "lib"), without.remains.map { it.name })
-        assertEquals(listOf(null, null), listOf(without.forecast.chance, without.median()))
+        assertNull(without.forecast.chance)
         val row = readiness(count(app, source("lib", listOf(item(1)))), without, null, today)
         assertNull(row.forecastP50 ?: row.onTimeChance)
         // One closing more is enough, and what is done needs no pace.

@@ -21,7 +21,7 @@ class AdditionsParityTest {
         val measured = Json.parseToJsonElement(javaClass.getResource("/parity-added.json")!!.readText()).jsonObject
         fun list(name: String) = measured.getValue(name).jsonArray.map { it.jsonObject }
         val past = list("past").map { release ->
-            val cases = release.getValue("cases").jsonArray.map { it.jsonObject }.map { PastCase(it.day("day"), 28, 28, 28, it.int("took"), it.int("open"), added = it.int("added")) }
+            val cases = release.getValue("cases").jsonArray.map { it.jsonObject }.map { PastCase(it.day("day"), 28, 28, 28, it.int("took"), Standing(it.int("open"), it.int("age"), it.int("finished28")), added = it.int("added")) }
             PastRelease(BaseProject("https://tracker.example/api/v4", "${release.int("project")}"), "${release.int("release")}", release.day("end"), cases)
         }.groupBy { it.project.project }
         val cases = list("cases")

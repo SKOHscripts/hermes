@@ -21,7 +21,7 @@ class PastBudgetTest {
         val start = LocalDate(2016, 1, 4)
         val releases = (0 until 2_000).map { number ->
             val from = start.plus(2 * number, DateTimeUnit.DAY)
-            PastRelease(BaseProject("https://tracker.example/api/v4", "group/${number % 20}"), "$number", from.plus(90, DateTimeUnit.DAY), (0 until 12).map { PastCase(from.plus(7 * it, DateTimeUnit.DAY), 28, 42, 22, 90 - 7 * it) })
+            PastRelease(BaseProject("https://tracker.example/api/v4", "group/${number % 20}"), "$number", from.plus(90, DateTimeUnit.DAY), (0 until 12).map { PastCase(from.plus(7 * it, DateTimeUnit.DAY), 28, 42, 22, 90 - 7 * it, Standing(20 - it, 7 * it, it)) })
         }
         val before = used()
         val (past, time) = measureTimedValue { Past(releases) }
@@ -37,7 +37,7 @@ class PastBudgetTest {
         val start = LocalDate(2016, 1, 4)
         val releases = (0 until 2_000).map { number ->
             val from = start.plus(2 * number, DateTimeUnit.DAY)
-            PastRelease(BaseProject("https://tracker.example/api/v4", "group/app"), "$number", from.plus(90, DateTimeUnit.DAY), (0 until 12).map { PastCase(from.plus(7 * it, DateTimeUnit.DAY), 28, 42, 22, 90 - 7 * it, 20 - it, 30, number % 9) })
+            PastRelease(BaseProject("https://tracker.example/api/v4", "group/app"), "$number", from.plus(90, DateTimeUnit.DAY), (0 until 12).map { PastCase(from.plus(7 * it, DateTimeUnit.DAY), 28, 42, 22, 90 - 7 * it, Standing(20 - it, 7 * it, it), 30, number % 9) })
         }
         val (trial, time) = measureTimedValue { additionsTrial(releases) }
         assertEquals(300 to 25, trial.cases to trial.releases)

@@ -45,9 +45,11 @@ data class BaseProject(val tracker: String, val project: String) {
 /**
  * The forecast of a release made again for a past [day], in calendar days: to its P50, to its P85, `null` beyond the
  * horizon, and to the end that the throughput alone projects, `null` for a product release (product R67), and the days the release really [took]. That day,
- * it held [total] work items, [open] of them to be done, and [added] others entered it by its end (R27), which a product release does not count.
+ * it was [standing] so (R64), it held [total] work items, and [added] others entered it by its end (R27), which a product release does not count.
  */
-data class PastCase(val day: LocalDate, val p50: Int, val p85: Int?, val projected: Int?, val took: Int, val open: Int = 0, val total: Int = 0, val added: Int = 0)
+data class PastCase(val day: LocalDate, val p50: Int, val p85: Int?, val projected: Int?, val took: Int, val standing: Standing, val total: Int = 0, val added: Int = 0) {
+    val open: Int get() = standing.open
+}
 
 /** A delivered release of the base with its replayed forecasts, oldest first, one at least. */
 data class PastRelease(val project: BaseProject, val title: String, val end: LocalDate, val cases: List<PastCase>)
@@ -147,12 +149,14 @@ fun pastReleases(
         return delivered(project, title, own, { isDone(it, nearFinalStates) }, { doneDay(it, nearFinalStates) }, started) { on, took, end ->
             val known = lives.mapNotNull { it.on(on.toEpochDays()) }
             val held = known.filter { it.release == title }
-            val left = held.count { !isDone(it, nearFinalStates) }
+            // The first entry of that day, not that of the work items it holds now (R15).
+            val standing = standing(held, nearFinalStates, epochDay(dated[title]?.startDate), on)
+            val left = standing.open
             if (left < MIN_OPEN) return@delivered null
             val forecast = monteCarloForecast(weeklyThroughputSamples(known, nearFinalStates, "$on", sampleWeeks), left.toDouble(), REPLAY_TRIALS)
             val p50 = forecast.p50 ?: return@delivered null
             val pace = teamThroughput(known, nearFinalStates, "$on", throughputWeeks).perWeek
-            PastCase(on, p50 * DAYS_PER_WEEK, forecast.p85?.times(DAYS_PER_WEEK), round(left / pace * DAYS_PER_WEEK).toInt(), took, left, held.size, lives.added(title, on.toEpochDays(), end))
+            PastCase(on, p50 * DAYS_PER_WEEK, forecast.p85?.times(DAYS_PER_WEEK), round(left / pace * DAYS_PER_WEEK).toInt(), took, standing, held.size, lives.added(title, on.toEpochDays(), end))
         }
     }
     return lives.map { it.now }.filter { !it.release.isNullOrEmpty() }.groupBy { it.release!! }.asSequence().mapNotNull { (title, own) -> replayed(title, own) }

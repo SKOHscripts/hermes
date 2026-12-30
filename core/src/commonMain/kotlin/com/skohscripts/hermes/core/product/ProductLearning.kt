@@ -5,7 +5,6 @@ import com.skohscripts.hermes.core.forecast.doneDay
 import com.skohscripts.hermes.core.forecast.isDone
 import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
 import com.skohscripts.hermes.core.learning.BaseProject
-import com.skohscripts.hermes.core.learning.CorrectedDates
 import com.skohscripts.hermes.core.learning.Correction
 import com.skohscripts.hermes.core.learning.Life
 import com.skohscripts.hermes.core.learning.MIN_OPEN
@@ -15,9 +14,11 @@ import com.skohscripts.hermes.core.learning.PastRelease
 import com.skohscripts.hermes.core.learning.REPLAY_TRIALS
 import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.Selection
-import com.skohscripts.hermes.core.learning.correctedDates
+import com.skohscripts.hermes.core.learning.Standing
 import com.skohscripts.hermes.core.learning.correction
 import com.skohscripts.hermes.core.learning.delivered
+import com.skohscripts.hermes.core.learning.standing
+import com.skohscripts.hermes.core.learning.withEntryDays
 import com.skohscripts.hermes.core.queues.epochDay
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -47,9 +48,12 @@ fun productCorrection(count: ReleaseCount, past: List<PastRelease>, day: LocalDa
     return correction(past.filter { (it.project to it.title) !in own }, PRODUCT, day, pastTitle(count.release))
 }
 
-/** The corrected dates of a product release (product R35) from its [ends] and a [correction], with its [due] date; `null` without a date of the whole. */
-fun correctedDates(ends: ReleaseEnds, correction: Correction, due: LocalDate?, holidays: Set<LocalDate> = emptySet()): CorrectedDates? =
-    if (ends.forecast?.p50 == null) null else ends.median()?.let { correctedDates(it, ends.from!!, due, correction, holidays) }
+/** Where the product release of [count] stands on [today] (product R35), over every tracker that takes part in it; the first entries count for the trackers whose [historyRead] says so. */
+fun standing(count: ReleaseCount, today: LocalDate, historyRead: (ReleaseSource) -> Boolean): Standing {
+    val starts = count.milestones.groupBy({ it.source }) { epochDay(it.release!!.milestone?.startDate) }
+    return count.byTracker.map { (source, items) -> standing(items.map { it.flow }.withEntryDays(historyRead(source)), source.nearFinalStates, starts[source].orEmpty().filterNotNull().minOrNull(), today) }
+        .fold(Standing(0, null, 0), Standing::plus)
+}
 
 /**
  * One project of a product release as the base holds it (product R35): its [items] and their [events], its settings, and what
@@ -65,15 +69,19 @@ class PastPart(
     /** Those of the release, as they are now. */
     internal val own: List<FlowItem> = counted.mapNotNull { lives[it]?.now }
 
-    /** The epoch day on which the milestones start, else that on which the first work item entered one. */
-    internal val started: Long? = milestones.values.mapNotNull(::epochDay).minOrNull() ?: own.mapNotNull { epochDay(it.releaseSince) }.minOrNull()
+    /** The epoch day on which the milestones start. */
+    private val start: Long? = milestones.values.mapNotNull(::epochDay).minOrNull()
 
-    /** What was left on a [day], each work item counting as one, over the weeks before it; `null` when nothing was. */
-    internal fun work(day: LocalDate): TrackerWork? {
+    /** The same, else that on which the first work item entered one. */
+    internal val started: Long? = start ?: own.mapNotNull { epochDay(it.releaseSince) }.minOrNull()
+
+    /** Where it stood on a [day], and what was left then, each work item counting as one, over the weeks before it; `null` when nothing was. */
+    internal fun on(day: LocalDate): Pair<Standing, TrackerWork?> {
         val known = lives.values.mapNotNull { life -> life.on(day.toEpochDays())?.let { life.now to it } }
         // One that bears a milestone now and does not count has given way to its children, or was not delivered.
-        val left = known.count { (now, then) -> !isDone(then, nearFinalStates) && (now.id in parent || then.release in milestones && (now.id in counted || now.release !in milestones)) }
-        return if (left == 0) null else TrackerWork("", left.toDouble(), weeklyThroughputSamples(known.map { it.second }, nearFinalStates, "$day", sampleWeeks), day)
+        val held = known.filter { (now, then) -> now.id in parent || then.release in milestones && (now.id in counted || now.release !in milestones) }.map { it.second }
+        val standing = standing(held, nearFinalStates, start, day)
+        return standing to if (standing.open == 0) null else TrackerWork("", standing.open.toDouble(), weeklyThroughputSamples(known.map { it.second }, nearFinalStates, "$day", sampleWeeks), day)
     }
 }
 
@@ -85,8 +93,10 @@ fun pastRelease(title: String, parts: List<PastPart>): PastRelease? = delivered(
     PRODUCT, title, parts.flatMap { part -> part.own.map { it to part.nearFinalStates } }, { (item, states) -> isDone(item, states) }, { (item, states) -> doneDay(item, states) },
     parts.mapNotNull { it.started }.minOrNull(),
 ) { day, took, _ ->
-    val work = parts.mapNotNull { it.work(day) }
-    if (work.sumOf { it.effort } < MIN_OPEN || work.any { it.samples.sum() < MIN_CLOSINGS }) return@delivered null
+    val stood = parts.map { it.on(day) }
+    val standing = stood.map { it.first }.reduce(Standing::plus)
+    val work = stood.mapNotNull { it.second }
+    if (standing.open < MIN_OPEN || work.any { it.samples.sum() < MIN_CLOSINGS }) return@delivered null
     val forecast = productForecast(work, trials = REPLAY_TRIALS) { it.plus(1, DateTimeUnit.WEEK) }
-    forecast.p50?.let { PastCase(day, day.daysUntil(it), forecast.p85?.let(day::daysUntil), null, took) }
+    forecast.p50?.let { PastCase(day, day.daysUntil(it), forecast.p85?.let(day::daysUntil), null, took, standing) }
 }

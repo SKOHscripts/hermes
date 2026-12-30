@@ -36,21 +36,23 @@ learning with its first figure, and the record of a refresh with the history of 
 release (R64, R65), beside its forecasts on the page of a release and in the list "Releases", recorded at each refresh
 (R19), and "Where this comes from" for the figures of a release (R66, not yet for the scope growth nor for a proposal);
 § The past of the releases says exactly what; on 2026-12-30, the share by week and the chance by a day (R48) and "What if"
-(R49), on these dates until the learned end exists, and the page "Training" with what these dates learn from (R67) and
+(R49), on these dates, and the page "Training" with what these dates learn from (R67) and
 what each project brings to them (R68), with the keys `unselected` and `datesReach` (R36): not the reach of the texts,
 nor what the page says of a model, as none exists. The same day, learning turned on and off in one click (R1, the key
 `enabled`) and what will still be added to a release (R27), with its gate (R11), its trainings (R18, R62), its
-predictions (R19) and what they were worth (R13): § What will still be added says exactly what. The second, on 2026-12-24 (#218): the base in its own file (R41), the work
-items and the events that a refresh shows (R5, R6), the history of the tracker with its real days and its first reading
-in the background, the closed work items first (R6, R57), the comments people wrote and what the texts mention (R39,
-R40), the learning sources (R7), the forecast of each open release at each refresh (the second sentence of R19), the
-automatic copies of the base and a damaged base set aside (R42, R43), the file on request and the restore (R44), the
-switch of the record (R38), the exclusion of a project and "Forget what was learned" (R8), the learning page for what
-exists (R35: the record, the base, its copies, a base set aside, "Save the base to a file" and "Restore"; not the text
-model, the uses and "Train now") and the keys `record`, `excluded`, `sources`, `comments`, `backupDays` and
-`backupWeeks` (R36); § What a refresh records, § What the history of the tracker gives, § The learning sources, § The
-automatic copies and § The learning page say exactly what. Tickets: #215 and #30; one by wave: #218 (the record), #220
-(the forecasts), #221 (the flow and the order), #222 (the texts), #223 (the load).
+predictions (R19) and what they were worth (R13): § What will still be added says exactly what. The same day too, the
+corrected dates read the open work items of the release, its age and what it finished lately (R64), in place of its
+forecast, and the learned end of a release is withdrawn (R21). The second, on 2026-12-24 (#218): the base in its own
+file (R41), the work items and the events that a refresh shows (R5, R6), the history of the tracker with its real days
+and its first reading in the background, the closed work items first (R6, R57), the comments people wrote and what the
+texts mention (R39, R40), the learning sources (R7), the forecast of each open release at each refresh (the second
+sentence of R19), the automatic copies of the base and a damaged base set aside (R42, R43), the file on request and the
+restore (R44), the switch of the record (R38), the exclusion of a project and "Forget what was learned" (R8), the
+learning page for what exists (R35: the record, the base, its copies, a base set aside, "Save the base to a file" and
+"Restore"; not the text model, the uses and "Train now") and the keys `record`, `excluded`, `sources`, `comments`,
+`backupDays` and `backupWeeks` (R36); § What a refresh records, § What the history of the tracker gives, § The learning
+sources, § The automatic copies and § The learning page say exactly what. Tickets: #215 and #30; one by wave: #218 (the
+record), #220 (the forecasts), #221 (the flow and the order), #222 (the texts), #223 (the load).
 
 Decisions: [0008](../decisions/0008-ml-forecasting.md) (the forecasts and the principles),
 [0012](../decisions/0012-machine-learning-across-steering.md) (the pooled base, the other uses, the text model),
@@ -184,7 +186,7 @@ a person applies.
   R1). A work item whose labels match no workflow state gives its creation and its closing only.
 - **R10.** When a figure is learned for a work item, the examples of its own project come first; examples of the
   other projects within its reach (R67) are added, each weighing 0.5 of an example of its own, while its project has
-  fewer than the minimum of examples (300 by default, at least 30). For what is learned on releases (R21, R27, R64), a
+  fewer than the minimum of examples (300 by default, at least 30). For what is learned on releases (R27, R64), a
   release of another project weighs 1, as one of the project does, and those of all the other projects weigh 5 in all at
   most, however many they are (`product.md` R37). For the corrected dates (R64), the public releases that HERMES ships
   complete them up to 5: they weigh 5 for a base of one project, and nothing once the other projects have 5 releases.
@@ -272,8 +274,8 @@ a person applies.
 - **R19.** When a learned figure is shown for the first time on a day, HERMES records the prediction (use, work item
   or release, range, day) so that R13 measures real predictions and not replays alone. When a refresh ends with the
   record on, HERMES also records, for each open release, its current forecast (`forecast.md` R12), its scope, its
-  done items and its due date on that day, its corrected dates (R64) and its learned forecast when there are any: the
-  forecasts of a release, day after day (R50). What a page said of the additions (R27) is settled by the first training
+  done items and its due date on that day, and its corrected dates (R64) when there are any: the forecasts of
+  a release, day after day (R50). What a page said of the additions (R27) is settled by the first training
   that finds the milestone of its release closed: what entered the release after that day, counted as the replay counts
   it. A day after the end of the release is not settled. A shared page and a demo record nothing.
 - **R45.** When a learned duration or date is shown, it says its usual **relative error**: the median, over the
@@ -305,14 +307,13 @@ a person applies.
   and as dates, from the stays of comparable work items and from its age in the state: a stay already longer than
   usual lengthens what remains. The comparable stays are read by the project and the rank of the workflow state
   alone: neither the texts nor the labels count (decision 0018).
-- **R21.** (ML2) When a release has open work items, HERMES gives its end date as a range, **learned on the delivered
-  releases** (§ The past of the releases): the time that remains, from the P50 of the current forecast (`forecast.md`
-  R12), the number of its open items and of all its items, its age, and the days left to its due date when it has
-  one. The range is that of the misses of this model on the past releases. It asks for 20 delivered releases within
-  reach (R67); under that, the page says "Learned end not shown: <n> of the 20 releases needed." and the corrected
-  dates stand alone (R64). Rewritten on 2026-12-26 (decision 0018): the trials by work item, which gave this date
-  before, are now R70.
-- **R48.** (ML2) When the end of a release is shown, learned (R21) or corrected (R64), the page gives, on request,
+- **R21.** (withdrawn on 2026-12-30: the end of a release learned by the installation, ML2. What it was to read, the
+  open work items and the age of the release, is in the corrected dates (R64) since that day, for everyone, without a
+  training and without 20 delivered releases. On the 43 public projects that gave the constants of R64, a model that the
+  installation trains did no better than these: its loss was 9.1 % higher [-2.6; 20.8] alone, and 2.2 % higher [-1.1;
+  5.7] beside 3 other projects. § Decisions and pitfalls gives both judgements. The trials by work item, which gave this
+  date before 2026-12-26, are R70.)
+- **R48.** (ML2) When the corrected end of a release is shown (R64), the page gives, on request,
   what its range is made of, if this release missed as the past ones did, in the folded panel "By when, really?". The
   sentence on the correction (R64), above it, gives the number of past releases and how many come from other projects.
   - **Three dates**, in one sentence: those that 10 %, 50 % and 85 % of the outcomes do not exceed (P10, P50, P85). A date
@@ -331,19 +332,20 @@ a person applies.
     bar before: the bars add up to 100 % and contradict no chance.
   - A project without a delivered release has no corrected chance (R65), so neither shares nor question: the panel gives the
     three dates, and says "The share of each week and the chance by a day come with the first delivered release of this
-    project: until then, its dates rest on public projects alone.".
+    project: until then, its dates rest on other projects alone.".
 - **R49.** (ML2) When the person asks "What if" on a release that has work items remaining and an end, HERMES computes its
   end again under one change, and gives it beside that of the release as it is, in the folded panel "What if": without the
-  work items that the person ticks to take out; with another due date; or both. The scenario reads the learned end (R21)
-  when the page shows it, else the corrected one (R64), else that of the trials (`forecast.md` R12), else the projected
-  end alone (`forecast.md` R11): it needs neither a training nor learning on, and whoever may read the page may ask it, a
-  view shared by a link included, which reads the third as it holds no corrected date (R64, R66).
+  work items that the person ticks to take out; with another due date; or both. The scenario reads the corrected end
+  (R64) when the page shows it, else that of the trials (`forecast.md` R12), else the projected end alone (`forecast.md`
+  R11): it needs neither a training nor learning on, and whoever may read the page may ask it, a view shared by a link
+  included, which reads that of the trials as it holds no corrected date (R64, R66).
   - **One sentence first**: what is changed, by how many days the median date comes earlier, and the chance to hold the
-    due date beside what it was: "Without these 4 work items: 12 days earlier, 71 % chance to be on time instead of 48 %.",
-    "Due on 2026-07-15: 91 % chance to be on time instead of 82 %.". When the median date stays: "the date does not move,
-    as the forecast counts whole weeks". When its kind of end has no chance (R65), the median date is compared with the due
-    date asked: "the median date is 10 days after it" or "the median date holds it". Once every work item is taken out:
-    "nothing remains to do.".
+    due date beside what it was: "Without these 4 work items: 8 days earlier, 90 % chance to be on time instead of 87
+    %.", "Due on 2026-07-15: 91 % chance to be on time instead of 82 %.". When the median date stays: "the date does not
+    move: the change is too small to tell", or, for a date of the trials, "the date does not move, as the forecast
+    counts whole weeks". When its kind of end has no chance (R65), the median date is compared with the due date asked:
+    "the median date is 10 days after it" or "the median date holds it". Once every work item is taken out: "nothing
+    remains to do.".
   - **Then the figures**, as it is and with the change: the work items remaining, the due date when it changes, the
     projected end, the median and the cautious dates and the chance, these three of one kind, which a line names.
   - **The form** holds the due date and the work items that remain (`forecast.md` R1), the least advanced first, each with a
@@ -352,16 +354,17 @@ a person applies.
     that is no day gives "A date is written YYYY-MM-DD."; a change that changes nothing, "Nothing changes: tick a work item,
     or type another due date.".
   - The pace, the trials, their seed and the correction are those of the page: a change that changes nothing gives the same
-    figures (R16), and taking work out never ends later. A scenario is computed for the page and written nowhere. (Two
-    scenarios withdrawn on 2026-12-26, decision 0018: one place more or less, which the model does not read, and the usual
-    additions, which its end already holds.)
+    figures (R16), and taking work out never ends later. On the corrected end, the open work items alone change: the age
+    of the release and what it finished stay those of the day, even without the work item that entered it first. A
+    scenario is computed for the page and written nowhere. (Two scenarios withdrawn on 2026-12-26, decision 0018: one
+    place more or less, which the corrected dates do not read, and the usual additions, which they already hold.)
 - **R70.** (ML3, ML16) When R22 or R56 needs to know which work items a release waits for, HERMES runs **trials by
   work item**: each trial draws the remaining time of every open item (R20), starts an item when its blockers are
   done (`dependencies.md`) and a place is free, the places being the median number of items in progress at once over
   the last 12 weeks (at least 1), and ends the release with its last item; 10,000 trials by default. HERMES shows no
   date from these trials.
 - **R22.** (ML3) When a release or a work item has a due date, HERMES gives the chance that it is late: for a
-  release, the share of the range of R21 that falls after it. For each open work item of a release that has a due
+  release, what its corrected chance (R65) leaves of 100 %. For each open work item of a release that has a due
   date, it gives the chance that the item is done by that date (R20). From the trials by work item (R70), it gives,
   for the release, the number of its items done by that date, as a range, and, for a work item, the share of the
   trials in which its release **waits for it**: the item is the last to end, or blocks, directly or not, the last
@@ -369,16 +372,16 @@ a person applies.
 - **R23.** (ML7) When a release or a theme has work items, HERMES gives its **progress by effort** as a range: the
   effort done over the effort done and remaining, the effort of an item being its weight, else its learned effort
   (R25), and what remains of an open item its share of R20. It stands next to the current progress, closed items
-  over all. On the burn-up, the range draws a cone up to the end date of R21.
+  over all. On the burn-up, the range draws a cone up to the corrected dates (R64).
 - **R24.** (ML7) When releases were delivered while the record was on, the page "Releases" gives the record of the
   forecasts: over the last 12 delivered releases, the median gap, in working days, between the end forecast at the
-  middle of the release and its real end, and the relative error of R45, for the learned figure, the
-  corrected one and the current one.
+  middle of the release and its real end, and the relative error of R45, for the corrected
+  figure and the current one.
 - **R50.** (ML17) When a release has forecasts recorded (R19) over 2 weeks or more, HERMES gives the **drift of its
   forecast**: the working days by which its P50 and P85 ends moved over the last 4 weeks (by default, 2 to 12), in
-  all and by week, for the learned forecast, the corrected one and the current one, and the page "Releases" draws
-  both ends week after week, next to the due date. A release whose P85 end moved back by 5 working days or more a
-  week over that time is marked "end receding as fast as time passes", outlined with an icon.
+  all and by week, for the corrected forecast and the current one, and the page "Releases" draws both ends week after
+  week, next to the due date. A release whose P85 end moved back by 5 working days or more a week over that time is
+  marked "end receding as fast as time passes", outlined with an icon.
 
 #### Flow and order (third wave; ML5, first wave)
 
@@ -391,15 +394,15 @@ a person applies.
   be added to it before its end, as a range, learned on what the delivered releases of its own project gained, beside
   public ones (§ What will still be added). The page of the release says it in one sentence, under its answer. When the
   release is at risk (`forecast.md` R13), the sentence adds that closing the release to new
-  work is one way to hold its due date. The end of R21 and the corrected dates (R64) already hold these additions: they
+  work is one way to hold its due date. The corrected dates (R64) already hold these additions: they
   are never added to them, and the panel "Where this comes from" says so.
 - **R28.** (ML10) When learning is on, the weekly report and "To do" list what is **unusual**, each line with its
   reason and its figures: a stay unusually long (R26); a week whose number of closed items is outside the P5–P95 of
   the resampled history; additions to a release in a week above the P95 of R27; a weight outside the P5–P95 of
-  R25; a due date before the P10 of the end of R20 or R21; a release whose end recedes (R50); a work item closed
-  without the workflow states that 95 % of the comparable items go through; a criterion missing that R29 suggests;
-  a blocker that R51 suggests; a work item that looks finished (R53). "Not unusual" removes a line for that work
-  item and that reason, and is remembered as an answer (R47).
+  R25; a due date before the P10 of the end of R20 or before that of the corrected dates (R48); a release whose end
+  recedes (R50); a work item closed without the workflow states that 95 % of the comparable items go through; a
+  criterion missing that R29 suggests; a blocker that R51 suggests; a work item that looks finished (R53). "Not unusual"
+  removes a line for that work item and that reason, and is remembered as an answer (R47).
 - **R55.** (ML16) When "To do" is shown, HERMES lists, under the initiatives of the page (`work-queues.md` R12),
   which are the topics the person chose, the themes it **detects** as topics to prioritise and that no initiative
   holds, each with its reason: a theme that holds an open work item whose release has a chance of 50 % or more to be
@@ -527,10 +530,11 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
 #### Corrected dates (first wave, learning on or off)
 
 - **R64.** When the record is on and a page shows the P50 or the P85 date of a release (`forecast.md` R12), HERMES
-  shows beside them the **corrected** dates, with learning on or off: what the days to the P50 count for, multiplied by
-  the miss that half of the past cases did not exceed, for the corrected P50, and by the miss that 85 % of them did not
-  exceed, for the corrected P85 (§ The past of the releases). The P50 it reads is the one that counts each open work item
-  as one. The current dates stay in their place, unchanged.
+  shows beside them the **corrected** dates, with learning on or off: the days that releases usually took from such a
+  point (§ The past of the releases), multiplied by the miss that half of the past cases did not exceed, for the
+  corrected P50, and by the miss that 85 % of them did not exceed, for the corrected P85. The point is read on three
+  numbers: the open work items of the release, its age, and the work items that it finished over the last 28 days. The
+  current dates stay in their place, unchanged.
   - **On the page of a release** (`forecast.md` R17), a second row under the figures, under the words "With what past
     releases really took", gives "median date, corrected", "cautious date, corrected", each with its slip, and the
     chance of R65; the first line under the figures says what the correction rests on. **In the list "Releases"**
@@ -542,8 +546,11 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
     releases.", or "Corrected by what the past releases really took: <n> of this project, and <m> of <p> other projects
     in <t> trackers.", followed, while the public releases count, by "Public projects count beside them, as much as <k>
     releases in all." The other projects are those within reach (R67). When the base holds no delivered
-    release, they are alone: "Corrected by public projects: HERMES knows no delivered release of this project yet. From
-    the first one, its own past counts too."
+    release, they are alone: "Corrected by public projects: HERMES knows no delivered release of this project yet."
+  - **A project without a delivered release** has the least sure dates: on 52 public projects, its cautious date held 74
+    times out of 100 [65; 82], and as many with three other projects in the base [65; 84]. The page says so there, after
+    the sentence above: "For a project without a delivered release, the cautious date held 74 times out of 100, not
+    85.". For a product (`product.md` R35), it adds that this was not measured for a product.
   - The release that is corrected never counts for itself.
   - HERMES gives no corrected P95: too few releases ever go past it. A corrected date beyond the horizon
     (`forecast.md` R6) is said "more than 10 years away". Without a current date there is no corrected one. With the
@@ -553,14 +560,14 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
   - No page waits for the replay: until the first one of a run has ended, the page gives the current dates and says
     "HERMES is reading the past releases again: the corrected dates come with the next display of this page."
 - **R65.** When a release has corrected dates read in the base (R64) and a due date, HERMES gives the **corrected
-  chance** that it is done by that date: the share of the past misses, weighed, that, multiplied by what the days to the
-  current P50 count for (R64), end on or before it, as a whole percentage, rounded down. Beside it stands what such
-  chances were worth, by thirds (under 33 %, 33 to 66 %, 67 % or more): of the past releases that the project learns
-  from, its own and those within its reach (R67), to which their own past gave a chance of the same third to end **in
-  as many days**, how many did: "such chances held for <k> of <n>
-  past releases", or "too few past releases to say what it is worth" under 5 of them. A due date that has passed gives 0
-  %, and nothing beside it. A project without a delivered release has no corrected chance, whatever the other projects
-  of its base. The risk of `forecast.md` R13 reads neither.
+  chance** that it is done by that date: the share of the past misses, weighed, that, multiplied by the days that
+  releases usually took from such a point (R64), end on or before it, as a whole percentage, rounded down. Beside it
+  stands what such chances were worth, by thirds (under 33 %, 33 to 66 %, 67 % or more): of the past releases that the
+  project learns from, its own and those within its reach (R67), to which their own past gave a chance of the same third
+  to end **in as many days**, how many did: "such chances held for <k> of <n> past releases", or "too few past releases
+  to say what it is worth" under 5 of them. A due date that has passed gives 0 %, and nothing beside it. A project
+  without a delivered release has no corrected chance, whatever the other projects of its base. The risk of
+  `forecast.md` R13 reads neither.
 
 #### Where a figure comes from (every wave)
 
@@ -571,8 +578,12 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
   shares and the chance of R48 and the scenario of R49 read dates and chances that the panel explains. The four lines, in
   this order:
   - **Method**: how it was computed, in one sentence, with the day of the model or the number of trials and the seed.
-    For a criterion suggested by the classifier, the words of the work item that weighed most, 5 at most, as they are
-    written in it.
+    For the corrected dates of one release, where it stands (R64): "It has 12 open work items, started 3 months ago, and
+    finished 5 in the last 4 weeks: such a release usually takes 48 days.", in days under 2 weeks, in weeks under 2
+    months, in months of 30 days beyond; "is at its start" on its first day or before, "has no known start" when nobody
+    knows. The line ends with what a scenario says (R49): "A "What if" follows what past releases of that size took: it
+    is not a promise of what the team would do." For a criterion suggested by the classifier, the words of the work item
+    that weighed most, 5 at most, as they are written in it.
   - **Data**: what it rests on, in numbers (weeks and weeks with work done, releases, work items), and how many come
     from other projects, in how many trackers. For a proposal that comes from the texts, the 5 most similar work
     items with what each one bears, those that contradict the proposal included and marked.
@@ -583,7 +594,9 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
   - **What it does not know**: the first of these that applies: the past of the project, when it has no delivered
     release: "The past of this project: the correction comes from other projects." (R64); fewer than 10 past cases;
     texts not read, or a work item without description or comment; a history that HERMES has still to read in the
-    tracker; otherwise "It knows the past of this project, not a change in the team or in the way of working."
+    tracker; otherwise "It knows the past of this project, not a change in the team or in the way of working." For the
+    corrected dates and chance of a product release, it adds that they were measured on releases of projects, never on
+    those of a product (`product.md` R35).
 
   A work item of another project is counted and never named. The panel ends with the link "Training" (R61) for a
   project that HERMES records. The exports and the shared pages hold no panel. In a product of several trackers, the
@@ -631,7 +644,7 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
 
 #### Proposed ends (first and second waves)
 
-The end of a release and of a work item is first a date: R21 for a release, R20 for the day a work item enters a
+The end of a release and of a work item is first a date: R64 for a release, R20 for the day a work item enters a
 near-final state and the day it is closed, each next to the due date. The two requirements below add the actions.
 
 - **R53.** (ML15) When an open work item **looks finished**, HERMES proposes its next step, on the work items page
@@ -687,10 +700,10 @@ near-final state and the day it is closed, each next to the due date. The two re
   1, weighs the same type, the same theme, the same priority, the same project, the same rank of workflow state,
   close weights, and the resemblance of the texts (R32). The weights of these factors are fixed, in § Design. For a
   duration (R20, R26), only the project and the rank of the workflow state count.
-- **Miss**: what a release really took, over what its forecast gave: the days from the day of the forecast to the
-  end, over what the days to the current P50 count for (§ The past of the releases). For a forecast of 4 weeks, 2 means
-  twice as long.
-- **Corrected**: said of a date or a chance that HERMES computed as today, then moved by the misses of the past.
+- **Miss**: what a release really took, over what such a release usually takes: the days from a day to its end, over
+  those that § The past of the releases counts from that day. 2 means twice as long.
+- **Corrected**: said of a date or a chance that HERMES reads on what past releases really took, and not on the pace of
+  the team.
 - **Reach**: the projects whose past a project may read (R67).
 - **Pack**: a text model that HERMES offers and does not contain (R59).
 - **Subject label**: a label that says what a work item is about, most often the part of the software it touches: a
@@ -781,7 +794,7 @@ off, with a base that is not open or for a project that the profile excludes, it
 
 #### The past of the releases
 
-What R21, R24, R27, R64 and R65 read in the base. Implemented for R64 and R65 (#220), in `PastReleases.kt` and
+What R24, R27, R64 and R65 read in the base. Implemented for R64 and R65 (#220), in `PastReleases.kt` and
 `CorrectedDates.kt` of `core/learning/`.
 
 - **A delivered release** is a milestone, or a release that only work items name, with 8 work items or more of which
@@ -794,17 +807,22 @@ What R21, R24, R27, R64 and R65 read in the base. Implemented for R64 and R65 (#
   10th day after its start to its end, on the days when 3 items or more were open, from what was known on that day
   (R15), with 1,200 trials, the windows of its profile, and each open work item counting as one: the days of the
   workflow states on a past day are not known. Each of these days is a **case**: the days to the P50 and to the P85, those
-  to the end that the throughput alone projects, and the days the release really took; its **miss** is those last ones
-  over what those to the P50 count for.
-- **What a forecast counts for** (R64): a short forecast is exceeded far more than a long one. A P50 of `d` days counts
-  for `28 × (d / 28)^0.2` days: 21 for 1 week, 24 for 2 weeks, 28 for 4 weeks, 32 for 8 weeks. Above 8 weeks it grows in
-  proportion, 64 days for 16 weeks: longer forecasts are too few to say more. A longer forecast never gets an earlier
-  corrected date.
-- **The public releases** that HERMES ships are the misses of the delivered releases of 34 public projects, as 20
-  numbers, the misses that 5, 10, … 100 % of them did not exceed: 0.189, 0.283, 0.41, 0.546, 0.707, 0.895, 1.1, 1.32,
-  1.57, 1.89, 2.26, 2.78, 3.28, 3.98, 4.88, 5.94, 7.68, 10.5, 17.8 and 191. They share the weight of R10 equally. Alone,
-  they multiply a P50 of 1 week by 5.7 and 23, of 2 weeks by 3.3 and 13, of 4 weeks by 1.9 and 7.7, of 8 weeks or more by
-  1.1 and 4.4.
+  to the end that the throughput alone projects, where the release stood on that day, and the days it really took; its
+  **miss** is those last ones over the days that a release usually takes from there.
+- **Where a release stands** on a day (R64) is three numbers, read on the work items it held that day (R15): those that
+  are open; its **age**, the days since the start date of its milestone, else since the first of these work items
+  entered it, 0 when it starts later or when nobody knows; and those **finished** over the last 28 days, done after the
+  same day 4 weeks before. An open release is read the same way. Before the history of its tracker is read, a work item
+  says only when it was created: without a start date, the age is then not known.
+- **The days that a release usually takes** from there (R64) are
+  `e^3.002 × open^0.322 × (1 + age)^0.201 × (1 + finished)^-0.468`, with `open` held from 3 to 81, `1 + age` from 1 to
+  1,495 and `1 + finished` from 1 to 40, which are what the public releases showed; over 81 open work items, they grow
+  in proportion. 8 open work items, one finished, on the first day: 28 days. 12 open, 3 months old, 5 finished: 48 days.
+  At the same age and with as much finished, a longer list never gives an earlier corrected date.
+- **The public releases** that HERMES ships are the misses of the delivered releases of 43 public projects, as 20
+  numbers, the misses that 5, 10, … 100 % of them did not exceed: 0.126, 0.202, 0.261, 0.341, 0.433, 0.542, 0.637, 0.76,
+  0.906, 1.04, 1.24, 1.44, 1.66, 1.91, 2.31, 2.83, 3.61, 4.73, 7.92 and 309. They share the weight of R10 equally.
+  Alone, they multiply these days by 1.04 for the median date and by 3.61 for the cautious one.
 - **When it runs**: in the background, at the start, after each refresh, after a reading of the history of the tracker or
   of the learning sources, and after a restore or "Forget what was learned" (R8, R44). A project is replayed again only
   when what the replay reads of it has changed: its work items, their events, the start dates of its milestones, the
@@ -818,10 +836,8 @@ What R21, R24, R27, R64 and R65 read in the base. Implemented for R64 and R65 (#
   releases that ended before the day of a figure count for it.
 - **What a figure was worth** (R45, R65, R66) is read on one forecast a release, that of the middle of its life (the
   middle one of its cases), corrected by what was known on that day. It held when the release took no more days.
-- **The days** are calendar days, 1 at least, counted from the start point of `forecast.md` R11. A corrected or
-  learned date that falls on a day off moves to the next working day.
-- **The model** of R21 is a linear regression, with a penalty, of the logarithm of the time that remains; its range
-  is the weighed spread of its own misses, each release judged by a model that did not see it.
+- **The days** are calendar days, 1 at least, counted from the start point of `forecast.md` R11. A corrected date that
+  falls on a day off moves to the next working day.
 
 #### What a project brings
 
@@ -1132,8 +1148,7 @@ The replay of R11 compares the learned method with the current one on one measur
 |---|---|---|
 | ML1, remaining time (R20) | the costs of the states (`forecast.md` R29) | mean gap between the P50 and the real stay, in working days |
 | Corrected dates (R64) | the forecast by throughput (`forecast.md` R12) | shown without a gate; the panel "Where this comes from" gives how often the P50 and the P85 held, before and after correction |
-| ML2, release end (R21) | the corrected dates (R64) | quantile loss of the P50 and the P85, on the logarithm of the time that remains, over the cases of the past releases; the page shows how often the P85 held and the median relative error (R45) |
-| ML3, chance of being late (R22) | the corrected chance (R65) | mean squared gap between the chance and what happened (0 or 1) |
+| ML3, chance of being late (R22), for a work item | the corrected chance of its release (R65) | mean squared gap between the chance and what happened (0 or 1) |
 | ML4, leaving a state (R26) | the levels of `forecast.md` R23, read as a chance of 0, 0.5 or 1 | the same, for "left within 7 days" |
 | ML5, additions (R27) | the share that past releases gained, as a range (§ What will still be added) | quantile loss of the P50 and the P90, on the logarithm of 1 and the additions, by release |
 | ML6, effort (R25) | the median weight of the project | gap between the P50 and the real weight |
@@ -1145,7 +1160,8 @@ The replay of R11 compares the learned method with the current one on one measur
 | ML18, workable day (R71) | for each blocker, the median time that past ones of its kind took (a request to be resolved, a work item to be closed), less the days already waited, 0 at least; then the latest of them | mean gap between the P50 and the real day, in working days; the page gives how often the P85 held |
 
 ML7 (progress), ML10 (unusual), ML12 (load), ML16 (order) and ML17 (drift of a forecast) have no measure of their
-own: each is shown when the uses it rests on are (ML1 and ML6; the use of each reason; ML1; ML2 and ML3; ML2).
+own: each is shown when the uses it rests on are (ML1 and ML6; the use of each reason; ML1; ML3), and ML17 with the
+corrected dates, which have no gate.
 
 #### Settings
 
@@ -1269,7 +1285,10 @@ nothing is not accepted.
 - **A scenario that unticks every work item**: the end is the day, and the chance of being late 0 %.
 - **No delivered release in the base**: the public releases correct the dates alone, and the page says so (R64). **None
   of the project, whatever the others**: no corrected chance, and the panel says that its past is not known (R65, R66).
-  **Fewer than 20 in the base**: no learned end (R21).
+- **The version that changes how the corrected dates are read**: the dates recorded before (R19) stay those of their
+  day, so that the drift of R50 will hold a jump on the day of the upgrade, which is no news of the release.
+- **A release whose corrected median date comes before the current one**: both stand; the corrected one no longer reads
+  the pace of the team.
 - **A current P50 beyond the horizon**: no corrected date, as there is no current one. **A corrected date beyond it**: "more
   than 10 years away"; its chance to hold a due date is 0 for the misses that lead there.
 - **A release almost done**: 90 % of its items may be done while it is open, which makes it a delivered release for the
@@ -1434,11 +1453,8 @@ the others are planned.
 - R20: a constant stay gives it exactly; a known law gives its percentiles within a justified tolerance; the days
   of the near-final state and of the closing (`RemainingTimeTest.kt::givesAConstantStay`,
   `RemainingTimeTest.kt::convergesOnAKnownLaw`, `RemainingTimeTest.kt::givesNearFinalAndClosing`).
-- R21, R22: a law drawn on past releases is found again within a justified tolerance; more open items never end
-  earlier; under 20 releases nothing is shown; the chance of a release and of each item
-  (`ReleaseEndTest.kt::findsAKnownLaw`, `ReleaseEndTest.kt::moreWorkNeverEndsEarlier`,
-  `ReleaseEndTest.kt::waitsForTwentyReleases`, `ReleaseEndTest.kt::givesTheChanceOfBeingLate`,
-  `ReleaseEndTest.kt::givesTheChanceOfEachItem`).
+- R22: the chance of a release and of each item (`EffortForecastTest.kt::givesTheChanceOfBeingLate`,
+  `EffortForecastTest.kt::givesTheChanceOfEachItem`).
 - R48: the bars add up to 100 % and agree with the chance, a range over 26 weeks, no share without a chance
   (`CorrectedDatesTest.kt::givesTheShareByWeek`); the panel with its three dates, its marks, its table, a day asked, one
   that has passed, a text that is no day, and a project without a delivered release
@@ -1446,24 +1462,31 @@ the others are planned.
   (`CorrectedDatesPageTest.kt::aSharedPageShowsNeither`).
 - R49: a scenario that changes nothing gives the same end, and removing work never
   ends later (`ScenarioTest.kt::changesNothingWhenNothingChanges`,
-  `ScenarioTest.kt::removingWorkNeverEndsLater`); another due date moves the chance alone, one kind of end for the dates
-  and the chance (`ScenarioTest.kt::anotherDueDateMovesTheChanceAlone`,
+  `ScenarioTest.kt::removingWorkNeverEndsLater`), nor does a longer list end earlier, whatever the age of the release
+  and what it finished (`CorrectedDatesTest.kt::moreWorkNeverEndsEarlier`); the work item that entered first, taken out,
+  makes the release no younger (`CorrectedDatesPageTest.kt::keepsTheAgeWithoutTheFirstWorkItem`); another due date moves
+  the chance alone, one kind of end for the dates and the chance (`ScenarioTest.kt::anotherDueDateMovesTheChanceAlone`,
   `ScenarioTest.kt::readsTheBestEndThatThePageShows`); the panel, its sentences, an address that changes nothing or that
   cannot be read, a project without a delivered release, one without a record and a shared page
   (`CorrectedDatesPageTest.kt::comparesWhatIf`); 500 work items in less than 200 ms
   (`ForecastBudgetTest.kt::computesAScenarioInTime`).
 - R64: the corrected dates of known misses; the public releases alone without a past, then beside the first one, with
-  their sentences; no chance without a release of the project (R65); a short forecast that counts for more; the current
-  dates still there, unchanged; absent with the record off and on a shared page; each tracker by its own past; a date
-  beyond the horizon; a release never corrects itself (`CorrectedDatesTest.kt::multipliesByThePastMisses`,
-  `CorrectedDatesTest.kt::usesThePublicReleasesWithoutHistory`, `CorrectedDatesTest.kt::aShortForecastCountsForMore`,
+  their sentences; no chance without a release of the project (R65); the days that a release usually takes, out of what
+  the public ones showed too; where it stands on a day, with a start date and without; the 200 cases computed apart by
+  the script of the measure; the current dates still there, unchanged; absent with the record off and on a shared page;
+  each tracker by its own past; a date beyond the horizon; a release never corrects itself
+  (`CorrectedDatesTest.kt::multipliesByThePastMisses`, `CorrectedDatesTest.kt::usesThePublicReleasesWithoutHistory`,
+  `CorrectedDatesTest.kt::countsWhatReleasesUsuallyTake`, `CorrectedDatesTest.kt::saysWhereAReleaseStands`,
+  `CorrectedDatesTest.kt::moreWorkNeverEndsEarlier`, `ReleaseEndParityTest.kt::givesWhatWasMeasured`,
   `CorrectedDatesPageTest.kt::showsTheCorrectedDates`,
   `CorrectedDatesPageTest.kt::saysThatPublicProjectsCorrectAYoungProject`,
   `CorrectedDatesPageTest.kt::keepsTheCurrentDates`, `CorrectedDatesPageTest.kt::aSharedPageShowsNeither`,
   `CorrectedDatesPageTest.kt::correctsEachTrackerByItsPast`); on drawn histories the corrected P85 holds 85 % of the
   time within a justified tolerance (`CorrectedDatesTest.kt::holdsTheShareItSays`).
-- R65: the chance of known misses, by thirds what it was worth, 0 % once the date has passed, the past of 2,000 releases
-  held in little memory (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`, `CorrectedDatesTest.kt::givesTheCorrectedChance`, `CorrectedDatesTest.kt::saysWhatChancesWereWorth`,
+- R65: the chance of known misses, that of the 200 cases computed apart
+  (`ReleaseEndParityTest.kt::givesWhatWasMeasured`), by thirds what it was worth, 0 % once the date has passed, the past
+  of 2,000 releases held in little memory (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`,
+  `CorrectedDatesTest.kt::givesTheCorrectedChance`, `CorrectedDatesTest.kt::saysWhatChancesWereWorth`,
   `CorrectedDatesPageTest.kt::saysWhatAChanceWasWorth`).
 - R10, R15, R64: which releases are delivered (§ The past of the releases), their start and their end; the days of the
   replay and what it gives; a release counts once whatever its length, those of the others 5 in all at most, the public
@@ -1594,8 +1617,9 @@ planned.
   milestones, …)` gives the delivered releases of a project, one after the other, each a `PastRelease` with its
   `PastCase`s; a work item of a past day is read from its events (`REPLAYED_KINDS`). `CorrectedDates.kt`:
   `correction(past, project, day, release)` gives the `Correction` of a day (the misses that half of the past and 85 %
-  of it did not exceed, what it rests on, the chance), `countedDays` what a forecast counts for, `multiplier` what the
-  panel says a forecast is multiplied by, `correctedDates(row, samples, correction, holidays)` the dates of a release,
+  of it did not exceed, what it rests on, the chance), `Standing` where a release stands and what it usually takes from
+  there (`counts`), `standing(held, nearFinalStates, start, day)` the one of a day, for the replay and for a page alike,
+  `correctedDates(row, standing, correction, holidays)` the dates of a release,
   whose `chanceBy(day)` gives the chance by any day (R65) and `byWeek(until)` the share of each week (R48), and `Past`
   what a figure was worth (`Worth`, `ChanceWorth`), and by `chancesHeld` which chances held on the past releases of a
   project, for the gate of an insight (`insights.md` R7). `Origin.kt`: `figuresOf` lists the figures that a page shows,
@@ -1770,15 +1794,14 @@ planned.
   comparable items (`Resemblance.kt`), the stays with censored observations (`Survival.kt`), the replay, the gate and
   the adjustment of the ranges (`Gate.kt`, `Calibration.kt`), the relative error and the two drifts
   (`RelativeError.kt`, `Drift.kt`), the mentions read in a text (`Mentions.kt`), the answers and the share they set
-  (`Answers.kt`), and one file by use (`RemainingTime.kt`, `ReleaseEnd.kt`, `EffortForecast.kt`,
-  `Progress.kt`, `Stuck.kt`, `EffortEstimate.kt`, `Unusual.kt`, `Suggestions.kt`, `Finished.kt`,
+  (`Answers.kt`), and one file by use (`RemainingTime.kt`, `EffortForecast.kt`, `Progress.kt`,
+  `Stuck.kt`, `EffortEstimate.kt`, `Unusual.kt`, `Suggestions.kt`, `Finished.kt`,
   `Order.kt`, `Load.kt`).
 - **Remaining time** (R20): a Kaplan–Meier curve of the stays in the workflow state of the same rank, in the project
   and in those within its reach, censored stays included. A stay weighs what R10 gives it and nothing else: it has no
   resemblance (decision 0018). What remains at age `a` is read on the curve cut at `a`. Percentiles by nearest rank.
-- **Past of the releases** (R21, R27, R64, R65), in common code: the cases and their weights (`PastReleases.kt`), the
-  corrected dates and chance (`CorrectedDates.kt`), the regression and its range (`ReleaseEnd.kt`). The misses are
-  weighed percentiles, by nearest rank.
+- **Past of the releases** (R27, R64, R65), in common code: the cases and their weights (`PastReleases.kt`), the
+  corrected dates and chance (`CorrectedDates.kt`). The misses are weighed percentiles, by nearest rank.
 - **Classifier** (R29), in common code (`Classifier.kt`): a fixed number of passes in a fixed order, from zero, for
   the same bits everywhere (R16); the weight of a word is its coefficient times its value in the work item.
 - **Origin** (R66): each figure carries an `Origin` (`Origin.kt`), filled where it is computed; the pages only write
@@ -1813,7 +1836,7 @@ planned.
   panels added to the existing pages.
 - **Shared with Kairos**: four calculations come from the module `forecast` of SKOHscripts/wip, compiled into `core`
   (its decision 0007, #277), and no use writes one of them again: the survival curve with its censored stays (R17, R20,
-  R26), the weighed percentile of the misses (R21, R27, R64, R65), the generator drawn from an identity (R70) and the
+  R26), the weighed percentile of the misses (R27, R64, R65), the generator drawn from an identity (R70) and the
   rank of a percentile. The method (a gate on the person's own history, ranges checked against reality, a Monte Carlo by
   effort) is the one of Kairos's duration model; what reads the data of one tool stays in that tool.
 
@@ -1839,21 +1862,20 @@ has the right answer.
   the projection and its scope margin. **Folded**: what is asked for (the panels), and how the figures are computed (the
   throughput, the costs of the states, the growth, the trials, the days off of the example), under the figures in the same
   card. No figure of the page before leaves it.
-- **Three kinds of dates**, told apart by the words over their row, never by a colour alone or by a name to learn:
-  "Today, at the pace of the team" (current, `forecast.md` R11, R12), first and unchanged as R64 asks; "With what past
-  releases really took" (corrected, R64), whose figures all bear "corrected"; and the learned end (R21), when it exists, in a
-  third row, under words that say it reads the work items of this release. The learned row comes last, and the answer reads it
-  first: the rows go from what is counted to what is learned, the answer takes the best that the page has.
+- **Two kinds of dates**, told apart by the words over their row, never by a colour alone or by a name to learn:
+  "Today, at the pace of the team" (current, `forecast.md` R11, R12), first and unchanged as R64 asks; and "With what
+  past releases really took" (corrected, R64), whose figures all bear "corrected". The rows go from what is counted to
+  what is learned from the past, and the answer reads the second when the page has it.
 - **One kind of dates by sentence**: the answer and a scenario take their dates and their chance from one kind. Without a
   corrected chance, the answer says how the median date stands to the due date.
-- **In the bars** (R48), the same three: dotted lines for the current dates, thick lines for the corrected ones, a dashed
+- **In the bars** (R48), the same two: dotted lines for the current dates, thick lines for the corrected ones, a dashed
   line for the due date as on the burn-up, each with its name and its day.
 - **On a phone** (360 px): the same order, one column. The figures stand two by two and a day takes the width of two
   (`application-theme.md` R11). The names of the lines of the bars have a line each, so they never meet; over 10 bars, the
   values over the bars leave and the table has them. The tables of the panels scroll in their card or fold their columns, as
   every table does.
-- **Places kept** for the slices to come, not their code: the learned row in the card; "The items it waits for" (R22)
-  after "What if"; the work still to come (R23) as a line of the comparison of "What if" and of the sentence under the rows.
+- **Places kept** for the slices to come, not their code: "The items it waits for" (R22) after "What if"; the work still
+  to come (R23) as a line of the comparison of "What if" and of the sentence under the rows.
 - **Without script**: a question is a form whose answer is the same page, opened on its panel. Its address can be sent.
 
 ### Data model and migrations
@@ -1862,7 +1884,7 @@ The base is a database of its own, `learning.db`, with its own migrations, numbe
 (tracker, project, number, and what is known of the item, its labels, assignees and blockers as JSON lists, with the
 day it entered the base, the instant of the last refresh that listed it and the day its history was read, empty while
 it waits), `learning_forecast` (release, day, the P50, P85 and P95 ends of the current forecast, scope, done items, due
-date; the learned ends join it with their wave), `learning_event` (item, day, kind, value, whether the day comes from
+date), `learning_event` (item, day, kind, value, whether the day comes from
 the tracker; kept in the order of their recording) and `learning_meta` (the day the record began, the day of the last
 refresh recorded, the count of the writes of the base and its value at the last copy kept, and from version 2 the
 signature of the rule that read the mentions of the descriptions and of the comments of each project; without a new
@@ -1937,7 +1959,7 @@ The first sixteen rows exist; the others are planned.
 | R9, R10 (the examples) | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |
 | R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
 | R11 to R19, R45 to R47 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `Survival.kt`, `RelativeError.kt`, `Drift.kt`, `Answers.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `SurvivalTest.kt`, `LearningJobsTest.kt`, `RelativeErrorTest.kt`, `DriftTest.kt`, `AnswersTest.kt` |
-| R20 to R24, R50, R70 | `RemainingTime.kt`, `ReleaseEnd.kt`, `EffortForecast.kt`, `Progress.kt`, `Drift.kt` | `RemainingTimeTest.kt`, `ReleaseEndTest.kt`, `EffortForecastTest.kt`, `ProgressTest.kt`, `DriftTest.kt` |
+| R20, R22 to R24, R50, R70 | `RemainingTime.kt`, `EffortForecast.kt`, `Progress.kt`, `Drift.kt` | `RemainingTimeTest.kt`, `EffortForecastTest.kt`, `ProgressTest.kt`, `DriftTest.kt` |
 | R66 (the scope growth, the other learned figures, the proposals) | `Origin.kt`, `app` (every page with a figure or a proposal) | `OriginTest.kt` |
 | R69, R67 and R68 (the texts, the other uses) | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `TrainingRecordTest.kt` |
 | R71 | `WorkableDay.kt`, `app` ("To do", the links, the form of a work item) | `WorkableDayTest.kt` |
@@ -2184,8 +2206,6 @@ The first sixteen rows exist; the others are planned.
   - *The due date of the day is recorded with it* (R19, amended by one clause): a due date that moved is half of a
     drift, and no tracker history gives it back.
   - *A closed release has no forecast*; a release that only work items name counts as open, as the pages read it.
-  - *The learned ends join the table with the first wave* (#220), by a migration: a column that nothing fills is
-    not created.
 
 - **The automatic copies** (#218, 2026-12-24). What must not be decided again:
   - *The copies kept are counted in days and weeks that have a copy, not on the calendar* (R42, reworded): with
@@ -2338,6 +2358,59 @@ The first sixteen rows exist; the others are planned.
   line would name one (`application-theme.md` R5).
 - **Sizes in units of a thousand**, "kB" and "MB", as file managers show them, written by the page: the theme has
   no component for it.
+- **The corrected dates read where the release stands, not its forecast** (2026-12-30, #220, R64). The days that a
+  release usually takes came from the P50 of the trials (`28 × (d / 28)^0.2`, the entry of 2026-12-29 below). Read from
+  its open work items, its age and what it finished lately, they are closer to what happened, and the P50 adds nothing
+  beside these three (0.0 % [-0.9; 0.8]). It has no row of its own and no training: it is the corrected date, for
+  everyone.
+  - *The constants* come from the 43 projects of the entry below, 609 releases and 9,109 cases, by a linear regression
+    with a penalty, frozen before the others were opened. The loss, the cases and the intervals are those of that entry;
+    between brackets, 95 %.
+  - *Two judgements, on projects that gave no constant.* The first missed one clause of the rule written before, which
+    asked that the interval of "the cautious date held" contain 85. That clause gets harder with more releases, so it
+    was restated, and other projects were read to judge the same constants: the second one decides, and there was to be
+    no third.
+
+  | | First set, 26 projects, 467 releases | **Second set, 26 projects, 335 releases** | Together |
+  |---|---|---|---|
+  | Loss, against the days read from the forecast | -10.7 % [-16.3; -7.2] | **-11.5 % [-14.9; -8.3]** | -11.1 % [-14.1; -8.6] |
+  | Cautious date held, of 100 | 88.6 [85.5; 90.9] | **85.1 [81.1; 87.9]** | 87.1 [84.7; 89.0] |
+  | Median date held, of 100 | 55.4 [48.7; 60.0] | **54.6 [47.8; 59.6]** | 55.1 |
+  | Loss, no delivered release before | -19.5 % [-35.6; 1.2] | -3.4 % [-17.9; 13.0] | -9.5 % [-21.1; 1.9] |
+  | Loss, 1 to 4 | -6.2 % [-13.3; 0.8] | -12.3 % [-16.6; -7.8] | -9.5 % |
+  | Loss, 5 to 19 | -12.3 % [-17.6; -6.3] | -16.7 % [-21.5; -12.5] | -14.5 % |
+  | Loss, 20 or more | -10.0 % [-25.3; -6.1] | -0.4 % [-2.9; 4.7] | -8.1 % [-15.1; -4.3] |
+
+  - *What it costs.* On the second set, half of the releases are missed by 59 % of the time that remained or less, for
+    65 % before, but 85 % of them by 166 % or less, for 133 % before: the usual error is smaller, and the large ones are
+    larger. The cautious date is at 157 days in the median, for 166.
+  - *A project without a delivered release* is where it is weak: on the two sets, its median date held 37 % of the time
+    [28; 47] and its cautious one 74 % [65; 82], for 53 and 78 before. It comes too early there, and the page says so
+    (R64). It is the first case of every new user, so that a later measure should start with it.
+  - *Nothing is learned on the spot* (R21, withdrawn): a model trained on the releases of the project added nothing to
+    these constants, on the 43 projects, each judged by what the others teach. It was not judged on the two sets.
+  - *Not measured*: a start date, as a milestone of GitHub has none, so that every age above is that of the first entry;
+    the due date, as GitHub gives the one of today and not that of the day (R19 records it from now on); a product
+    release.
+  - *A longer forecast may now have an earlier corrected date*, and a corrected median may come before the current P50:
+    the pace of the team is no longer read, and what the release finished lately says it better. What stays proven is
+    that one work item more never ends a release earlier (R49).
+  - *"What if" follows the open work items*: without half of its work, a release of up to 81 of them comes about a fifth
+    earlier, as the past ones of that size did, and in proportion above 81. Read from the forecast, it came an eighth
+    earlier under 8 weeks, and in proportion above. It is what happened to smaller releases, not what a team would do
+    once relieved of half of its work, and "Where this comes from" says so.
+  - *Without a date of the trials there is still no corrected date*: such days were left out of the measure.
+  - *The projects of the first set*: asciidoctor/asciidoctor, astral-sh/ruff, bagisto/bagisto, binarywang/WxJava,
+    cachethq/cachet, chartjs/Chart.js, chatwoot/chatwoot, coder/code-server, dragonflydb/dragonfly, gofiber/fiber,
+    gohugoio/hugo, google/guava, h5bp/html5-boilerplate, icsharpcode/ILSpy, mamoe/mirai, meilisearch/meilisearch,
+    meta/astryx, nicolargo/glances, OpenRA/OpenRA, protocolbuffers/protobuf, radareorg/radare2, raysan5/raylib,
+    scrapy/scrapy, signalapp/Signal-iOS, vapor/vapor, YiiGuxing/TranslationPlugin. *Of the second*: aseprite/aseprite,
+    bevyengine/bevy, davatorium/rofi, detekt/detekt, DioxusLabs/dioxus, dompdf/dompdf, firefly-iii/firefly-iii,
+    HandBrake/HandBrake, harness/harness, hashicorp/vagrant, ktorio/ktor,
+    MaterialDesignInXAML/MaterialDesignInXamlToolkit, mitmproxy/mitmproxy, mybatis/mybatis-3, netdata/netdata,
+    opal/opal, openai/openai-agents-python, ossrs/srs, prettier/prettier, Radarr/Radarr, Ranchero-Software/NetNewsWire,
+    ReactiveCocoa/ReactiveCocoa, ReactiveX/RxJava, refinedev/refine, socketio/socket.io, standard/standard. They are the
+    second and the third repository that the rule of the entry below finds in each language and each size.
 - **Corrected dates, and learning on releases** (decision 0018, 2026-12-26). Traps met while measuring:
   - *A release judged once, at the middle of its life*, tells the model where the end is: the age and the time that
     remains are then the same number. The cases are taken every 14 days, and a release weighs one.
@@ -2348,12 +2421,14 @@ The first sixteen rows exist; the others are planned.
     against 86 out of 100).
   - *One place more, usual additions*: the model does not read the places, and its past ends already hold the
     additions; both scenarios of R49 are withdrawn.
-- **The public releases, and what a forecast counts for, are measured** (2026-12-29, #220). The owner asked that the
-  measure choose the factors, in place of 1.8 and 5.0 (decision 0018), then of 2.3 and 10 (the same morning). What was
-  compared, in that order: 2.3 and 10; two constants measured on all the projects; the same after `(d / 28)^e`; a second
-  variable (open items, share done, releases already delivered, weeks of history); the past of the project from its first
-  release, beside public ones that weigh 1 to 20 in all; and both. One replaces a simpler one only when the sum of its two
-  losses is lower with a 95 % interval that excludes 0, and when it holds what it says.
+- **The public releases, and what a forecast counts for, are measured** (2026-12-29, #220). _Changed on 2026-12-30:
+  where the release stands is read in place of its forecast, with public misses of its own (the entry "The corrected
+  dates read where the release stands", above). The weights and the rest hold._ The owner asked that the measure choose
+  the factors, in place of 1.8 and 5.0 (decision 0018), then of 2.3 and 10 (the same morning). What was compared, in
+  that order: 2.3 and 10; two constants measured on all the projects; the same after `(d / 28)^e`; a second variable
+  (open items, share done, releases already delivered, weeks of history); the past of the project from its first
+  release, beside public ones that weigh 1 to 20 in all; and both. One replaces a simpler one only when the sum of its
+  two losses is lower with a 95 % interval that excludes 0, and when it holds what it says.
   - *The cases* are those of § The past of the releases, one vote a release, each project judged by what the others
     teach, alone in its base. *The loss* is the quantile loss of the P50 and of the P85 on the logarithm of the time that
     remains; the intervals draw the projects again, 2,000 times.
@@ -2458,10 +2533,10 @@ The first sixteen rows exist; the others are planned.
 - **A duration has no resemblance** (2026-12-27, #277): the design gave each stay of the curve of R20 the weight of its
   resemblance, against R20 and decision 0018. The decision wins: on public trackers the closest texts made the error
   worse (0.045 to 0.052, against 0.045 by age alone). A stay counts by its project and its workflow state.
-- **A scenario reads the end that the page reads first** (2026-12-30, R49): the text had it read the learned end (R21), which
-  asks for a training and 20 past releases, and many installations will have neither. The corrected dates exist for
-  everyone whose project is recorded, and the trials for the others. One kind at a time: corrected dates beside the chance
-  of the trials would say "after the due date" and "95 %" of one release.
+- **A scenario reads the end that the page reads first** (2026-12-30, R49): the text had it read the learned end (R21,
+  since withdrawn), which asked for a training and 20 past releases, and many installations would have had neither. The
+  corrected dates exist for everyone whose project is recorded, and the trials for the others. One kind at a time:
+  corrected dates beside the chance of the trials would say "after the due date" and "95 %" of one release.
 - **A box ticked takes a work item out** (2026-12-30, R49): the text had the person untick what leaves. The change is in the
   address, so that a scenario works without script and can be sent, and a form sends the boxes that are ticked: with all of
   them ticked, a release of 700 work items would go past the 8,192 characters that the server reads of an address. Set

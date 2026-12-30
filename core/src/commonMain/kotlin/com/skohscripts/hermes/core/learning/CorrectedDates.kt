@@ -1,12 +1,16 @@
 package com.skohscripts.hermes.core.learning
 
+import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.forecast.HORIZON_WEEKS
 import com.skohscripts.hermes.core.forecast.Readiness
-import com.skohscripts.hermes.core.forecast.monteCarloForecast
+import com.skohscripts.hermes.core.forecast.doneDay
+import com.skohscripts.hermes.core.forecast.isDone
+import com.skohscripts.hermes.core.queues.epochDay
 import com.skohscripts.wip.forecast.Percentiles
 import com.skohscripts.wip.holidays.Workdays
 import kotlin.math.abs
-import kotlin.math.pow
+import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.round
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -22,21 +26,44 @@ const val WORTH_RELEASES = 5
 const val OTHERS_WEIGHT = 5
 
 /**
- * The misses of the releases of 34 public projects (machine-learning § The past of the releases): what 5, 10, … 100 % of
- * them did not exceed. Measured once, on 2026-12-29: to change them is to measure again (machine-learning § Decisions and pitfalls).
+ * The misses of the releases of 43 public projects (machine-learning § The past of the releases): what 5, 10, … 100 % of
+ * them did not exceed. Measured once, on 2026-12-30, with [Standing.counts]: to change them is to measure again (machine-learning § Decisions and pitfalls).
  */
-private val PUBLIC_MISSES = listOf(0.189, 0.283, 0.41, 0.546, 0.707, 0.895, 1.1, 1.32, 1.57, 1.89, 2.26, 2.78, 3.28, 3.98, 4.88, 5.94, 7.68, 10.5, 17.8, 191.0)
+private val PUBLIC_MISSES = listOf(0.126, 0.202, 0.261, 0.341, 0.433, 0.542, 0.637, 0.76, 0.906, 1.04, 1.24, 1.44, 1.66, 1.91, 2.31, 2.83, 3.61, 4.73, 7.92, 309.0)
 
-/** The forecast that counts for its own days, the longest that counts for less than its share, and how fast one counts (measured with the misses). */
-const val USUAL_DAYS = 28
-private const val LONG_DAYS = 56
-private const val COUNTS = 0.2
+/** The days over which the work items that a release finished tell its pace (machine-learning R64). */
+private const val FINISHED_DAYS = 28
 
-/** The days that a forecast of [median] days counts for (machine-learning § The past of the releases): a short one is exceeded far more than a long one. */
-internal fun countedDays(median: Int): Double = USUAL_DAYS * (minOf(median, LONG_DAYS).toDouble() / USUAL_DAYS).pow(COUNTS) * maxOf(1.0, median.toDouble() / LONG_DAYS)
+/** What the public projects showed of each number that [Standing.counts] reads: beyond, it counts as the nearest one. */
+private val OPEN = 3..81
+private val AGE = 1..1495
+private val FINISHED = 1..40
 
-/** What multiplies a forecast of [median] days to correct it by a [miss] (machine-learning R66). */
-fun multiplier(median: Int, miss: Double): Double = countedDays(median) * miss / median
+/**
+ * Where a release stands on a day, which is all that its end is read on (machine-learning R64): its [open] work items, its [age] in days, `null`
+ * when nothing says when it started, and those that it [finished] over the last 28 days.
+ */
+data class Standing(val open: Int, val age: Int?, val finished: Int) {
+    /** The days that the public releases took from such a point: in proportion to the open work items over the most that they showed. */
+    val counts: Double = exp(
+        3.002 + 0.322 * ln(open.coerceIn(OPEN).toDouble()) + 0.201 * ln((1 + (age ?: 0)).coerceIn(AGE).toDouble()) - 0.468 * ln((1 + finished).coerceIn(FINISHED).toDouble()) +
+            ln(maxOf(1.0, open.toDouble() / OPEN.last)),
+    )
+
+    /** Where a release of two parts stands: it is as old as the older one (product R35). */
+    operator fun plus(other: Standing) = Standing(open + other.open, listOfNotNull(age, other.age).maxOrNull(), finished + other.finished)
+}
+
+/** These work items without the day they entered their release, unless the [historyRead] of their tracker gave it: before, it is too often their creation day (forecast R32). */
+fun List<FlowItem>.withEntryDays(historyRead: Boolean): List<FlowItem> = if (historyRead) this else map { it.copy(releaseSince = null) }
+
+/** Where the release that [held] these work items on [day] stood then (machine-learning R64), since the epoch day of its [start] date, else since the first of them entered it. */
+fun standing(held: List<FlowItem>, nearFinalStates: List<String>, start: Long?, day: LocalDate): Standing {
+    val today = day.toEpochDays()
+    val (done, left) = held.partition { isDone(it, nearFinalStates) }
+    val started = start ?: held.mapNotNull { epochDay(it.releaseSince) }.minOrNull()
+    return Standing(left.size, started?.let { maxOf(0, today - it).toInt() }, done.mapNotNull { doneDay(it, nearFinalStates) }.count { it > today - FINISHED_DAYS })
+}
 
 /**
  * By how much reality exceeded the forecasts of the past (machine-learning R64): the [read] misses of the [own] releases of
@@ -50,7 +77,7 @@ class Correction(read: List<Percentiles.Sample>, val own: Int, val others: Int =
     /** The base holds no delivered release: the public ones are alone. */
     val shipped: Boolean get() = own + others == 0
 
-    /** The misses that 10 % of the past, then half and 85 % of it, did not exceed: they multiply what the forecast counts for. */
+    /** The misses that 10 % of the past, then half and 85 % of it, did not exceed: they multiply what the public releases took. */
     val early: Double
     val half: Double
     val cautious: Double
@@ -84,8 +111,8 @@ class Correction(read: List<Percentiles.Sample>, val own: Int, val others: Int =
     fun chance(inTime: (Double) -> Boolean): Int? = if (own == 0) null else shares.takeWhile(inTime).size
 }
 
-/** The [median] time to the P50, in calendar days, corrected by a [miss]: a day at least. */
-private fun corrected(median: Int, miss: Double): Int = maxOf(1, round(countedDays(median) * miss).toInt())
+/** The days that a release takes from where it is [standing], when it goes beyond the public ones by a [miss]: a day at least. */
+private fun corrected(standing: Standing, miss: Double): Int = maxOf(1, round(standing.counts * miss).toInt())
 
 /**
  * The correction of a forecast made on [day] for a release of [project], from the releases of [past] that ended before
@@ -96,17 +123,17 @@ private fun corrected(median: Int, miss: Double): Int = maxOf(1, round(countedDa
 fun correction(past: List<PastRelease>, project: BaseProject, day: LocalDate, release: String? = null): Correction {
     val ended = past.filter { it.end < day && !(it.project == project && it.title == release) }
     val (own, others) = ended.partition { it.project == project }
-    fun misses(releases: List<PastRelease>, weight: Double) = releases.flatMap { release -> release.cases.map { Percentiles.Sample(it.took / countedDays(it.p50), weight / release.cases.size) } }
+    fun misses(releases: List<PastRelease>, weight: Double) = releases.flatMap { release -> release.cases.map { Percentiles.Sample(it.took / it.standing.counts, weight / release.cases.size) } }
     val projects = others.map { it.project }.distinct()
     return Correction(misses(own, 1.0) + misses(others, minOf(1.0, OTHERS_WEIGHT.toDouble() / others.size)), own.size, others.size, projects.size, projects.distinctBy { it.tracker }.size)
 }
 
 /**
- * The day that a forecast of [median] days made [from] a day ends on, corrected by a [miss] (machine-learning R64): the next
- * working day for a day off, `null` beyond the horizon.
+ * The day that a release ends on, counted [from] the day it is [standing] so, when it goes beyond the public ones by a [miss]
+ * (machine-learning R64): the next working day for a day off, `null` beyond the horizon.
  */
-private fun end(from: LocalDate, median: Int, miss: Double, holidays: Set<LocalDate>): LocalDate? {
-    val days = corrected(median, miss)
+private fun end(from: LocalDate, standing: Standing, miss: Double, holidays: Set<LocalDate>): LocalDate? {
+    val days = corrected(standing, miss)
     if (days > HORIZON_WEEKS * DAYS_PER_WEEK) return null
     val day = from.plus(days, DateTimeUnit.DAY)
     return if (Workdays.isWorkday(day, holidays)) day else Workdays.addBusinessDays(day, 1, holidays)
@@ -123,16 +150,16 @@ data class WeekShare(val from: LocalDate, val weeks: Int?, val share: Int, val b
 
 /**
  * The corrected dates of a release, `null` beyond the horizon, and its corrected chance to hold its due date
- * (machine-learning R64, R65), from its [median] time, in calendar days, counted [from] a day, and its [correction].
+ * (machine-learning R64, R65), from where it is [standing], counted [from] a day, and its [correction].
  */
 data class CorrectedDates(
-    val p50: LocalDate?, val p85: LocalDate?, val chance: Int?, val median: Int, val correction: Correction, val from: LocalDate, private val holidays: Set<LocalDate> = emptySet(),
+    val p50: LocalDate?, val p85: LocalDate?, val chance: Int?, val standing: Standing, val correction: Correction, val from: LocalDate, private val holidays: Set<LocalDate> = emptySet(),
 ) {
     /** The day that 10 % of the outcomes do not exceed (machine-learning R48). */
-    val p10: LocalDate? get() = end(from, median, correction.early, holidays)
+    val p10: LocalDate? get() = end(from, standing, correction.early, holidays)
 
     /** The corrected chance to be done by [day] (machine-learning R48, R65); `null` for a project without a delivered release. */
-    fun chanceBy(day: LocalDate): Int? = correction.chance { miss -> end(from, median, miss, holidays)?.let { it <= day } == true }
+    fun chanceBy(day: LocalDate): Int? = correction.chance { miss -> end(from, standing, miss, holidays)?.let { it <= day } == true }
 
     /**
      * The share of the outcomes that end in each week, from that of the start to that of the day [until], then the share of
@@ -154,21 +181,14 @@ data class CorrectedDates(
 }
 
 /**
- * The corrected dates of the release of [row] on [today] (machine-learning R64), `null` when it has no forecast: the time
- * to the P50 when each open work item counts as one, over the weekly [samples] of its project, corrected by the misses of
- * the [correction] of that day. A day off moves to the next working day.
+ * The corrected dates of the release of [row], which is [standing] so, and its chance to hold its due date (machine-learning R64, R65),
+ * by the misses of the [correction] of that day; `null` when it has no forecast, as no past release was measured without one.
  */
-fun correctedDates(row: Readiness, samples: List<Int>, correction: Correction, holidays: Set<LocalDate> = emptySet()): CorrectedDates? {
+fun correctedDates(row: Readiness, standing: Standing, correction: Correction, holidays: Set<LocalDate> = emptySet()): CorrectedDates? {
     if (row.forecastP50 == null) return null
-    val median = monteCarloForecast(samples, row.remaining.toDouble()).p50?.times(DAYS_PER_WEEK) ?: return null
-    return correctedDates(median, row.projectedFrom, row.dueDate, correction, holidays)
-}
-
-/** The corrected dates of a release that half of the trials end in [median] calendar days, counted [from] a day, and the chance to hold its [due] date (machine-learning R64, R65). */
-fun correctedDates(median: Int, from: LocalDate, due: LocalDate?, correction: Correction, holidays: Set<LocalDate> = emptySet()): CorrectedDates {
-    fun after(miss: Double) = end(from, median, miss, holidays)
-    val dates = CorrectedDates(after(correction.half), after(correction.cautious), null, median, correction, from, holidays)
-    return dates.copy(chance = due?.let(dates::chanceBy))
+    fun after(miss: Double) = end(row.projectedFrom, standing, miss, holidays)
+    val dates = CorrectedDates(after(correction.half), after(correction.cautious), null, standing, correction, row.projectedFrom, holidays)
+    return dates.copy(chance = row.dueDate?.let(dates::chanceBy))
 }
 
 /**
@@ -185,11 +205,11 @@ data class ChanceWorth(val held: Int, val releases: Int, val third: Int)
 
 /** A delivered release judged on one forecast, that of the middle of its life, with the [correction] that its past gave on that day. */
 class Judged(val release: PastRelease, val case: PastCase, val correction: Correction) {
-    val correctedP50: Int get() = corrected(case.p50, correction.half)
-    val correctedP85: Int get() = corrected(case.p50, correction.cautious)
+    val correctedP50: Int get() = corrected(case.standing, correction.half)
+    val correctedP85: Int get() = corrected(case.standing, correction.cautious)
 
     /** The corrected chance that it ended within so many [days]; `null` when no release of the project had ended. */
-    fun chance(days: Int): Int? = correction.chance { corrected(case.p50, it) <= days }
+    fun chance(days: Int): Int? = correction.chance { corrected(case.standing, it) <= days }
 }
 
 /**

@@ -11,10 +11,8 @@ import com.skohscripts.hermes.core.forecast.remainingEffort
 import com.skohscripts.hermes.core.forecast.trialWeeks
 import com.skohscripts.wip.forecast.Percentiles
 import com.skohscripts.wip.holidays.Workdays
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
-import kotlinx.datetime.plus
 
 /** The work items that a tracker has done in the window of the samples, at least, for a product release to be given dates (product R34). */
 const val MIN_CLOSINGS = 2
@@ -62,20 +60,13 @@ class TrackerPace(val samples: List<Int>, val costs: Map<String, Double>?)
 enum class Without { NEVER_READ, HIERARCHY, LINKS, KEPT_OUT, NO_TRACKER, NO_SAMPLE }
 
 /** The dates of what [remains] of a product release in each tracker: those of the whole, or "at the earliest" when something is [without] a date (product R33, R34). */
-class ReleaseEnds(val remains: List<TrackerWork>, val forecast: ProductForecast?, val without: List<Pair<String, Without>>, private val ones: List<TrackerWork>) {
+class ReleaseEnds(val remains: List<TrackerWork>, val forecast: ProductForecast?, val without: List<Pair<String, Without>>) {
     /** Whether the [forecast] is that of the whole. */
     val whole: Boolean get() = forecast != null && without.isEmpty()
 
     /** The day from which the whole counts. */
     val from: LocalDate? get() = remains.minOfOrNull { it.from }
-
-    /** The calendar days that half of the trials take when each work item counts as one, from [from] on: what a correction multiplies (product R35); `null` without a date for the whole. */
-    fun median(): Int? = if (whole) medianDays(ones) else null
 }
-
-/** The calendar days that half of the trials take to end the [work], counted from the earliest day of its trackers; `null` beyond the horizon (product R35). */
-fun medianDays(work: List<TrackerWork>, trials: Int = FORECAST_TRIALS): Int? =
-    productForecast(work, trials = trials) { it.plus(1, DateTimeUnit.WEEK) }.p50?.let { work.minOf { one -> one.from }.daysUntil(it) }
 
 /**
  * When what remains of the product release that [count] holds ends (product R33, R34), at the [pace] of each tracker, from
@@ -86,16 +77,16 @@ fun releaseEnds(
 ): ReleaseEnds {
     val starts: Map<Pair<ReleaseSource?, String?>, LocalDate?> = count.milestones.associate { (it.source to it.release!!.title) to day(it.release.milestone?.startDate) }
     val left = items.filterNot { it.done }.groupBy { it.source }
-    val paces = left.mapValues { (source) -> pace(source) }
-    fun works(effort: (ReleaseSource, CountedItem) -> Double) = left.map { (source, own) ->
-        TrackerWork(source.name, own.sumOf { effort(source, it) }, paces.getValue(source).samples, maxOf(today, own.minOf { starts[source to it.item.milestone] ?: today }))
-    }
-    val (paced, unpaced) = works { source, item -> paces.getValue(source).costs?.let { remainingEffort(item.flow.workflowState, it, source.workflowStates) } ?: 1.0 }.partition { it.samples.sum() >= MIN_CLOSINGS }
+    val (paced, unpaced) = left.map { (source, own) ->
+        val (samples, costs) = pace(source).let { it.samples to it.costs }
+        val effort = own.sumOf { one -> costs?.let { remainingEffort(one.flow.workflowState, it, source.workflowStates) } ?: 1.0 }
+        TrackerWork(source.name, effort, samples, maxOf(today, own.minOf { starts[source to it.item.milestone] ?: today }))
+    }.partition { it.samples.sum() >= MIN_CLOSINGS }
     val without = count.lacks.map { (name, lack) -> name to Without.valueOf(lack.name) } +
         count.parts.filter { it.state == PartState.KEPT_OUT || it.state == PartState.NO_TRACKER }.map { "${it.title} · ${it.source?.name ?: it.part.project}" to Without.valueOf(it.state.name) } +
         unpaced.map { it.name to Without.NO_SAMPLE }
     val forecast = if (paced.isEmpty()) null else productForecast(paced, due.takeIf { without.isEmpty() }) { Workdays.addBusinessDays(it, WORKING_DAYS_PER_WEEK, holidays) }
-    return ReleaseEnds(paced + unpaced, forecast, without, works { _, _ -> 1.0 })
+    return ReleaseEnds(paced + unpaced, forecast, without)
 }
 
 /** The product release that [count] holds as the pages read a release (product R67), with the dates of the whole that its [ends] give, for its [items] and its [due] date or those of a scenario. */

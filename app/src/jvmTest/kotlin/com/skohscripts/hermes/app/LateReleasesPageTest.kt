@@ -54,7 +54,7 @@ class LateReleasesPageTest {
      * [delivered], and whose release 1.0, [due] on a day, has [left] work items to do.
      */
     private fun pages(
-        delivered: Int = 12, due: String = "2026-09-15", left: Long = 60, weeks: (Int) -> Int = { 10 }, aWeek: (Int) -> Int = { 1 }, history: Int = 30, next: Milestone? = after,
+        delivered: Int = 12, due: String = "2026-06-12", left: Long = 60, weeks: (Int) -> Int = { 10 }, aWeek: (Int) -> Int = { 1 }, history: Int = 30, next: Milestone? = after,
         recorded: Boolean = true, replayed: Boolean = true, roles: (LocalStore) -> RoleStore? = { null }, check: suspend ApplicationTestBuilder.(HttpClient, Insights) -> Unit,
     ) {
         val dir = createTempDirectory("late-releases-test")
@@ -68,7 +68,7 @@ class LateReleasesPageTest {
             val release = ends.indexOfLast { it <= week }.takeIf { it < delivered }
             listOf(done(week, 1000L + week, null)) + (0 until (release?.let(aWeek) ?: 1)).map { done(week, 10_000L * (it + 1) + week, release?.let { "0.${100 - it}" }) }
         }
-        val milestones = (0 until delivered).map { Milestone(100 - it.toLong(), "0.${100 - it}", false, weeksAgo(ends[it]), null) } + listOfNotNull(Milestone(300, "1.0", true, null, due), next)
+        val milestones = (0 until delivered).map { Milestone(100 - it.toLong(), "0.${100 - it}", false, weeksAgo(ends[it + 1] - 1), null) } + listOfNotNull(Milestone(300, "1.0", true, null, due), next)
         val open = (1L..left).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "https://gitlab.example.org/i/$it", labels = listOf("state::ready"), milestone = "1.0", milestoneDueDate = due, createdAt = "${TODAY}T08:00:00Z") }
         val fake = FakeGitLab(TEST_TOKEN).apply { addProject(delivery.project, done + open, milestones, listOf(Member(1, "ana", "Ana Example"))) }
         val tracker = GitLabTracker(delivery.apiUrl, delivery.project, TEST_TOKEN, mockClient(fake), descriptionWrites(profile, store), retries = 0)
@@ -115,28 +115,28 @@ class LateReleasesPageTest {
     fun saysWhatToMove() = pages { client, insights ->
         val html = client.page()
         assertParts(
-            html, "1.0 has a 41 % chance to be done by its due date, 2026-09-15.", "As planned, its cautious date is 2026-11-09, 55 days late.",
-            "Move #45 , #46 , #47 , #48 , #49 and 11 more to 1.1: its chance becomes 85 %. Or move its due date to 2026-11-09.",
-            "Right 55 times of 100 on public projects, 30 of 100 without the sign: not measured here yet", "Move 16 work items to 1.1", "Move the due date of 1.0 to 2026-11-09",
+            html, "1.0 has a 38 % chance to be done by its due date, 2026-06-12.", "As planned, its cautious date is 2026-07-01, 19 days late.",
+            "Move #34 , #35 , #36 , #37 , #38 and 22 more to 1.1: its chance becomes 86 %. Or move its due date to 2026-07-01.",
+            "Right 52 times of 100 on public projects, 34 of 100 without the sign: not measured here yet", "Move 27 work items to 1.1", "Move the due date of 1.0 to 2026-07-01",
         )
-        assertEquals((45L..60).toList(), insights.current().insights.single().insight.others.map { it.ref.number })
+        assertEquals((34L..60).toList(), insights.current().insights.single().insight.others.map { it.ref.number })
         assertTrue(checked(html).startsWith("A prediction. On public projects, ") && checked(html).endsWith(" 1 now."), checked(html))
         val whatIf = Regex("href=\"(/milestones/1.0[?]without[^\"]*)\"").find(html)!!.groupValues[1].replace("&amp;", "&")
-        assertParts(client.page(whatIf), "Without these 16 work items: 46 days earlier, 85 % chance to be on time instead of 41 %.")
-        for (path in listOf("/milestones", "/milestones/1.0")) assertParts(client.page(path), "What HERMES sees 1.0 has a 41 % chance")
+        assertParts(client.page(whatIf), "Without these 27 work items: 16 days earlier, 86 % chance to be on time instead of 38 %.")
+        for (path in listOf("/milestones", "/milestones/1.0")) assertParts(client.page(path), "What HERMES sees 1.0 has a 38 % chance")
         assertFalse("What HERMES sees" in visible(client.page("/to-do").substringAfter("<main")))
     }
 
     /** insights R18: without a release that follows, the work is taken out; when half of it is not enough, HERMES says so and gives the date alone, and neither when no date holds within ten years. */
     @Test
     fun saysWhenMovingIsNotEnough() {
-        pages(next = null) { client, _ -> assertParts(client.page(), "Take #45 , #46 , #47 , #48 , #49 and 11 more out of it: its chance becomes 85 %.", "Take 16 work items out of 1.0") }
+        pages(next = null) { client, _ -> assertParts(client.page(), "Take #34 , #35 , #36 , #37 , #38 and 22 more out of it: its chance becomes 86 %.", "Take 27 work items out of 1.0") }
         pages(delivered = 5, due = "2026-04-20", left = 8) { client, _ ->
             val html = client.page()
-            assertParts(html, "Taking work out is not enough: without the 4 work items that could move, its chance would be 46 %. Move its due date to 2026-07-07.", "Open 1.0")
+            assertParts(html, "Taking work out is not enough: without the 4 work items that could move, its chance would be 41 %. Move its due date to 2026-06-01.", "Open 1.0")
             assertEquals(1, opened(html).size)
         }
-        pages(delivered = 5, left = 800) { client, _ ->
+        pages(delivered = 1, left = 1000) { client, _ ->
             val html = client.page()
             assertParts(html, "its cautious date is more than 10 years away.", "Take work out of it, or give it another due date.", "Open 1.0")
             assertEquals(emptyList(), opened(html))
@@ -150,27 +150,27 @@ class LateReleasesPageTest {
     @Test
     fun fillsTheFormsOfARelease() = pages { client, _ ->
         val (bulk, date) = opened(client.page())
-        assertEquals("/milestones?from=insights&edit=300&fill-dueDate=2026-11-09#filled", date)
+        assertEquals("/milestones?from=insights&edit=300&fill-dueDate=2026-07-01#filled", date)
         val filled = client.page(date)
         val form = filled.substringAfter(" id=\"filled\"").substringBefore("</form>")
         assertParts(form, "HERMES filled this form in: nothing is written until you save.")
-        assertTrue("name=\"dueDate\" value=\"2026-11-09\"" in form && "action=\"/milestones/300?from=insights\"" in form, form)
-        for (other in listOf("/milestones?edit=300&fill-dueDate=2026-11-09", "/milestones?from=insights&edit=300&fill-dueDate=soon", "/milestones?from=insights&edit=9&fill-dueDate=2026-11-09")) assertFalse("id=\"filled\"" in client.page(other), other)
+        assertTrue("name=\"dueDate\" value=\"2026-07-01\"" in form && "action=\"/milestones/300?from=insights\"" in form, form)
+        for (other in listOf("/milestones?edit=300&fill-dueDate=2026-07-01", "/milestones?from=insights&edit=300&fill-dueDate=soon", "/milestones?from=insights&edit=9&fill-dueDate=2026-07-01")) assertFalse("id=\"filled\"" in client.page(other), other)
 
         val list = client.page(bulk)
         fun ticked(html: String) = Regex("<input[^>]*name=\"item\" value=\"([0-9]+)\"[^>]*checked").findAll(html).map { it.groupValues[1].toLong() }.toList()
-        assertEquals((45L..60).toList(), ticked(list).sorted())
+        assertEquals((34L..60).toList(), ticked(list).sorted())
         val panel = list.substringAfter(" id=\"bulk-edit\"")
         assertTrue(panel.substringBefore(">").contains("open") && "<option value=\"1.1\" selected=\"selected\">" in panel, panel)
-        assertParts(panel, "16 selected", "HERMES filled this form in: nothing is written until you save.")
+        assertParts(panel, "27 selected", "HERMES filled this form in: nothing is written until you save.")
         assertTrue(ticked(client.page(bulk.replace("from=insights&", ""))).isEmpty())
         assertFalse("selected=\"selected\"" in client.page("/work-items?from=insights&fill-milestone=9.9").substringAfter(" id=\"bulk-edit\""))
 
         val sent = Regex("<form action=\"(/work-items/bulk[^\"]*)\"").find(list)!!.groupValues[1].replace("&amp;", "&")
         val answer = client.form(sent, *(ticked(list).map { "item" to "$it" } + ("milestone" to "1.1")).toTypedArray())
         assertEquals("/insights", answer.headers[HttpHeaders.Location])
-        assertParts(client.page(), "Changed: 16.", "Nothing to point out.")
-        assertEquals("/insights", client.form("/milestones/300?from=insights", "title" to "1.0", "dueDate" to "2026-11-09").headers[HttpHeaders.Location])
+        assertParts(client.page(), "Changed: 27.", "Nothing to point out.")
+        assertEquals("/insights", client.form("/milestones/300?from=insights", "title" to "1.0", "dueDate" to "2026-07-01").headers[HttpHeaders.Location])
     }
 
     /** insights R10: whoever may not change the releases does not have the button of the date, and has that of the work items. */
@@ -224,6 +224,6 @@ class LateReleasesPageTest {
     fun saysWhyAKindIsHidden() = pages(delivered = 60, weeks = { if (it % 2 == 0) 4 else 10 }, aWeek = { if (it % 2 == 0) 10 else 1 }) { client, _ ->
         val html = client.page()
         assertFalse("% chance to be done by" in visible(html), html)
-        assertTrue(checked(html).endsWith("those above 30 times. Not shown: right 29 times of 59 here, less than once in two."), checked(html))
+        assertTrue(checked(html).endsWith("those of 50 % or more 34 times. Not shown: right 29 times of 59 here, less than once in two."), checked(html))
     }
 }
