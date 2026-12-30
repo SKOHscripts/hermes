@@ -75,8 +75,8 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
     <provider> connector does not give the history";
   - the profile: "The profile names no request tracker", "The profile has no <key>" or "The record is off", with a link
     to the field of the key on "Settings" for whoever may change the profile, or to the box of the object around it when
-    the profile leaves this object out (`settings.md` R10); what "Settings" says of a profile that
-    has no form there (`settings.md` R2); then, for a request tracker without a key, "No key for the request tracker",
+    the profile leaves this object out, or to the trackers for a key of theirs in a profile that lists them
+    (`settings.md` R10); then, for a request tracker without a key, "No key for the request tracker",
     or that the key is stored and waits for a restart (`settings.md` R9), or that it was given for another address
     (`settings.md` R17), with a link to the secrets for whoever may give one;
   - the role: "Needs the right: <right>", as the navigation says it (`roles-permissions.md` R11), for the right to read
@@ -202,8 +202,7 @@ HERMES knows roles, not persons (`roles-permissions.md` R2): what this spec reme
   (`desktop.md` R5); that HERMES may write to the delivery tracker, which the access "read" (`product.md` R7) does not
   allow, or, for the dry run, to one of the two trackers; that the connector gives the history; that the profile names a
   request tracker, has `dependencies`, `dependencies.headings`, `dependencies.themes` or `categorisation`, or does not
-  turn `learning.record` off; that "Settings" has the form of the profile, which a demo and a profile that lists its
-  trackers in `product` do not have (`settings.md` R2); that the request tracker has a key.
+  turn `learning.record` off; that the request tracker has a key.
 - What it takes from the role is the right to read its page, then the right of the address that does what the feature
   says (`roles-permissions.md` R10). A reader sees "Edit a work item" with "Needs the right: Work items: write", and
   the tile of the home page does not promise it.
@@ -503,8 +502,7 @@ Chosen on 2026-12-27, and approved by the owner that day:
   of the profile in the middle of a word. The needs of a feature have a line of their own, as in the application.
 - **The site gives the needs, and no right.** It speaks to whoever has no installation: there is no first reason (R3) to
   choose, and a line gives them all. A right on each line would say little, since an installation asks for none before
-  its administrator has a password (`roles-permissions.md` R4). The form of the profile is no need there: the top of the
-  page says once that a key is changed in the file where "Settings" has no form. The words of the needs are in
+  its administrator has a password (`roles-permissions.md` R4). The words of the needs are in
   `FeaturesTest.kt`, not among the messages: the application says what is lacking, and would never show them.
 - **The answers in the store, by role.** Rejected: the address of the page, which a refresh, a filter and a form lose; a
   cookie, which the window of HERMES forgets when it closes (`desktop.md`).

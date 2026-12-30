@@ -1,6 +1,5 @@
 package com.skohscripts.hermes.app
 
-import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.learning.Reach
@@ -11,8 +10,10 @@ import com.skohscripts.hermes.core.profile.PROFILE_RULES
 import com.skohscripts.hermes.core.profile.RETIRED_KEYS
 import com.skohscripts.hermes.core.profile.SteeringBlockSettings
 import com.skohscripts.hermes.core.profile.ValueType
+import com.skohscripts.hermes.core.profile.at
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.hermes.core.product.NAMED_TRACKERS
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.product.productOf
@@ -83,13 +84,14 @@ class SettingsPageTest {
     private fun edited(json: JsonObject, vararg changes: Pair<String, String?>): List<Pair<String, String>> =
         shown(json).filterNot { field -> changes.any { it.first == field.first } } + changes.mapNotNull { (name, value) -> value?.let { name to it } }
 
-    /** label-words R2: "Profile" starts with the link to the page of the labels, which a profile that lists its trackers does not have. */
+    /** label-words R2: "Profile" starts with the link to the page of the labels, that of a profile that lists its trackers too. */
     @Test
     fun leadsToTheLabels() {
         val link = "<a href=\"/settings/labels\">Say what your labels mean</a>"
-        pages { client -> assertParts(client.get("/settings").bodyAsText().replace(Regex(">\\s+<"), "><"), "Profile</h2><p id=\"labels\">$link") }
-        Files.writeString(file, """{"name": "team-1", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "7"}]}}""")
-        pages { client -> assertFalse(link in client.get("/settings").bodyAsText()) }
+        for (content in listOf(text, listed)) {
+            Files.writeString(file, content)
+            pages { client -> assertParts(client.get("/settings").bodyAsText().replace(Regex(">\\s+<"), "><").replace(Regex("<p>The file still holds.*?</p>"), ""), "Profile</h2><p id=\"labels\">$link") }
+        }
     }
 
     /** settings R4: in a window, the page offers to restart HERMES as long as what was saved waits, whatever was said since, and no more once the file is the profile that runs again, nor when it cannot be read, nor beside a form that was refused, which a restart would lose; without a window it never does. */
@@ -113,17 +115,53 @@ class SettingsPageTest {
         }
     }
 
-    /** settings R2: the profile of a product has no form, and a form sent all the same changes nothing: it would drop the list of the trackers (product R1). */
+    /** The form of a profile that lists its trackers, as the page shows it for [json] with some fields changed. */
+    private fun shared(json: JsonObject, vararg changes: Pair<String, String?>) =
+        edited(json, *changes).filterNot { (name) -> name.substringAfter(':').substringBefore('.') in NAMED_TRACKERS } + ("listed" to "yes")
+
+    /** settings R2, R3: a profile that lists its trackers has the form of every key but those that name one, its secrets among them; a save changes what the form says, keeps the trackers word for word and the keys in their order, and is refused as a start would refuse it, with a link to the trackers for what is wrong there. */
     @Test
-    fun leavesAProductToItsFile() {
-        val product = """{"name": "team-1", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "7"}]}}"""
-        Files.writeString(file, product)
+    fun changesTheRestOfAProduct() {
+        listProduct()
+        val was = stored()
         pages { client ->
             val html = client.get("/settings").bodyAsText()
-            assertParts(html, "This profile lists its trackers in its product key: change everything else in the file.", "<form action=\"/settings/secrets\" method=\"post\">", "Save the secrets")
-            assertFalse("Save the settings" in html, html)
-            assertEquals(HttpStatusCode.Conflict, client.form("/settings/profile", shown(Json.parseToJsonElement(text).jsonObject)).status)
-            assertEquals(product, Files.readString(file))
+            for (rule in PROFILE_RULES) {
+                val named = rule.key.substringBefore('.') in NAMED_TRACKERS
+                val field = if (rule.type != ValueType.OBJECT) "id=\"v:${rule.key}\"" else "id=\"has:${rule.key}\"".takeIf { !rule.required } ?: continue
+                assertEquals(!named, field in html, rule.key)
+            }
+            val form = html.substringAfter("<form action=\"/settings/profile\"").substringBefore("</form>")
+            assertParts(form, "name=\"token:app\"", "name=\"requestKey\"", "name=\"v:requestTracker.apiUrl\" value=\"https://redmine.example.org\"")
+            assertEquals(HttpStatusCode.SeeOther, client.form("/settings/profile", shared(was, "v:forecast.sampleWeeks" to "30", "has:learning" to "on", "v:learning.load" to "true", "for:token:lib" to "8 (https://gitlab.example.org/api/v4)", "token:lib" to "lib-1")).status)
+            assertEquals("Settings saved: restart HERMES to apply them. Secrets: 1 stored, 0 cleared.", client.notice())
+            assertEquals(was.keys.toList() + "learning", stored().keys.toList())
+            assertEquals(was["product"], stored()["product"])
+            assertEquals(listOf("30", "true"), listOf("forecast.sampleWeeks", "learning.load").map { "${stored().at(it)}" })
+            val saved = Files.readString(file)
+            client.form("/settings/profile", shared(stored()))
+            assertEquals("Nothing was changed." to saved, client.notice() to Files.readString(file))
+
+            // What the shared keys make wrong in the context of a tracker.
+            Files.writeString(file, saved.replaceFirst("\"workQueues\": {}", "\"priorityRanks\": {\"high\": 1}"))
+            val refused = client.form("/settings/profile", shared(stored(), "v:forecast.sampleWeeks" to "0"))
+            assertEquals(HttpStatusCode.BadRequest, refused.status)
+            assertParts(refused.bodyAsText(), "href=\"#v:forecast.sampleWeeks\"")
+            assertParts(client.form("/settings/profile", shared(stored())).bodyAsText(), "href=\"#trackers\"", "not a priority of dependencies.priorityScale")
+        }
+    }
+
+    /** settings R2: the form of a profile of one tracker, sent once the file lists its trackers, answers 409 and changes nothing, as the other one does the other way round. */
+    @Test
+    fun keepsEachFormForItsProfile() {
+        val example = Json.parseToJsonElement(text).jsonObject
+        listProduct()
+        pages { client ->
+            assertEquals(HttpStatusCode.Conflict, client.form("/settings/profile", shown(example)).status)
+            assertEquals(listed, Files.readString(file))
+            Files.writeString(file, text)
+            assertEquals(HttpStatusCode.Conflict, client.form("/settings/profile", shared(example)).status)
+            assertEquals(text, Files.readString(file))
         }
     }
 
@@ -144,7 +182,7 @@ class SettingsPageTest {
 
     private fun tracker(index: Int) = stored().getValue("product").jsonObject.getValue("trackers").jsonArray[index].jsonObject
 
-    /** settings R14: a profile that lists its trackers has one line for each, request trackers included, with a box for each part, ticked as the profile says or as its role says, that of a part its connector cannot feed greyed with its reason; the sentence of the rest of the profile stays under it; an address of its own takes the form. */
+    /** settings R14: a profile that lists its trackers has one line for each, request trackers included, with a box for each part, ticked as the profile says or as its role says, that of a part its connector cannot feed greyed with its reason; a list that cannot be read has none, and the page says so. */
     @Test
     fun showsTheBoxesOfTheParts() {
         listProduct()
@@ -156,8 +194,10 @@ class SettingsPageTest {
             assertEquals(listOf(every, listOf("backlog", "links"), listOf("links")), listOf("app", "lib", "desk").map { ticked(it, "checked") })
             assertEquals(listOf(emptyList(), emptyList(), every - "links"), listOf("app", "lib", "desk").map { ticked(it, "disabled") })
             assertParts(form, "Save the parts", "cannot feed", "value=\"desk\"", "To do")
-            assertTrue("</form><p>This profile lists its trackers in its product key: change everything else in the file.</p>" in html, html)
-            assertFalse("Save the settings" in html, html)
+            Files.writeString(file, listed.replace("\"requests\"", "\"other\""))
+            val broken = client.get("/settings").bodyAsText()
+            assertParts(broken, "HERMES cannot read the trackers of the key product: correct them in the file.", "Save the settings")
+            assertFalse("/settings/parts" in broken, broken)
         }
     }
 
@@ -248,7 +288,7 @@ class SettingsPageTest {
             val tracker = """{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "7", "context": {"dependencies": {$key}}}"""
             val shared = JsonObject(stored() - "deliveryTracker" - "requestTracker" + ("product" to Json.parseToJsonElement("""{"trackers": [$tracker]}""")))
             Files.writeString(file, "$shared")
-            assertParts(page(), said, "</p><form action=\"/settings/parts\" method=\"post\" id=\"parts\">", "</form><p>This profile lists its trackers in its product key: change everything else in the file.</p>")
+            assertParts(page(), said)
         }
     }
 
@@ -510,7 +550,7 @@ class SettingsPageTest {
         assertParts(client.form("/settings/profile", edited(stored(), "v:$key" to "K1\nK11")).bodyAsText(), "$key[1]: must be one of: K1, K2, K3, K4, K5, K6, K7, K8, K10")
     }
 
-    /** settings R1: the page shows the secrets, the profile, the entry of the menu, the encryption, then the link to the roles; so it does for a product and for a file that cannot be read, whose profile has no form. */
+    /** settings R1: the page shows the secrets, the profile, the entry of the menu, the encryption, then the link to the roles; a profile that lists its trackers has them first, and a file that cannot be read has no form of the profile. */
     @Test
     fun ordersThePage() = LocalStore.open(folder.resolve("hermes.db")).use { store ->
         val product = """{"name": "team-1", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "7"}]}}"""
@@ -522,10 +562,10 @@ class SettingsPageTest {
                     settingsPage(productOf(example), file, folder, emptyMap(), keyring, Notice(), door, MenuOffer(LinuxEntry(Path.of("/opt/hermes/bin/hermes"), folder), store))
                 }
                 val html = client.get("/settings").bodyAsText()
-                assertEquals(listOf("Secrets", "Profile", "Applications menu", "Encryption"), Regex("<h2[^>]*>([^<]*)</h2>").findAll(html).map { it.groupValues[1] }.toList(), content)
+                assertEquals(listOfNotNull("Trackers".takeIf { content == product }, "Secrets", "Profile", "Applications menu", "Encryption"), Regex("<h2[^>]*>([^<]*)</h2>").findAll(html).map { it.groupValues[1] }.toList(), content)
                 assertTrue("<a href=\"/roles\">" in html.substringAfter(">Encryption</h2>"), html)
                 // One form holds what its button saves: nothing else is sent, nor loses what was typed.
-                assertEquals(if (content == text) 0 else 1, Regex("Save the secrets").findAll(html).count(), html)
+                assertEquals(if (content == "{") 1 else 0, Regex("Save the secrets").findAll(html).count(), html)
             }
         }
     }

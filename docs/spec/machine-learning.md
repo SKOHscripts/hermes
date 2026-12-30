@@ -737,8 +737,7 @@ near-final state and the day it is closed, each next to the due date. The requir
     that remains nor "above capacity".
   - In a product, a person has one line over every tracker (`product.md` R41).
 - **R34.** The load by person is off by default, even when learning is on (`learning.load`): `GET /load` then says what the page
-  would show, that it is off, and where to turn it on: in the settings, or, for a product of several trackers, in the profile file
-  that "Settings" names, for that page has no field for it then (`settings.md` R2). The navigation has the page only while learning and the load are both
+  would show, that it is off, and where to turn it on, in the settings. The navigation has the page only while learning and the load are both
   on (`application-theme.md` R33). It appears on no other page, in no export and on no shared page: with the load on, every other
   page and every export is what it is without it, but for that entry of the navigation, its tile on "Today", the line of "Features"
   and the settings themselves. HERMES ranks no one and gives no speed, throughput or delay by person, and the identity of an assignee, an author or a participant is

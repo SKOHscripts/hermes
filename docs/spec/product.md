@@ -206,7 +206,8 @@ taken alone.
     blocker takes no place in a queue.
   - A part that the connector of the tracker cannot feed is refused: "product.trackers[2].parts: the redmine connector
     does not give queues". The settings page shows one box for each part, that one greyed with its reason. The boxes have a
-    form of their own, which changes the `parts` of the trackers and nothing else in the profile (`settings.md` R14).
+    form of their own, which changes the `parts` of the trackers and nothing else in the profile (`settings.md` R14); the
+    form of the other keys leaves the list as it is (`settings.md` R2).
 - **R49.** (lot 1) When the product has several delivery trackers, the page "Links" (`links.md`) covers one of them: the
   first, in the order of the profile, that has the part `links`. The links, their ratings, their exports, their
   workbook and its tip, the requests that a synchronisation reads, what it writes in them (`links.md` R28) and the dry
@@ -2117,8 +2118,9 @@ repeated for several.
 - **The learning sources follow the first tracker for now** (2026-12-26, #257): the profile lists them once for the
   product, by their path alone, and a path asked through each tracker would leave with the token of another address. A
   source that names its tracker is not built: no requirement asks for it (§ Impacts, `machine-learning.md` R7).
-- **The settings form does not edit a product** (2026-12-26, #257): it writes the keys it knows, and would drop the list
-  of the trackers. It says so and leaves the file to its editor until it has a form for the list (`settings.md` R2).
+- **The settings form does not edit a product** (2026-12-26, #257; reopened on 2026-12-30, #461): it wrote the keys it
+  knew, and would have dropped the list of the trackers. It now writes them over the file, whose list stays as it is
+  (`settings.md` R2).
 - **A synchronisation of a read-only tracker reads** (2026-12-26, #257): it refreshes the requests and the cache, and
   has nothing to plan. Rejected: hiding the synchronisation, which would leave the requests of the links as they were;
   and planning the writes as a dry run does, a list that nobody could ever send.
@@ -2154,8 +2156,8 @@ repeated for several.
   make the one list contradict the list of the tracker alone. Two priorities of one rank are equal: the next rule
   decides, and the scale of the tracker does not come back as a hidden rule. Set aside: ranks over the shared
   conventions too, where one scale has nothing to be compared with.
-- **`priorityRanks` has no field on the page "Settings"** (2026-12-29, #258, R15): no key of a `context` has one, as the
-  form does not edit a product (`settings.md` R2).
+- **`priorityRanks` has no field on the page "Settings"** (2026-12-29, #258, R15): no key of a `context` has one, but for the
+  words of the labels, on their own page (`label-words.md` R8).
 - **An equality is settled by the order of the profile, then by the number** (2026-12-29, #258, R45): the profile is the
   only order that the person gave to their trackers, and the numbers of two trackers have no common order. The page says
   it. Set aside: the number first, which would favour the youngest tracker without a reason that the page could say.

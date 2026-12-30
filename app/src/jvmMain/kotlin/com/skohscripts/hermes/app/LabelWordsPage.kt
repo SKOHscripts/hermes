@@ -1,16 +1,22 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.product.Product
+import com.skohscripts.hermes.core.product.conventionsOf
+import com.skohscripts.hermes.core.product.parseProduct
+import com.skohscripts.hermes.core.product.trackerBoxes
+import com.skohscripts.hermes.core.product.trackersIn
+import com.skohscripts.hermes.core.product.withConventions
 import com.skohscripts.hermes.core.profile.BLOCKED
+import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.LabelRow
 import com.skohscripts.hermes.core.profile.LabelWords
 import com.skohscripts.hermes.core.profile.NO_MEANING
+import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.profile.STATE_MEANINGS
 import com.skohscripts.hermes.core.profile.WordGroup
 import com.skohscripts.hermes.core.profile.clashes
 import com.skohscripts.hermes.core.profile.labelWords
-import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.profile.priority
 import com.skohscripts.hermes.core.profile.saveLabels
 import com.skohscripts.hermes.core.profile.usualRank
@@ -51,6 +57,7 @@ import kotlinx.html.li
 import kotlinx.html.p
 import kotlinx.html.role
 import kotlinx.html.span
+import kotlinx.html.strong
 import kotlinx.html.summary
 import kotlinx.html.table
 import kotlinx.html.tbody
@@ -78,14 +85,35 @@ private fun meaningName(id: String) = when {
     else -> id
 }
 
-/** What one reading of the file and of the cache gives the page. */
-private class Read(val file: JsonObject, val words: LabelWords, val refreshedAt: String?)
+/** The page of the labels of this tracker (label-words R1), which its address names when the product has several. */
+internal val Reached.labelsPage: String get() = LABELS_PAGE + name?.let { "?tracker=$it" }.orEmpty()
 
-/** The page, or why it has no form (label-words R12): [words] is `null` then. */
-private fun HTML.labelsPage(viewer: Viewer?, of: Reached, read: Read?, why: String?, shown: Said?, restart: Boolean, sent: Parameters?, clashes: List<Pair<String, List<String>>>) {
+/**
+ * What one reading of the [file] and of the cache gives the page: the [profile] of the tracker, and the [conventions] of the file that it
+ * reads, those of its place in the list, [index], or the file itself when it lists none.
+ */
+private class Read(val file: JsonObject, private val index: Int?, val profile: Profile, val words: LabelWords, val refreshedAt: String?) {
+    val conventions: JsonObject get() = conventionsOf(file, index)
+
+    /** The file once this tracker reads [next] (label-words R8). */
+    fun saved(next: JsonObject): JsonObject = if (index == null) next else withConventions(file, index, next)
+}
+
+private fun conventionsOf(file: JsonObject, index: Int?) = if (index == null) file else conventionsOf(file, index)
+
+/** The page of the tracker [of], one of [all], or why it has no form (label-words R12): [words] is `null` then. */
+private fun HTML.labelsPage(viewer: Viewer?, of: Reached, all: List<Reached>, read: Read?, why: String?, shown: Said?, restart: Boolean, sent: Parameters?, clashes: List<Pair<String, List<String>>>) {
     pageHead(message("labels.pageTitle"))
     page("/settings", viewer, WIDE, top = true) {
         pageTitle(message("labels.heading"), line = read?.let { { projectLine(of); +" · ${message("labels.open", it.words.open)}"; refreshed(it.refreshedAt) } })
+        // One page for each tracker, whose labels are its own (R12).
+        if (of.name != null) p {
+            +"${message("filter.tracker")}${colon()}"
+            all.forEachIndexed { index, one ->
+                if (index > 0) +" · "
+                if (one === of) strong { +one.name.orEmpty() } else a(href = one.labelsPage) { +one.name.orEmpty() }
+            }
+        }
         lastNotice(shown, viewer)
         for ((meaning, labels) in clashes) {
             p {
@@ -117,6 +145,7 @@ private fun HTML.labelsPage(viewer: Viewer?, of: Reached, read: Read?, why: Stri
         }
         p { +message("labels.intro") }
         form(action = LABELS_PAGE, method = FormMethod.post) {
+            of.name?.let { hiddenInput(name = "tracker") { value = it } }
             choices(read.words, sent?.let(::byLabel).orEmpty(), sent?.get("themes"))
             p("stay") { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("labels.save") } }
         }
@@ -248,59 +277,67 @@ private fun FlowContent.unused(words: LabelWords) {
 }
 
 /**
- * The page that says what the labels mean (label-words): the labels of the work items of the only tracker of [trackers],
- * whose profile is [file], `null` in a demo. It asks the tracker nothing. It offers to restart as "Settings" does when
+ * The page that says what the labels mean (label-words): the labels of the work items of one of the [trackers], which the
+ * field `tracker` names when there are several, and whose profile is [file], `null` in a demo. It asks the tracker nothing. It offers to restart as "Settings" does when
  * HERMES [restarts] from its window, `product` being what runs.
  */
 internal fun Application.labelWordsPage(
     trackers: List<Reached>, product: Product, file: Path?, store: LocalStore, notice: Notice, restarts: Boolean = false,
 ) {
-    val of = trackers.first()
+    /** The tracker that the address or the form names, the first without a name; `null` for a name that the product does not have. */
+    fun named(fields: Parameters): Reached? = fields["tracker"].let { name -> if (name == null) trackers.first() else trackers.find { it.name == name } }
 
     /** The file as JSON, or `null` when it cannot be read. */
     fun stored(): JsonObject? = file?.let { runCatching { Json.parseToJsonElement(Files.readString(it)) as? JsonObject }.getOrNull() }
 
-    /** What the page is built from, or the sentence that takes its place (R12). */
-    fun read(): Pair<Read?, String?> {
+    /** What the page of the tracker [of] is built from, or the sentence that takes its place (R12). */
+    fun read(of: Reached): Pair<Read?, String?> {
         if (file == null) return null to message("settings.demo")
         val json = stored() ?: return null to message("settings.unreadable")
-        if ("product" in json) return null to message("settings.product")
-        val profile = runCatching { parseProfile(Files.readString(file)) }.getOrNull() ?: return null to message("settings.unreadable")
+        val read = runCatching { parseProduct("$json") }.getOrNull() ?: return null to message("settings.unreadable")
+        // By its address and its project: the file may give it a name that it does not run with yet, or another one.
+        fun DeliveryTrackerSettings.place() = apiUrl to project
+        val profile = if ("product" !in json) read.trackers.single() else read.trackers.find { it.deliveryTracker.place() == of.profile.deliveryTracker.place() } ?: return null to message("labels.notListed")
+        val index = if ("product" in json) trackersIn(json).map { trackerBoxes(it).name }.indexOf(profile.deliveryTracker.name) else null
         val refreshed = store.refreshTime(of.profile.deliveryTracker) ?: return null to message("labels.neverRead", message("refresh.button"))
-        return Read(json, labelWords(profile.copy(example = of.profile.example), json, store.workItemsOf(of)), refreshed) to null
+        val own = profile.copy(example = of.profile.example)
+        return Read(json, index, own, labelWords(own, conventionsOf(json, index), store.workItemsOf(of)), refreshed) to null
     }
 
-    suspend fun ApplicationCall.answer(status: HttpStatusCode, shown: Said?, sent: Parameters? = null, clashes: List<Pair<String, List<String>>> = emptyList()) {
-        val (read, why) = withContext(Dispatchers.IO) { read() }
+    suspend fun ApplicationCall.answer(of: Reached, status: HttpStatusCode, shown: Said?, sent: Parameters? = null, clashes: List<Pair<String, List<String>>> = emptyList()) {
+        val (read, why) = withContext(Dispatchers.IO) { read(of) }
         // Not from another machine, and only while what the file says waits for a restart (settings R4).
         val late = restarts && !fromAnotherMachine(this) && withContext(Dispatchers.IO) { savedProduct(file, product) }?.let { it != product } == true
-        respondHtml(status) { labelsPage(viewer, of, read, why, shown, late, sent, clashes) }
+        respondHtml(status) { labelsPage(viewer, of, trackers, read, why, shown, late, sent, clashes) }
     }
 
     routing {
-        get(LABELS_PAGE) { call.answer(HttpStatusCode.OK, notice.take()) }
+        get(LABELS_PAGE) {
+            val of = named(call.request.queryParameters) ?: return@get call.respond(HttpStatusCode.NotFound)
+            call.answer(of, HttpStatusCode.OK, notice.take())
+        }
         post(LABELS_PAGE) {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
             if (file == null) return@post call.respond(HttpStatusCode.NotFound)
-            if (withContext(Dispatchers.IO) { stored() }?.containsKey("product") == true) return@post call.respond(HttpStatusCode.Conflict)
             // Two fields a row: beyond the 1000 that Ktor reads by default, the last rows and the themes would be dropped.
             // A literal "+" is sent as "%2B": a bare one is a space.
             val fields = parseQueryString(call.receiveText().replace("+", "%20"), limit = FIELDS)
-            val read = withContext(Dispatchers.IO) { read() }.first ?: return@post call.seeOther(LABELS_PAGE)
+            val of = named(fields) ?: return@post call.respond(HttpStatusCode.NotFound)
+            // The page says why there is nothing to save, a tracker that the file no longer lists among others.
+            val read = withContext(Dispatchers.IO) { read(of) }.first ?: return@post call.seeOther(of.labelsPage)
             val words = read.words
             // A field or a value that the page does not offer is ignored.
             val offered = (listOf(NO_MEANING) + STATE_MEANINGS + (1..words.levels).map(::priority)).toSet()
             val sent = byLabel(fields)
             val choices = words.rows.mapNotNull { row -> sent[row.label]?.takeIf { it in offered }?.let { row.label to it } }.toMap()
             val clashes = words.clashes(choices)
-            if (clashes.isNotEmpty()) return@post call.answer(HttpStatusCode.BadRequest, null, fields, clashes)
+            if (clashes.isNotEmpty()) return@post call.answer(of, HttpStatusCode.BadRequest, null, fields, clashes)
             val said = withContext(Dispatchers.IO) {
-                val running = parseProfile(Files.readString(file)).copy(example = of.profile.example)
-                val next = saveLabels(running, read.file, words, choices, fields["themes"])
+                val next = read.saved(saveLabels(read.profile, read.conventions, words, choices, fields["themes"]))
                 if (next == read.file) return@withContext Said(message("settings.unchanged"), false)
                 try {
                     val text = profileText(next)
-                    parseProfile(text)
+                    parseProduct(text).served()
                     writeProfile(file, text)
                     Said(message(if (savedProduct(file, product) != product) "settings.saved" else "settings.saved.inUse"), false)
                 } catch (e: ProfileException) {
@@ -310,7 +347,7 @@ internal fun Application.labelWordsPage(
                 }
             }
             notice.set(said)
-            call.seeOther(LABELS_PAGE)
+            call.seeOther(of.labelsPage)
         }
     }
 }

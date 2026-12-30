@@ -51,7 +51,7 @@ internal fun FlowContent.writtenWords(words: List<ExampleWord>, profile: Profile
     p { +message("dryRun.words") }
     ul {
         for ((key, held) in words.groupBy { it.key }) li {
-            if (profile.changedBy(viewer)) a(href = "/settings#${fieldOf(key)}") { code { +key } } else code { +key }
+            if (changesTheProfile(viewer)) a(href = profile.settingAddress(key)) { code { +key } } else code { +key }
             +"${colon()}${held.joinToString(", ") { it.text }}"
         }
     }

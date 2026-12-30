@@ -98,7 +98,7 @@ val TRACKER_RULES: List<ProfileRule> = listOf(
 /** The most trackers a product lists (product R1). */
 const val MAX_TRACKERS = 20
 
-private const val DELIVERY = "delivery"
+internal const val DELIVERY = "delivery"
 private const val REQUESTS = "requests"
 private const val LISTED = "product.trackers"
 private const val STEERING_SECTION = "steeringSection"
@@ -126,7 +126,7 @@ private val REQUESTS_CONTEXT = setOf("followedFields", "solvableStatuses", "vers
 /** One tracker as the profile lists it, once its own keys are checked. */
 private class Listed(val at: String, json: JsonObject) {
     val name = json.text("name")
-    val role = json.text("role").ifEmpty { DELIVERY }
+    val role = roleOf(json)
     val access = if (json.text("access") == "write") Access.WRITE else Access.READ
     val parts = (json["parts"] as? JsonArray)?.let { chosen -> Part.entries.filter { JsonPrimitive(it.key) in chosen }.toSet() } ?: DEFAULT_PARTS.getValue(role)
 
@@ -149,6 +149,9 @@ private val NOTHING = JsonObject(emptyMap())
 private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.content.orEmpty()
 
 private fun JsonObject.on(key: String) = (this[key] as? JsonPrimitive)?.booleanOrNull
+
+/** The role of a [tracker] of the list, "delivery" when it says none. */
+internal fun roleOf(tracker: JsonObject): String = tracker.text("role").ifEmpty { DELIVERY }
 
 /**
  * The boxes of one tracker of a profile that reads (settings R14): its [name], the parts it takes part in ([ticked]),
@@ -308,6 +311,6 @@ private fun listed(product: JsonElement): List<Listed> {
 }
 
 /** This object with those of [context] over it, key by key (product R5): a list or a text replaces the whole one. */
-private fun JsonObject.under(context: JsonObject): JsonObject = JsonObject(
+internal fun JsonObject.under(context: JsonObject): JsonObject = JsonObject(
     this + context.mapValues { (key, value) -> (this[key] as? JsonObject)?.let { own -> (value as? JsonObject)?.let(own::under) } ?: value },
 )

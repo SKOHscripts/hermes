@@ -1321,8 +1321,8 @@ class ProductPagesTest {
         pages(product, reached(product)) { client ->
             val html = client.get("/to-do").bodyAsText()
             val said = html.substringAfter("<div id=\"left-out\">").substringBefore("</div>")
-            assertEquals("app: 1 open work item is left out of this page by a label: epic (1). site: 1 open work item is left out of this page by a label: epic (1).", visible(said))
-            assertEquals(listOf("/work-items?label=epic&amp;tracker=app"), Regex("href=\"([^\"]+)\"").findAll(said).map { it.groupValues[1] }.toList())
+            assertEquals("app: 1 open work item is left out of this page by a label: epic (1). Settings site: 1 open work item is left out of this page by a label: epic (1). Settings", visible(said))
+            assertEquals(listOf("/work-items?label=epic&amp;tracker=app", "/settings#v:workQueues.leftOut", "/settings#v:workQueues.leftOut"), Regex("href=\"([^\"]+)\"").findAll(said).map { it.groupValues[1] }.toList())
             val list = visible(planCopy(html))
             assertTrue("6 open work items: 4 next to start · 0 waiting · 2 left out (epic)" in list, list)
             assertEquals(listOf(false, true, false), names.map { "Item 2 of $it" in list })
@@ -1583,8 +1583,7 @@ class ProductPagesTest {
             }
             answers
         }
-        // The link to the page of the labels is the one thing that a list of trackers does not have (label-words R2).
-        assertEquals(answers[1].map { it.replace(" <a href=\"/settings/labels\">Say what your labels mean</a>", "") }, answers[0])
+        assertEquals(answers[1], answers[0])
         for (page in answers[0].filter { "<html" in it }) assertFalse("Tracker" in page || "app#1" in page || "Not in this page" in page || "tracker=" in page, page)
         assertTrue(answers[0][3].drop(1).startsWith("number;title;"), answers[0][3])
     }

@@ -2,7 +2,7 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.NoAnswer
 import com.skohscripts.hermes.core.TrackerError
-import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.addressToWrite
 import com.skohscripts.hermes.providers.tokenScope
@@ -13,9 +13,11 @@ private const val NETWORK_PAGE = "${DOCUMENTATION}about/use/#on-a-company-networ
 /** What a person is to do, in a sentence that stands alone, with the [place] that does it: for who has the [right], or in the user pages when it asks for none (providers R46); [link] words the link otherwise (backlog R17). */
 internal class Advice(val text: String, val place: String? = null, val right: Permission? = null, val link: String? = null)
 
-/** What a page says of the [profile] just saved, whose address may be that of web pages (settings R3). */
-internal fun addressAdvice(profile: Profile): List<Advice> =
-    listOfNotNull(profile.deliveryTracker.addressToWrite?.let { Advice(message("advice.address", it), "/settings#${fieldOf("deliveryTracker.apiUrl")}", Permission.ADMIN_SETTINGS) })
+/** What a page says of the [product] just saved, of which an address may be that of web pages (settings R3). */
+internal fun addressAdvice(product: Product): List<Advice> = product.trackers.mapNotNull { one ->
+    val name = one.deliveryTracker.name
+    one.deliveryTracker.addressToWrite?.let { Advice((if (name.isEmpty()) "" else "$name${colon()}") + message("advice.address", it), one.settingAddress("deliveryTracker.apiUrl"), Permission.ADMIN_SETTINGS) }
+}
 
 /** What to do about the [error] that stopped a reading of this tracker (providers R46), `null` for one that nothing here repairs. */
 internal fun Reached.whatToDo(error: TrackerError): Advice? {
@@ -23,9 +25,7 @@ internal fun Reached.whatToDo(error: TrackerError): Advice? {
     fun advice(key: String, vararg of: Any, place: String? = null, right: Permission? = null) = Advice(said(message(key, *of)), place, right)
     fun token(key: String, vararg of: Any) = advice(key, *of, place = "/settings#secrets", right = Permission.OWN_SETTINGS)
     fun variables(key: String, vararg of: Any) = advice(key, *of, place = NETWORK_PAGE)
-    // A profile that lists its trackers has no form: the page says how to change it (settings R2).
-    fun field(name: String, key: String, vararg of: Any) =
-        advice(key, *of, place = if (settings.name.isEmpty()) "/settings#${fieldOf("deliveryTracker.$name")}" else "/settings", right = Permission.ADMIN_SETTINGS)
+    fun field(name: String, key: String, vararg of: Any) = advice(key, *of, place = profile.settingAddress("deliveryTracker.$name"), right = Permission.ADMIN_SETTINGS)
     val webPages = settings.addressToWrite?.let { field("apiUrl", "advice.address", it) }
     return when (error) {
         is TrackerError.NoToken -> token("advice.noToken")

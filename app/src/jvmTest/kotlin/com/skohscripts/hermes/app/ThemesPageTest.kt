@@ -215,14 +215,14 @@ class ThemesPageTest {
         }
     }
 
-    /** settings R10: both pages of a profile without theme labels lead to their box, or to that of the object around it when the profile leaves it out; one that lists its trackers has no form to lead to. */
+    /** settings R10: both pages of a profile without theme labels lead to their box, or to that of the object around it when the profile leaves it out, one that lists its trackers too. */
     @Test
     fun leadsToTheSettingItLacks() {
         val unnamed = profile.copy(dependencies = profile.dependencies!!.copy(themes = null))
         for ((other, link) in listOf(
             unnamed to " <a href=\"/settings#has:dependencies.themes\">Settings</a>",
             profile.copy(dependencies = null) to " <a href=\"/settings#has:dependencies\">Settings</a>",
-            unnamed.copy(deliveryTracker = unnamed.deliveryTracker.copy(name = "app")) to "",
+            unnamed.copy(deliveryTracker = unnamed.deliveryTracker.copy(name = "app")) to " <a href=\"/settings#has:dependencies.themes\">Settings</a>",
         )) for (address in listOf("/themes", "/themes/one")) page(address, other) { html ->
             assertParts(html, "gives their prefix and their separator.$link</p>")
         }

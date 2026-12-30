@@ -45,7 +45,7 @@ internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notic
             val tip = tips?.takeIf { quiet && walk == null && proposed == null && !installation.noToken }?.card(call)
             val (cards, bearsNoState) = today?.cards(call) ?: (emptyList<TodayCard>() to null)
             // One thing asked at a time (skeleton R37): the sentence, which stays until it is dealt with, gives way to a tip, which is answered once.
-            val asksForLabels = bearsNoState?.takeIf { quiet && walk == null && proposed == null && tip == null && !installation.noToken && !installation.neverRead && today!!.trackers.first().profile.changedBy(viewer) }
+            val asksForLabels = bearsNoState?.takeIf { quiet && walk == null && proposed == null && tip == null && !installation.noToken && !installation.neverRead && changesTheProfile(viewer) }
             val since = call.request.queryParameters["since"].takeIf { it == "friday" || it == "week" }.orEmpty()
             val moved = today?.moved(viewer, since)
             val read = if (today == null || !viewer.mayRead("/work-items")) emptyList() else today.trackers.map { it to today.refreshedAt(it) }
@@ -68,10 +68,10 @@ internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notic
                     tip?.let { tipCard(it) }
                     whatFillsThePages(installation, viewer)
                     if (installation.noToken || installation.neverRead) demoButton(installation, viewer, "/")
-                    asksForLabels?.let {
+                    asksForLabels?.let { (said, of) ->
                         p {
-                            +"$it "
-                            a(href = LABELS_PAGE) { +message("labels.link") }
+                            +"$said "
+                            a(href = of.labelsPage) { +message("labels.link") }
                         }
                     }
                     cards.forEach { todayCard(it) }

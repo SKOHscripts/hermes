@@ -208,8 +208,8 @@ class ToDoPageTest {
             example.copy(dependencies = example.dependencies!!.copy(workflowStates = emptyList()), workQueues = ready) to states + link("v:dependencies.workflowStates"),
             example.copy(workQueues = null) to queues + link("has:workQueues"),
             example.copy(workQueues = WorkQueueSettings()) to queues + link("has:workQueues.stateQueues"),
-            // A profile that lists its trackers has no form on "Settings".
-            example.copy(workQueues = null, deliveryTracker = example.deliveryTracker.copy(name = "app")) to queues,
+            // A profile that lists its trackers has the same fields.
+            example.copy(workQueues = null, deliveryTracker = example.deliveryTracker.copy(name = "app")) to queues + link("has:workQueues"),
         )) pages(profile) { client ->
             val html = client.get("/to-do").bodyAsText().replace(Regex(">\\s+<"), "><")
             assertTrue("<p>$said</p><section class=\"card\"" in html, "$said\n$html")
@@ -228,7 +228,7 @@ class ToDoPageTest {
         assertEquals("<p></p>", linked(Permission.ADMIN_SETTINGS, demo = true))
     }
 
-    /** label-words R2: while no open work item bears a state of the profile, "To do" says so and leads to the page of the labels; the sentence alone without the right or for a list of trackers, neither on a shared view, nothing once a state is borne. */
+    /** label-words R2: while no open work item bears a state of the profile, "To do" says so and leads to the page of the labels; that of this tracker when there are several; the sentence alone without the right, neither on a shared view, nothing once a state is borne. */
     @Test
     fun leadsToTheLabelsWhileNoStateIsBorne() {
         val said = "None of the 2 open work items bears a state of the profile."
@@ -237,8 +237,9 @@ class ToDoPageTest {
         pages { client -> assertTrue("<p>$said$link</p>" in client.get("/to-do").bodyAsText().replace(Regex(">\\s+<"), "><")) }
         pages(example.copy(deliveryTracker = example.deliveryTracker.copy(name = "app"))) { client ->
             val html = client.get("/to-do").bodyAsText()
-            assertTrue(said in html && "/settings/labels" !in html, html)
+            assertTrue("$said$link" in html.replace(Regex(">\\s+<"), "><"), html)
         }
+        assertEquals("/settings/labels?tracker=lib", Reached(example, tracker, writing(example, store), name = "lib").labelsPage)
         // Nothing where an item without state is ready (product R14).
         pages(example.copy(workQueues = WorkQueueSettings(withoutState = "nextToStart"))) { client -> assertFalse("bears a state" in client.get("/to-do").bodyAsText()) }
         cache(item(1, "state::doing"), item(2))

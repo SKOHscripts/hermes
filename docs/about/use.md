@@ -182,10 +182,12 @@ HERMES only reads a repository of GitHub named in `deliveryTracker`. To let it w
 3. Quit HERMES and start it again. Its dry run is on until you turn it off, as after a
    [first start](#first-start).
 
-You then change this profile in its file, except for what each tracker takes part in. For a profile with `product`, the
-page "Settings" has one box for each part (work items, "To do", releases, weekly report, load by person, links) and for
-each tracker, and "Save the parts" writes the key `parts` of the trackers without touching the rest of the file. A part
-that HERMES cannot feed from a tracker is greyed. The file as it was is next to it, with ".bak" after its name.
+You then change this profile on the page "Settings", like any other, from version 1.5.0. It starts with the trackers: one
+box for each part (work items, "To do", releases, weekly report, load by person, links) and for each tracker, and "Save
+the parts" writes the key `parts` of the trackers without touching the rest. A part that HERMES cannot feed from a tracker
+is greyed. The address of a tracker and its own settings, in its `context`, are changed in the file. When
+your trackers name their labels each their own way, "Say what your labels mean" has one page for each. The file as it was
+is next to it, with ".bak" after its name.
 
 HERMES does on GitHub what it does on GitLab, with these differences. A milestone has no start date there. HERMES reads
 the "relates to" links of an issue but cannot add nor remove one, as GitHub offers no way to: a "blocked by" link goes
@@ -703,7 +705,6 @@ in the address of the report, and a shared view shows none.
 
 The "Load" page, from version 1.5.0, answers one question: can what is assigned fit in the next weeks, and if not, what can be
 taken out? It is off until you set `learning.load` to "yes" on the "Settings" page, with learning on, and it asks for a right of its own.
-When your product has several trackers, set it to `true` in the file of the profile, which that page names.
 Each person has one line, in alphabetical order: their open work items, the work that remains on them, in working days, and the
 working days they have in the next 4 weeks (`learning.loadWeeks`, from 1 to 12), without the holidays. Each work item
 counts for one ordinary stay in the state where somebody works on it, by the past ones of your project. "Above capacity" says
