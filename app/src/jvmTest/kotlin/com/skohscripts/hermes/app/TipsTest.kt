@@ -27,6 +27,7 @@ import io.ktor.server.application.install
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.lang.module.ModuleDescriptor.Version
 import java.time.LocalDate
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -35,6 +36,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+/** What HERMES 1.3.0 had, the version of these tests: what a later one brings is no news of theirs. */
+private val CATALOGUE = FEATURES.filter { feature -> feature.since.let { it == null || Version.parse(it) <= Version.parse("1.3.0") } }
 
 class TipsTest {
     private val folder = createTempDirectory("tips-test")
@@ -56,7 +60,7 @@ class TipsTest {
     private fun answers(json: String, role: String = "") = store.saveSetting("", "", "guide:$role", json)
 
     private fun guided(
-        version: String = "1.3.0", features: List<Feature> = FEATURES, byDefault: Boolean = true, forced: Boolean = false, profile: Profile = this.profile,
+        version: String = "1.3.0", features: List<Feature> = CATALOGUE, byDefault: Boolean = true, forced: Boolean = false, profile: Profile = this.profile,
         trackers: List<Reached> = listOf(Reached(profile, InMemoryTracker(emptyList()), DryRun(store, profile.deliveryTracker, forced, byDefault))), test: suspend (HttpClient) -> Unit,
     ) = testApplication {
         application {
@@ -315,7 +319,7 @@ class TipsTest {
         for (role in listOf("Admin", "reader")) answers("""{"step":"over","day":"2026-01-01","seen":"1.0.0"}""", role)
         val (admin, reader) = listOf("Admin", "reader").map { "$SESSION_COOKIE=${roles.cookie(it)}" }
         guided { client ->
-            val brought = FEATURES.filter { it.since != null && Need.SEVERAL_TRACKERS !in it.needs && Need.LISTED !in it.needs }
+            val brought = CATALOGUE.filter { it.since != null && Need.SEVERAL_TRACKERS !in it.needs && Need.LISTED !in it.needs }
             val names = brought.take(3).joinToString(", ") { it.name }
             val more = if (brought.size > 3) ", and ${brought.size - 3} more" else ""
             assertEquals("${whole}$names$more Show me Later Do not show again", client.tip(admin))
@@ -323,7 +327,7 @@ class TipsTest {
             assertTrue(read!!.startsWith(whole) && "Edit" !in read && "Close" !in read, read)
         }
         // A skipped version: both, under the latest.
-        val two = FEATURES.filter { it.since != null } + Feature("demo", command = "hermes --demo", since = "1.3.0")
+        val two = CATALOGUE.filter { it.since != null } + Feature("demo", command = "hermes --demo", since = "1.3.0")
         guided(features = two) { assertTrue(it.tip(admin)!!.startsWith("New in HERMES 1.3.0 ")) }
         for (seen in listOf("""{"step":"over","day":"2026-01-01","seen":"1.3.0"}""", """{"step":"over","day":"2026-01-01"}""")) {
             answers(seen, "Admin")

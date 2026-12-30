@@ -212,7 +212,7 @@ class RecordRulesTest {
             forecastsOf(rows, today),
         )
         assertEquals(emptyList(), forecastsOf(emptyList(), today))
-        val corrected = CorrectedDates(LocalDate(2026, 7, 6), LocalDate(2026, 11, 2), null, 60, Correction(emptyList(), 0))
+        val corrected = CorrectedDates(LocalDate(2026, 7, 6), LocalDate(2026, 11, 2), null, 60, Correction(emptyList(), 0), LocalDate(2026, 3, 18))
         val both = forecastsOf(rows, today) { row -> corrected.takeIf { row.release == "0.2" } }
         assertEquals(listOf("2026-07-06" to "2026-11-02", null to null), both.map { it.correctedP50 to it.correctedP85 })
     }

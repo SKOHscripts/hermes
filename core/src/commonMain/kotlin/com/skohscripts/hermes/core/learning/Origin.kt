@@ -1,7 +1,6 @@
 package com.skohscripts.hermes.core.learning
 
 import com.skohscripts.hermes.core.forecast.Readiness
-import kotlinx.datetime.daysUntil
 
 /** A figure of a release whose origin a page gives (machine-learning R66), in the order of the pages. */
 enum class ReleaseFigure { PROJECTED_END, FORECAST, CHANCE, CORRECTED_DATES, CORRECTED_CHANCE }
@@ -29,10 +28,7 @@ fun figuresOf(row: Readiness, corrected: CorrectedDates?): List<ReleaseFigure> =
 )
 
 /** What the corrected chance of the release of [row] is worth (machine-learning R65); `null` without one, or when its due date is not to come. */
-fun chanceWorth(row: Readiness, corrected: CorrectedDates?, past: Past): ChanceWorth? {
-    val said = corrected?.chance ?: return null
-    return row.dueDate?.let { row.projectedFrom.daysUntil(it) }?.takeIf { it > 0 }?.let { past.worth(said, it) }
-}
+fun chanceWorth(row: Readiness, corrected: CorrectedDates?, past: Past): ChanceWorth? = corrected?.let { dates -> row.dueDate?.let { past.worth(dates, it) } }
 
 /**
  * The origin of each of the [figures] of a page (machine-learning R66), the corrected ones resting on

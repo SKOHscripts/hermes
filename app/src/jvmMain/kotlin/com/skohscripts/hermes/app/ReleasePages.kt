@@ -38,8 +38,10 @@ import com.skohscripts.hermes.core.forecast.teamThroughput
 import com.skohscripts.hermes.core.forecast.versionOverlaps
 import com.skohscripts.hermes.core.forecast.weeklyThroughputSamples
 import com.skohscripts.hermes.core.learning.BaseProject
+import com.skohscripts.hermes.core.learning.ChanceWorth
 import com.skohscripts.hermes.core.learning.CorrectedDates
 import com.skohscripts.hermes.core.learning.Past
+import com.skohscripts.hermes.core.learning.WeekShare
 import com.skohscripts.hermes.core.learning.correctedDates
 import com.skohscripts.hermes.core.learning.correction
 import com.skohscripts.hermes.core.learning.figuresOf
@@ -204,16 +206,20 @@ internal fun barState(risk: Risk) = when (risk) {
  * the past, `null` on a shared page (machine-learning R64).
  */
 internal class VersionDashboard(
-    val releases: Releases, val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?, val tracker: String? = null, val learned: Learned? = null,
+    val releases: Releases, val row: Readiness, val last: BurnPoint?, val chart: BurnupChart?, val gate: GoNoGo?, val tracker: String? = null, val learned: Learned? = null, asked: Asked = Asked(),
 ) {
     // Computed with the dashboard, off the request thread.
     val corrected: CorrectedDates? = learned?.corrected(releases, row)
+
+    /** The share that ends each week, as far as the latest date of the page, and what the chance by the day asked was worth (machine-learning R48). */
+    val weeks: List<WeekShare> = corrected?.let { dates -> dates.byWeek(listOfNotNull(dates.p50, dates.p85, row.forecastP50, row.forecastP85, row.dueDate).max()) }.orEmpty()
+    val dayWorth: ChanceWorth? = corrected?.let { dates -> asked.day?.let { learned!!.replayed!!.past.worth(dates, it) } }
 }
 
 /** The dashboard of [release] on [today]; `null` when no milestone and no work item bears that title (forecast R17). */
 internal fun versionDashboard(
     profile: Profile, release: String, items: List<WorkItem>, milestones: List<Milestone>, today: LocalDate, durations: List<StateDuration>, historyRead: Boolean, snapshots: List<BurnPoint>,
-    tracker: String? = null, links: TrackerLinks? = null, learned: Learned? = null,
+    tracker: String? = null, links: TrackerLinks? = null, learned: Learned? = null, asked: Asked = Asked(),
 ): VersionDashboard? {
     val releases = releases(profile, items, milestones, today, durations, historyRead)
     val row = releases.rows.firstOrNull { it.release == release } ?: return null
@@ -224,7 +230,7 @@ internal fun versionDashboard(
         val numbers = own.map { it.number }.toSet()
         goNoGo(all.filter { it.id in numbers }, all, dependencies.nearFinalStates, row.dueDate, row.slip(row.projectedEnd))
     }
-    return VersionDashboard(releases, row, series.lastOrNull(), burnupChart(series, today, row.dueDate, row.projectedEnd, row.forecastP50, row.forecastP85), gate, tracker, learned)
+    return VersionDashboard(releases, row, series.lastOrNull(), burnupChart(series, today, row.dueDate, row.projectedEnd, row.forecastP50, row.forecastP85), gate, tracker, learned, asked)
 }
 
 private fun points(line: List<ChartPoint>) = line.joinToString(" ") { "${it.x},${it.y}" }
@@ -275,7 +281,7 @@ private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section(
 }
 
 /** What the page of a release shows of [dashboard] under its title (forecast R17 to R20, R35). */
-internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section("dashboard") {
+internal fun FlowContent.versionDashboard(address: String, dashboard: VersionDashboard, asked: Asked) = section("dashboard") {
     val row = dashboard.row
     val milestone = row.milestone
     // The line under the title: the risk first, then the dates of the milestone and the way to the tracker.
@@ -297,6 +303,7 @@ internal fun FlowContent.versionDashboard(dashboard: VersionDashboard) = section
     }
     milestone?.description?.let(::plainText)?.takeIf { it.isNotEmpty() }?.let { p { +it } }
     dashboardFigures(dashboard)
+    byWhen(address, dashboard, asked)
     dashboard.learned?.let { originPanel(dashboard.releases, it, figuresOf(row, dashboard.corrected), dashboard.corrected?.correction, dashboard.corrected?.let { dates -> row to dates }) }
 
     h2 { +message("dashboard.states") }

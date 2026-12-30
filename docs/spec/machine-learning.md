@@ -277,9 +277,25 @@ a person applies.
   dates stand alone (R64). Rewritten on 2026-12-26 (decision 0018): the trials by work item, which gave this date
   before, are now R70.
 - **R48.** (ML2) When the end of a release is shown, learned (R21) or corrected (R64), the page gives, on request,
-  what its range is made of: the share that would end in each week if this release missed as the past ones did, as
-  bars with their value written; P10, P50 and P85 as dates; the chance of being done by a date the person enters; the
-  number of past releases, and how many come from other projects.
+  what its range is made of, if this release missed as the past ones did, in the folded panel "By when, really?". The
+  sentence on the correction (R64), above it, gives the number of past releases and how many come from other projects.
+  - **Three dates**, in one sentence: those that 10 %, 50 % and 85 % of the outcomes do not exceed (P10, P50, P85). A date
+    beyond the horizon (R64) is said "more than 10 years".
+  - **The chance to be done by a day** that the person types: the corrected chance of R65 for that day, with what such
+    chances were worth: "71 % chance to be done by 2026-05-20. Such chances held for 11 of 13 past releases.", or "Too few
+    past releases had such a chance to say what it is worth." under 5 of them. The day is in the address of the page, which
+    opens on the panel, and is kept nowhere. A day that is not after the one the forecast starts from gives "No chance to
+    be done by <day>: the forecast starts on <day>."; a text that is no day, "A date is written YYYY-MM-DD.".
+  - **The share of the outcomes that end in each week**, a week being named by its Monday: bars with their value written,
+    from the week the forecast starts in to that of the latest date of the page, among the P50 and the P85, current and
+    corrected, and the due date. Over 26 weeks, each bar holds as many weeks as it takes to have 26 bars at most. A last
+    bar, empty, holds what ends later. The due date, the current P50 and P85 and the corrected ones are marked with a
+    line and their name; a due date that has passed is said under the bars. The same figures are in a folded table, with
+    the share done by the end of each bar. A share is what the chance (R65) by the last day of its bar adds to that of the
+    bar before: the bars add up to 100 % and contradict no chance.
+  - A project without a delivered release has no corrected chance (R65), so neither shares nor question: the panel gives the
+    three dates, and says "The share of each week and the chance by a day come with the first delivered release of this
+    project: until then, its dates rest on public projects alone.".
 - **R49.** (ML2) When the person asks "What if" on a release, HERMES computes R21 again under one change, and gives
   the end and the chance of being late next to those of the release as it is: without the work items the person
   unticks; with another due date. A scenario is computed for the page and written nowhere. (Two scenarios withdrawn
@@ -1257,8 +1273,13 @@ the others are planned.
   (`ReleaseEndTest.kt::findsAKnownLaw`, `ReleaseEndTest.kt::moreWorkNeverEndsEarlier`,
   `ReleaseEndTest.kt::waitsForTwentyReleases`, `ReleaseEndTest.kt::givesTheChanceOfBeingLate`,
   `ReleaseEndTest.kt::givesTheChanceOfEachItem`).
-- R48, R49: the bars add up to 100 %; a scenario that changes nothing gives the same end, and removing work never
-  ends later (`ReleaseEndTest.kt::givesTheShareByWeek`, `ScenarioTest.kt::changesNothingWhenNothingChanges`,
+- R48: the bars add up to 100 % and agree with the chance, a range over 26 weeks, no share without a chance
+  (`CorrectedDatesTest.kt::givesTheShareByWeek`); the panel with its three dates, its marks, its table, a day asked, one
+  that has passed, a text that is no day, and a project without a delivered release
+  (`CorrectedDatesPageTest.kt::saysByWhenReally`); absent on a shared page
+  (`CorrectedDatesPageTest.kt::aSharedPageShowsNeither`).
+- R49: a scenario that changes nothing gives the same end, and removing work never
+  ends later (`ScenarioTest.kt::changesNothingWhenNothingChanges`,
   `ScenarioTest.kt::removingWorkNeverEndsLater`).
 - R64: the corrected dates of known misses; the public releases alone without a past, then beside the first one, with
   their sentences; no chance without a release of the project (R65); a short forecast that counts for more; the current
@@ -1395,7 +1416,8 @@ planned.
   `correction(past, project, day, release)` gives the `Correction` of a day (the misses that half of the past and 85 %
   of it did not exceed, what it rests on, the chance), `countedDays` what a forecast counts for, `multiplier` what the
   panel says a forecast is multiplied by, `correctedDates(row, samples, correction, holidays)` the dates of a release,
-  and `Past` what a figure was worth (`Worth`, `ChanceWorth`). `Origin.kt`: `figuresOf` lists the figures that a page
+  whose `chanceBy(day)` gives the chance by any day (R65) and `byWeek(until)` the share of each week (R48), and
+  `Past` what a figure was worth (`Worth`, `ChanceWorth`). `Origin.kt`: `figuresOf` lists the figures that a page
   shows, `origins` what each one was worth and what it does not know.
 - `storage`: `LearningStore.flow(tracker, project)` reads the work items as the forecasts do, without their texts, those
   not delivered and those that left the tracker, and `events(tracker, project, kinds)` their events.
@@ -1404,7 +1426,7 @@ planned.
   until the first one ends. A hash of what the replay reads of a project says whether it changed. `openRecord` takes what
   reads the milestones in the cache.
 - `OriginPanel.kt` of `app`: `learned(record, viewer)` is what a page knows of the past, nothing for a shared view;
-  `correctedFigures` and `originPanel` write it. `versionDashboard` and the page "Releases" compute the corrected dates
+  `correctedFigures` and `originPanel` write it, and `byWhen` of `ReleaseQuestions.kt` the panel of R48. `versionDashboard` and the page "Releases" compute the corrected dates
   with the readiness, on `Dispatchers.Default`.
 
 ### The record of a refresh, as built
@@ -1635,11 +1657,12 @@ version of its format.
 
 ### Traceability
 
-The first eleven rows exist; the others are planned.
+The first twelve rows exist; the others are planned.
 
 | Req. | Code | Tests |
 |------|------|-------|
 | R64, R65, R10 (the weights of the releases) | `PastReleases.kt`, `CorrectedDates.kt`, `Learning.sq`, `2.sqm`, `LearningStore.kt`, `app/Record.kt`, `OriginPanel.kt`, `ReleasePages.kt`, `ReleasePage.kt`, `MilestonesPage.kt` | `PastReleasesTest.kt`, `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt`, `LearningBaseTest.kt` |
+| R48 | `CorrectedDates.kt`, `ReleaseQuestions.kt`, `ReleasePages.kt`, `ReleasePage.kt` | `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt` |
 | R66 (the figures of a release), R45 (their error) | `Origin.kt`, `OriginPanel.kt`, `Features.kt` | `OriginTest.kt`, `CorrectedDatesPageTest.kt` |
 | R35 (the record, the base and its copies on the page), R8 ("Forget what was learned") | `LearningPage.kt`, `app/Record.kt`, `LearningStore.kt`, `Learning.sq`, `RoleGate.kt`, `ToDoView.kt`, `Main.kt` | `LearningPageTest.kt`, `LearningBaseTest.kt` |
 | R43 (a damaged base set aside) | `app/Record.kt`, `LearningStore.kt` | `BackupTest.kt` |
@@ -1655,7 +1678,7 @@ The first eleven rows exist; the others are planned.
 | R9, R10 (the examples) | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |
 | R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
 | R11 to R19, R45 to R47 | `Gate.kt`, `Calibration.kt`, `Resemblance.kt`, `Survival.kt`, `RelativeError.kt`, `Drift.kt`, `Answers.kt`, `app` (training) | `GateTest.kt`, `CalibrationTest.kt`, `ResemblanceTest.kt`, `ReproducibilityTest.kt`, `SurvivalTest.kt`, `LearningJobsTest.kt`, `RelativeErrorTest.kt`, `DriftTest.kt`, `AnswersTest.kt` |
-| R20 to R24, R48 to R50, R70 | `RemainingTime.kt`, `ReleaseEnd.kt`, `EffortForecast.kt`, `Scenario.kt`, `Progress.kt`, `Drift.kt` | `RemainingTimeTest.kt`, `ReleaseEndTest.kt`, `EffortForecastTest.kt`, `ScenarioTest.kt`, `ProgressTest.kt`, `DriftTest.kt` |
+| R20 to R24, R49, R50, R70 | `RemainingTime.kt`, `ReleaseEnd.kt`, `EffortForecast.kt`, `Scenario.kt`, `Progress.kt`, `Drift.kt` | `RemainingTimeTest.kt`, `ReleaseEndTest.kt`, `EffortForecastTest.kt`, `ScenarioTest.kt`, `ProgressTest.kt`, `DriftTest.kt` |
 | R66 (the scope growth, the learned figures, the proposals) | `Origin.kt`, `app` (every page with a figure or a proposal) | `OriginTest.kt` |
 | R67 to R69 | `Selection.kt`, `Examples.kt`, `TrainingPage.kt`, `Profile.kt` | `SelectionTest.kt`, `SelectionPageTest.kt`, `TrainingRecordTest.kt` |
 | R71 | `WorkableDay.kt`, `app` ("To do", the links, the form of a work item) | `WorkableDayTest.kt` |

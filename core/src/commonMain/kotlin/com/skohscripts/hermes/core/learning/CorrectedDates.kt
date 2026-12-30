@@ -10,6 +10,9 @@ import kotlin.math.pow
 import kotlin.math.round
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
 /** Under this many past releases given such a chance, what it was worth is not said (machine-learning R65). */
@@ -50,7 +53,8 @@ class Correction(read: List<Percentiles.Sample>, val own: Int, val others: Int =
     /** The base holds no delivered release: the public ones are alone. */
     val shipped: Boolean get() = own + others == 0
 
-    /** The misses that half of the past, then 85 % of it, did not exceed: they multiply what the forecast counts for. */
+    /** The misses that 10 % of the past, then half and 85 % of it, did not exceed: they multiply what the forecast counts for. */
+    val early: Double = Percentiles.weighted(misses, 0.1)!!
     val half: Double = Percentiles.weighted(misses, 0.5)!!
     val cautious: Double = Percentiles.weighted(misses, 0.85)!!
 
@@ -85,10 +89,56 @@ fun correction(past: List<PastRelease>, project: BaseProject, day: LocalDate, re
 }
 
 /**
- * The corrected dates of a release, `null` beyond the horizon, and its corrected chance to hold its due date
- * (machine-learning R64, R65), from its [median] time, in calendar days, and its [correction].
+ * The day that a forecast of [median] days made [from] a day ends on, corrected by a [miss] (machine-learning R64): the next
+ * working day for a day off, `null` beyond the horizon.
  */
-data class CorrectedDates(val p50: LocalDate?, val p85: LocalDate?, val chance: Int?, val median: Int, val correction: Correction)
+private fun end(from: LocalDate, median: Int, miss: Double, holidays: Set<LocalDate>): LocalDate? {
+    val days = corrected(median, miss)
+    if (days > HORIZON_WEEKS * DAYS_PER_WEEK) return null
+    val day = from.plus(days, DateTimeUnit.DAY)
+    return if (Workdays.isWorkday(day, holidays)) day else Workdays.addBusinessDays(day, 1, holidays)
+}
+
+/** The most bars that show the share of each week: over as many weeks, a bar holds several (machine-learning R48). */
+const val WEEK_BARS = 26
+
+/**
+ * The [share] of the outcomes, in whole %, that end in the [weeks] weeks from the Monday [from], and that of those that end
+ * [by] their last day (machine-learning R48). What ends later than every bar has no number of [weeks].
+ */
+data class WeekShare(val from: LocalDate, val weeks: Int?, val share: Int, val by: Int)
+
+/**
+ * The corrected dates of a release, `null` beyond the horizon, and its corrected chance to hold its due date
+ * (machine-learning R64, R65), from its [median] time, in calendar days, counted [from] a day, and its [correction].
+ */
+data class CorrectedDates(
+    val p50: LocalDate?, val p85: LocalDate?, val chance: Int?, val median: Int, val correction: Correction, val from: LocalDate, private val holidays: Set<LocalDate> = emptySet(),
+) {
+    /** The day that 10 % of the outcomes do not exceed (machine-learning R48). */
+    val p10: LocalDate? get() = end(from, median, correction.early, holidays)
+
+    /** The corrected chance to be done by [day] (machine-learning R48, R65); `null` for a project without a delivered release. */
+    fun chanceBy(day: LocalDate): Int? = correction.chance { miss -> end(from, median, miss, holidays)?.let { it <= day } == true }
+
+    /**
+     * The share of the outcomes that end in each week, from that of the start to that of the day [until], then the share of
+     * those that end later (machine-learning R48): what the chance by the end of a bar adds to that of the bar before, so that
+     * they add up to 100. Empty without a chance.
+     */
+    fun byWeek(until: LocalDate): List<WeekShare> {
+        val monday = from.minus(from.dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
+        val weeks = maxOf(0, monday.daysUntil(until)) / DAYS_PER_WEEK + 1
+        val held = (weeks + WEEK_BARS - 1) / WEEK_BARS
+        var before = 0
+        val bars = (0 until weeks step held).map { week ->
+            val start = monday.plus(week, DateTimeUnit.WEEK)
+            val by = chanceBy(start.plus(held * DAYS_PER_WEEK - 1, DateTimeUnit.DAY)) ?: return emptyList()
+            WeekShare(start, held, by - before, by).also { before = by }
+        }
+        return if (before == 100) bars else bars + WeekShare(bars.last().from.plus(held, DateTimeUnit.WEEK), null, 100 - before, 100)
+    }
+}
 
 /**
  * The corrected dates of the release of [row] on [today] (machine-learning R64), `null` when it has no forecast: the time
@@ -98,13 +148,9 @@ data class CorrectedDates(val p50: LocalDate?, val p85: LocalDate?, val chance: 
 fun correctedDates(row: Readiness, samples: List<Int>, correction: Correction, holidays: Set<LocalDate> = emptySet()): CorrectedDates? {
     if (row.forecastP50 == null) return null
     val median = monteCarloForecast(samples, row.remaining.toDouble()).p50?.times(DAYS_PER_WEEK) ?: return null
-    fun after(miss: Double): LocalDate? {
-        val days = corrected(median, miss)
-        if (days > HORIZON_WEEKS * DAYS_PER_WEEK) return null
-        val day = row.projectedFrom.plus(days, DateTimeUnit.DAY)
-        return if (Workdays.isWorkday(day, holidays)) day else Workdays.addBusinessDays(day, 1, holidays)
-    }
-    return CorrectedDates(after(correction.half), after(correction.cautious), row.dueDate?.let { due -> correction.chance { miss -> after(miss)?.let { it <= due } == true } }, median, correction)
+    fun after(miss: Double) = end(row.projectedFrom, median, miss, holidays)
+    val dates = CorrectedDates(after(correction.half), after(correction.cautious), null, median, correction, row.projectedFrom, holidays)
+    return dates.copy(chance = row.dueDate?.let(dates::chanceBy))
 }
 
 /**
@@ -142,6 +188,12 @@ class Past(val releases: List<PastRelease>) {
         val errors = pairs.map { (given, took) -> round(100.0 * abs(given - took) / took).toInt() }.sorted()
         fun error(percent: Int) = errors[Percentiles.rank(errors.size, percent) - 1]
         return Worth(pairs.count { (given, took) -> took <= given }, pairs.size, error(50), error(85))
+    }
+
+    /** What the chance that [dates] give to be done by [day] was worth (machine-learning R48, R65); `null` without a chance, or when no day is left before it. */
+    fun worth(dates: CorrectedDates, day: LocalDate): ChanceWorth? {
+        val said = dates.chanceBy(day) ?: return null
+        return dates.from.daysUntil(day).takeIf { it > 0 }?.let { worth(said, it) }
     }
 
     /** What the chances of the third of [said], for as many [days], were worth on the releases of the base (machine-learning R65). */
