@@ -202,8 +202,8 @@ class SyncPageTest {
             fun links(profile: Profile, viewer: Viewer?) = "<a " in createHTML().div { writtenWords(words, profile, viewer) }
             assertTrue(links(configured, null) && links(configured, Viewer("Lead", setOf(Permission.ADMIN_SETTINGS), open = false)))
             assertFalse(links(configured, Viewer("Reader", setOf(Permission.PROJECT_MANAGE, Permission.OWN_SETTINGS), open = false)))
-            // The page has no field for a profile that lists its trackers.
-            assertFalse(links(configured.copy(deliveryTracker = configured.deliveryTracker.copy(name = "app")), null))
+            // A profile that lists its trackers has these fields too.
+            assertTrue(links(configured.copy(deliveryTracker = configured.deliveryTracker.copy(name = "app")), null))
         }
     }
 
