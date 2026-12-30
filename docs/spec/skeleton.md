@@ -171,8 +171,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   | | "last synchronisation" | the project was synchronised | "Sync log" |
 
   - "blocked" counts the items of the waiting list and those of the queue "After unblocking", which the queue limit
-    cuts and does not uncount: "No blocked work item waits outside the queues." says that both are empty, for an item
-    whose blocker stands before it in a queue is still blocked.
+    cuts and does not uncount: "No work item marked as blocked is waiting." says that both are empty. An item that
+    waits for another without the blocked state is in neither: "To do" says what blocks it, on its own line.
   - Under the figures of "Steer", the fact of the first insight is said in one sentence, as "What HERMES sees" says
     it, one that counts over many work items only when there is no other (`insights.md` R3). Who may not read the work
     items has neither this figure nor this fact (`insights.md` R14).
