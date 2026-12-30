@@ -40,14 +40,17 @@ const val MEASURED_RELEASES = 15
 /** The projects that one measure compares at most, those with the most delivered releases (machine-learning R68). */
 const val MEASURED_PROJECTS = 10
 
-/** How many times the releases are drawn again for the interval of a gap, and the share left out on each side, one in 40. */
+/**
+ * How many times the releases are drawn again for the interval of a gap, and how many draws the intervals of one measure leave out
+ * on each side, one in 40, shared between its projects: more projects do not make a word given by chance more likely.
+ */
 private const val DRAWS = 2_000
 private const val LEFT_OUT = DRAWS / 40
 
 /** What a project brings to the dates of another (machine-learning R68), in a word. */
 enum class Brings { HELPS, HARMS, NOTHING, TOO_FEW }
 
-/** The mean loss of the corrected dates [with] a project and [without] it, lower being better, and the 95 % interval of the gap, from [low] to [high] (machine-learning R68). */
+/** The mean loss of the corrected dates [with] a project and [without] it, lower being better, and the interval of the gap, from [low] to [high] (machine-learning R68). */
 @Serializable
 data class Scores(val with: Double, val without: Double, val low: Double, val high: Double) {
     /** By how much a [gap] brings the dates closer, as a percentage of what they missed without the project; under 0, they are further. */
@@ -102,6 +105,7 @@ fun contributions(past: Past, project: BaseProject): Sequence<Contribution> {
         val gaps = pairs.map { (with, without) -> with - without }
         val random = Random(FORECAST_SEED)
         val means = List(DRAWS) { List(gaps.size) { gaps.random(random) }.average() }.sorted()
-        Contribution(other.id, cases.size, Scores(pairs.map { it.first }.average(), pairs.map { it.second }.average(), means[LEFT_OUT - 1], means[DRAWS - LEFT_OUT - 1]))
+        val out = LEFT_OUT / others.size
+        Contribution(other.id, cases.size, Scores(pairs.map { it.first }.average(), pairs.map { it.second }.average(), means[out - 1], means[DRAWS - out - 1]))
     }
 }

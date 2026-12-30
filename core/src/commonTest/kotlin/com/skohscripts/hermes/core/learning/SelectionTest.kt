@@ -73,6 +73,11 @@ class SelectionTest {
         assertEquals(Brings.NOTHING, Contribution("x", 20, Scores(0.5, 0.5, -0.1, 0.1)).brings)
         val many = (1..12).flatMap { taught(BaseProject(lib.tracker, "group/$it"), 2.0, it) }
         assertEquals((12 downTo 3).map { "tracker.example/group/$it" }, measured(many).map { it.project })
+        // Ten projects compared share the chance to be wrong that one has alone: the interval of the first is wider among them.
+        fun width(others: List<PastRelease>) = contributions(Past((1..20).map { past(app, it, if (it % 3 == 0) 4.0 else 1.0) } + others), app).first().scores!!.run { high - low }
+        val first = BaseProject(lib.tracker, "group/12")
+        val silent = (1..9).map { past(BaseProject(far.tracker, "group/$it"), 400, 1.0) }
+        assertTrue(width(taught(first, 40.0, 12) + silent) > width(taught(first, 40.0, 12)))
         // Without the project itself, nor what is out of its reach.
         assertEquals(emptyList(), contributions(Past(delivered(app, 20, 2.0) + taught(lib, 2.0), Selection(setOf(lib.id))), app).toList())
     }
