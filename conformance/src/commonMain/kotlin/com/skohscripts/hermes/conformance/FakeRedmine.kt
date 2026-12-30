@@ -49,6 +49,13 @@ class FakeRedmine(private val apiKey: String) {
             Fault.EndlessPages, null -> {}
         }
         if (method != "GET" && method != "PUT") return FakeResponse(405)
+        // A project is known by the name of its batch in what an address may hold (settings R20).
+        PROJECT.find(path)?.let { found ->
+            val held = requests.values.filter { it.batch.lowercase().replace(' ', '-') == found.groupValues[1] }
+            val name = held.firstOrNull()?.batch ?: return FakeResponse(404)
+            return FakeResponse(200, body = if (found.groupValues[2].isEmpty()) """{"project":{"id":1,"name":"$name"}}""" else """{"issues":[],"total_count":${held.size}}""")
+        }
+        if (path.endsWith("/issues.json")) return FakeResponse(200, body = """{"issues":[],"total_count":${requests.size}}""")
         val request = ISSUE.find(path)?.let { requests[it.groupValues[1].toLong()] } ?: return FakeResponse(404)
         if (method == "PUT") {
             val change = (Json.parseToJsonElement(body.orEmpty()) as? JsonObject)?.get("issue") as? JsonObject
@@ -93,5 +100,6 @@ class FakeRedmine(private val apiKey: String) {
 
     private companion object {
         val ISSUE = Regex("/issues/(\\d+)\\.json$")
+        val PROJECT = Regex("/projects/([^/]+?)(/issues)?\\.json$")
     }
 }

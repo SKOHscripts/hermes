@@ -18,7 +18,7 @@ class WordsTest {
 
     // Where the reader must find the object in the tracker, or reads what HERMES writes there.
     private val tracker = listOf("settings.help.", "run.", "held.", "preview.", "sync.run", "sync.step.", "product.lacks.")
-    private val past = listOf("backfill.", "learning.", "home.learning.", "feature.", "settings.help.learning", "unlock.startOver", "productRelease.growth.unread", "suggest.")
+    private val past = listOf("backfill.", "learning.", "home.learning.", "feature.", "settings.help.learning", "unlock.startOver", "productRelease.growth.unread", "suggest.", "trackers.history", "trackers.address.missing", "trackers.takeOut.stays")
 
     private val retired = listOf(
         Retired("en", "milestone", tracker),
@@ -28,7 +28,7 @@ class WordsTest {
             "settings.help.dependencies.releaseSuffix", "settings.help.dependencies.columns", "settings.help.dependencies.requestContext.fields",
             "settings.help.requestTracker.versionLabelPrefix", "settings.help.priorities.steeringBlock.version")),
         // "Issues" is the name of a permission of GitHub.
-        Retired("en", "issue", listOf("settings.secret.scope")),
+        Retired("en", "issue", listOf("settings.secret.scope", "trackers.token.github")),
         Retired("en", "ticket", emptyList()),
         Retired("fr", "ticket", emptyList()),
         // "history" is what is read in the tracker or recorded of the work items, never the page of the synchronisations.

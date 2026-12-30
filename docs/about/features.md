@@ -159,8 +159,10 @@ passwords, a role also needs the right that goes with a feature.
   Needs: your own project (not the demo).
 - **Say what your labels mean** (since 1.2.0): One page lists the labels of your work items: one press says what a label means, and the usual names are already filled in.\
   Needs: your own project (not the demo).
-- **Choose what each tracker takes part in** (since 1.2.0): For a profile that lists its trackers: one box for each part of the steering, for each tracker.\
-  Needs: your own project (not the demo), a profile that lists its trackers in `product`.
+- **Add a tracker** (since 1.5.0): Paste the address of a project of GitLab, GitHub or Redmine, test its token, and choose what HERMES does with it.\
+  Needs: your own project (not the demo).
+- **Choose what each tracker is used for** (since 1.2.0): The page of a tracker has one box for each use, whether HERMES may write there, its own conventions, and the way to take it out.\
+  Needs: your own project (not the demo).
 - **Give the tokens of the trackers**: A token lets HERMES read your project in your name; it stays in the keyring of your session.\
   Needs: your own project (not the demo).
 - **Encrypt the data with a passphrase**: Whoever gets a copy of the files of HERMES then reads nothing in them without the passphrase.\

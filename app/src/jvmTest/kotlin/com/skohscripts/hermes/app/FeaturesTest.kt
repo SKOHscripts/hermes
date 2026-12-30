@@ -48,11 +48,10 @@ class FeaturesTest {
     @Test
     fun saysTheFirstReason() {
         fun reason(id: String, here: Here, viewer: Viewer? = null) = here.refuses(FEATURES.single { it.id == id }, viewer)?.let { it.text to it.settings }
-        // The boxes of the parts are those of a profile that lists its trackers (settings R14), which has no other form.
-        assertEquals(listOf("load", "tracker-parts"), FEATURES.filter { installation(severalTrackers = true).refuses(it, null) != null }.map { it.id })
+        assertEquals(listOf("load"), FEATURES.filter { installation(severalTrackers = true).refuses(it, null) != null }.map { it.id })
         // With one tracker, the page "Product" is refused, and its feature is not listed at all (product R2).
         assertEquals("The profile has one delivery tracker" to null, reason("product", installation()))
-        assertEquals(listOf("one-list", "subjects", "product", "product-release", "past-releases", "product-dates", "same-work", "people", "tracker-parts"), FEATURES.map { it.id } - installation().listed(FEATURES).map { it.id }.toSet())
+        assertEquals(listOf("one-list", "subjects", "product", "product-release", "past-releases", "product-dates", "same-work", "people"), FEATURES.map { it.id } - installation().listed(FEATURES).map { it.id }.toSet())
 
         // Each installation has what the one above lacks, and lacks the rest.
         val steering = "steering-block"
@@ -87,7 +86,7 @@ class FeaturesTest {
         // A profile that lists its trackers has the same form, and its trackers in a place of their own.
         val listed = parseProduct("""{"name": "listed", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "https://gitlab.example.org/api/v4", "project": "example-group/example-project", "access": "write"}]}}""").trackers.single()
         assertEquals(null, reason("holidays", installation(listed)))
-        assertEquals("/settings#trackers" to "/settings#v:forecast.holidayCountry", listOf("auto-refresh", "holidays").map { id -> installation(listed).placeOf(FEATURES.single { it.id == id }) }.let { it[0] to it[1] })
+        assertEquals("/settings/trackers/app#v:refreshAfterHours" to "/settings#v:forecast.holidayCountry", listOf("auto-refresh", "holidays").map { id -> installation(listed).placeOf(FEATURES.single { it.id == id }) }.let { it[0] to it[1] })
         assertEquals(null, reason("tracker-parts", installation(listed)))
         assertEquals("The profile names no request tracker" to "/settings#trackers", reason("links", installation(listed)))
     }
@@ -205,7 +204,6 @@ class FeaturesTest {
         Need.RECORD -> "the record of the history (on by default)"
         Need.REQUEST_KEY -> "an API key for the request tracker"
         Need.SEVERAL_TRACKERS -> "several delivery trackers in the profile"
-        Need.LISTED -> "a profile that lists its trackers in `product`"
     }
 
     /** feature-guide R9: the page "Features" of the site has the features of the catalogue and no other, with the same texts, versions, keys and commands, and what each one needs, under the same headings and in the same order. */

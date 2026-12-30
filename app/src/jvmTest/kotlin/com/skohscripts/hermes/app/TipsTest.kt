@@ -347,7 +347,7 @@ class TipsTest {
         for (role in listOf("Admin", "reader")) answers("""{"step":"over","day":"2026-01-01","seen":"1.0.0"}""", role)
         val (admin, reader) = listOf("Admin", "reader").map { "$SESSION_COOKIE=${roles.cookie(it)}" }
         guided { client ->
-            val brought = CATALOGUE.filter { it.since != null && Need.SEVERAL_TRACKERS !in it.needs && Need.LISTED !in it.needs }
+            val brought = CATALOGUE.filter { it.since != null && Need.SEVERAL_TRACKERS !in it.needs }
             val names = brought.take(3).joinToString(", ") { it.name }
             val more = if (brought.size > 3) ", and ${brought.size - 3} more" else ""
             assertEquals("${whole}$names$more Show me Later Do not show again", client.tip(admin))

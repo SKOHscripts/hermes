@@ -45,7 +45,7 @@ class FeaturesPageTest {
     }
 
     /** What the table of an installation with one tracker lists (product R2). */
-    private val LISTED = FEATURES.filter { Need.SEVERAL_TRACKERS !in it.needs && Need.LISTED !in it.needs }
+    private val LISTED = FEATURES.filter { Need.SEVERAL_TRACKERS !in it.needs }
 
     private fun names(html: String) = lines(html).values.flatten().map { it.first }
 

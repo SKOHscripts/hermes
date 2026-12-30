@@ -194,7 +194,7 @@ class AdviceTest {
         }
     }
 
-    /** providers R46: in a product of several trackers the sentence names its tracker, and the link of a field leads to the trackers; what no setting repairs has nothing after its message. */
+    /** providers R46: in a product of several trackers the sentence names its tracker, and the link of a field leads to the page of this tracker; what no setting repairs has nothing after its message. */
     @Test
     fun namesTheTrackerAmongSeveral() {
         val lib = reached(Line("", "", null, answer = status(200)), "lib")
@@ -202,7 +202,7 @@ class AdviceTest {
             Triple(TrackerError.NoToken(), "lib: HERMES has no token for the tracker. Give it one.", TOKEN_FIELD),
             Triple(TrackerError.TokenWaits(), "lib: The token of the delivery tracker is stored, and HERMES uses it once it restarts.", "/settings"),
             Triple(TrackerError.TokenElsewhere(), "lib: The token was given for another address, and HERMES sends it nowhere else. Check the address of the tracker, then give the token again.", TOKEN_FIELD),
-            Triple(TrackerError.Unreachable("gitlab.example.org", NoAnswer.FAILED), "lib: gitlab.example.org refused the connection, or cut it. Check the network of this computer, then the address.", "/settings#trackers"),
+            Triple(TrackerError.Unreachable("gitlab.example.org", NoAnswer.FAILED), "lib: gitlab.example.org refused the connection, or cut it. Check the network of this computer, then the address.", "/settings/trackers/lib#v:apiUrl"),
         )) assertEquals(sentence to place, lib.whatToDo(error)?.let { it.text to it.place })
         for (error in listOf(TrackerError.WorkItemNotFound(4), TrackerError.MilestoneNotFound(4), TrackerError.TooMany("10,000 work items"), TrackerError.ReadOnly("lib"), TrackerError.DryRun())) {
             assertEquals(null, lib.whatToDo(error)?.text, error.message)

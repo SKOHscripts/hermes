@@ -133,7 +133,7 @@ class ProductLaunchTest {
             val shown = pages.associateWith { page(it) }
             val places = Regex("<dt><a href=\"([^\"#]*)#([^\"]*)\">").findAll(shown.getValue("/features").replace(Regex(">\\s+<"), "><")).map { it.destructured.let { (page, element) -> page to element } }.toList()
             assertTrue("/milestones" to "roadmap-app" in places, "$places")
-            assertEquals(emptyList(), places.filter { (page, element) -> " id=\"$element\"" !in shown.getValue(page) })
+            assertEquals(emptyList(), places.filter { (page, element) -> " id=\"$element\"" !in (shown[page] ?: page(page)) })
             // Without the right that it asks for, an address of one tracker would be open to every role (roles-permissions R10).
             val open = running.addresses().filter { "{name}" in it && permissionFor(HttpMethod.parse(it.substringBefore(' ')), it.substringAfter(' ')) == null }
             assertEquals(emptyList(), open)
@@ -202,7 +202,7 @@ class ProductLaunchTest {
         assertEquals(0 to 0, gitLab.writes.size to gitHub.writes.size)
     }
 
-    /** product R50: a tracker added to the profile of one serves once HERMES restarts from the page "Settings", which asks for its token; so do the parts that its boxes save (settings R14). */
+    /** product R50: a tracker added to the profile of one serves once HERMES restarts from the page "Settings", which asks for its token; so do the parts that the page of a tracker saves. */
     @Test
     fun restartsWithATrackerMore() = served { trackers ->
         product(trackers.app)
@@ -233,11 +233,12 @@ class ProductLaunchTest {
         }
         HttpClient { followRedirects = false }.use { client ->
             assertTrue("Not in this page, by the profile" !in client.get("$address/to-do").bodyAsText())
-            client.submitForm("$address/settings/parts", parameters {
-                append("tracker", "app")
-                appendAll("parts:app", Part.entries.map { it.key })
-                append("tracker", "site")
-                append("parts:site", "backlog")
+            val page = client.get("$address/settings/trackers/site").bodyAsText()
+            client.submitForm("$address/settings/trackers/site", parameters {
+                for (field in listOf("file", "v:name", "v:apiUrl", "v:project")) append(field, Regex("name=\"$field\"[^>]* value=\"([^\"]*)\"").find(page)!!.groupValues[1])
+                append("parts", "backlog")
+                append("dates", "yes")
+                append("do", "save")
             })
             assertEquals("Settings saved: restart HERMES to apply them.", noticeOf(client.get("$address/settings").bodyAsText()))
             client.submitForm("$address/restart", parameters { })

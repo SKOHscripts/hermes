@@ -144,6 +144,10 @@ class FakeGitHub(private val token: String) {
         if (name == "Histories") return histories(project, repository, asked.getValue("query").jsonPrimitive.content)
         val answer = when (name) {
             "Items", "Hierarchy", "NativeLinks", "LastComments" -> list("issues", issues())
+            "Project" -> return FakeResponse(
+                200, mapOf("X-OAuth-Scopes" to "read:org, repo"),
+                """{"data":{"repository":{"nameWithOwner":"$project","viewerPermission":"WRITE","issues":{"totalCount":${issues().size}}}}}""",
+            )
             "Labels" -> list("labels", repository.labels.map(::label))
             "Milestones" -> list("milestones", repository.milestones.map { milestone(it, "dueOn", "url", "OPEN" to "CLOSED") })
             "Members" -> list("assignableUsers", repository.members.map { member -> buildJsonObject { put("databaseId", member.id); put("login", member.username); put("name", member.name) } })

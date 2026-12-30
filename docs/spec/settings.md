@@ -1,20 +1,21 @@
 # Settings
 
-_Role: the settings page: where the settings of an installation live, the form that changes the profile, the
-secrets kept in the keyring, and the command that says what the keyring holds. Files covered:
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SettingsPage.kt`. Tests: `SettingsPageTest.kt`,
-`RolesPagesTest.kt`, `LaunchTest.kt`._
+_Role: the settings page: the trackers that HERMES reads and what it does with each, the form that changes the
+profile, the secrets kept in the keyring, and the command that says what the keyring holds. Files covered:
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SettingsPage.kt`, `TrackerPages.kt`, `TrackerFile.kt` of `core`,
+`ProjectAddress.kt` and `TrackerProbe.kt` of `providers`. Tests: `SettingsPageTest.kt`, `TrackerPagesTest.kt`,
+`TrackerFileTest.kt`, `ProjectAddressTest.kt`, `TrackerProbeTest.kt`, `RolesPagesTest.kt`, `LaunchTest.kt`._
 
 Status: the settings page, the secrets and the diagnostic implemented on 2026-12-19 (#155), the sentence of each
 setting on 2026-12-22 (#203), the key no longer used on 2026-12-27 (#288), one press that saves all on 2026-12-27
-(#346), what was refused at the top of the page on 2026-12-27 (#347), a secret that serves at once on 2026-12-27 (#348),
-the link of a page to the setting that it lacks (R10) on 2026-12-27 (#349), what a token must be (a part of R5) on
-2026-12-27 (#353), the boxes of the parts of each tracker (R14, #284), the tokens of several trackers (R16, #257) and
-the address that a secret was given for (R17, R18, #257) on 2026-12-28, the form of a profile that lists its trackers
-(R2, R10, R14, #461) on 2026-12-30, approved by the owner the same day with decision
-[0024](../decisions/0024-a-tracker-is-added-from-the-settings.md) ("carte blanche").
-The home page is `skeleton.md` R11. The profile, its keys and its checks are in `skeleton.md` and in the domain specs it
-names; the roles are in `roles-permissions.md`.
+(#346), what was refused at the top of the page on 2026-12-27 (#347), a secret that serves at once on 2026-12-27
+(#348), the link of a page to the setting that it lacks (R10) on 2026-12-27 (#349), what a token must be (a part of
+R5) on 2026-12-27 (#353), the boxes of the parts of each tracker (R14, #284), the tokens of several trackers (R16,
+#257) and the address that a secret was given for (R17, R18, #257) on 2026-12-28, the form of a profile that lists its
+trackers (R2, R10, #461) and the pages that add, change and take out a tracker (R14, R19 to R25, #461) on 2026-12-30,
+approved by the owner the same day with decision [0024](../decisions/0024-a-tracker-is-added-from-the-settings.md)
+("carte blanche"). The home page is `skeleton.md` R11. The profile, its keys and its checks are in `skeleton.md` and
+in the domain specs it names; the roles are in `roles-permissions.md`.
 Tickets: #23, #155, #203, #257, #288, #346, #347, #348, #349, #353, #461.
 
 ## 1. Business need
@@ -28,6 +29,11 @@ what is wrong, and never lose the profile that worked. Each person wants to stor
 terminal, and to know what the keyring holds when a start fails. Whoever reads a setting wants to know what it
 changes without opening a specification.
 
+On 2026-12-30 the owner wanted to add a tracker to HERMES 1.4.0 and found no way to do it in the settings. They asked for
+"a clear way to add a tracker" where "everything can be chosen individually", for a team that works in one tracker and
+follows another one for its links and its history. Nobody has to know the address of an API, the name of a key or the file
+of the profile for that.
+
 ### Users and roles
 
 - **The administrator** ("settings and roles") changes the profile.
@@ -38,11 +44,11 @@ changes without opening a specification.
 
 #### The settings page
 
-- **R1.** `GET /settings`, for "own settings", says where the settings live: the profile file and the data
-  folder. It then shows, in this order, for "settings and roles", the trackers of a profile that lists them (R14); the
-  secrets (R5); for "settings and roles", the profile (R2); the entry of the
-  applications menu (`desktop.md` R5); and, for "settings and roles", the encryption of the installation
-  (`encryption.md` R9, R11) and a link to the roles. One form holds all that its button saves: for "settings and roles"
+- **R1.** `GET /settings`, for "own settings", shows, in this order, for "settings and roles", the trackers (R19); the
+  sentence of R4; the secrets (R5); for "settings and roles", the profile (R2); the entry of the
+  applications menu (`desktop.md` R5); for "settings and roles", the encryption of the installation
+  (`encryption.md` R9, R11) and a link to the roles; and, last, where the settings live: the profile file and the data
+  folder. One form holds all that its button saves: for "settings and roles"
   the secrets and the profile are one form, whose button is "Save the settings" (R3). In a demo, which has no profile
   file and no keyring, it says "The demo has no settings to change." and shows no form (CFG-01, CFG-02, CFG-29).
   Above the sections of "Profile", the form starts with the link "Say what your labels mean" (`label-words.md` R2).
@@ -58,29 +64,29 @@ changes without opening a specification.
   (CFG-01), but for a list that the profile must hold and that may be empty, `categorisation.criteria`: it is written
   empty, and its field is not marked "(required)" as those of the other keys that the profile must hold. A profile that
   lists its trackers in `product` (`product.md` R1) has the same form, without the keys that name a tracker,
-  `deliveryTracker` and `requestTracker`: its trackers have a place of their own (R14). A save changes the other keys, and
+  `deliveryTracker` and `requestTracker`: its trackers have pages of their own (R22). A save changes the other keys, and
   leaves `product`, the `context` of each tracker among it, word for word. The form of a profile that names one tracker,
   sent once the file lists them, or the reverse, answers 409 and leaves the file as it is: it would name a tracker twice,
   or drop the list. When the
   file, of either form, holds a key that HERMES no longer uses (`skeleton.md` R6), a text under "Profile" says so: what
   replaces the key, that a save takes it out (R3), and which version of WALL-E still needs it.
 - **R3.** `POST /settings/profile`, for "settings and roles", builds a profile from the form and checks it as a
-  profile is checked at start, then does what the form asks of the secrets (R5), whatever became of the profile (CFG-25,
-  CFG-28).
+  profile is checked at start, then does what the form asks of the secrets (R5), whatever became of the profile
+  (CFG-25, CFG-28).
   - *Without problem*, it keeps the file as it was under its name followed by ".bak", writes the new file in one move,
     without the keys that HERMES no longer uses, and says the sentence of R4, followed by "Secrets: 1 stored, 0
     cleared." when the form held a secret or a ticked box. A form that says what the file already says leaves the file
     and its copy as they are; without any secret either, the page says "Nothing was changed."
-  - *When the address of the delivery tracker is that of web pages* (`providers.md` R47), it saves it all the same, asks
-    the tracker nothing, and the notice goes on with "The address of the tracker is that of its web pages, not of its
-    API. Write <address> in its place.", followed by a link to its field.
+  - *When the address of the delivery tracker is that of web pages* (`providers.md` R47), it saves it all the same,
+    asks the tracker nothing, and the notice goes on with "The address of the tracker is that of its web pages, not of
+    its API. Write <address> in its place.", followed by a link to its field.
   - *With a problem*, it leaves the file as it is and answers 400 with the form as it was sent. The page starts with a
     notice of failure (`application-theme.md` R27), "Nothing was saved: 2 settings are refused.", then one line for
-    each of these settings: its key, a link to its field, and what is expected there (`skeleton.md` R6); what is wrong in a tracker of the list leads to the
-    trackers (R14). Each problem
-    is under the field of its key too, and the sections that have one are opened. A page never sends a secret back, so
-    those typed are stored all the same, and the notice becomes "The profile was not saved: 2 settings are refused.
-    Secrets: 1 stored, 0 cleared." A number that is not one is a problem of its field, as any other.
+    each of these settings: its key, a link to its field, and what is expected there (`skeleton.md` R6); what is wrong
+    in a tracker of the list leads to the trackers (R19). Each problem is under the field of its key too, and the
+    sections that have one are opened. A page never sends a secret back, so those typed are stored all the same, and
+    the notice becomes "The profile was not saved: 2 settings are refused. Secrets: 1 stored, 0 cleared." A number
+    that is not one is a problem of its field, as any other.
   - *When the name of the profile changes*, the secrets that the keyring holds under the former name are copied under
     the new one, where the next start looks for them; an account that already holds a secret keeps it. A secret typed
     in the same form goes under the new name, whatever is there, and a box "Clear" clears the one of the former name.
@@ -114,37 +120,149 @@ changes without opening a specification.
 
   A page that names a window says the one of the profile.
 - **R10.** When a page lacks a setting for what it shows, it says so, followed by "Settings", a link to the field of
-  that setting for whoever may change it; the link leads to the box of the object around it when the profile leaves this
-  object out, since the keys of a box that is not ticked are not written (R2). For a profile that lists its trackers, a key
-  of `deliveryTracker` or of `requestTracker` leads to the trackers (R14). In a demo, which has no setting, the sentence
-  stands alone. These pages are "To do" (`work-queues.md` R23), "Categorise"
-  (`categorisation.md` R10), "Themes" (`themes.md` R4), "Links" (`links.md` R3) and "What HERMES sees"
-  (`insights.md` R17); the table of the features and the
-  home page lead to the same place (`feature-guide.md` R3). The line of "To do" on the work items that a label leaves
-  out ends with this link too (`work-queues.md` R42).
+  that setting for whoever may change it; the link leads to the box of the object around it when the profile leaves
+  this object out, since the keys of a box that is not ticked are not written (R2). For a profile that lists its
+  trackers, a key of `deliveryTracker` or of `requestTracker` leads to its field on the page of the tracker (R22), or
+  to the list of the trackers (R19) when the page speaks of no tracker in particular. In a demo, which has no setting,
+  the sentence stands alone. These pages are "To do" (`work-queues.md` R23), "Categorise" (`categorisation.md` R10),
+  "Themes" (`themes.md` R4), "Links" (`links.md` R3) and "What HERMES sees" (`insights.md` R17); the table of the
+  features and the home page lead to the same place (`feature-guide.md` R3). The line of "To do" on the work items
+  that a label leaves out ends with this link too (`work-queues.md` R42).
 
-- **R14.** For a profile that lists its trackers in `product`, the page starts with "Trackers", for "settings and roles",
-  a form of its own: what each of the six parts does, one sentence each, then one group of boxes for each tracker of the
-  product, request trackers included, in the order of the file, one box for each part (`product.md` R48), ticked as the
-  file says or, without the key `parts`, as the role of the tracker says. The box of a part that the connector cannot
-  feed is greyed, and the group says why in words: "HERMES reads this tracker one request at a time: it cannot feed the
-  greyed parts." Its button is "Save the parts", a plain one, since the main one of
-  the page saves the settings (`application-theme.md` R9). Under the form: "The address and the own settings of a tracker
-  are changed in the key product of the file." A list that cannot be read has no such form: the page then says "HERMES
-  cannot read the trackers of the key product: correct them in the file."
-  - `POST /settings/parts`, for "settings and roles", changes the `parts` of the trackers in the file and nothing else:
-    the other keys, known or not, those that HERMES no longer uses among them, keep their order and their values (the
-    spacing of the file is that of a save of R3). A tracker whose boxes are those of its role gets no `parts` key; one
-    whose boxes say what it already says, and are not those of its role, keeps what it wrote. A key `parts` that writes
-    the parts of the role is taken out by the next press of the button.
-  - The result is checked as a start reads the profile (`product.md` R48, R50), so a greyed part sent all the same, a
-    tracker without any box, and the part `links` left to no delivery tracker of a product with a request tracker are
-    refused: the file stays, and the page answers 400 as in R3, with the boxes as sent, each problem under its tracker and
-    a link to it at the top. What is of no tracker in particular is said at the top alone.
-  - The file before is kept, the notice and the restart are those of R3 and R4.
-  - A form sent from another site is refused. A file that no longer lists trackers, or lists other names or another order
-    than the form, or that no longer reads as a profile, answers 409 and stays as it is. A form that changes nothing in
-    the file writes nothing.
+#### The trackers
+
+- **R14.** What HERMES does with each tracker is chosen for each, box by box, in the application: the list of the
+  trackers (R19), the page that adds one (R20, R21), the page of each (R22) and the one that takes it out (R23). They
+  are for "settings and roles": a role without this right sees none of them, and neither the pages nor their forms
+  answer it, the test of an address included. A demo has none of them. A form sent from another site is refused, and
+  what a start of HERMES would refuse is never saved.
+- **R19.** "Settings" starts with "Trackers": one card for each tracker of the file, in its order, whether the profile
+  lists them or names one and its request tracker. A card has:
+  - the name of the tracker, or its project while the profile lists none, and its provider when it has no project;
+  - its provider, its project and the address of its API;
+  - "Used for:", then what HERMES does with it, in words: the parts (`product.md` R48), "History" for the requests
+    that are all read, "End dates" (`product.md` R76);
+  - "HERMES writes there" or "read only";
+  - its token: "token defined", "token missing", "token of another address" (R17), or "token refused" when the last
+    reading that HERMES started by itself was refused with the token that it still has;
+  - for a tracker of work items, when it was last read;
+  - "waits for the restart" when HERMES does not run with the tracker that the file gives;
+  - "Change", which leads to its page.
+
+  The tracker of the example (`skeleton.md` R24) has, after its address and before "Change", only "This is an example:
+  nothing answers at this address. Add your tracker, and it takes this place." Under the cards, "Add a tracker" is a
+  plain button, since the main one of the page saves the settings (`application-theme.md` R9). For a list that cannot
+  be read, the page says "HERMES cannot read the trackers of the key product: correct them in the file.", without card
+  nor button.
+- **R20.** `GET /settings/add-tracker` asks two things, the web address of the project and a token, and "Test" says
+  what they open. Nothing is saved by a test.
+  - *The address* is that of the project, or of any page of it, copied from the browser, with or without "https://".
+    HERMES finds the provider, the address of the API and the project in it, and says the three:
+
+    | What the address is | Provider | Address of the API | Project |
+    |---|---|---|---|
+    | `github.com/<owner>/<repository>` | GitHub | `https://api.github.com` | `<owner>/<repository>` |
+    | the same on a host that starts with `github.` | GitHub | `<site>/api/v3` | `<owner>/<repository>` |
+    | `<site>/projects/<name>`, followed by a page such as `/issues` or not | Redmine | `<site>`, its path included | `<name>` |
+    | any other with two segments or more, up to `/-/` | GitLab | `<site>/api/v4`, its path included | the group, its subgroups and the project |
+
+    When the text leaves a doubt, a GitLab under a path or a project called "projects", HERMES asks each address that
+    it may be for its version, without the token, and keeps the first that answers as a GitLab does; when none does,
+    the likeliest. An address that names no project, that is not one of the web or that holds a password is refused at
+    its field: "HERMES finds no project in this address. Copy that of the page of the project, or fill in the fields
+    under it."
+  - *The fields under it*, folded, are the kind of tracker, the address of the API and the project. They serve when
+    the address is blank, or is the one that was read already.
+  - *The token* has a field that says what to create for this provider, in one sentence, and for the three while
+    HERMES does not know which. It is a personal access token of GitLab with the scope "api", a fine-grained one of
+    GitHub with the permission "Issues", or the API key of the account on Redmine.
+  - *"Test"* reads the tracker once, writes nothing in it, and says "HERMES reads "<name>".", how many work items it
+    has, open or closed, and "This token may write there.", "This token may only read." or "The tracker does not say
+    whether this token may write.": GitLab says the scopes of the token and the role of its owner, a classic token of
+    GitHub its scopes, a fine-grained one or a key of Redmine nothing. More than 10,000 work items are said to be more
+    than HERMES reads in a project (`providers.md` R2). When the reading fails, the page says "HERMES cannot read this
+    tracker.", then the sentence that a refresh would give (`providers.md` R46), with the answer of the tracker, whose
+    fields are on this page.
+  - *A token typed goes to the address it was typed for* and to no other (R17): a redirection is not followed. No page
+    sends it back. HERMES keeps it in memory for the next press, 30 minutes and 20 of them at most, for the same
+    address and the same role only, and its field says "HERMES keeps the token that you typed until you leave this
+    page: no need to type it again."
+- **R21.** Once the address names a tracker, whatever the test said, the same page goes on with what is left to
+  choose, all filled in:
+  - *the short name* (`product.md` R3): the last part of the project, in what a name may hold, followed by a number
+    when it is taken;
+  - *"What do you do with this tracker?"*, two buttons that tick the usual boxes: "We work in it" ticks every use, and
+    "HERMES may write there" unless the token may only read; "We follow it" ticks the links, the history of the
+    requests and the end dates, and nothing is written there. "We work in it" is offered for a tracker that can feed
+    every part. The boxes are at first those of "We work in it" for the first tracker of work items of a profile, the
+    one of the example left aside, and those of "We follow it" for any other;
+  - *the uses*, one box each, with one sentence under it that says what HERMES then does: the six parts (`product.md`
+    R48), "History" for a tracker of requests, "End dates" (`product.md` R76). A box that the connector cannot feed is
+    greyed, and a sentence says why above them;
+  - *"HERMES may write there"*, a box of its own (`product.md` R7);
+  - *"Add this tracker"*, then what the person must know first: the name that the tracker they already have takes
+    (R24), the variable to rename (R24), and, without a token, "HERMES will read this tracker once it has a token:
+    type it above, or start HERMES with the variable <name>."
+
+  A project that is there already, a 21st tracker and a second Redmine are said in place of all this. Another address
+  typed fills it in again.
+  - `POST /settings/add-tracker` with "Add this tracker" writes the tracker at the end of the list, or in place of
+    that of the example of the same role, files its token under its name (`product.md` R6), and leads to "Settings",
+    which says ""<name>" is added. Restart HERMES to read it.", with the button of R4. What goes without saying is not
+    written: no `parts` when they are those of the role, no `history` nor `dates` when they are the default.
+  - What is wrong is said at the top, in the words of the page, with a link to its field: a name that is taken or
+    cannot be one, no project where one is read, no box ticked, or requests left without a tracker that takes part in
+    the links (`product.md` R50). The file stays, and the form comes back as it was sent.
+- **R22.** `GET /settings/trackers/<name>` is the page of a tracker, for a profile that lists them or not. It has what
+  the page that adds one has, filled in, and its own conventions.
+  - The web address pasted there changes the project, for the same provider only: "This address is one of GitHub, and
+    this tracker is one of GitLab. Add another tracker for it." For a tracker of requests without project, the field
+    says that HERMES needs it to read the history. The address of the API that is the same keeps the way that the file
+    writes it.
+  - "Test" uses the token typed, or the one that the variable or the keyring gives, which goes to its own address only
+    (R17). The field says where the token comes from, and a blank one changes nothing.
+  - A tracker of work items has the field `refreshAfterHours` (`storage.md` R28).
+  - "Its own conventions" has one field for each key that its `context` may hold (`product.md` § Interfaces), in
+    folded sections that say how many are its own. A field left blank does "as the product", whose value stands beside
+    it; a list that the product fills has a box "None for this tracker". For a tracker of requests, they are what
+    HERMES reads in them and writes there. `priorityRanks` and `equivalents` are changed in the file, which the page
+    says when the tracker has some. A tracker of work items has a link to the page of its labels (`label-words.md` R8)
+    once HERMES runs with it.
+  - `POST /settings/trackers/<name>` changes this tracker and nothing else: the other keys keep their order and their
+    values, and what the page does not show of the tracker stays. Its token follows its name (R24). It answers as in
+    R21; a page saved as it was leaves the file, and says "Nothing was changed."
+- **R23.** "Take this tracker out" leads to a page that says what stops, before anything is done: HERMES reads the
+  tracker no more, forgets its token and shows its work items nowhere, or, for requests, updates the links no more. It
+  says what stays too: what HERMES has already read, the links and the history stay on the computer, and come back
+  with the tracker; nothing changes in the tracker itself. "Take <name> out" writes the file without it and clears its
+  secret from the keyring; it is a plain button (`application-theme.md` R9), beside "Keep it". The only tracker of
+  work items has a sentence in place of the link. A profile left with one tracker has pages without names again
+  (`product.md` R2), and goes on listing it.
+- **R24.** The first change made on these pages to a profile that names its trackers in `deliveryTracker` and
+  `requestTracker` makes it list them in `product` (`product.md` R1), in place of `deliveryTracker`, with what HERMES
+  does today and nothing more or less:
+  - the access of each is written out: "write" for a GitLab, "read" for a GitHub, and "read" for the requests, "write"
+    when they have a `steeringSection`, which needs it;
+  - `dependencies.workItemAddress` goes in the `context` of the tracker of work items, and the other keys of
+    `requestTracker` in that of the requests. Every other key, one that HERMES no longer uses among them, keeps its
+    order and its value;
+  - each takes the name that R21 proposes. The page says it before "Add this tracker": "HERMES will call "app" the
+    tracker that you have already, to tell them apart. You can change this name on its page.";
+  - the file before is kept as in R3.
+
+  Any change of these pages that gives a tracker another name in the keyring takes its secret there with its address,
+  as R13 does: a second tracker of work items, a name changed, the last but one taken out. A secret that an entry of
+  this name held for another address is replaced; one held for the same address stays. Nothing goes to another address
+  (R17). A secret that a variable gives cannot be carried: before the change, and in the notice after it, the page
+  says "HERMES will read in <name> the token
+  that the variable <name> gives today: quit HERMES, rename the variable, then start
+  HERMES again. WALL-E keeps its own variable." A tracker of requests keeps its place in the keyring and its variable,
+  whatever the profile.
+- **R25.** Each form of these pages carries the mark of the file that it was shown for. When the file is another one
+  by then, because another person, another page or an editor changed it, HERMES answers 409 and writes nothing, in the
+  file nor in the keyring: "The settings changed since this page was shown, and nothing was written. Check this page,
+  then press the button again." The form that comes back is for the file as it is now. The saves of HERMES come one
+  after the other, those of these pages and of R3.
 
 #### The secrets
 
@@ -259,14 +377,15 @@ changes without opening a specification.
   "Load", say how many weeks it covers and who does not work full time (`machine-learning.md` R33, R34). The sentence of each (R7) says what is
   recorded and what its absence means; the learning page shows what the base holds (`machine-learning.md` R35).
 - **The file written** is JSON, indented, its keys in the order of the rule table; those of a profile that lists its
-  trackers keep the order of the file, a new one at the end.
+  trackers keep the order of the file, a new one at the end. One that starts to list them has `product` in the place of
+  `deliveryTracker` (R24).
 - **The accounts of the keyring** are those of `skeleton.md` R8, `product.md` R6 and `links.md` R7, each with that of its
   address (R17).
 
 ### Errors and edge cases
 
-- **The profile file changed by hand while the page is open**: the form sent replaces it; the copy ".bak" holds
-  what it replaced.
+- **The profile file changed by hand while the page is open**: the form of the profile replaces it; the copy ".bak" holds
+  what it replaced. A form of the pages of the trackers does not (R25).
 - **The profile file cannot be written**: it stays as it is and the page says why at its top, with the form as it was
   sent; the secrets typed are stored all the same (R3).
 - **No keyring** (no Secret Service): the page says what the keyring answered next to each secret, and storing fails
@@ -281,6 +400,10 @@ changes without opening a specification.
 - **The profile file changed by hand into one that cannot be read**: the page says why (R1) and has no button to restart
   (R4), since HERMES would not start again.
 - **A form sent from another site** is refused (`work-queues.md` R34).
+- **A tracker that is on the page and no longer in the file**: its address answers 404. While the file cannot be read,
+  the pages of the trackers lead back to "Settings", which says why.
+- **HERMES restarts between the test and "Add"**: the token typed is gone with its memory, and the page asks for it
+  again.
 
 ### Non-functional requirements
 
@@ -290,7 +413,9 @@ changes without opening a specification.
   typed travels in the body of a form only, and its field asks the browser not to fill in a password it knows
   (`autocomplete="new-password"`), such as the one of the sign-in page. The profile file that a save writes is for its
   owner alone to read (rights 600).
-- The form asks nothing of a tracker.
+- The form of the profile asks nothing of a tracker; the pages of the trackers ask one when a person presses "Test",
+  and the server of an address pasted for its version when its text leaves a doubt (R20). Only "settings and roles"
+  can make HERMES send these requests.
 - **Accessibility.** Each field has its key as its label and its sentence as its description (`aria-describedby`). The
   link to a field that is refused leaves both in sight above it.
 
@@ -310,13 +435,37 @@ changes without opening a specification.
   (`SettingsPageTest.kt::typesAListOfKnownTexts`).
 - R2, R3: a key no longer used, named with what replaces it for both forms of the profile, left out by a save and
   kept in the copy (`SettingsPageTest.kt::leavesOutAKeyNoLongerUsed`).
-- R14: the boxes of each tracker, ticked, greyed with the reason, and the sentence of a list that cannot be read
-  (`SettingsPageTest.kt::showsTheBoxesOfTheParts`); only the parts changed, the order kept, the file read again with the
-  same trackers, nothing written for the same boxes (`SettingsPageTest.kt::savesTheParts`); a greyed part, no box and
-  what a start would refuse, refused (`SettingsPageTest.kt::refusesParts`); another site, a file changed meanwhile
-  (`SettingsPageTest.kt::keepsThePartsForItsFile`); HERMES restarted with what the boxes saved
-  (`product.md` R50, `ProductLaunchTest.kt`); nothing of it for a role without "settings and roles"
-  (`RolesPagesTest.kt::keepsThePartsFromOwnSettings`).
+- R14: nothing of the trackers for a role without "settings and roles", neither pages nor forms
+  (`RolesPagesTest.kt::keepsThePartsFromOwnSettings`), nor in a demo (`TrackerPagesTest.kt::offersNothingInADemo`); HERMES restarted with
+  what the boxes saved is `product.md` R50.
+- R19: the cards of a profile that names its trackers and of one that lists them, a token refused, a tracker that
+  waits for the restart, the example, a list that cannot be read, and the paths at the end
+  (`TrackerPagesTest.kt::startsWithTheTrackers`); nothing in a demo (`TrackerPagesTest.kt::offersNothingInADemo`).
+- R20: what each address means (`ProjectAddressTest.kt::readsTheAddressOfAProject`), the doubts settled without the
+  token (`ProjectAddressTest.kt::asksTheServerWhereItsPathEnds`); what one test says for each provider, what it leaves
+  out and why it fails (`TrackerProbeTest.kt::readsATrackerOnce`, `TrackerProbeTest.kt::saysOnlyWhatTheTrackerSays`);
+  the page, with the fields under the address (`TrackerPagesTest.kt::saysWhatTheTestFound`).
+- R17, R20: a token sent to its address only, through a redirection, another address typed and the stored one
+  (`TrackerPagesTest.kt::sendsATokenToItsAddressOnly`, `TrackerProbeTest.kt::saysWhyItCannotRead`).
+- R20, R21, R24: a tracker tested, then added to a profile that names its own: the file, its copy, the order of its
+  keys and the keyring (`TrackerPagesTest.kt::addsATracker`).
+- R21: the name proposed (`TrackerFileTest.kt::proposesAName`), the place in the list
+  (`TrackerFileTest.kt::addsATracker`), the usual boxes of each way and those that are greyed
+  (`TrackerPagesTest.kt::ticksTheUsualBoxes`).
+- R21, R22: only what differs from the default written (`TrackerFileTest.kt::writesTheUsesOfATracker`), and what is
+  refused, each at its field (`TrackerPagesTest.kt::refusesATracker`).
+- R22: a tracker changed, its secret under its new name, and a page saved as it was
+  (`TrackerPagesTest.kt::changesATracker`); a project given to a tracker of requests by its web address
+  (`TrackerPagesTest.kt::givesARequestTrackerItsProject`).
+- R23: a tracker taken out, the token of the one that is left, and the two that cannot be
+  (`TrackerPagesTest.kt::takesATrackerOut`).
+- R24: the conversion, key by key, for each provider (`TrackerFileTest.kt::listsTheTrackersThatAProfileNames`); the
+  variables named before and after (`TrackerPagesTest.kt::namesTheVariables`); a secret of another address
+  (`TrackerPagesTest.kt::carriesNoSecretToAnotherAddress`). On data written by the published 1.4.0, with a GitLab and
+  a Redmine, a second tracker added in the application leaves the work items, the links, their ratings, the drafts,
+  the learning base and the answers to the insights as they were (checked by hand on 2026-12-30, #461).
+- R25: a file changed meanwhile, for the three forms, and the form that comes back
+  (`TrackerPagesTest.kt::writesOverNoOtherChange`).
 - R3, R4: a key changed, an object added empty and one removed, the copy kept; the refusals counted at the top of the
   page, each with a link to its field, the file untouched; a file that cannot be written
   (`SettingsPageTest.kt::savesTheProfile`).
@@ -330,10 +479,11 @@ changes without opening a specification.
 - R7: a sentence for every key of the rule table and for no other, in both languages, tied to its field or its box; the
   two examples of an address of the API; the text that applies to each blank word of the steering block and of the
   blocked-by section is the code's own (`SettingsPageTest.kt::saysWhatEachSettingIsFor`).
-- R10: the sentence of each page with its link, to the field or to the box around it, or to the trackers of
-  a profile that lists them, and without it for a role that may not change the settings and for a demo
-  (`CategorisationPageTest.kt::leadsToTheSettingItLacks`, `ThemesPageTest.kt::leadsToTheSettingItLacks`,
-  `LinksPageTest.kt::leadsToTheSettingItLacks`; those of "To do" in `work-queues.md` R23).
+- R10: the sentence of each page with its link, to the field or to the box around it, or to the trackers, or the page
+  of one, of a profile that lists them, and without it for a role that
+  may not change the settings and for a demo (`CategorisationPageTest.kt::leadsToTheSettingItLacks`,
+  `ThemesPageTest.kt::leadsToTheSettingItLacks`, `LinksPageTest.kt::leadsToTheSettingItLacks`; those of "To do" in
+  `work-queues.md` R23).
 - R8: the value of each key, its default and its refusal (`ProfileTest.kt::readsTheWindowsOfThePages`); the pages that
   use and name them (`BacklogPageTest.kt::followsTheWindowsOfTheProfile`,
   `MilestonesPageTest.kt::saysTheWeeksOfTheProfile`, `ToDoPageTest.kt::switchesTheDueDatesOff`).
@@ -414,6 +564,15 @@ read with the parser of URL of the connectors, so that no text means one host he
 value holds between braces, such as `{id}`, are arguments of the sentence, as braces mean something in a pattern. A key
 no longer used has its own, `settings.retired.<key>` (R2).
 
+`Saving` (`SettingsPage.kt`) is what both groups of pages write with: the file, checked and moved, then the secrets,
+one save at a time (R25). `TrackerPages.kt` has the list (`trackerCards`, `trackerSection`) and the pages of R20 to
+R23 (`trackerPages`); `Drafts` holds the tokens typed for a test. What changes the file is in `core`,
+`TrackerFile.kt`, on its JSON alone: `listing`, the conversion of R24; `proposedName`; `adding`; `withUses`;
+`ownRules`, the keys of a `context`. Which boxes a tracker has comes from `trackerBoxes` (`Product.kt`) and from
+nowhere else, so a connector that learns to list its work items opens them. In `providers`, `projectAddresses` reads
+an address and `projectAddress` asks when it is in doubt; `probe` is the test. Both go through the client of the
+connectors, whose bounds, errors and refusal of redirections they share.
+
 ### Data model and migrations
 
 None: the profile file, its copy ".bak" next to it, and the keyring, where each secret has a second entry for its address
@@ -423,9 +582,13 @@ None: the profile file, its copy ".bak" next to it, and the keyring, where each 
 
 | Interface | Detail |
 |---|---|
-| `GET /settings` | The page (R1, R2, R5). |
+| `GET /settings` | The page (R1, R2, R5, R19). |
 | `POST /settings/profile` | Fields `v:<key>`, the value of a key, `has:<key>`, the box of an optional object, `listed`, sent by the form of a profile that lists its trackers, and those of `POST /settings/secrets` (R2, R3, R5). |
-| `POST /settings/parts` | Fields `tracker`, one for each tracker of the form, and `parts:<name>`, one for each box ticked (R14). |
+| `GET /settings/add-tracker` | The page that adds a tracker (R20, R21). |
+| `POST /settings/add-tracker` | Field `do`: `test`, `work`, `follow`, or `add`, the only one that writes. Fields `v:address`, `v:provider`, `v:apiUrl`, `v:project`, `v:token`, `v:name`, `parts` for each part ticked, `history`, `dates`, `write`; and what the page was shown with: `file`, the mark of R25, `read`, the address read, `known`, the tracker that the boxes were filled in for, `rights`, and `draft`, which stands for the token kept (R20, R21). |
+| `GET /settings/trackers/<name>` | The page of a tracker (R22). |
+| `POST /settings/trackers/<name>` | Field `do`: `test` or `save`. The same fields without `v:provider`, then `v:refreshAfterHours`, `v:<key>` for each of its own conventions and `none:<key>` for a list that it has empty (R22). |
+| `GET` and `POST /settings/trackers/<name>/take-out` | What stops and what stays, then the tracker taken out; field `file` (R23). |
 | `POST /settings/secrets` | Fields `token`, `requestKey`, and the boxes `clear:token`, `clear:requestKey` (R5); with several trackers `token:<name>`, `clear:token:<name>` and `for:token:<name>` (R16); `v:deliveryTracker.provider`, `v:deliveryTracker.apiUrl` and those of `requestTracker`, the addresses that the page was shown with (R18). |
 | `hermes --check-keyring [--profile PATH]` | The diagnostic (R6). |
 
@@ -434,7 +597,14 @@ None: the profile file, its copy ".bak" next to it, and the keyring, where each 
 | Requirement | Code | Tests |
 |---|---|---|
 | R1 to R5 | `SettingsPage.kt`, `Token.kt` | `SettingsPageTest.kt`, `RolesPagesTest.kt` |
-| R14 | `SettingsPage.kt` (`partsForm`, `withParts`), `core/product/Product.kt` (`trackerBoxes`), `Features.kt` | `SettingsPageTest.kt`, `ProductLaunchTest.kt`, `RolesPagesTest.kt`, `FeaturesTest.kt` |
+| R14 | `TrackerPages.kt` (`trackerPages`), `SettingsPage.kt`, `Features.kt` | `RolesPagesTest.kt`, `TrackerPagesTest.kt` |
+| R19 | `TrackerPages.kt` (`trackerCards`, `trackerSection`, `TrackersHere`), `AutoRefresh.kt` (`refused`), `Main.kt` | `TrackerPagesTest.kt` |
+| R20 | `ProjectAddress.kt`, `TrackerProbe.kt`, `TrackerPages.kt` (`addPage`, `Drafts`), `Advice.kt` | `ProjectAddressTest.kt`, `TrackerProbeTest.kt`, `TrackerPagesTest.kt` |
+| R21 | `TrackerFile.kt` (`proposedName`, `adding`, `withUses`, `isExample`), `TrackerPages.kt`, `Product.kt` (`trackerBoxes`) | `TrackerFileTest.kt`, `TrackerPagesTest.kt` |
+| R22 | `TrackerPages.kt` (`trackerPage`), `TrackerFile.kt` (`ownRules`, `withUses`), `SettingsPage.kt` (`settingAddress`) | `TrackerFileTest.kt`, `TrackerPagesTest.kt` |
+| R23 | `TrackerPages.kt` (`takeOutPage`) | `TrackerPagesTest.kt` |
+| R24 | `TrackerFile.kt` (`listing`), `TrackerPages.kt` (`moves`, `variables`), `SettingsPage.kt` (`carry`) | `TrackerFileTest.kt`, `TrackerPagesTest.kt` |
+| R25 | `SettingsPage.kt` (`Saving`), `TrackerPages.kt` | `TrackerPagesTest.kt` |
 | R12, R13 | `SettingsPage.kt` (`Keyring.save`, `carry`), `messages.properties`, `messages_fr.properties` | `SettingsPageTest.kt` |
 | R9 | `Token.kt::LiveSecret`, `SettingsPage.kt`, `Main.kt`, `HomePage.kt`, `LinksPage.kt`, `SyncPage.kt` | `SettingsPageTest.kt`, `LaunchTest.kt`, `HomePageTest.kt`, `LinksPageTest.kt` |
 | R8 | `Profile.kt` (`ForecastSettings`, `BacklogSettings`, `WorkQueueSettings`), `ReleasePages.kt`, `BacklogPage.kt`, `ToDoPage.kt` | `ProfileTest.kt`, `BacklogPageTest.kt`, `MilestonesPageTest.kt`, `ToDoPageTest.kt` |
@@ -537,16 +707,42 @@ None: the profile file, its copy ".bak" next to it, and the keyring, where each 
   The text says it on the page where that key is changed; the line of the start only names the old one. It names
   WALL-E 1.0.0 too, since one profile serves the application and the job of the pipeline (`ci-robot.md`). Rejected:
   keeping the key at a save, which would leave it in every file for the sake of one version of WALL-E.
-- **The boxes of a product change its JSON, not a model of it** (2026-12-28, #284): the file is read, `parts` set or
-  removed tracker by tracker, and written back, so no key that HERMES does not know of is lost. Rejected: writing the
-  profile from what was read, which would drop the shared keys and the context as written.
+- **The pages of the trackers change the JSON of the file, not a model of it** (2026-12-28, #284; the boxes first,
+  every key of a tracker since 2026-12-30, #461): the file is read, the keys of one tracker set or removed, and
+  written back, so no key that HERMES does not know of is lost. Rejected: writing the profile from what was read,
+  which would drop the shared keys and the context as written.
 - **A product has the form of every other profile** (owner, 2026-12-30, #461; reopens the choice of 2026-12-26 in
   `product.md`, no form for a product): the form writes over the file that it finds, so it no longer drops the list. Its
   secrets join it, as for any other profile: two buttons on one page lose what the other form holds (#346).
 - **Boxes that a start would refuse are not saved** (2026-12-28, #257): the restart that the page offers would end
   HERMES with its window (`desktop.md` R13), and the reason would be read on a terminal only.
-- **The copy ".bak" is the one before the last save**: one level, enough to undo a mistake seen at the next
-  start.
+- **One page for a tracker, and the explanation of a box beside the box** (2026-12-30, #461; reopens the form of #284,
+  one group of boxes for each tracker, under a list of what each does): with four trackers it had 24 boxes, and none
+  said what the next one changes. The list of the trackers only sums up, and each has its page.
+- **One form without script** (2026-12-30, #461): every button of the page that adds a tracker sends the whole form,
+  and the page comes back filled in further. Rejected: a page for each step, five presses for whoever pasted an
+  address.
+- **The address is asked for as the browser shows it** (2026-12-30, #461): that of an API is written nowhere that a
+  person looks. The fields stay, for an instance that none of the rules knows.
+- **The token waits in memory between the test and "Add"** (2026-12-30, #461): no page sends a secret back (§
+  Non-functional requirements), and typing it twice is where people give up. Rejected: storing it in the keyring at
+  the test, since nothing is saved by a test.
+- **A tracker may be added without a test, and without a token** (2026-12-30, #461): a machine without keyring gives
+  it by a variable, and a tracker that does not answer tonight is not a reason to lose the form. HERMES reads the
+  others, and names this one (`product.md` R6).
+- **"We follow it" for a second tracker** (2026-12-30, #461): a tracker followed by mistake shows too little, one
+  worked in by mistake fills "To do" with the work of another team.
+- **The page is called "add-tracker" and is not under "trackers"** (2026-12-30, #461): a tracker may be called "new"
+  or "add".
+- **409 for these pages, and not for the form of the profile** (2026-12-30, #461): theirs depend on the place of a
+  tracker in the list. That form writes the keys it shows, and keeps the list (R2).
+- **A token taken out is forgotten** (2026-12-30, #461): nobody would think of a token left in a keyring for a tracker
+  that no page names. Rejected: a box to choose, a question about what the person does not see.
+- **A profile rewritten as a product needs the WALL-E of the same version** (2026-12-30, #461): WALL-E 1.4.0, run on
+  one with a Redmine whose project is unknown, stops with "product.trackers[1].project: required key missing" and
+  writes nothing. The user page says to update both together. Rejected: asking for a project that HERMES does not use,
+  to please the version before.
+- **The copy ".bak" is the one before the last save**: one level, enough to undo a mistake seen at the next start.
 
 ### Open questions
 

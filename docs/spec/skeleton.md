@@ -240,8 +240,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   `remove_labels`, `milestone_id`, 0 removing the milestone, `assignee_ids`, the IDs of members, and
   `state_event`, "close", dated at the time of the request, or "reopen", which takes that date away; a test can
   give it exclusive scoped labels, the PUT then leaving the labels of `dependencies.md` R40, and without them every
-  label added stays beside the others), its
-  links (`GET` and `POST` of `.../issues/<n>/links`, a new link answered from both sides, and `DELETE` of
+  label added stays beside the others), the
+  name of a project, the rights of the token and the number of work items, which the test of a tracker reads
+  (`settings.md` R20), its links (`GET` and `POST` of `.../issues/<n>/links`, a new link answered from both sides, and `DELETE` of
   `.../links/<link ID>`), the milestones (`GET .../milestones`, paged as the items), the labels of a project,
   those its work items bear and those created (`GET .../labels`, paged as the items; `POST` of a `name` and a
   `color`, 409 for a name taken; `PUT .../labels/<name>` of a `new_name` and `DELETE .../labels/<name>`, the work

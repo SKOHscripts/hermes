@@ -319,7 +319,7 @@ class LoadTest {
                     withTimeout(60.seconds) {
                         while (running.store.historyReadAt(server.apiUrl, DemoData.PROJECT) == null || "Time until a work item leaves its state: " !in visible(page(TRAINING_PAGE))) delay(100)
                     }
-                    val own = setOf(LOAD_PAGE, "/settings", "/restart", "/login", "/unlock", "/protect")
+                    val own = setOf(LOAD_PAGE, "/settings", ADD_TRACKER, "/restart", "/login", "/unlock", "/protect")
                     // A PDF and a workbook hold the hour of their making.
                     val others = running.addresses().filter { it.startsWith("GET /") && '{' !in it }.map { it.removePrefix("GET ") }.filter { it !in own && !it.endsWith(".pdf") && !it.endsWith(".xlsx") } +
                         listOf("/work-items/5/edit", "/milestones/0.2")

@@ -86,7 +86,8 @@ val TRACKER_RULES: List<ProfileRule> = listOf(
     ),
     ProfileRule("provider", ValueType.STRING, required = true, allowed = listOf("gitlab", GITHUB, "redmine")),
     ProfileRule("apiUrl", ValueType.STRING, required = true, pattern = ADDRESS),
-    ProfileRule("project", ValueType.STRING, required = true, minLength = 1, maxLength = 255),
+    // Required but for a request tracker that HERMES reads one request at a time, whose requests are numbered over all its projects.
+    ProfileRule("project", ValueType.STRING, required = false, minLength = 1, maxLength = 255),
     ProfileRule(REFRESH_AFTER, ValueType.INTEGER, required = false, minimum = 0),
     ProfileRule("role", ValueType.STRING, required = false, allowed = listOf(DELIVERY, REQUESTS)),
     ProfileRule("access", ValueType.STRING, required = false, allowed = listOf("read", "write")),
@@ -99,16 +100,16 @@ val TRACKER_RULES: List<ProfileRule> = listOf(
 const val MAX_TRACKERS = 20
 
 internal const val DELIVERY = "delivery"
-private const val REQUESTS = "requests"
+internal const val REQUESTS = "requests"
 private const val LISTED = "product.trackers"
-private const val STEERING_SECTION = "steeringSection"
+internal const val STEERING_SECTION = "steeringSection"
 private const val REFRESH_AFTER = "refreshAfterHours"
-private const val HISTORY = "history"
-private const val DATES = "dates"
+internal const val HISTORY = "history"
+internal const val DATES = "dates"
 private const val PRIORITY_RANKS = "priorityRanks"
 private const val EQUIVALENTS = "equivalents"
-private const val WEIGHT_UNIT = "weightUnit"
-private val WEIGHT_UNITS = listOf("points", "hours", "none")
+internal const val WEIGHT_UNIT = "weightUnit"
+internal val WEIGHT_UNITS = listOf("points", "hours", "none")
 
 /** The providers of each role: the connectors that HERMES has. */
 private val PROVIDERS = mapOf(DELIVERY to listOf("gitlab", GITHUB), REQUESTS to listOf("redmine"))
@@ -120,8 +121,8 @@ private val DEFAULT_PARTS = mapOf(DELIVERY to Part.entries.toSet(), REQUESTS to 
 private val LISTING = setOf("gitlab", GITHUB)
 
 /** What the context of a delivery tracker may change (product § Interfaces), and that of a request tracker. */
-private val DELIVERY_CONTEXT = setOf("dependencies", "workQueues", "categorisation.criteria", "notDelivered", PRIORITY_RANKS, EQUIVALENTS, WEIGHT_UNIT)
-private val REQUESTS_CONTEXT = setOf("followedFields", "solvableStatuses", "versionLabelPrefix", "relatedLinks", STEERING_SECTION)
+internal val DELIVERY_CONTEXT = setOf("dependencies", "workQueues", "categorisation.criteria", "notDelivered", PRIORITY_RANKS, EQUIVALENTS, WEIGHT_UNIT)
+internal val REQUESTS_CONTEXT = setOf("followedFields", "solvableStatuses", "versionLabelPrefix", "relatedLinks", STEERING_SECTION)
 
 /** One tracker as the profile lists it, once its own keys are checked. */
 private class Listed(val at: String, json: JsonObject) {
@@ -146,7 +147,7 @@ private class Listed(val at: String, json: JsonObject) {
 
 private val NOTHING = JsonObject(emptyMap())
 
-private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.content.orEmpty()
+internal fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.content.orEmpty()
 
 private fun JsonObject.on(key: String) = (this[key] as? JsonPrimitive)?.booleanOrNull
 
@@ -281,6 +282,7 @@ private fun listed(product: JsonElement): List<Listed> {
         val at = "$LISTED[$index]"
         val own = mutableListOf<String>()
         checkObject(if (json is JsonObject) JsonObject(json - "context") else json, "", own, TRACKER_RULES)
+        if (json is JsonObject && "project" !in json && (roleOf(json) != REQUESTS || json.on(HISTORY) == true)) own += "project: required key missing"
         problems += own.map { if (it.startsWith("$:")) at + it.drop(1) else "$at.$it" }
         if (own.isNotEmpty()) return@mapIndexed null
         json as JsonObject

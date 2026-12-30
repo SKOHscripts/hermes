@@ -1,7 +1,6 @@
 package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.profile.DependencySettings
-import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.learning.Reach
 import com.skohscripts.hermes.core.learning.Selection
 import com.skohscripts.hermes.core.learning.selection
@@ -34,7 +33,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.nio.file.Files
@@ -171,102 +169,8 @@ class SettingsPageTest {
         {"name": "desk", "role": "requests", "provider": "redmine", "apiUrl": "https://redmine.example.org", "project": "5"}]},
         "dependencies": {"requestLink": "/desk/(\\d+)"}}"""
 
-    private val every = Part.entries.map { it.key }
-
-    /** The boxes of the parts as ticked for each tracker, with the names that the form names. */
-    private fun boxes(app: List<String> = every, lib: List<String> = listOf("backlog", "links"), desk: List<String> = listOf("links")) =
-        listOf("app" to app, "lib" to lib, "desk" to desk).flatMap { (name, parts) -> listOf("tracker" to name) + parts.map { "parts:$name" to it } }
-
     /** A profile that lists two delivery trackers and a request tracker. */
     private fun listProduct() = Files.writeString(file, listed)
-
-    private fun tracker(index: Int) = stored().getValue("product").jsonObject.getValue("trackers").jsonArray[index].jsonObject
-
-    /** settings R14: a profile that lists its trackers has one line for each, request trackers included, with a box for each part, ticked as the profile says or as its role says, that of a part its connector cannot feed greyed with its reason; a list that cannot be read has none, and the page says so. */
-    @Test
-    fun showsTheBoxesOfTheParts() {
-        listProduct()
-        pages { client ->
-            val html = client.get("/settings").bodyAsText().replace(Regex(">\\s+<"), "><")
-            val form = html.substringAfter("<form action=\"/settings/parts\" method=\"post\"").substringBefore("</form>")
-            fun ticked(name: String, state: String) = Regex("<input [^>]*>").findAll(form).map { it.value }
-                .filter { "name=\"parts:$name\"" in it && "$state=\"$state\"" in it }.map { it.substringAfter("value=\"").substringBefore('"') }.toList()
-            assertEquals(listOf(every, listOf("backlog", "links"), listOf("links")), listOf("app", "lib", "desk").map { ticked(it, "checked") })
-            assertEquals(listOf(emptyList(), emptyList(), every - "links"), listOf("app", "lib", "desk").map { ticked(it, "disabled") })
-            assertParts(form, "Save the parts", "cannot feed", "value=\"desk\"", "To do")
-            Files.writeString(file, listed.replace("\"requests\"", "\"other\""))
-            val broken = client.get("/settings").bodyAsText()
-            assertParts(broken, "HERMES cannot read the trackers of the key product: correct them in the file.", "Save the settings")
-            assertFalse("/settings/parts" in broken, broken)
-        }
-    }
-
-    /** settings R14: the form changes the parts of the trackers and nothing else in the file, not the order of its keys nor one it no longer uses; a tracker whose boxes are those of its role gets no parts key, one whose set does not change keeps what it wrote; the file is read again with the same trackers, the file before is kept, and sending the same boxes again writes nothing. */
-    @Test
-    fun savesTheParts() {
-        listProduct()
-        val before = Files.readString(file)
-        val was = stored()
-        pages { client ->
-            assertEquals(HttpStatusCode.SeeOther, client.form("/settings/parts", boxes()).status)
-            assertEquals("Nothing was changed.", client.notice())
-            assertEquals(before, Files.readString(file))
-
-            assertEquals(HttpStatusCode.SeeOther, client.form("/settings/parts", boxes(app = listOf("queues", "backlog"), lib = every)).status)
-            assertEquals("Settings saved: restart HERMES to apply them.", client.notice())
-            assertEquals(before, Files.readString(folder.resolve("profile.json.bak")))
-            assertEquals(was.keys.toList(), stored().keys.toList())
-            assertEquals(JsonObject(was - "product"), JsonObject(stored() - "product"))
-            assertEquals(listOf("name", "provider", "apiUrl", "project", "context", "parts"), tracker(0).keys.toList())
-            assertEquals(Json.parseToJsonElement("""["backlog", "queues"]"""), tracker(0)["parts"])
-            assertEquals(listOf("name", "provider", "apiUrl", "project", "access"), tracker(1).keys.toList())
-            assertEquals(listOf("name", "role", "provider", "apiUrl", "project"), tracker(2).keys.toList())
-            val read = parseProduct(Files.readString(file))
-            assertEquals(listOf("app", "lib", "desk"), (read.trackers.map { it.deliveryTracker.name } + read.requestTrackers.map { it.name }))
-            assertEquals(setOf(Part.BACKLOG, Part.QUEUES), read.trackers[0].deliveryTracker.parts)
-
-            // A key that writes the parts of the role leaves with the next press.
-            Files.writeString(file, listed.replace("\"links\", \"backlog\"", every.joinToString { "\"$it\"" }))
-            client.form("/settings/parts", boxes(lib = every))
-            assertFalse("parts" in tracker(1))
-        }
-    }
-
-    /** settings R14: a greyed part sent all the same is refused as the reading of the profile refuses it, so is a tracker without any box, and so are boxes that a start would refuse (product R50); the file stays as it is, and the form comes back as sent with the problem under its tracker and a link to it. */
-    @Test
-    fun refusesParts() {
-        listProduct()
-        val before = Files.readString(file)
-        pages { client ->
-            val refused = client.form("/settings/parts", boxes(app = emptyList(), desk = listOf("links", "queues")))
-            assertEquals(HttpStatusCode.BadRequest, refused.status)
-            val html = refused.bodyAsText().replace(Regex(">\\s+<"), "><")
-            assertParts(html, "Nothing was saved: 2 settings are refused.", "the redmine connector does not give queues", "must hold at least 1 item(s)", "href=\"#v:product.trackers[0].parts\"", "id=\"v:product.trackers[0].parts\"")
-            assertFalse(Regex("<input [^>]*name=\"parts:app\"[^>]*checked").containsMatchIn(html), html)
-            assertEquals(before, Files.readString(file))
-
-            val alone = client.form("/settings/parts", boxes(app = listOf("backlog"), lib = listOf("backlog")))
-            assertEquals(HttpStatusCode.BadRequest, alone.status)
-            assertParts(alone.bodyAsText().replace(Regex(">\\s+<"), "><"), "no delivery tracker takes part in the links, which the requests of desk need", "href=\"#v:product\"", "id=\"v:product\"")
-            assertEquals(before, Files.readString(file))
-        }
-    }
-
-    /** settings R14: a form sent from another site is refused, and one of a file that changed meanwhile, whose trackers are no longer those of the form or are listed no more, answers 409; nothing is written. A profile without "product" has no such form. */
-    @Test
-    fun keepsThePartsForItsFile() {
-        listProduct()
-        val before = Files.readString(file)
-        pages { client ->
-            assertEquals(HttpStatusCode.Forbidden, client.form("/settings/parts", boxes(app = listOf("links")), origin = "https://elsewhere.example.org").status)
-            assertEquals(HttpStatusCode.Conflict, client.form("/settings/parts", boxes() + ("tracker" to "site")).status)
-            assertEquals(before, Files.readString(file))
-            Files.writeString(file, text)
-            assertFalse("/settings/parts" in client.get("/settings").bodyAsText())
-            assertEquals(HttpStatusCode.Conflict, client.form("/settings/parts", boxes()).status)
-            assertEquals(text, Files.readString(file))
-        }
-    }
 
     /** settings R2, R3: a key that HERMES no longer uses is named under "Profile" with what replaces it and the WALL-E that needs it, for both forms of the profile; a save leaves it out, and the copy keeps it. */
     @Test
@@ -310,7 +214,7 @@ class SettingsPageTest {
         pages { client ->
             val html = client.get("/settings").bodyAsText()
             assertParts(
-                html, "<h1>Settings</h1>", "<p>What you save here applies once HERMES restarts. A token or a key serves at once.</p>", "<p>The profile is the file $file; the data folder is $folder.</p>",
+                html, "<h1>Settings</h1>", "<p>What you save here applies once HERMES restarts. A token or a key serves at once.</p>", "<p class=\"muted\">The profile is the file $file; the data folder is $folder.</p>",
                 "<form action=\"/settings/profile\" method=\"post\" id=\"profile\">", "<details class=\"fold\" open=\"open\">", "<summary>General</summary>", "<summary>deliveryTracker</summary>", "<summary>priorities</summary>",
                 "<label for=\"v:name\"><code>name</code> <span class=\"qualifier\">(required)</span></label>",
                 "<input type=\"text\" name=\"v:name\" value=\"example\" size=\"70\" id=\"v:name\" aria-describedby=\"help:name\">",
@@ -336,7 +240,8 @@ class SettingsPageTest {
     /** settings R7: every key of the profile, and no other, has a sentence in both languages, which its field or its box names as its description; the words of the steering block and of the blocked-by section say the text that applies when they are blank. */
     @Test
     fun saysWhatEachSettingIsFor() {
-        assertEquals(PROFILE_RULES.map { "settings.help.${it.key}" }.toSet(), messageKeys().filter { it.startsWith("settings.help.") }.toSet())
+        // Two are on the page of a tracker alone (R22).
+        assertEquals((PROFILE_RULES.map { it.key } + "refreshAfterHours" + "weightUnit").map { "settings.help.$it" }.toSet(), messageKeys().filter { it.startsWith("settings.help.") }.toSet())
         val defaults = Json { encodeDefaults = true }
         val words = defaults.encodeToJsonElement(SteeringBlockSettings.serializer(), SteeringBlockSettings()).jsonObject.mapKeys { "priorities.steeringBlock.${it.key}" } +
             defaults.encodeToJsonElement(DependencySettings.serializer(), DependencySettings()).jsonObject.mapKeys { "dependencies.${it.key}" }
@@ -562,7 +467,7 @@ class SettingsPageTest {
                     settingsPage(productOf(example), file, folder, emptyMap(), keyring, Notice(), door, MenuOffer(LinuxEntry(Path.of("/opt/hermes/bin/hermes"), folder), store))
                 }
                 val html = client.get("/settings").bodyAsText()
-                assertEquals(listOfNotNull("Trackers".takeIf { content == product }, "Secrets", "Profile", "Applications menu", "Encryption"), Regex("<h2[^>]*>([^<]*)</h2>").findAll(html).map { it.groupValues[1] }.toList(), content)
+                assertEquals(listOfNotNull("Trackers".takeIf { content != "{" }, "Secrets", "Profile", "Applications menu", "Encryption"), Regex("<h2[^>]*>([^<]*)</h2>").findAll(html).map { it.groupValues[1] }.toList(), content)
                 assertTrue("<a href=\"/roles\">" in html.substringAfter(">Encryption</h2>"), html)
                 // One form holds what its button saves: nothing else is sent, nor loses what was typed.
                 assertEquals(if (content == "{") 1 else 0, Regex("Save the secrets").findAll(html).count(), html)

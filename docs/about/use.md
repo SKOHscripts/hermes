@@ -91,13 +91,11 @@ it wrote in your trackers stays there.
    tracker and your words: a copy of the example, in `~/.config/hermes/profile.json`, with the pages in French when your
    system is. If you come from the Python
    version, bring your own profile first: see [Move from the Python version](#move-from-the-python-version).
-2. Open "Settings". Under "Secrets", type the token of your tracker: a personal access token of GitLab with the scope
-   `api`, or one of GitHub that may read the issues of the repository. Under "deliveryTracker", give the provider, the
-   address and the project of your tracker. The address is that of the API of the tracker, not the one that your browser
-   shows: `https://gitlab.example.org/api/v4` for GitLab. Then press "Save the settings", once for all: HERMES stores
-   the token in the keyring of your session, and the rest in your profile. When a setting is refused, the top of the
-   page names it, with a link to its field and an example of what to write. The other sections of the example hold
-   invented labels, names and days off. After the first reading, open "To do" and press "Say what your labels mean". Check
+2. Open "Settings" and press "Add a tracker". Paste the address of your project as your browser shows it, give the token
+   that the page describes, press "Test", then "Add this tracker" ([Add a tracker](#add-a-tracker)). It takes the place of
+   the one of the example, HERMES stores the token in the keyring of your session, and the rest in your profile. The other
+   sections of "Settings" hold the invented labels, names and days off of the example. When a setting is refused, the top
+   of the page names it, with a link to its field and an example of what to write. After the first reading, open "To do" and press "Say what your labels mean". Check
    the meanings that HERMES proposes, press another circle where one is wrong, then "Save" and "Restart HERMES". The
    words of the example that your project does not use leave your profile. A field
    that you empty takes its default, which the page gives under its name: without `priorityScale`, for a project that
@@ -106,16 +104,15 @@ it wrote in your trackers stays there.
    GitLab creates when your project does not have them, and writes in their descriptions that Amy Lind, Bo Chen and Cy
    Moreau rate your requests. The projected ends skip the public holidays of France. HERMES names the words that are
    left on the pages where they count, and replaces the two addresses of the example by itself.
-   For a repository of GitHub, the provider is `github`, the address `https://api.github.com` and the project
-   `owner/repository`. HERMES reads its issues, with their milestones, labels, sub-issues, comments and history, and
-   writes nothing to it until your profile allows it ([Write to GitHub](#write-to-github)). An issue closed as "not
+   For a repository of GitHub, HERMES reads its issues, with their milestones, labels, sub-issues, comments and history,
+   and writes nothing to it without your agreement ([Write to GitHub](#write-to-github)). An issue closed as "not
    planned" or as a duplicate counts as closed, never as delivered; on GitLab, name in `notDelivered` the labels that
    say so, such as `["duplicate"]`.
 3. Press "Restart HERMES", at the top of the page: HERMES comes back to it with what you saved, and reads your project
    by itself, in the background: "Work items" says so, and fills once it has finished. Reading writes nothing to the
    tracker. HERMES reads the project again at the first page you open each day, and "Refresh" reads it at once. To
-   change that, give the key `refreshAfterHours` to your tracker in the profile: a number of hours, or 0 to read only
-   when you ask. When HERMES cannot read your tracker, the top of the page says what happened and what to do, with a
+   change that, fill in `refreshAfterHours` on the page of your tracker, "Change" in "Settings": a number of hours, or 0 to
+   read only when you ask. When HERMES cannot read your tracker, the top of the page says what happened and what to do, with a
    link to the place that does it.
 4. On the home page, press "Take the tour": seven short steps at most, each on its page, say what the page is for. You
    can start before HERMES has finished reading, and quit at any step. The home page offers the tour until you answer,
@@ -155,39 +152,46 @@ example `["epic"]`. The page then says how many work items it leaves out, with a
 `HERMES_DELIVERY_TRACKER_TOKEN` instead. The page "Settings" names it too when the keyring refuses a token.
 `hermes --help` lists the commands.
 
+## Add a tracker
+
+From version 1.5.0, "Settings" starts with your trackers. Each has a card: what HERMES does with it, whether HERMES
+writes there, its token, when it was last read, and "Change". To add one:
+
+1. Press "Add a tracker", and paste the address of the project, or of its list of issues, as your browser shows it. It is a
+   project of GitLab, on gitlab.com or on your own server, a repository of GitHub, or a project of Redmine. HERMES finds
+   the rest, and says what it found.
+2. Give the token that the page describes, and press "Test". HERMES reads the tracker once and changes nothing in it. It
+   says the name of the project, how many work items it has and whether the token may write. When it cannot read it, it
+   says why, and what to do.
+3. Say what you do with this tracker. "We work in it" ticks every box. "We follow it" is for the tracker of another team:
+   HERMES reads its links and says when its work items may end, keeps them out of your "To do", and writes nothing there.
+   Then change each box as you like: the sentence under it says what it does.
+4. Press "Add this tracker", then "Restart HERMES".
+
+"Change" opens the page of a tracker, with the same fields and its own conventions. Leave one of these blank to do as the
+rest of the profile does. The same page takes a tracker out. What HERMES has read from it, your links and the history stay
+on your computer, and come back if you add it again.
+
+The tokens in the keyring follow their trackers. When you give a token by a variable, its name changes with the second
+tracker of work items: `HERMES_DELIVERY_TRACKER_TOKEN` becomes `HERMES_TOKEN_APP` for a tracker called `app`. The page says
+which one to rename before you press the button. If WALL-E reads the same profile, update WALL-E at the
+same time as HERMES: WALL-E 1.4.0 refuses what this page can write, says which key stops it, and does nothing.
+
+The rules are in the [settings specification](../spec/settings.md).
+
 ## Write to GitHub
 
-HERMES only reads a repository of GitHub named in `deliveryTracker`. To let it write there:
+HERMES only reads a repository of GitHub until you say otherwise. To let it write there:
 
 1. On GitHub, create a fine-grained personal access token limited to this repository, whose permission "Issues" is
-   "Read and write". Give it to HERMES on the page "Settings".
-2. In the file of your profile, replace `deliveryTracker` with `product`, which lists the trackers, and give the
-   repository a name and the access `write`. A `requestTracker` moves into this list too: the
+   "Read and write".
+2. On "Settings", press "Change" on the card of the repository. Give the token, tick "HERMES may write there", then press
+   "Save this tracker". In the file of the profile, it is the access `write` of a tracker listed in `product`: the
    [product specification](../spec/product.md) has an example.
+3. Press "Restart HERMES". Its dry run is on until you turn it off, as after a [first start](#first-start).
 
-   ```json
-   "product": {
-     "trackers": [
-       {
-         "name": "app",
-         "provider": "github",
-         "apiUrl": "https://api.github.com",
-         "project": "owner/repository",
-         "access": "write"
-       }
-     ]
-   }
-   ```
-
-3. Quit HERMES and start it again. Its dry run is on until you turn it off, as after a
-   [first start](#first-start).
-
-You then change this profile on the page "Settings", like any other, from version 1.5.0. It starts with the trackers: one
-box for each part (work items, "To do", releases, weekly report, load by person, links) and for each tracker, and "Save
-the parts" writes the key `parts` of the trackers without touching the rest. A part that HERMES cannot feed from a tracker
-is greyed. The address of a tracker and its own settings, in its `context`, are changed in the file. When
-your trackers name their labels each their own way, "Say what your labels mean" has one page for each. The file as it was
-is next to it, with ".bak" after its name.
+When your trackers name their labels each their own way, "Say what your labels mean" has one page for each. The file as it
+was is next to it, with ".bak" after its name.
 
 HERMES does on GitHub what it does on GitLab, with these differences. A milestone has no start date there. HERMES reads
 the "relates to" links of an issue but cannot add nor remove one, as GitHub offers no way to: a "blocked by" link goes
@@ -202,8 +206,9 @@ From version 1.2.0, one HERMES steers up to 20 projects at once, on GitLab, on G
 its work item. The page "Product", beside "Report", puts the trackers side by side and lists the work items that wait for
 another tracker. "What HERMES sees" names the one that holds work up in several of them.
 
-1. Write the trackers in the file of your profile. Each has a name of its own, up to 16 lowercase letters, digits or
-   hyphens, and is read only until you give it the access `write`. A request tracker is in the list too, with its role:
+1. Add each tracker on the page "Settings" ([Add a tracker](#add-a-tracker)). It has a name of its own, up to 16 lowercase
+   letters, digits or hyphens, and is read only until you tick "HERMES may write there". You can also write the trackers
+   in the file of your profile, where a request tracker is in the list too, with its role:
 
    ```json
    {
@@ -237,7 +242,7 @@ another tracker. "What HERMES sees" names the one that holds work up in several 
    ```
 
    The other keys of the profile (the states, the priorities, the themes) hold for every tracker. What one of them says
-   in its own words goes in its `context`. The archive of HERMES has a real example, `profiles/suite.json`: the three
+   in its own words goes in its `context`, "Its own conventions" on its page. The archive of HERMES has a real example, `profiles/suite.json`: the three
    public repositories of the [wip] suite, all read only.
 
    "To do" compares the priorities of two trackers by their rank in the `priorityScale` of each, 1 for the highest. When
@@ -266,10 +271,9 @@ another tracker. "What HERMES sees" names the one that holds work up in several 
      }
    }
    ```
-2. Give each tracker its token: on the page "Settings", which has one field for each, or with
-   `hermes token set --tracker app`, or in a variable, `HERMES_TOKEN_APP` for `app` (capitals, and "_" for "-"). The token
-   that you gave when the profile had one tracker stays for the day you go back to one: type it again for this tracker. A
-   tracker without token is not read, the pages name it, and the others are read.
+2. Give each tracker its token: on its page, or with `hermes token set --tracker app`, or in a variable,
+   `HERMES_TOKEN_APP` for `app` (capitals, and "_" for "-"). If you wrote the second tracker in the file yourself, type the
+   token of the first one again: HERMES does not know which of the two it was for. A tracker without token is not read, the pages name it, and the others are read.
 3. Start HERMES again. The dry run is on for a tracker that is new to it, and has one card on the page "Synchronise" for
    each tracker that HERMES may write to.
 
