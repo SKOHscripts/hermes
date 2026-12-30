@@ -40,7 +40,6 @@ import com.skohscripts.hermes.core.product.standings
 import com.skohscripts.hermes.core.product.unheld
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.storage.LocalStore
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -316,7 +315,7 @@ internal fun FlowContent.productOrigin(dated: DatedRelease, dates: ProductDates)
         val one = dates.measured(work.name)
         val remaining = dated.line.count.items.count { !it.done && it.source.name == work.name }
         val perWeek = one.pace.samples.sum().toDouble() / one.pace.samples.size
-        val pace = (if (perWeek < 1) "%.2f" else "%.1f").format(Locale.ROOT, perWeek)
+        val pace = decimal(perWeek, if (perWeek < 1) 2 else 1)
         val said = message("origin.data.tracker", work.name, remaining, one.refreshedAt ?: message("refresh.never"), pace, "${one.activeWeeks}", "${one.pace.samples.size}")
         val end = ends.forecast?.takeIf { ends.whole }?.trackers?.firstOrNull { it.work.name == work.name }
         listOfNotNull(said, end?.let { message("origin.data.last", "${it.last}") }).joinToString(" ")

@@ -195,6 +195,20 @@ class ReportPageTest {
         page("/report", example.copy(dependencies = null)) { html -> assertEquals("", missing(html)) }
     }
 
+    /** application-theme R25: the figures of a French report, those the page writes into its sentences included, have the decimal comma. */
+    @Test
+    fun writesTheFiguresOfAFrenchReportWithAComma() {
+        useLanguage("fr")
+        try {
+            page("/report") { html ->
+                assertParts(html, "médiane 10,2 jours", "85e centile 12,9 jours", "ont 2,0 jours en moyenne", "↑ +7,2")
+                assertFalse(Regex("[0-9]\\.[0-9]+ (j\\b|jour)").containsMatchIn(html), html)
+            }
+        } finally {
+            useLanguage("en")
+        }
+    }
+
     /** application-theme R8: a change for the worse is an outlined chip with its word, a change for the better stays a text. */
     @Test
     fun chipsAChangeForTheWorse() = page("/report") { html ->

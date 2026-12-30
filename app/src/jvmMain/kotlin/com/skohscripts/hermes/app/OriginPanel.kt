@@ -22,7 +22,6 @@ import com.skohscripts.hermes.core.learning.WORTH_RELEASES
 import com.skohscripts.hermes.core.learning.additions
 import com.skohscripts.hermes.core.learning.chanceWorth
 import com.skohscripts.hermes.core.learning.origins
-import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.datetime.LocalDate
 import kotlinx.html.DL
@@ -96,7 +95,7 @@ internal fun FlowContent.correctedFigures(row: Readiness, corrected: CorrectedDa
 
 private const val DAYS_PER_MONTH = 30
 
-private fun factor(value: Double) = "%.1f".format(Locale.ROOT, value)
+private fun factor(value: Double) = decimal(value)
 
 /** Where a release is [standing], in words, with the days that such a release usually takes (machine-learning R66). */
 private fun standingText(standing: Standing): String {

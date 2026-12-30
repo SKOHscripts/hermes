@@ -88,7 +88,6 @@ import kotlinx.html.th
 import kotlinx.html.thead
 import kotlinx.html.tr
 import kotlinx.html.ul
-import java.util.Locale
 
 /** The sliding windows the page offers, in days (weekly-report R1). */
 private val PRESETS = listOf(7, 14, 30)
@@ -344,7 +343,7 @@ private fun missing(indicator: Indicator) = if (indicator.key == "lead") message
 
 private fun figure(indicator: Indicator, value: Double?): String = when {
     value == null -> missing(indicator)
-    indicator.key == "lead" -> "%.1f".format(Locale.ROOT, value)
+    indicator.key == "lead" -> decimal(value)
     else -> "${value.toInt()}"
 }
 
@@ -451,8 +450,8 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
             figure(message("report.figure.blockages", window.newBlockages.size), window.blockages(), split { place -> product!!.parts[place].window.blockages() })
             figure(message("report.figure.entries", window.releaseEntries.size), window.entries(), split { place -> product!!.parts[place].window.entries() })
             val delivery = report.delivery
-            val each = split { place -> product!!.parts[place].delivery.let { if (it.sampleSize > 0) "${it.days}" else null } }
-            if (delivery.sampleSize > 0) figure(message("report.figure.delivery"), "${delivery.days}", listOfNotNull(message("report.figure.delivery.note", "${delivery.targetPercent}"), each).joinToString(" · "))
+            val each = split { place -> product!!.parts[place].delivery.let { if (it.sampleSize > 0) decimal(it.days!!) else null } }
+            if (delivery.sampleSize > 0) figure(message("report.figure.delivery"), decimal(delivery.days!!), listOfNotNull(message("report.figure.delivery.note", "${delivery.targetPercent}"), each).joinToString(" · "))
             report.flagged?.let { flagged -> figure(message("report.figure.toRaise"), "${flagged.size}", count { it.flagged?.size ?: 0 }, href = "#$toRaise") }
         }
         div("method") {
@@ -504,8 +503,8 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
         stats.indicators.withIndex(), caption = named(message("report.statistics.caption", "${stats.previousSince}", "${stats.previousUntil}")),
     )
     val lines = listOfNotNull(
-        stats.leadTimeP85?.let { message("report.leadTime", stats.leadTimeCount, figure(stats.indicators.last(), stats.indicators.last().value), "$it") },
-        stats.newBlockageAverageAge?.let { message("report.blockageAge", "$it") },
+        stats.leadTimeP85?.let { message("report.leadTime", stats.leadTimeCount, figure(stats.indicators.last(), stats.indicators.last().value), decimal(it)) },
+        stats.newBlockageAverageAge?.let { message("report.blockageAge", decimal(it)) },
     )
     if (lines.isNotEmpty()) p { +lines.joinToString(" ") }
 

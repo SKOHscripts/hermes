@@ -793,8 +793,9 @@ least one character, and every list holds strings of at least one character:
 - **French words of the reference**: "fiche" for a work item, "sujet" for a theme, "liaison" for a link,
   "jalon", "version", "demande", "lot", "arbitrage". A catalogue names no product: the trackers are "l'outil de
   suivi" and "l'outil de demandes".
-- **Numbers and dates keep their form in French** (a decimal point, the year first): they reach the catalogue as
-  texts already written, and the dates are the tracker's (below).
+- **Dates keep their form in French** (the year first): they are the tracker's (below). Numbers kept the decimal
+  point too, until 2026-12-30 (#220): a French reader reads "24,0" (`application-theme.md` R25), and the code
+  writes it before the number reaches the catalogue.
 - **The initiative column shows only with initiatives** (2026-12-19, #86). The reference always shows it, filled with
   "other themes" on every line when no initiative is set.
 - **Dates are written as the tracker gives them**, year first (2026-12-19, #86): the reference writes them the French

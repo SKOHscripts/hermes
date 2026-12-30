@@ -169,7 +169,7 @@ class TrendsPageTest {
             assertInOrder(
                 text, "52 fiches ouvertes que personne n’a planifiées ont 6 mois ou plus : à cet âge, 4 sur 100 ont été faites dans les 6 mois suivants ici.",
                 "« reports » prend plus de temps : 26 % de ses fiches sont faites en 90 jours, contre 85 % des autres.", "sur ses 30 fiches des 2 dernières années, 17 de plus auraient été faites en 90 jours.",
-                "À ce rythme, il y aura 75 fiches ouvertes dans 12 semaines, contre 65 aujourd’hui.", "« login » monte : 6 nouvelles fiches en 4 semaines, contre 0.9 d’habitude.",
+                "À ce rythme, il y aura 75 fiches ouvertes dans 12 semaines, contre 65 aujourd’hui.", "« login » monte : 6 nouvelles fiches en 4 semaines, contre 0,9 d’habitude.",
             )
         }
     } finally {

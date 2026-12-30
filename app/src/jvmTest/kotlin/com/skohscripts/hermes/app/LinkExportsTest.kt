@@ -112,6 +112,26 @@ class LinkExportsTest {
         assertEquals(4, client.get("/links/export.csv").bodyAsText().trim().lines().size)
     }
 
+    /** application-theme R25: in French, the mean and the final priority have a comma in the table to copy and in the report, and a point in the CSV file. */
+    @Test
+    fun writesPrioritiesInTheLanguageOfThePage() {
+        useLanguage("fr")
+        try {
+            pages { client ->
+                stored()
+                assertParts(client.get("/links/export.html").bodyAsText(), ">1,33</td>")
+                val view = ExportView(
+                    LinkQuery(), com.skohscripts.hermes.core.links.dashboardRows(links.all().map { com.skohscripts.hermes.core.links.linkRow(it, setOf(13), example.stakeholders) }),
+                    emptyMap(), example.stakeholders, emptyList(), null,
+                )
+                assertParts(linksReport(view, PROJECT, "now"), "<td class=\"number\">1,33</td>")
+                assertParts(client.get("/links/export.csv").bodyAsText(), ";1.33;1.33;")
+            }
+        } finally {
+            useLanguage("en")
+        }
+    }
+
     /** exports-and-sharing R1, R4, R5: the table to copy holds the links of the view under their group, by batch or by version, and the line that says the count, the order, the filters and the time; its styles are attributes only. */
     @Test
     fun showsTheTableToCopy() = pages { client ->

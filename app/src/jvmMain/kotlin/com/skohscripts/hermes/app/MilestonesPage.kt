@@ -31,7 +31,6 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -259,13 +258,13 @@ private fun FlowContent.figures(releases: Releases, history: String?) {
     dl("figures") {
         val basis = throughput.basis.name.lowercase()
         // Two decimals under one item a week, where one would hide a slow team behind "0.0".
-        val perWeek = if (throughput.basis == ThroughputBasis.NONE) NO_VALUE else (if (throughput.perWeek < 1) "%.2f" else "%.1f").format(Locale.ROOT, throughput.perWeek)
+        val perWeek = if (throughput.basis == ThroughputBasis.NONE) NO_VALUE else decimal(throughput.perWeek, if (throughput.perWeek < 1) 2 else 1)
         figure(
             message("milestones.figure.throughput.$basis", "${throughput.weeks}"), perWeek,
             // A pace that the last weeks do not confirm, or that nothing gives, is to watch.
             note = if (throughput.basis == ThroughputBasis.RECENT) null else message("milestones.figure.throughput.$basis.note", "${throughput.weeks}"), tone = "watch",
         )
-        figure(message("milestones.figure.effort"), "≈ " + "%.1f".format(Locale.ROOT, releases.rows.sumOf { it.remainingEffort }))
+        figure(message("milestones.figure.effort"), "≈ " + decimal(releases.rows.sumOf { it.remainingEffort }))
         figure(message("milestones.figure.open", open.size), "${open.size}")
         figure(message("milestones.figure.dated"), "${open.count { it.dueDate != null }}")
     }

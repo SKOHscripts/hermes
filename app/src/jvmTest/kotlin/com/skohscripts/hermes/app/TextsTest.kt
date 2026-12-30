@@ -3,6 +3,7 @@ package com.skohscripts.hermes.app
 import kotlin.test.assertFalse
 import java.util.Locale
 import com.skohscripts.hermes.core.dependencies.RunText
+import com.skohscripts.hermes.core.priorities.shownPriority
 import com.skohscripts.hermes.core.dependencies.RunTextKind
 import com.skohscripts.hermes.core.queues.AnomalyKind
 import com.skohscripts.hermes.core.queues.Queue
@@ -13,6 +14,20 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class TextsTest {
+    /** application-theme R25: a number with decimals has the point in English and the comma in French, whatever wrote it. */
+    @Test
+    fun writesDecimalsInTheLanguageOfThePage() {
+        fun written() = listOf(decimal(24.0), decimal(-1.25, 2), decimal(1756.5), localDecimal(shownPriority(2.5)), localDecimal(shownPriority(3.0)))
+        useLanguage("en")
+        assertEquals(listOf("24.0", "-1.25", "1756.5", "2.5", "3"), written())
+        useLanguage("fr")
+        try {
+            assertEquals(listOf("24,0", "-1,25", "1756,5", "2,5", "3"), written())
+        } finally {
+            useLanguage("en")
+        }
+    }
+
     /** work-queues R35: every pattern of the catalogue formats, every queue and inconsistency has its name, and a missing key throws. */
     @Test
     fun everyTextOfThePageIsInTheCatalogue() {

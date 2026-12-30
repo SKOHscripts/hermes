@@ -55,7 +55,6 @@ import kotlinx.html.select
 import kotlinx.html.span
 import kotlinx.html.ul
 import java.time.LocalDate
-import java.util.Locale
 
 /** The addresses of the answers and of the closest work items (product § Interfaces). */
 private const val SAME_WORK_PAGE = "/product/same-work"
@@ -303,7 +302,7 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
     }
 }
 
-private fun closenessText(value: Double) = "%.2f".format(Locale.ROOT, value)
+private fun closenessText(value: Double) = decimal(value, 2)
 
 private fun far(ref: ItemRef, item: WorkItem) = FarItem(item.webUrl, item.title, if (item.state == WorkItemState.CLOSED) BlockerStatus.CLOSED else BlockerStatus.OPEN, ref)
 

@@ -22,7 +22,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.html.FlowContent
 import kotlinx.html.p
 import kotlinx.html.strong
-import java.util.Locale
 
 /** The team flow on a day (forecast R24): [bottlenecks] and [stuck] are `null` when the profile names no workflow state. */
 internal class TeamFlow(
@@ -74,7 +73,7 @@ internal fun stayText(profile: Profile, item: WorkItem, cached: List<WorkItem>, 
     return usual.p90?.let { message("flow.stay", state, age, level, it, usual.median!!, usual.count, usual.open) } ?: message("flow.stay.open", state, age, level, usual.count, usual.open)
 }
 
-private fun days(value: Number) = message("flow.days", if (value is Double) "%.1f".format(Locale.ROOT, value) else "$value")
+private fun days(value: Number) = message("flow.days", if (value is Double) decimal(value) else "$value")
 
 /** Where the panel "Team flow" is in its page. */
 internal const val TEAM_FLOW = "team-flow"
@@ -90,7 +89,7 @@ internal fun FlowContent.teamFlow(flows: List<TeamFlow>) = fold(TEAM_FLOW, messa
 private fun FlowContent.flowOf(flow: TeamFlow) {
     throughputLine(flow.throughput)
     val delivery = flow.delivery
-    if (delivery.sampleSize > 0) p { +message("flow.delivery", "${delivery.targetPercent}", "${delivery.days}", "${delivery.medianDays}", delivery.sampleSize) }
+    if (delivery.sampleSize > 0) p { +message("flow.delivery", "${delivery.targetPercent}", decimal(delivery.days!!), decimal(delivery.medianDays!!), delivery.sampleSize) }
     fun FlowContent.item(number: Long) {
         linked("${ItemRef(flow.tracker, number)}", flow.items[number]?.webUrl?.ifEmpty { null })
         +" ${flow.items[number]?.title.orEmpty()}"

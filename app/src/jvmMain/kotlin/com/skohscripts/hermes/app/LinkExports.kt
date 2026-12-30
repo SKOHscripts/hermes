@@ -182,7 +182,7 @@ internal fun tableToCopy(view: ExportView, time: String): String = "<!DOCTYPE ht
                     for (row in rows) {
                         val link = row.link
                         tr {
-                            cell(shownPriority(row.priority), NUMBER)
+                            cell(localDecimal(shownPriority(row.priority)), NUMBER)
                             td {
                                 style = CELL + "white-space:nowrap;"
                                 if (link.parent != null) +"\u21b3 "
@@ -203,7 +203,7 @@ internal fun tableToCopy(view: ExportView, time: String): String = "<!DOCTYPE ht
                                 if (link.workItems.isNotEmpty()) +" (${state(row)})"
                             }
                             for (stakeholder in stakeholders) cell(link.reviews[stakeholder.id]?.priority?.toString() ?: "\u00b7", NUMBER)
-                            cell(shownPriority(weightedMean(link.reviews, stakeholders)), NUMBER)
+                            cell(localDecimal(shownPriority(weightedMean(link.reviews, stakeholders))), NUMBER)
                             cell(link.arbitration?.toString().orEmpty(), NUMBER)
                             cell(link.reviews[owner.id]?.comment.orEmpty())
                         }
@@ -279,8 +279,8 @@ internal fun linksReport(view: ExportView, project: String, time: String): Strin
                     for (row in rows) {
                         val link = row.link
                         tr(listOfNotNull("to-close".takeIf { row.toClose }, "sub".takeIf { link.parent != null }).joinToString(" ").ifEmpty { null }) {
-                            td("number") { +shownPriority(row.priority).ifEmpty { "-" } }
-                            td("number") { +shownPriority(weightedMean(link.reviews, stakeholders)).ifEmpty { "-" } }
+                            td("number") { +localDecimal(shownPriority(row.priority)).ifEmpty { "-" } }
+                            td("number") { +localDecimal(shownPriority(weightedMean(link.reviews, stakeholders))).ifEmpty { "-" } }
                             td {
                                 linked("#${link.request}", view.requestAddress?.replace("{id}", "${link.request}"))
                                 link.parent?.let { div("small") { +catalogueText("links.subRequest", "$it") } }

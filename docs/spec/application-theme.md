@@ -384,7 +384,10 @@ no value of its own and nothing fetched from elsewhere.
   Where a page composes a name and what follows it around a colon, it writes the colon of its language, with the
   narrow no-break space in French. A count of one is in the singular, in both languages ("1 optionnelle"). A count of
   1,000 or more has its thousands apart as its language writes them: "1,756" in English, "1 756" in French, with the
-  narrow no-break space. A number with decimals keeps its point.
+  narrow no-break space. A number with decimals that a person reads has the decimal mark of the language, a point in
+  English and a comma in French ("24,0 j"): on a page, in the table to copy into an e-mail and in the PDF report.
+  What a program reads keeps its point in both: a CSV, JSON or workbook file, the value of a form field, a
+  coordinate of a drawing, an address, a line written to the terminal.
 - **R26.** Every page has the landmarks of a document: its header in `header`, its content in one `main`, and, as
   the first thing the keyboard reaches, the link "Skip to the content", which leads to `main` and is drawn only
   while it has the focus. A page without a header (the sign-in, the first start, the page that unlocks an
@@ -686,6 +689,11 @@ no value of its own and nothing fetched from elsewhere.
   (`TextsTest.kt::writesFrenchPunctuation`); no text of the French catalogue reaches a page with an ordinary
   space before one of the four marks or inside quotation marks, nor with a straight apostrophe in a word, and the
   words of a file are those of the catalogue (`TextsTest.kt::writesFrenchPunctuation`, on the catalogue itself).
+  A number with one or two decimals and a priority are written with a point in English and a comma in French
+  (`TextsTest.kt::writesDecimalsInTheLanguageOfThePage`); the figures of a French report, those of its sentences
+  included, have the comma (`ReportPageTest.kt::writesTheFiguresOfAFrenchReportWithAComma`), as do the priorities of
+  the table to copy and of the PDF report, the CSV file keeping the point
+  (`LinkExportsTest.kt::writesPrioritiesInTheLanguageOfThePage`).
 
 - R26: `header`, one `main` and the link first on every page of the navigation, `main` without the link on the
   sign-in page (`ThemeTest.kt::wrapsEveryPageInItsLandmarks`); the stylesheet draws the link only with the focus
@@ -900,7 +908,7 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R22 | `ThemesPage.kt` (`themeDots`), `Tables.kt` (`labelChip`), `assets/app.css` | `ThemesPageTest.kt`, `tools/test_application_theme.py` |
 | R23 | `Tables.kt` (`bar`), `MilestonesPage.kt`, `ThemesPage.kt`, `assets/app.css` | `MilestonesPageTest.kt`, `ThemesPageTest.kt`, `tools/test_application_theme.py` |
 | R24 | `ToDoView.kt` (`pagesNav`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
-| R25 | `Texts.kt` (`message`, `frenchTypography`, `catalogueText`, `colon`) | `TextsTest.kt` |
+| R25 | `Texts.kt` (`message`, `frenchTypography`, `catalogueText`, `colon`, `decimal`, `localDecimal`) | `TextsTest.kt`, `ReportPageTest.kt`, `LinkExportsTest.kt` |
 | R26 | `ToDoView.kt` (`pagesNav`), `Theme.kt` (`page`, `bare`), `assets/app.css` | `ThemeTest.kt`, `tools/test_application_theme.py` |
 | R27 | `RefreshRoute.kt` (`Notice`, `Said`), `Theme.kt` (`lastNotice`, `page`), `LinksPage.kt` (`SyncEnd`), the routes that leave a notice | `ThemeTest.kt` |
 | R28 | `assets/app.css`, `BacklogPage.kt`, `BacklogEdit.kt`, `ToDoView.kt`, `SyncPage.kt`, `LinksPage.kt`, `SettingsPage.kt`, `tools/layout_check.mjs` | `tools/layout_check.mjs`, `SettingsPageTest.kt`, `tools/test_application_theme.py` |
@@ -911,6 +919,12 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 | R33 | `ToDoView.kt` (`HEADINGS`, `headingsFor`) | `WordsTest.kt` |
 
 ### Decisions and pitfalls
+
+- **The decimal mark follows the language** (R25, 2026-12-30, #220): `decimal` and `localDecimal` of `Texts.kt`
+  write every number with decimals that a page composes. Set aside: handing the number to the pattern of the
+  catalogue, which drops a final zero ("24" for "24,0"). A new figure goes through `decimal`, never through
+  `String.format` or "$value". A setting that holds a decimal (`learning.loadShares`) reads a point only, and its
+  help keeps "ana=0.5".
 
 - **Served by the application, from the pin**: a site of the suite serves the files of its pin and holds no copy
   (theme § Interfaces); the application does the same at build, so its look cannot drift from the tokens.

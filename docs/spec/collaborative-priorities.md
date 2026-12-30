@@ -60,7 +60,8 @@ last meeting. The reference is the prioritisation of the Python HERMES, inventor
   the weights of those who rated add up to 0. The final priority is the arbitration when there is one, else the
   mean, else none (PRI-02, PRI-10).
 - **R5.** When HERMES shows a mean or a final priority, it rounds it to two decimals and drops the zeros at the
-  end: "2.25", "1.67", "3" (PRI-14).
+  end: "2.25", "1.67", "3" (PRI-14). A page, the table to copy into an e-mail and the PDF report write it with the decimal
+  mark of their language (`application-theme.md` R25).
 
 #### On the links dashboard
 

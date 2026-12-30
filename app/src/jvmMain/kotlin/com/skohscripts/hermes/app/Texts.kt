@@ -62,6 +62,15 @@ internal fun catalogueText(key: String, vararg arguments: Any): String {
  */
 internal fun colon(): String = if (CATALOGUE.locale.language == "fr") "\u202F: " else ": "
 
+/**
+ * [value] to [places] decimals as a person reads it (application-theme R25): with the decimal mark of the language of
+ * the pages. What a program reads is not written with it.
+ */
+internal fun decimal(value: Double, places: Int = 1): String = localDecimal("%.${places}f".format(Locale.ROOT, value))
+
+/** [number], one number written with a point, with the decimal mark of the language of the pages (application-theme R25). */
+internal fun localDecimal(number: String): String = if (CATALOGUE.locale.language == "fr") number.replace('.', ',') else number
+
 /** The name of the day of the week of [day], in the language of the pages. */
 internal fun weekday(day: LocalDate): String = DayOfWeek.of(day.dayOfWeek.isoDayNumber).getDisplayName(TextStyle.FULL, if (CATALOGUE.locale.language == "fr") Locale.FRENCH else Locale.ENGLISH)
 
