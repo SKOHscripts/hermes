@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.protection.PASSPHRASE_MIN
 import com.skohscripts.hermes.core.protection.passphraseProblem
 import com.skohscripts.hermes.core.profile.LearningSettings
@@ -13,7 +14,6 @@ import com.skohscripts.hermes.storage.SavedBaseException
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.Url
 import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
 import io.ktor.server.application.Application
@@ -208,7 +208,7 @@ internal fun Application.learningPage(
                                     for (project in held.projects) {
                                         tr {
                                             td { +project.project }
-                                            td { +(runCatching { Url(project.tracker).host }.getOrNull() ?: project.tracker) }
+                                            td { +BaseProject(project.tracker, project.project).host }
                                             for (count in listOf(project.items, project.closed, project.waiting)) td { span(MONO) { +"$count" } }
                                         }
                                     }
@@ -294,8 +294,15 @@ internal fun Application.learningPage(
                             }
                         }
 
-                        h2 { +message("learning.models.heading") }
-                        empty(message("learning.models.none"))
+                        h2 {
+                            // The place of the feature, which a base that nothing records does not have (feature-guide R2).
+                            if (record != null) id = "training"
+                            +message("learning.models.heading")
+                        }
+                        p {
+                            +"${message("learning.models.none")} "
+                            a(href = TRAINING_PAGE) { +message("training.heading") }
+                        }
 
                         if (record != null && held != null && administers) {
                             h2 {

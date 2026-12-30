@@ -14,16 +14,20 @@ import com.skohscripts.hermes.core.backlog.Hierarchy
 import com.skohscripts.hermes.core.backlog.projectHierarchy
 import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.learning.BaseProject
+import com.skohscripts.hermes.core.learning.Measure
 import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.PastRelease
 import com.skohscripts.hermes.core.learning.REPLAYED_KINDS
 import com.skohscripts.hermes.core.learning.RecordedEvent
+import com.skohscripts.hermes.core.learning.Selection
+import com.skohscripts.hermes.core.learning.contributions
 import com.skohscripts.hermes.core.learning.copiesToKeep
 import com.skohscripts.hermes.core.learning.copyIsDue
 import com.skohscripts.hermes.core.learning.forecastsOf
 import com.skohscripts.hermes.core.learning.mentionRules
 import com.skohscripts.hermes.core.learning.pastReleases
 import com.skohscripts.hermes.core.learning.recording
+import com.skohscripts.hermes.core.learning.selection
 import com.skohscripts.hermes.core.learning.trackerHistory
 import com.skohscripts.hermes.core.product.FarReader
 import com.skohscripts.hermes.core.profile.ForecastSettings
@@ -71,6 +75,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 
 /** The file of the learning base in the data directory, apart from the cache (machine-learning R41). */
 internal const val LEARNING_FILE = StoreFiles.LEARNING
@@ -175,9 +180,10 @@ private class ReplayedProject(val from: Int, val releases: List<PastRelease>)
 
 /**
  * What the records of a product share, one for each tracker (product R8): the base, the turn of its writes, its copies, its
- * restore and the replay of its past, which reads the start dates of the releases in the [milestones] of the cache.
+ * restore and the replay of its past, which reads the start dates of the releases in the [milestones] of the cache, and the
+ * [selection] of the projects that teach the others (R67), that of the profile until one is saved.
  */
-private class SharedBase(opened: LearningStore, val copies: LearningCopies, val milestones: (apiUrl: String, project: String) -> List<Milestone>) {
+private class SharedBase(opened: LearningStore, val copies: LearningCopies, @Volatile var selection: Selection, val milestones: (apiUrl: String, project: String) -> List<Milestone>) {
     // Replaced by a restore, in its turn (machine-learning R44).
     @Volatile
     var base: LearningStore = opened
@@ -202,6 +208,10 @@ private class SharedBase(opened: LearningStore, val copies: LearningCopies, val 
     @Volatile
     var past: Replayed? = null
     var replaying: Job? = null
+
+    /** The selection in use before the last one saved, `null` when none was saved during the run (machine-learning R67). */
+    @Volatile
+    var former: Selection? = null
 
     // Read and written by the replay alone, one at a time.
     var replays = emptyMap<BaseProject, ReplayedProject>()
@@ -233,7 +243,7 @@ internal class Record private constructor(
     constructor(
         opened: LearningStore, profile: Profile, directory: Path, err: (String) -> Unit, clock: Clock = Clock.systemUTC(), keys: CopyKeys? = null,
         milestones: (apiUrl: String, project: String) -> List<Milestone> = { _, _ -> emptyList() },
-    ) : this(SharedBase(opened, LearningCopies(directory.resolve(COPIES_DIRECTORY), keys), milestones), profile, directory, err, clock, keys) {
+    ) : this(SharedBase(opened, LearningCopies(directory.resolve(COPIES_DIRECTORY), keys), profile.learning.selection(), milestones), profile, directory, err, clock, keys) {
         // What a copy or a file on request left when HERMES stopped: nothing is being written at a start.
         runCatching { copies.tidy() }
     }
@@ -273,6 +283,19 @@ internal class Record private constructor(
 
     /** What the last replay of the past of the releases gave (machine-learning R64); `null` until the first one of the run ends. */
     val past: Replayed? get() = shared.past
+
+    /** The projects that teach the others, now and before the last change of the run, `null` without one (machine-learning R67). */
+    val selection: Selection get() = shared.selection
+    val former: Selection? get() = shared.former
+
+    /** Has the past read by another [selection] from now on (machine-learning R67): on the releases already replayed, so that no page waits. */
+    fun select(selection: Selection) = synchronized(shared) {
+        if (selection != shared.selection) {
+            shared.former = shared.selection
+            shared.selection = selection
+            shared.past = shared.past?.let { Replayed(Past(it.past.releases, selection), it.waits) }
+        }
+    }
 
     /** Gives the connector of a learning source, which reads and never writes (R7); set once the trackers are known. */
     @Volatile
@@ -361,10 +384,8 @@ internal class Record private constructor(
         // Without the first replay of the run, the corrected dates that the day may have already would be lost.
         if (past == null) shared.replaying?.join()
         val rows = try {
-            val (items, milestones) = withContext(Dispatchers.IO) { counted(store.workItems(delivery.apiUrl, delivery.project)) to store.milestones(delivery.apiUrl, delivery.project) }
-            val (durations, historyReadAt) = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) to store.historyReadAt(delivery.apiUrl, delivery.project) }
+            val releases = releases(store, day)
             withContext(Dispatchers.Default) {
-                val releases = releases(profile, items, milestones, kotlinx.datetime.LocalDate.parse(day), durations, historyRead = historyReadAt != null)
                 val replayed = past
                 forecastsOf(releases.rows, day) { row -> if (replayed == null || project == null) null else releases.corrected(row, replayed.past, project) }
             }
@@ -422,7 +443,60 @@ internal class Record private constructor(
                 },
             ))
         }
-        shared.past = Replayed(Past(shared.replays.values.flatMap { it.releases }), held.filter { it.waits }.map { it.project }.toSet())
+        // Under the lock of [select]: a selection saved meanwhile is the one that serves.
+        synchronized(shared) {
+            shared.past = Replayed(Past(shared.replays.values.flatMap { it.releases }, shared.selection), held.filter { it.waits }.map { it.project }.toSet())
+        }
+    }
+
+    private var measure: Job? = null
+
+    /** Whether what each project brings is being measured (machine-learning R68), and why the last measure of the run failed, `null` when it did not. */
+    val measuring: Boolean get() = measure?.isActive == true
+
+    @Volatile
+    var measureFailure: String? = null
+        private set
+
+    /** Measures in the background what each project brings to the dates of the project (machine-learning R68), unless a measure runs, and answers its job. */
+    fun measure(): Job = synchronized(this) {
+        measure?.takeIf { it.isActive } ?: background.launch {
+            val own = project ?: return@launch
+            val past = past?.past ?: return@launch
+            try {
+                val found = contributions(past, own).onEach { ensureActive() }.toList()
+                val text = Json.encodeToString(Measure.serializer(), Measure(today(), past.selection.unselected.sorted(), past.selection.dates, found))
+                turn.withLock { io { base.saveMeasure(own.tracker, own.project, text) } }
+                measureFailure = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                measureFailure = e.message ?: e::class.java.simpleName
+                err("learning base: what each project brings was not measured: $measureFailure")
+            }
+        }.also { measure = it }
+    }
+
+    /** What the last measure gave for the project (machine-learning R68); `null` before the first one, or when a restored base holds one that this version cannot read. */
+    suspend fun measured(): Measure? = project?.let { own -> turn.withLock { io { base.measure(own.tracker, own.project) } } }?.let { runCatching { Json.decodeFromString(Measure.serializer(), it) }.getOrNull() }
+
+    /** The projects that the base holds, and those of them that entered since the selection was last saved (machine-learning R67). */
+    suspend fun projects(): Pair<List<BaseProject>, Set<BaseProject>> = turn.withLock {
+        io {
+            val held = base.projects().map { BaseProject(it.tracker, it.project) }
+            val seen = base.seen(delivery.apiUrl, delivery.project)
+            held to if (seen.isEmpty()) emptySet() else held.toSet() - seen
+        }
+    }
+
+    /** Notes that the selection was saved among the projects that the base holds now (machine-learning R67). */
+    suspend fun selectionSaved() = writing { base.markSeen(delivery.apiUrl, delivery.project, today()) }
+
+    /** The releases of the project on [day] as the pages give them, from the cache of [store] (machine-learning R19, R67). */
+    suspend fun releases(store: LocalStore, day: String): Releases {
+        val (items, milestones) = withContext(Dispatchers.IO) { counted(store.workItems(delivery.apiUrl, delivery.project)) to store.milestones(delivery.apiUrl, delivery.project) }
+        val (durations, historyReadAt) = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) to store.historyReadAt(delivery.apiUrl, delivery.project) }
+        return withContext(Dispatchers.Default) { releases(profile, items, milestones, kotlinx.datetime.LocalDate.parse(day), durations, historyRead = historyReadAt != null) }
     }
 
     /**

@@ -7,6 +7,9 @@ import com.skohscripts.hermes.core.product.TRACKER_RULES
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import com.skohscripts.hermes.core.learning.Reach
+import com.skohscripts.hermes.core.learning.Selection
+import com.skohscripts.hermes.core.learning.selection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -426,7 +429,8 @@ class ProfileTest {
      * machine-learning R36: the `learning` object of a profile is optional; its keys have their defaults, the record
      * on, no project excluded, no learning source, the comments read and the copies of 7 days and 4 weeks, and a
      * value of another form, a number out of its bounds, more than 50 sources or an unknown key is refused, with the
-     * key named.
+     * key named. The dates learn from every project (R67) unless the profile leaves some out, 200 at most, or says how far
+     * they reach.
      */
     @Test
     fun checksTheLearningKeys() {
@@ -457,6 +461,18 @@ class ProfileTest {
             assertFailsWith<ProfileException> { parseProfile(with(""""sources": [$many]""")) }.problems,
         )
         assertEquals(listOf("learning.sources[0]: must have at least 1 character(s)"), assertFailsWith<ProfileException> { parseProfile(with(""""sources": [""]""")) }.problems)
+        // What the dates learn from (R67): 200 projects left out at most, each by the host of its tracker and its path.
+        assertEquals(Selection(setOf("tracker.example:8443/group/lib"), Reach.TRACKER), parseProfile(with(""""unselected": ["tracker.example:8443/group/lib"], "datesReach": "tracker"""")).learning.selection())
+        assertEquals(Selection(emptySet(), Reach.SELECTED), parseProfile(with("")).learning.selection())
+        assertEquals(
+            listOf(
+                "learning.unselected[0]: expected the host of a tracker, / and the path of a project, as tracker.example.com/group/project",
+                "learning.datesReach: must be one of: project, tracker, selected", "learning.textsReach: unknown key",
+            ).sorted(),
+            assertFailsWith<ProfileException> { parseProfile(with(""""unselected": ["lib"], "datesReach": "product", "textsReach": "project"""")) }.problems.sorted(),
+        )
+        val left = (1..201).joinToString { "\"tracker.example/group/p$it\"" }
+        assertEquals(listOf("learning.unselected: must hold from 0 to 200 items"), assertFailsWith<ProfileException> { parseProfile(with(""""unselected": [$left]""")) }.problems)
     }
 
     /** insights R17: what HERMES points out is set by five optional keys, each within its bounds; a kind to hide is one that exists. */

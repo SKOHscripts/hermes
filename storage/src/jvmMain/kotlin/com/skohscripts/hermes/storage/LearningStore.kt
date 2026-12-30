@@ -6,6 +6,7 @@ import com.skohscripts.hermes.core.HumanComment
 import com.skohscripts.hermes.core.RecentComments
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.forecast.FlowItem
+import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.learning.DESCRIPTION
 import com.skohscripts.hermes.core.learning.EventKind
 import com.skohscripts.hermes.core.learning.Mention
@@ -283,7 +284,12 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         database.learningQueries.deleteMeta("$COMMENTS_READ $tracker $project")
         database.learningQueries.deleteMeta("$FOLLOWED $tracker $project")
         database.learningQueries.deleteItemsOfProject(tracker, project)
-        if (held > 0) changed()
+        if (held > 0) {
+            // What was measured with the project names it, and it is new if it comes back (R67, R68).
+            val seen = database.learningQueries.metaKeys("$SEEN ").executeAsList().filter { it.endsWith(" $tracker $project") || it.startsWith("$SEEN $tracker $project ") }
+            for (key in seen + database.learningQueries.metaKeys("$MEASURE ").executeAsList()) database.learningQueries.deleteMeta(key)
+            changed()
+        }
         held
     }
 
@@ -310,6 +316,27 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         val followed = q.meta("$FOLLOWED $tracker $source").executeAsOneOrNull() != null
         val listed = q.metaKeys("$SOURCE $tracker ").executeAsList().any { it.endsWith(" $source") }
         if (followed || listed) 0 else removeProject(tracker, source)
+    }
+
+    /** The last measure of what each project brings to [project] (machine-learning R68), as it was given to [saveMeasure]; `null` before the first one. */
+    fun measure(tracker: String, project: String): String? = database.learningQueries.meta("$MEASURE $tracker $project").executeAsOneOrNull()
+
+    /** Keeps the [measure] of what each project brings to [project], in place of the one before (machine-learning R68). */
+    fun saveMeasure(tracker: String, project: String, measure: String) = database.transaction {
+        database.learningQueries.saveMeta("$MEASURE $tracker $project", measure)
+        changed()
+    }
+
+    /** The projects that the base held when the profile of the project [owner] last saved its selection (machine-learning R67), empty before the first time. */
+    fun seen(tracker: String, owner: String): Set<BaseProject> {
+        val prefix = "$SEEN $tracker $owner "
+        return database.learningQueries.metaKeys(prefix).executeAsList().map { it.removePrefix(prefix) }.mapTo(mutableSetOf()) { BaseProject(it.substringBefore(' '), it.substringAfter(' ')) }
+    }
+
+    /** Notes on [day] that the profile of the project [owner] saved its selection among the projects that the base holds (machine-learning R67). */
+    fun markSeen(tracker: String, owner: String, day: String) = database.transaction {
+        for (one in projects()) database.learningQueries.saveMeta("$SEEN $tracker $owner ${one.tracker} ${one.project}", day)
+        changed()
     }
 
     /**
@@ -437,6 +464,12 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
 
         // The day a learning source was last read, by tracker, project of the profile that lists it, and source.
         private const val SOURCE = "source"
+
+        // The last measure of what each project brings (machine-learning R68), by tracker and project that learns.
+        private const val MEASURE = "contributions"
+
+        // The day a selection was last saved while the base held a project, by tracker and project of the profile, then tracker and project (machine-learning R67).
+        private const val SEEN = "selectionSeen"
 
         /**
          * Opens [file], creating it or upgrading its schema in one transaction, or refuses it without writing: a

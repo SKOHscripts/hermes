@@ -34,7 +34,13 @@ const val DAYS_PER_WEEK = 7
 val REPLAYED_KINDS = setOf(EventKind.RELEASE_LEFT, EventKind.RELEASE_ENTERED, EventKind.STATE_LEFT, EventKind.STATE_ENTERED, EventKind.CLOSED, EventKind.REOPENED)
 
 /** A project of the base: the API address of its tracker and its path there, as two trackers may hold the same path (decision 0019). */
-data class BaseProject(val tracker: String, val project: String)
+data class BaseProject(val tracker: String, val project: String) {
+    /** The host of its tracker, with its port when the address has one. */
+    val host: String get() = tracker.substringAfter("://").substringBefore('/')
+
+    /** What the profile and the page "Training" call it: the host of its tracker and its path (machine-learning R67). */
+    val id: String get() = "$host/$project"
+}
 
 /**
  * The forecast of a release made again for a past [day], in calendar days: to its P50, to its P85, `null` beyond the

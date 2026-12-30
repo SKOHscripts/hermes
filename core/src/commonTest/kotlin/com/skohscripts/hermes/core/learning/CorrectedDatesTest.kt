@@ -192,7 +192,7 @@ class CorrectedDatesTest {
     }
 
     /**
-     * machine-learning R65: what a chance is worth is read on the past releases of the base, whatever their project: their
+     * machine-learning R65: what a chance is worth is read on the past releases that the project learns from: their
      * chance to end in as many days, by what had ended before them, and whether they did. Five first ones took 28 to 112
      * days for a forecast of 28; the four that follow had, with them, 55 chances in 100 to end within 60 days.
      */
@@ -201,11 +201,11 @@ class CorrectedDatesTest {
         val first = five.map { it.copy(end = LocalDate(2024, 12, 1), cases = it.cases.map { case -> case.copy(day = LocalDate(2024, 1, 1)) }) }
         val then = listOf(1.0, 2.0, 3.0, 4.0).map { past(it, "then $it") }
         val past = Past(first + then)
-        assertEquals(ChanceWorth(2, 4, 1), past.worth(55, 60))
+        assertEquals(ChanceWorth(2, 4, 1), past.worth(project, 55, 60))
         // Another third: nobody had such a chance. The first ones had no past to give them one.
-        assertEquals(ChanceWorth(0, 0, 2), past.worth(90, 60))
-        assertEquals(ChanceWorth(4, 4, 2), past.worth(90, 336))
-        fun worth(row: Readiness) = chanceWorth(row, correctedDates(row, samples, correction(past.releases, project, today)), past)
+        assertEquals(ChanceWorth(0, 0, 2), past.worth(project, 90, 60))
+        assertEquals(ChanceWorth(4, 4, 2), past.worth(project, 90, 336))
+        fun worth(row: Readiness) = chanceWorth(row, correctedDates(row, samples, correction(past.releases, project, today)), past, project)
         // In 60 days, 53 chances in 100 now that nine have ended: the same third as these four.
         assertEquals(ChanceWorth(2, 4, 1), worth(row(due = today.plus(60, DateTimeUnit.DAY))))
         assertNull(worth(row(due = today)))

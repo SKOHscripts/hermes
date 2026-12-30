@@ -843,6 +843,24 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 52
+        },
+        "unselected": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^/\\s]+/\\S+$"
+          },
+          "minItems": 0,
+          "maxItems": 200
+        },
+        "datesReach": {
+          "type": "string",
+          "enum": [
+            "project",
+            "tracker",
+            "selected"
+          ]
         }
       }
     },

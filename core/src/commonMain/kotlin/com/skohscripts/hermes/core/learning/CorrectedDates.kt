@@ -174,12 +174,18 @@ class Judged(val release: PastRelease, val case: PastCase, val correction: Corre
     fun chance(days: Int): Int? = correction.chance { corrected(case.p50, it) <= days }
 }
 
-/** The past of the [releases] of the base, and what their forecasts were worth, one forecast a release (machine-learning R65, R66). */
-class Past(val releases: List<PastRelease>) {
+/**
+ * The past of the [releases] of the base, and what their forecasts were worth, one forecast a release (machine-learning R65, R66),
+ * each project learning from those that the [selection] gives it (R67).
+ */
+class Past(val releases: List<PastRelease>, val selection: Selection = Selection()) {
     private val judged = releases.map { release ->
         val case = release.cases[(release.cases.size - 1) / 2]
-        Judged(release, case, correction(releases, release.project, case.day))
+        Judged(release, case, correction(readBy(release.project), release.project, case.day))
     }
+
+    /** The releases that [project] learns from, its own and those of the projects within its reach (machine-learning R67). */
+    fun readBy(project: BaseProject): List<PastRelease> = selection.read(releases, project)
 
     /** What the date that [gave] gives, in days from the forecast, was worth on the releases of [project]; `null` without one. */
     fun worth(project: BaseProject, gave: (Judged) -> Int?): Worth? {
@@ -190,15 +196,15 @@ class Past(val releases: List<PastRelease>) {
         return Worth(pairs.count { (given, took) -> took <= given }, pairs.size, error(50), error(85))
     }
 
-    /** What the chance that [dates] give to be done by [day] was worth (machine-learning R48, R65); `null` without a chance, or when no day is left before it. */
-    fun worth(dates: CorrectedDates, day: LocalDate): ChanceWorth? {
+    /** What the chance that [dates] give to be done by [day] was worth to [project] (machine-learning R48, R65); `null` without a chance, or when no day is left before it. */
+    fun worth(project: BaseProject, dates: CorrectedDates, day: LocalDate): ChanceWorth? {
         val said = dates.chanceBy(day) ?: return null
-        return dates.from.daysUntil(day).takeIf { it > 0 }?.let { worth(said, it) }
+        return dates.from.daysUntil(day).takeIf { it > 0 }?.let { worth(project, said, it) }
     }
 
-    /** What the chances of the third of [said], for as many [days], were worth on the releases of the base (machine-learning R65). */
-    fun worth(said: Int, days: Int): ChanceWorth {
-        val alike = judged.filter { one -> one.chance(days)?.let { third(it) == third(said) } == true }
+    /** What the chances of the third of [said], for as many [days], were worth on the releases that [project] learns from (machine-learning R65). */
+    fun worth(project: BaseProject, said: Int, days: Int): ChanceWorth {
+        val alike = judged.filter { one -> selection.teaches(one.release.project, project) && one.chance(days)?.let { third(it) == third(said) } == true }
         return ChanceWorth(alike.count { it.case.took <= days }, alike.size, third(said))
     }
 }

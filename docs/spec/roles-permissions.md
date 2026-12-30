@@ -145,7 +145,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/roles` and under | `settings.admin` | `settings.admin` |
   | `/shared/<token>` | none | |
   | `/history` | `history.read` | |
-  | `/learning` | `delivery.read` | |
+  | `/learning`, `/learning/training` (`machine-learning.md` R35, R61) | `delivery.read` | |
   | `/settings` | `settings.own` | |
   | `/settings/labels` (`label-words.md` R1) | `settings.admin` | `settings.admin` |
   | `/settings/secrets`, `/settings/menu-entry` (`desktop.md` R5) | | `settings.own` |
@@ -157,7 +157,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/milestones`, `/themes` and under, `/sync` and under | `delivery.read` | `project.manage` |
   | `/product/people` (`product.md` R74) | | `settings.admin` |
   | `/work-items` and under, `/work-items.csv`, `/categorisation` and under, `/to-do` and under, `/report`, `/product` and under | `delivery.read` | `workItems.write` |
-  | anything else, as `/protect` and `/settings/passphrase` (`encryption.md` R9, R11), and what changes the learning base: `/learning/forget`, `/learning/save`, `/learning/restore` and under (`machine-learning.md` R8, R44) | `settings.admin` | `settings.admin` |
+  | anything else, as `/protect` and `/settings/passphrase` (`encryption.md` R9, R11), and what changes the learning base: `/learning/forget`, `/learning/save`, `/learning/restore` and under, and what it teaches: `/learning/training/selection`, `/learning/training/contributions` (`machine-learning.md` R8, R44, R67, R68) | `settings.admin` | `settings.admin` |
 
 - **The delivery pages** are those that read the cache of the delivery tracker: the work items, "To do", the
   categorisation, the milestones, the themes, the report and the sync page. Refreshing the cache changes

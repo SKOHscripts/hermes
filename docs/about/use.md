@@ -381,7 +381,11 @@ further than a long one, as releases go beyond it far more. The current dates st
 Your own releases count from the first one, beside those of public projects, which count as much as 5 of yours in all,
 and a sentence says so. As public projects often run very late, the cautious date can land far away while you have few releases:
 it comes closer as yours add up. The releases of your other projects, and those of your learning sources, help too: they
-take the place of the public ones, and together count for no more than 5 of the project's own. Under the table, the folded panel "Where this comes from" says for each figure how it was computed, on
+take the place of the public ones, and together count for no more than 5 of the project's own. The page "Training",
+under "Learning", lists these projects with a box each, and shows what a change does to your open releases as soon as you
+save it: leave out a project that works in another way, or keep to those of the same tracker. Once your project has 15
+delivered releases, "Measure what each project brings" says of each one whether it helps, harms or changes nothing.
+Under the table, the folded panel "Where this comes from" says for each figure how it was computed, on
 which data, how often it was right in this project, and what it does not know. The corrected dates need the record of the
 history, which is on unless you turned it off; a page shared by a link shows neither them nor the panel.
 A refresh only sees what changed since the one before, so HERMES
@@ -609,7 +613,7 @@ project out of it, list its path under `learning.excluded`. To keep the comments
 "no": those already recorded for the project are deleted at the next refresh. To give the future models more to learn
 from, list under `learning.sources` the paths of other projects of the same tracker, 50 at most: HERMES reads their work
 items once a day, after a refresh, with their history and their comments, never writes to them, and shows them on no
-page but "Learning"; a project taken out of the list is deleted from the file at the next refresh. Once a day, after the
+page but "Learning" and "Training"; a project taken out of the list is deleted from the file at the next refresh. Once a day, after the
 first refresh, HERMES also writes a compressed copy of that file into `backups/` of the data directory, checks that the
 copy reads back, and keeps the copies of the last 7 days and the first copy of each of the last 4 weeks
 (`learning.backupDays` and `learning.backupWeeks` on the "Settings" page; 0 for both writes none). If `learning.db` is
