@@ -150,7 +150,8 @@ still asks first.
   back to the same page as after a write, with the notice "Dry run, nothing was sent. #<n>: <what would change>.". A
   form that asks for no change says so as it does with the mode off. A link between two trackers that a person confirms
   (`product.md` R24) is held back when the mode is on for a tracker that it would change: the answer is kept in HERMES, and the
-  notice is "Dry run, nothing was sent. <items>: answer kept, would be written in <place>.".
+  notice is "Dry run, nothing was sent. <items>: answer kept, would be written in <place>.". One
+  between two work items of the same tracker (`machine-learning.md` R30) is held back too, and nothing of it is kept.
 - **R12.** When the form for several work items is sent while the mode is on, HERMES shows the page of R8 with one row
   for each work item that would change, and says "<n> already as asked." for the others.
 - **R13.** When a form creates or changes a milestone, or creates, renames or deletes a theme, while the mode is on,

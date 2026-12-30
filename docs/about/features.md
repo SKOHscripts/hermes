@@ -56,6 +56,7 @@ passwords, a role also needs the right that goes with a feature.
   Needs: `dependencies.headings`.
 - **Find the stale and incomplete items**: The open work items without release, assignee or label, and those that nobody has touched for a while.
 - **Export the list as CSV**: The list as you filtered it, in a file that a spreadsheet opens.
+- **Look for similar work before creating** (since 1.5.0): Type a title, or start from a work item or a request: HERMES lists the 5 closest work items, and says when two have the same title.
 
 ## Categorise
 

@@ -331,6 +331,10 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
         p { +message(if (model.reading) "refresh.first" else if (model.shown.any { it.refreshedAt == null }) "backlog.empty" else "backlog.none") }
         return
     }
+    if (viewer.searches()) p {
+        id = "similar-work"
+        a(href = SIMILAR_PAGE) { +message("similar.before") }
+    }
     val filter = model.filter
     val fields = listOfNotNull(
         filter.milestone?.let { Triple("filter.milestone", it, filter.copy(milestone = null)) },

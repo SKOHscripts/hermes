@@ -3,10 +3,10 @@ package com.skohscripts.hermes.core.product
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.guards.fold
+import com.skohscripts.hermes.core.learning.ComparedText
 import com.skohscripts.hermes.core.learning.HABIT
 import com.skohscripts.hermes.core.learning.Resemblance
 import com.skohscripts.hermes.core.learning.TermVector
-import com.skohscripts.hermes.core.learning.closeness
 import com.skohscripts.hermes.core.learning.comparedText
 import com.skohscripts.hermes.core.learning.linesOf
 import com.skohscripts.hermes.core.queues.epochDay
@@ -135,17 +135,20 @@ fun <T> groupsOf(pairs: Collection<Set<T>>): List<Set<T>> = pairs.fold(emptyList
 /** A work item close to another (product R22): how much, and the [words] of both that count most. */
 data class Close(val ref: ItemRef, val closeness: Double, val words: List<String>)
 
-/** How many work items of a tracker, those of the closest words, have their characters compared too (product R22). */
+/** How many work items, those of the closest words, have their characters compared too (product R22, machine-learning R30). */
 private const val BY_WORDS = 100
+
+/** The [count] of the work items [among], each with its words, that are the closest to [own], the closest first; none that shares no word, nor none of those that are [telling]. */
+internal fun nearest(own: ComparedText, among: List<Pair<ItemRef, TermVector>>, count: Int, telling: TermVector = own.words, characters: (ItemRef) -> TermVector): List<Pair<ItemRef, Double>> =
+    among.map { it to (own.words cosine it.second) }.filter { it.second > 0 }.sortedByDescending { it.second }.asSequence().filter { (one) -> (telling cosine one.second) > 0 }.take(BY_WORDS)
+        .map { (one, byWords) -> one.first to (byWords + (own.characters cosine characters(one.first))) / 2 }.sortedByDescending { it.second }.take(count).toList()
 
 /** The [count] work items of each other tracker that are the closest to [ref] by the texts [written] (product R22), the closest first. */
 fun closest(ref: ItemRef, written: Map<ItemRef, String>, resemblance: Resemblance, count: Int = 3): Map<String?, List<Close>> {
     val text = written.getValue(ref)
-    val own = resemblance.read(text)
+    val (own, telling) = resemblance.read(text) to resemblance.telling(text)
     return written.entries.filter { it.key.tracker != ref.tracker }.groupBy { it.key.tracker }.mapValues { (_, all) ->
-        all.map { it to (own.words cosine resemblance.words(it.value)) }.filter { it.second > 0 }.sortedByDescending { it.second }.take(BY_WORDS)
-            .map { (one, _) -> one to closeness(own, resemblance.read(one.value)) }.sortedByDescending { it.second }.take(count)
-            .map { (one, close) -> Close(one.key, close, resemblance.shared(text, one.value, 3)) }
+        nearest(own, all.map { it.key to resemblance.words(it.value) }, count, telling) { resemblance.characters(written.getValue(it)) }.map { (one, close) -> Close(one, close, resemblance.shared(text, written.getValue(one), 3)) }
     }
 }
 

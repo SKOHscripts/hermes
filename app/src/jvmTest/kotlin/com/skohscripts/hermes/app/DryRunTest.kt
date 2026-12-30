@@ -150,6 +150,8 @@ class DryRunTest {
             Form("/links/import", false),
             Form("/work-items/{number}", true, "addLabels" to "seen", "milestone" to "0.1", "manageBlockers" to "1", "addBlockers" to "11", sentTo = "/work-items/7"),
             Form("/work-items/bulk", true, "item" to "5", "item" to "6", "addLabels" to "seen"),
+            // The synchronisation has linked others already.
+            Form("/work-items/similar", true, "item" to "7", "item" to "12", "answer" to "link"),
             Form("/categorisation/{number}", true, "label" to "priority::3", sentTo = "/categorisation/12"),
             // A demo learns nothing, so it suggests nothing to apply; SuggestionsPageTest has what is held back.
             Form("/categorisation/suggestions", false, "suggestion" to "12 priority::3", "answer" to "applied"),

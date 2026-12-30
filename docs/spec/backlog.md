@@ -55,7 +55,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
 - **R1.** When `GET /work-items` is requested, HERMES answers 200 with a page titled "Work items · HERMES" that
   shows, in this order: the heading "Steer" with, under it, the line "<project> on <host>" and when the cache
   was last refreshed (`application-theme.md` R10) and, beside them, "Refresh" (`work-queues.md` R25) and "Export as
-  CSV" (R7); the notice of `work-queues.md` R25; the filters (R2); what the filters call for, each only when it has
+  CSV" (R7); the notice of `work-queues.md` R25; "Before you create a work item, look for similar work", which leads to that search
+  (`machine-learning.md` R30) but not in a shared view; the filters (R2); what the filters call for, each only when it has
   something to say, the line that leads to the page of a release (R23) and the alert of the releases out of order
   (`dependencies.md` R39); three folded panels side by side on one row (`application-theme.md` R11), "Team flow"
   (`forecast.md` R24), "Dependencies" (`dependencies.md` R37) and "Backlog hygiene" (R6); the count of the list
@@ -200,7 +201,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   stands "Back to the work items", a neutral button, which returns to the inventory with the filters of the page
   (`application-theme.md` R10); a form that an insight opened has "Back to what HERMES sees" instead, and what HERMES
   filled in (`insights.md` R10). An open item then has its days in its state beside the other stays in it (`forecast.md` R23) and, with
-  learning on, the time that remains until it leaves its state and until it is closed (`machine-learning.md` R20). The form then gives, each under its label and each saying what the item has: the
+  learning on, the time that remains until it leaves its state and until it is closed (`machine-learning.md` R20). "Look for similar work" leads to the closest
+  work items, and an open one that has the title of an older one says so (`machine-learning.md` R30). The form then gives, each under its label and each saying what the item has: the
   workflow state and the priority, each a list of the values of the profile after "unchanged: <value of the item>",
   or "unchanged: none" when the item has none, each when the profile names some; the milestone, a list
   of the open cached milestones after "unchanged: <its milestone>" or "unchanged: none"; the assignee, a list of
@@ -916,4 +918,4 @@ None.
   a refresh, and R17 a third user. `skeleton.md`: R18, the synthetic tracker answers the two reads; R19, the demo
   has a child, two tasks and a last comment. `application-theme.md`: R8, the two chips of the line of R21.
 - With #224: `providers.md` R9, R10 and R38, `guards.md` § Out of scope, `dry-run.md` R11, `roles-permissions.md`
-  § Business rules and `skeleton.md` R18 name the closing of a work item, and `machine-learning.md` R53 proposes it.
+  § Business rules and `skeleton.md` R18 name the closing of a work item.

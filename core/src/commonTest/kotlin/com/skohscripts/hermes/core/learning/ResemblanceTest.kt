@@ -20,7 +20,7 @@ class ResemblanceTest {
         assertEquals(0.0, close("", "Show"), 1e-9)
         assertTrue(close("the spreadsheet", "a spreadsheet") > close("the spreadsheet", "the map"))
         assertTrue(close("station", "stations") > 0.2, "${close("station", "stations")}")
-        assertEquals(listOf("Export", "the"), resemblance.shared("the Export of a list", "the spreadsheet: an export", 2))
+        assertEquals(listOf("Export"), resemblance.shared("the Export of a list", "the spreadsheet: an export", 2))
         assertEquals(emptyList(), resemblance.shared("Print", "Show", 3))
     }
 

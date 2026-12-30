@@ -16,6 +16,9 @@ private const val LONGEST = 5
 class TermVector internal constructor(internal val terms: IntArray, internal val weights: FloatArray) {
     internal fun weight(term: Int): Float = terms.asList().binarySearch(term).let { if (it < 0) 0f else weights[it] }
 
+    /** This text by the terms that [keep] keeps, which weigh as before. */
+    internal fun only(keep: (Int) -> Boolean): TermVector = terms.indices.filter { keep(terms[it]) }.let { kept -> TermVector(IntArray(kept.size) { terms[kept[it]] }, FloatArray(kept.size) { weights[kept[it]] }) }
+
     /** The cosine of two texts, between 0 and 1. */
     infix fun cosine(other: TermVector): Double {
         var (i, j) = 0 to 0
@@ -57,9 +60,12 @@ class Resemblance(texts: Sequence<String>) {
 
     fun characters(text: String): TermVector = characterRarity.weigh(characterTerms(wordsOf(text)))
 
-    /** The [count] words of both texts that weigh most in what makes them close, as [one] writes them. */
+    /** Those of the [words] of a [text] that tell something (machine-learning R30): none of the [GRAMMAR], and in few of the texts or in a small share of them. */
+    internal fun telling(text: String): TermVector = words(text).only { it !in GRAMMAR && wordRarity.borne(it) <= maxOf(HABIT.toDouble(), TELLING * wordRarity.total) }
+
+    /** The [count] words of both texts that weigh most in what makes them close, as [one] writes them, but for those that tell nothing. */
     fun shared(one: String, other: String, count: Int): List<String> {
-        val (here, there) = words(one) to words(other)
+        val (here, there) = telling(one) to words(other)
         return one.split(NO_WORD).distinctBy { fold(it) }.filter { it.isNotEmpty() }
             .map { word -> word to wordsOf(word).minOfOrNull { hash(it, 0, it.length).let { term -> here.weight(term) * there.weight(term) } } }
             .filter { it.second.let { weight -> weight != null && weight > 0 } }.sortedByDescending { it.second }.take(count).map { it.first }
@@ -143,7 +149,26 @@ private class Counting {
     }
 }
 
+/** The share of the texts from which a word that they bear tells nothing of any (machine-learning R30). */
+private const val TELLING = 0.3
+
+/** The words of the grammar of English and of French, without accents, which tell nothing even where few texts bear them: a small tracker has too few to show it. */
+private val GRAMMAR: Set<Int> = """
+    a an the this that these those it its i me my we us our you your he him his she her they them their who whom whose which what where when why how
+    and or but nor so if then than as of at by for from in into on onto to with without about after before during while until since between through over under out off up down via per
+    am is are was were be been being do does did done have has had can could will would shall should may might must not no yes there here also too very just only again all any both each every few more most much many some such other same own because
+    don doesn didn isn aren wasn weren won wouldn couldn shouldn hasn haven ve ll re
+    le la les l un une des du de d au aux ce c cet cette ces ca cela il elle ils elles on je j tu nous vous me m te t se s lui leur leurs y en mon ma mes ton ta tes son sa ses notre nos votre vos
+    et ou ni mais donc car si que qu qui quoi dont quand comme comment pourquoi quel quelle quels quelles a dans sur sous par pour avec sans vers chez entre lors apres avant pendant depuis
+    est sont etait etaient sera seront etre ete ai as ont avait avoir peut peuvent doit doivent ne n pas plus moins tres trop aussi alors ainsi tout tous toute toutes chaque meme memes autre autres
+""".trim().split(Regex("\\s+")).map { hash(it, 0, it.length) }.toSet()
+
 private class Rarity(private val counted: Counting) {
+    val total get() = counted.total
+
+    /** How many texts bear a [term]. */
+    fun borne(term: Int): Int = counted.texts[term] ?: 0
+
     fun weigh(sorted: IntArray): TermVector {
         var size = 0
         runs(sorted) { _, _ -> size++ }
@@ -152,7 +177,7 @@ private class Rarity(private val counted: Counting) {
         var place = 0
         var squares = 0.0
         runs(sorted) { term, times ->
-            val weight = (1 + ln(times.toDouble())) * (1 + ln((1.0 + counted.total) / (1 + (counted.texts[term] ?: 0))))
+            val weight = (1 + ln(times.toDouble())) * (1 + ln((1.0 + counted.total) / (1 + borne(term))))
             terms[place] = term
             weights[place++] = weight.toFloat()
             squares += weight * weight

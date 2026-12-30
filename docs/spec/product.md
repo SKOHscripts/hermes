@@ -208,7 +208,7 @@ taken alone.
 - **R49.** (lot 1) When the product has several delivery trackers, the page "Links" (`links.md`) covers one of them: the
   first, in the order of the profile, that has the part `links`. The links, their ratings, their exports, their
   workbook and its tip, the requests that a synchronisation reads, what it writes in them (`links.md` R28) and the dry
-  run that holds it are those of this tracker. Putting another tracker first moves the page to it, and each tracker
+  run that holds it, and the releases that the versions of the requests lead to, are those of this tracker. Putting another tracker first moves the page to it, and each tracker
   keeps the links recorded for it.
   - The dependency run of a tracker that the page does not cover takes the links recorded for it while the page did, and
     never those of the page, whose numbers are of another tracker (R8).
@@ -453,8 +453,9 @@ taken alone.
 - **R22.** When `GET /product/closest` is requested with `item`, the name of a work item of the trackers of R21 as in R3,
   HERMES gives the 3 closest of each other tracker: their title, their state, their closeness, and the 3 words of both
   texts that weigh most. They are a help to search: nothing says they are linked, and the page says so. The page
-  "Product" has a field that leads there, and the form of a work item (`backlog.md` R8) a link, "Closest items in the
-  other trackers". An unknown work item, or none, gives the field with what is wrong.
+  "Product" has a field that leads there, and a line of another tracker in "Look for similar work" a link, "Say what the two
+  are" (`machine-learning.md` R30). The form of a work item leads to that search only, which covers the whole product. A line shares a word that tells something, as
+  there. An unknown work item, or none, gives the field with what is wrong.
 - **R23.** When a person who has the right `workItems.write` answers a proposal, HERMES keeps the answer in its own base,
   with its day, and writes in the trackers what R24 says, nothing else. For two work items, they choose what they are, "the same work", "moved"
   (from which to which), "related", or which of the two blocks the other, then confirm; or they say "Not the same work",
@@ -465,6 +466,7 @@ taken alone.
     the same work". The answer is given to each pair of those ticked, two at least.
   - An answer to what is not proposed any more, as a second click, changes nothing and says so.
   - Who may not write sees the proposals without the buttons.
+  - What a person says of two work items of one tracker (`machine-learning.md` R30) is kept beside these answers, which leave it out.
 - **R24.** (lot 2) When a person confirms what two work items of two trackers are (R23, R72), HERMES keeps the answer, then
   writes it in the first of these places that can take it:
   - *in the trackers*, as their native link, when both have the same provider and the same address, when HERMES writes to
@@ -1559,6 +1561,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`WorkQueuesTest.kt::takesAnItemWithoutStateForAReadyOne`, `BacklogPageTest.kt::missesNoStateWhereNoneMeansReady`,
   `ThemesTest.kt::asksForNoState`).
 - R49: the tracker of the links, by the order and by the parts (`ProductProfileTest.kt::saysWhichTrackerTheLinksCover`);
+  the release that the version of a request leads to (`ProductLaunchTest.kt::leadsToTheReleaseOfTheTrackerOfTheLinks`);
   a synchronisation when it is not the first of the profile, the links recorded for another one, and the dry run that
   holds what is written in the requests (`ProductPagesTest.kt::synchronisesTheLinksOfTheirTracker`); the links kept
   when the order changes (`ProductLaunchTest.kt::losesNothingFromOneToSeveralAndBack`).

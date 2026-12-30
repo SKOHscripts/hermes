@@ -3,8 +3,8 @@
 _Role: the learning base that pools the history of every project an installation follows, its record and its
 backups, the rules every learned figure obeys, and the catalogue of the uses of machine learning in steering, ML1 to
 ML17: forecasts and their fine statistics, reliable progress, stuck items, effort, scope growth, anomalies, suggested
-categorisation, similar work items, suggested links, load by person, suggested blockers, suggested
-priority, work items that look finished, detected topics, drift of the forecasts. Files covered, for the record of a
+categorisation, the search of similar work, suggested links, load by person, suggested
+priority, detected topics, drift of the forecasts. Files covered, for the record of a
 refresh, the copies of the base and the corrected dates: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Record.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Copies.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Texts.kt`,
@@ -19,6 +19,7 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/RemainingTime.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Suggestions.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Classifier.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/product/SimilarWork.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningStore.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningCopies.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/SavedBase.kt`, the migrations and queries of
@@ -31,6 +32,7 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SuggestionsPage.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Load.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LoadPage.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/SimilarWorkPage.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LearningSwitch.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/TrainingPage.kt`; § Design names the planned ones. Tests:
 `RecordRulesTest.kt`, `CopyRulesTest.kt`, `TextRulesTest.kt`, `LearningBaseTest.kt`, `LearningCopiesTest.kt`,
@@ -39,7 +41,8 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 `CorrectedDatesTest.kt`, `OriginTest.kt`, `ScenarioTest.kt`, `CorrectedDatesPageTest.kt`, `SelectionTest.kt`,
 `SelectionPageTest.kt`, `ScopeGrowthTest.kt`, `AdditionsParityTest.kt`, `LearnedAdditionsTest.kt`,
 `RemainingTimeTest.kt`, `RemainingParityTest.kt`, `RemainingTimesTest.kt`, `SuggestionsTest.kt`,
-`SuggestionsParityTest.kt`, `SuggestionsPageTest.kt`, `LoadRulesTest.kt`, `LoadTest.kt`; § Success criteria names the planned ones._
+`SuggestionsParityTest.kt`, `SuggestionsPageTest.kt`, `LoadRulesTest.kt`, `LoadTest.kt`, `SimilarWorkTest.kt`,
+`SimilarWorkPageTest.kt`; § Success criteria names the planned ones._
 
 Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the corrected dates, the switch of
 learning with its first figure, and the record of a refresh with the history of the tracker. The first, on 2026-12-29 (#220): the corrected dates and chance of a
@@ -53,7 +56,9 @@ nor what the page says of a model, as none exists. The same day, learning turned
 predictions (R19) and what they were worth (R13): § What will still be added says exactly what; and the time that
 remains of a work item (R20), with the same gate, trainings and predictions: § The time that remains says exactly
 what; and the value suggested for a criterion that a work item lacks (R29, with what R47, R63 and R66 say of it, #222), the
-first figure read from the texts: § The suggested values says exactly what. The same day too, the corrected dates read the open work items of the release, its age and what it finished
+first figure read from the texts: § The suggested values says exactly what; and the search of similar work that a person asks for,
+with "Same title as #n", learning on or off (R30, R31, #222): § Similar work, and the same title says exactly what, the blocker read in a
+mention and the work item that looks finished being withdrawn (R51, R53). The same day too, the corrected dates read the open work items of the release, its age and what it finished
 lately (R64), in place of its forecast, and the learned end of a release is withdrawn (R21); in a product, they
 learn from its other trackers first, the reach "the projects of the product" (R67) and the return of a tracker to its
 own past being `product.md` R37 to R39 (#259); and, once measured, the work items that a release waits for, the chance
@@ -99,16 +104,15 @@ latest columns of the cache: the weekly throughput, the median duration of each 
 - **how far a figure can be trusted**: a progress of "62 %" or an end date says nothing of its own reliability, of
   its usual error or of the way it moves week after week, so the steering person cannot tell a sound figure from a
   fragile one;
-- **what the texts say**: categorising, spotting a duplicate, the work item a request speaks of, a blocker named in a
-  comment or a work item that its last comment says finished is done by eye;
+- **what the texts say**: categorising, spotting a duplicate and finding the work item a request speaks of are done by eye;
 - **the history itself**: what HERMES does not record while it happens (a weight that changed, a comment as it was,
   the forecast of a given day) cannot be read again later.
 
 The goal: one learning base per installation, fed by every project, recorded from now on and backed up; and a
 learned version of every steering figure that can profit from it, each with its range, its **measured** reliability
 and its usual error, shown next to the current figure and only when it has proven better on the installation's own
-history. From the texts and the history, HERMES also **proposes**: links, blockers, a release, a priority, the labels
-of the criteria, the next step of a work item that looks finished, the closing of a milestone, an order of work. A
+history. From the texts and the history, HERMES also **proposes**: links, a priority, the labels
+of the criteria, the closing of a milestone. A
 person applies each proposal, or refuses it, and the models learn from both. The first figures wanted are the
 progress of the releases and their end dates, statistically sound.
 
@@ -145,7 +149,7 @@ a person applies.
 - **R3.** With the record or learning on, HERMES sends nothing more out of the machine: its only requests are the
   readings of its connectors (R7, R39 and R57 included) and the download of a text model that the administrator asks
   for with a click (R59), which carries nothing of the installation.
-- **R4.** When HERMES proposes a change (a label, a link, a blocker, a release, a priority, a move to another
+- **R4.** When HERMES proposes a change (a label, a link, a priority, a move to another
   workflow state, the closing of a milestone), it changes nothing by itself: the change is made by a person, with
   the page's own action, through the guards, the role lock and the dry run (`guards.md`, `dry-run.md`). The weight
   of a work item is never written (GRD-08).
@@ -329,7 +333,7 @@ a person applies.
   a wrong proposal in the measure of its use. At each training, the share of comparable cases that a use asks for is
   set to the lowest value, from the one its requirement gives up by steps of 5 points, at which its replayed
   proposals, the answers included, reach the minimum of its measure (§ Measures). The learning page gives, for each
-  use, the proposals made, applied, refused and left without answer. A label, a link or a blocker applied from a
+  use, the proposals made, applied, refused and left without answer. A label or a link applied from a
   proposal keeps that origin in the base: it is an example like another for the training, but it is counted apart in
   "right <x> times out of <y>", so that a model is not proven right by its own proposals: "<x> of <y> without help,
   <a> applied of <b> proposed". Built for the suggested values (R29), whose § says when an answer is known.
@@ -459,7 +463,7 @@ a person applies.
   the resampled history; additions to a release in a week above the P95 of R27; a weight outside the P5–P95 of
   R25; a due date before the first day of R20 for the closing, or before the P10 of the corrected dates (R48); a release whose end
   recedes (R50); a work item closed without the workflow states that 95 % of the comparable items go through; a
-  criterion missing that R29 suggests; a blocker that R51 suggests; a work item that looks finished (R53). "Not unusual"
+  criterion missing that R29 suggests. "Not unusual"
   removes a line for that work item and that reason, and is remembered as an answer (R47).
 - **R55.** (ML16) When "To do" is shown, HERMES lists, under the initiatives of the page (`work-queues.md` R12),
   which are the topics the person chose, the themes it **detects** as topics to prioritise and that no initiative
@@ -479,20 +483,18 @@ a person applies.
   weighed the most, "Right <x> times out of <y> on your history" and where it comes from (R66). "Apply" sends the label as the page
   does (`categorisation.md` R8 and R11); several suggestions are applied or refused at once, each one ticked by the person, alone or with all those of its value. The vectors of a pack
   (R32) are to be measured with the packs.
-- **R30.** (ML9) When a work item is shown, HERMES lists the work items most similar to it, open or closed, 5 at
-  most, whose resemblance reaches the level "similar" of the method in use (R32); one that reaches its level "probable
-  duplicate", with an item that is open or closed for less than 90 days, is a "probable duplicate". HERMES closes,
-  merges and links nothing. **Not built**: measured on 2026-12-30, neither level was right often enough (§ Decisions and
-  pitfalls).
-- **R31.** (ML11) When a request has no link on the links page, HERMES suggests the work items most similar to it, 3
-  at most, whose resemblance reaches the level "similar" (R32); a work item whose description or comments mention the
-  request (R40) comes first, with the sentence. "Link" records the link as the page does (`links.md` R4).
-- **R51.** (ML13) When an open work item mentions (R40) another open work item that is neither among its blockers
-  nor blocked by it, and such mentions were followed by a declared blocker for 60 % or more of at least 5
-  comparable past mentions, HERMES suggests the blocker, with the sentence, its day and "right <x> times out of <y>
-  on your history". "Add as blocker" plans the tracker's "is blocked by" link as the mirror of the dependencies
-  does (`dependencies.md` R17), through the guards and the dry run; on a tracker without links, HERMES shows the
-  row to add to the blocked-by section and writes nothing. A blocker that would close a cycle is not suggested.
+- **R30.** (ML9) When a person asks for the **similar work** of a work item, or of a title that they type before they create one,
+  HERMES lists the 5 work items whose texts are the closest to it, open or closed, the closest first, each with its state
+  and its release, in one tracker or in all those of the product. It asks for no level and claims nothing: the page says how often such
+  lines hold a known duplicate. When an open work item has the **same title** as one created before it, by the rule of § Similar work, and the
+  same title, HERMES says "Same title as #<n>" on its form and in "Categorise"; "Not the same" is remembered. Both
+  compare texts and learn nothing: they are there with learning on or off. HERMES closes and merges nothing, and links two work items only
+  on "Link". (The list shown by itself and the "probable duplicate" by closeness were measured and not built: § Decisions and pitfalls.)
+- **R31.** (ML11) When a request has a subject and no work item, its row on the links page leads to the same search, "Look for
+  similar work", asked with its subject, in the tracker that this page covers (`product.md` R49). "Link" gives the work item to the
+  request as the page does (`links.md` R5).
+- **R51.** (withdrawn on 2026-12-30: the blocker read in a mention, ML13. Of 10,570 mentions between open work items of 24 public projects,
+  5 were followed by a declared blocker: § Decisions and pitfalls.)
 - **R52.** (ML14) When the profile names the labels of the priority as a criterion, HERMES suggests the one that a work item lacks as
   it does for any other criterion (R29), without a rule of its own. It suggests no release: measured on 2026-12-30, it was right half of
   the time (§ Decisions and pitfalls).
@@ -548,8 +550,8 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
   past ones; under that, the page says "Workable day not shown: <n> of the 50 past requests needed."
 - **R72.** (ML11) When the profile names a project of the request tracker, HERMES reads the list of its open requests
   and proposes the links that are missing, in both directions: for a request without link, the work items of R31; for an
-  open work item without link, the 3 requests at most that are closest to it, by the same levels (R32), one that its
-  texts mention (R40) first. "Link" records the link as the page does (`links.md` R4); a refused pair is not proposed
+  open work item without link, the 3 requests at most that are closest to it, one that its
+  texts mention (R40) first. From which closeness is to be measured first: what was tried for the work items failed (§ Decisions and pitfalls). "Link" records the link as the page does (`links.md` R4); a refused pair is not proposed
   again (R47).
 
 #### The training, in view (from the first wave)
@@ -570,7 +572,7 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
   and the last failed or stopped one until another ends; the copies hold these records (R42), and "Forget what was
   learned" deletes them (R8). A use that reads no text, as R27, records what it has of them: the day and hour, the
   duration, what started it, the seed, the cases, the releases, the scores and the interval, or why it failed.
-- **R63.** When a page shows proposals that come from the texts (R29 to R31, R51 to R53), it says under them, in one
+- **R63.** When a page shows proposals that come from the texts (R29, R72), it says under them, in one
   line, which method found them and what it is worth, with a link to "Training": "Found by the words, the subjects and
   the model of <day> · <x> % of the known links found in the first 3, <y> % without the model". For the suggested values (R29):
   "Found by the words of the titles and of the descriptions.", then how often each criterion was right.
@@ -699,17 +701,11 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
 #### Proposed ends (first and second waves)
 
 The end of a release and of a work item is first a date: R64 for a release, R20 for the day a work item enters a
-near-final state and the day it is closed, each next to the due date. The two requirements below add the actions.
+near-final state and the day it is closed, each next to the due date. The requirement below adds the action.
 
-- **R53.** (ML15) When an open work item **looks finished**, HERMES proposes its next step, on the work items page
-  and in "To do": to move it to the first near-final state of the profile when it is in an earlier state, to close it
-  when it is in a near-final state. It looks finished when it bears a sign of completion and has waited since that
-  sign longer than 85 % of the comparable work items did before they moved. The signs: its child work items are all
-  closed, when it has some; every work item that blocked it is done; its last comment reaches the level "similar"
-  (R32) with last comments that were followed by such a move within 7 days for 80 % or more of at least 5 comparable
-  work items. The proposal gives its sign, the wait and "right <x> times out of <y> on your history". "Move to
-  <state>" and "Close" send the form of the work item (`backlog.md` R9, R22), once the person presses them: HERMES
-  closes nothing by itself.
+- **R53.** (withdrawn on 2026-12-30: the work item that looks finished, ML15. After a last comment that announced it, 21 % were closed
+  within 14 days, where 80 % was asked; after the last child or the last blocker, too few projects could tell, and nothing came near:
+  § Decisions and pitfalls.)
 - **R54.** When every work item of an open milestone is closed, and none entered it for 7 days or its due date has
   passed, HERMES says it on the page "Releases", in one line above the list: "Every work item of this release is closed,
   and the release is still open.", or "Every work item of <n> releases is closed, and these releases are still open.". A
@@ -794,12 +790,9 @@ near-final state and the day it is closed, each next to the due date. The two re
   theme of the profile or one of its sub-themes (`dependencies.themes`), or a label that `learning.subjectLabels`
   names. A label that the profile reads as a workflow state, a priority or a blocked state is never one, even when it
   is named: it says where the work item stands, not what it is about.
-- **Levels of a method**: "similar" and "probable duplicate", two values of its score, set for each method and never
-  carried from one to another (§ Open questions).
 - **Resolved case**: an example whose outcome is known: a stay that ended, a release that was delivered, a
   categorised work item, a recorded link, a declared blocker, a proposal that a person applied or refused (R47).
 - **Mention**: a text of a work item that names another work item or a request (R40).
-- **Sign of completion**: what R53 reads to say that a work item looks finished.
 - **Topic to prioritise**: a theme that the person chose, as an initiative of "To do", or that HERMES detects (R55).
 - **Drift**: of a forecast, the way its end moves week after week (R50); of a model, its error growing with time
   (R46). The slip of `forecast.md` R12 is another figure: the days from the due date to the forecast.
@@ -1101,6 +1094,59 @@ What R33 gives. Implemented (#223), in `Load.kt` of `core/learning/`.
   were above 20 working days 45, 46 and 55 times in 100 by the count, and 45, 46 and 58 by the learned curve. The stays that go on make
   it so: without them, the count gives 16, 23 and 31, as the longest are missing.
 
+#### Similar work, and the same title
+
+What R30 and R31 give. Implemented (#222), in `SimilarWork.kt` of `core/product/`. It compares texts and learns nothing: it is there with learning on
+or off, with or without a record, and in a demo.
+
+- **The text** of a work item is its title, without a start such as "[Bug]" or "feat:", then the lines of its description that at most
+  5 work items of its tracker bear: the others are those of a form. The comments are not read.
+- **How close** two texts are is the mean of two cosines, by words and by sequences of characters (R32), each term weighed by its
+  rarity among the work items of the product. The 100 closest by their words are compared by their characters too, and the 5 closest
+  are shown, each of which shares a word that tells something.
+- **A word that tells something** is no word of the grammar of English or French ("the", "with", "de", "pour": a list in `Resemblance.kt`), and
+  at most 3 work items in 10 of the product bear it, or 5 of them. A line that shares only other words is not shown, and the words
+  of a line are never such ones; they count in the closeness. When no line is left, the page says "No work item is close to it."
+- **What is searched**: the work items, open and closed, of the trackers whose part `backlog` is on (`product.md` R48), but the one asked about.
+- **The page "Look for similar work"** has a field for a title and, in a product of several trackers, the filter "Tracker", all of
+  them by default (`product.md` R43). It is asked
+  - with a title that a person types before they create a work item. HERMES creates none, so "Work items" leads there: "Before you create a
+    work item, look for similar work";
+  - with a work item, from its form (`backlog.md` R8);
+  - with a request that has a subject and no work item, from its row on the links page (R31): only the tracker of that page is searched, as the links
+    name its work items alone.
+- **A line** gives the work item, linked to its tracker, with its title, "open" or "closed", its release, and the 3 words of
+  both texts that weigh most. It gives no closeness: a figure would read as a chance, and no level of it was right often enough.
+- **What a person does with a line**, when they may write:
+  - beside a request, "Link" adds the work item to those of the request;
+  - beside a work item of the same tracker, "Link" writes the native "relates to" between the two, as `product.md` R24 writes one between two
+    trackers: read again first, held back by the dry run, not sent twice. It is there when HERMES writes to the tracker and the
+    tracker lets it write such a link, which GitHub does not (`providers.md` R9);
+  - beside a work item of another tracker, "Say what the two are" leads to the two on the page of `product.md` R72: the same work, moved, related, or which
+    one blocks the other;
+  - beside a title, nothing: there is nothing to link yet.
+- **Under the lines**, what they are worth. For a work item: "Of 100 known duplicates, 59 were in these five lines on public projects, 46
+  with a search of the words of the title." For a title or a request, which bring no description: "Of 100 known duplicates, 50 were in these
+  five lines on public projects when a title was all there was, 59 with a description too."
+- **The same title**: an open work item has the same title as another of its tracker when, among those created before it,
+  - the closest to it has the same different words in its title, 3 or more, whatever their order and without the start of either title;
+  - their closeness is 0.50 or more;
+  - at most one other of the 10 closest is within 85 % of that closeness: what comes back every week has more;
+  - and that closest one is open, or was closed less than 90 days before the later one was created, or since.
+
+  Only the closest is looked at: when it fails, nothing is said, even if another one has the title.
+- **Where it is said**: on the form of the later one, with what such a line is worth, "On public projects, two work items like
+  these were the same work 23 times out of 30, 9 out of 15 in French."; and under its title in "Categorise", with the same sentence
+  once under the table. Beside it stand "Link", as above, and "Not the same". HERMES keeps either answer with those of `product.md` R23, in the same table: the
+  line goes. On the form, "You said that it is not the same work as #<n>." then stands in its place, with "Take back". A link that the dry run
+  holds back or that fails keeps the line. The pages of the
+  product leave these answers alone: they are about two trackers. A work item of a tracker that HERMES only reads has no form: its row in "Categorise" keeps
+  this sentence and "Take back". Who may not write sees the line without the answers.
+- **When it is read**: in the background, soon after the cache has changed, as the texts of `product.md` R21. What was read serves until then,
+  so a page waits for 1,000 work items at most, and does not read more than that by itself; before the first time, it says that HERMES is comparing the work items.
+  When no title and no description has changed, as after another state, label or release, no text is read again: only what the pages show and the same titles,
+  which depend on the states, are made again.
+
 #### What a refresh records
 
 Implemented (#218). The rules are pure, in `Record.kt` of `core/learning/`; the base applies them in one transaction
@@ -1371,10 +1417,9 @@ The replay of R11 compares the learned method with the current one on one measur
 | ML5, additions (R27) | the share that past releases gained, as a range (§ What will still be added) | quantile loss of the P50 and the P90, on the logarithm of 1 and the additions, by release |
 | ML6, effort (R25) | the median weight of the project | gap between the P50 and the real weight |
 | ML8, categorisation (R29) | the most frequent value of the criterion | share of right suggestions on the same work items, higher is better; 0.8 at least, over 20 suggestions or more of the last 300 cases |
-| ML9, ML11, resemblance (R30 to R32) | the resemblance by words | share of the recorded links found in the first 3 suggestions; then, without reading the subject labels of the item, share of the items whose subject the 5 nearest items give, and share of these 5 that have it; higher is better |
-| ML13, blockers (R51) | every mention read as a blocker | share of right suggestions, higher is better; 0.8 at least |
+| ML9, similar work (R30, R31) | a search of the words of the title | share of the known duplicates that are among the first 5 lines, higher is better; measured on public projects, not on the installation, as nothing is claimed |
+| ML11, resemblance (R32, R72) | the resemblance by words | share of the recorded links found in the first 3 suggestions; then, without reading the subject labels of the item, share of the items whose subject the 5 nearest items give, and share of these 5 that have it; higher is better |
 | ML14, priority (R52) | the most frequent value of the criterion | that of ML8, of which it is one more criterion |
-| ML15, looks finished (R53) | the level "beyond the 85th percentile" of `forecast.md` R23 | share of the proposals followed by the move within 14 days, higher is better; 0.8 at least |
 | ML18, workable day (R71) | for each blocker, the median time that past ones of its kind took (a request to be resolved, a work item to be closed), less the days already waited, 0 at least; then the latest of them | mean gap between the P50 and the real day, in working days; the page gives how often the P85 held |
 
 ML7 (progress), ML10 (unusual) and ML12 (load) have no measure of their own: each is shown when the uses it rests on are
@@ -1435,8 +1480,12 @@ nothing is not accepted.
 
 ### Errors and edge cases
 
-- **Learning off, the record on**: the base grows and is copied; nothing of this spec shows, except the learning
-  page, which says what is recorded and how to turn learning on (R35).
+- **Learning off, the record on**: the base grows and is copied; nothing learned shows. The learning
+  page says what is recorded and how to turn learning on (R35).
+- **A work item, a request or a tracker that the search does not know** (R30), a request that no synchronisation read, or one whose
+  links the person may not read: the page says so.
+- **A title of one word, or of words that no text has**: the lines that share a word that tells something, or "No work item is close to it."
+- **An answer to a "Same title as" that is not said any more**: nothing is kept, and the page says so.
 - **The record off**: the base stays as it is, the learning page says so, and learning cannot be turned on (R38).
 - **An empty base, or too little history**: every use is "waiting for history"; the pages show the current figures.
 - **A project without workflow states in its profile**: ML1 gives the time from creation to closing only; "Training"
@@ -1581,7 +1630,9 @@ nothing is not accepted.
   in less than 10 s (`PastBudgetTest.kt::trainsTheAdditionsOfTwoThousandReleases`); that of the time that remains of 100,000 work
   items that went through four states in less than 20 s (`PastBudgetTest.kt::trainsTheTimeThatRemains`); that of the suggested values of 10,000 work items, with 5 types and 30 themes, in less
   than 90 s and 10 MB held afterwards, 25 s for 2,000 and 37 s for 10,000 as measured
-  (`PastBudgetTest.kt::trainsTheSuggestionsOfTenThousandWorkItems`); a pack reads 20 work items or more a
+  (`PastBudgetTest.kt::trainsTheSuggestionsOfTenThousandWorkItems`); a search among 10,000 work items (R30) in less than 300 ms, 50 to
+  130 ms as measured, on texts read in the background in less than 60 s and kept with their words in less than 100 MB, 19 to 28 s and 29 MB as measured with 2,000
+  work items of one title, and in less than 5 s when no text has changed, 0.6 s as measured (`PastBudgetTest.kt::searchesAmongTenThousandWorkItems`); a pack reads 20 work items or more a
   second, in the background, on half of the cores at most; the adjusting of R60 is within the 60 s of a training; a
   copy of a base of 100,000 work items in less than 60 s, in the background. No page waits for any of them (R18).
 - **Requests**: the record adds no request to a refresh, the comments being read by the request the refresh already
@@ -1830,10 +1881,20 @@ the others are planned.
 - R1, R29: nothing with learning off, nor for who may not write (`SuggestionsPageTest.kt::suggestsNothingWithLearningOff`).
 - R11, R29, R61: what each criterion is worth here, on the pages and in "Training" (`SuggestionsPageTest.kt::saysWhatItIsWorthHere`).
 - R18, R29: the training in time (`PastBudgetTest.kt::trainsTheSuggestionsOfTenThousandWorkItems`).
-- R31, R32: `ProposalsTest.kt::suggestsALink`, `ProposalsTest.kt::putsAMentionedItemFirst`,
+- R30: the 5 closest, open or closed, by a work item or by a title, in one tracker or in all; a title that many bear still counts, a line of a
+  form does not, nor a word that tells nothing; no text read again when none has changed; each condition of the same title; the search and the lines with nothing recorded nor learned; "Link", held back by a dry run and
+  not sent twice; "Not the same", remembered and taken back; what each right opens (`SimilarWorkTest.kt::findsTheClosestWork`,
+  `SimilarWorkTest.kt::leavesOutWordsThatTellNothing`, `SimilarWorkTest.kt::readsTheTextsOnce`,
+  `SimilarWorkTest.kt::keepsATitleThatManyBear`, `SimilarWorkTest.kt::saysTheSameTitle`, `SimilarWorkTest.kt::forgetsAnOldClosing`,
+  `SimilarWorkTest.kt::saysNothingInACrowd`, `SimilarWorkPageTest.kt::findsFromATitle`, `SimilarWorkPageTest.kt::linksInTheTracker`,
+  `SimilarWorkPageTest.kt::findsInTheProduct`, `SimilarWorkPageTest.kt::saysTheSameTitle`, `SimilarWorkPageTest.kt::opensToWhoMayRead`); in time, a page leaving many work items to the background
+  (`SimilarWorkPageTest.kt::leavesManyToTheBackground`) and
+  (`PastBudgetTest.kt::searchesAmongTenThousandWorkItems`).
+- R31: a request without work item leads to the search in the tracker of the links, and "Link" keeps the work items that it has
+  (`SimilarWorkPageTest.kt::linksARequest`).
+- R32, R72: `ProposalsTest.kt::suggestsALink`, `ProposalsTest.kt::putsAMentionedItemFirst`,
   `TextModelTest.kt::fallsBackToWords`, `TextModelTest.kt::readsTheCommentsWithTheDescription`,
   `ResemblanceTest.kt::comparesByWordsAndCharacters`, `TextModelTest.kt::usesAPackOnlyWhereItBeatsTheWords`.
-- R51: `ProposalsTest.kt::suggestsABlockerFromAMention`, `ProposalsTest.kt::neverClosesACycle`.
 - R58: the learning page shows the source record of a pack from the package, before its download, and a pack that does
   not match it is not loaded (`TextModelTest.kt::showsTheSourceRecordOfAPack`,
   `TextModelTest.kt::refusesAFileThatDoesNotMatchItsRecord`).
@@ -1860,7 +1921,6 @@ the others are planned.
   training leaves its record, a failed one too, without any text; the last of each day stays
   (`TrainingRecordTest.kt::recordsATraining`, `TrainingRecordTest.kt::recordsAFailure`,
   `TrainingRecordTest.kt::holdsNoText`, `TrainingRecordTest.kt::keepsTheLastOfEachDay`).
-- R53: `FinishedTest.kt::proposesTheNextStep`, `FinishedTest.kt::closesThroughTheForm`.
 - R54: which releases are to close, then the line, its buttons and the form, with learning off
   (`ReadinessTest.kt::saysWhichReleasesToClose`, `MilestonesPageTest.kt::proposesToCloseADoneRelease`,
   `ProductPagesTest.kt::closesAReleaseInItsTracker`).
@@ -2009,6 +2069,16 @@ planned.
   "Suggested values" alike; `suggested` writes the cell of a row, `suggestionsOrigin` the line of R63 and the panel of R66. The bulk
   edit and this page send their changes by the same function, `send` of `BacklogEdit.kt`.
 
+### The search of similar work, as built
+
+- `SimilarWork.kt` of `core/product/`: `SimilarWork(items)` reads the texts of the work items of a product once, by the `LearnedTexts` of
+  `Suggestions.kt` with the title once, and keeps the words of each; `closest` answers for a work item or for a title, `sameTitles` holds the older
+  one by the later one. `nearest` of `SameWork.kt` finds the closest, here and for `product.md` R22: by the words, then by the characters too for the first 100.
+- `SameWorkPages.kt` of `app`: `Drawn` keeps what is drawn from the cached work items until they or the day change, here and for `product.md` R21.
+- `SimilarWorkPage.kt` of `app`: `SimilarWorks`, which `Insights` holds and `followInsights` reads again in the background, gives the search and the
+  same titles that nobody answered; `similarWorkPage` is the page and the answers, `sameTitle` the line of "Categorise" and of the form.
+  `answersWithin` of `ProductLinks.kt` reads the answers about one tracker, `triageAddress` of `CategorisationPage.kt` the address to come back to.
+
 ### The record of a refresh, as built
 
 - `Record.kt` of `core/learning/`, common code without clock nor storage: `RecordedItem`, `RecordedEvent` and
@@ -2140,7 +2210,7 @@ planned.
   the adjustment of the ranges (`Gate.kt`, `Calibration.kt`), the relative error and the two drifts
   (`RelativeError.kt`, `Drift.kt`), the mentions read in a text (`Mentions.kt`), the answers and the share they set
   (`Answers.kt`), and one file by use (`RemainingTime.kt`, `Progress.kt`,
-  `EffortEstimate.kt`, `Unusual.kt`, `Suggestions.kt`, `Finished.kt`,
+  `EffortEstimate.kt`, `Unusual.kt`, `Suggestions.kt`,
   `Topics.kt`, `Load.kt`).
 - **Remaining time** (R20): § The time that remains, as built. A stay has no resemblance (decision 0018).
 - **Past of the releases** (R27, R64, R65), in common code: the cases and their weights (`PastReleases.kt`), the
@@ -2291,16 +2361,16 @@ its format.
 - `POST /learning/answer` (the right of the page the proposal is on), planned, for "Not unusual" (R28).
 - `GET /milestones/<title>` ("delivery", `forecast.md` R35) exists, and takes `by`, a day (R48), or `due`, a day, and
   `without`, the number of a work item, as many times as there are some to take out (R49): a read.
-- `POST /work-items/<number>/blockers` (the right to write the work items), for "Add as blocker" (R51): the one
-  new write, which plans the link the mirror already plans (`dependencies.md` R17).
-- `GET /milestones` ("delivery", `backlog.md` R15) takes `edit`, the number of a milestone, and `fill-state=close` (R54): a
-  read. Its form is that of `POST /milestones/<id>`.
+- `GET /work-items/similar` ("delivery"), the page "Look for similar work" (R30, R31), which takes `title`, else `item`, the name of a work item, else
+  `request`, the number of a request, for who may read the links; and `tracker`, as many times as the filter keeps some. A shared view does not open it. `POST /work-items/similar` (the right to write the work
+  items): `item`, twice, two work items of one tracker, the later one first; `answer`, "link", "refuse" (of a same title that HERMES says) or "back"; `from`, "item" or "categorisation", with the
+  filters of that page in `back`: it redirects (303) there, else to the search of the first one.
 - The other proposals use the existing `POST /links` and `POST /to-do/initiatives`.
 - The profile: the `learning` object (§ Settings).
 
 ### Traceability
 
-The first nineteen rows exist; the others are planned.
+The first twenty rows exist; the others are planned.
 
 | Req. | Code | Tests |
 |------|------|-------|
@@ -2323,6 +2393,7 @@ The first nineteen rows exist; the others are planned.
 | R7 (the learning sources), R8 (a source taken out), R36 (the key `sources`) | `app/Record.kt`, `ProductReader.kt`, `LearningStore.kt`, `Learning.sq`, `LearningPage.kt`, `HeldTracker.kt`, `Profile.kt` | `SourcesTest.kt`, `LearningBaseTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt` |
 | R38, R41 (the switch, the file, its copy before an upgrade) | `app/Record.kt`, `Main.kt`, `LearningStore.kt`, `UpgradeCopies.kt` | `RecordTest.kt`, `BackupTest.kt`, `LearningBaseTest.kt`, `UpgradeCopiesTest.kt` |
 | R36 (the keys `record` and `excluded`) | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
+| R30, R31 (the similar work, the same title) | `SimilarWork.kt`, `SameWork.kt`, `Suggestions.kt`, `app/SimilarWorkPage.kt`, `SameWorkPages.kt`, `ProductLinks.kt`, `BacklogEdit.kt`, `CategorisationPage.kt`, `LinksPage.kt` | `SimilarWorkTest.kt`, `SimilarWorkPageTest.kt`, `PastBudgetTest.kt` |
 | R3, R4 (the other proposals) | `core/learning/`, `app` (pages) | `LearningSwitchTest.kt`, `ProposalsTest.kt` |
 | R9, R10 (the examples) | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |
 | R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
@@ -2334,10 +2405,9 @@ The first nineteen rows exist; the others are planned.
 | R71 | `WorkableDay.kt`, `app` ("To do", the links, the form of a work item) | `WorkableDayTest.kt` |
 | R25, R28, R55 | `EffortEstimate.kt`, `Unusual.kt`, `Topics.kt` | `EffortEstimateTest.kt`, `UnusualTest.kt`, `TopicsTest.kt` |
 | R26 | `forecast/TeamFlow.kt`, `TeamFlowPanel.kt` | `TeamFlowTest.kt`, `RemainingTimesTest.kt` |
-| R31, R32, R51, R58, R72 | `Proposals.kt`, `Resemblance.kt`, `Texts.kt`, `app` (packs) | `ProposalsTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
+| R32, R58, R72 | `Proposals.kt`, `Resemblance.kt`, `Texts.kt`, `app` (packs) | `ProposalsTest.kt`, `ResemblanceTest.kt`, `TextModelTest.kt` |
 | R59, R60 | `Packs.kt`, `AdjustedVectors.kt`, `SubjectLabels.kt`, `app` (learning page) | `PacksTest.kt`, `AdjustedVectorsTest.kt`, `SubjectLabelsTest.kt` |
 | R61 to R63 | `TrainingPage.kt`, `LearningStore.kt`, the pages of the proposals | `TrainingPageTest.kt`, `TrainingRecordTest.kt`, `ProposalsTest.kt` |
-| R53 | `Finished.kt`, `app` (work items, "To do") | `FinishedTest.kt` |
 | R33, R34 | `core/learning/Load.kt`, `RemainingTime.kt`, `app/LoadPage.kt`, `RemainingTimes.kt`, `ToDoView.kt`, `RoleGate.kt`, `Roles.kt`, `Profile.kt` | `LoadRulesTest.kt`, `LoadTest.kt`, `RolesTest.kt`, `LaunchTest.kt`, `ProfileTest.kt` |
 | R35 to R37 | `app` (learning page), the profile | `LearningPagesTest.kt`, `ProfileTest.kt`, `GateTest.kt` |
 
@@ -2377,7 +2447,40 @@ The first nineteen rows exist; the others are planned.
   were the same work or related [8; 45], where 50 % was asked. From 0.80 on, 64 % of the "probable duplicates"
   were the same work [20; 87], where 80 % was: most of the others were sisters ("export the list as PDF", "export the list as CSV").
   The order itself is good: a known duplicate is among the first 5 for 59 % of the cases, 46 % by a search of the title's words
-  (12 points more [9; 17]). A list that a person asks for, without a claim, can be built on it.
+  (12 points more [9; 17]). The search that a person asks for, without a claim, is built on it.
+- **The similar work is a search that a person asks for** (2026-12-30, #222, R30, R31). Its 5 lines held a known duplicate 59 % of the time [51; 66], on 2,369
+  duplicates of 21 public projects, against 46 % [38; 53] for a search of the title's words: 12 points more [9; 17]. Two work items that a person
+  linked: 45 % against 29 %, 16 points more [13; 19], on 12,294 cases. The page gives these figures, not a chance for each line.
+  - *With a title alone*, 50 % [44; 57]: 3 or 4 points more than the search of the words [0; 8], too close to claim that it does better. So the page
+    gives another sentence, which does not compare the two. A request brings its subject only, and was not measured: it has that sentence too.
+  - *HERMES has no form that creates a work item*: "before you create one" is a title to type. A form of creation would be a new write, to
+    specify on its own.
+- **"Same title as" is a rule of words, with its count** (2026-12-30, #222, R30): 30 of its pairs were read, 23 were the same work (77 % [61; 90]), 14 of 15 in
+  English, 9 of 15 in French. It speaks about once for 200 new work items. That is too few pairs for a level, enough for a line that a person checks, which says these counts.
+  Pitfall: only the closest work item is looked at. Taking another one of the same title is another rule, which nobody measured.
+- **The texts of the same work in several trackers do not serve here** (2026-12-30, #222): they drop a title that more than 5 work items bear
+  (`product.md` R21). A title that many bear is what a duplicate has: with them, the 5 lines held 55 % of the known duplicates instead of 61, both
+  read on the whole of each project, and 48 of the 228 same titles were lost.
+- **The words are kept, the characters are read when needed** (2026-12-30, #222): comparing the characters of the 100 closest by the words only
+  loses nothing that can be measured (58.5 % against 58.8), and the characters of 10,000 work items would weigh ten times their words.
+- **A line shares a word that tells something** (2026-12-30, #222, R30): "Export the report" gave five lines that shared "the".
+  The share was chosen on 7 public projects, then read on the 21 of the measure, with the list of the words of the grammar: the 5 lines hold
+  58.4 % of the known duplicates for a work item and 49.9 % for a title alone, with the rule as without it. Without it, 19 lines in 100 showed a word of
+  the grammar, and 31 for a title.
+  - *A share alone cannot decide*: under 50 work items, "of" is in too few texts to look common. Hence the list, which knows two languages; for
+    another one, only the share serves.
+  - *3 in 10 and not 1 in 10*: any share from 1 in 10 to 1 in 2 holds as many duplicates in these projects, of 380 work items or more. At 1 in 10, 8 work
+    items of one title among 50 made their own words common, and a person who typed this title was told that nothing was close.
+  - *"Same title as" does not have this condition*: its count was measured without it.
+- **An answer about two work items of one tracker stands with those of the product** (2026-12-30, #222): the table `proposal_answer` had the place, so no
+  migration. `answersOf` leaves them out: "Product" and the insight K3 are about two trackers.
+- **The blocker read in a mention is withdrawn** (2026-12-30, #222, R51, ML13): of 10,570 mentions between two open work items, in 24 public projects, 21 of
+  GitHub and 3 of GitLab, 5 were followed by a declared blocker, where one project alone needed 20 to be judged. No rule can be told right or
+  wrong on that. The mentions stay in the base (R40), and the form of a work item declares its blockers by hand (`backlog.md` R13).
+- **The work item that looks finished is withdrawn** (2026-12-30, #222, R53, ML15): after a last comment that announced the end, 21 % were closed
+  within 14 days [17; 25], on 5,654 cases of 19 projects, where 80 % was asked. After the last child was closed: 21 % [15; 28], on 52 cases; after
+  the last blocker: 24 % [19; 38], on 62; only 3 and 2 projects could judge, where 5 were asked. Waiting for longer without news, as R53 said it, gave
+  1 right out of 18.
 - **A work item that got a suggestion proves nothing** (2026-12-30, #222, R47): it is no past case, applied, refused or without answer. Leaving out the
   applied ones alone would keep those that HERMES got wrong, and it would look worse as it is used; keeping them all, it would be
   proven right by what it said itself. They move the level, which has to follow the answers.
@@ -2510,7 +2613,7 @@ The first nineteen rows exist; the others are planned.
   status line, the record first; closing a work item becomes an action of HERMES, specified on its own (#224), and
   R53 links to the tracker until then; the record is on by default for every installation; one copy a day, kept 7
   days and 4 weeks. The text model, the one question left then, was chosen the same day (below). The action exists
-  since 2026-12-27 (`backlog.md` R22), and R53 proposes it.
+  since 2026-12-27 (`backlog.md` R22); R53, which was to propose it, is withdrawn since 2026-12-30.
 - **By words first, one model adjusted on the installation, others on request** (owner, 2026-12-26, decision 0017).
   The static model of decision 0014 (2026-12-24, `static-similarity-mrl-multilingual-v1`, in the package) was
   measured on seven public trackers, four in French and three in English: alone it finds a linked issue in its first
@@ -2585,8 +2688,7 @@ The first nineteen rows exist; the others are planned.
   warning on a figure; `forecast.md` already calls "slip" the days from the due date to the forecast.
 - **Proposals reuse the actions of the pages** (2026-12-24): a criterion, a link, a priority, a release, a workflow
   state, the closing of a milestone and an initiative already have their form and their guards, as the closing of a
-  work item does since 2026-12-27 (`backlog.md` R22, #224). "Add as blocker" is the one new action, and plans what
-  the mirror already plans.
+  work item does since 2026-12-27 (`backlog.md` R22, #224). "Add as blocker", the one new action, is withdrawn since 2026-12-30 with R51.
 - **Comparable items first, heavier models only if needed** (2026-12-24): decision 0008 starts with a similarity
   model and names gradient boosting and survival forests for large bases. The comparable-items method is
   explainable by construction (R14) and runs in common code. A heavier model enters only if this one fails the
@@ -3112,10 +3214,10 @@ To report when a wave is implemented:
 - `settings.md`: the `learning` object and the sentences of its keys, `subjectLabels` included; done on 2026-12-30 for
   the selection and the switch of learning, which serve at once, and for the page "Training" as a second place that saves keys of the profile
   (R67).
-- `dependencies.md`, `guards.md`, `dry-run.md`: the action "Add as blocker" (R51).
 - `categorisation.md`, `links.md`, `backlog.md`, `work-queues.md`, `weekly-report.md`: the proposals, the
   detected topics and the panel "Unusual". Done on 2026-12-30 in `backlog.md` R15 and R17 for the releases to close (R54), and
-  in `categorisation.md` R10 and R11 and `product.md` R40 for the suggested values (R29).
+  in `categorisation.md` R10 and R11 and `product.md` R40 for the suggested values (R29); and in `backlog.md` R1 and R8, `categorisation.md` R10,
+  `links.md` R3, `product.md` R23 and `dry-run.md` R11 for the similar work and the same title (R30, R31).
 - `application-theme.md`: the navigation entries "Learning" and "Load", the page "Training" under "Learning", and its
   drawings.
 - `conformance.md`: the outputs frozen with learning off, the record on (R1, R38). The corrected dates change no

@@ -334,12 +334,14 @@ class SameWorkPagesTest {
     @Test
     fun givesTheClosestItems() = pages { client ->
         holdTheSameWork()
-        assertTrue("href=\"/product/closest?item=app%2312\"" in client.page("/work-items/app/12/edit"))
+        // The form leads to the search of the whole product only (machine-learning R30).
+        assertFalse("/product/closest" in client.page("/work-items/app/12/edit"))
         val html = client.page("/product/closest?item=app%2312")
         val near = table(html, "closest-items")
         assertEquals("lib#7 $TITLE", near[0][0])
         assertEquals(3, near[0][1].split(", ").size)
-        assertTrue(near.map { it[0].substringBefore(' ') }.toSet() == setOf("lib#7", "lib#8", "site#3") && near[0][2] > near[1][2], "$near")
+        // The others share "the" with it, which tells nothing.
+        assertEquals(listOf("lib#7"), near.map { it[0].substringBefore(' ') })
         assertTrue("A help to search: nothing says that they are linked." in visible(html))
         for (unknown in listOf("app%2399", "other%231", "nothing")) assertTrue("No work item of the product is named" in visible(client.page("/product/closest?item=$unknown")))
         assertFalse("No work item of the product is named" in visible(client.page("/product/closest")))

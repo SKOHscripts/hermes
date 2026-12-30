@@ -478,6 +478,8 @@ td details:not([open]) > :not(summary) { display: none; }
 .controls > form { margin: 0; }
 /* A value suggested for what a row lacks, over the list of the others: the fields of such a row start together. */
 .offered { display: grid; gap: var(--space-1); }
+.offered > form { margin: 0; }
+p + .offered { margin-top: var(--space-3); }
 .controls:has(.offered) > .control { align-self: flex-start; }
 
 /* ---- The ranks of the columns (R16): a column that lacks room folds into the cell that names the row ----------- */

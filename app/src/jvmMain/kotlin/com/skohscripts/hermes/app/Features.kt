@@ -269,6 +269,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("blockers", "/work-items", "dependencies", setOf(Need.HEADINGS)),
     Feature("hygiene", "/work-items", "hygiene"),
     Feature("backlog-csv", "/work-items", "export", action = "GET /work-items.csv"),
+    Feature("similar-work", "/work-items", "similar-work", action = "GET $SIMILAR_PAGE", others = setOf("POST $SIMILAR_PAGE"), since = "1.5.0"),
 
     Feature("triage", "/categorisation", needs = setOf(Need.CRITERIA)),
     Feature("categorise", "/categorisation", "to-categorise", WRITES + Need.CRITERIA, "POST /categorisation/{number}"),

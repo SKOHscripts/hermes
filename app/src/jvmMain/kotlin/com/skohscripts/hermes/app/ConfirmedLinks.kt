@@ -33,7 +33,7 @@ internal class LinkOutcome(val words: String, val sent: Boolean = false, val hel
 
 /** The place of a link between [one] and [other], "written in lib, app", or that HERMES alone knows it (product R24). */
 internal fun placeWords(place: LinkPlace?, one: ItemRef, other: ItemRef): String =
-    if (place == null) message("link.hermes") else message("link.written.$place", placeName(place, one, other))
+    if (place == null) message("link.hermes") else if (place == LinkPlace.TRACKER && one.tracker == other.tracker) message("link.written.within") else message("link.written.$place", placeName(place, one, other))
 
 /** What the button that writes, and the sentence on what stays, call that place. */
 internal fun placeName(place: LinkPlace, one: ItemRef, other: ItemRef): String = if (place == LinkPlace.TRACKER) "${one.tracker}, ${other.tracker}" else "$other"

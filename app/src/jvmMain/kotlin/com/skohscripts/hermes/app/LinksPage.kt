@@ -494,7 +494,7 @@ internal fun Application.linksPage(
                         } else {
                             groupRows(listed, query.byVersion).forEachIndexed { index, (name, group) ->
                                 val caption = message("links.group", name ?: message(if (query.byVersion) "links.noVersion" else "links.noBatch"), group.size)
-                                linkTable(group, caption, cached, profile.dependencies?.requestAddress, query, requests != null, stakeholders, id = "links".takeIf { index == 0 }, releaseOf = releaseOf, tracker = of?.name)
+                                linkTable(group, caption, cached, profile.dependencies?.requestAddress, query, requests != null, stakeholders, id = "links".takeIf { index == 0 }, releaseOf = releaseOf, tracker = of?.name, searches = Part.BACKLOG in delivery.parts && call.viewer.searches())
                             }
                         }
                     }
@@ -784,6 +784,8 @@ private fun FlowContent.linkTable(
     /** The release that the version of a request names (forecast R36), `null` for a plain text. */
     releaseOf: (String) -> String?,
     tracker: String?,
+    /** Whether a request without work item leads to the search of similar work (machine-learning R31). */
+    searches: Boolean,
 ) = cardTable(caption, id = id) {
     val owner = stakeholders.first { it.owner }.id
     val back = query.query
@@ -851,6 +853,12 @@ private fun FlowContent.linkTable(
                 }
                 td {
                     if (link.workItems.isEmpty()) span(SECONDARY) { +message("links.none") }
+                    if (searches && link.workItems.isEmpty() && link.subject.isNotEmpty()) under {
+                        a(href = "$SIMILAR_PAGE?request=${link.request}") {
+                            attributes["aria-label"] = message("similar.request.label", "${link.request}")
+                            +message("similar.heading")
+                        }
+                    }
                     for (number in link.workItems) div { target(number, cached[number]) }
                 }
                 for (stakeholder in stakeholders) td { span(MONO) { +(link.reviews[stakeholder.id]?.priority?.toString() ?: "·") } }
