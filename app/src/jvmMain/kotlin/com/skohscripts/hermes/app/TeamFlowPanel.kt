@@ -20,16 +20,8 @@ import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.queues.epochDay
 import kotlinx.datetime.LocalDate
 import kotlinx.html.FlowContent
-import kotlinx.html.ThScope
-import kotlinx.html.caption
 import kotlinx.html.p
 import kotlinx.html.strong
-import kotlinx.html.table
-import kotlinx.html.tbody
-import kotlinx.html.td
-import kotlinx.html.th
-import kotlinx.html.thead
-import kotlinx.html.tr
 import java.util.Locale
 
 /** The team flow on a day (forecast R24): [bottlenecks] and [stuck] are `null` when the profile names no workflow state. */
@@ -103,26 +95,20 @@ private fun FlowContent.flowOf(flow: TeamFlow) {
         if (bottlenecks.isEmpty()) {
             p { +message("flow.bottlenecks.none") }
         } else {
-            cardTable(message("flow.bottlenecks")) {
-                thead { tr { for (column in listOf("state", "count", "median", "max", "oldest")) th(ThScope.col) { +message("flow.column.$column") } } }
-                tbody {
-                    for (row in bottlenecks) {
-                        tr {
-                            td {
-                                +if (row.nearFinal) message("dashboard.nearFinal", row.state) else row.state
-                                if (row.bottleneck) {
-                                    +" · "
-                                    strong { +message("flow.bottleneck") }
-                                }
-                            }
-                            td { +"${row.count}" }
-                            td { +days(row.medianDays) }
-                            td { +days(row.maxDays) }
-                            td { item(row.oldest) }
-                        }
+            val columns = listOf(
+                Column<Bottleneck>(message("flow.column.state"), Kind.MAIN) { row ->
+                    +if (row.nearFinal) message("dashboard.nearFinal", row.state) else row.state
+                    if (row.bottleneck) {
+                        +" · "
+                        strong { +message("flow.bottleneck") }
                     }
-                }
-            }
+                },
+                Column(message("flow.column.count"), Kind.NUMBER, 2) { +"${it.count}" },
+                Column(message("flow.column.median"), Kind.NUMBER) { +days(it.medianDays) },
+                Column(message("flow.column.max"), Kind.NUMBER, 2) { +days(it.maxDays) },
+                Column(message("flow.column.oldest"), Kind.TEXT, 3) { item(it.oldest) },
+            )
+            dataTable(columns, bottlenecks, caption = message("flow.bottlenecks"))
         }
     }
     flow.stuck?.let { stuck ->

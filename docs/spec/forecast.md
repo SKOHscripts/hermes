@@ -370,7 +370,7 @@ random computation owes its reader: the number of trials, the seed, the history 
   by level and what they are compared with, "The first <n> of <total> are listed, the least usual ones first." when some are not, and a table of work
   item, linked, state, milestone, age and level, or "Stuck work items: no open work item is in an upstream state.". Beside a
   level stands what it was compared with: "9 past stays in 10 were over by day <d> (<k> stays)", or "of the delivery time". On a phone the
-  item, its age and its level keep their columns, and the rest folds (`application-theme.md` R16). With learning
+  item, its age and its level keep their columns, as do the state and its median age in the bottlenecks, and the rest folds (`application-theme.md` R16). With learning
   on, the table gains the two days when each will probably have left its state, and says under it what they were worth, or why
   they are not there (`machine-learning.md` R20).
   The day an item entered its state is the one the cache recorded (`storage.md` R19).
