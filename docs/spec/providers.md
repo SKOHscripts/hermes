@@ -16,21 +16,24 @@ The rest of the domain (the section written in a request, the cache, the sync an
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/RequestTracker.kt`,
 `providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/Http.kt`,
 `providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/redmine/RedmineTracker.kt`,
+`providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/redmine/RedmineProject.kt`,
+`providers/src/commonMain/kotlin/com/skohscripts/hermes/providers/redmine/RedmineApi.kt`,
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/FakeRedmine.kt`,
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/InMemoryRequestTracker.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Advice.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Network.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ShadowCommand.kt`. Tests: `GitLabTrackerTest.kt`,
-`GitHubTrackerTest.kt`, `TrackerContractTest.kt`, `RedmineTrackerTest.kt`, `RequestTrackerContractTest.kt`,
+`GitHubTrackerTest.kt`, `TrackerContractTest.kt`, `RedmineTrackerTest.kt`, `RedmineProjectTest.kt`, `RequestTrackerContractTest.kt`,
 `FakeRedmineTest.kt`, `NetworkTest.kt`, `ShadowCommandTest.kt`, `WallETest.kt`, and the replay of
 `conformance/fixtures/providers/errorDescription.json` in `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18, for the delivery-tracker connector (#66), and on 2026-12-19 for the reads of the
 request-tracker connector (#91) and the comments of a work item (#120), on 2026-12-23 for the hierarchy and the last
 comments of a project (#176), on 2026-12-24 for the command of the shadow run (#214), on 2026-12-26 for the reads of the
-GitHub connector (#46), on 2026-12-27 for its writes (#264) and for what is left of the limit of a tracker (#238); the
+GitHub connector (#46), on 2026-12-27 for its writes (#264) and for what is left of the limit of a tracker (#238), on
+2026-12-30 for the work items of a Redmine project (R58 to R61, #461), which no real Redmine has answered yet; the
 rest of the domain is in the specs that § Out of scope names, and acceptance step A1, the shadow run, was replaced on
-2026-12-26 by a comparison of both versions on a copy of the data (#28). Tickets: #66, #46, #264, #238.
+2026-12-26 by a comparison of both versions on a copy of the data (#28). Tickets: #66, #46, #264, #238, #461.
 
 ## 1. Business need
 
@@ -468,6 +471,37 @@ configured address.
   The role of the interactive request must have "project.manage" (R14, `guards.md` R11), or nothing is read, saved or
   sent. The errors are those of R20.
 
+#### The Redmine connector (work items)
+
+- **R58.** When HERMES reads a request tracker whole (`product.md` R77), the Redmine connector gives each issue of the
+  project as a work item (R1), through the interface of the delivery trackers:
+  - the issues of the projects under it are read with its own, each with the number of its project;
+  - an issue is closed when its status is one of those that `GET /issue_statuses.json` says closed. Its closing date is
+    given only then: Redmine keeps it once the issue is opened again;
+  - its status, its priority, its tracker and its category are labels: "status:In progress", "priority:High", "type:Bug",
+    "category:Paper". The profile names them as any label: in `dependencies.workflowStates`, in `notDelivered` ("status:Rejected")…;
+  - its version is its milestone, with the due date of the version, and open unless the version is "closed". The versions of
+    the projects under it come with those of the project;
+  - its author and its assignee are the names that Redmine shows, as it gives no username there. One that holds "@" is
+    replaced by "user <id>";
+  - its parent is that of the hierarchy (R31).
+  The connector declares the capabilities milestones, history and hierarchy, and nothing else (R9): it writes nothing, and
+  what hides without a capability is hidden (decision 0005). Its key and its errors are those of R19 and R20, with "project <name> was not found" and its like
+  for what is not one issue.
+- **R59.** When HERMES asks for the work items of such a project, the connector gives them page after page, in the order of
+  their last change, from a place: the start, or the one that the page before gave. A page holds 100 issues at most, the
+  parent of each, how many are left, and the next place, a time and, when many issues have it, a rank. An issue that changes
+  while the pages are read comes again at the end, so that nothing is lost; the reader keeps the last one it got. The place
+  that the last page gives is one hour before the last change, and what comes from there later is what changed since. An
+  answer whose issues are not in that order fails: "unexpected answer from the tracker: the issues of <project> are not in
+  the order of their last change". The number of issues of the project is asked apart: an issue deleted in Redmine says nothing.
+- **R60.** HERMES sends one request at a time to a Redmine, whatever it reads there. When the Redmine answers 429, or 503
+  with a `Retry-After`, the error is the limit of R35 with this time, and whoever reads waits for it. When a page does not
+  come within 20 s, the connector asks for half as many issues, down to 10, until HERMES stops.
+- **R61.** When HERMES reads the history of an issue (R8), the connector reads its journals, one request for one issue, and
+  gives the changes of its status, its priority, its tracker and its version as events. What the issue held at first, which
+  no journal says, is an event of the day it was created. A change of its category is not read.
+
 #### The network of the application
 
 - **R30.** When the application starts on a profile, it reaches each tracker, the delivery tracker and the request
@@ -606,6 +640,12 @@ configured address.
 - A backup function that throws: ignored (R13); one that is cancelled: the cancellation stops the write.
 - Concurrent writes to the same work item: each re-reads and guards on its own (R12); the last one sent wins, as in the
   reference.
+
+- An issue whose status, priority or category was renamed: the label changes for all of them when they are read again, and an
+  issue that nothing else changed keeps the old one until the next whole reading (`storage.md` R38).
+- A version that several projects share comes once. Two versions of the same name, in the project and under it, are one
+  release on the pages, which know a milestone by its title.
+- An issue that the key may not see is not in the list: neither its number nor its count says that it is there.
 
 ### Non-functional requirements
 
@@ -779,6 +819,16 @@ configured address.
   (`ProfileTest.kt::validatesTheRequestTrackerSettings`); the example profile holds one, and the schema says the same
   rules, which the two tests of `skeleton.md` R7 prove.
 
+- R58: an issue with everything, one opened again, one rejected, one of a project under it, one of another project, and
+  what is not given (`RedmineProjectTest.kt::isAWorkItem`); no capability to write, and no request but reads
+  (`RedmineProjectTest.kt::writesNothing`).
+- R59: 250 issues, those of one second included (`RedmineProjectTest.kt::readsPageAfterPage`); one changed, one added and
+  one deleted between two pages (`RedmineProjectTest.kt::losesNothingMeanwhile`); an order that is not the one asked for
+  (`RedmineProjectTest.kt::refusesAnotherOrder`).
+- R60: ten reads at once, and what a busy server answers (`RedmineProjectTest.kt::asksOneThingAtATime`); a page that does
+  not come in time (`RedmineProjectTest.kt::asksASlowServerForLess`).
+- R61: a status, a version and what the issue held at first (`RedmineProjectTest.kt::readsTheHistory`).
+
 #### Acceptance step (the owner's)
 
 - **A1. Shadow run of the guards and of the writes.** On the owner's machine, against the reference tracker, with a
@@ -917,8 +967,12 @@ Each feature of the inventory that this spec does not cover is in the spec named
   null)`. Every request goes through `send`, which adds the key and maps the status to R20, and every read through
   `issue(id, children)`, which decodes the `issue` object as JSON elements, since a custom field's value is a text, a
   list or nothing. `leafSubRequests` walks the tree with one read per request, as the reference does.
+- **`providers`**, `redmine/RedmineProject.kt`: `RedmineProject(apiUrl, project, apiKey, client, retries = 3)` (R58 to R61),
+  a `DeliveryTracker` whose `pages` is itself. `redmine/RedmineApi.kt` is what both Redmine connectors send through: the
+  key, the errors of R20, and the turn of R60, one for each address in the process.
 - **`conformance`**, `FakeRedmine.kt`: `FakeRedmine(apiKey)` (R23), a pure handler like `FakeGitLab`, seeded with
-  `addRequest(request, parent = null)`; it counts the requests that it receives, and shares `FakeResponse` and `Fault`. `InMemoryRequestTracker.kt`:
+  `addRequest(request, parent = null)`; it counts the requests that it receives, and shares `FakeResponse` and `Fault`.
+  `addProject`, `put`, `delete` and `versions` give it projects whose issues it lists, as the documentation of Redmine says (R58, R59). `InMemoryRequestTracker.kt`:
   `InMemoryRequestTracker(requests)` (R22).
 - **`core`**, `Profile.kt`: `Profile.requestTracker: RequestTrackerSettings?` (`provider`, `apiUrl`), its rules in
   `PROFILE_RULES` and in `profiles/profile.schema.json` (R24).
@@ -957,6 +1011,7 @@ None: nothing is stored.
 | `hierarchy()`, with `HierarchyItem(number, parent, title, state, webUrl)` | every work item of the project with its parent (R31) | hierarchy |
 | `nativeLinks()`, with `NativeLinks(number, parent, blockedBy, blocks, relatesTo)` and `LinkedItem(url, title, state)` | the parent and the blocking links of each work item that has some (R50) | links |
 | `histories(numbers, comments)`, by number, with `ReadHistory(milestoneEvents, labelEvents, comments)` | the history of several work items in one call, their comments when asked; one not given is read alone, as all are by a connector that gives none this way (R55, R57) | history |
+| `pages`, with `ItemPages.page(place)`, `count()`, `milestones(projects)` and `ItemPage(items, parents, next, left)` | the work items page after page, by the time of their last change, for a project too large to be listed at each refresh; `null` for a connector that lists them at once (R59) | none |
 | `movedItems()`, by number | the web address of what each moved work item became (R54) | moved items |
 | `recentComments()` | the comments people wrote among the last notes of each work item, and the time these notes start at, by work item (R32) | comments |
 | `attachment(url)` | the bytes of the file (R29) | attachments |
@@ -985,6 +1040,11 @@ Redmine requests, under the address of the profile:
 | `request` | `GET /issues/<id>.json` |
 | `leafSubRequests` | `GET /issues/<id>.json?include=children`, for the request and for each sub-request down to level 4 |
 | `updateDescription` | `GET`, then `PUT /issues/<id>.json` with `{"issue": {"description": "<text>"}}` |
+| the project (R58) | `GET /projects/<name>.json`, once, for its number: the list of the issues wants a number |
+| `page(place)` | `GET /issues.json?project_id=<n>&subproject_id=*&status_id=*&sort=updated_on,id&offset=<rank>&limit=100`, with `updated_on=>=<time>` from the second place on |
+| `count()` | the same list with `limit=1`, for its `total_count` |
+| `milestones(projects)` | `GET /projects/<n>/versions.json` for each project that has an issue with a version |
+| `histories`, `labelEvents`, `milestoneEvents` | `GET /issues/<id>.json?include=journals`; once, `GET /issue_statuses.json`, `/enumerations/issue_priorities.json` and `/trackers.json` |
 
 **Profile keys** (R24), in the optional `requestTracker` object of a profile:
 
@@ -1075,6 +1135,7 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
 | R54 | `GitLabTracker.kt`, `GitHubTracker.kt`, `InMemoryTracker.kt`, `DeliveryTracker.kt` | `GitLabTrackerTest.kt`, `GitHubTrackerTest.kt`, `TrackerContractTest.kt` |
 | R33 | `ShadowCommand.kt`, `Main.kt` | `ShadowCommandTest.kt` |
 | R23 | `FakeRedmine.kt` | `FakeRedmineTest.kt` |
+| R58 to R61 | `RedmineProject.kt`, `RedmineApi.kt`, `DeliveryTracker.kt` (`ItemPages`), `WorkItem.kt` (`dated`), `Connectors.kt`, `FakeRedmine.kt` | `RedmineProjectTest.kt` |
 | R24 | `Profile.kt`, `profiles/profile.schema.json`, `profiles/example.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | R30 | `Network.kt`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `NetworkTest.kt` |
 | R46 | `Advice.kt`, `ProductReader.kt`, `AutoRefresh.kt`, `Theme.kt` | `AdviceTest.kt`, `MilestonesPageTest.kt`, `AutoRefreshTest.kt` |
@@ -1083,6 +1144,17 @@ GitHub writes, under `<API address>/repos/<owner>/<repository>`, a label being U
 
 ### Decisions and pitfalls
 
+- **The issues of a Redmine are read by the time of their last change** (2026-12-30, #461, R59). Pages by rank alone lose an
+  issue when another one is deleted before it. By identifier, nothing is lost, but one reading cannot serve both the whole
+  project and what changed since. By the time of the last change, the same request does both, and an issue that changes
+  meanwhile comes back. The hour of overlap covers a change that is written after its time and a clock put back.
+- **The issues of the projects under it are read too** (2026-12-30, #461, R58): it is what Redmine shows on the page of a
+  project, unless its administrator changed it, and a team that cuts its project in parts still follows one. The page "Product" says so.
+- **Not proven on a real Redmine** (2026-12-30, #461): the connector follows the documentation of its API and a synthetic
+  one. What to check first: that the list is sorted by `updated_on` then `id`; that `updated_on=>=` takes a time and not only a day; that
+  `subproject_id=*` gives the projects under it; the time that a page of 100 takes; that the key may read `/issue_statuses.json` and the versions.
+- **Persons by the name that Redmine shows** (2026-12-30, #461, R58): their username is given to an administrator only. Two
+  persons of the same name are one account for HERMES.
 - **The histories of GitHub are asked by number, 50 by query** (2026-12-28, #238, R55): aliases on `issue(number:)`, as
   HERMES keeps numbers. Set aside: `nodes(ids:)`, which needs identifiers that the store does not hold (a migration);
   a default of the port that calls `labelEvents`, as a connector would not know it was bypassed. The older comments

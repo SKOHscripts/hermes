@@ -46,6 +46,13 @@ data class WorkItem(
 
 enum class WorkItemState { OPEN, CLOSED }
 
+/** These work items with the due dates that the [milestones] have now, by their titles: a page of a tracker gives none (providers R59). */
+fun List<WorkItem>.dated(milestones: List<Milestone>): List<WorkItem> {
+    // Of two with the same title, that of the tracker's own project, which comes first.
+    val dates = milestones.asReversed().associate { it.title to it.dueDate }
+    return map { if (dates[it.milestone] == it.milestoneDueDate) it else it.copy(milestoneDueDate = dates[it.milestone]) }
+}
+
 /** A label of the project (providers R8); [projectLabel] is false for a label inherited from a group. */
 data class Label(val id: Long, val name: String, val color: String?, val projectLabel: Boolean)
 

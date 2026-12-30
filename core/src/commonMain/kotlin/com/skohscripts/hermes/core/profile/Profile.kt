@@ -402,6 +402,9 @@ private val DAY = TextPattern("^\\d{4}-\\d{2}-\\d{2}$", "a day", "2027-05-15")
 /** The provider of the delivery trackers that are repositories of GitHub (providers R34). */
 const val GITHUB = "github"
 
+/** The provider whose requests HERMES reads one at a time, or whole as the work items of a delivery tracker (product R77). */
+const val REDMINE = "redmine"
+
 /** What GitHub lets an owner and a repository be called: they are parts of the address of a write (providers R42), so never ".." nor a sign of an address. */
 private val GITHUB_PROJECT = Regex("[\\w-]+/(?!\\.{1,2}$)[\\w.-]+")
 

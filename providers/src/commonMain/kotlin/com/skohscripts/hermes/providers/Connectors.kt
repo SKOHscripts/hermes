@@ -5,8 +5,10 @@ import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.GITHUB
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.REDMINE
 import com.skohscripts.hermes.providers.github.GitHubTracker
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.providers.redmine.RedmineProject
 import com.skohscripts.hermes.providers.redmine.RedmineTracker
 import io.ktor.client.HttpClient
 import io.ktor.http.Url
@@ -25,6 +27,7 @@ fun deliveryTracker(
     descriptionWrites: DescriptionWrites? = null,
 ): DeliveryTracker = when (settings.provider) {
     GITHUB -> GitHubTracker(settings.apiUrl, project, token, client, descriptionWrites)
+    REDMINE -> RedmineProject(settings.apiUrl, project, token, client)
     else -> GitLabTracker(settings.apiUrl, project, token, client, descriptionWrites)
 }
 
@@ -41,6 +44,8 @@ val DeliveryTrackerSettings.addressToWrite: String?
         val url = Url(apiUrl)
         val host = url.host.lowercase().removePrefix("www.")
         if (provider == GITHUB) return "https://api.github.com".takeIf { host == "github.com" }
+        // Its pages and its API have the same address.
+        if (provider == REDMINE) return null
         if ("/api/" in apiUrl || host == "github.com" || host == "api.github.com") return null
         val group = project.substringBefore('/').takeIf { '/' in project }
         val path = url.encodedPath.split('/').filter { it.isNotEmpty() }.takeWhile { it !in GITLAB_PAGES && !it.equals(group, ignoreCase = true) }
@@ -56,7 +61,11 @@ val DeliveryTrackerSettings.workItemLink: Regex get() = workItemLink(listOf(proj
 
 /** [workItemLink] for the texts of several [projects] of the same tracker, which the learning base reads together. */
 fun DeliveryTrackerSettings.workItemLink(projects: Collection<String>): Regex =
-    if (provider == GITHUB) GitHubTracker.workItemLink(projects) else GitLabTracker.WORK_ITEM_LINK
+    when (provider) {
+        GITHUB -> GitHubTracker.workItemLink(projects)
+        REDMINE -> RedmineProject.workItemLink(apiUrl)
+        else -> GitLabTracker.WORK_ITEM_LINK
+    }
 
 /**
  * The link to a request in a text, its number in the first group (dependencies R45): beside GitLab, at any address;
@@ -64,6 +73,8 @@ fun DeliveryTrackerSettings.workItemLink(projects: Collection<String>): Regex =
  */
 val Profile.requestLink: Regex
     get() {
+        // The requests that a request tracker names are its own work items.
+        if (deliveryTracker.provider == REDMINE) return Regex("(?!)(\\d+)")
         // The one connector of request trackers: its path serves a profile that names none too.
         val path = RedmineTracker.REQUEST_PATH
         // What precedes the number, without the scheme; one without a letter nor a digit would name every work item.
