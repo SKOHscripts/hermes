@@ -22,7 +22,7 @@
   "extra-files": ["docs/spec/ci-robot.md"],
   "packages": {
     ".": {
-      "release-as": "1.6.0"
+      "release-as": "1.7.0"
     }
   }
 }
