@@ -123,7 +123,7 @@ class ProductReleasesPageTest {
 
     /** The hidden parts of the forms of the proposals, each with its fields. */
     private fun proposals(html: String) = Regex("<form action=\"/product/releases\" method=\"post\"[^>]*>(.*?)</form>", RegexOption.DOT_MATCHES_ALL).findAll(html.substringBefore("id=\"new-product-release\""))
-        .map { form -> Regex("name=\"part\" value=\"([^\"]*)\"").findAll(form.groupValues[1]).map { "part" to it.groupValues[1] }.toList() }.toList()
+        .map { form -> Regex("name=\"part\" value=\"([^\"]*)\"").findAll(form.groupValues[1]).map { "part" to it.groupValues[1] }.toList() }.filter { it.isNotEmpty() }.toList()
 
     /** product R67: the figures over the trackers with the part of each, each work item once; the table of the parts, how they add up, the due date with where it comes from, and no date without a pace. */
     @Test
@@ -248,6 +248,38 @@ class ProductReleasesPageTest {
             coroutineScope { List(8) { async(Dispatchers.IO) { client.form("/product/releases", *form, "answer" to "together") } }.awaitAll() }
             assertEquals(listOf("2.0" to listOf("app milestone 11", "lib milestone 21")), releases())
         }
+    }
+
+    /** product R68, R44: the past releases stand in one form, ticked when every tracker has the title; one press makes those ticked; a second one, or none ticked, changes nothing. */
+    @Test
+    fun makesThePastReleases() {
+        fun past(name: String, first: Long, vararg titles: String) = hold(name, titles.map { item(name, titles.indexOf(it) + 1L, it, closed = "2026-02-02") }, titles.mapIndexed { index, title -> Milestone(first + index, title, false) })
+        past("app", 11, "1.0", "1.1", "v1.2")
+        past("lib", 21, "1.0", "1.1", "1.2")
+        past("site", 31, "1.0", "1.1")
+        pages { client ->
+            suspend fun html() = client.get("/product").bodyAsText()
+            suspend fun boxes() = Regex("<input type=\"checkbox\" name=\"past\" value=\"([^\"]*)\"( checked=\"checked\")?> ([^<]*)</label>").findAll(html()).map { Triple(it.groupValues[1], it.groupValues[2].isNotEmpty(), it.groupValues[3]) }.toList()
+            suspend fun press(vararg values: String): String {
+                assertEquals("/product", client.form("/product/releases", "answer" to "past", *values.map { "past" to it }.toTypedArray()).headers[HttpHeaders.Location])
+                return noticeOf(html())!!
+            }
+            assertTrue("Past releases of several trackers (3)" in visible(html()) && "To confirm" !in visible(html()), visible(html()))
+            val offered = boxes()
+            assertEquals(listOf(true to "1.0 · app, lib, site", true to "1.1 · app, lib, site", false to "v1.2 · app, 1.2 · lib"), offered.map { it.second to it.third })
+            assertEquals("failed: No past release was ticked: nothing was changed.", press())
+            val ticked = offered.filter { it.second }.map { it.first }.toTypedArray()
+            assertEquals("2 past releases made. Nothing was written in the trackers.", press(*ticked))
+            val made = listOf("1.0" to listOf("app milestone 11", "lib milestone 21", "site milestone 31"), "1.1" to listOf("app milestone 12", "lib milestone 22", "site milestone 32"))
+            assertEquals(made, releases())
+            assertEquals(listOf("$today 0+3"), days(store.productReleases().first().id))
+            assertEquals("failed: This is not proposed any more: nothing was changed.", press(*ticked))
+            assertEquals("failed: This is not proposed any more: nothing was changed.", press(ticked.first(), offered.last().first))
+            assertEquals(made to listOf("v1.2 · app, 1.2 · lib"), releases() to boxes().map { it.third })
+            assertEquals("1 past release made. Nothing was written in the trackers.", press(offered.last().first))
+            assertFalse("Past releases" in visible(html()))
+        }
+        assertEquals(0, gitLab.writeAttempts)
     }
 
     /** product R68: a release made by hand and changed, a part that brings nothing kept by the form; what is wrong changes nothing and is said; nothing is sent to a tracker. */

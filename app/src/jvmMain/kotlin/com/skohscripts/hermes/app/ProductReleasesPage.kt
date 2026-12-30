@@ -108,6 +108,7 @@ internal class ReleaseBook(val sources: List<ReleaseSource>, all: List<ProductRe
     val aside: List<ProductRelease> get() = known.filter { it.aside }
     val counts: List<ReleaseCount> by lazy { known.filter { !it.aside }.map(counter::count) }
     val proposals: List<ReleaseProposal> get() = releaseProposals(sources, known)
+    val past: List<ReleaseProposal> get() = releaseProposals(sources, known, past = true)
 
     fun line(count: ReleaseCount, today: Day): ReleaseLine {
         val days = store.releaseDays(count.release.id)
@@ -175,6 +176,9 @@ internal fun LocalStore.followReleases(trackers: List<Reached>, today: Day = Day
 /** The value of a part in a form: what tells it from any other, whatever its title holds. */
 private fun ReleasePart.value() = "${kind.name} $number $tracker $project $title"
 
+/** The value of a past release in its form (product R68): one whose milestones changed since is another one. */
+private fun ReleaseProposal.value() = parts.joinToString(" + ") { it.value() }
+
 /** The page of a product release (product R67) and the forms that make, answer for and change one (product R68), which write in [store] only. */
 internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStore, notice: Notice, insights: Insights?, today: () -> LocalDate) {
     fun day() = Day.parse("${today()}")
@@ -210,14 +214,33 @@ internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStor
         }
     }
 
-    /** Keeps [release], records what it counts now and says [done]: the address of its page. */
-    fun keep(release: ProductRelease, done: String): String {
-        val id = store.saveProductRelease(release)
+    /** Keeps the [releases], records what they count now and gives their ids. */
+    fun save(releases: List<ProductRelease>): List<Long> {
+        val ids = releases.map(store::saveProductRelease)
         store.recordReleases(trackers, day())
-        // What it is made of now may make it a past release, or no longer one (product R35).
+        // What they are made of now may make them past releases, or no longer (product R35).
         trackers.firstNotNullOfOrNull { it.record }?.replay()
+        return ids
+    }
+
+    /** Keeps [release] and says [done]: the address of its page. */
+    fun keep(release: ProductRelease, done: String): String {
+        val id = save(listOf(release)).single()
         notice.set(message(done, release.name))
         return if (release.aside) "/product" else productReleaseAddress(id)
+    }
+
+    /** Makes a product release of each of the past ones that a [form] has ticked, all of them or none, and goes back to "Product". */
+    fun makePast(form: Parameters, book: ReleaseBook): String {
+        val ticked = form.getAll("past").orEmpty().toSet()
+        val chosen = book.past.filter { it.value() in ticked }
+        if (ticked.isEmpty() || chosen.size < ticked.size) {
+            notice.set(message(if (ticked.isEmpty()) "productRelease.past.none" else "productRelease.answered"), failed = true)
+        } else {
+            save(chosen.map { ProductRelease(0, it.name, it.parts) })
+            notice.set(message("productRelease.past.made", chosen.size))
+        }
+        return "/product"
     }
 
     /** The product release that a [form] asks for, over [before] when it changes one; `null`, with a notice, when something of it is wrong. */
@@ -263,6 +286,7 @@ internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStor
     post(PRODUCT_RELEASES) {
         call.answer { form, book, _ ->
             val answer = form["answer"] ?: return@answer asked(form, book, null)?.let { keep(it, "productRelease.made") } ?: "/product"
+            if (answer == "past") return@answer makePast(form, book)
             // What is not proposed any more, as after a second click, is answered already.
             val parts = form.getAll("part").orEmpty().toSet()
             val proposal = book.proposals.firstOrNull { one -> one.parts.map { it.value() }.toSet() == parts }
@@ -463,6 +487,8 @@ internal fun FlowContent.productReleases(book: ReleaseBook, releases: List<Dated
         dataTable(columns, proposals, name = message("productRelease.toConfirm"), id = "to-confirm")
     }
     if (!writes) return
+    val past = book.past
+    if (past.isNotEmpty()) fold("past-releases", message("productRelease.past", past.size), message("productRelease.past.holds")) { pastForm(past) }
     fold("new-product-release", message("productRelease.new"), message("productRelease.new.holds")) { releaseForm(PRODUCT_RELEASES, null, emptyList(), book) }
     if (book.aside.isNotEmpty()) fold("releases-aside", message("productRelease.asides", book.aside.size), message("productRelease.asides.holds")) {
         ul {
@@ -473,6 +499,22 @@ internal fun FlowContent.productReleases(book: ReleaseBook, releases: List<Dated
             }
         }
     }
+}
+
+/** The form of the [past] releases of several trackers (product R68): a box for each, ticked when HERMES is sure of it. */
+private fun FlowContent.pastForm(past: List<ReleaseProposal>) = form(action = PRODUCT_RELEASES, method = FormMethod.post) {
+    hiddenInput(name = "answer") { value = "past" }
+    note { +message("productRelease.past.note") }
+    p {
+        for (one in past) label {
+            input(type = InputType.checkBox, name = "past") {
+                value = one.value()
+                checked = one.sure
+            }
+            +" ${if (one.oneTitle) "${one.name} · ${one.releases.joinToString(", ") { it.source.name }}" else one.releases.joinToString(", ") { "${it.title} · ${it.source.name}" }}"
+        }
+    }
+    p { button(type = ButtonType.submit) { +message("productRelease.past.make") } }
 }
 
 private fun FlowContent.asideForm(release: ProductRelease, aside: Boolean) = form(action = "${productReleaseAddress(release.id)}/aside", method = FormMethod.post) {

@@ -19,7 +19,8 @@ ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt
 
 Status: approved by the owner on 2026-12-26; lot 3 is not implemented but for dates, the seven slices of lot 2 are. The
 dates of the releases of the product, on 2026-12-30 (#259), are R33 to R36, what R42 says of them, and what R44, R46 and
-R67 do. The same day, what the dates of the releases of a tracker learn from the rest of the product: R37 to R39 for this
+R67 do. The past releases in one form, the same day, are what R29, R44 and R68 say of them.
+The same day, what the dates of the releases of a tracker learn from the rest of the product: R37 to R39 for this
 use, the only one that reads the past of other projects today (the time that remains, `machine-learning.md` R20, and the suggested values, R29, read their
 own project alone), and what R42 says of it; and the label suggested for a criterion (R40, #222). R37 to R39 for the other uses, the rest of R40,
 R41 and R42 for the other figures are still to come, and the acceptance step A3 is still to run.
@@ -650,6 +651,10 @@ taken alone.
   - A proposal counts nowhere, in no figure, no report and no other page, until a person confirms it (R68). HERMES makes
     none for milestones that are all in one product release, one set aside included, nor for milestones that are already
     in two. When some are in one product release, the proposal is to add the others to it.
+  - The milestones of two trackers or more that have the same version number or title and are all closed make a **past
+    release**, offered apart (R68), when none of them is in a product release, one set aside included. HERMES is
+    **sure** of it when each tracker that takes part in the releases and has a milestone has one there, and one only,
+    all under one title.
   - The provider shares one milestone between projects when two GitLab projects of the same address and the same group
     have work items that bear one title that neither lists: GitLab gives a title once in a group and its projects. After
     each refresh, HERMES makes a product release of each such milestone that is open and in none yet, set aside or not.
@@ -764,6 +769,10 @@ taken alone.
     which keeps the same milestones as a product release **set aside**. The first gives it the title of its milestones
     when they have one title, else the version number. An answer to what is not proposed any more, as a second click,
     changes nothing and says so. The forms are answered one after the other.
+  - "Past releases of several trackers (<n>)", folded on "Product", is one form with a box for each past release of R29,
+    ticked when HERMES is sure of it: "1.4 · app, lib, site", or "v2 · app, 2.0.0 · lib" when the titles differ. "Make
+    the ticked releases" makes one product release of each, named as above, and returns to "Product" with their number.
+    When none is ticked, or when one that is ticked is not offered any more, nothing is made and the notice says so.
   - "New product release", folded on "Product", and "Change this release", folded on its page, ask for the name, the due
     date, the milestones, each with its tracker, the open ones first and the closed ones folded, and the parents, as
     "wip#73, app#12". The form of a change has a box ticked for each part, those that bring nothing included: what is
@@ -1027,7 +1036,8 @@ taken alone.
     release, "No release of the product yet.", and that HERMES proposes the releases of one title or one number.
   - "To confirm" lists each proposal: the milestones with their trackers, those that are closed saying so, and its
     reason, "the same title" or "the same number"; for who may answer, the two buttons of R68. Without a
-    proposal, the section is absent. "New product release" and "Set aside" (R68) follow.
+    proposal, the section is absent. The past releases, when there are some, "New product release" and "Set aside" (R68)
+    follow.
   - The trackers are the delivery trackers, in the order of the profile. "Open" counts the open work items of the
     cache. "Closed, 4 weeks" counts those closed in the last 28 days, today included, whether they were delivered or not
     (R12). "Next release" is the open milestone that comes first by due date, an overdue one included, those without a
@@ -1441,9 +1451,10 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R29: the titles that hold a version number and those that hold none
   (`ProductReleasesTest.kt::readsAVersionNumber`); the proposals by title and by version, none of closed milestones
   alone, of one tracker, or of what a person answered, and one to add to a release
-  (`ProductReleasesTest.kt::proposesTheReleasesOfOneName`, `ProductReleasesPageTest.kt::answersAProposal`); the milestone
-  of a group
-  (`ProductReleasesTest.kt::makesOneReleaseOfASharedMilestone`, `ProductReleasesPageTest.kt::makesTheReleaseOfAGroup`).
+  (`ProductReleasesTest.kt::proposesTheReleasesOfOneName`, `ProductReleasesPageTest.kt::answersAProposal`); the past
+  releases, those HERMES is sure of and the others (`ProductReleasesTest.kt::findsThePastReleases`); the milestone of a
+  group (`ProductReleasesTest.kt::makesOneReleaseOfASharedMilestone`,
+  `ProductReleasesPageTest.kt::makesTheReleaseOfAGroup`).
 - R30: on 300 products drawn at random, with the same numbers in every tracker, parents of other trackers, circles of
   parents and work items closed without being done, the total is that of a count made in another way, no counted work
   item is an ancestor of another, and the parts of the trackers add up to the total
@@ -1466,12 +1477,13 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   tracker, byte for byte (`ReleasePageTest.kt::keepsThePagesOfOneTracker`).
 - R68: a proposal confirmed, refused, taken back, and one added to a release
   (`ProductReleasesPageTest.kt::answersAProposal`), and two answers at the same time that make one
-  (`ProductReleasesPageTest.kt::takesOneAnswerOfTwoClicks`); a release made by hand and changed, what is refused, a part that
-  brings nothing kept by the form, nothing sent to a tracker (`ProductReleasesPageTest.kt::makesAReleaseByHand`); the
-  right to write, a shared view, another site (`ProductReleasesPageTest.kt::opensToWhoMayWrite`); kept by the upgrade
-  of a file of an earlier version, by the encryption and by a transaction that stops
-  (`StorageTest.kt::keepsTheReleasesOfAProduct`, `StorageTest.kt::losesNothingWhenTheReleasesCome`,
-  `MigrationTest.kt::encryptsAnInstallationInClear`).
+  (`ProductReleasesPageTest.kt::takesOneAnswerOfTwoClicks`); the past releases made in one press, a second one, none
+  ticked (`ProductReleasesPageTest.kt::makesThePastReleases`); a release made by hand and changed, what is refused, a
+  part that brings nothing kept by the form, nothing sent to a tracker
+  (`ProductReleasesPageTest.kt::makesAReleaseByHand`); the right to write, a shared view, another site
+  (`ProductReleasesPageTest.kt::opensToWhoMayWrite`); kept by the upgrade of a file of an earlier version, by the
+  encryption and by a transaction that stops (`StorageTest.kt::keepsTheReleasesOfAProduct`,
+  `StorageTest.kt::losesNothingWhenTheReleasesCome`, `MigrationTest.kt::encryptsAnInstallationInClear`).
 - R33, R34, R36: the last tracker gives the end, the same seed the same dates, those of the page of its milestone, a
   tracker without sample, a blocker planned later (`ProductForecastTest.kt::endsWithTheLastTracker`,
   `ProductForecastTest.kt::drawsTheSameWeeks`, `ProductForecastTest.kt::givesNoWholeDateWithoutATracker`,
@@ -1532,7 +1544,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   `ProductReleasesPageTest.kt::joinsTheReleasesInTheReport`).
 - R44, R46: the probable end of a product release on "Product", on "Releases" and in the report
   (`ProductReleasesPageTest.kt::givesTheDatesOfAProductRelease`).
-- R44: the page, its trackers, what it proposes and who it opens to (`ProductPagesTest.kt::showsTheProduct`,
+- R44: the place of the past releases (`ProductReleasesPageTest.kt::makesThePastReleases`); the page, its trackers, what
+  it proposes and who it opens to (`ProductPagesTest.kt::showsTheProduct`,
   `SameWorkPagesTest.kt::proposesTheSameWork`, `PeoplePagesTest.kt::answersAProposal`,
   `PeoplePagesTest.kt::opensToTheAdministrator`, `ProductPagesTest.kt::hasNoProductPageWithOneTracker`, `ProductPagesTest.kt::opensTheProductToWhoReadsTheWorkItems`).
 - R47: the lacks of the providers (`ProductPagesTest.kt::saysWhatAProviderLacks`).
@@ -1811,7 +1824,8 @@ page says is written (R24), and `by`, "hand" for what HERMES did not propose (R7
 twice, "<name of the tracker> <username>", and `answer`, "same", "apart" or "back" (R74); `GET /product/releases/<id>`, with `from=insights` and
 `fill-dueDate` when an insight opens it; `POST /product/releases` and `/product/releases/<id>`, with the
 fields `name`, `dueDate`, `part` for each part ticked and `parents`; the first takes the answer to a proposal too, with
-its `part`s and `answer`, "together" or "apart"; `POST /product/releases/<id>/aside`, with `aside`, "yes" or "no" (R68).
+its `part`s and `answer`, "together" or "apart", and the past releases, with `answer`, "past", and `past` for each one
+ticked; `POST /product/releases/<id>/aside`, with `aside`, "yes" or "no" (R68).
 The address of a work item takes the name of its tracker,
 `/work-items/<name>/<number>/edit` and `/categorisation/<name>/<number>`, and that of a milestone too,
 `/milestones/<name>/<id>`, as does the address of a creation, `/milestones/<name>`, and those of a theme,
@@ -2218,7 +2232,14 @@ repeated for several.
   join "Phase 4" of one repository with any "4", and the dots join nothing wrong. Set aside: the order of the versions of
   `forecast.md` R7, which reads every number of a title; and the closeness of two titles, which "2.0" and "2.1" have.
 - **A proposal needs one open milestone** (2026-12-29, #258, R29): without it, the first day lists every version that
-  two trackers ever delivered. An old release of the product is made by hand.
+  two trackers ever delivered. An old release of the product is made by hand (reopened by the next one).
+- **The past releases are offered in one form** (2026-12-30, #259, R29, R68), which reopens the decision above. The
+  dates of a product release are corrected by those delivered before it, from the first one (R35), and by hand they
+  took, on an invented product of three trackers, 12 forms of three ticks. They stand apart from "To confirm", in a
+  closed panel, so that the first day lists nothing more. Set aside: to make them without asking, as two trackers may
+  each have their own "1.0"; a box ticked for the same title in two trackers out of three, for that reason; a refusal,
+  as what is left unticked costs one folded line; and to add a past milestone to a product release that has the others,
+  which "Change this release" does.
 - **To refuse and to undo are one act, "set aside", and nothing is deleted** (2026-12-29, #258, R68): the same row keeps
   the milestones, so they are not proposed again, whatever their titles become, and taking it back gives back its
   burn-up, which HERMES cannot rebuild. Set aside: a table of the answers beside the releases, which would say twice

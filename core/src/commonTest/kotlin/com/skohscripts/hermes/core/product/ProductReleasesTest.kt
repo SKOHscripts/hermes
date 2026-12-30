@@ -68,6 +68,21 @@ class ProductReleasesTest {
         assertEquals(listOf("Autumn"), releaseProposals(listOf(app, lib, renamed), listOf(release(*two.parts.toTypedArray(), aside = true))).map { it.name })
     }
 
+    /** product R29: milestones of one title or one version number that are all closed, in no product release yet; sure when each tracker that has a milestone has one, one only, under one title. */
+    @Test
+    fun findsThePastReleases() {
+        val app = source("app", milestones = listOf(Milestone(1, "1.0", false), Milestone(2, "1.1", false), Milestone(3, "v1.2", false), Milestone(4, "1.3", false), Milestone(5, "1.4", false), Milestone(6, "1.4.0", false), Milestone(7, "2.0", true)))
+        val lib = source("lib", milestones = listOf(Milestone(1, "1.0", false), Milestone(2, "1.1", false), Milestone(3, "1.2", false), Milestone(5, "1.4", false), Milestone(7, "2.0", false), Milestone(8, "0.9", false)))
+        val site = source("site", listOf(item(1, "1.0", open = false)), listOf(Milestone(3, "1.2", false), Milestone(5, "1.4", false)))
+        fun said(sources: List<ReleaseSource>, vararg known: ProductRelease) = releaseProposals(sources, known.toList(), past = true).map { it.name to it.sure }
+        assertEquals(listOf("1.0" to true, "1.1" to false, "v1.2" to false, "1.4" to false), said(listOf(app, lib, site)))
+        // A tracker without any milestone, or kept out of the releases, is not waited for.
+        assertEquals(listOf("1.0" to true, "1.1" to true, "v1.2" to false, "1.4" to false), said(listOf(app, lib, source("site"))))
+        assertEquals(listOf("1.0" to true, "1.1" to true, "v1.2" to false, "1.4" to false), said(listOf(app, lib, source("site", site.items, site.milestones, listed = false))))
+        for (aside in listOf(true, false)) assertEquals(listOf("1.1", "v1.2", "1.4"), said(listOf(app, lib, site), release(milestone("app", 1, "1.0"), aside = aside)).map { it.first }, "aside: $aside")
+        assertEquals(listOf("2.0"), releaseProposals(listOf(app, lib, site), emptyList()).map { it.name })
+    }
+
     /** product R29: a title that two projects of one group bear and that neither lists is one release at once, unless a person answered for it or none is open. */
     @Test
     fun makesOneReleaseOfASharedMilestone() {
