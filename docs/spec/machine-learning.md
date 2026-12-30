@@ -440,8 +440,8 @@ a person applies.
 
 - **R25.** (ML6) When a work item has no weight, HERMES suggests its effort as a range, from the weights of
   comparable work items. It is shown as a suggestion and never written (R4).
-- **R26.** (ML4) When an open work item is in a workflow state, its age in it is judged beside the past stays in that state,
-  one above 90 % of them being "unusually long": a count, with learning on or off, that `forecast.md` R23 describes, with what it was worth on
+- **R26.** (ML4) When an open work item is in a workflow state, its age in it is judged beside the other stays in that state,
+  one that goes on after 90 % of them are over being "unusually long": a count, with learning on or off, that `forecast.md` R23 describes, with what it was worth on
   public projects. (The learned chance that it leaves the state within 7 days is withdrawn on 2026-12-30, once measured: § Decisions and
   pitfalls. The two days of R20 were judged apart, and stay.)
 - **R27.** (ML5) When a release is open, with 3 work items or more left to do, HERMES gives the work items that will still
@@ -2096,7 +2096,7 @@ planned.
   the background reading of the older comments, the background training on `Dispatchers.Default`, the columns and
   panels added to the existing pages.
 - **Shared with Kairos**: four calculations come from the module `forecast` of SKOHscripts/wip, compiled into `core`
-  (its decision 0007, #277), and no use writes one of them again: the survival curve with its censored stays (no use yet: `forecast.md` R23 says what it would change), the weighed percentile of the misses (R27, R64, R65), the generator drawn from an identity (R71) and the
+  (its decision 0007, #277), and no use writes one of them again: the survival curve with its censored stays (`forecast.md` R23), the weighed percentile of the misses (R27, R64, R65), the generator drawn from an identity (R71) and the
   rank of a percentile. The time that remains (R20) reads the rank alone: the shared curve takes neither a stay seen from a certain age
   on nor public stays at each age (§ Decisions and pitfalls). The method (a gate on the person's own history, ranges checked against reality, a Monte Carlo by
   effort) is the one of Kairos's duration model; what reads the data of one tool stays in that tool.

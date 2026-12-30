@@ -2,7 +2,7 @@ package com.skohscripts.hermes.core.forecast
 
 import com.skohscripts.hermes.core.backlog.DURATION_KEPT_DAYS
 import com.skohscripts.hermes.core.backlog.StateDuration
-import com.skohscripts.wip.forecast.Percentiles
+import com.skohscripts.wip.forecast.Survival
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlin.math.round
@@ -84,33 +84,40 @@ fun stateBottlenecks(items: List<FlowItem>, workflowStates: List<String>, nearFi
 /** How the age of an open work item compares with the past stays in its state, or with the delivery time (forecast R23), the furthest first. */
 enum class AgeLevel { UNUSUAL, BEYOND_P85, BEYOND_MEDIAN, WITHIN_BOUNDS }
 
-/** What the [count] past stays in a workflow state lasted (forecast R23): half of them [median] days at most, 85 in 100 [p85], 9 in 10 [p90]. */
-data class UsualStay(val count: Int, val median: Int, val p85: Int, val p90: Int) {
+/**
+ * What a stay in a workflow state lasts (forecast R23), from its [count] past stays and the [open] ones that go on: half of them are over by day
+ * [median], 85 in 100 by [p85], 9 in 10 by [p90], `null` when too many go on to say it.
+ */
+data class UsualStay(val count: Int, val open: Int, val median: Int?, val p85: Int?, val p90: Int?) {
     fun level(ageDays: Int): AgeLevel = when {
-        ageDays > p90 -> AgeLevel.UNUSUAL
-        ageDays > p85 -> AgeLevel.BEYOND_P85
-        ageDays > median -> AgeLevel.BEYOND_MEDIAN
+        p90 != null && ageDays > p90 -> AgeLevel.UNUSUAL
+        p85 != null && ageDays > p85 -> AgeLevel.BEYOND_P85
+        median != null && ageDays > median -> AgeLevel.BEYOND_MEDIAN
         else -> AgeLevel.WITHIN_BOUNDS
     }
 }
 
 /**
- * What the past stays lasted in each workflow state, named in lower case, that has [FEWEST_STAYS] of them (forecast R23): the recorded
- * [durations], and the [items] closed in a state over the days that those are kept, [today] included. A stay of 0 days counts for nothing.
+ * How long a stay lasts in each workflow state, named in lower case, that has [FEWEST_STAYS] past ones (forecast R23): the recorded [durations],
+ * the [items] closed in a state over the days that those are kept, [today] included, and the open ones, whose stay goes on. One of 0 days counts for nothing.
  */
 fun usualStays(durations: List<StateDuration>, items: List<FlowItem>, today: LocalDate): Map<String, UsualStay> {
-    // No duration is recorded for one closed with its label still on (storage R20): it left no state.
-    val closed = items.filter { !it.open }.mapNotNull { item ->
+    val there = items.mapNotNull { item ->
         val state = item.workflowState ?: return@mapNotNull null
         val entered = day(item.stateSince) ?: return@mapNotNull null
+        if (item.open) return@mapNotNull state to Survival.Life(entered.daysUntil(today), ended = false)
+        // No duration is recorded for one closed with its label still on (storage R20): it left no state.
         val left = day(item.closedAt)?.takeIf { it.daysUntil(today) <= DURATION_KEPT_DAYS } ?: return@mapNotNull null
-        StateDuration(state, entered.daysUntil(left))
+        state to Survival.Life(entered.daysUntil(left), ended = true)
     }
-    return (durations + closed).filter { it.days > 0 }.groupBy({ it.state.lowercase() }, { it.days }).filterValues { it.size >= FEWEST_STAYS }.mapValues { (_, stays) ->
-        val sorted = stays.sorted()
-        fun at(percent: Int) = sorted[Percentiles.rank(sorted.size, percent) - 1]
-        UsualStay(sorted.size, at(50), at(85), at(90))
-    }
+    return (durations.map { it.state to Survival.Life(it.days, ended = true) } + there).filter { (_, stay) -> stay.days > 0 }.groupBy({ it.first.lowercase() }, { it.second })
+        .filterValues { stays -> stays.count { it.ended } >= FEWEST_STAYS }.mapValues { (_, stays) ->
+            val curve = Survival.curve(stays)
+            // 2 stays left of 20 are not quite 0.1 once multiplied.
+            fun by(percent: Int) = curve.firstOrNull { it.open <= 1 - percent / 100.0 + 1e-9 }?.days
+            val over = stays.count { it.ended }
+            UsualStay(over, stays.size - over, by(50), by(85), by(90))
+        }
 }
 
 /** An open upstream work item and the days since it entered its [state] (forecast R23), judged beside the [usual] stay there, or the delivery time without it. */

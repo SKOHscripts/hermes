@@ -479,9 +479,10 @@ version 1.5.0, when HERMES sees that the release holds too much, it says so unde
 same. The panel
 "Team flow" of the page of work items gives the pace of the team, its delivery time (the days within which 85 % of the
 closed work items were delivered) and the stuck work items, each judged by its days in its state: "state::doing, 23 d, unusually
-long: 9 past stays in 10 were over by day 14". It lists the least usual ones first, and compares with the delivery time a state that has fewer
-than 20 past stays. The form of a work item says the same under its title, with learning on or off. Only the stays that are over
-count, so more than one work item in ten goes past that day: read it as a wait to look at, not as an alarm. The page "Themes"
+long: 9 stays in 10 are over by day 14". It lists the least usual ones first, and compares with the delivery time a state that has fewer
+than 20 past stays. The form of a work item says the same under its title, with learning on or off. The stays that go on
+count too, up to today: when more than one in ten is not over yet, HERMES says that the state has no usual end. Read "unusually long" as a
+wait to look at, not as an alarm. The page "Themes"
 lists every theme of the project with its progress and its open work items by state, then the open work items that
 have no theme, and, in its panel "Dependencies", the order to treat the themes in when the items of one block those of
 another; its figures count the themes, those no work item bears and the open work items without theme. The report of a
