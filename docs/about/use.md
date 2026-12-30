@@ -63,7 +63,7 @@ encrypted as your data is; the 3 newest stay. Each version opens its own copies:
 
 | To go back to | Copy of `hermes.db` | Copy of `learning.db` |
 |---|---|---|
-| 1.4.0 | `hermes-v16-<day>.db` | none: this version opens `learning.db` as it is, so leave it |
+| 1.4.0 | `hermes-v16-<day>.db` | none: this version opens `learning.db` as it is, so leave it; then see "A tracker added since" below |
 | 1.3.0 | `hermes-v15-<day>.db` | `learning-v3-<day>.db` |
 | 1.2.0 | `hermes-v11-<day>.db` | none: see "The history" below |
 
@@ -78,6 +78,10 @@ it wrote in your trackers stays there.
   `learning.db-`, then move the copy to `~/.local/share/hermes/learning.db`. What was recorded since that copy is missing.
   Version 1.3.0 itself kept no such copy: to go back from it to version 1.2.0, move the file away, start that version, then
   press "Restore the copy of <day>" on the page "Learning", for the last day before the update.
+- **A tracker added since**: if you added or followed one since the update, `learning.db` holds its past releases too, and version 1.4.0 corrects the
+  dates of your own releases by them. Once 1.4.0 runs, open "Learning" and press "Restore the copy of <day>", for the last day before you added it.
+  What was recorded since that copy is missing. HERMES keeps the copies of the last 7 days and the first one of each of the last 4 weeks, so do it
+  within the month: after that, only "Forget what was learned" takes this past away, with all the rest of the history.
 - **Your profile**: the version before refuses a key that it does not know, such as `learning.load` for version 1.4.0, and names
   it when it starts; take it out. If you added a tracker since the update, or changed one on its page, your profile now lists its
   trackers, in `product`. HERMES kept the one from before beside it, in `~/.config/hermes`: move `profile.json` away, then rename
@@ -349,7 +353,8 @@ What this version does not do with several trackers:
 - the page "Links" and its requests are those of one tracker, the first of the list that takes part in the links, and
   the profile has one request tracker at most;
 - HERMES does not say which themes of two trackers are the same subject under two names: you say it;
-- what you confirm about two work items stays in HERMES: it writes no link in the trackers;
+- that two work items are the same work stays in HERMES, unless one server holds them both and can link them, and that one was moved always does: only "related"
+  and "blocks" are written in the trackers;
 - a release of the product has no place in a roadmap;
 - an open milestone is proposed with others by its title or its version number only: any other group is made by hand;
 - the CI robot works on the tracker of its pipeline.
