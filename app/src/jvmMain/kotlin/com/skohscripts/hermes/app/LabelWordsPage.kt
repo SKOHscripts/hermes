@@ -104,7 +104,7 @@ private fun conventionsOf(file: JsonObject, index: Int?) = if (index == null) fi
 /** The page of the tracker [of], one of [all], or why it has no form (label-words R12): [words] is `null` then. */
 private fun HTML.labelsPage(viewer: Viewer?, of: Reached, all: List<Reached>, read: Read?, why: String?, shown: Said?, restart: Boolean, sent: Parameters?, clashes: List<Pair<String, List<String>>>) {
     pageHead(message("labels.pageTitle"))
-    page("/settings", viewer, WIDE, top = true) {
+    page("/settings", viewer, WIDE, top = true, saysRestart = true) {
         pageTitle(message("labels.heading"), line = read?.let { { projectLine(of); +" · ${message("labels.open", it.words.open)}"; refreshed(it.refreshedAt) } })
         // One page for each tracker, whose labels are its own (R12).
         if (of.name != null) p {
@@ -127,12 +127,7 @@ private fun HTML.labelsPage(viewer: Viewer?, of: Reached, all: List<Reached>, re
                 +" ${message("labels.clash", meaningName(meaning))}"
             }
         }
-        if (restart) {
-            form(action = "/restart", method = FormMethod.post, classes = "actions") {
-                button(type = ButtonType.submit) { +message("restart.submit") }
-                span { +message("labels.restart") }
-            }
-        }
+        if (restart) restartForm(message("labels.restart"))
         if (read == null) {
             p {
                 +why.orEmpty()

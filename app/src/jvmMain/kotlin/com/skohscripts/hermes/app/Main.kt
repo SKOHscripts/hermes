@@ -570,6 +570,8 @@ private suspend fun serve(
         }
         val tour = Tour(store, here)
         val tips = Tips(store, profile, ready.trackers, linkSync.links, here)
+        // The secrets that run, by the field of the page that stores each.
+        val live = product.trackers.map { tokenOf(product, it.deliveryTracker.name).field }.zip(tokens).toMap() + (REQUEST_KEY to requestKey)
         install(RoleGate) {
             this.roles = roles
             this.share = link
@@ -583,6 +585,7 @@ private suspend fun serve(
             unread = { auto?.tell() }
             progress = { auto?.progress() }
             this.tour = tour
+            restartWaits = { savedProduct(profileFile, product)?.let { saved -> saved != product || live.values.any(LiveSecret::waits) } == true }
         }
         menu?.let { menuEntryRoute(it, notice) }
         val insights = Insights(ready.trackers, store)
@@ -594,8 +597,6 @@ private suspend fun serve(
         tipsRoute(tips, notice)
         rolesPages(roles, notice, link, network)
         sharePages(link, notice)
-        // The secrets that run, by the field of the page that stores each.
-        val live = product.trackers.map { tokenOf(product, it.deliveryTracker.name).field }.zip(tokens).toMap() + (REQUEST_KEY to requestKey)
         fun reached(of: DeliveryTrackerSettings) = ready.trackers.find { it.profile.deliveryTracker.run { apiUrl == of.apiUrl && project == of.project } }
         val trackersHere = TrackersHere(
             client = { outbound.client(it, err) },

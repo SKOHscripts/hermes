@@ -688,15 +688,10 @@ internal fun Application.settingsPage(
     /** The page; [json] is the profile of the file, or a form that was refused, with the [problems] of each key (R3). It offers to [restart] (R4). */
     fun HTML.settings(viewer: Viewer?, shown: Said?, json: JsonObject?, ticked: (String) -> Boolean, problems: Map<String, List<String>>, states: List<Pair<Secret, SecretState>>, cards: List<TrackerCard>?, entry: EntryState?, restart: Boolean = false) {
         pageHead(message("settings.pageTitle"))
-        page("/settings", viewer, top = true) {
+        page("/settings", viewer, top = true, saysRestart = true) {
             h1 { +message("settings.heading") }
             lastNotice(shown, viewer)
-            if (restart) {
-                form(action = "/restart", method = FormMethod.post, classes = "actions") {
-                    button(type = ButtonType.submit) { +message("restart.submit") }
-                    span { +message("restart.waits") }
-                }
-            }
+            if (restart) restartForm(message("restart.waits"))
             if (problems.isNotEmpty()) {
                 ul {
                     for ((key, found) in problems) {

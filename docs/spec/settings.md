@@ -101,7 +101,8 @@ of the profile for that.
   page of a HERMES started with a window has, on the machine itself, the button "Restart HERMES" under its notice, with
   "What you saved waits for it. HERMES then comes back to this page." (`desktop.md` R13). Without window, HERMES is
   restarted where it was started, and the page has no button. Neither has the one that a refused form comes back on
-  (R3): a restart would lose what it holds.
+  (R3): a restart would lose what it holds. Meanwhile **every other page**, that of a tracker too, starts for who may press that button with one line that has it:
+  "What you saved in “Settings” applies once HERMES restarts." An answer to a form has no such line.
 - **R7.** Under the name of each key, before its field, the form says in one or two sentences what the key changes
   and what applies when it is left blank, on "default", or, for an object, left out. That of the address of the
   delivery tracker gives an example for GitLab and one for GitHub. The sentences follow the
@@ -515,7 +516,8 @@ of the profile for that.
   which they serve, one cleared, one that the keyring refuses, one that a variable gives, and the sentence of each save
   (`SettingsPageTest.kt::usesASecretAtOnce`).
 - R4: the button to restart, with a window only, while what was saved waits, and gone once the file is again the profile
-  that runs or cannot be read, and on the page of a profile that was refused (`SettingsPageTest.kt::offersToRestart`).
+  that runs or cannot be read, and on the page of a profile that was refused (`SettingsPageTest.kt::offersToRestart`); the line of the other pages, for
+  whom it is and while what waits (`RolesPagesTest.kt::saysOnEachPageThatARestartWaits`), and in the application that runs, by the test of `desktop.md` R13.
 - R9: the started application, which reads by itself with a token just stored; a refresh with it, without, and with one
   that waits (`LaunchTest.kt::readsWithATokenJustTyped`); what the home page and the page of the links say
   (`HomePageTest.kt::saysThatTheTokenWaits`, `LinksPageTest.kt::takesAKeyStoredWhileItRuns`). That the connectors ask at

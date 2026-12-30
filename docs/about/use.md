@@ -795,7 +795,7 @@ When you change the name of the profile there, the tokens follow it: once a copy
 HERMES deletes the former entry of the keyring.
 The file as it was is kept next to it, with ".bak" after its name. What
 you save applies once HERMES restarts, a token at once. In its window, HERMES then has the button "Restart HERMES" at
-the top of the page. When the home page says that a token is missing, `hermes --check-keyring`
+the top of each page. When the home page says that a token is missing, `hermes --check-keyring`
 tells where each token comes from, and what the keyring answered, without printing any. The rules are in the
 [settings specification](../spec/settings.md).
 

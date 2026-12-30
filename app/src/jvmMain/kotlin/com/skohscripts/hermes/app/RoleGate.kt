@@ -134,6 +134,8 @@ internal data class Viewer(
     val severalTrackers: Boolean = false,
     /** Whether the load by person is on, which gives the page "Load" (machine-learning R34). */
     val load: Boolean = false,
+    /** Whether what was saved waits for a restart that they may ask for from this page (settings R4). */
+    val restartWaits: () -> Boolean = { false },
 ) {
     /** Whether "Refresh" is for them (work-queues R25), and with it what HERMES reads by itself (storage R28, R29). */
     val mayRefresh: Boolean get() = !shared && Permission.DELIVERY_READ in permissions
@@ -219,6 +221,9 @@ internal class RoleGateSettings {
     /** The guided tour, whose card the page of a step shows (feature-guide R12). */
     var tour: Tour? = null
 
+    /** Whether what was saved waits for a restart (settings R4). */
+    var restartWaits: () -> Boolean = { false }
+
     /** Whether a call comes from another machine, which the network mode asks (exports-and-sharing R14). */
     var fromAnotherMachine: (ApplicationCall) -> Boolean = { false }
 }
@@ -249,6 +254,7 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
     val reading = pluginConfig.reading
     val unread = pluginConfig.unread
     val tour = pluginConfig.tour
+    val restartWaits = pluginConfig.restartWaits
 
     suspend fun refuse(call: ApplicationCall, viewer: Viewer, why: String) = call.respondHtml(HttpStatusCode.Forbidden) {
         pageHead(message("roles.refused.title"))
@@ -276,6 +282,10 @@ internal val RoleGate = createApplicationPlugin("RoleGate", ::RoleGateSettings) 
                     Viewer(name, permissionsOf(name, roles), open = false, window = window, dryRun = dryRun(), reading = reading, unread = unread, progress = pluginConfig.progress)
                 }
             }
+        }.let {
+            // A restart would lose what the answer to a form holds.
+            val restarts = window && call.request.httpMethod == HttpMethod.Get && !fromAnotherMachine(call) && !it.shared && Permission.OWN_SETTINGS in it.permissions
+            if (restarts) it.copy(restartWaits = restartWaits) else it
         }.let { it.copy(demo = demo, severalTrackers = severalTrackers, load = load(), tour = tour?.onPage(call, it)) }
         call.attributes.put(VIEWER, viewer)
         // Everybody can do everything on the machine itself only (exports-and-sharing R14).
