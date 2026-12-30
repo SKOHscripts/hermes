@@ -18,7 +18,7 @@ class WordsTest {
 
     // Where the reader must find the object in the tracker, or reads what HERMES writes there.
     private val tracker = listOf("settings.help.", "run.", "held.", "preview.", "sync.run", "sync.step.", "product.lacks.")
-    private val past = listOf("backfill.", "learning.", "home.learning.", "feature.", "settings.help.learning", "unlock.startOver", "productRelease.growth.unread", "suggest.", "trackers.history", "trackers.address.missing", "trackers.takeOut.stays")
+    private val past = listOf("backfill.", "learning.", "home.learning.", "feature.", "settings.help.learning", "unlock.startOver", "productRelease.growth.unread", "suggest.", "trackers.history", "trackers.address.missing", "trackers.takeOut.stays", "trackers.problem.history", "trackers.problem.ownHistory", "trackers.renamed", "trackers.test.long")
 
     private val retired = listOf(
         Retired("en", "milestone", tracker),

@@ -209,7 +209,8 @@ and a person applies.
   ones. Those of the project come with the reading of its whole history (`storage.md` R25, R30); what still waits once
   that one has ended, and what the learning sources hold, is read after each refresh, 500 work items at most. A reading
   that the tracker refuses, or that comes to the fifth of the limit that `storage.md` R32 leaves, stops until the next
-  refresh, and the learning page says how many work items still wait (R35). A training reads every closed work item of
+  refresh, and the learning page says how many work items still wait (R35). Of a project read page after page, the history of the open work
+  items only is read, and nothing after a refresh (`storage.md` R38). A training reads every closed work item of
   the base, whatever its age: its stays in each workflow state for the durations, its weight for the effort, its labels,
   its release, its priority, its blockers and its links for the proposals, its texts for the resemblance.
 - **R9.** When work items of several projects are compared, a workflow state counts by its rank among the workflow
@@ -485,10 +486,11 @@ and a person applies.
 - **R30.** (ML9) When a person asks for the **similar work** of a work item, or of a title that they type before they create one,
   HERMES lists the 5 work items whose texts are the closest to it, open or closed, the closest first, each with its state
   and its release, in one tracker or in all those of the product. It asks for no level and claims nothing: the page says how often such
-  lines hold a known duplicate. When an open work item has the **same title** as one created before it, by the rule of § Similar work, and the
+  lines hold a known duplicate. These trackers are those of the page "Work items", and a request tracker that is read whole (`product.md` R77). When an open work item has the **same title** as one created before it, by the rule of § Similar work, and the
   same title, HERMES says "Same title as #<n>" on its form and in "Categorise"; "Not the same" is remembered. Both
   compare texts and learn nothing: they are there with learning on or off. HERMES closes and merges nothing, and links two work items only
-  on "Link". A line has "Put in “To do”" too, when its tracker is not in "To do" (`work-queues.md` R43). (The list shown by itself and the "probable duplicate" by closeness were measured and not built: § Decisions and pitfalls.)
+  on "Link". A line has "Put in “To do”" too, when its tracker is not in "To do" (`work-queues.md` R43). It compares 10,000 texts at most, and
+  says what it leaves out (`product.md` R77). (The list shown by itself and the "probable duplicate" by closeness were measured and not built: § Decisions and pitfalls.)
 - **R31.** (ML11) When a request has a subject and no work item, its row on the links page leads to the same search, "Look for
   similar work", asked with its subject, in the tracker that this page covers (`product.md` R49). "Link" gives the work item to the
   request as the page does (`links.md` R5).
@@ -564,6 +566,8 @@ form of a blocker that is a work item gives its own days (R20).
     of "Waiting for another tracker" on the page "Product" (`product.md` R26), and on "Work items" for who asks for it: the link "See
     first those that have the best chance to be closed within 6 months" (`backlog.md` R2). The gate judges the word, so the chances of 20 in 100 or
     less; how often those above come true was not measured on the tracker, and the column serves to compare, not to promise.
+  - A request tracker that is followed (`product.md` R77) has both beside its requests that a work item waits for. HERMES only reads it, so
+    its requests have no form.
   - A tracker whose key `dates` is `false` has neither (`product.md` R76), nor do the exports, the report and the shared pages.
 - **R72.** (withdrawn on 2026-12-30: the requests to link to a work item that has none, ML11. It asked for the list of the
   open requests, which nothing else reads without R71, and nobody measured what it would find. From a request to its
@@ -771,7 +775,7 @@ near-final state and the day it is closed, each next to the due date. The requir
 
 - **R35.** When `GET /learning` is requested, HERMES answers the page "Learning · HERMES": the state of the record
   (on or off, since when) and of the base (projects and sources, work items of which closed, events, comments, oldest
-  day, size, and the work items whose first reading still waits, R57), its automatic copies with their day and size
+  day, size, and the work items whose first reading still waits, R57, with those that HERMES never reads, `storage.md` R38), its automatic copies with their day and size
   (R42), the packs, in place or offered, with their source records (R58, R59) and the method each project uses (R32),
   and, with learning on, for each use its state ("shown", "not shown" with the sentence of R11, "unreliable",
   "waiting for history"), with a link to "Training" (R61), which gives its measures, its reliability (R13),
@@ -1513,6 +1517,9 @@ nothing is not accepted.
 - **An answer to a "Same title as" that is not said any more**: nothing is kept, and the page says so.
 - **The record off**: the base stays as it is, the learning page says so, and learning cannot be turned on (R38).
 - **An empty base, or too little history**: every use is "waiting for history"; the pages show the current figures.
+- **A project read page after page** (`storage.md` R38), whose history is that of its open work items: ML1 gives the time until a work item is closed, and
+  no time until it leaves its state; no value is suggested (R29), as HERMES only reads its work items. "Training" says it: "not measured, as HERMES does not ask this tracker
+  for the past of its closed work items.", "none for this tracker, whose work items HERMES only reads.". No page says that its past is still to be read.
 - **A project without workflow states in its profile**: ML1 gives the time from creation to closing only; "Training"
   says of the uses that need states "needs workflow states".
 - **A state that no work item has left yet**, or none over the last 730 days, or a project without a closed one: no time that remains (R20), as the public
@@ -1807,7 +1814,8 @@ the others are planned.
   (`NotBeforeTest.kt::saysItBesideWhatWaits`), its chances in the lists (`NotBeforeTest.kt::givesTheChancesInTheLists`), why it is not said
   (`NotBeforeTest.kt::saysWhyItIsNotSaid`), on "Training" (`NotBeforeTest.kt::saysWhatItWasWorth`); what was said is judged on its day
   (`NotBeforeTest.kt::judgesTheWordOnItsDay`); a tracker where the team works (`NotBeforeTest.kt::leavesTheFormToTheDaysOfTheStates`); learning
-  off, and a shared page (`NotBeforeTest.kt::saysNothingWithoutLearning`).
+  off, and a shared page (`NotBeforeTest.kt::saysNothingWithoutLearning`); a Redmine that is only followed
+  (`ProductLaunchTest.kt::saysBeforeWhenARequestWillNotBeClosed`).
 - R19: what was said is settled on its second day (`RemainingTimeTest.kt::judgesWhatWasSaidOnItsDay`).
 - R13, R19: "unreliable" outside 70 to 95 % for these days (`RemainingTimesTest.kt::judgesTheDaysThatItShowed`).
 - R48: the bars add up to 100 % and agree with the chance, a range over 26 weeks, no share without a chance
@@ -1958,7 +1966,7 @@ the others are planned.
   shared view refused (`LoadTest.kt::asksForItsOwnRight`, `RolesTest.kt::givesTheRightsOfARole`, `LaunchTest.kt::everyAddressAsksForARight`).
 - R33, R34, R36: the three keys and their bounds (`ProfileTest.kt::readsTheLoadByPerson`).
 - R35: the record, the base in all and project by project, the learning sources, the copies, and why nothing is recorded
-  (`LearningPageTest.kt::showsTheRecordAndTheBase`, `LearningPageTest.kt::saysWhyNothingIsRecorded`,
+  (`LearningPageTest.kt::showsTheRecordAndTheBase`, `LearningPageTest.kt::saysWhichPastIsNotRead`, `LearningPageTest.kt::saysWhyNothingIsRecorded`,
   `LearningPageTest.kt::listsTheLearningSources`, `LearningBaseTest.kt::countsEachProject`,
   `SourcesTest.kt::keepsForThePageWhatTheStartSaidOnly`). To come with learning: the
   state of each use (`LearningPagesTest.kt::showsTheRecordAndTheStateOfEachUse`).

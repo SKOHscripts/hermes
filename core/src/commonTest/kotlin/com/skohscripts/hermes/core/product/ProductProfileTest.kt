@@ -119,14 +119,11 @@ class ProductProfileTest {
         assertEquals(listOf("product.trackers[0].parts[1]: must be one of: backlog, queues, releases, report, load, links"), problems(product(parts(app, "links", "to-do"))))
     }
 
-    /** product R48: a part that the connector of the tracker cannot feed is refused, with the connector. */
+    /** product R48: a part that a tracker read one request at a time cannot feed is refused, with the key that it needs. */
     @Test
-    fun refusesAPartTheConnectorLacks() {
+    fun refusesAPartWithoutHistory() {
         val planned = requests.dropLast(1) + """, "parts": ["queues", "links", "backlog"]}"""
-        assertEquals(
-            listOf("backlog", "queues").map { "product.trackers[1].parts: the redmine connector does not give $it" },
-            problems(product(app, planned)),
-        )
+        assertEquals(listOf("backlog", "queues").map { "product.trackers[1].parts: $it needs history" }, problems(product(app, planned)))
     }
 
     /** [tracker] with these [keys] of its own, as JSON. */
@@ -144,25 +141,61 @@ class ProductProfileTest {
         assertEquals(listOf("deliveryTracker.dates: unknown key"), problems("""{"name": "team-1", "deliveryTracker": ${keyed(alone, "\"dates\": false")}}"""))
     }
 
-    /** product R76: the history is a choice for a request tracker only, and neither it nor the days are taken from a connector that does not list its work items. */
+    /** product R76: the history is a choice for a request tracker only, whose days need it. */
     @Test
-    fun refusesAHistoryTheConnectorLacks() {
-        assertEquals(
-            listOf("history", "dates").map { "product.trackers[1].$it: the redmine connector does not list its work items" },
-            problems(product(app, keyed(requests, """"dates": true, "history": true"""))),
-        )
+    fun refusesAHistoryOutOfPlace() {
+        assertEquals(listOf("product.trackers[1].dates: needs history"), problems(product(app, keyed(requests, """"dates": true"""))))
         for (value in listOf("true", "false")) assertEquals(
             listOf("product.trackers[0].history: a tracker of role delivery is always read whole"), problems(product(keyed(app, "\"history\": $value"))),
         )
     }
 
-    /** product R76: the boxes of a tracker say whether its connector lists its work items, whether HERMES reads them all and whether it gives their days. */
+    /** product R76: the boxes of a tracker say whether HERMES reads its work items whole and whether it gives their days. */
     @Test
-    fun saysWhatTheConnectorLists() {
-        fun boxes(tracker: String) = trackerBoxes(Json.parseToJsonElement(tracker).jsonObject).let { listOf(it.lists, it.history, it.dates) }
-        assertEquals(listOf(true, true, true), boxes(app))
-        assertEquals(listOf(true, true, false), boxes(keyed(site, """"dates": false""")))
-        assertEquals(listOf(false, false, false), boxes(requests))
+    fun saysWhetherATrackerIsReadWhole() {
+        fun boxes(tracker: String) = trackerBoxes(Json.parseToJsonElement(tracker).jsonObject).let { it.history to it.dates }
+        assertEquals(true to true, boxes(app))
+        assertEquals(true to false, boxes(keyed(site, """"dates": false""")))
+        assertEquals(false to false, boxes(requests))
+        assertEquals(true to true, boxes(keyed(requests, """"history": true""")))
+    }
+
+    /** product R77: a request tracker with its history has a whole profile too, after the delivery trackers, with the shared conventions under its own context and none of the addresses of the others. */
+    @Test
+    fun readsARequestTrackerWhole() {
+        val context = """{"solvableStatuses": ["Done"], "notDelivered": ["status:Rejected"], "dependencies": {"workflowStates": ["status:In progress"]}}"""
+        val followed = keyed(with(requests, context), """"history": true, "parts": ["backlog", "links"], "refreshAfterHours": 6""")
+        val shared = """"dependencies": {"headings": ["Blocked by"], "workflowStates": ["state::doing"], "workItemAddress": "https://app.example.org/{id}", "requestAddress": "https://requests.example.org/issues/{id}"}"""
+        val product = parseProduct(product(followed, app, shared = shared))
+        assertEquals(listOf("app"), product.trackers.map { it.deliveryTracker.name })
+        assertEquals(listOf("app", "requests"), product.read.map { it.deliveryTracker.name })
+        assertEquals(0, product.read.linked())
+        assertEquals(product.trackers.single(), product.served().single())
+        assertEquals(listOf("Done"), product.trackers.single().requestTracker!!.solvableStatuses)
+        assertEquals(emptyList(), product.trackers.single().notDelivered)
+
+        val one = product.followed.single()
+        val settings = one.deliveryTracker
+        assertEquals(listOf("redmine", "https://requests.example.org", "example"), listOf(settings.provider, settings.apiUrl, settings.project))
+        assertEquals(listOf(Access.READ, setOf(Part.BACKLOG, Part.LINKS), 6, true), listOf(settings.access, settings.parts, settings.refreshAfterHours, settings.dates))
+        assertEquals(listOf(listOf("status:In progress"), listOf("Blocked by"), listOf("status:Rejected")), listOf(one.dependencies!!.workflowStates, one.dependencies!!.headings, one.notDelivered))
+        assertEquals(listOf(null, null, null), listOf(one.requestTracker, one.dependencies!!.workItemAddress, one.dependencies!!.requestAddress))
+        // An address of its own context is its own.
+        val own = keyed(with(requests, """{"dependencies": {"requestAddress": "https://other.example.org/issues/{id}"}}"""), """"history": true""")
+        assertEquals(null to "https://other.example.org/issues/{id}", parseProduct(product(app, own, shared = shared)).followed.single().dependencies!!.let { it.workItemAddress to it.requestAddress })
+        assertEquals(emptyList(), product.without(Part.BACKLOG))
+        assertEquals(listOf("requests"), product.without(Part.QUEUES))
+        // Its keys are read as those of a delivery tracker, at its place in the file.
+        assertEquals(listOf("product.trackers[0].context.dependencies.workflowStates: expected a list of strings"), problems(product(keyed(with(requests, """{"dependencies": {"workflowStates": 1}}"""), """"history": true"""), app)))
+        assertEquals(listOf("product.trackers[1].context.notDelivered: a tracker may not change this key"), problems(product(app, with(requests, """{"notDelivered": ["status:Rejected"]}"""))))
+    }
+
+    /** product R77: a request tracker that is out of the links, being read whole, needs no delivery tracker in them, and the page "Links" reads none of its requests. */
+    @Test
+    fun followsARequestTrackerWithoutLinks() {
+        val product = parseProduct(product(keyed(app, """"parts": ["backlog"]"""), keyed(requests, """"history": true, "parts": ["backlog"]"""))).served()
+        assertEquals(null, product.trackers.single().requestTracker)
+        assertEquals(listOf("app", "requests"), product.read.map { it.deliveryTracker.name })
     }
 
     /** product R1: a profile that names its tracker is a product of this one, which may be written. */
@@ -177,7 +210,7 @@ class ProductProfileTest {
         assertEquals(listOf("name: required key missing", "deliveryTracker: required key missing"), problems("{}"))
     }
 
-    /** storage R28: the age from which HERMES refreshes a tracker by itself, 24 hours unless its key says otherwise, in the two forms of a profile; a whole number, 0 or more, and none for a tracker of requests, which no refresh reads. */
+    /** storage R28: the age from which HERMES refreshes a tracker by itself, 24 hours unless its key says otherwise, in the two forms of a profile; a whole number, 0 or more, and none for a tracker of requests that no refresh reads. */
     @Test
     fun readsTheAgeOfARefresh() {
         fun aged(tracker: String, age: String) = tracker.dropLast(1) + ", \"refreshAfterHours\": $age}"
@@ -187,7 +220,7 @@ class ProductProfileTest {
         assertEquals(listOf(24, 48), listOf(alone, aged(alone, "48")).flatMap { ages("""{"name": "team-1", "deliveryTracker": $it}""") })
         assertEquals(listOf("deliveryTracker.refreshAfterHours: expected a whole number of 0 or more"), problems("""{"name": "team-1", "deliveryTracker": ${aged(alone, "-1")}}"""))
         assertEquals(
-            listOf("product.trackers[0].refreshAfterHours: expected a whole number of 0 or more", "product.trackers[1].refreshAfterHours: only a tracker of role delivery is refreshed"),
+            listOf("product.trackers[0].refreshAfterHours: expected a whole number of 0 or more", "product.trackers[1].refreshAfterHours: needs history"),
             problems(product(aged(app, "1.5"), aged(requests, "6"))),
         )
     }

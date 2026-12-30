@@ -123,7 +123,8 @@ internal suspend fun backfillHistory(
     /** Looks at the cache again for what is [left] to read; with nothing left, writes what the events settle and gives the counts. */
     // A duration does not name its work item: those of a part of the project would replace those of the rest.
     fun settle(): BackfillCounts? = store.transaction {
-        items = store.workItems(settings.apiUrl, settings.project)
+        // The history of tens of thousands of closed work items is a request for each: only the open ones are read (R38).
+        items = store.workItems(settings.apiUrl, settings.project).filter { tracker.pages == null || it.state == WorkItemState.OPEN }
         val current = items.associate { it.number to seen(it) }
         events.values.removeIf { current[it.number] != it.seen }
         left = items.filter { it.number !in events && refused[it.number] != true }.sortedByDescending { it.closedAt }
@@ -136,7 +137,8 @@ internal suspend fun backfillHistory(
         }
         val stays = read.filterNot { (item, _) -> item.notDelivered }.flatMap { it.second.stays }
         if (items.isNotEmpty()) {
-            store.replaceHistory(settings.apiUrl, settings.project, days, stays)
+            // Without the stays of the closed ones, those that the refreshes saw say more.
+            store.replaceHistory(settings.apiUrl, settings.project, days, stays.takeIf { tracker.pages == null })
             keep(null)
         }
         BackfillCounts(read.size, read.count { it.second.release != null }, stays.size, items.size - read.size)
@@ -233,14 +235,18 @@ internal class LinksRead(val native: List<NativeLinks>, val failure: String? = n
 internal class ProjectRead(
     val items: List<WorkItem>, val milestones: List<Milestone>, val hierarchy: Hierarchy?, val comments: CommentsRead, val links: LinksRead?,
     val moved: Map<Long, String> = emptyMap(),
+    /** How it was read page after page (storage R38), `null` for a list read at once. */
+    val pages: PagesRead? = null,
 )
 
-/** Reads the project of [tracker], by reads only, waiting as it asks when its limit of requests is reached (product R9); its links only [withLinks] (R18). */
+/** Reads the project of [tracker], by reads only, waiting as it asks when its limit of requests is reached (product R9); its links only [withLinks] (R18). A tracker read page
+ * after page gives what changed since what is [held] (storage R38). */
 internal suspend fun readProject(
-    tracker: DeliveryTracker, forRecord: Boolean, withLinks: Boolean = false,
+    tracker: DeliveryTracker, forRecord: Boolean, withLinks: Boolean = false, held: Held? = null,
     moved: suspend (Patience, List<WorkItem>) -> Map<Long, String> = { _, _ -> emptyMap() },
 ): ProjectRead {
     val patience = Patience()
+    if (held != null) return readChanges(tracker.pages!!, held, patience, withLinks)
     val listed = patience.read { tracker.workItems() }
     val milestones = if (Capability.MILESTONES in tracker.capabilities) patience.read { tracker.milestones() } else emptyList()
     // After what a refresh cannot do without: the wait that this one may take is what is left.
@@ -267,6 +273,8 @@ internal suspend fun ProjectRead.keep(store: LocalStore, settings: DeliveryTrack
         store.replaceProjectCache(settings.apiUrl, settings.project, items, milestones, track, since)?.also {
             if (hierarchy != null) store.saveRead(settings.apiUrl, settings.project, HIERARCHY_SETTING, Json.encodeToString(hierarchy))
             andLinks()
+            // Last: a stop before it makes the next refresh ask for a little more.
+            pages?.let { store.keepPlace(settings, it) }
         }
     }
     if (pruned != null) {

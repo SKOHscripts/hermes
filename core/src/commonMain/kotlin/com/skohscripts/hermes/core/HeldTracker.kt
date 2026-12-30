@@ -22,6 +22,7 @@ class HeldTracker(
 
     override val allowance: Allowance? get() = inner.allowance
 
+    override val pages: ItemPages? get() = inner.pages
     override suspend fun workItems(): List<WorkItem> = inner.workItems()
     override suspend fun workItem(number: Long): WorkItem = inner.workItem(number)
     override suspend fun labels(): List<Label> = inner.labels()

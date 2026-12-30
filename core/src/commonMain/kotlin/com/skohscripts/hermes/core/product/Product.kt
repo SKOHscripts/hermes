@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.profile.ProfileRule
+import com.skohscripts.hermes.core.profile.REDMINE
 import com.skohscripts.hermes.core.profile.RequestTrackerSettings
 import com.skohscripts.hermes.core.profile.TextPattern
 import com.skohscripts.hermes.core.profile.ValueType
@@ -25,21 +26,25 @@ import kotlinx.serialization.json.intOrNull
 
 /**
  * What a profile describes (product R1): the delivery [trackers], each as a whole profile, the shared conventions with
- * its own over them (R5), whose `deliveryTracker` holds its name and its access; and the [requestTrackers].
+ * its own over them (R5), whose `deliveryTracker` holds its name and its access; and the [requestTrackers]. Those of them that
+ * are [followed] with their history have a whole profile too (R77).
  */
-data class Product(val name: String, val trackers: List<Profile>, val requestTrackers: List<RequestTrackerSettings>) {
+data class Product(val name: String, val trackers: List<Profile>, val requestTrackers: List<RequestTrackerSettings>, val followed: List<Profile> = emptyList()) {
+    /** Every tracker whose work items HERMES reads whole (R77): the delivery trackers first, whatever the order of the file, as the page "Links" covers one of them. */
+    val read: List<Profile> get() = trackers + followed
+
     /** The names of the trackers whose `parts` are not those of their role (R48). */
     private val chosen: List<String> = trackers.map { it.deliveryTracker }.filter { it.parts != DEFAULT_PARTS[DELIVERY] }.map { it.name } +
         requestTrackers.filter { it.parts != DEFAULT_PARTS[REQUESTS] }.map { it.name }
 
     /** The keys no longer used that the file holds, shared or in the context of a tracker (skeleton R6). */
-    val retired: List<String> get() = trackers.flatMap { it.retired }.distinct()
+    val retired: List<String> get() = read.flatMap { it.retired }.distinct()
 
     /**
      * The names of the trackers that the profile keeps out of [part], which its page says (product R48); none in a product of
      * one delivery tracker where each has the parts of its role, whose pages are as they were (R2).
      */
-    fun without(part: Part): List<String> = if (trackers.size == 1 && chosen.isEmpty()) emptyList() else
+    fun without(part: Part): List<String> = if (read.size == 1 && chosen.isEmpty()) emptyList() else
         trackers.map { it.deliveryTracker }.filter { part !in it.parts }.map { it.name } + requestTrackers.filter { part !in it.parts }.map { it.name }
 
     /**
@@ -48,10 +53,11 @@ data class Product(val name: String, val trackers: List<Profile>, val requestTra
      */
     fun served(): Product {
         val requests = requestTrackers.map { it.name }
+        val linked = requestTrackers.firstOrNull { Part.LINKS in it.parts }?.name
         val problem = when {
             requests.size > 1 -> "HERMES reads one request tracker for now: keep one, and take out ${requests.drop(1).joinToString()}"
-            requests.isNotEmpty() && trackers.none { Part.LINKS in it.deliveryTracker.parts } ->
-                "no delivery tracker takes part in the links, which the requests of ${requests.single()} need: add links to the parts of one, or take ${requests.single()} out"
+            linked != null && trackers.none { Part.LINKS in it.deliveryTracker.parts } ->
+                "no delivery tracker takes part in the links, which the requests of $linked need: add links to the parts of one, or take $linked out"
             else -> return this
         }
         throw ProfileException(listOf("product: $problem"))
@@ -84,7 +90,7 @@ val TRACKER_RULES: List<ProfileRule> = listOf(
         "name", ValueType.STRING, required = true,
         pattern = TextPattern("^[a-z0-9-]*$", "lower-case letters, digits and hyphens only", "app"), minLength = 1, maxLength = 16,
     ),
-    ProfileRule("provider", ValueType.STRING, required = true, allowed = listOf("gitlab", GITHUB, "redmine")),
+    ProfileRule("provider", ValueType.STRING, required = true, allowed = listOf("gitlab", GITHUB, REDMINE)),
     ProfileRule("apiUrl", ValueType.STRING, required = true, pattern = ADDRESS),
     // Required but for a request tracker that HERMES reads one request at a time, whose requests are numbered over all its projects.
     ProfileRule("project", ValueType.STRING, required = false, minLength = 1, maxLength = 255),
@@ -112,17 +118,18 @@ internal const val WEIGHT_UNIT = "weightUnit"
 internal val WEIGHT_UNITS = listOf("points", "hours", "none")
 
 /** The providers of each role: the connectors that HERMES has. */
-private val PROVIDERS = mapOf(DELIVERY to listOf("gitlab", GITHUB), REQUESTS to listOf("redmine"))
+private val PROVIDERS = mapOf(DELIVERY to listOf("gitlab", GITHUB), REQUESTS to listOf(REDMINE))
 
 /** The parts that a tracker takes part in when the profile does not say (product R48). */
 private val DEFAULT_PARTS = mapOf(DELIVERY to Part.entries.toSet(), REQUESTS to setOf(Part.LINKS))
 
-/** The providers whose connector lists the work items of a project (product R76); another reads one at a time, and feeds the links alone (R48, #260). */
-private val LISTING = setOf("gitlab", GITHUB)
-
-/** What the context of a delivery tracker may change (product § Interfaces), and that of a request tracker. */
+/** What the context of a delivery tracker may change (product § Interfaces), and that of a request tracker, which may change both when it is read whole (R77). */
 internal val DELIVERY_CONTEXT = setOf("dependencies", "workQueues", "categorisation.criteria", "notDelivered", PRIORITY_RANKS, EQUIVALENTS, WEIGHT_UNIT)
 internal val REQUESTS_CONTEXT = setOf("followedFields", "solvableStatuses", "versionLabelPrefix", "relatedLinks", STEERING_SECTION)
+
+/** The shared addresses that name other trackers than one of requests (R77). */
+internal const val WORK_ITEM_ADDRESS = "dependencies.workItemAddress"
+internal const val REQUEST_ADDRESS = "dependencies.requestAddress"
 
 /** One tracker as the profile lists it, once its own keys are checked. */
 private class Listed(val at: String, json: JsonObject) {
@@ -138,8 +145,11 @@ private class Listed(val at: String, json: JsonObject) {
     val place = json.text("apiUrl").removeSuffix("/") to json.text("project")
     private val own = json["context"] as? JsonObject ?: NOTHING
 
+    /** What its settings take as a request tracker. */
+    val requests = JsonObject(own.filterKeys { role == REQUESTS && it in REQUESTS_CONTEXT })
+
     /** What the profile of the tracker takes over the shared conventions: all but what compares it with the others. */
-    val context = JsonObject(own - PRIORITY_RANKS - EQUIVALENTS - WEIGHT_UNIT)
+    val context = JsonObject(own - requests.keys - PRIORITY_RANKS - EQUIVALENTS - WEIGHT_UNIT)
     val ranks = own[PRIORITY_RANKS]
     val equivalents = own[EQUIVALENTS]
     val weightUnit = own[WEIGHT_UNIT]
@@ -156,15 +166,14 @@ internal fun roleOf(tracker: JsonObject): String = tracker.text("role").ifEmpty 
 
 /**
  * The boxes of one tracker of a profile that reads (settings R14): its [name], the parts it takes part in ([ticked]),
- * those of its [role] and those that its connector can feed ([fed]). Whether this one [lists] its work items, without which
- * neither their [history] nor their [dates] can be asked for; and whether they are (product R76).
+ * and those of its [role]; whether it is read whole, with its [history], without which it feeds the links alone, and whether HERMES
+ * gives the [dates] of its work items (product R76).
  */
-class TrackerBoxes(val name: String, val ticked: Set<Part>, val role: Set<Part>, val fed: Set<Part>, val lists: Boolean, val history: Boolean, val dates: Boolean)
+class TrackerBoxes(val name: String, val ticked: Set<Part>, val role: Set<Part>, val history: Boolean, val dates: Boolean)
 
 /** The boxes of `product.trackers[n]` of a profile that [parseProduct] accepts. */
 fun trackerBoxes(tracker: JsonObject): TrackerBoxes = Listed("", tracker).let {
-    val lists = tracker.text("provider") in LISTING
-    TrackerBoxes(it.name, it.parts, DEFAULT_PARTS.getValue(it.role), if (lists) Part.entries.toSet() else setOf(Part.LINKS), lists, it.history, it.dates)
+    TrackerBoxes(it.name, it.parts, DEFAULT_PARTS.getValue(it.role), it.history, it.dates)
 }
 
 /** Reads a profile of either form (product R1), listing every problem as `parseProfile` does. */
@@ -179,9 +188,11 @@ fun parseProduct(text: String): Product {
     var shared = emptySet<String>()
 
     /** The profile of [tracker] alone, with [context] over the shared conventions, and with [request] if any; each problem names its tracker, unless it is one of the [shared] ones. */
-    fun alone(tracker: Listed, request: Listed? = requests.firstOrNull(), context: JsonObject = tracker.context): Profile? {
-        val trackers = mapOf("deliveryTracker" to JsonObject(tracker.address)) +
-            listOfNotNull(request?.let { "requestTracker" to JsonObject(it.context + (it.address - "project")) })
+    fun alone(tracker: Listed, request: Listed? = requests.firstOrNull { Part.LINKS in it.parts }, context: JsonObject = tracker.context): Profile? {
+        // The rules of a profile know no request tracker read whole: it is decoded as another, and has its provider back once it is.
+        val own = tracker.address + if (tracker.role == REQUESTS) mapOf("provider" to JsonPrimitive("gitlab")) else emptyMap()
+        val trackers = mapOf("deliveryTracker" to JsonObject(own)) +
+            listOfNotNull(request?.let { "requestTracker" to JsonObject(it.requests + (it.address - "project" - REFRESH_AFTER)) })
         return try {
             decodeProfile(JsonObject(root - "product" + trackers).under(context)).let { it.copy(requestTracker = it.requestTracker?.copy(name = request!!.name, parts = request.parts)) }
         } catch (e: ProfileException) {
@@ -202,8 +213,8 @@ fun parseProduct(text: String): Product {
     problems.clear()
     // An address of one project, which the links and the descriptions of every tracker would take; that of the example serves nowhere (skeleton R25).
     if (delivery.size > 1 && root.at("dependencies.workItemAddress").let { it != null && it != JsonPrimitive(EXAMPLE_WORK_ITEM) }) problems += "dependencies.workItemAddress: the address of one project: with several delivery trackers, give it in the context of each"
-    val profiles = delivery.map { tracker ->
-        alone(tracker)?.let {
+    fun whole(tracker: Listed, request: Listed?): Profile? =
+        alone(tracker, request)?.let {
             it.copy(
                 deliveryTracker = it.deliveryTracker.copy(access = tracker.access, name = tracker.name, parts = tracker.parts, dates = tracker.dates),
                 priorityRanks = ranks(tracker, it.dependencies?.priorityScale.orEmpty(), problems),
@@ -211,10 +222,23 @@ fun parseProduct(text: String): Product {
                 weightUnit = weightUnit(tracker, problems),
             )
         }
+    val linked = requests.firstOrNull { Part.LINKS in it.parts }
+    val profiles = delivery.map { whole(it, linked) }
+    // Its texts name its own requests: the addresses of the shared conventions are those of the others.
+    val followed = requests.filter { it.history }.map { tracker ->
+        whole(tracker, request = null)?.let {
+            it.copy(
+                deliveryTracker = it.deliveryTracker.copy(provider = REDMINE, followed = true),
+                dependencies = it.dependencies?.copy(
+                    workItemAddress = it.dependencies.workItemAddress.takeIf { tracker.context.at(WORK_ITEM_ADDRESS) != null },
+                    requestAddress = it.dependencies.requestAddress.takeIf { tracker.context.at(REQUEST_ADDRESS) != null },
+                ),
+            )
+        }
     }
     val requestTrackers = requests.map { alone(delivery.first(), it)?.requestTracker }
     if (problems.isNotEmpty()) throw ProfileException(problems.toList())
-    return Product(profiles.first()!!.name, profiles.filterNotNull(), requestTrackers.filterNotNull())
+    return Product(profiles.first()!!.name, profiles.filterNotNull(), requestTrackers.filterNotNull(), followed.filterNotNull())
 }
 
 /** The rank of each priority of the [scale] of [tracker] (product R15), its place when its context does not name it; none when the context names none. What is wrong goes to [problems]. */
@@ -289,20 +313,20 @@ private fun listed(product: JsonElement): List<Listed> {
         Listed(at, json).also { tracker ->
             val providers = PROVIDERS.getValue(tracker.role)
             if (json.text("provider") !in providers) problems += "$at.provider: a tracker of role ${tracker.role} must be one of: ${providers.joinToString()}"
-            else if (json.text("provider") !in LISTING) {
-                problems += (tracker.parts - Part.LINKS).map { "$at.parts: the ${json.text("provider")} connector does not give ${it.key}" }
-                problems += listOf(HISTORY, DATES).filter { json.on(it) == true }.map { "$at.$it: the ${json.text("provider")} connector does not list its work items" }
+            // Read one at a time, when they are synchronised, its requests feed the links alone, and no refresh reads them (storage R28).
+            else if (!tracker.history) {
+                problems += (tracker.parts - Part.LINKS).map { "$at.parts: ${it.key} needs $HISTORY" }
+                if (json.on(DATES) == true) problems += "$at.$DATES: needs $HISTORY"
+                if (REFRESH_AFTER in json) problems += "$at.$REFRESH_AFTER: needs $HISTORY"
             }
             if (tracker.role == DELIVERY && HISTORY in json) problems += "$at.$HISTORY: a tracker of role $DELIVERY is always read whole"
-            // No refresh reads the requests: they are read when they are synchronised (storage R28).
-            if (tracker.role == REQUESTS && REFRESH_AFTER in json) problems += "$at.$REFRESH_AFTER: only a tracker of role $DELIVERY is refreshed"
             if ("context" in json && json["context"] !is JsonObject) problems += "$at.context: expected an object"
-            val allowed = if (tracker.role == DELIVERY) DELIVERY_CONTEXT else REQUESTS_CONTEXT
+            val allowed = if (tracker.role == DELIVERY) DELIVERY_CONTEXT else if (tracker.history) REQUESTS_CONTEXT + DELIVERY_CONTEXT else REQUESTS_CONTEXT
             // A key of the first level, or the keys under it when the tracker may change some of them only.
             val changed = (json["context"] as? JsonObject ?: NOTHING).flatMap { (key, value) -> if (key !in allowed && value is JsonObject && allowed.any { it.startsWith("$key.") }) value.keys.map { "$key.$it" } else listOf(key) }
             problems += changed.filter { it !in allowed }.map { "$at.context.$it: a tracker may not change this key" }
             // Off in silence would look like a section that HERMES forgets to write (product R7, links R28).
-            if (tracker.role == REQUESTS && STEERING_SECTION in tracker.context && tracker.access != Access.WRITE) problems += "$at.context.$STEERING_SECTION: needs the access write"
+            if (tracker.role == REQUESTS && STEERING_SECTION in tracker.requests && tracker.access != Access.WRITE) problems += "$at.context.$STEERING_SECTION: needs the access write"
         }
     }.filterNotNull()
     problems += read.groupBy { it.name }.filterValues { it.size > 1 }.keys.map { "product: two trackers share the name $it" }

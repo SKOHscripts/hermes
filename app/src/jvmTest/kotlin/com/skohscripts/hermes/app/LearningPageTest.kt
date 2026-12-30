@@ -71,13 +71,14 @@ class LearningPageTest {
         keeps: Profile = profile,
         start: List<String> = emptyList(),
         key: InstallationKey? = null,
+        paged: List<String> = emptyList(),
         check: suspend (HttpClient, Record, LocalStore) -> Unit,
     ) = testApplication {
         LocalStore.open(dir.resolve("hermes.db"), key = key?.of(KeyUse.CACHE)).use { store ->
             openRecord(keeps, dir, {}, noon, key)!!.use { record ->
                 refreshCache(InMemoryTracker(items), store, settings, keeps.tracking(), record)
                 record.backUp().join()
-                application { learningPage(keeps, record, dir, start, Notice()) { away } }
+                application { learningPage(keeps, record, dir, start, Notice(), paged) { away } }
                 check(createClient { followRedirects = false }, record, store)
             }
         }
@@ -131,6 +132,12 @@ class LearningPageTest {
     @Test
     fun saysWhyNoCommentIsRead() = recorded(profile.copy(learning = profile.learning!!.copy(comments = false))) { client, _, _ ->
         assertParts(client.get("/learning").bodyAsText(), "Comments 0 not read: learning.comments is false in the settings", "Mentions 0")
+    }
+
+    /** machine-learning R35: the learning page names the tracker whose closed work items keep their past, which HERMES never reads (storage R38). */
+    @Test
+    fun saysWhichPastIsNotRead() = recorded(paged = listOf("desk")) { client, _, _ ->
+        assertParts(client.get("/learning").bodyAsText(), "History to read 3 read from the tracker in the background, but for the closed work items of desk: HERMES does not ask for their past")
     }
 
     /**

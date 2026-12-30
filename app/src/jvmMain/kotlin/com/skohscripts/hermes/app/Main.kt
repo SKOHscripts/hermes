@@ -497,6 +497,8 @@ private suspend fun serve(
     val ofLinks = product.trackers.linked()
     // Any of the profiles has what the trackers share: the language, the name, the settings of the record.
     val profile = product.trackers[ofLinks]
+    // What each tracker read whole is reached with: a request tracker keeps its one key, whoever asks it something (product R77).
+    val secrets = tokens + product.followed.map { requestKey }
     useLanguage(profile.language)
     val notice = Notice()
     // The other HERMES that a second launch asked for, said by the home page (desktop R16).
@@ -520,9 +522,9 @@ private suspend fun serve(
 
     fun ready(stores: Stores): Ready {
         // The trackers of a demo are synthetic: its dry run waits to be turned on (dry-run R2).
-        val dryRuns = product.trackers.map { DryRun(stores.store, it.deliveryTracker, forceDryRun, byDefault = demo == null) }
+        val dryRuns = product.read.map { DryRun(stores.store, it.deliveryTracker, forceDryRun, byDefault = demo == null) }
         val dryRun = dryRuns[ofLinks]
-        val trackers = reach(product, tokens, dryRuns, stores) { outbound.client(it, err) }
+        val trackers = reach(product, secrets, dryRuns, stores) { outbound.client(it, err) }
         // Once the record of each tracker is known: the corrected dates are there before the first refresh (machine-learning R64).
         stores.record?.replay(STARTED)
         val requests = profile.requestTracker?.let { tracker ->
@@ -553,14 +555,14 @@ private suspend fun serve(
         // One refresh at a time, asked or not, and none by itself beside a synchronisation (storage R28).
         val refreshing = Mutex()
         // The project of a demo is read once, before it listens (storage R15).
-        val auto = if (demo != null) null else AutoRefresh(ready.trackers, store, err, listOf(refreshing, linkSync.syncing), token = { tokens[ready.trackers.indexOf(it)].value })
+        val auto = if (demo != null) null else AutoRefresh(ready.trackers, store, err, listOf(refreshing, linkSync.syncing), token = { secrets[ready.trackers.indexOf(it)].value })
         restart.auto = auto
         // A demo keeps nothing, not even a refusal; a start without window has no desktop to change.
         val menu = if (desktop.window && demo == null) menuEntry(desktop.machine.appPath, desktop.env)?.let { MenuOffer(it, store) } else null
         // How the installation stands for the guide (feature-guide R3, R8): the menu is the one of this machine, and the project may be read at any time.
         val here: suspend (ApplicationCall) -> Here = { call ->
             val trackers = withContext(Dispatchers.IO) {
-                ready.trackers.zip(tokens) { one, token -> TrackerHere(one.profile, one.tracker, noToken = token.value.isEmpty(), tokenWaits = token.waits, neverRead = store.refreshTime(one.profile.deliveryTracker) == null, elsewhere = token.elsewhere) }
+                ready.trackers.zip(secrets) { one, token -> TrackerHere(one.profile, one.tracker, noToken = token.value.isEmpty(), tokenWaits = token.waits, neverRead = store.refreshTime(one.profile.deliveryTracker) == null, elsewhere = token.elsewhere) }
             }
             Here(trackers, linkSync.requests, demo != null, menu != null && !fromAnotherMachine(call), requestKey.waits, opensDemo && !fromAnotherMachine(call), requestKey.elsewhere != null)
         }
@@ -577,6 +579,7 @@ private suspend fun serve(
             this.dryRun = { ready.trackers.saidInHeader(linkSync.requests) }
             reading = { one -> auto?.reading(one) == true }
             unread = { auto?.tell() }
+            progress = { auto?.progress() }
             this.tour = tour
         }
         menu?.let { menuEntryRoute(it, notice) }
@@ -593,10 +596,12 @@ private suspend fun serve(
         val trackersHere = TrackersHere(
             client = { outbound.client(it, err) },
             read = { store.refreshTime(it) },
+            reading = { of -> store.firstReading(of, "refresh.whole.short")?.let { read -> listOfNotNull(read, store.wholeReading(of)?.let { beyondMemory(it.items) }).joinToString(". ") } },
             refused = { of -> ready.trackers.find { it.profile.deliveryTracker.run { apiUrl == of.apiUrl && project == of.project } }?.let { auto?.refused(it) } == true },
         )
         settingsPage(product, profileFile, dataFolder, env, keyring, notice, door, menu, live, restarts = desktop.window, trackersHere) { record?.serve(it) }
-        labelWordsPage(ready.trackers, product, profileFile, store, notice, restarts = desktop.window)
+        // shortcut: not for a request tracker read whole, whose words go in its own context; add it once the page saves them there (label-words R8).
+        labelWordsPage(ready.trackers.take(product.trackers.size), product, profileFile, store, notice, restarts = desktop.window)
         val history = HistoryReading(ready.trackers, store, err)
         refreshRoute(ready.trackers, store, notice, err, refreshing, auto, history)
         backlogPage(ready.trackers, store, notice, product.without(Part.BACKLOG))
@@ -614,7 +619,7 @@ private suspend fun serve(
         historyPage(ready.trackers, store)
         productPage(ready.trackers, store, notice, insights, err)
         loadPage(ready.trackers, store, product.without(Part.LOAD))
-        learningPage(profile, record, dataFolder, saidOfTheBase, notice, door?.elsewhere ?: { false })
+        learningPage(profile, record, dataFolder, saidOfTheBase, notice, ready.trackers.filter { it.tracker.pages != null }.map { it.profile.deliveryTracker.name }, door?.elsewhere ?: { false })
         trainingPage(ready.trackers, store, profileFile, notice)
         learningSwitch(record, profileFile, notice)
         toDoPage(ready.trackers, store, notice, product.without(Part.QUEUES), insights)

@@ -327,6 +327,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("label-words", "/settings", "labels", setOf(Need.NOT_A_DEMO), "POST /settings/labels", setOf("GET /settings/labels"), since = "1.2.0"),
     Feature("add-tracker", "/settings", "trackers", setOf(Need.NOT_A_DEMO), "POST /settings/add-tracker", setOf("GET /settings/add-tracker"), since = "1.5.0"),
     Feature("tracker-parts", "/settings", "trackers", setOf(Need.NOT_A_DEMO), "POST /settings/trackers/{name}", setOf("GET /settings/trackers/{name}", "GET /settings/trackers/{name}/take-out", "POST /settings/trackers/{name}/take-out"), since = "1.2.0"),
+    Feature("followed-requests", "/settings", "trackers", setOf(Need.NOT_A_DEMO), since = "1.5.0"),
     Feature("tokens", "/settings", "secrets", setOf(Need.NOT_A_DEMO), "POST /settings/secrets"),
     Feature("encryption", "/settings", "encryption", setOf(Need.NOT_A_DEMO), "POST /protect", setOf("GET /protect", "POST /settings/passphrase")),
     Feature("menu-entry", "/settings", "menu-entry", setOf(Need.NOT_A_DEMO, Need.MENU), "POST /settings/menu-entry"),

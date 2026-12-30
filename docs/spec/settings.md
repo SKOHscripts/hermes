@@ -145,7 +145,8 @@ of the profile for that.
   - "HERMES writes there" or "read only";
   - its token: "token defined", "token missing", "token of another address" (R17), or "token refused" when the last
     reading that HERMES started by itself was refused with the token that it still has;
-  - for a tracker of work items, when it was last read;
+  - for a tracker that is read whole, requests with their history included, when it was last read, or how far its first
+    reading is, "12,400 of 48,000 read" (`storage.md` R38);
   - "waits for the restart" when HERMES does not run with the tracker that the file gives;
   - "Change", which leads to its page.
 
@@ -179,8 +180,12 @@ of the profile for that.
   - *"Test"* reads the tracker once, writes nothing in it, and says "HERMES reads "<name>".", how many work items it
     has, open or closed, and "This token may write there.", "This token may only read." or "The tracker does not say
     whether this token may write.": GitLab says the scopes of the token and the role of its owner, a classic token of
-    GitHub its scopes, a fine-grained one or a key of Redmine nothing. More than 10,000 work items are said to be more
-    than HERMES reads in a project (`providers.md` R2). When the reading fails, the page says "HERMES cannot read this
+    GitHub its scopes, a fine-grained one or a key of Redmine nothing. More than 10,000 work items in a project of GitLab
+    or of GitHub are said to be more than HERMES reads there (`providers.md` R2, R35). The reading of a Redmine project has
+    no bound (`providers.md` R58): with more than 50,000 requests for each GB of memory that Java has here, "With the memory that it has here,
+    1.0 GB, HERMES holds about 50,000 requests on its lists, and twice as many that are only followed: "Links", "History" and
+    "End dates". With more, pages fail. To give it 2 GB, start it with the variable JAVA_TOOL_OPTIONS=-Xmx2g."
+    (`storage.md` § Performance). The card of the tracker (R19) says it too during its first reading. When the reading fails, the page says "HERMES cannot read this
     tracker.", then the sentence that a refresh would give (`providers.md` R46), with the answer of the tracker, whose
     fields are on this page.
   - *A token typed goes to the address it was typed for* and to no other (R17): a redirection is not followed. No page
@@ -192,13 +197,13 @@ of the profile for that.
   - *the short name* (`product.md` R3): the last part of the project, in what a name may hold, followed by a number
     when it is taken;
   - *"What do you do with this tracker?"*, two buttons that tick the usual boxes: "We work in it" ticks every use, and
-    "HERMES may write there" unless the token may only read; "We follow it" ticks the links, the history of the
-    requests and the end dates, and nothing is written there. "We work in it" is offered for a tracker that can feed
-    every part. The boxes are at first those of "We work in it" for the first tracker of work items of a profile, the
+    "HERMES may write there" for a tracker of work items unless the token may only read; "We follow it" ticks the links,
+    the history of the requests and the end dates, and nothing is written there. The boxes are at first those of "We work in it" for the first tracker of work items of a profile, the
     one of the example left aside, and those of "We follow it" for any other;
   - *the uses*, one box each, with one sentence under it that says what HERMES then does: the six parts (`product.md`
-    R48), "History" for a tracker of requests, "End dates" (`product.md` R76). A box that the connector cannot feed is
-    greyed, and a sentence says why above them;
+    R48), "History" for a tracker of requests, "End dates" (`product.md` R76). No box is greyed: a use other than the
+    links that is ticked for requests without "History" is refused at the boxes, "These uses need all the requests of
+    the project: tick "History", or keep "Links" alone.";
   - *"HERMES may write there"*, a box of its own (`product.md` R7);
   - *"Add this tracker"*, then what the person must know first: the name that the tracker they already have takes
     (R24), the variable to rename (R24), and, without a token, "HERMES will read this tracker once it has a token:
@@ -219,13 +224,19 @@ of the profile for that.
     this tracker is one of GitLab. Add another tracker for it." For a tracker of requests without project, the field
     says that HERMES needs it to read the history. The address of the API that is the same keeps the way that the file
     writes it.
+  - For requests that HERMES does not read whole yet, beside one tracker of work items only, the page says what their history changes to the names (`product.md`
+    R77), before anything is saved: "With "History", there are two trackers to tell apart: your work items are named "app#12" instead of "#12",
+    and the bookmarks of one work item no longer open." The page that adds one says it too.
   - "Test" uses the token typed, or the one that the variable or the keyring gives, which goes to its own address only
     (R17). The field says where the token comes from, and a blank one changes nothing.
-  - A tracker of work items has the field `refreshAfterHours` (`storage.md` R28).
+  - A tracker that is read whole has the field `refreshAfterHours` (`storage.md` R28), requests with their history
+    included once the file says so; the key leaves the file with the history.
   - "Its own conventions" has one field for each key that its `context` may hold (`product.md` § Interfaces), in
     folded sections that say how many are its own. A field left blank does "as the product", whose value stands beside
     it; a list that the product fills has a box "None for this tracker". For a tracker of requests, they are what
-    HERMES reads in them and writes there. `priorityRanks` and `equivalents` are changed in the file, which the page
+    HERMES reads in them and writes there; with its history in the file, they are those of a tracker of work items too, with the value of
+    the product beside each but for the two addresses, which are those of other trackers (`product.md` R77). When "History"
+    is no longer ticked, a convention that serves it alone is refused at its field until it is blank. `priorityRanks` and `equivalents` are changed in the file, which the page
     says when the tracker has some. A tracker of work items has a link to the page of its labels (`label-words.md` R8)
     once HERMES runs with it.
   - `POST /settings/trackers/<name>` changes this tracker and nothing else: the other keys keep their order and their
@@ -447,16 +458,20 @@ of the profile for that.
   the page, with the fields under the address (`TrackerPagesTest.kt::saysWhatTheTestFound`).
 - R17, R20: a token sent to its address only, through a redirection, another address typed and the stored one
   (`TrackerPagesTest.kt::sendsATokenToItsAddressOnly`, `TrackerProbeTest.kt::saysWhyItCannotRead`).
+- R20: what is said of a project that is too big, for GitLab and for Redmine
+  (`TrackerPagesTest.kt::saysTheProjectsThatAreTooBig`).
 - R20, R21, R24: a tracker tested, then added to a profile that names its own: the file, its copy, the order of its
   keys and the keyring (`TrackerPagesTest.kt::addsATracker`).
 - R21: the name proposed (`TrackerFileTest.kt::proposesAName`), the place in the list
-  (`TrackerFileTest.kt::addsATracker`), the usual boxes of each way and those that are greyed
+  (`TrackerFileTest.kt::addsATracker`), the usual boxes of each way
   (`TrackerPagesTest.kt::ticksTheUsualBoxes`).
 - R21, R22: only what differs from the default written (`TrackerFileTest.kt::writesTheUsesOfATracker`), and what is
   refused, each at its field (`TrackerPagesTest.kt::refusesATracker`).
 - R22: a tracker changed, its secret under its new name, and a page saved as it was
   (`TrackerPagesTest.kt::changesATracker`); a project given to a tracker of requests by its web address
   (`TrackerPagesTest.kt::givesARequestTrackerItsProject`).
+- R19, R22: a tracker of requests that is read whole, its card, its conventions, and its history taken away
+  (`TrackerPagesTest.kt::changesAFollowedTracker`).
 - R23: a tracker taken out, the token of the one that is left, and the two that cannot be
   (`TrackerPagesTest.kt::takesATrackerOut`).
 - R24: the conversion, key by key, for each provider (`TrackerFileTest.kt::listsTheTrackersThatAProfileNames`); the
@@ -707,6 +722,12 @@ None: the profile file, its copy ".bak" next to it, and the keyring, where each 
   The text says it on the page where that key is changed; the line of the start only names the old one. It names
   WALL-E 1.0.0 too, since one profile serves the application and the job of the pipeline (`ci-robot.md`). Rejected:
   keeping the key at a save, which would leave it in every file for the sake of one version of WALL-E.
+- **No box is greyed any more** (2026-12-30, #461): decision 0024 greyed what a connector cannot feed, which was Redmine alone
+  until HERMES read its projects whole (`product.md` R77). What a use still needs is a box of the same page, "History", so
+  the page says which one to tick rather than taking the others away. A connector that lists no work items would bring
+  the greying back.
+- **"We work in it" is offered for a Redmine too** (2026-12-30, #461): a team may steer there what HERMES only reads. It ticks every
+  use, and not "HERMES may write there", which concerns the steering section alone.
 - **The pages of the trackers change the JSON of the file, not a model of it** (2026-12-28, #284; the boxes first,
   every key of a tracker since 2026-12-30, #461): the file is read, the keys of one tracker set or removed, and
   written back, so no key that HERMES does not know of is lost. Rejected: writing the profile from what was read,

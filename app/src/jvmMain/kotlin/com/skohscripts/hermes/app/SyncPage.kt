@@ -206,7 +206,7 @@ internal fun Application.syncPage(
                 err("sync: $why")
                 entries.getValue(one.of).error(why)
             } else if (said) {
-                entries.getValue(one.of).ok(listOf(one).done().orEmpty())
+                entries.getValue(one.of).ok(withContext(Dispatchers.IO) { one.waiting(store) } ?: listOf(one).done().orEmpty())
             }
         }
         return Triple(all.done(), unread, all.mapNotNull { it.advice })
@@ -240,7 +240,7 @@ internal fun Application.syncPage(
             val changed = if (of === ofLinks) changes else emptyList()
             val run = if (!runs) null else run(of, on, reading?.result?.links, changed.filterIsInstance<PlannedChange.Update>().associate { it.after.number to it.after }, across[of])
             val (planned, noRun) = try {
-                run?.plan() to (stopped[of] ?: message(if (writes) "sync.noRun" else "sync.readOnly").takeIf { run == null })
+                run?.plan() to (stopped[of] ?: message(if (writes) "sync.noRun" else "sync.readOnly").takeIf { run == null && (writes || of.onlyRead) })
             } catch (e: TrackerException) {
                 val why = message("sync.runFailed", e.message.orEmpty())
                 if (entries != null) {
@@ -415,7 +415,7 @@ internal fun Application.syncPage(
                     lastNotice(shown, call.viewer)
                     // The option of the command line holds them all: one card says it (dry-run R3).
                     for (one in if (ofLinks.dryRun.forced) written.take(1) else written) dryRunState(one, one in dry, words.getValue(one), call.viewer)
-                    for (one in trackers - written) p { +one.said(message("sync.readOnly")) }
+                    for (one in trackers - written) if (one.onlyRead) p { +one.said(message("sync.readOnly")) }
                     h2 { +message("sync.does") }
                     // The steps in their order, each one that this profile leaves out with its reason.
                     ol {

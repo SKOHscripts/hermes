@@ -16,7 +16,9 @@ import kotlinx.serialization.json.jsonObject
 
 private const val READ = "read"
 private const val WRITE = "write"
-private const val WORK_ITEM_ADDRESS = "workItemAddress"
+private const val WORK_ITEM_KEY = "workItemAddress"
+
+private const val OF_REQUESTS = "requestTracker."
 
 /** The most characters of the name of a tracker (product R3). */
 private const val NAME_LENGTH = 16
@@ -30,11 +32,21 @@ fun trackersIn(file: JsonObject): List<JsonObject> = file.getValue("product").js
 /** Whether [tracker] holds the work items that are delivered; the others are request trackers (product § Interfaces). */
 fun delivers(tracker: JsonObject): Boolean = roleOf(tracker) == DELIVERY
 
-/** The keys of the `context` of a tracker that a page changes one by one: those of the profile, by the key that says the same without a list. */
-fun ownRules(delivers: Boolean): List<ProfileRule> = PROFILE_RULES.filter { rule ->
-    val key = rule.key.removePrefix("requestTracker.")
-    rule.type != ValueType.OBJECT && (if (delivers) DELIVERY_CONTEXT else REQUESTS_CONTEXT).any { (key == it || key.startsWith("$it.")) && delivers == (key == rule.key) }
-} + listOfNotNull(ProfileRule(WEIGHT_UNIT, ValueType.STRING, required = false, allowed = WEIGHT_UNITS).takeIf { delivers })
+/**
+ * The keys of the `context` of [tracker] that a page changes one by one: those of the profile, by the key that says the same without a list.
+ * Those of a tracker read whole stay for one that is so no more, as long as it has some: they are then to be emptied.
+ */
+fun ownRules(tracker: JsonObject): List<ProfileRule> {
+    fun Set<String>.hold(key: String) = any { key == it || key.startsWith("$it.") }
+    val whole = trackerBoxes(tracker).history || contextOf(tracker).keys.any { key -> DELIVERY_CONTEXT.any { it.substringBefore('.') == key } }
+    return PROFILE_RULES.filter { rule ->
+        val own = rule.key.removePrefix(OF_REQUESTS)
+        rule.type != ValueType.OBJECT && if (own == rule.key) whole && DELIVERY_CONTEXT.hold(own) else !delivers(tracker) && REQUESTS_CONTEXT.hold(own)
+    } + listOfNotNull(ProfileRule(WEIGHT_UNIT, ValueType.STRING, required = false, allowed = WEIGHT_UNITS).takeIf { whole })
+}
+
+/** Whether [tracker] does as the product where its `context` leaves the key of this rule out (product R5): what is read in requests is its own, and so are the addresses of a request tracker read whole (R77). */
+fun ProfileRule.isShared(tracker: JsonObject): Boolean = !key.startsWith(OF_REQUESTS) && (delivers(tracker) || key != WORK_ITEM_ADDRESS && key != REQUEST_ADDRESS)
 
 /**
  * The profile [file] with a list of its trackers (product R1), itself when it has one. What it names in `deliveryTracker` and in
@@ -44,11 +56,11 @@ fun ownRules(delivers: Boolean): List<ProfileRule> = PROFILE_RULES.filter { rule
 fun listing(file: JsonObject): JsonObject {
     if ("product" in file) return file
     val named = file.getValue("deliveryTracker").jsonObject
-    val workItem = (file["dependencies"] as? JsonObject)?.get(WORK_ITEM_ADDRESS)
+    val workItem = (file["dependencies"] as? JsonObject)?.get(WORK_ITEM_KEY)
     val delivery = JsonObject(
         mapOf("name" to JsonPrimitive(proposedName(named, emptySet()))) + named +
             ("access" to JsonPrimitive(if (named.text("provider") == GITHUB) READ else WRITE)) +
-            listOfNotNull(workItem?.let { "context" to JsonObject(mapOf("dependencies" to JsonObject(mapOf(WORK_ITEM_ADDRESS to it)))) }),
+            listOfNotNull(workItem?.let { "context" to JsonObject(mapOf("dependencies" to JsonObject(mapOf(WORK_ITEM_KEY to it)))) }),
     )
     val requests = (file["requestTracker"] as? JsonObject)?.let { tracker ->
         val (address, own) = tracker.entries.partition { it.key == "provider" || it.key == "apiUrl" }
@@ -63,7 +75,7 @@ fun listing(file: JsonObject): JsonObject {
         file.filterKeys { it != "requestTracker" }.entries.associate { (key, value) ->
             when {
                 key == "deliveryTracker" -> "product" to list
-                key == "dependencies" && workItem != null -> key to JsonObject(value.jsonObject - WORK_ITEM_ADDRESS)
+                key == "dependencies" && workItem != null -> key to JsonObject(value.jsonObject - WORK_ITEM_KEY)
                 else -> key to value
             }
         },

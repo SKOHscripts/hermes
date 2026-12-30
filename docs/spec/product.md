@@ -20,7 +20,7 @@ ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt
 Status: approved by the owner on 2026-12-26; one use of lot 3 is not implemented: what the texts and the labels learn from
 the rest of the product waits for the measure of the packs (R38, #222). The rest of the three lots is, with the
 acceptance steps A1 to A3. On 2026-12-30 (#461, decision 0024, for which the owner gave a free hand that day): the keys `history` and
-`dates` of a tracker (R76). Lot 3: the dates of the releases of the product, on 2026-12-30 (#259), are R33 to R36, what
+`dates` of a tracker (R76), and a request tracker read whole (R77), without its links yet. Lot 3: the dates of the releases of the product, on 2026-12-30 (#259), are R33 to R36, what
 R42 says of them, and what R44, R46 and R67 do. The past releases in one form, the same day, are what R29, R44 and R68 say of them.
 The same day, what the dates of the releases of a tracker learn from the rest of the product: R37 to R39 for this
 use, the only one that reads the past of other projects today (the time that remains, `machine-learning.md` R20, and the suggested values, R29, read their
@@ -207,9 +207,9 @@ taken alone.
     nowhere else (`work-queues.md` R43).
   - What a work item waits for is named whatever the parts of the tracker that holds it (`work-queues.md` R9): the
     blocker takes no place in a queue.
-  - A part that the connector of the tracker cannot feed is refused: "product.trackers[2].parts: the redmine connector
-    does not give queues". The page of the tracker, in the settings, has one box for each part, that one greyed with its
-    reason, and changes this tracker and nothing else in the profile (`settings.md` R21, R22); the form of the other keys
+  - A part that needs the work items of a request tracker that HERMES does not read whole (R76) is refused:
+    "product.trackers[2].parts: queues needs history". The page of the tracker, in the settings, has one box for each part, and
+    changes this tracker and nothing else in the profile (`settings.md` R21, R22); the form of the other keys
     leaves the list as it is (`settings.md` R2).
 - **R49.** (lot 1) When the product has several delivery trackers, the page "Links" (`links.md`) covers one of them: the
   first, in the order of the profile, that has the part `links`. The links, their ratings, their exports, their
@@ -221,7 +221,7 @@ taken alone.
 - **R50.** (lot 1) When HERMES starts with a product, it takes up to 20 delivery trackers, whatever their `parts`. It
   refuses what no page can do yet with one line, as any problem of the profile (`skeleton.md` R6):
   - several request trackers: "product: HERMES reads one request tracker for now: keep one, and take out <names>";
-  - a request tracker while no delivery tracker has the part `links`: "product: no delivery tracker takes part in the
+  - a request tracker that has the part `links` while no delivery tracker has it: "product: no delivery tracker takes part in the
     links, which the requests of <name> need: add links to the parts of one, or take <name> out".
   - `hermes import` and `hermes shadow` (`cutover-import.md`) work on one project. They refuse a product of several
     delivery trackers: "product: this command works on one delivery tracker, and this profile lists <n>: give it
@@ -255,11 +255,36 @@ taken alone.
   - `dates` is `true` without the key, for a tracker that is read whole. When it is `false`, no page gives the days by which a work item of
     this tracker will probably leave its state or be closed, or before which it will probably not be (`machine-learning.md` R20, R71), and HERMES records none. The rest stays:
     its releases keep their dates and the load by person its figures, which have their own parts (R48).
-  - What the connector of the tracker cannot do is refused. The connectors of GitLab and of GitHub list the work items of a project; that
-    of Redmine does not, so `true` is refused for both keys: "product.trackers[1].history: the redmine connector does not list its work
-    items", and the same for `dates`. The code that draws the boxes of a tracker (`settings.md` R21) reads there whether its connector lists them.
+  - What needs the history of a request tracker is refused without it: "product.trackers[1].dates: needs history" for `true`, and the
+    same for `refreshAfterHours`.
   - A tracker whose work items are all read needs its `project`: "product.trackers[1].project: required key missing". One of requests read
     one at a time is known by the address of its server alone, and may leave it out.
+- **R77.** When a request tracker has `history` at `true`, HERMES reads it whole (`providers.md` R58, `storage.md` R38) and it is
+  one of the trackers of the product, after the delivery trackers wherever the profile lists it. HERMES only reads its work items (R7).
+  - Its name, the filters "Tracker", its history, its record and what its `parts` and `dates` say are as for any other (R3, R43, R48, R76),
+    and `refreshAfterHours` is taken. A capability that its connector does not have hides what needs it, as for any other (R47).
+  - A product of one delivery tracker and of one request tracker becomes a product of two when somebody sets `history`: its work items are
+    named `app#12`, their addresses have the name of the tracker, the page "Product" comes, and so does what two trackers have. The addresses
+    without a name, those of the bookmarks of before, answer 404 (R4). Without `history`, nothing changes.
+  - The token of the delivery tracker and the key of the request tracker keep their variable, their place in the keyring and their field on
+    the page "Settings" (R6, `links.md` R7): the same key reads the work items.
+  - The shared conventions are its own, under its `context` (R5), which takes the keys of a request tracker and those of a delivery tracker. The
+    addresses of `dependencies.workItemAddress` and `dependencies.requestAddress`, which are those of other trackers, are its own only in its
+    `context`. The page of the label words (`label-words.md`) does not change it.
+  - It has no form, no button and no dry run of its own, whatever its `access`. With the access `write`, the steering section of a linked request
+    (`links.md` R24) is written as before, held back by the dry run of the tracker of "Links"; "Synchronise" then does not say that HERMES only reads it.
+  - The page "Links" stays that of the first delivery tracker that has the part `links` (R49), and reads the requests one at a time
+    (`providers.md` R17). WALL-E reads and writes nothing of the request tracker. An address of an issue in a text is that of a request
+    (`dependencies.md` R45), never of a work item: a blocker is counted once.
+  - The page "Product" says, under "What a provider does not give", that the work items of the projects under it are read with its own, and
+    that the past of the open ones only is read. While its first reading goes on, its line there says how far it is, "12,400 of 48,000 read".
+  - Its history is what finds the requests close to a work item, whatever its other parts: they are in the search of similar work
+    (`machine-learning.md` R30) and, with the part `links`, in the same work to confirm (R21, R22). The insights (`insights.md` R14) and the lists count
+    them with their own part only.
+  - HERMES compares the texts of 10,000 work items at most (R21, R22, `machine-learning.md` R30): the trackers that hold few whole, a part of
+    each of the others, their open work items first, then the last closed. The pages that show close work items say so when some are left out: "HERMES
+    compares 10,000 work items at most: the open ones, then the last closed. It leaves out <n> older ones.". A work item that is left out and that somebody
+    names in the search is told so. This bound is that of any product.
 
 #### Reading the trackers (lot 1)
 
@@ -461,15 +486,16 @@ taken alone.
   page "Product" (R44). Two look like it when both were created within 30 days of each other, one at least is open or was
   closed in the last 30 days, and their texts are close (§ Business rules): 0.75 or more, or 0.55 or more when they have
   the same title (compared as in R16). A pair already linked or mentioned (R18, R20), or answered (R23), is not proposed.
-  - The work items are those of the trackers whose parts hold both `backlog` and `links` (R48).
+  - The work items are those of the trackers whose parts hold both `backlog` and `links` (R48), and those of a request tracker
+    that is read whole and has `links` (R77).
   - Work items of three trackers or more make one proposal when each looks like each of the others. A proposal holds one
     work item of each tracker at most, and a work item is in one proposal at most: the same titles are joined first,
     then the closest texts, and of those as close, the pairs with an open work item.
   - The work items that a person confirmed as the same work count as one: another that looks like all that are not yet
     answered with it is proposed with them. No proposal holds two work items that a person said not to be the same work.
   - HERMES compares the texts in memory, outside any request, within 10 seconds of a change of the cache, and keeps the
-    result until the next change. Until then the page shows the last one; before the first one, "To confirm" says that
-    HERMES is comparing the work items. With 1,000 work items or fewer, the page compares them itself.
+    result until the next change. Until then the page shows the last one; before the first one, and after the first reading of
+    one more tracker, "To confirm" says that HERMES is comparing the work items. With 1,000 work items or fewer, the page compares them itself.
 - **R22.** When `GET /product/closest` is requested with `item`, the name of a work item of the trackers of R21 as in R3,
   HERMES gives the 3 closest of each other tracker: their title, their state, their closeness, and the 3 words of both
   texts that weigh most. They are a help to search: nothing says they are linked, and the page says so. The page
@@ -495,8 +521,9 @@ taken alone.
     its tracker keeps no native link (`dependencies.nativeLinks`);
   - *in the description* of the blocked one, for "blocks" alone, as one line of its blocked-by section (R73), when HERMES
     writes the descriptions of its tracker;
-  - *in HERMES only*, for the rest: "moved", as HERMES moves nothing, "Not the same work", and a block in a tracker whose
-    profile names no section of blockers (R71).
+  - *in HERMES only*, for the rest: "moved", as HERMES moves nothing, "Not the same work", a block in a tracker whose
+    profile names no section of blockers (R71), and a block by a request of a tracker that is read whole (R77): a description does not
+    name one yet.
 
   And then:
   - The page says the place **before the click**, in each choice of the answer: "written in <a>, <b>", the two trackers,
@@ -1437,7 +1464,8 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   `SameWorkTest.kt::neverProposesARefusal`, `SameWorkTest.kt::joinsWhatIsConfirmed`), the closeness and what it leaves out
   (`ResemblanceTest.kt::weighsTheRareWords`, `ResemblanceTest.kt::leavesOutWhatIsNotTheText`), the 3 closest and their words
   (`SameWorkTest.kt::givesTheClosestItems`, `SameWorkPagesTest.kt::givesTheClosestItems`); on the page, a proposal answered in each way
-  (`SameWorkPagesTest.kt::proposesTheSameWork`, `SameWorkPagesTest.kt::keepsARefusal`,
+  (`SameWorkPagesTest.kt::proposesTheSameWork`, `SameWorkPagesTest.kt::comparesAgainOnceATrackerIsRead`,
+  `SameWorkPagesTest.kt::knowsTheOthersOnceAnEmptyTrackerIsRead`, `SameWorkPagesTest.kt::keepsARefusal`,
   `SameWorkPagesTest.kt::answersAGroup`, `SameWorkPagesTest.kt::refusesWhatIsNotProposed`); many work items, compared in
   the background (`SameWorkPagesTest.kt::comparesManyInTheBackground`); the base keeps the
   answers (`StorageTest.kt::keepsTheAnswersOnTheSameWork`); on the public texts of the measures, at least 90 % of the
@@ -1566,18 +1594,24 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
 - R41, R75: a person of three accounts on one line with the part of each tracker, their days once, a work item of two of them once,
   a tracker left out of the part "load" named and not counted
   (`LoadTest.kt::joinsTheTrackersOfAPerson`).
-- R48: the defaults of each role (`ProductProfileTest.kt::readsThePartsOfEachTracker`), a part refused with its
-  connector (`ProductProfileTest.kt::refusesAPartTheConnectorLacks`), a delivery tracker left out of a page and the
+- R48: the defaults of each role (`ProductProfileTest.kt::readsThePartsOfEachTracker`), a part refused without the
+  history (`ProductProfileTest.kt::refusesAPartWithoutHistory`), a delivery tracker left out of a page and the
   line that names it (`ProductPagesTest.kt::coversTheTrackersOfEachPart`), a blocker still named when its tracker is
   left out (`ProductPagesTest.kt::readsTheLinksOfTheTrackersThatTakePart`), what was kept of its links and its
   mentions then said no more (`CrossLinksTest.kt::readsTheMentions`), and the boxes of the settings page
-  (`TrackerPagesTest.kt::ticksTheUsualBoxes`, `TrackerPagesTest.kt::changesATracker`). A request tracker put in "To do" is proved with the connector
-  that lists its work items (#260).
+  (`TrackerPagesTest.kt::ticksTheUsualBoxes`, `TrackerPagesTest.kt::changesATracker`). A request tracker put in
+  "To do" is proved with R77.
 - R76: the days given unless the profile says not, whatever the parts (`ProductProfileTest.kt::readsTheDatesOfEachTracker`), what is
-  refused for the role and for the connector (`ProductProfileTest.kt::refusesAHistoryTheConnectorLacks`), and what the boxes know
-  (`ProductProfileTest.kt::saysWhatTheConnectorLists`); the project that a tracker needs, or not
+  refused for the role and without the history (`ProductProfileTest.kt::refusesAHistoryOutOfPlace`), and what the boxes know
+  (`ProductProfileTest.kt::saysWhetherATrackerIsReadWhole`); the project that a tracker needs, or not
   (`TrackerFileTest.kt::asksForAProjectWhereOneIsRead`); no day on the form, in the list nor in "To do", and none recorded
   (`RemainingTimesTest.kt::saysNothingWithoutTheDates`), nor the word on the closing, nor its chances (`NotBeforeTest.kt::saysNothingWithoutTheDates`); the load as it was (`LoadTest.kt::keepsTheLoadWithoutTheDates`).
+- R77: the profile of a request tracker read whole, its conventions and its place (`ProductProfileTest.kt::readsARequestTrackerWhole`), and one out of
+  the links (`ProductProfileTest.kt::followsARequestTrackerWithoutLinks`); a start with a GitLab project and a Redmine that is first in the file: the
+  tokens, the names, every page, the addresses, "Links", and the one write there was, held back (`ProductLaunchTest.kt::followsARequestTracker`); a profile of
+  1.4.0 whose requests are followed from the page of their tracker, HERMES started again, until the pages find them, with the link and the secrets of
+  before (`ProductLaunchTest.kt::followsTheRequestsOfAFormerProfile`); which texts are compared (`SameWorkPagesTest.kt::comparesTheLatest`), and what the
+  pages say until they are (`SameWorkPagesTest.kt::comparesAgainOnceATrackerIsRead`).
 - R43: the page of the work items, with equal numbers, a parent, a task, a link and a priority scale that one tracker
   only has (`ProductPagesTest.kt::listsTheItemsOfEveryTracker`), its filter and its export
   (`ProductPagesTest.kt::filtersByTracker`), its counts (`BacklogTest.kt::addsUpTheCounters`); the trackers that a
@@ -1697,6 +1731,9 @@ Acceptance, by the owner:
   recorded history; R36 says the risk until then.
 - **A calendar of working days by tracker or by person**: the product has one, that of `forecast.md` R15.
 - **A suggested assignee**: excluded by decision 0013 and `machine-learning.md` R34.
+- **The links of a request tracker read whole** (#461): its relations, "Links" from what is read, the pairs already linked and the writes come
+  with the next pull request of the issue. Until then two work items of the two trackers may be proposed as the same work though a link is recorded.
+- **Two request trackers** (R50): one is taken for now.
 - **The Jira connector, and Redmine as a delivery tracker**: a spec of their own, after the three lots; the table of
   § Business rules says what they will give.
 - **Trackers of the product in the exchange with Kairos** (#200): the contract names a work item by its address, which
@@ -1843,11 +1880,11 @@ The profile, in place of `deliveryTracker` and `requestTracker`:
 | `name` | the short name (R3) | required | 1 to 16 of `a-z`, `0-9`, `-`; unique |
 | `provider` | the connector | required | `gitlab`, `github`, `redmine`; `jira` with its connector |
 | `apiUrl`, `project` | the address and the project | required, but for the project of a tracker of role `requests` without `history` (R76) | the pair is unique |
-| `refreshAfterHours` | the age, in hours, from which HERMES refreshes this tracker by itself (`storage.md` R28); a tracker of role `delivery` only | 24 | a whole number, 0 or more; 0 for never |
+| `refreshAfterHours` | the age, in hours, from which HERMES refreshes this tracker by itself (`storage.md` R28); a tracker read whole only | 24 | a whole number, 0 or more; 0 for never |
 | `role` | `delivery` or `requests` | `delivery` | one `delivery` at least |
 | `access` | `read` or `write` (R7) | `read` | |
-| `parts` | the parts of the steering it takes part in (R48) | all for `delivery`, `links` for `requests` | one at least, among the table below |
-| `history` | whether HERMES reads all its work items, with their past (R76); a tracker of role `requests` only | `false` | `true` or `false`; `true` only when the connector lists the work items |
+| `parts` | the parts of the steering it takes part in (R48) | all for `delivery`, `links` for `requests` | one at least, among the table below; `links` alone for a tracker that is not read whole |
+| `history` | whether HERMES reads all its work items, with their past (R76, R77); a tracker of role `requests` only | `false` | `true` or `false` |
 | `dates` | whether the pages say when each of its work items will probably end (R76) | `true` for a tracker read whole | `true` or `false`; `true` only for a tracker read whole |
 | `context` | what differs from the shared conventions (R5) | nothing | the keys below |
 
@@ -1949,6 +1986,7 @@ repeated for several.
 | R49, R50 | `core/product/Product.kt` (`linked`, `served`, `single`), `app/Main.kt`, `app/ProductReader.kt`, `app/SyncPage.kt`, `app/DryRun.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `ProductLaunchTest.kt` |
 | R51, R52 | `app/Features.kt` (`Here`), `app/FeaturesPage.kt`, `app/Tips.kt`, `app/AutoRefresh.kt`, `app/RoleGate.kt`, `app/ToDoPage.kt`, `app/BacklogPage.kt` | `FeaturesTest.kt`, `HomePageTest.kt`, `TipsTest.kt`, `AutoRefreshTest.kt`, `ProductPagesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
+| R77 | `core/product/Product.kt` (`followed`, `read`), `core/product/CrossLinks.kt` (`placeOf`), `app/ProductReader.kt` (`reach`), `app/Main.kt`, `app/ProductPage.kt`, `app/SameWorkPages.kt` (`latest`), `app/SimilarWorkPage.kt` | `ProductProfileTest.kt`, `ProductLaunchTest.kt`, `SameWorkPagesTest.kt` |
 | R76 | `core/product/Product.kt` (`trackerBoxes`), `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/RemainingTimes.kt` (`times`), `app/LoadPage.kt` | `ProductProfileTest.kt`, `ProfileFilesTest.kt`, `RemainingTimesTest.kt`, `NotBeforeTest.kt`, `LoadTest.kt` |
 
 ### Decisions and pitfalls
@@ -2246,11 +2284,17 @@ repeated for several.
   0022): the owner's request tracker is another team's work and only followed, but this is their case. The role gives
   the default. What a model learns from is chosen elsewhere (`machine-learning.md` R67). The owner approved the six parts
   and their defaults the same day (#284).
+- **A request tracker read whole is a tracker of the product, not a third kind** (2026-12-30, #461, R77, decision 0024): every page, figure and
+  search reads it as any other, and none asks whether it is a Redmine. What it lacks is a capability (decision 0005). Its place after the
+  delivery trackers keeps the first one, whose settings serve the whole product and the page "Links", where it was.
+- **Two trackers, so two names** (2026-12-30, #461, R77): one delivery tracker, with a request tracker whose requests are read one at a time, keeps `#12`; setting `history` brings
+  `app#12`, as adding a second delivery tracker does. An exception for this case would give a number two meanings.
+- **The texts of 10,000 work items** (2026-12-30, #461, R77): the closeness took 13 to 28 s at 10,000 work items each time a text changed, and grows with their
+  number. The closed ones of long ago are the least likely to be the same work; the search says that it leaves them out.
 - **`history` and `dates` say what they do, or are refused** (2026-12-30, #461, R76, decision 0024): as for the parts, a key taken and
-  ignored would look like something that HERMES forgets. So `history: true` waits for a connector that lists, `history` on a tracker of the
-  role "delivery" is refused, as `refreshAfterHours` is on one of the role "requests", and `dates: false` hides the days that the pages give
-  today. Which connector lists is known from the name of the provider, beside what it feeds (R48): the settings need it before any
-  tracker is read. Set aside: a capability of the connector itself (`providers.md` R9), which exists only once the tracker is open.
+  ignored would look like something that HERMES forgets. So `history` on a tracker of the role "delivery" is refused, as `dates` and
+  `refreshAfterHours` are on a request tracker without `history`, and `dates: false` hides the days that the pages give today. What a tracker
+  can feed is known from the profile alone: the settings need it before any tracker is read.
 - **`dates` leaves the load alone** (2026-12-30, #461, R76): "Load" draws from the same past stays, and a tracker leaves it by its part `load`.
   The training goes on for the same reason.
 - **What no page can do is refused at start** (2026-12-28, #257, R50; replaces "A part that no page reads yet is refused at

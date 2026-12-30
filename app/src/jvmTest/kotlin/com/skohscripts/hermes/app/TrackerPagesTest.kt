@@ -8,7 +8,6 @@ import com.skohscripts.hermes.core.Request
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.product.parseProduct
-import com.skohscripts.hermes.core.product.trackerBoxes
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.at
 import io.ktor.client.HttpClient
@@ -43,9 +42,6 @@ import kotlin.test.assertTrue
 private const val API = "https://git.example.net/api/v4"
 private const val WEB = "https://git.example.net/example-group"
 private const val DESK = "https://desk.example.net"
-
-/** Whether HERMES reads all the requests of a Redmine: without it, the boxes that need them are greyed. */
-private val LISTS = trackerBoxes(Json.parseToJsonElement("""{"role": "requests", "provider": "redmine"}""").jsonObject).lists
 
 class TrackerPagesTest {
     private val folder = createTempDirectory("trackers-test")
@@ -112,7 +108,6 @@ class TrackerPagesTest {
     private fun trackers() = stored().getValue("product").jsonObject.getValue("trackers").jsonArray.map { it.jsonObject }
     private fun json(text: String) = Json.parseToJsonElement(text)
     private fun ticked(html: String, name: String = "parts") = Regex("<input [^>]*>").findAll(html).map { it.value }.filter { "name=\"$name\"" in it && "checked=" in it }.map { it.substringAfter("value=\"").substringBefore('"') }.toList()
-    private fun greyed(html: String) = Regex("<input [^>]*disabled=[^>]*>").findAll(html).map { it.value.substringAfter("id=\"box:").substringBefore('"') }.toSet()
 
     /** settings R19: the page starts with one card for each tracker, listed or named, with what HERMES does with it, whether it writes there, its token, its last reading, and the way to its page; then the way to add one. The paths of the files come last. */
     @Test
@@ -236,7 +231,7 @@ class TrackerPagesTest {
         assertEquals(listed, Files.readString(file))
     }
 
-    /** settings R21: the first tracker of a team ticks every use, one that HERMES may only read does not write, and a tracker of requests greys what its connector cannot give. */
+    /** settings R21: the first tracker of a team ticks every use, one that HERMES may only read does not write, and a tracker of requests has the links, the history and the days ticked, or every use, and no writing. */
     @Test
     fun ticksTheUsualBoxes() {
         gitLab.scope = "read_api"
@@ -250,11 +245,12 @@ class TrackerPagesTest {
         pages("""{"name": "team-1", "product": {"trackers": [{"name": "app", "provider": "gitlab", "apiUrl": "$API", "project": "example-group/app"}]}}""") { client ->
             val html = client.send(ADD_TRACKER, fieldsOf(client.page(ADD_TRACKER), "v:address" to "$DESK/projects/help-desk/issues", "v:token" to "desk-key", "do" to "test")).html()
             assertParts(html, "HERMES reads \"Help desk\". 1 work item.", "value=\"help-desk\"", "The tracker does not say whether this token may write.")
-            assertEquals(if (LISTS) listOf("yes") else emptyList(), ticked(html, "history"))
-            assertEquals((Part.entries - Part.LINKS).map { "parts:${it.key}" }.toSet() + if (LISTS) emptySet() else setOf("history:yes", "dates:yes"), greyed(html))
-            assertFalse("value=\"work\"" in html)
+            fun boxes(html: String) = listOf("parts", "history", "dates", "write").map { ticked(html, it) }
+            assertEquals(listOf(listOf("links"), listOf("yes"), listOf("yes"), emptyList()), boxes(html))
+            assertEquals(listOf(Part.entries.map { it.key }.sortedBy { it != "links" }, listOf("yes"), listOf("yes"), emptyList()), boxes(client.send(ADD_TRACKER, fieldsOf(html, "do" to "work")).html()))
+            assertFalse("disabled=" in html.substringAfter("<main"), html)
             assertEquals(HttpStatusCode.SeeOther, client.send(ADD_TRACKER, fieldsOf(html, "do" to "add")).status)
-            assertEquals("requests" to "help-desk", trackers()[1].own("role") to trackers()[1].own("project"))
+            assertEquals(listOf("requests", "help-desk", "true"), listOf("role", "project", "history").map { trackers()[1].own(it) })
             assertEquals("desk-key", keyring.secrets["team-1/request-tracker"])
         }
     }
@@ -280,8 +276,7 @@ class TrackerPagesTest {
         assertParts(save("v:weightUnit" to "tonnes"), "href=\"#v:weightUnit\"")
         val markers = arrayOf("v:requestTracker.steeringSection.markers.start" to "<!-- a -->", "v:requestTracker.steeringSection.markers.end" to "<!-- b -->")
         assertParts(client.send(trackerPage("desk"), fieldsOf(client.page(trackerPage("desk")), *markers, "do" to "save")).html(), "href=\"#v:access\"", "tick \"HERMES may write there\"")
-        // A box that is greyed, sent all the same, is refused as a start would refuse it.
-        assertParts(client.send(trackerPage("desk"), fieldsOf(client.page(trackerPage("desk")), "do" to "save") + ("parts" to "queues")).html(), "href=\"#v:parts\"", "the redmine connector does not give queues")
+        assertParts(client.send(trackerPage("desk"), fieldsOf(client.page(trackerPage("desk")), "do" to "save") + ("parts" to "queues")).html(), "href=\"#v:parts\"", "These uses need all the requests of the project")
         assertEquals(listed, Files.readString(file))
 
         assertEquals(HttpStatusCode.SeeOther, client.send(trackerPage("lib"), fieldsOf(client.page(trackerPage("lib")), "parts" to "backlog", "do" to "save")).status)
@@ -322,16 +317,69 @@ class TrackerPagesTest {
         val env = mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN, "HERMES_REQUEST_TRACKER_KEY" to "desk-key")
         pages(named.replace("\"$DESK\"", "\"$DESK/\""), env) { client ->
             val page = client.page(trackerPage("redmine"))
-            assertParts(page, "HERMES does not know the project yet", "project not known yet", "requestTracker.followedFields", "Today HERMES reads it in the variable HERMES_REQUEST_TRACKER_KEY.")
+            assertParts(page, "HERMES does not know the project yet", "project not known yet", "requestTracker.followedFields", "Today HERMES reads it in the variable HERMES_REQUEST_TRACKER_KEY.", "your work items are named \"app#12\" instead of \"#12\"")
             assertParts(client.send(trackerPage("redmine"), fieldsOf(page, "v:address" to "$DESK/projects/help-desk/issues", "do" to "test")).html(), "HERMES reads \"Help desk\"")
-            if (LISTS) assertParts(client.send(trackerPage("redmine"), fieldsOf(page, "history" to "yes", "do" to "save")).html(), "href=\"#v:project\"")
-            val uses = if (LISTS) arrayOf("history" to "yes", "dates" to "yes") else emptyArray()
-            assertEquals(HttpStatusCode.SeeOther, client.send(trackerPage("redmine"), fieldsOf(page, "v:address" to "$DESK/projects/help-desk/issues", *uses, "do" to "save")).status)
-            assertEquals("$DESK/" to "help-desk", trackers()[1].own("apiUrl") to trackers()[1].own("project"))
+            assertParts(client.send(trackerPage("redmine"), fieldsOf(page, "history" to "yes", "do" to "save")).html(), "href=\"#v:project\"")
+            assertEquals(HttpStatusCode.SeeOther, client.send(trackerPage("redmine"), fieldsOf(page, "v:address" to "$DESK/projects/help-desk/issues", "history" to "yes", "do" to "save")).status)
+            assertEquals(listOf("$DESK/", "help-desk", "true", null), listOf("apiUrl", "project", "history", "dates").map { trackers()[1].own(it) })
             assertEquals(json("""["Sponsor"]"""), trackers()[1].at("context.followedFields"))
             // One tracker of work items: the variables keep their names.
             assertFalse("rename the variable" in client.page("/settings"))
             assertEquals(named.replace("\"$DESK\"", "\"$DESK/\""), Files.readString(folder.resolve("profile.json.bak")))
+        }
+    }
+
+    /** settings R19, R22: a tracker of requests that is read whole has on its card its history, its days and its last reading, and on its page the age of a refresh and the conventions of a tracker of work items beside its own; without its history, what serves it only is refused at its field, once emptied it goes. */
+    @Test
+    fun changesAFollowedTracker() {
+        val whole = listed.replace(""""apiUrl": "$DESK", "context"""", """"apiUrl": "$DESK", "project": "help-desk", "history": true, "context"""")
+        pages(whole, here = TrackersHere(reading = { "200 of 5,000 read" })) { client ->
+            val card = client.page("/settings").substringAfter("<h3>desk</h3>").substringBefore("</section>")
+            assertParts(card, "Used for: Links, History, End dates", "200 of 5,000 read")
+            assertFalse("waits for the restart" in card, card)
+
+            val page = client.page(trackerPage("desk"))
+            assertParts(page, "v:requestTracker.followedFields", "v:refreshAfterHours", "v:dependencies.workflowStates", "As the product: blocked", "v:notDelivered")
+            assertFalse("instead of" in page, page)
+            // An address of the product is that of another tracker.
+            assertFalse("As the product: http" in page, page)
+            assertEquals(HttpStatusCode.SeeOther, client.send(trackerPage("desk"), fieldsOf(page, "v:refreshAfterHours" to "6", "v:notDelivered" to "status:Rejected", "do" to "save") + ("parts" to "queues")).status)
+            assertEquals(json("""{"followedFields": ["Sponsor"], "notDelivered": ["status:Rejected"]}"""), trackers()[2]["context"])
+            assertEquals("6" to json("""["queues", "links"]"""), trackers()[2].own("refreshAfterHours") to trackers()[2]["parts"])
+
+            val changed = client.page(trackerPage("desk"))
+            val alone = arrayOf("history" to null, "parts" to "links", "do" to "save")
+            assertParts(client.send(trackerPage("desk"), fieldsOf(changed, *alone)).also { assertEquals(HttpStatusCode.BadRequest, it.status) }.html(), "href=\"#v:notDelivered\"", "id=\"v:notDelivered\"", "This convention serves the history of the requests")
+            assertEquals(HttpStatusCode.SeeOther, client.send(trackerPage("desk"), fieldsOf(changed, *alone, "v:notDelivered" to "")).status)
+            assertEquals(json("""{"name": "desk", "role": "requests", "provider": "redmine", "apiUrl": "$DESK", "project": "help-desk", "context": {"followedFields": ["Sponsor"]}}"""), trackers()[2])
+        }
+        // Read whole and out of the links, it needs no tracker of work items in them (product R77).
+        pages(whole.replace("\"history\": true", "\"history\": true, \"parts\": [\"queues\"]").replace("\"access\": \"write\"", "\"parts\": [\"backlog\"]")) { client ->
+            assertEquals(HttpStatusCode.SeeOther, client.send(trackerPage("lib"), fieldsOf(client.page(trackerPage("lib")), "parts" to "backlog", "do" to "save")).status)
+        }
+    }
+
+    /** settings R20: a project of more work items than its connector reads is said so, and one of Redmine of more requests than were measured gets another sentence, since its reading has no bound. */
+    @Test
+    fun saysTheProjectsThatAreTooBig() {
+        val many = HttpClient(MockEngine { request ->
+            val body = when {
+                request.url.host == "desk.example.net" -> if ("issues" in request.url.encodedPath) """{"issues": [], "total_count": 5000001}""" else """{"project": {"name": "Help desk"}}"""
+                "issues_statistics" in request.url.encodedPath -> """{"statistics": {"counts": {"all": 10001}}}"""
+                else -> """{"name_with_namespace": "example-group / app"}"""
+            }
+            respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        })
+        pages(named, here = TrackersHere(client = { many })) { client ->
+            suspend fun said(name: String, address: String) = client.send(trackerPage(name), fieldsOf(client.page(trackerPage(name)), "v:address" to address, "v:token" to "a-token", "do" to "test")).html()
+            assertParts(said("app", "$WEB/app/-/issues"), "10,001 work items.", "HERMES reads 10,000 work items at most in a project of GitLab or GitHub: it cannot read this one.")
+            assertEquals(null, beyondMemory(50_000, memory = 1_020L shl 20))
+            assertEquals(
+                "With the memory that it has here, 1.0 GB, HERMES holds about 50,000 requests on its lists, and twice as many that are only followed: \"Links\", \"History\" and \"End dates\". " +
+                    "With more, pages fail. To give it 2 GB, start it with the variable JAVA_TOOL_OPTIONS=-Xmx2g.",
+                beyondMemory(50_001, memory = 1L shl 30),
+            )
+            assertParts(said("redmine", "$DESK/projects/help-desk"), "5,000,001 work items.", "HERMES holds about ", " requests on its lists, and twice as many that are only followed")
         }
     }
 

@@ -61,6 +61,9 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
     /** When the last refresh of the tracker [one] was, as the line under the title says it (skeleton R11). */
     suspend fun refreshedAt(one: Reached): String? = withContext(Dispatchers.IO) { store.refreshTime(one.profile.deliveryTracker) }
 
+    /** How far the first reading of the tracker [one] is, `null` for one that has none (storage R38). */
+    suspend fun reading(one: Reached): String? = withContext(Dispatchers.IO) { store.firstReading(one.profile.deliveryTracker, "refresh.whole.short") }
+
     /** The trackers that were read long before the others (product R10). */
     suspend fun oldReadings(): List<String> = withContext(Dispatchers.IO) { store.oldReadings(trackers) }
 
@@ -119,7 +122,7 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
         )
         val (releases, shared) = releases(day) { cached.getValue(it) }
         val closed = cached.getValue(trackers.linked).filter { it.state == WorkItemState.CLOSED }.map { it.number }.toSet()
-        return Counted(workItems, releases, shared, closed, listed.firstOrNull { it.taken == null && it.of.profile.asksForState && it.bearsNoState }?.let { it.of.said(message("toDo.noStateBorne", it.total)) to it.of })
+        return Counted(workItems, releases, shared, closed, listed.firstOrNull { it.taken == null && it.of.tracker.pages == null && it.of.profile.asksForState && it.bearsNoState }?.let { it.of.said(message("toDo.noStateBorne", it.total)) to it.of })
     }
 
     /** The figure [key] of that [count], or its sentence for none (skeleton R35), over the last [days] when it says a number of days. */

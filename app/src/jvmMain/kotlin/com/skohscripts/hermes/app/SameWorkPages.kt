@@ -18,6 +18,7 @@ import com.skohscripts.hermes.core.product.closest
 import com.skohscripts.hermes.core.product.looksMoved
 import com.skohscripts.hermes.core.product.ownTexts
 import com.skohscripts.hermes.core.product.sameWork
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -67,7 +68,7 @@ private const val PROPOSALS = "same-work"
 private const val LIVE_DAYS = 30L
 
 /** Up to how many work items a page compares the texts by itself, in a fraction of a second (product R21). */
-private const val FEW = 1_000
+internal const val FEW = 1_000
 
 /** How many proposals "Product" shows, how many labels are the closest to a subject, and over how many work items each (product R44, R28). */
 private const val PROPOSALS_SHOWN = 20
@@ -83,7 +84,26 @@ internal class Proposed(val work: SameWork, val items: List<Pair<ItemRef, WorkIt
     val moved: ItemRef? = items.takeIf { it.size == 2 && looksMoved(it[0].second, it[1].second) }?.let { two -> (two.firstOrNull { it.second.state == WorkItemState.CLOSED } ?: two[0]).first }
 }
 
-/** What [draw] makes of the cached work items of the [trackers], kept in memory until the cache of [store] or the day changes (product R21, machine-learning R30), from what it made of them before. */
+/** The texts that HERMES compares at most: their closeness takes seconds for each ten thousand (product R77). */
+internal const val COMPARED_AT_MOST = 10_000
+
+/** Of these lists, [most] work items at most: the small ones whole, then a part of each of the others, their open work items first, then the last closed. */
+internal fun List<List<WorkItem>>.latest(most: Int = COMPARED_AT_MOST): List<List<WorkItem>> {
+    var left = most
+    val shares = IntArray(size)
+    indices.sortedBy { this[it].size }.forEachIndexed { done, at ->
+        shares[at] = minOf(this[at].size, left / (size - done))
+        left -= shares[at]
+    }
+    return mapIndexed { at, items -> if (shares[at] == items.size) items else items.sortedWith(compareBy<WorkItem> { it.state != WorkItemState.OPEN }.thenByDescending { it.closedAt }).take(shares[at]) }
+}
+
+/** That HERMES does not compare the [older] work items of a page of close ones; nothing when it compares them all. */
+internal fun FlowContent.leftOut(older: Int) {
+    if (older > 0) note { +message("closest.leftOut", COMPARED_AT_MOST, older) }
+}
+
+/** What [draw] makes of the cached work items of the [trackers], [COMPARED_AT_MOST] of them, kept in memory until the cache of [store] or the day changes (product R21, machine-learning R30), from what it made of them before. */
 internal class Drawn<T : Any>(
     private val trackers: List<Reached>, private val store: LocalStore, private val today: () -> LocalDate, private val draw: suspend CoroutineScope.(Map<ItemRef, WorkItem>, LocalDate, T?) -> T,
 ) {
@@ -92,20 +112,33 @@ internal class Drawn<T : Any>(
     private var read: Pair<LocalDate, Int>? = null
     private var size = 0
 
+    /** How many work items were left out, the closed ones of longest ago. */
+    @Volatile
+    var older = 0
+        private set
+
     @Volatile
     private var last: T? = null
+
+    /** How many of the trackers had been read when [last] was drawn. */
+    @Volatile
+    private var over = 0
+    private suspend fun trackersRead() = withContext(Dispatchers.IO) { trackers.count { one -> one.profile.deliveryTracker.let { store.refreshedAt(it.apiUrl, it.project) } != null } }
 
     /** Draws again when a work item or the day has changed: an answer changes neither. */
     suspend fun again(): T? = drawing.withLock { drawn(Int.MAX_VALUE) }
 
-    /** What is known now: a page waits for a few work items only, the others being drawn in the background; `null` before the first time. */
+    /**
+     * What is known now: a page waits for a few work items only, the others being drawn in the background; `null` before the first time, and once a tracker
+     * was read for the first time since, of which it would say that nothing there is close.
+     */
     suspend fun now(): T? {
-        if (!drawing.tryLock()) return last
-        return try {
+        val known = if (!drawing.tryLock()) last else try {
             drawn(FEW)
         } finally {
             drawing.unlock()
         }
+        return known?.takeIf { trackersRead() <= over }
     }
 
     private suspend fun drawn(atMost: Int): T? {
@@ -113,7 +146,8 @@ internal class Drawn<T : Any>(
         val asked = store.changes to today()
         // Many are not even read by a page: their number is that of the last reading.
         if (asked == seen || size > atMost) return last
-        val items = withContext(Dispatchers.IO) { trackers.flatMap { one -> store.cachedItems(one).map { one.ref(it.number) to it } }.toMap() }
+        val trackersRead = trackersRead()
+        val items = withContext(Dispatchers.IO) { trackers.map(store::cachedItems).let { all -> older = all.sumOf { it.size }; all.latest().also { kept -> older -= kept.sumOf { it.size } } }.flatMapIndexed { at, all -> all.map { trackers[at].ref(it.number) to it } }.toMap() }
         size = items.size
         val given = asked.second to items.hashCode()
         if (given != read) {
@@ -121,14 +155,18 @@ internal class Drawn<T : Any>(
             last = withContext(Dispatchers.Default) { draw(items, asked.second, last) }
             read = given
         }
+        over = trackersRead
         seen = asked
         return last
     }
 }
 
-/** The work items of the [product] whose texts are compared, those of the trackers whose parts hold them and the links (product R21). */
+/** Those whose work items may be the same work as one of another (product R21): their texts are compared, and they take part in the links. */
+internal fun compared(trackers: List<Reached>) = trackers.filter { it.isCompared && Part.LINKS in it.profile.deliveryTracker.parts }
+
+/** The work items of the [product] whose texts are compared (product R21). */
 internal class SameWorks(private val product: List<Reached>, private val store: LocalStore, today: () -> LocalDate) {
-    private val trackers = listed(product).takeIf { it.size > 1 }.orEmpty()
+    private val trackers = compared(product).takeIf { it.size > 1 }.orEmpty()
 
     /** Whether there is something to compare: never in a product of one tracker (product R2). */
     val compares: Boolean get() = trackers.isNotEmpty()
@@ -141,6 +179,9 @@ internal class SameWorks(private val product: List<Reached>, private val store: 
         val resemblance = Resemblance(written.values.asSequence())
         Compared(alike(items, live, written, resemblance), written, resemblance)
     }
+
+    /** How many work items it leaves out. */
+    val older: Int get() = texts.older
 
     /** Compares the texts again when a work item or the day has changed. */
     suspend fun compare(): Compared? = if (compares) texts.again() else null
@@ -230,7 +271,7 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
         }
         if (refs.size < 2) return null
         if (form["by"] == "hand") {
-            val known = cached(items.filterKeys { it in listed(trackers) })
+            val known = cached(items.filterKeys { it in compared(trackers) })
             if (refs.size > 2 || given != null || refs.any { it !in known } || refs[0].tracker == refs[1].tracker) return null
         } else if (same.proposals(items, store.linksOf(trackers, items)).orEmpty().none { it.work.items.containsAll(refs) }) return null
         // A choice carries its place, "blocks tracker"; a group has it by pair, in the field "place".
@@ -276,7 +317,7 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
         val asked = call.request.queryParameters["item"].orEmpty().trim()
         val ref = ItemRef.parse(asked)
         val cached = withContext(Dispatchers.IO) { cached(trackers.associateWith { store.workItemsOf(it) }) }
-        fun known(one: ItemRef?) = cached[one]?.takeIf { listed(trackers).any { it.name == one!!.tracker } }
+        fun known(one: ItemRef?) = cached[one]?.takeIf { compared(trackers).any { it.name == one!!.tracker } }
         val item = known(ref)
         val with = call.request.queryParameters["with"].orEmpty().trim()
         val named = ItemRef.parse(with)?.takeIf { known(it) != null && it.tracker != ref?.tracker }
@@ -296,6 +337,7 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
                     item == null -> empty(message("closest.unknown", asked))
                     near == null -> empty(message("sameWork.comparing"))
                     else -> {
+                        leftOut(same.older)
                         if (near.isEmpty()) empty(message("closest.none", asked)) else closestTable(ref!!, item, near, cached, answers, held, links.takeIf { call.writes }, taking)
                         if (call.writes) otherForm(ref!!, with, message(if (known(ItemRef.parse(with)) == null) "closest.unknown" else "closest.sameTracker", with).takeIf { with.isNotEmpty() && named == null })
                     }

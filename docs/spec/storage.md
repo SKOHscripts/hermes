@@ -4,23 +4,26 @@ _Role: the local store of HERMES, one SQLite file opened through SQLDelight, wit
 and its first two uses: the backups of descriptions taken before a rewrite, and the cache of the work items and
 milestones of a project that a refresh replaces, with the days each work item entered its release, its workflow
 state and its blocked state; the release note drafts of a project; with where the application keeps the file, how it
-opens it when it starts, the refresh run that fills the cache, and the refreshes and the readings of the history that
-HERMES starts by itself. Files covered:
+opens it when it starts, the refresh run that fills the cache, and the refreshes, the whole readings of a large project and
+the readings of the history that HERMES starts by itself. Files covered:
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LocalStore.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/UpgradeCopies.kt`, `storage/build.gradle.kts`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/backlog/EntryDays.kt`, the
 migrations and queries of `storage/src/commonMain/sqldelight/com/skohscripts/hermes/storage/db/`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Store.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/AutoRefresh.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/PagedReading.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/HistoryReading.kt`. Tests: `StorageTest.kt`,
-`UpgradeCopiesTest.kt`, `StoreTest.kt`, `LockTest.kt`, `AutoRefreshTest.kt`, `HistoryReadingTest.kt`, `EntryDaysTest.kt`,
+`UpgradeCopiesTest.kt`, `StoreTest.kt`, `LockTest.kt`, `AutoRefreshTest.kt`, `PagedReadingTest.kt`,
+`FollowedBudgetTest.kt`, `HistoryReadingTest.kt`, `EntryDaysTest.kt`,
 `ConformanceReplayTest.kt`._
 
 Status: implemented on 2026-12-18 (#67); the application opens the store and refreshes the cache since 2026-12-19
 (#83), keeps the settings of a project since #86, and the entry days of the work items since 2026-12-19 (#133); it
 refreshes by itself since 2026-12-27 (#356), and since the same day reads the history of the tracker by itself, leaving
 a part of its limit to the other tools (#238); it keeps a copy of the file before it upgrades it (R36, R37) since
-2026-12-29 (#258). Tickets: #67, #83, #86, #133, #356, #238, #258.
+2026-12-29 (#258); it reads a project of tens of thousands of requests page after page (R38) since 2026-12-30 (#461). Tickets: #67, #83, #86, #133,
+#356, #238, #258, #461.
 
 ## 1. Business need
 
@@ -198,6 +201,35 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     minutes, or for as long as it asks to wait (`product.md` R9) when that is longer; the same after a "Refresh" that
     could not read it. Another token ends this wait.
   - When HERMES stops, it first stops reading, and keeps nothing of what it had not kept yet.
+- **R38.** When a tracker gives its work items page after page (`providers.md` R59), HERMES reads the project whole once, in the background, then
+  only what changed.
+  - The **whole reading** starts when R28 would refresh a tracker that was never read, and runs beside the refreshes and the synchronisations: no
+    page nor reading waits for it. Each page is kept as soon as it is read, with the place of the next one, apart from the cache: no page and no
+    figure counts a part of a project. A reading that HERMES stopped, or that failed, goes on from that place.
+  - Meanwhile the chip of R29 says how far it is: "HERMES is reading the project for the first time: 12,400 of 48,000 work items read. The
+    pages show them once it has finished.", and so do the notice of "Refresh", which is no failure, the page "Product" (`product.md` R77), the line of the tracker on the home page and its card on "Settings"
+    (`settings.md` R19).
+  - When the last page is kept, a refresh takes what was read (R16), with what changed during the reading: only then is the project
+    in the cache, whole.
+  - A **refresh** then asks for what changed since the last one, an hour of overlap included, puts it over the cached work items, and reads the
+    milestones and the number of work items of the tracker. The rest is as R16 says: the whole list is kept, so the entry days, the parents, the record
+    and the figures follow as for any tracker.
+  - A **deleted** work item is in no answer. When the tracker counts another number of work items than the cache, a whole reading starts again
+    7 days after the last one; without that, 30 days after it. It runs as the first one, the pages showing the cache meanwhile, and what it
+    did not find leaves the cache.
+  - It waits as long as a busy tracker asks (`product.md` R9), five times in a row at most, a minute when the tracker does not say. Another error is
+    said once, as in R29, and the reading goes on by itself after the 15 minutes of R28.
+  - A page on which none of its work items can appear does not read them all: those alone that a link, an answer or "To do" (`work-queues.md` R43) names, by
+    their number. So do the links of a tracker whose requests are only followed (`product.md` R77), whatever the page.
+  - A large project takes seconds to write, during which SQLite lets nobody read the file: a page asked meanwhile waits, 30 s at most, in place of the
+    3 s of the driver, after which it failed.
+  - With `refreshAfterHours` at 0, a whole reading that is due starts at a "Refresh", and at nothing else; HERMES being stopped, the next "Refresh" goes on
+    with it.
+  - The **history** (R25) of such a project is that of its open work items: one request each. The days of the closed ones, their stays and what
+    the base learns from them (`machine-learning.md` R57) are those that the refreshes see from the first one on, and the page "Product" says it. The
+    stays that the refreshes recorded are left as they are. The list gives the days when each work item was created and closed: HERMES learns from them
+    when a work item is closed (`machine-learning.md` R20), as for any tracker. It does not learn when one leaves its state, since the open ones alone
+    would make each state longer than it is.
 - **R29.** When HERMES reads by itself (R28), it says so, and says a success with no notice, as nobody asked for one:
   - While it reads, the header of every page has the chip "Reading the project" (`application-theme.md` R4), whose
     sentence is "HERMES is reading the project by itself: the pages show what it read once it has finished." A shared
@@ -417,6 +449,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - **A duplicate in a refresh's list**: the refresh fails and the previous cache stays (R11), since a tracker that
   lists an item twice may also have skipped one, which would then be pruned wrongly.
 - **A failed backup**: R8; the write path catches the error.
+- **HERMES stops while a refresh takes a whole reading** (R38): the reading is still there, and the next refresh takes it.
+- **A project taken out of the profile during its first reading** (R38): what was read stays in the file, apart, as the cache of such a project does.
 
 ### Non-functional requirements
 
@@ -429,6 +463,34 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - **Cost of a copy** (R36): once for each upgrade, the size of the file on the disk, and the time to read it three times.
   A cache of 82 MB (20,000 work items) opens after 1.0 s in clear and 3.2 s encrypted, on the development machine on
   2026-12-29; one of three real projects weighs 1.3 MB.
+- **A project of 50,000 requests** (R38), 2,500 of them open, beside a project of 800 work items, with a heap of 1 GB, what Java takes on a machine of 4 GB;
+  measured on 2026-12-30 with a tracker of invented data on the same machine, which answers at once:
+  - the first reading takes 12 to 23 s: 500 requests, one at a time, so 4 to 9 minutes on a tracker that answers in half a second to a second. A page asked
+    meanwhile answers in 1.7 s at most;
+  - `hermes.db` weighs 109 to 143 MB, twice the project, as its whole reading stood beside the cache, and `learning.db` 61 to 73 MB;
+  - in the background, with learning on, the texts are compared and the learned figures are there 15 to 44 s after the first reading, the pages saying meanwhile that HERMES compares;
+  - "Refresh" takes 5 to 9 s when nothing changed there, half of the texts naming other work items or not.
+
+  The pages depend on the parts of the tracker (`product.md` R77), whose requests are on the lists or are only followed, one of them taken in "To do":
+
+  | Page | Only followed | On the lists |
+  | --- | --- | --- |
+  | "/" | 25 ms | 40 ms, 1.7 s the first time after a refresh |
+  | "To do", "Work items" | 60 to 140 ms; the bound is 1 s | 1.3 to 2.2 s |
+  | "Releases", "Report", "Themes" | 25 to 150 ms | 0.6 to 3.3 s |
+  | "Product", the similar work of a work item | 0.7 to 1.8 s | 0.7 to 1.6 s |
+  | the similar work of a title, "Load", "Links", "What HERMES sees" | 10 to 60 ms | 10 to 60 ms |
+
+- **The memory for the requests of a project** (R38), by the heap; what is held was measured after a collection, on 2026-12-30:
+
+  | Heap | Only followed | On the lists |
+  | --- | --- | --- |
+  | 512 MB | 50,000, 200 MB held | 25,000, 184 MB held; with 50,000 the pages run out of memory |
+  | 1 GB | 100,000, 305 MB held | 50,000, 286 MB held; 100,000 are read, then the pages run out of memory |
+  | 2 GB | not measured | 100,000, 556 MB held |
+
+  With 100,000 requests the first reading asks 1,000 times, so 9 to 18 minutes on such a tracker, "Product" takes 3 to 5.5 s and "Refresh" 17 s. The test of a tracker says what the
+  memory of the computer holds (`settings.md` R20).
 
 ### Success criteria
 
@@ -571,6 +633,14 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`AutoRefreshTest.kt::doesNotLoadAgainOverTheTour`); a failure said once, beside the notice of an action, to nobody else, not on a
   page that loads itself again, not once the tracker was read, and again after a success
   (`AutoRefreshTest.kt::saysAFailureOnce`).
+- R38: a first reading beside the pages, what they say, and the refresh that takes it (`PagedReadingTest.kt::readsTheProjectBesideThePages`); one cut
+  by a stop, while work items change, come and go (`PagedReadingTest.kt::goesOnWhereItStopped`); what a refresh asks for afterwards
+  (`PagedReadingTest.kt::asksForWhatChanged`); a deleted work item (`PagedReadingTest.kt::findsWhatWasDeleted`); a busy tracker and one that fails
+  (`PagedReadingTest.kt::waitsAsTheTrackerAsks`, `PagedReadingTest.kt::startsAgainAfterAFailure`); a tracker that HERMES does not read by itself
+  (`PagedReadingTest.kt::startsWhenAsked`); the history (`PagedReadingTest.kt::readsThePastOfTheOpenOnes`) and what is learned without that of the closed ones
+  (`PagedReadingTest.kt::learnsWhenItsWorkItemsAreClosed`); the pages kept apart
+  (`StorageTest.kt::keepsPagesBesideTheCache`); a page that waits for a long writing (`StorageTest.kt::waitsForALongWriting`); the work items read by their number
+  (`StorageTest.kt::readsWorkItemsByTheirNumber`); the budget, measured on request (`FollowedBudgetTest.kt::holdsTensOfThousandsOfRequests`).
 - R19: the bounds at first sight, and no day for what an item does not hold
   (`EntryDaysTest.kt::boundsTheEntryDaysAtFirstSight`); a day that stays, changes, is filled and goes, each of the
   three on its own (`EntryDaysTest.kt::followsTheEntryDays`); what the tracking of a profile reads, with the
@@ -676,6 +746,11 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   `autoRefresh` calls it when the pages open and at each `GET` that the gate of the roles let through, and closes it when
   the application stops, before the store. `Viewer.reading` carries its state to the header, and `Viewer.unread` what it
   could not read to `page` (`Theme.kt`), which every page of the navigation is made with.
+- `PagedReading.kt` (R38), same package: `readWhole` reads the pages, `LocalStore.held` gives what a refresh starts from (a whole reading that is
+  done, or the cache), `readChanges` makes a `ProjectRead` of it and of what changed, and `keepPlace` keeps where the next one begins. `AutoRefresh`
+  runs the whole reading in a coroutine of its own scope, without its locks, then asks for a refresh until one has taken it. The pages of a whole
+  reading are in the tables of the cache, under the name of the project followed by " (reading)", and its place is a setting of the
+  project (R17): no table was added.
 - `HistoryReading.kt` (R25, R26, R30, R32, R33), same package: for each tracker, one coroutine of a scope of its own
   runs `backfillHistory`, which tells how far it is before each work item. A try that stops leaves a `Standing`, which
   the page reads with `HistoryReading.of`, and starts the next one after its rest. `start` starts what is due:
@@ -735,7 +810,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `releaseSnapshots` | `tracker`, `project`, `release` | `List<BurnPoint>`, one for each day that has a snapshot, oldest first (R23) |
 | `itemHistory` (core) | `now: Held`, `milestoneEvents`, `labelEvents`, `workflowStates`, `blockedLabel` | an `ItemHistory(release, state, blocked, stays)`, each `Stay(state, days, leftOn)` (R24) |
 | `holding` (core) | `dependencies: DependencySettings?`, `workItemLink: Regex`, `requestLink: Regex`, `elsewhere: FarReader?` | what a work item holds, `(WorkItem) -> Held`, shared with `entryTracking` |
-| `replaceHistory` | `tracker`, `project`, `days: Map<Long, EntryDays>`, `stays: List<Stay>` | nothing; one transaction (R25) |
+| `replaceHistory` | `tracker`, `project`, `days: Map<Long, EntryDays>`, `stays: List<Stay>?` | nothing; one transaction (R25); without `stays`, those recorded are left (R38) |
 | `firstReadOn` | `tracker`, `project` | `LocalDate?`, the day of the first refresh, kept as the setting `firstReadOn` of the project, or that of its oldest snapshot when it is earlier (R19) |
 | `historyReadAt` | `tracker`, `project` | `Instant?`, kept as the setting `historyReadAt` of the project (R25) |
 | `historyDataAt` | `tracker`, `project` | `Instant?`, the time of the refresh whose data that reading looked at, kept as the setting `historyDataAt` of the project; `historyReadAt` when an earlier version made the reading, without keeping it (R30) |
@@ -750,6 +825,8 @@ The version is SQLite's `PRAGMA user_version`.
 | `replaceItemLinks` | `tracker`, `project`, `links: List<ItemLink>` | nothing; one transaction (R34) |
 | `saveItemLink` | `tracker`, `project`, `link: ItemLink` | nothing: added to those of the project, or in place of the same one (R34) |
 | `workItemAddress` | `tracker`, `project` | the web address of a cached work item, or `null` (R34) |
+| `savePage` | `tracker`, `project`, `items: List<WorkItem>`, `parents: Map<Long, Long>` | nothing; one transaction, which adds them to those kept beside the cache, or replaces them there (R38) |
+| `pagesRead`, `forgetPages` | `tracker`, `project` | what `savePage` kept, the work items and their parents; nothing (R38) |
 | `refreshedAt` | `tracker`, `project` | `Instant?` |
 | `setting` | `tracker`, `project`, `key` | `String?` |
 | `saveSetting` | `tracker`, `project`, `key`, `value` | nothing |
@@ -801,6 +878,7 @@ The version is SQLite's `PRAGMA user_version`.
 | R30 | `HistoryReading.kt`, `AutoRefresh.kt`, `Main.kt` | `HistoryReadingTest.kt`, `AutoRefreshTest.kt` |
 | R32 | `HistoryReading.kt`, `RefreshRoute.kt` | `HistoryReadingTest.kt` |
 | R33 | `HistoryReading.kt`, `RefreshRoute.kt` | `HistoryReadingTest.kt` |
+| R38 | `PagedReading.kt`, `AutoRefresh.kt`, `Store.kt`, `ProductReader.kt`, `Record.kt` (`catchUp`), `LocalStore.kt`, `Link.sq`, `RoleGate.kt`, `ToDoView.kt` | `PagedReadingTest.kt`, `StorageTest.kt`, `FollowedBudgetTest.kt` |
 | R35 | `Store.kt` | `StoreTest.kt`, `HistoryReadingTest.kt`, `CatchUpTest.kt` |
 | R27, R31 | `LocalStore.kt` | `StorageTest.kt` |
 | R34 | `LocalStore.kt`, `Link.sq`, `Cache.sq`, `9.sqm`, `Store.kt` | `StorageTest.kt`, `ProductRefreshTest.kt` |
@@ -808,6 +886,14 @@ The version is SQLite's `PRAGMA user_version`.
 
 ### Decisions and pitfalls
 
+- **A whole reading stays apart until it is whole** (2026-12-30, #461, R38): a cache that fills page after page would make every count, forecast and
+  proposal of the first hours wrong without a word. So the pages have the last whole data, or say how far the first reading is. It costs the size of
+  the project once more in the file, which SQLite then uses again. No migration: the tables of the cache hold work items of any project.
+- **A refresh still keeps the whole list** (2026-12-30, #461, R38; opens again "The refresh reads the whole project", below, for the trackers that give pages): only what is
+  asked of the tracker is bounded. The entry days, the record and the pruning have one path, whatever the tracker. Replacing 50,000 rows takes 2 s in the background.
+- **What a deletion costs is bounded by days** (2026-12-30, #461, R38): a whole reading at each difference would ask 500 requests for one deleted issue. Until then the
+  deleted work item is in the lists, for 7 days at most.
+- **The past of the closed work items is not read** (2026-12-30, #461, R38): 48,000 requests would take a day, and be asked of another team's server. What needs it is said.
 - **What a refresh reads beside the work items is a change too** (2026-12-30, #256, R17): the hierarchy and the moves
   are kept after the work items, as settings, which nothing counted. A refresh that reads the links replaces them last,
   which counts. One that does not, after a write or for a tracker without the part `links`, could leave the insights on the
@@ -1047,7 +1133,7 @@ The version is SQLite's `PRAGMA user_version`.
   data directory untouched, and the demo project never mixes with a real one.
 - **The refresh reads the whole project** (2026-12-19, #83), open and closed items, as the reference does: the
   forecasts need the closed ones. Rejected for now: reading only what changed since the last refresh, which needs the
-  update of rows that the transition tracking brings.
+  update of rows that the transition tracking brings. Since 2026-12-30 a tracker that gives pages is read so (R38).
 - **The SQL files are in `commonMain`** (2026-12-18), SQLDelight's default folder, though the module has only the JVM
   target; the Kotlin code is in `jvmMain`.
 

@@ -5,11 +5,11 @@ import com.skohscripts.hermes.core.TrackerException
 import com.skohscripts.hermes.core.product.MAX_TRACKERS
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.product.TRACKER_RULES
-import com.skohscripts.hermes.core.product.TrackerBoxes
 import com.skohscripts.hermes.core.product.adding
 import com.skohscripts.hermes.core.product.contextOf
 import com.skohscripts.hermes.core.product.delivers
 import com.skohscripts.hermes.core.product.isExample
+import com.skohscripts.hermes.core.product.isShared
 import com.skohscripts.hermes.core.product.listing
 import com.skohscripts.hermes.core.product.ownRules
 import com.skohscripts.hermes.core.product.parseProduct
@@ -26,6 +26,7 @@ import com.skohscripts.hermes.core.profile.ValueType
 import com.skohscripts.hermes.core.profile.at
 import com.skohscripts.hermes.providers.MOST_WORK_ITEMS
 import com.skohscripts.hermes.providers.ProjectAddress
+import com.skohscripts.hermes.providers.REQUESTS_PER_GB
 import com.skohscripts.hermes.providers.TokenRights
 import com.skohscripts.hermes.providers.TrackerProbe
 import com.skohscripts.hermes.providers.probe
@@ -84,6 +85,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /** The page that adds a tracker (settings R20). Not under that of the trackers, where a name may be any word. */
 internal const val ADD_TRACKER = "/settings/add-tracker"
@@ -103,10 +106,11 @@ private val ADDRESS_OF_AN_API = Regex(TRACKER_KEYS.getValue("apiUrl").pattern!!.
 /** The identifier, on the page of a tracker, of the field of the [key] of the profile that names it (settings R10). */
 internal fun ownFieldOf(key: String): String = key.substringAfter('.').let { own -> "v:${if (own in OWN_KEYS) own else key}" }
 
-/** What the pages of the trackers know of HERMES that runs (settings R19, R20): the [client] that reaches an address, when a tracker was last [read], and whether it [refused] its token. */
+/** What the pages of the trackers know of HERMES that runs (settings R19, R20): the [client] that reaches an address, when a tracker was last [read], how far its first [reading] is, and whether it [refused] its token. */
 internal class TrackersHere(
     val client: (String) -> HttpClient = { Outbound.DIRECT.client(it) },
     val read: (DeliveryTrackerSettings) -> String? = { null },
+    val reading: (DeliveryTrackerSettings) -> String? = { null },
     val refused: (DeliveryTrackerSettings) -> Boolean = { false },
 )
 
@@ -134,6 +138,9 @@ private fun Saving.trackers(): Trackers? = stored()?.let { file -> runCatching {
 
 private val JsonObject.name get() = own("name")
 private fun JsonObject.own(key: String) = (this[key] as? JsonPrimitive)?.content.orEmpty()
+
+/** Whether requests take part in the links, and no tracker of work items does (product R50). */
+private val List<JsonObject>.unlinked get() = filter { Part.LINKS in trackerBoxes(it).ticked }.let { linked -> linked.isNotEmpty() && linked.none(::delivers) }
 private val JsonObject.settings get() = DeliveryTrackerSettings(own("provider"), own("apiUrl"), own("project"))
 private val JsonObject.writes get() = own("access") == "write"
 private val DeliveryTrackerSettings.place get() = apiUrl.removeSuffix("/") to project
@@ -152,16 +159,16 @@ private fun Saving.variables(moves: List<Pair<Secret, Secret>>): List<String> =
     moves.filter { (from, to) -> from.variable != to.variable && env[from.variable].asSecret() != null }.map { (from, to) -> message("trackers.variable", from.variable, to.variable) }
 
 /** One tracker of the page "Settings" (settings R19). */
-internal class TrackerCard(val tracker: String, val title: String, val where: String, val uses: String, val state: List<Pair<String, String?>>, val read: String?, val example: Boolean)
+internal class TrackerCard(val tracker: String, val title: String, val where: String, val uses: String, val state: List<Pair<String, String?>>, val read: String?, val reading: String?, val example: Boolean)
 
 /** The trackers of the file for the page "Settings" (settings R19), `null` when they cannot be read. It reads the file and the keyring. */
 internal fun Saving.trackerCards(here: TrackersHere): List<TrackerCard>? = trackers()?.takeIf { keyring != null }?.let { trackers ->
-    val running = product.trackers.map { it.deliveryTracker.place } + product.requestTrackers.map { it.apiUrl.removeSuffix("/") to "" }
+    val running = product.read.map { it.deliveryTracker.place } + product.requestTrackers.map { it.apiUrl.removeSuffix("/") to "" }
     trackers.all.map { tracker ->
         val settings = tracker.settings
         val boxes = trackerBoxes(tracker)
         val example = isExample(tracker)
-        val runs = (if (delivers(tracker)) settings.place else settings.place.first to "") in running
+        val runs = (if (boxes.history) settings.place else settings.place.first to "") in running
         val used = Part.entries.filter { it in boxes.ticked }.map { message("settings.part.${it.key}") } + listOfNotNull(message("trackers.history").takeIf { !delivers(tracker) && boxes.history }, message("trackers.dates").takeIf { boxes.dates })
         val state = listOfNotNull(
             message(if (tracker.writes) "trackers.access.write" else "trackers.access.read") to null,
@@ -176,7 +183,7 @@ internal fun Saving.trackerCards(here: TrackersHere): List<TrackerCard>? = track
         TrackerCard(
             tracker.name, if (names) tracker.name else settings.project.ifEmpty { PROVIDER_NAMES.getValue(settings.provider) },
             listOf(PROVIDER_NAMES.getValue(settings.provider), settings.project, settings.apiUrl).filter(String::isNotEmpty).joinToString(" · "),
-            message("trackers.uses", used.joinToString()), state, here.read(settings).takeIf { delivers(tracker) }, example,
+            message("trackers.uses", used.joinToString()), state, here.read(settings).takeIf { boxes.history }, here.reading(settings).takeIf { boxes.history }, example,
         )
     }
 }
@@ -204,6 +211,7 @@ internal fun FlowContent.trackerSection(cards: List<TrackerCard>?) {
                     }
                 }
                 card.read?.let { p(SECONDARY) { +"${message("refresh.last")} "; span("mono") { +it } } }
+                card.reading?.let { p(SECONDARY) { +it } }
             }
             p {
                 a(href = trackerPage(card.tracker)) {
@@ -225,10 +233,12 @@ private fun changed(was: JsonObject, fields: Parameters, uses: Uses, found: Proj
         next = JsonObject(if (value == null) next - key else next + (key to value))
     }
     set("project", (found?.project ?: fields["v:project"].orEmpty()).trim().trim('/').takeIf(String::isNotEmpty)?.let(::JsonPrimitive))
-    if (delivers(was)) set("refreshAfterHours", TRACKER_KEYS.getValue("refreshAfterHours").typed(fields["v:refreshAfterHours"].orEmpty()))
     next = withUses(next, uses.parts, uses.history, uses.dates, uses.writes)
+    // No refresh reads requests one by one, and the page of a tracker that is not read whole yet has no such field.
+    if (!trackerBoxes(next).history) set("refreshAfterHours", null)
+    else fields["v:refreshAfterHours"]?.let { set("refreshAfterHours", TRACKER_KEYS.getValue("refreshAfterHours").typed(it)) }
     var context = contextOf(was)
-    for (rule in ownRules(delivers(was))) {
+    for (rule in ownRules(was)) {
         val text = fields["v:${rule.key}"] ?: continue
         // A field left blank is the convention of the product, but for a list that this tracker has empty.
         context = context.with(rule.ownKey.split('.'), if (fields["none:${rule.key}"] != null) NONE else rule.typed(text).takeUnless { text.isBlank() })
@@ -241,14 +251,12 @@ private fun changed(was: JsonObject, fields: Parameters, uses: Uses, found: Proj
 private class Uses(val parts: Set<String>, val history: Boolean, val dates: Boolean, val writes: Boolean)
 
 /** The boxes that "We work in it" ticks, or "We follow it": the links and what the past of its work items tells, and nothing written there. */
-private fun usual(tracker: JsonObject, work: Boolean, rights: TokenRights?): Uses = trackerBoxes(tracker).let { boxes ->
-    if (work) Uses(boxes.fed.map { it.key }.toSet(), boxes.lists, boxes.lists, rights != TokenRights.READS && delivers(tracker))
-    else Uses(setOf(Part.LINKS.key), boxes.lists, boxes.lists, false)
-}
+private fun usual(tracker: JsonObject, work: Boolean, rights: TokenRights?): Uses =
+    Uses(if (work) Part.entries.map { it.key }.toSet() else setOf(Part.LINKS.key), history = true, dates = true, writes = work && rights != TokenRights.READS && delivers(tracker))
 
 private fun usesOf(tracker: JsonObject): Uses = trackerBoxes(tracker).let { boxes ->
     // Without its history a tracker gives no date: the box says what happens once the history is read.
-    Uses(boxes.ticked.map { it.key }.toSet(), boxes.history, boxes.dates || boxes.lists && !boxes.history && tracker["dates"] != JsonPrimitive(false), tracker.writes)
+    Uses(boxes.ticked.map { it.key }.toSet(), boxes.history, boxes.dates || !boxes.history && tracker["dates"] != JsonPrimitive(false), tracker.writes)
 }
 
 private fun usesOf(fields: Parameters) = Uses(fields.getAll("parts").orEmpty().toSet(), fields["history"] != null, fields["dates"] != null, fields["write"] != null)
@@ -385,18 +393,19 @@ private fun FlowContent.outcome(form: Form, viewer: Viewer?) {
         read.items?.let { +" ${message("trackers.test.items", it)}" }
         +" ${message("trackers.test.${read.rights.name.lowercase()}")}"
     }
-    if ((read.items ?: 0) > MOST_WORK_ITEMS && trackerBoxes(form.tracker!!).lists) p { +message("trackers.test.tooMany", MOST_WORK_ITEMS) }
+    val items = read.items ?: 0
+    val tooMany = if (form.tracker!!.own("provider") == REDMINE) beyondMemory(items) else message("trackers.test.tooMany", MOST_WORK_ITEMS).takeIf { items > MOST_WORK_ITEMS }
+    tooMany?.let { p { +it } }
 }
 
-/** One box and what it does (settings R21), greyed when the tracker cannot give it, for the reason said above the boxes. */
-private fun FlowContent.box(name: String, value: String, title: String, help: String, ticked: Boolean, fed: Boolean = true) = p("setting") {
+/** One box and what it does (settings R21). */
+private fun FlowContent.box(name: String, value: String, title: String, help: String, ticked: Boolean) = p("setting") {
     label {
         input(type = InputType.checkBox, name = name) {
             this.value = value
             id = "box:$name:$value"
-            checked = ticked && fed
-            disabled = !fed
-            attributes["aria-describedby"] = if (fed) "help:$name:$value" else "help:$name:$value unfed"
+            checked = ticked
+            attributes["aria-describedby"] = "help:$name:$value"
         }
         +" $title"
     }
@@ -406,22 +415,25 @@ private fun FlowContent.box(name: String, value: String, title: String, help: St
     }
 }
 
+/** That the [memory] that Java has here is short for so many [requests] on the lists of HERMES (settings R20), `null` when it is not. */
+internal fun beyondMemory(requests: Int, memory: Long = Runtime.getRuntime().maxMemory()): String? {
+    val gigabytes = memory / (1L shl 30).toDouble()
+    // By 5,000: Java takes a little less than the quarter of a computer that it is told to.
+    val held = (gigabytes * REQUESTS_PER_GB / 5_000).roundToInt() * 5_000
+    return if (requests <= held) null else message("trackers.test.long", held, decimal(gigabytes, 1), ceil(requests / REQUESTS_PER_GB.toDouble()).toInt())
+}
+
 /** The boxes of the uses of [tracker] (settings R21), ticked as [uses] says. */
 private fun FlowContent.usesFields(tracker: JsonObject, uses: Uses) {
-    val boxes = trackerBoxes(tracker)
     fieldSet {
         id = "v:parts"
         legend { +message("trackers.uses.legend") }
-        if (!boxes.lists) p {
-            id = "unfed"
-            +message("trackers.unfed")
-        }
-        fun part(part: Part) = box("parts", part.key, message("settings.part.${part.key}"), message("settings.part.${part.key}.help"), part.key in uses.parts, part in boxes.fed)
+        fun part(part: Part) = box("parts", part.key, message("settings.part.${part.key}"), message("settings.part.${part.key}.help"), part.key in uses.parts)
         // What requests are read for comes first.
         val first = if (delivers(tracker)) Part.entries else listOf(Part.LINKS)
         first.forEach(::part)
-        if (!delivers(tracker)) box("history", "yes", message("trackers.history"), message("trackers.history.help"), uses.history, boxes.lists)
-        box("dates", "yes", message("trackers.dates"), message("trackers.dates.help"), uses.dates, boxes.lists)
+        if (!delivers(tracker)) box("history", "yes", message("trackers.history"), message("trackers.history.help"), uses.history)
+        box("dates", "yes", message("trackers.dates"), message("trackers.dates.help"), uses.dates)
         (Part.entries - first.toSet()).forEach(::part)
     }
     fieldSet {
@@ -479,8 +491,7 @@ private fun HTML.addPage(viewer: Viewer?, form: Form) {
                 nameField(tracker.name)
                 p { +message("trackers.start") }
                 p("actions") {
-                    // A tracker that cannot feed every part is one that a team follows.
-                    for (way in listOfNotNull("work".takeIf { trackerBoxes(tracker).fed.size == Part.entries.size }, "follow")) {
+                    for (way in listOf("work", "follow")) {
                         val chosen = usual(tracker, way == "work", form.rights).let { it.parts == form.uses.parts && it.dates == form.uses.dates && (delivers(tracker) || it.history == form.uses.history) }
                         button(type = ButtonType.submit, name = "do") {
                             value = way
@@ -501,7 +512,7 @@ private fun HTML.addPage(viewer: Viewer?, form: Form) {
 private fun known(tracker: JsonObject) = listOf("provider", "apiUrl", "project").joinToString(" ") { tracker.own(it) }
 
 /** The page of one tracker (settings R22): what the page that adds one asks, filled in, then its own conventions, those of [shared] beside each. */
-private fun HTML.trackerPage(viewer: Viewer?, name: String, form: Form, shared: JsonObject, state: String, variable: String?, labels: String?, alone: Boolean) {
+private fun HTML.trackerPage(viewer: Viewer?, name: String, form: Form, shared: JsonObject, state: String, variable: String?, labels: String?, renamed: String?, alone: Boolean) {
     val tracker = form.tracker!!
     val delivers = delivers(tracker)
     val problems = form.problems.groupBy({ it.first }, { it.second })
@@ -519,12 +530,15 @@ private fun HTML.trackerPage(viewer: Viewer?, name: String, form: Form, shared: 
             h2 { +message("trackers.uses.heading") }
             nameField(tracker.name, if (variable == null) message("trackers.name.help") else message("trackers.name.variable", variable))
             usesFields(tracker, form.uses!!)
-            if (delivers) field(TRACKER_KEYS.getValue("refreshAfterHours"), tracker.own("refreshAfterHours"), problems["refreshAfterHours"].orEmpty())
+            renamed?.let { p { +it } }
+            if (trackerBoxes(tracker).history) field(TRACKER_KEYS.getValue("refreshAfterHours"), tracker.own("refreshAfterHours"), problems["refreshAfterHours"].orEmpty())
             h2 { +message("trackers.context") }
-            p { +message(if (delivers) "trackers.context.help" else "trackers.context.requests") }
+            val itsRules = ownRules(tracker)
+            if (!delivers) p { +message("trackers.context.requests") }
+            if (itsRules.any { it.isShared(tracker) }) p { +message("trackers.context.help") }
             labels?.let { p { a(href = it) { +message("labels.link") } } }
             val own = contextOf(tracker)
-            for ((section, rules) in ownRules(delivers).groupBy { rule -> rule.ownKey.substringBefore('.', "") }) details("fold") {
+            for ((section, rules) in itsRules.groupBy { rule -> rule.ownKey.substringBefore('.', "") }) details("fold") {
                 if (rules.any { it.key in problems }) attributes["open"] = "open"
                 summary {
                     +section.ifEmpty { message("settings.general") }
@@ -533,10 +547,11 @@ private fun HTML.trackerPage(viewer: Viewer?, name: String, form: Form, shared: 
                 }
                 for (rule in rules) {
                     val value = own.at(rule.ownKey)
-                    val beside = if (delivers) fieldValue(shared, rule).lines().joinToString() else ""
-                    field(rule, fieldValue(own, ProfileRule(rule.ownKey, rule.type, required = false)), problems[rule.key].orEmpty(), blank = message(if (delivers) "trackers.context.blank" else "settings.default")) {
+                    val asProduct = rule.isShared(tracker)
+                    val beside = if (asProduct) fieldValue(shared, rule).lines().joinToString() else ""
+                    field(rule, fieldValue(own, ProfileRule(rule.ownKey, rule.type, required = false)), problems[rule.key].orEmpty(), blank = message(if (asProduct) "trackers.context.blank" else "settings.default")) {
                         if (beside.isNotEmpty()) span(SECONDARY) { +message("trackers.context.shared", beside) }
-                        if (delivers && rule.type == ValueType.STRINGS && (rule.minItems ?: 0) == 0 && (beside.isNotEmpty() || value == NONE)) label {
+                        if (asProduct && rule.type == ValueType.STRINGS && (rule.minItems ?: 0) == 0 && (beside.isNotEmpty() || value == NONE)) label {
                             input(type = InputType.checkBox, name = "none:${rule.key}") { checked = value == NONE }
                             +" ${message("trackers.context.none")}"
                         }
@@ -639,28 +654,35 @@ internal fun Application.trackerPages(saving: Saving, notice: Notice, here: Trac
 
     /** What keeps [tracker] out of the list beside the [others], in the words of the page; the reading of the profile says the rest. */
     fun refusals(tracker: JsonObject, others: List<JsonObject>): List<Pair<String, String>> {
-        val parts = trackerBoxes(tracker).ticked
+        val boxes = trackerBoxes(tracker)
+        val parts = boxes.ticked
+        val whole = boxes.history
         val list = others + tracker
         return listOfNotNull(
             ("name" to message("trackers.problem.name")).takeUnless { Regex("[a-z0-9-]{1,16}").matches(tracker.name) },
             ("name" to message("trackers.problem.taken", tracker.name)).takeIf { others.any { it.name == tracker.name } },
             others.find { it.settings.place == tracker.settings.place }?.let { BLOCKS to message("trackers.problem.same", it.name) },
-            ("project" to message("trackers.problem.project")).takeIf { tracker.own("project").isEmpty() && (delivers(tracker) || trackerBoxes(tracker).history) },
+            ("project" to message("trackers.problem.project")).takeIf { tracker.own("project").isEmpty() && whole },
             ("parts" to message("trackers.problem.parts")).takeIf { parts.isEmpty() },
+            ("parts" to message("trackers.problem.history")).takeIf { !whole && parts.any { it != Part.LINKS } },
             (BLOCKS to message("trackers.problem.most", MAX_TRACKERS)).takeIf { list.size > MAX_TRACKERS },
             (BLOCKS to message("trackers.problem.requests")).takeIf { list.count { !delivers(it) } > 1 },
-            ("parts" to message("trackers.problem.links")).takeIf { list.any { !delivers(it) } && list.none { delivers(it) && Part.LINKS in trackerBoxes(it).ticked } },
-        )
+            ("parts" to message("trackers.problem.links")).takeIf { list.unlinked },
+        ) + if (whole) emptyList() else ownRules(tracker).filter { it.isShared(tracker) && contextOf(tracker).at(it.ownKey) != null }.map { it.key to message("trackers.problem.ownHistory") }
     }
 
-    /** What [refusal] says, for the tracker at [index] of the list: each problem of the reading of a profile by the field of its key. */
-    fun problemsOf(refusal: Refusal, index: Int): List<Pair<String, String>> = listOfNotNull(refusal.why?.let { "" to it }) + refusal.problems.map { problem ->
+    /** What the history of the requests of [tracker] changes to the names of the only other tracker, one of [all] (product R77), `null` when they have changed already. */
+    fun renamed(tracker: JsonObject, all: List<JsonObject>): String? =
+        all.singleOrNull(::delivers)?.takeIf { !trackerBoxes(tracker).history }?.let { message("trackers.renamed", it.name) }
+
+    /** What [refusal] says, for the [tracker] at [index] of the list: each problem of the reading of a profile by the field of its key. */
+    fun problemsOf(refusal: Refusal, tracker: JsonObject, index: Int): List<Pair<String, String>> = listOfNotNull(refusal.why?.let { "" to it }) + refusal.problems.map { problem ->
         val key = problem.substringBefore(": ")
         val own = key.removePrefix("product.trackers[$index].")
         when {
             own == key -> "" to problem
             problem.endsWith(": needs the access write") -> "access" to message("trackers.problem.section")
-            own.startsWith("context.") -> ownRules(true).plus(ownRules(false)).find { it.ownKey == own.removePrefix("context.").replace(Regex("\\[\\d+]$"), "") }?.key.orEmpty() to problem.removePrefix("product.trackers[$index].context.")
+            own.startsWith("context.") -> ownRules(tracker).find { it.ownKey == own.removePrefix("context.").replace(Regex("\\[\\d+]$"), "") }?.key.orEmpty() to problem.removePrefix("product.trackers[$index].context.")
             else -> own to problem.removePrefix("product.trackers[$index].")
         }
     }
@@ -733,6 +755,7 @@ internal fun Application.trackerPages(saving: Saving, notice: Notice, here: Trac
             val planned = runCatching { parseProduct("$next") }.getOrNull()
             val said = listOfNotNull(
                 others.singleOrNull(::delivers)?.takeIf { "product" !in trackers.file && !requests }?.let { message("trackers.named", it.name) },
+                renamed(tracker, others),
                 planned?.takeIf { token == null }?.let { message("trackers.noToken", it.secretOf(name).variable) },
             ) + planned?.let { saving.variables(moves(trackers, it)) }.orEmpty()
             val refused = refusals(built, others)
@@ -742,7 +765,7 @@ internal fun Application.trackerPages(saving: Saving, notice: Notice, here: Trac
                 call.respondHtml(status) { addPage(call.viewer, Form(trackers.print, fields, tracker, uses, draft, tested, problems, said, rights, blocked)) }
             if (pressed != "add") return@post answer(HttpStatusCode.OK)
             if (refused.isNotEmpty()) return@post answer(HttpStatusCode.BadRequest, refused.filter { it.first != BLOCKS })
-            keep(trackers, fields["file"], next, token, { it.secretOf(name) }) { message("trackers.added", name) }?.let { return@post answer(it.status, problemsOf(it, trackersIn(next).lastIndex)) }
+            keep(trackers, fields["file"], next, token, { it.secretOf(name) }) { message("trackers.added", name) }?.let { return@post answer(it.status, problemsOf(it, built, trackersIn(next).lastIndex)) }
             drafts.drop(fields["draft"])
             call.seeOther("/settings")
         }
@@ -759,7 +782,7 @@ internal fun Application.trackerPages(saving: Saving, notice: Notice, here: Trac
             }
             // The words of its labels are those of a tracker that HERMES has read.
             val labels = saving.product.trackers.map { it.deliveryTracker }.find { it.place == was.settings.place }?.let { LABELS_PAGE + if (it.name.isEmpty() || saving.product.trackers.size == 1) "" else "?tracker=${it.name}" }
-            respondHtml(status) { trackerPage(viewer, name, form, trackers.listed, state, secret.variable.takeIf { secret.of != null && found is SecretState.Variable }, labels, alone = delivers(was) && trackers.all.count(::delivers) == 1) }
+            respondHtml(status) { trackerPage(viewer, name, form, trackers.listed, state, secret.variable.takeIf { secret.of != null && found is SecretState.Variable }, labels, renamed(was, trackers.all), alone = delivers(was) && trackers.all.count(::delivers) == 1) }
         }
         get("/settings/trackers/{name}") {
             val trackers = call.trackers() ?: return@get
@@ -798,7 +821,7 @@ internal fun Application.trackerPages(saving: Saving, notice: Notice, here: Trac
             // A page saved as it was leaves the file as its owner wrote it.
             val next = if (built == was) trackers.file else withTrackers(trackers.listed, trackers.all.toMutableList().also { it[index] = built })
             keep(trackers, fields["file"], next, typed, { if (built == was) trackers.secretOf(was) else it.secretOf(built.name) }, { if (it == name) built.name else it })
-                ?.let { return@post answer(it.status, problemsOf(it, index)) }
+                ?.let { return@post answer(it.status, problemsOf(it, built, index)) }
             drafts.drop(fields["draft"])
             call.seeOther("/settings")
         }
@@ -817,7 +840,7 @@ internal fun Application.trackerPages(saving: Saving, notice: Notice, here: Trac
             val next = trackers.without(name) ?: return@post call.seeOther(trackerPage(name))
             suspend fun answer(status: HttpStatusCode, problem: String) = call.respondHtml(status) { takeOutPage(call.viewer, name, Form(trackers.print, tracker = tracker, problems = listOf("" to problem))) }
             val left = trackersIn(next)
-            if (left.any { !delivers(it) } && left.none { delivers(it) && Part.LINKS in trackerBoxes(it).ticked }) return@post answer(HttpStatusCode.BadRequest, message("trackers.problem.links"))
+            if (left.unlinked) return@post answer(HttpStatusCode.BadRequest, message("trackers.problem.links"))
             keep(trackers, call.receiveParameters()["file"], next, forgotten = trackers.secretOf(tracker)) { message("trackers.takenOut", name) }
                 ?.let { return@post answer(it.status, it.why ?: it.problems.joinToString("; ")) }
             call.seeOther("/settings")

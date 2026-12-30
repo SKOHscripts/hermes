@@ -15,6 +15,7 @@ import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.guards.blockedBySection
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
 import com.skohscripts.hermes.core.profile.GITHUB
+import com.skohscripts.hermes.core.profile.REDMINE
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 
@@ -40,6 +41,8 @@ fun linkPlaces(said: Said, one: LinkEnd, other: LinkEnd): List<LinkPlace> {
     return when (said) {
         Said.SAME_WORK, Said.RELATED -> listOf(LinkPlace.TRACKER).filter { native && both(Capability.RELATED_LINKS) }
         Said.BLOCKS -> {
+            // shortcut: no description names a request that is read whole, as none would be read there as such; with the relations of Redmine (#461).
+            if (one.profile.deliveryTracker.followed) return emptyList()
             // Without a section of blockers, nothing says what blocks a work item there (dependencies R47).
             val blocked = other.profile.dependencies?.takeIf { it.headings.isNotEmpty() } ?: return emptyList()
             listOfNotNull(
@@ -94,6 +97,8 @@ class Place internal constructor(val name: String, internal val server: String, 
  * the profile does; `null` for a project that the profile names by its number, before the first reading.
  */
 fun placeOf(settings: DeliveryTrackerSettings, webUrl: String?): Place? {
+    // An address of its requests is read as that of a request, whether they are read whole or not (product R77).
+    if (settings.provider == REDMINE) return null
     val gitHub = settings.provider == GITHUB
     // A GitLab may stand under a path: https://example.org/gitlab.
     val base = settings.apiUrl.trimEnd('/').let { if (gitHub) it.replace("://api.github.com", "://github.com").removeSuffix("/api/v3") else it.removeSuffix("/api/v4") }
@@ -133,6 +138,8 @@ class References(private val places: List<Place>, private val moved: Map<ItemRef
      * their provider writes them, `group/lib#7`. An address of the request tracker names a request, and is left to the text.
      */
     fun inText(text: String, profile: Profile): List<Reference> {
+        // Most texts name nothing, and the patterns below take a tenth of a millisecond each: seconds for tens of thousands of work items (storage R38).
+        if ("://" !in text && '#' !in text && '!' !in text) return emptyList()
         val own = places.firstOrNull { it.name == profile.deliveryTracker.name }
         val requests = listOfNotNull(profile.requestTracker?.apiUrl, profile.dependencies?.requestAddress?.substringBefore("{id}")).filter { "://" in it }
         val found = REFERENCE.findAll(text).mapNotNull { match ->
@@ -208,7 +215,8 @@ fun itemLinks(native: List<NativeLinks>, items: List<WorkItem>, comments: Map<Lo
             .flatMap { (kind, others) -> others.map { ItemLink(links.number, kind, it.url, it.title, it.state) } }
     }
     val mentions = items.flatMap { item ->
-        val section = blockedBySection(item.description, profile.dependencies?.headings.orEmpty())
+        // Requests read whole keep what their section names too: the pages read them by what is kept here (storage R38).
+        val section = if (profile.deliveryTracker.followed) null else blockedBySection(item.description, profile.dependencies?.headings.orEmpty())
         val description = if (section == null) item.description else item.description.removeRange(section)
         (listOf(description) + comments[item.number]?.comments.orEmpty().map { it.body }).flatMap { references.inText(it, profile) }
             .filter { it.ref != null }.map { ItemLink(item.number, LinkKind.MENTION, it.address) }

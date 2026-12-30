@@ -28,6 +28,9 @@ interface DeliveryTracker {
     /** Every work item of the project, open and closed, sorted by number. */
     suspend fun workItems(): List<WorkItem>
 
+    /** What reads them page after page (R59), `null` for a tracker whose list is read at once. */
+    val pages: ItemPages? get() = null
+
     suspend fun workItem(number: Long): WorkItem
 
     suspend fun labels(): List<Label>
@@ -103,6 +106,24 @@ interface DeliveryTracker {
     /** The bytes of the file at the web address [url] (R29), read with the token only when the address is the tracker's. */
     suspend fun attachment(url: String): ByteArray
 }
+
+/** The work items of a project that may hold tens of thousands of them, those whose last change is the oldest first (providers R59). */
+interface ItemPages {
+    /** The work items that stand after [place], which an earlier page gave, or the first ones. */
+    suspend fun page(place: String? = null): ItemPage
+
+    /** How many work items the project holds now, open and closed. */
+    suspend fun count(): Int
+
+    /** The milestones that the work items of those [projects] may be in, beside those of the tracker's own. */
+    suspend fun milestones(projects: Set<Long>): List<Milestone>
+}
+
+/**
+ * A page of the work items of a project (providers R59), with the number of the [parents] of those that have one: [left] stand after it. [next] is
+ * the place of the next page; after the last one, it is the one from which to ask, later, for what changed since. A work item may come twice.
+ */
+class ItemPage(val items: List<WorkItem>, val parents: Map<Long, Long>, val next: String, val left: Int)
 
 /** What is [left] of the [limit] of requests of a tracker (providers R48), which it counts again from nothing at [until], on the clock of this machine. */
 data class Allowance(val limit: Long, val left: Long, val until: Instant)

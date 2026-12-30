@@ -32,8 +32,13 @@ internal object DriverLogs {
  */
 internal fun storeProperties(key: ByteArray?): Properties {
     DriverLogs.quiet()
-    return if (key == null) Properties() else SQLiteMCChacha20Config.getDefault().withRawUnsaltedKey(key).build().toProperties()
+    val told = if (key == null) Properties() else SQLiteMCChacha20Config.getDefault().withRawUnsaltedKey(key).build().toProperties()
+    // A project of 100,000 work items takes more than the 3 s of the driver to write, and a page that reads meanwhile would fail.
+    return told.apply { setProperty("busy_timeout", "$BUSY_MILLIS") }
 }
+
+/** How long a reading waits for a writing that holds the file (storage R38). */
+internal const val BUSY_MILLIS = 30_000
 
 /** The driver of the store [file], which [key] encrypts when there is one. */
 internal fun storeDriver(file: Path, key: ByteArray?): JdbcSqliteDriver = JdbcSqliteDriver("jdbc:sqlite:$file", storeProperties(key))

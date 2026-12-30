@@ -46,6 +46,18 @@ private const val TEXT = "When the session of a person ends, the sign-in page sa
 
 /** The same work in the trackers of a product of three projects of one GitLab group: app and lib, which HERMES writes to, and site, which it only reads. */
 class SameWorkPagesTest {
+    /** product R77: the texts that HERMES compares are bounded: the small trackers whole, a part of the others, their open work items first, then the last closed. */
+    @Test
+    fun comparesTheLatest() {
+        fun items(count: Long, open: Long) = (1..count).map { WorkItem(it, "", if (it <= open) WorkItemState.OPEN else WorkItemState.CLOSED, "", closedAt = if (it <= open) null else "2026-03-${it % 28 + 1}T08:00:00Z".replace(Regex("-(\\d)T"), "-0$1T")) }
+        val (small, large) = items(3, 0) to items(20, 2)
+        assertEquals(listOf(small, large), listOf(small, large).latest(23))
+        val (whole, part) = listOf(small, large).latest(8)
+        assertEquals(small, whole)
+        assertEquals(listOf(1L, 2L, 20L, 19L, 18L), part.map { it.number })
+        assertEquals(listOf(2, 2), listOf(large, large).latest(4).map { it.size })
+    }
+
     private val store = LocalStore.open(createTempDirectory("same-work").resolve("local.db"))
     private val notice = Notice()
     private val gitLab = FakeGitLab("token")
@@ -143,6 +155,31 @@ class SameWorkPagesTest {
         store.replaceItemLinks(API, "group/app", listOf(ItemLink(12, LinkKind.PARENT, at("lib", 7))))
         assertEquals(emptyList(), table(client.page()))
         assertEquals(0, gitLab.writeAttempts)
+    }
+
+    /** product R21, R77: once one more tracker was read for the first time, HERMES says that it compares, in place of a comparison that knows nothing of it. */
+    @Test
+    fun comparesAgainOnceATrackerIsRead() = testApplication {
+        holdTheSameWork()
+        val drawn = Drawn(trackers.take(2) + reached(productOf(tracker("app"), tracker("lib"), tracker("late"))).last(), store, { today }) { items, _, _: Int? -> items.size }
+        assertEquals(4, drawn.now())
+        hold("app", item("app", 12, TITLE, TEXT))
+        assertEquals(3, drawn.now())
+        hold("late", *(1L..FEW + 1L).map { item("late", it, "Item $it") }.toTypedArray())
+        assertEquals(null, drawn.now())
+        assertEquals(FEW + 4, drawn.again())
+        assertEquals(FEW + 4, drawn.now())
+    }
+
+    /** product R21: a tracker that has no work item is read too, and what is known of the others stays. */
+    @Test
+    fun knowsTheOthersOnceAnEmptyTrackerIsRead() = runBlocking {
+        holdTheSameWork()
+        val drawn = Drawn(trackers.take(2) + reached(productOf(tracker("app"), tracker("lib"), tracker("late"))).last(), store, { today }) { items, _, _: Int? -> items.size }
+        assertEquals(4, drawn.now())
+        store.replaceProjectCache(API, "group/late", emptyList(), emptyList())
+        assertEquals(4, drawn.now())
+        assertEquals(4, drawn.again())
     }
 
     /** product R23: a refusal is for good, whatever a refresh brings, and silences the insight K3 too. */

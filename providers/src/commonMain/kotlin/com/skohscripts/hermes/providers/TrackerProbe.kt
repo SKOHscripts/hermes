@@ -23,8 +23,11 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-/** The most work items that a connector reads of a project (providers R4, R35). */
+/** The most work items of a project that the connectors of GitLab and of GitHub read (providers R2, R35). */
 const val MOST_WORK_ITEMS = 10_000
+
+/** How many requests of a Redmine project HERMES was measured to hold on its lists for each GB of memory (storage R38): the reading has no bound. */
+const val REQUESTS_PER_GB = 50_000
 
 /** What a token may do in a project, as far as its tracker says it (settings R20). */
 enum class TokenRights { WRITES, READS, UNSAID }
