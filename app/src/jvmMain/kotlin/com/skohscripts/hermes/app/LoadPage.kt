@@ -108,7 +108,7 @@ private fun Reached.workedStates(): List<String> = profile.workQueues?.stateQueu
 private fun LocalStore.pastStays(of: Reached, viewer: Viewer?, cached: List<WorkItem>, today: LocalDate): PastStays {
     val delivery = of.profile.deliveryTracker
     val counted = staysByState(stateDurations(delivery.apiUrl, delivery.project), flowItems(cached, of.profile.dependencies?.workflowStates.orEmpty()), today)
-    return PastStays(of, times(of, viewer, today)?.leaving, counted)
+    return PastStays(of, learnedStays(of, viewer)?.first, counted)
 }
 
 /** The load of each person over the [trackers] on [today], for [viewer] (machine-learning R33, product R41). */

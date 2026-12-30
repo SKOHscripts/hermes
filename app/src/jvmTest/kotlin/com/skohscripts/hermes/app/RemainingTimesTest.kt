@@ -164,6 +164,18 @@ class RemainingTimesTest {
         pages(open + past(8) { 5 + it }) { assertFalse("Only the past work items" in said("/work-items/1/edit")) }
     }
 
+    /** product R76: for a tracker that gives no days, the form, the list and "To do" are what they are with learning off, and nothing is recorded (machine-learning R20). */
+    @Test
+    fun saysNothingWithoutTheDates() {
+        val paths = listOf("/work-items/1/edit", "/work-items", "/to-do")
+        var off = emptyList<String>()
+        pages(open + past(8) { 5 + it }, example.copy(learning = null)) { off = paths.map { said(it) } }
+        dir = createTempDirectory("remaining-times-test")
+        pages(open + past(8) { 5 + it }, example.copy(deliveryTracker = settings.copy(dates = false))) { assertEquals(off, paths.map { said(it) }) }
+        assertEquals(emptyList(), base { base -> listOf(LEAVING, CLOSING).flatMap { base.predictions(settings.apiUrl, settings.project, it) } })
+        assertEquals(emptyList(), err)
+    }
+
     /**
      * machine-learning R20: the stuck work items have the two days, with what they were worth and a link to "Training"; the lines in progress of
      * "To do" have the sentence, that its copies leave out. What was shown is recorded once (R19).

@@ -355,6 +355,7 @@ and a person applies.
     time is between half and double the first one for one work item in three, nor "done" for "closed".
   - Neither the texts, the labels nor who works on it count (decision 0018). A work item without a workflow state has the
     time until it is closed alone.
+  - A tracker whose key `dates` is `false` has none of these days (`product.md` R76).
 - **R21.** (withdrawn on 2026-12-30: the end of a release learned by the installation, ML2. What it was to read, the
   open work items and the age of the release, is in the corrected dates (R64) since that day, for everyone, without a
   training and without 20 delivered releases. On the 43 public projects that gave the constants of R64, a model that the
@@ -2008,8 +2009,9 @@ planned.
 - `Record.kt` of `app`: `trainStays` reads the work items with those closed without being done
   (`LearningStore.flow(tracker, project, refused)`), and trains both uses, "ML1" and "ML1 closing" in the base, by the `train` of the
   additions. `Record.remaining` holds the last of each, a `LearnedStays`, in memory until the base is forgotten or restored.
-- `RemainingTimes.kt` of `app`: `times(of, viewer, today)` is what a page may show, `null` with learning off, in a demo and on a
-  shared page; `Times.of(item)` gives the two sentences of the form, `Times.leaving(item)` that of a list, each an `ItemTime`;
+- `RemainingTimes.kt` of `app`: `learnedStays(of, viewer)` is what was learned, `null` with learning off, in a demo and on a
+  shared page, which "Load" reads; `times(of, viewer, today)` is what a page may show of the work items, `null` too when the tracker
+  gives no `dates`; `Times.of(item)` gives the two sentences of the form, `Times.leaving(item)` that of a list, each an `ItemTime`;
   `timeThatRemains` writes the form and its panel, `stuckDays` what stands under the stuck work items, and `Reached.showed` records
   what was said. In "To do", `OneList.remaining` holds those of the lines in progress, in an element that bears
   the marks of both copies, `data-full-only` and `data-brief-only`: each takes out what the other says alone.

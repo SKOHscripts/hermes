@@ -119,8 +119,12 @@ internal class Times(val leaving: LearnedStays?, private val closing: LearnedSta
     }
 }
 
-/** What a page of [viewer] shows [today] of the time that remains of the work items of the tracker [of]; `null` with learning off, in a demo and on a shared page (machine-learning R1, R20). */
-internal fun times(of: Reached, viewer: Viewer?, today: LocalDate): Times? = if (viewer?.shared == true) null else of.record?.remaining?.let { (leaving, closing) -> Times(leaving, closing, today, of.profile) }
+/** What [viewer] may see of what was learned of the time that remains of the work items of the tracker [of], as [Times] takes it; `null` with learning off, in a demo and on a shared page (machine-learning R1, R20). */
+internal fun learnedStays(of: Reached, viewer: Viewer?): Pair<LearnedStays?, LearnedStays?>? = if (viewer?.shared == true) null else of.record?.remaining
+
+/** What a page of [viewer] shows [today] of the time that remains of the work items of the tracker [of]; `null` too when the profile asks for none of their days (product R76). */
+internal fun times(of: Reached, viewer: Viewer?, today: LocalDate): Times? =
+    learnedStays(of, viewer)?.takeIf { of.profile.deliveryTracker.dates }?.let { (leaving, closing) -> Times(leaving, closing, today, of.profile) }
 
 /** Records what a page showed of these [times] of work items of this tracker (machine-learning R19). */
 internal fun Reached.showed(times: Collection<ItemTime>) = times.filterNot { it.by.refused }.groupBy { it.remaining.state == null }.forEach { (closing, ones) ->

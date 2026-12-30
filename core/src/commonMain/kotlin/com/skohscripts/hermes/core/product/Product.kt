@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 
 /**
@@ -90,6 +91,8 @@ val TRACKER_RULES: List<ProfileRule> = listOf(
     ProfileRule("role", ValueType.STRING, required = false, allowed = listOf(DELIVERY, REQUESTS)),
     ProfileRule("access", ValueType.STRING, required = false, allowed = listOf("read", "write")),
     ProfileRule("parts", ValueType.STRINGS, required = false, minLength = 1, minItems = 1, allowed = Part.entries.map { it.key }),
+    ProfileRule(HISTORY, ValueType.BOOLEAN, required = false),
+    ProfileRule(DATES, ValueType.BOOLEAN, required = false),
 )
 
 /** The most trackers a product lists (product R1). */
@@ -100,6 +103,8 @@ private const val REQUESTS = "requests"
 private const val LISTED = "product.trackers"
 private const val STEERING_SECTION = "steeringSection"
 private const val REFRESH_AFTER = "refreshAfterHours"
+private const val HISTORY = "history"
+private const val DATES = "dates"
 private const val PRIORITY_RANKS = "priorityRanks"
 private const val EQUIVALENTS = "equivalents"
 private const val WEIGHT_UNIT = "weightUnit"
@@ -111,8 +116,8 @@ private val PROVIDERS = mapOf(DELIVERY to listOf("gitlab", GITHUB), REQUESTS to 
 /** The parts that a tracker takes part in when the profile does not say (product R48). */
 private val DEFAULT_PARTS = mapOf(DELIVERY to Part.entries.toSet(), REQUESTS to setOf(Part.LINKS))
 
-/** The parts that a connector can feed, for one that cannot feed them all: that of Redmine reads one request at a time (product R48, #260). */
-private val FED_PARTS = mapOf("redmine" to setOf(Part.LINKS))
+/** The providers whose connector lists the work items of a project (product R76); another reads one at a time, and feeds the links alone (R48, #260). */
+private val LISTING = setOf("gitlab", GITHUB)
 
 /** What the context of a delivery tracker may change (product § Interfaces), and that of a request tracker. */
 private val DELIVERY_CONTEXT = setOf("dependencies", "workQueues", "categorisation.criteria", "notDelivered", PRIORITY_RANKS, EQUIVALENTS, WEIGHT_UNIT)
@@ -124,6 +129,10 @@ private class Listed(val at: String, json: JsonObject) {
     val role = json.text("role").ifEmpty { DELIVERY }
     val access = if (json.text("access") == "write") Access.WRITE else Access.READ
     val parts = (json["parts"] as? JsonArray)?.let { chosen -> Part.entries.filter { JsonPrimitive(it.key) in chosen }.toSet() } ?: DEFAULT_PARTS.getValue(role)
+
+    /** Whether HERMES reads all its work items, and whether it gives their days (product R76). */
+    val history = role == DELIVERY || json.on(HISTORY) == true
+    val dates = history && json.on(DATES) != false
     val address = json.filterKeys { it in setOf("provider", "apiUrl", "project", REFRESH_AFTER) }
     val place = json.text("apiUrl").removeSuffix("/") to json.text("project")
     private val own = json["context"] as? JsonObject ?: NOTHING
@@ -139,15 +148,19 @@ private val NOTHING = JsonObject(emptyMap())
 
 private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.content.orEmpty()
 
+private fun JsonObject.on(key: String) = (this[key] as? JsonPrimitive)?.booleanOrNull
+
 /**
  * The boxes of one tracker of a profile that reads (settings R14): its [name], the parts it takes part in ([ticked]),
- * those of its [role] and those that its connector can feed ([fed]).
+ * those of its [role] and those that its connector can feed ([fed]). Whether this one [lists] its work items, without which
+ * neither their [history] nor their [dates] can be asked for; and whether they are (product R76).
  */
-class TrackerBoxes(val name: String, val ticked: Set<Part>, val role: Set<Part>, val fed: Set<Part>)
+class TrackerBoxes(val name: String, val ticked: Set<Part>, val role: Set<Part>, val fed: Set<Part>, val lists: Boolean, val history: Boolean, val dates: Boolean)
 
 /** The boxes of `product.trackers[n]` of a profile that [parseProduct] accepts. */
 fun trackerBoxes(tracker: JsonObject): TrackerBoxes = Listed("", tracker).let {
-    TrackerBoxes(it.name, it.parts, DEFAULT_PARTS.getValue(it.role), FED_PARTS[tracker.text("provider")] ?: Part.entries.toSet())
+    val lists = tracker.text("provider") in LISTING
+    TrackerBoxes(it.name, it.parts, DEFAULT_PARTS.getValue(it.role), if (lists) Part.entries.toSet() else setOf(Part.LINKS), lists, it.history, it.dates)
 }
 
 /** Reads a profile of either form (product R1), listing every problem as `parseProfile` does. */
@@ -188,7 +201,7 @@ fun parseProduct(text: String): Product {
     val profiles = delivery.map { tracker ->
         alone(tracker)?.let {
             it.copy(
-                deliveryTracker = it.deliveryTracker.copy(access = tracker.access, name = tracker.name, parts = tracker.parts),
+                deliveryTracker = it.deliveryTracker.copy(access = tracker.access, name = tracker.name, parts = tracker.parts, dates = tracker.dates),
                 priorityRanks = ranks(tracker, it.dependencies?.priorityScale.orEmpty(), problems),
                 equivalents = equivalents(tracker, it.categorisation?.criteria().orEmpty().map { criterion -> criterion.name }, problems),
                 weightUnit = weightUnit(tracker, problems),
@@ -271,7 +284,11 @@ private fun listed(product: JsonElement): List<Listed> {
         Listed(at, json).also { tracker ->
             val providers = PROVIDERS.getValue(tracker.role)
             if (json.text("provider") !in providers) problems += "$at.provider: a tracker of role ${tracker.role} must be one of: ${providers.joinToString()}"
-            else FED_PARTS[json.text("provider")]?.let { fed -> problems += (tracker.parts - fed).map { "$at.parts: the ${json.text("provider")} connector does not give ${it.key}" } }
+            else if (json.text("provider") !in LISTING) {
+                problems += (tracker.parts - Part.LINKS).map { "$at.parts: the ${json.text("provider")} connector does not give ${it.key}" }
+                problems += listOf(HISTORY, DATES).filter { json.on(it) == true }.map { "$at.$it: the ${json.text("provider")} connector does not list its work items" }
+            }
+            if (tracker.role == DELIVERY && HISTORY in json) problems += "$at.$HISTORY: a tracker of role $DELIVERY is always read whole"
             // No refresh reads the requests: they are read when they are synchronised (storage R28).
             if (tracker.role == REQUESTS && REFRESH_AFTER in json) problems += "$at.$REFRESH_AFTER: only a tracker of role $DELIVERY is refreshed"
             if ("context" in json && json["context"] !is JsonObject) problems += "$at.context: expected an object"

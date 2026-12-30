@@ -159,6 +159,12 @@
                   ]
                 }
               },
+              "history": {
+                "type": "boolean"
+              },
+              "dates": {
+                "type": "boolean"
+              },
               "context": {
                 "type": "object",
                 "description": "What differs from the shared conventions, key by key: dependencies, workQueues, categorisation.criteria, notDelivered, priorityRanks (the rank of priorities among those of the other trackers, as {\"low\": 3}), equivalents (the values of a criterion that count as another over the product, as {\"Type\": {\"feature\": \"enhancement\"}}) and weightUnit (points, hours or none) for a delivery tracker; followedFields, solvableStatuses, versionLabelPrefix, relatedLinks and steeringSection for a request tracker (docs/spec/product.md). HERMES checks it."

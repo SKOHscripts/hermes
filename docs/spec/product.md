@@ -19,7 +19,8 @@ ones. Tests: `ProductProfileTest.kt`, `ProductAccessTest.kt`, `CrossLinksTest.kt
 
 Status: approved by the owner on 2026-12-26; one use of lot 3 is not implemented: what the texts and the labels learn from
 the rest of the product waits for the measure of the packs (R38, #222). The rest of the three lots is, with the
-acceptance steps A1 to A3. Lot 3: the dates of the releases of the product, on 2026-12-30 (#259), are R33 to R36, what
+acceptance steps A1 to A3. On 2026-12-30 (#461, decision 0024, for which the owner gave a free hand that day): the keys `history` and
+`dates` of a tracker (R76). Lot 3: the dates of the releases of the product, on 2026-12-30 (#259), are R33 to R36, what
 R42 says of them, and what R44, R46 and R67 do. The past releases in one form, the same day, are what R29, R44 and R68 say of them.
 The same day, what the dates of the releases of a tracker learn from the rest of the product: R37 to R39 for this
 use, the only one that reads the past of other projects today (the time that remains, `machine-learning.md` R20, and the suggested values, R29, read their
@@ -241,6 +242,18 @@ taken alone.
 - **R59.** (lot 1) The repository holds the profile of the suite, `profiles/suite.json` (§ Business rules and data):
   three public repositories, all read only. It starts as it is, with a token for each, and gives no key whose default
   says the same. The application image carries it beside the example (`build.md` R6).
+- **R76.** When the profile lists a tracker, two keys beside its `parts` say what HERMES does with its work items, each `true` or
+  `false` (decision 0024): `history`, whether HERMES reads them all, with their past, and `dates`, whether its pages say when each will
+  probably end. A list of `parts` says nothing of them.
+  - A tracker of the role "delivery" is always read whole, so `history` is refused there, whatever it says:
+    "product.trackers[0].history: a tracker of role delivery is always read whole". For one of the role "requests" it is `false`
+    without the key: HERMES reads one request at a time (`providers.md` R17).
+  - `dates` is `true` without the key, for a tracker that is read whole. When it is `false`, no page gives the days by which a work item of
+    this tracker will probably leave its state or be closed (`machine-learning.md` R20), and HERMES records none. The rest stays:
+    its releases keep their dates and the load by person its figures, which have their own parts (R48).
+  - What the connector of the tracker cannot do is refused. The connectors of GitLab and of GitHub list the work items of a project; that
+    of Redmine does not, so `true` is refused for both keys: "product.trackers[1].history: the redmine connector does not list its work
+    items", and the same for `dates`. The code that draws the boxes of a tracker (`settings.md` R14) reads there whether its connector lists them.
 
 #### Reading the trackers (lot 1)
 
@@ -1529,6 +1542,10 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   mentions then said no more (`CrossLinksTest.kt::readsTheMentions`), and the boxes of the settings page
   (`SettingsPageTest.kt::showsTheBoxesOfTheParts`, `SettingsPageTest.kt::savesTheParts`). A request tracker put in "To do" is proved with the connector
   that lists its work items (#260).
+- R76: the days given unless the profile says not, whatever the parts (`ProductProfileTest.kt::readsTheDatesOfEachTracker`), what is
+  refused for the role and for the connector (`ProductProfileTest.kt::refusesAHistoryTheConnectorLacks`), and what the boxes know
+  (`ProductProfileTest.kt::saysWhatTheConnectorLists`); no day on the form, in the list nor in "To do", and none recorded
+  (`RemainingTimesTest.kt::saysNothingWithoutTheDates`); the load as it was (`LoadTest.kt::keepsTheLoadWithoutTheDates`).
 - R43: the page of the work items, with equal numbers, a parent, a task, a link and a priority scale that one tracker
   only has (`ProductPagesTest.kt::listsTheItemsOfEveryTracker`), its filter and its export
   (`ProductPagesTest.kt::filtersByTracker`), its counts (`BacklogTest.kt::addsUpTheCounters`); the trackers that a
@@ -1797,6 +1814,8 @@ The profile, in place of `deliveryTracker` and `requestTracker`:
 | `role` | `delivery` or `requests` | `delivery` | one `delivery` at least |
 | `access` | `read` or `write` (R7) | `read` | |
 | `parts` | the parts of the steering it takes part in (R48) | all for `delivery`, `links` for `requests` | one at least, among the table below |
+| `history` | whether HERMES reads all its work items, with their past (R76); a tracker of role `requests` only | `false` | `true` or `false`; `true` only when the connector lists the work items |
+| `dates` | whether the pages say when each of its work items will probably end (R76) | `true` for a tracker read whole | `true` or `false`; `true` only for a tracker read whole |
 | `context` | what differs from the shared conventions (R5) | nothing | the keys below |
 
 | Part | What it covers |
@@ -1897,6 +1916,7 @@ repeated for several.
 | R49, R50 | `core/product/Product.kt` (`linked`, `served`, `single`), `app/Main.kt`, `app/ProductReader.kt`, `app/SyncPage.kt`, `app/DryRun.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `ProductLaunchTest.kt` |
 | R51, R52 | `app/Features.kt` (`Here`), `app/FeaturesPage.kt`, `app/Tips.kt`, `app/AutoRefresh.kt`, `app/RoleGate.kt`, `app/ToDoPage.kt`, `app/BacklogPage.kt` | `FeaturesTest.kt`, `HomePageTest.kt`, `TipsTest.kt`, `AutoRefreshTest.kt`, `ProductPagesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
+| R76 | `core/product/Product.kt` (`trackerBoxes`), `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/RemainingTimes.kt` (`times`), `app/LoadPage.kt` | `ProductProfileTest.kt`, `ProfileFilesTest.kt`, `RemainingTimesTest.kt`, `LoadTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -2192,6 +2212,13 @@ repeated for several.
   0022): the owner's request tracker is another team's work and only followed, but this is their case. The role gives
   the default. What a model learns from is chosen elsewhere (`machine-learning.md` R67). The owner approved the six parts
   and their defaults the same day (#284).
+- **`history` and `dates` say what they do, or are refused** (2026-12-30, #461, R76, decision 0024): as for the parts, a key taken and
+  ignored would look like something that HERMES forgets. So `history: true` waits for a connector that lists, `history` on a tracker of the
+  role "delivery" is refused, as `refreshAfterHours` is on one of the role "requests", and `dates: false` hides the days that the pages give
+  today. Which connector lists is known from the name of the provider, beside what it feeds (R48): the settings need it before any
+  tracker is read. Set aside: a capability of the connector itself (`providers.md` R9), which exists only once the tracker is open.
+- **`dates` leaves the load alone** (2026-12-30, #461, R76): "Load" draws from the same past stays, and a tracker leaves it by its part `load`.
+  The training goes on for the same reason.
 - **What no page can do is refused at start** (2026-12-28, #257, R50; replaces "A part that no page reads yet is refused at
   start", of 2026-12-26, #284): accepted and ignored, a second request tracker would look like one that nobody asks
   anything of. The sentence says what to take out, since the settings form does not edit a product.

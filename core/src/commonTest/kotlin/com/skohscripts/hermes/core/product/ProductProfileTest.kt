@@ -129,6 +129,42 @@ class ProductProfileTest {
         )
     }
 
+    /** [tracker] with these [keys] of its own, as JSON. */
+    private fun keyed(tracker: String, keys: String) = tracker.dropLast(1) + ", $keys}"
+
+    /** product R76: the days of its work items are given for every delivery tracker but one whose key "dates" says not, whatever its parts; "false" is taken for a request tracker too. */
+    @Test
+    fun readsTheDatesOfEachTracker() {
+        fun dates(vararg trackers: String) = parseProduct(product(*trackers)).trackers.map { it.deliveryTracker.dates }
+        assertEquals(listOf(true, true), dates(app, keyed(site, """"parts": ["links"]""")))
+        assertEquals(listOf(false, true), dates(keyed(app, """"dates": false"""), keyed(site, """"dates": true"""), keyed(requests, """"history": false, "dates": false""")))
+        assertEquals(listOf("product.trackers[0].dates: expected true or false"), problems(product(keyed(app, """"dates": "no""""))))
+        // The profile of one tracker has neither key: it lists none.
+        val alone = app.replace("\"name\": \"app\", ", "").replace(", \"access\": \"write\"", "")
+        assertEquals(listOf("deliveryTracker.dates: unknown key"), problems("""{"name": "team-1", "deliveryTracker": ${keyed(alone, "\"dates\": false")}}"""))
+    }
+
+    /** product R76: the history is a choice for a request tracker only, and neither it nor the days are taken from a connector that does not list its work items. */
+    @Test
+    fun refusesAHistoryTheConnectorLacks() {
+        assertEquals(
+            listOf("history", "dates").map { "product.trackers[1].$it: the redmine connector does not list its work items" },
+            problems(product(app, keyed(requests, """"dates": true, "history": true"""))),
+        )
+        for (value in listOf("true", "false")) assertEquals(
+            listOf("product.trackers[0].history: a tracker of role delivery is always read whole"), problems(product(keyed(app, "\"history\": $value"))),
+        )
+    }
+
+    /** product R76: the boxes of a tracker say whether its connector lists its work items, whether HERMES reads them all and whether it gives their days. */
+    @Test
+    fun saysWhatTheConnectorLists() {
+        fun boxes(tracker: String) = trackerBoxes(Json.parseToJsonElement(tracker).jsonObject).let { listOf(it.lists, it.history, it.dates) }
+        assertEquals(listOf(true, true, true), boxes(app))
+        assertEquals(listOf(true, true, false), boxes(keyed(site, """"dates": false""")))
+        assertEquals(listOf(false, false, false), boxes(requests))
+    }
+
     /** product R1: a profile that names its tracker is a product of this one, which may be written. */
     @Test
     fun readsTheProfileOfOneTracker() {
