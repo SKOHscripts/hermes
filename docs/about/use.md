@@ -310,6 +310,11 @@ descendants in every tracker, or both. Its page gives the progress, the burn-up 
 counted once, and says what is missing when a tracker could not be read. "Set aside" takes a release out of the pages
 and keeps it; "Take back" returns it. HERMES writes nothing of it to the trackers.
 
+From version 1.5.0, "Past releases of several trackers", on the same page, offers in one form the milestones that your
+trackers have already closed under one title or one number. A box is ticked when every tracker has that title: untick
+what did not go out together, then "Make the ticked releases". Do it on the first day: the dates of the next releases
+are corrected by those.
+
 From version 1.4.0, HERMES says when a release of the product probably ends, and which tracker decides: "Probably done
 around 2026-04-23, and by 2026-05-12 to be cautious; it is lib that decides, last in 72 % of the trials." It draws the
 same past weeks for every tracker, and the release ends with the last of them. The page gives the dates of each tracker, "By when, really?",

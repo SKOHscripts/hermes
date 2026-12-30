@@ -75,26 +75,38 @@ fun versionNumber(title: String): VersionNumber? = VERSION.findAll(title).map { 
     VersionNumber("$numbers-${stage.lowercase()}$rank", match.value)
 }.toList().distinctBy { it.key }.singleOrNull()
 
-/** Milestones that may be one release (product R29), by the same [version] number or, without one, the same title; to add [to] a product release that has some. */
-class ReleaseProposal(val releases: List<TrackerRelease>, val version: VersionNumber?, val to: ProductRelease?) {
+/**
+ * Milestones that may be one release (product R29), by the same [version] number or, without one, the same title; to add [to] a product release
+ * that has some. HERMES is [sure] when each tracker that has a milestone has one of them, one only, and all have one title.
+ */
+class ReleaseProposal(val releases: List<TrackerRelease>, val version: VersionNumber?, val to: ProductRelease?, val sure: Boolean) {
     val parts: List<ReleasePart> get() = releases.map { it.part }
 
+    /** Whether the title of its milestones is one. */
+    val oneTitle: Boolean get() = releases.distinctBy { compared(it.title) }.size == 1
+
     /** What the release is called when a person confirms it (R68). */
-    val name: String get() = if (version == null || releases.distinctBy { compared(it.title) }.size == 1) releases.first().title else version.text
+    val name: String get() = if (version == null || oneTitle) releases.first().title else version.text
 }
 
-/** The milestones of the [sources] to propose as one release (product R29), given what a person already said, in the [known] product releases. */
-fun releaseProposals(sources: List<ReleaseSource>, known: List<ProductRelease>): List<ReleaseProposal> =
-    sources.filter { it.listed }.flatMap { it.releases }
-        .groupBy { release -> versionNumber(release.title)?.let { "v${it.key}" } ?: "t${compared(release.title)}" }
-        .filter { (key, same) -> key != "t" && same.distinctBy { it.source }.size > 1 && same.any { it.open } }
+/**
+ * The milestones of the [sources] to propose as one release (product R29), given what a person already said, in the [known] product releases:
+ * those of which one is open or, for the [past], those that are all closed and in none yet.
+ */
+fun releaseProposals(sources: List<ReleaseSource>, known: List<ProductRelease>, past: Boolean = false): List<ReleaseProposal> {
+    val all = sources.filter { it.listed }.flatMap { it.releases }
+    val trackers = all.distinctBy { it.source }.size
+    return all.groupBy { release -> versionNumber(release.title)?.let { "v${it.key}" } ?: "t${compared(release.title)}" }
+        .filter { (key, same) -> key != "t" && same.distinctBy { it.source }.size > 1 && same.none { it.open } == past }
         .mapNotNull { (_, same) ->
             val keys = same.map { it.part.key }.toSet()
             val holding = known.map { it to it.parts.map(ReleasePart::key).toSet() }.filter { (_, parts) -> parts.any { it in keys } }
             val kept = holding.filter { !it.first.aside }
-            if (kept.size > 1 || holding.any { it.second.containsAll(keys) }) null
-            else ReleaseProposal(same, versionNumber(same.first().title), kept.singleOrNull()?.first)
+            if (past && holding.isNotEmpty() || kept.size > 1 || holding.any { it.second.containsAll(keys) }) return@mapNotNull null
+            val sure = same.distinctBy { compared(it.title) }.size == 1 && same.size == trackers && same.distinctBy { it.source }.size == trackers
+            ReleaseProposal(same, versionNumber(same.first().title), kept.singleOrNull()?.first, sure)
         }
+}
 
 /** The milestones that the provider shares between projects of the product (product R29) and that no [known] product release has yet: one release each. */
 fun sharedMilestones(sources: List<ReleaseSource>, known: List<ProductRelease>): List<List<TrackerRelease>> {
