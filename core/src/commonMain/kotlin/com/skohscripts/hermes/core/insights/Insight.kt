@@ -18,7 +18,7 @@ import com.skohscripts.hermes.core.queues.queueRules
 
 /** What HERMES can point out (insights § The kinds): three facts, two of which need what waits for what (R17), and the third two trackers (R15), and what [predicts], which passes a gate (R7). */
 enum class InsightKind(val needsLinks: Boolean = false, val needsTwoTrackers: Boolean = false, val predicts: Boolean = false) {
-    K1(needsLinks = true), K2(needsLinks = true), K3(needsTwoTrackers = true), K4(predicts = true), K5(predicts = true), K6(predicts = true), K7(predicts = true), K8(predicts = true);
+    K1(needsLinks = true), K2(needsLinks = true), K3(needsTwoTrackers = true), K4(predicts = true), K5(predicts = true), K6(predicts = true), K7(predicts = true), K8(predicts = true), K10(predicts = true);
 
     /** Whether it is about a theme or a type, which the profile names (R17). */
     val needsSubjects: Boolean get() = this == K7 || this == K8
@@ -37,6 +37,7 @@ enum class Fact(val kind: InsightKind) {
     NEVER_DONE(InsightKind.K6),
     RISES(InsightKind.K7),
     SLOW(InsightKind.K8),
+    DROPS(InsightKind.K10),
 }
 
 /**

@@ -64,7 +64,6 @@ import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.ExampleWord
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
-import com.skohscripts.hermes.core.profile.exampleWords
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.reports.plainText
@@ -159,7 +158,7 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
     fun standing(row: Readiness) = standing(held[row.release].orEmpty(), nearFinal, row.startDate?.toEpochDays(), today)
     val rows = readiness(flow, milestones)
     val spans = rows.map { it.span }
-    return Releases(throughput, rows.sortedWith(RELEASE_ORDER), versionOverlaps(spans), today, samples, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth, holidays, profile.exampleWords().filter { it.key.startsWith("forecast.") }, flow, ::standing, ::readiness)
+    return Releases(throughput, rows.sortedWith(RELEASE_ORDER), versionOverlaps(spans), today, samples, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth, holidays, profile.exampleDays(), flow, ::standing, ::readiness)
 }
 
 /** The team throughput with its measurement period (forecast R16). */

@@ -36,7 +36,7 @@ class InsightsBudgetTest {
         assertTrue(time < 2.seconds, "found in $time")
     }
 
-    /** insights R6, R18: K5 to K8 are replayed over ten years of 10 trackers and 50,000 work items of 200 themes, then computed, in under 60 s. */
+    /** insights R6, R18: K5 to K8 are replayed over ten years of 10 trackers and 50,000 work items of 200 themes, then computed, and K10 in each tracker, in under 60 s. */
     @Test
     fun replaysTenTrackersInTime() {
         val day = LocalDate(2026, 12, 28)
@@ -49,9 +49,14 @@ class InsightsBudgetTest {
             )
             InsightItem(ItemRef("t${number % 10}", item.number), item, subjects = listOf("theme ${number % 200}", "type ${number % 5}").map { InsightSubject(it, it, it, true) })
         }
-        val (cases, time) = measureTimedValue { trends(items, day, publicWorth.keys); trendReplays(items, day, publicWorth.keys) }
+        val (cases, time) = measureTimedValue {
+            trends(items, day, publicWorth.keys)
+            // The end of November, for K10 to have its say.
+            val paces = items.groupBy { it.ref.tracker }.values.map(::Pace).flatMap { it.drop(LocalDate(2026, 11, 20)); it.replays(day) }
+            trendReplays(items, day, publicWorth.keys - InsightKind.K10) + (InsightKind.K10 to paces)
+        }
         assertTrue(cases.values.all { it.isNotEmpty() }, "$cases")
         assertTrue(time < 60.seconds, "found in $time")
-        println("K5 to K8 over 50,000 work items: $time")
+        println("K5 to K8 and K10 over 50,000 work items: $time")
     }
 }

@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 private const val FOLLOW_DAYS = LATER_DAYS
 
 /** The kinds whose button opens a list: no change of the tracker is that of their suggestion (insights R13). */
-private val LISTED_ONLY = setOf(InsightKind.K5, InsightKind.K7, InsightKind.K8)
+private val LISTED_ONLY = setOf(InsightKind.K5, InsightKind.K7, InsightKind.K8, InsightKind.K10)
 
 /** The release that an [InsightOutcome] is about, as it was on the day of the answer: the one of a [tracker], by its address and its project, or that of the [product]. */
 @Serializable
@@ -108,7 +108,7 @@ data class InsightOutcome(
         return when (fact) {
             Fact.DONE_ELSEWHERE -> now.about.ifEmpty { return unknown }.count { it.item.state == WorkItemState.CLOSED }.let { said(it == now.about.size, it, now.about.size) }
             Fact.NEVER_DONE -> waited.ifEmpty { return unknown }.count { it.decided }.let { said(2 * it >= waited.size, it, waited.size) }
-            Fact.GROWS, Fact.RISES, Fact.SLOW -> after(now.all, kind, key, answered)?.let { said(!it.cameTrue, it.count, it.of, it.usual) } ?: unknown
+            Fact.GROWS, Fact.RISES, Fact.SLOW, Fact.DROPS -> after(now.all, kind, key, answered)?.let { said(!it.cameTrue, it.count, it.of, it.usual) } ?: unknown
             else -> waited.ifEmpty { return unknown }.count { one -> one.isDone && (one.doneDay ?: last) <= last }.let { said(it > 0, it, waited.size) }
         }
     }

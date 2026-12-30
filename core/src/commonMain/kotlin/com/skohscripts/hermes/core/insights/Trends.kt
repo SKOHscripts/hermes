@@ -61,7 +61,7 @@ data class InsightSubject(val key: String, val name: String, val label: String, 
 /** The [InsightSubject.key] of the theme of this [name]. */
 fun themeKey(name: String): String = "theme ${compared(name)}"
 
-/** What K5 to K8 counted (insights § The sentences of the signs), over the trackers of [byTracker], each with its figure, `null` for one that has nothing of it. */
+/** What K5 to K8 and K10 counted (insights § The sentences of the signs), over the trackers of [byTracker], each with its figure, `null` for one that has nothing of it. */
 sealed interface Trend {
     val byTracker: Map<String?, Int?>
 
@@ -114,14 +114,15 @@ data class Slow(override val byTracker: Map<String?, Int?>, override val subject
 }
 
 /**
- * What K5 to K8 were worth on 32 public projects (insights § The kinds), read by the functions of this file, the subjects being the labels
- * whose name says one: another condition is another measure.
+ * What K5 to K8 were worth on 32 public projects, and K10 on 137 others (insights § The kinds), read by the functions of this package, the subjects being the
+ * labels whose name says one: another condition is another measure.
  */
 val publicWorth: Map<InsightKind, Reliability> = mapOf(
     InsightKind.K5 to Reliability(Right(186, 237), Right(637, 937)),
     InsightKind.K6 to Reliability(Right(10_286, 11_040), Right(2_459, 3_262)),
     InsightKind.K7 to Reliability(Right(885, 1_332), Right(1_607, 3_703)),
     InsightKind.K8 to Reliability(Right(202, 232), Right(240, 334)),
+    InsightKind.K10 to Reliability(Right(579, 726), Right(3_547, 7_009)),
 )
 
 /**
@@ -161,31 +162,38 @@ internal fun daysRead(kind: InsightKind): Int = when (kind) {
     InsightKind.K6 -> DONE_WITHIN
     InsightKind.K7 -> RISE_DAYS
     InsightKind.K8 -> YEAR + SOON_DAYS
+    InsightKind.K10 -> NEXT_DAYS
     else -> SOON_DAYS
 }
 
 /** The two numbers that say whether the statement of a sign [cameTrue]: a [count], and what it is compared with, [of] or its [usual] number. */
 internal class After(val cameTrue: Boolean, val count: Int, val of: Int = 0, val usual: Double? = null)
 
-/** What the [items] of its trackers say of the statement that a K5, a K7 or a K8 made on a [day] about the subject of that [key] (insights R13), as its replay does; `null` when they are too few to say it. */
+/** What the [items] of its trackers say of the statement that a K5, a K7, a K8 or a K10 made on a [day] about the subject of that [key] (insights R13), as its replay does; `null` when they are too few to say it. */
 internal fun after(items: List<InsightItem>, kind: InsightKind, key: String?, day: Long): After? = Past(items).let { past ->
     when (kind) {
         InsightKind.K5 -> past.afterGrowth(day)
         InsightKind.K7 -> past.afterRise(key.orEmpty(), day)
         InsightKind.K8 -> past.afterSlow(key.orEmpty(), day)
+        InsightKind.K10 -> Pace(items).after(day)
         else -> null
     }
 }
 
 /** A work item by its days, [closed] being `null` while it is open. */
-private class Life(val of: InsightItem, val opened: Long, val closed: Long?) {
+internal class Life(val of: InsightItem, val opened: Long, val closed: Long?) {
     val delivered: Boolean get() = !of.item.notDelivered
     fun openOn(day: Long) = opened <= day && (closed == null || closed > day)
     fun doneWithin(days: Int) = closed != null && closed - opened <= days && delivered
 }
 
+/** The work items by their days: one without a day of opening is not counted, and one closed on an unknown day counts as closed since it was opened. */
+internal fun lives(items: List<InsightItem>): List<Life> = items.mapNotNull { one ->
+    epochDay(one.item.createdAt)?.let { opened -> Life(one, opened, if (one.item.state == WorkItemState.OPEN) null else epochDay(one.item.closedAt) ?: opened) }
+}
+
 /** Days in order, which counts those after one and up to another. */
-private class Days(days: List<Long>) {
+internal class Days(days: List<Long>) {
     private val days = days.sorted()
     private fun until(day: Long) = days.binarySearch { if (it <= day) -1 else 1 }.let { -it - 1 }
     fun within(after: Long, upTo: Long): Int = until(upTo) - until(after)
@@ -193,9 +201,7 @@ private class Days(days: List<Long>) {
 
 /** The work items of one or several trackers as they were on any past day: each function reads a day with what was known on it. What waits for them may be anywhere in the [product]. */
 private class Past(items: List<InsightItem>, private val product: List<InsightItem> = items) {
-    private val all = items.mapNotNull { one ->
-        epochDay(one.item.createdAt)?.let { opened -> Life(one, opened, if (one.item.state == WorkItemState.OPEN) null else epochDay(one.item.closedAt) ?: opened) }
-    }
+    private val all = lives(items)
     private val trackers = items.map { it.ref.tracker }.distinct()
     private val first = all.minOfOrNull { it.opened } ?: Long.MAX_VALUE
     private val known = Days(all.map { it.opened })

@@ -83,10 +83,13 @@ internal fun FlowContent.exampleStakeholders(profile: Profile, viewer: Viewer?) 
     }
 }
 
-/** The days off of the example that the projected ends skip (forecast R16). */
-internal fun FlowContent.exampleDaysOff(days: List<ExampleWord>) {
+/** The days off of this profile that come from the example. */
+internal fun Profile.exampleDays(): List<ExampleWord> = exampleWords().filter { it.key.startsWith("forecast.") }
+
+/** The [days] off of the example that a figure counts, in the sentence [said]: those that the projected ends skip (forecast R16), or those of a pace that drops (insights K10). */
+internal fun FlowContent.exampleDaysOff(days: List<ExampleWord>, said: String = "readiness.exampleDays") {
     if (days.isEmpty()) return
-    p { +message("readiness.exampleDays", days.joinToString(", ") { if (it.key == "forecast.holidayCountry") message("readiness.exampleDays.country", it.text) else it.text }) }
+    p { +message(said, days.joinToString(", ") { if (it.key == "forecast.holidayCountry") message("readiness.exampleDays.country", it.text) else it.text }) }
 }
 
 /** The [labels] that a plan adds and that the project does not have, or why its labels are [unread] (dry-run R8). */

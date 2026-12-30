@@ -671,6 +671,12 @@ other signs, from the same version on, need 60 work items only: more is opened t
 nor waits for are so old that yours are hardly ever done from that age on; a theme or a type brings far more new work
 items than usual in 4 weeks; the work items of a theme or a type are done within 90 days less often than the others.
 Their buttons open the list of the work items to look at, or tick the oldest ones, for you to give them a release.
+A fifth sign, from version 1.5.0 too, reads the pace of each tracker: far fewer work items were done in 3 weeks than three of
+the 26 weeks before usually bring. On public projects, the next 4 weeks stayed under the usual pace 80 times of 100, and 51 without this
+sign. Look at what holds the work, in the panel "Team flow" where HERMES leads you, and plan less for the next 4 weeks.
+It does not say that a release will be late: it was not so on these projects. HERMES says when the pace dropped at the same
+time last year too, and how many days off your profile has in these weeks. It says nothing from 22 November to 23 January, as
+work stops at the end of a year, and needs 60 work items and 29 weeks of past in the tracker.
 HERMES says how often each sign was right, on your project once it has seen 20 cases there, on public projects before; a
 sign is not shown where it is right less than once in two, or no more often than without it. Each insight gives the fact
 with its figure, what it changes, what HERMES suggests, and the work items that it comes from. From version 1.5.0, when
@@ -690,7 +696,7 @@ one is said to hold the others, how many insights the page shows, and the checks
 their list or under the figures of the release, the insights that are about what they list ("Themes": the themes that rise
 or take longer; "Product": those about two trackers or more): two at most, or
 what `insights.perPage` says (0 for none), each with its fact, what HERMES suggests and its first button. The weekly
-report proposes 3 of them, the four signs of version 1.5.0 after the others, each with a link "Remove": the choice is
+report proposes 3 of them, the five signs of version 1.5.0 after the others, each with a link "Remove": the choice is
 in the address of the report, and a shared view shows none.
 
 The "Load" page, from version 1.5.0, answers one question: can what is assigned fit in the next weeks, and if not, what can be
