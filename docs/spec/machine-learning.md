@@ -497,7 +497,7 @@ and a person applies.
   same title, HERMES says "Same title as #<n>" on its form and in "Categorise"; "Not the same" is remembered. Both
   compare texts and learn nothing: they are there with learning on or off. HERMES closes and merges nothing, and links two work items only
   on "Link", also between two trackers, as "related" (`product.md` R24, R72). Under a list with 3 closed ones or more, a sentence says how long most of them took: it is a count, no forecast. A line has "Put in “To do”" too, when its tracker is not in "To do" (`work-queues.md` R43). It compares 50,000 texts at most, fewer with less memory than 1 GB, and
-  says what it leaves out (`product.md` R77). (The list shown by itself and the "probable duplicate" by closeness were measured and not built: § Decisions and pitfalls.)
+  says what it leaves out (`product.md` R77). When HERMES stops while it reads them in the background, the reading ends at once. (The list shown by itself and the "probable duplicate" by closeness were measured and not built: § Decisions and pitfalls.)
 - **R31.** (ML11) When a request has a subject and no work item, its row on the links page leads to the same search, "Look for
   similar work", asked with its subject, in the tracker that this page covers (`product.md` R49). A request that HERMES reads whole (`product.md` R77) is asked with all its
   text, in every tracker, as R30 does. "Link" beside a work item of the tracker of this page gives it to the
@@ -1961,9 +1961,9 @@ the others are planned.
 - R29: the work items whose words are counted (`SuggestionsTest.kt::readsTheLatestWorkItems`).
 - R18: when the suggested values that were learned still serve (`SuggestionsPageTest.kt::learnsAgainOnceItIsWorthIt`).
 - R30: the closest of each tracker, open, closed or both, by a work item or by a title, as many as asked; a title that many bear still counts, a line of a
-  form does not, nor a word that tells nothing; no text read again when none has changed; each condition of the same title; the search and the lines with nothing recorded nor learned; "Link", held back by a dry run and
+  form does not, nor a word that tells nothing; no text read again when none has changed; a reading that ends as soon as it is cut; each condition of the same title; the search and the lines with nothing recorded nor learned; "Link", held back by a dry run and
   not sent twice; "Not the same", remembered and taken back; what each right opens (`SimilarWorkTest.kt::findsTheClosestWork`, `SimilarWorkTest.kt::findsTheClosestOfOneTracker`,
-  `SimilarWorkTest.kt::leavesOutWordsThatTellNothing`, `SimilarWorkTest.kt::readsTheTextsOnce`,
+  `SimilarWorkTest.kt::leavesOutWordsThatTellNothing`, `SimilarWorkTest.kt::readsTheTextsOnce`, `SimilarWorkTest.kt::endsWhenItIsCut`,
   `SimilarWorkTest.kt::keepsATitleThatManyBear`, `SimilarWorkTest.kt::saysTheSameTitle`, `SimilarWorkTest.kt::forgetsAnOldClosing`,
   `SimilarWorkTest.kt::saysNothingInACrowd`, `SimilarWorkPageTest.kt::findsFromATitle`, `SimilarWorkPageTest.kt::linksInTheTracker`,
   `SimilarWorkPageTest.kt::findsInTheProduct`, `RequestLinksTest.kt::findsFromEitherSide`, `RequestLinksTest.kt::linksFromTheSearch`, `SimilarWorkPageTest.kt::searchesATrackerOfTheLinksAlone`, `SimilarWorkPageTest.kt::saysTheSameTitle`, `SimilarWorkPageTest.kt::opensToWhoMayRead`); in time, a page leaving many work items to the background
@@ -2162,6 +2162,8 @@ planned.
 - `SameWorkPages.kt` of `app`: `Drawn` keeps what is drawn from the cached work items until they or the day change, here and for `product.md` R21.
 - `SimilarWorkPage.kt` of `app`: `SimilarWorks`, which `Insights` holds and `followInsights` reads again in the background, gives the search and the
   same titles that nobody answered; `similarWorkPage` is the page and the answers, `sameTitle` the line of "Categorise" and of the form.
+- With 20,000 requests, that reading takes about 5 s after each start. `SimilarWork` asks before each text and each title whether somebody still waits for
+  it, as the training of the suggested values does: without it, a stop waited 5 s, then went on without its end and printed a trace.
   `answersWithin` of `ProductLinks.kt` reads the answers about one tracker, `triageAddress` of `CategorisationPage.kt` the address to come back to.
 
 ### The record of a refresh, as built

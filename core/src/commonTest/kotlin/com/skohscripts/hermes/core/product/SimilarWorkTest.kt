@@ -7,6 +7,7 @@ import com.skohscripts.hermes.core.profile.DependencySettings
 import com.skohscripts.hermes.core.profile.parseProfile
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -99,6 +100,26 @@ class SimilarWorkTest {
         assertEquals(listOf("#2 #1") to emptyList(), first.titles() to edited.titles())
         assertEquals(WorkItemState.CLOSED to "2.0", edited.items.getValue(ref("#1")).let { it.state to it.milestone })
         assertNotSame(first.texts, SimilarWork(with(null, "Another text."), first).texts)
+    }
+
+    /** machine-learning R30: a reading that is cut ends at once, while it reads the texts as while it looks for the same titles. */
+    @Test
+    fun endsWhenItIsCut() {
+        val items = (OTHERS + (1L..9L).map { item("#$it", "The editor crashes at the start", "Case $it") }).toMap()
+        var asked = 0
+        val whole = SimilarWork(items) { asked++ }
+        val each = asked
+        assertTrue(each >= 2 * items.size, "$each for ${items.size} texts")
+        // The texts of before leave the titles alone to look for.
+        asked = 0
+        SimilarWork(items, whole) { asked++ }
+        assertTrue(asked in 9 until each, "$asked")
+        class Cut : RuntimeException()
+        for (last in listOf(1, items.size + 1, each)) {
+            asked = 0
+            assertFailsWith<Cut> { SimilarWork(items) { if (++asked == last) throw Cut() } }
+            assertEquals(last, asked)
+        }
     }
 
     /** machine-learning R30: the title counts even when many work items bear it, the lines of a form do not. */

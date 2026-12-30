@@ -34,6 +34,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -73,7 +74,7 @@ internal class SameTitle(val ref: ItemRef, val item: WorkItem, val refused: Bool
 internal class SimilarWorks(val product: List<Reached>, private val store: LocalStore, today: () -> LocalDate) {
     val trackers: List<Reached> = product.filter { it.isCompared }
     val links = ConfirmedLinks(product, store)
-    private val texts = Drawn<SimilarWork>(trackers, store, today, searchedAtMost()) { items, _, before -> SimilarWork(items, before, OwnWriting(product.map { it.profile })) }
+    private val texts = Drawn<SimilarWork>(trackers, store, today, searchedAtMost()) { items, _, before -> SimilarWork(items, before, OwnWriting(product.map { it.profile })) { ensureActive() } }
 
     /** How many work items it leaves out. */
     val older: Int get() = texts.older
