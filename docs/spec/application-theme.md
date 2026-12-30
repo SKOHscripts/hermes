@@ -259,7 +259,7 @@ no value of its own and nothing fetched from elsewhere.
 
   | Table | Always | Rank 2 | Rank 3 | Rank 4 | Rank 5 |
   |---|---|---|---|---|---|
-  | "Work items" | box, number, title | state, edit, the chance to be closed, "To do" | priority, milestone | theme, assignee | other labels, updated, the tracker when the product has several |
+  | "Work items" | box, number, title | state, edit, the chance to be closed | priority, milestone | theme, assignee | other labels, updated, the tracker when the product has several |
   | "Releases" | title, progress, edit | risk, projected end | due date | remaining, cautious date | the tracker when the product has several |
   | "Themes" | name, progress, edit | open | by state | the tracker when the product has several | |
   | "Categorise" | work item, fix | score | the tracker when the product has several | author, created | |
@@ -269,7 +269,7 @@ no value of its own and nothing fetched from elsewhere.
   | "Product", waiting | item, blocked by, days | state, release | assignee | | |
   | the releases of the product | name, probable end | progress, remaining, due date | scope growth | state | trackers |
   | the trackers of a product release | tracker, cautious date, ends last | remaining, median date | | | |
-  | "Report", period statistics | indicator, change; this period when the product has one tracker | previous period; this period, with the part of each tracker, when it has several | | | |
+  | "Report", period statistics | indicator, change | this period, previous period | | | |
   | "Report", slices | days; created and closed when the product has one tracker | created and closed, with the part of each tracker, when it has several | | | |
   | "Report", ongoing releases | release, risk | projected end | due date, cautious date, remaining, the tracker when the product has several | | |
 

@@ -486,9 +486,8 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
 
     blockHeading(tracker, message("report.statistics"))
     fun <R> column(name: String, kind: Kind, rank: Int? = null, cell: FlowContent.(R) -> Unit) = Column(message("report.column.$name"), kind, rank, cell = cell)
-    // The parts of the trackers need the whole row of a phone.
-    val parted = 2.takeIf { product != null }
-    fun value(name: String, rank: Int?, of: (Indicator) -> Double?) = column<IndexedValue<Indicator>>(name, Kind.TEXT, rank) { (index, indicator) ->
+    // The change, with its words, needs what the indicator leaves of the row of a phone.
+    fun value(name: String, of: (Indicator) -> Double?) = column<IndexedValue<Indicator>>(name, Kind.TEXT, 2) { (index, indicator) ->
         span(MONO) { +figure(indicator, of(indicator)) }
         // A tracker without lead time has no part in the median.
         parts(split { place -> product!!.parts[place].stats.indicators[index].let { part -> figure(part, of(part)).takeUnless { of(part) == null && part.key == "lead" } } })
@@ -496,7 +495,7 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
     dataTable(
         listOf(
             column("indicator", Kind.MAIN) { (_, indicator) -> +message("report.indicator.${indicator.key}") },
-            value("value", parted) { it.value }, value("previous", 2) { it.previous },
+            value("value") { it.value }, value("previous") { it.previous },
             // A change for the worse is the one to look at (application-theme R8).
             column("change", Kind.TEXT) { (_, indicator) -> change(indicator).let { if (it.endsWith(message("report.change.worse"))) chip(it, "watch") else +it } },
         ),
@@ -511,6 +510,8 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
     product?.let { weights(it) }
 
     blockHeading(tracker, message("report.throughput"))
+    // The parts of the trackers need the whole row of a phone.
+    val parted = 2.takeIf { product != null }
     fun bars(name: String, of: (Slice) -> Int) = column<IndexedValue<Slice>>(name, Kind.PROGRESS, parted) { (index, slice) ->
         bar(100 * of(slice) / stats.slicePeak, "${of(slice)}", message("report.column.$name"))
         parts(split { place -> "${of(product!!.parts[place].stats.slices[index])}" })

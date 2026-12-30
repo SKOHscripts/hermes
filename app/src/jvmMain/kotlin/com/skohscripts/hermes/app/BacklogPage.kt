@@ -451,7 +451,6 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
         fun FlowContent.lacking(one: BacklogModel, item: WorkItem, value: String) {
             if (!one.aside && item.state == WorkItemState.OPEN && value in one.scores.getValue(item.number).missing) chip(message("backlog.missing"), "short") else absent()
         }
-        fun FlowContent.toDo(one: BacklogModel, item: WorkItem) = model.taking?.offer(this, one.of.ref(item.number), item, shared = true)
         val columns = listOfNotNull(
             Column(
                 message("bulk.all"), Kind.CHECK,
@@ -501,8 +500,8 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
                         val by = listOf(comment.author, comment.day).filter { it.isNotEmpty() }.joinToString(", ")
                         under { +(if (by.isEmpty()) message("hierarchy.lastComment.bare", comment.excerpt) else message("hierarchy.lastComment", by, comment.excerpt)) }
                     }
-                    // Beside "Edit", a column "To do" would make the card scroll sideways (application-theme R16).
-                    if (row.of.aside && written.isNotEmpty() && model.taking?.offers(row.ref, row.item) == true) under { toDo(row.of, row.item) }
+                    // A column "To do" would make the card scroll sideways (application-theme R16).
+                    if (row.of.aside) model.taking?.takeIf { it.offers(row.ref, row.item) }?.let { under { it.offer(this, row.ref, row.item, shared = true) } }
                     // It has no form that would lead there.
                     if (row.of.aside && row.of.of.isCompared && viewer.searches()) under {
                         a(href = similarAddress(row.ref)) {
@@ -553,7 +552,6 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
             column("edit", Kind.ACTIONS, 2, cell = ofItem { one, item ->
                 if (one.writes) a(href = address(filter, "${one.of.workItems}/${item.number}/edit")) { rowAction(message("backlog.column.edit"), message("backlog.edit", "${one.of.ref(item.number)}")) }
             }).takeIf { written.isNotEmpty() },
-            Column<InventoryRow>(message("nav.toDo"), Kind.ACTIONS, 2, cell = ofItem { one, item -> if (one.aside) toDo(one, item) }).takeIf { model.taking != null && written.isEmpty() },
         )
         dataTable(columns, model.rows, caption = message("backlog.caption", shown.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }))
         if (filter.soonest || model.chances.isNotEmpty()) chancesNote()

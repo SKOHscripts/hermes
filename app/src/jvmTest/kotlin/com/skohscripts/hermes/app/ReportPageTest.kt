@@ -303,11 +303,11 @@ class ReportPageTest {
         page("/report") { html -> assertEquals("None.", section(html, "To raise (0): the work items labelled to-raise")) }
     }
 
-    /** application-theme R16: on a phone the statistics keep the indicator, the period and the change, and the ongoing releases their name and their risk; the slices have nothing to fold, their bars leave. */
+    /** application-theme R16: on a phone the statistics keep the indicator and the change, and the ongoing releases their name and their risk; the slices have nothing to fold, their bars leave. */
     @Test
     fun foldsItsTables() = page("/report") { html ->
         fun columns(heading: String) = Regex("<th[^>]* class=\"([^\"]*)\"[^>]*>([^<]*)</th>").findAll(html.substringAfter("<h2>$heading").substringBefore("</thead>")).map { "${it.groupValues[2]}: ${it.groupValues[1]}" }.toList()
-        assertEquals(listOf("Indicator: col-main", "This period: col-text", "Previous period: col-text fold-2", "Change: col-text"), columns("Period statistics"))
+        assertEquals(listOf("Indicator: col-main", "This period: col-text fold-2", "Previous period: col-text fold-2", "Change: col-text"), columns("Period statistics"))
         assertEquals(listOf("Days: col-main", "Created: col-progress", "Closed: col-progress"), columns("Created and closed, by slice of 7 days"))
         assertEquals(
             listOf("Release: col-main", "Due date: col-date fold-3", "Projected end: col-date fold-2", "Cautious date (P85): col-date fold-3", "Remaining: col-number fold-3", "Risk: col-text"),

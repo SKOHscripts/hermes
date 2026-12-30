@@ -1597,7 +1597,8 @@ class ProductPagesTest {
                 assertTrue(picked in visible(alone) && "Not in this page" !in visible(alone) && "Tracker: site" in visible(alone), visible(alone))
                 assertEquals(listOf("app" to false, "lib" to false, "site" to true), boxes(alone))
                 for (none in listOf("class=\"insights\"", "class=\"segmented\"", "missing", "/edit", "id=\"bulk-edit\"", "name=\"item\" value=\"site#12\" aria-label=\"Select")) assertFalse(none in alone, "$none\n$alone")
-                assertEquals(listOf("Put in “To do”", "Put in “To do”"), list(alone).map { it.getValue("To do") })
+                // No column of its own: the card would scroll sideways.
+                assertTrue(list(alone).all { "To do" !in it && "Put in “To do”" in it.getValue("Title") }, alone)
                 assertTrue("href=\"/work-items/similar?item=site%2312\" aria-label=\"Look for work similar to site#12\"" in alone && "similar?item=" !in plain, alone)
             }
 
@@ -1616,7 +1617,8 @@ class ProductPagesTest {
             assertEquals(1, Regex("<form action=\"/to-do/taken\"").findAll(both).count())
             assertEquals(listOf("/work-items/app/12/edit", "/work-items/app/13/edit", "/work-items/app/14/edit"), Regex("href=\"([^\"?]*/edit)").findAll(both).map { it.groupValues[1] }.distinct().toList())
             assertEquals(HttpStatusCode.SeeOther, client.form("/to-do/taken", "answer" to "take", "back" to "/work-items?tracker=site", "item" to "site#12").status)
-            assertEquals(listOf("in “To do”", "Put in “To do”"), list(client.page("?tracker=site")).map { it.getValue("To do") })
+            assertEquals(listOf(false, true), list(client.page("?tracker=site")).map { "Put in “To do”" in it.getValue("Title") })
+            assertTrue("in “To do”" in list(client.page("?tracker=site"))[0].getValue("Title"))
 
             val all = "?tracker=app&tracker=lib&tracker=site"
             assertTrue("Tracker: all" in visible(client.page(all)) && items(client.page(all)).size == 6)
@@ -2761,7 +2763,19 @@ class ProductPagesTest {
             assertEquals(listOf("see the list", "–", "–"), rows[0].drop(4))
             assertEquals(listOf("3", "1", "2.0 · 2026-04-01"), rows[1].drop(4))
             // lib takes no part in the links, and app lists no work item: neither has its waits here.
-            assertTrue("No work item waits for another tracker." in visible(html) && "Not in this list, by the profile: app, lib." in visible(html), visible(html))
+            assertTrue("No work item waits for another tracker." in visible(html) && "The work items of these trackers that wait are not listed, by the profile: app, lib." in visible(html), visible(html))
+        }
+    }
+
+    /** product R26: a tracker whose work items are left out of the table is named under it, not under the table of the trackers, and says what is left out, as the table may name it as a blocker. */
+    @Test
+    fun saysWhoseWaitsAreLeftOut() {
+        val product = productOf(example, tracker("app"), tracker("lib", """, "parts": ["links"]"""), tracker("site"))
+        pages(product, reached(product)) { client ->
+            holdTheWaits()
+            val html = client.get("/product").bodyAsText()
+            assertEquals(listOf("lib#12 Item 12 of lib"), table(html, "Waiting for another tracker").map { it[1] })
+            assertTrue("The work items of these trackers that wait are not listed, by the profile: lib." in visible(html.substringAfter("<caption>Waiting for another tracker").substringAfter("</table>")), visible(html))
         }
     }
 
