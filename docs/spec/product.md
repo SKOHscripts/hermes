@@ -638,8 +638,8 @@ taken alone.
   - With learning on, a last column gives the chance that the blocker is closed within 6 months, where it is shown for its tracker
     (`machine-learning.md` R71), and "–" elsewhere; there is no such column when no blocker has one, nor in the report, which shows the same table.
   - Without a row, the section says "No work item waits for another tracker."
-  - The section names the trackers whose work items it leaves out, by the parts they have not: "Not in this list, by
-    the profile: <names>."
+  - Under the table, the section names the trackers whose work items it leaves out, by the parts they have not: "The work items of
+    these trackers that wait are not listed, by the profile: <names>." The table may name one of them all the same, as a blocker.
 
 #### Subjects, releases and people of the product (lot 2)
 
@@ -1543,7 +1543,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   and a request, related in the description of either (`RequestLinksTest.kt::relatesAWorkItemToAPastRequest`,
   `RequestLinksTest.kt::writesInTheRequest`), a block either way (`RequestLinksTest.kt::blocksBetweenAWorkItemAndARequest`), two requests
   (`RequestLinksTest.kt::linksTwoRequests`), and the line of a related item where it changes nothing else (`DependenciesTest.kt::addsOneLineForARelatedItem`).
-- R26: the waiting list (`ProductPagesTest.kt::listsWhatWaitsForAnotherTracker`).
+- R26: the waiting list (`ProductPagesTest.kt::listsWhatWaitsForAnotherTracker`, `ProductPagesTest.kt::saysWhoseWaitsAreLeftOut`).
 - R70: what a tracker holds stays when the answer is taken back (`ConfirmedLinksTest.kt::leavesWhatItWrote`).
 - R72: the forms, a work item named, one already answered, a reader and what is refused (`ConfirmedLinksTest.kt::saysALinkByHand`).
 - R73: whole texts compared: the table, its row of dashes, Windows line ends, a section written by hand with each kind of

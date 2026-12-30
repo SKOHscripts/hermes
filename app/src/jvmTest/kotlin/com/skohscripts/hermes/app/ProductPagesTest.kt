@@ -2761,7 +2761,19 @@ class ProductPagesTest {
             assertEquals(listOf("see the list", "–", "–"), rows[0].drop(4))
             assertEquals(listOf("3", "1", "2.0 · 2026-04-01"), rows[1].drop(4))
             // lib takes no part in the links, and app lists no work item: neither has its waits here.
-            assertTrue("No work item waits for another tracker." in visible(html) && "Not in this list, by the profile: app, lib." in visible(html), visible(html))
+            assertTrue("No work item waits for another tracker." in visible(html) && "The work items of these trackers that wait are not listed, by the profile: app, lib." in visible(html), visible(html))
+        }
+    }
+
+    /** product R26: a tracker whose work items are left out of the table is named under it, not under the table of the trackers, and says what is left out, as the table may name it as a blocker. */
+    @Test
+    fun saysWhoseWaitsAreLeftOut() {
+        val product = productOf(example, tracker("app"), tracker("lib", """, "parts": ["links"]"""), tracker("site"))
+        pages(product, reached(product)) { client ->
+            holdTheWaits()
+            val html = client.get("/product").bodyAsText()
+            assertEquals(listOf("lib#12 Item 12 of lib"), table(html, "Waiting for another tracker").map { it[1] })
+            assertTrue("The work items of these trackers that wait are not listed, by the profile: lib." in visible(html.substringAfter("<caption>Waiting for another tracker").substringAfter("</table>")), visible(html))
         }
     }
 

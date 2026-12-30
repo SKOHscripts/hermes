@@ -174,8 +174,8 @@ internal fun FlowContent.waitingTable(rows: List<WaitingRow>, notHere: List<Stri
         column("product.column.days", Kind.NUMBER) { +(it.wait.days?.toString() ?: NO_VALUE) },
         column("notBefore.chances", Kind.NUMBER, 2) { +(it.closesSoon?.let { chance -> message("notBefore.chance", chance) } ?: NO_VALUE) }.takeIf { chances },
     )
-    leftOut()
     dataTable(columns, rows, caption = message("product.waiting"), id = "waiting")
+    leftOut()
     if (chances) chancesNote()
     note { +message("product.waiting.note") }
 }
