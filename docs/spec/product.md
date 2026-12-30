@@ -1090,7 +1090,8 @@ taken alone.
     The line of a run ends its source with " · <name>", and its work items are written as in R3. The 2,000 newest
     entries are those of the trackers shown, taken together.
   - "What HERMES sees" (`insights.md` R15) covers the trackers whose parts hold `backlog`, and has no filter "Tracker":
-    a chain may go from one to another, and each insight names those it is about.
+    a chain may go from one to another, and each insight names those it is about. Of one that is not in "To do" while another is, it says
+    only what concerns the others.
 - **R44.** (lot 1, then 2) When `GET /product` is requested, HERMES answers the page "Product · HERMES", in this order:
   the trackers (name, provider, access, last reading, open items, closed in the last 4 weeks, next release); "Waiting
   for another tracker" (R26); the product releases with their dates (R29, R33); "To confirm" (R21, R27, R29 and, for

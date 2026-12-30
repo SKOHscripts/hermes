@@ -36,7 +36,9 @@ Of lot 1, two things wait for another change:
 - On a GitHub repository that HERMES only reads, alone in its product, K1 and K2 are not checked: a refresh reads the
   links of the trackers in a product of several only (`product.md` R18). The page says so (R17).
 
-Tickets: #256, #221 (K10), #273 (lot 1).
+What HERMES says of a tracker that is followed (a part of R15) came on 2026-12-30 too (#461).
+
+Tickets: #256, #221 (K10), #273 (lot 1), #461.
 
 Decisions: [0020](../decisions/0020-show-what-the-person-does-not-see.md),
 [0018](../decisions/0018-corrected-dates-and-origin-of-figures.md) (origin of the figures),
@@ -264,6 +266,22 @@ changes, what to do, and how often it was right. The person reads five lines, an
     are not in it. Each insight gives the figure of each tracker that it covers. K10 is computed in each tracker alone, and
     makes one insight for each where the pace drops: a pace is that of the people who work there. A theme or a type of two trackers is the same one as `product.md`
     R27, its answers included, and R16 say.
+  - **A tracker that is followed** is one whose `parts` leave `queues` out while another tracker of the product has it: the team does not
+    work there. HERMES says of it what concerns the work items of the others, those taken in "To do" from it among them, and suggests
+    nothing that only the team of that tracker could do. Where no tracker of the product is in "To do", nothing says who works where, and
+    every kind is looked for in each.
+    - *K1* is about one of its work items when it holds 3 work items of the others or more, which alone are counted and named. One of the
+      others holds its work items as it holds any.
+    - *K2* is about what a work item of the others waits for; a circle has one of the others at least. *K3* is about the open work items of
+      the others that are done there, and not the other way round.
+    - *K7* covers it as any other tracker: it counts what comes in, and asks to look for a cause.
+    - *K10* is looked for there when an open work item of the others waits for one of its own that is open. What it says and what it was worth
+      are the same, and what it suggests is not (§ The sentences of the signs).
+    - *K4, K5, K6 and K8* are not looked for there, and what they count in the others leaves it out. A release of the product that is made
+      there in part has its K4, which moves the work items of the others alone.
+    - "What HERMES checks" says it under each of these kinds, under K4 for a tracker that is in "Releases" only: "lib: Not looked for: this tracker is not in “To do”, and only the team that works
+      in it could act.", and under K10 "lib: Not looked for: this tracker is not in “To do”, and none of your open work items waits for one of
+      its own."
 
 #### Bounds (lots 1 and 2)
 
@@ -297,6 +315,7 @@ changes, what to do, and how often it was right. The person reads five lines, an
     - K6: 20 work items that were still open after 180 days, opened 360 days ago or more. A project of 360 days or more where
       fewer than 10 open ones are 180 days old is checked without them: it has nothing of that age to point out.
     - K8: a subject with 20 work items opened 90 days ago or more, in the 2 years that are read, and 20 without it.
+  - A tracker that is followed has its own lines (R15).
   - K10 needs, in each tracker, what says its usual pace. The line names each tracker that lacks it: "Not checked: the usual pace
     needs 60 work items, and 29 weeks of past with work done in 4 of them at least." From 22 November to 23 January, it says "Not
     checked from 22 November to 23 January: this sign was not measured at the end of a year.", for a tracker alone when its
@@ -543,6 +562,15 @@ So they weigh a suggestion when it takes work out of a release (R5):
 About several work items, a sentence gives their number in place of their references; a list names 5 of them, then the
 number of the others.
 
+When the work item that the others wait for is of a tracker that is followed (R15), what HERMES suggests is something else; the rest of
+the sentences is the same:
+
+| Fact | One work item waits | Several wait |
+|---|---|---|
+| K1 | | Ask the team of lib#8 when it will be done, put it in “To do” if you do it yourselves, or remove the link if it no longer holds. |
+| K2, a release that ends before | as above | Move them after lib#8, or remove the links. |
+| K2, postponed | Put app#9 off too, ask the team of lib#8 when it will be taken up again, or remove the link. | Put these work items off too, ask the team of lib#8 when it will be taken up again, or remove the links. |
+
 When the trials weigh the suggestion (R5), "What it changes" goes on with one of these:
 
 | Effect | What it says |
@@ -582,6 +610,7 @@ HERMES does not compute."
 | K8 | "reports" takes longer: 28 % of its work items are done within 90 days, for 64 % of the others. | At the pace of the others, 15 more of its 42 work items of the last 2 years would have been done within 90 days. | Cut the work items of "reports" smaller, or plan them earlier. |
 | K10 | The pace drops: 4 work items done in 3 weeks, for 12 usually. With several trackers, "The pace drops in hermes: 4…"; when it did so a year before too, "The pace drops, as last year at the same time: 4…". | The next 4 weeks usually stay under the usual pace too. It does not say that a release will be late: on public projects, releases were not late more often after such a drop. With days off: "3 of the 15 working days of these weeks were off in the profile." | Look at what holds the work, its bottlenecks and its stuck work items, and plan less for the next 4 weeks. |
 | K10, no workflow state in the profile | the same | the same | Look at what holds the work, and plan less for the next 4 weeks. |
+| K10, a tracker that is followed (R15) | the same | the same | Expect less from it for the next 4 weeks: 3 of your open work items wait for one of its own. |
 
 The release is a link to its page, and bears the name of its tracker when the product has several, on the buttons too: the
 releases of one version often have the same name in each tracker.
@@ -641,7 +670,8 @@ wait for: one change then ends the insight for all of them.
 "Remove the link" stands in "Where this comes from", beside each work item that waits directly for another one of the
 insight, whatever the fact, when the form can remove the link: HERMES may write descriptions there, and that of the work
 item names the blocker, of the same tracker. The panel is open when it holds the only buttons. Where no form can be sent
-(R10), the link "Open #8 in the tracker" takes the place of the button; for K2, not done, and a circle, it stands above
+(R10), the link "Open #8 in the tracker" takes the place of the button, as it does for a K1, and for a K2 of several work items, whose blocker is
+of a tracker that is followed (R15), even one that HERMES writes to; for K2, not done, and a circle, it stands above
 the panel and leads to the first work item that waits.
 
 K6 ticks the work items of the trackers that HERMES may write to; without one, or without the right, the link to the list
@@ -803,7 +833,12 @@ What this says of each kind:
   (`LateReleasesPageTest.kt::namesTheTrackerOfARelease`); a sign of the whole product, and one that a tracker shows
   alone (`TrendsTest.kt::readsTheProductThenItsTrackers`, `TrendsPageTest.kt::givesTheFigureOfEachTracker`); the pace of each
   tracker, up to the last whole day before it was read (`TrendsPageTest.kt::readsThePaceOfEachTracker`); what leaves
-  a release of the product, by tracker (`SignsTest.kt::movesOutOfTheTrackersThatDecide`).
+  a release of the product, by tracker (`SignsTest.kt::movesOutOfTheTrackersThatDecide`). A tracker that is followed: its work items
+  (`InsightsTest.kt::marksWhatIsFollowed`), the facts (`InsightKindsTest.kt::saysOfAFollowedTrackerWhatConcernsTheOthers`), what K5 to K8
+  read (`TrendsTest.kt::readsOnlyWhatComesInWhereItFollows`), what is suggested for a K2 and where its button leads
+  (`InsightsPageTest.kt::movesOnlyYourOwnWork`), a release of the product
+  (`LateProductReleasesPageTest.kt::movesNothingOfAFollowedTracker`), and the page, K10 included, with what is not looked for and why, a product
+  without any tracker in "To do", in French too (`TrendsPageTest.kt::asksNothingOfAFollowedTeam`).
 - R17: the page is the same without learning (`InsightsPageTest.kt::worksWithoutLearning`); what was not checked
   (`InsightsPageTest.kt::saysWhatWasNotChecked`, `InsightsPageTest.kt::followsTheLinksBetweenTrackers`,
   `InsightsTest.kt::saysWhyTheLinksAreNotKnown`, `LateReleasesPageTest.kt::saysWhyNothingIsPredicted`,
@@ -949,7 +984,7 @@ a day, as `GET /product/releases/<id>` does. What the page does not offer is lef
 | R7 to R9 | `core/insights/InsightGate.kt`, `core/insights/Trends.kt`, `core/insights/Pace.kt`, `core/learning/CorrectedDates.kt`, `app/InsightSigns.kt` | `InsightGateTest.kt`, `TrendsTest.kt`, `PaceTest.kt`, `CorrectedDatesTest.kt`, `LateReleasesPageTest.kt`, `LateProductReleasesPageTest.kt`, `TrendsPageTest.kt` |
 | R11, R12 | `core/insights/InsightAnswers.kt`, `storage/LocalStore.kt`, `app/InsightsPage.kt` | `InsightAnswerTest.kt`, `StorageTest.kt`, `InsightsPageTest.kt` |
 | R13 | `core/insights/Outcomes.kt`, `core/insights/Trends.kt`, `storage/LocalStore.kt`, `app/InsightOutcomes.kt` | `InsightAnswerTest.kt`, `StorageTest.kt`, `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `LateProductReleasesPageTest.kt`, `TrendsPageTest.kt` |
-| R15 to R18 | `core/insights/Insight.kt`, `core/insights/Facts.kt`, `core/insights/Signs.kt`, `core/insights/Trends.kt`, `core/insights/Pace.kt`, `app/InsightSigns.kt`, `app/ProductDates.kt` | `InsightsTest.kt`, `InsightKindsTest.kt`, `SignsTest.kt`, `TrendsTest.kt`, `PaceTest.kt`, `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `LateProductReleasesPageTest.kt`, `TrendsPageTest.kt` |
+| R15 to R18 | `core/insights/Insight.kt`, `core/insights/Facts.kt`, `core/insights/Signs.kt`, `core/insights/Trends.kt`, `core/insights/Pace.kt`, `app/Insights.kt`, `app/InsightSigns.kt`, `app/InsightsPage.kt`, `app/Taken.kt` (`onlyFollowed`), `app/ProductDates.kt` | `InsightsTest.kt`, `InsightKindsTest.kt`, `SignsTest.kt`, `TrendsTest.kt`, `PaceTest.kt`, `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `LateProductReleasesPageTest.kt`, `TrendsPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -1114,6 +1149,18 @@ a day, as `GET /product/releases/<id>` does. What the page does not offer is lef
 - **The work that waits is named, not counted** (2026-12-30, #220, K4): a date that waits for the later release of another tracker would
   put a whole release off for one work item. Moving that one is the other way, and it is a K2 already.
 - **"To do" for what is in progress** (2026-12-30, #221, K10): "Work items" has no filter for it, and "To do" starts with it.
+- **What the person can do from here, or nothing** (2026-12-30, #461, R15): a team follows the tracker of another one. "Sort what comes in", "close
+  them", "cut them smaller" and "move the due date" are for those who work there: K4, K5, K6 and K8 say nothing of it. Set aside: the same facts
+  without a suggestion, as an insight has its four parts (R2). K5 to K8 also leave its work items out of what they count: a tracker of 50,000
+  requests would hide the growth of a tracker of 300.
+- **K7 and K10 stay** (2026-12-30, #461, R15): K7 reads what comes in, which tells the team what it may be asked next, and looking for a
+  cause takes no right there. K10 says that less will be done there for 4 weeks, which matters to who waits for it, and to nobody else
+  here. Its measure is about the pace, not about what waits: HERMES does not say that this work will be late.
+- **No kind for a request that waits for nobody, nor for a wait that grows** (2026-12-30, #461, R18): in the tracker of another team most
+  requests have no link with this one, and nothing tells one that was forgotten from one that is not its work. How long a wait will last is said
+  beside each work item, where it was measured (`machine-learning.md` R71); that a wait which grows says more than that was not.
+- **"To do" says where the team works** (2026-12-30, #461, R15), and neither the provider, the role nor the access of a tracker: a team may work in a
+  Redmine, and follow a GitLab that it could write to. Before 1.5.0, every kind was looked for in a tracker that is not in "To do".
 - **The demo holds an insight** (2026-12-27, #273): its work item 8 holds three others. A page that says "Nothing to
   point out" shows nobody what it is for.
 

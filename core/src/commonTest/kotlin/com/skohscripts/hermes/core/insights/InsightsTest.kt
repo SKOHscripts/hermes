@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.product.LinkedTracker
 import com.skohscripts.hermes.core.product.crossLinks
 import com.skohscripts.hermes.core.profile.Access
 import com.skohscripts.hermes.core.profile.InsightSettings
+import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,6 +82,17 @@ class InsightsTest {
         // web#7 is open, web#8 is closed and other#9 is open: the page reads none of the three.
         assertEquals(listOf(false, false, true, false, true), items.take(5).map { it.requests })
         assertEquals(emptyList(), read("app", linked = false).flatMap { it.blockers })
+    }
+
+    /** insights R15: the work items of a tracker that is only followed are marked so, but for those that a person took in "To do", with a profile that names what waits for what or not. */
+    @Test
+    fun marksWhatIsFollowed() {
+        val given = parseProfile(PROFILE)
+        val items = listOf(WorkItem(1, "One", WorkItemState.OPEN, "https://tracker.example/1"), WorkItem(2, "Two", WorkItemState.OPEN, "https://tracker.example/2"), WorkItem(3, "Three", WorkItemState.CLOSED, "https://tracker.example/3"))
+        fun read(followed: Boolean, profile: Profile = given) = insightItems(items, profile, "lib", Regex("/-/issues/(\\d+)"), Regex("requests/(\\d+)"), taken = setOf(ItemRef("lib", 2)), followed = followed).map { it.followed }
+        assertEquals(listOf(true, false, true), read(followed = true))
+        assertEquals(listOf(true, false, true), read(followed = true, given.copy(dependencies = null)))
+        assertEquals(listOf(false, false, false), read(followed = false))
     }
 
     /** insights R15, R17: a kind that needs two trackers is no kind of a product of one, and a kind that the profile hides is none. */

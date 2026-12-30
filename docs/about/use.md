@@ -720,6 +720,10 @@ sign. Look at what holds the work, in the panel "Team flow" where HERMES leads y
 It does not say that a release will be late: it was not so on these projects. HERMES says when the pace dropped at the same
 time last year too, and how many days off your profile has in these weeks. It says nothing from 22 November to 23 January, as
 work stops at the end of a year, and needs 60 work items and 29 weeks of past in the tracker.
+From version 1.5.0, a tracker that is not in "To do" while another one is counts as the tracker of another team: HERMES asks nothing of you
+that only that team could do. It says which of its work items hold up three of yours or more, which subject rises there, if its conventions name themes or types, and that
+its pace drops when your work waits for it. It does not look there for a release that holds too much, for open work that grows, for old work items or for
+a subject that takes longer: "What HERMES checks", at the end of the page, says so.
 HERMES says how often each sign was right, on your project once it has seen 20 cases there, on public projects before; a
 sign is not shown where it is right less than once in two, or no more often than without it. Each insight gives the fact
 with its figure, what it changes, what HERMES suggests, and the work items that it comes from. From version 1.5.0, when

@@ -56,8 +56,8 @@ internal class Pointed(val insight: Insight, val subject: String, val since: Loc
     val kind: InsightKind get() = insight.fact.kind
 }
 
-/** What the insights say of as many work items [read]: those in force, the heaviest first (insights R5), what is [unread] and the [links] of what they read, and what the signs gave, `null` until they are drawn. */
-internal class Found(val read: Int, val insights: List<Pointed>, val unread: Map<Reached, LinksUnread>, val links: Map<Reached, TrackerLinks>, val signed: Signed?)
+/** What the insights say of as many work items [read] in each tracker: those in force, the heaviest first (insights R5), what is [unread] and the [links] of what they read, and what the signs gave, `null` until they are drawn. */
+internal class Found(val read: Map<Reached, Int>, val insights: List<Pointed>, val unread: Map<Reached, LinksUnread>, val links: Map<Reached, TrackerLinks>, val signed: Signed?)
 
 /**
  * The insights over those [trackers] of the product whose parts hold the page of the work items, where the facts come from
@@ -65,6 +65,9 @@ internal class Found(val read: Int, val insights: List<Pointed>, val unread: Map
  */
 internal class Insights(private val product: List<Reached>, private val store: LocalStore, limit: Duration = 10.seconds, val today: () -> LocalDate = LocalDate::now) {
     val trackers: List<Reached> = product.filter { Part.BACKLOG in it.profile.deliveryTracker.parts }
+
+    /** Those of the product where its team does not work: they say of these what concerns the others (insights R15). */
+    val followed: Set<Reached> = product.onlyFollowed
 
     /** They belong to the product: each of its trackers has the same (insights R17). */
     val settings: InsightSettings = product.first().profile.insights
@@ -77,7 +80,7 @@ internal class Insights(private val product: List<Reached>, private val store: L
     val similar = SimilarWorks(product, store, today)
 
     /** What predicts, in the background (insights R6), less what the profile hides. */
-    val signs = Signs(product, trackers, kinds, store, today, ::itemsRead)
+    val signs = Signs(product, trackers, followed, kinds, store, today, ::itemsRead)
 
     /** What the suggestions of the facts change to the releases, in the background (insights R5). */
     private val effects = Effects(trackers, store, limit, today, ::itemsRead)
@@ -111,9 +114,9 @@ internal class Insights(private val product: List<Reached>, private val store: L
         }
         val said = withContext(Dispatchers.IO) { here.associateWith(store::subjectLabels) }
         val together = trackers.map { it.name }.toSet()
-        val refs = some.flatMap { (one, those) -> those.keys.map(one::ref) }.toSet()
+        val refs = taken.here.flatMap { (one, those) -> those.keys.map(one::ref) }.toSet()
         val items = cached.mapValues { (one, items) ->
-            insightItems(items, one.profile, one.name, one.profile.deliveryTracker.workItemLink, one.profile.requestLink, links[one], one !in unread, together, said.getValue(one), refs)
+            insightItems(items, one.profile, one.name, one.profile.deliveryTracker.workItemLink, one.profile.requestLink, links[one], one !in unread, together, said.getValue(one), refs, one in followed)
         }
         return ItemsRead(items.filterKeys { it in trackers }, unread.filterKeys { it in trackers }, links, some.keys.flatMap { takenOf(items.getValue(it), refs) })
     }
@@ -136,7 +139,7 @@ internal class Insights(private val product: List<Reached>, private val store: L
         // Until the texts are compared, a K3 that is not found is not one that left; nor is a sign until the signs are drawn on what is read now.
         val unknown = setOfNotNull(InsightKind.K3.takeIf { compared == null && same.compares }, InsightKind.K4.takeIf { signed?.unread.orEmpty().containsValue(SignUnread.READING) }) + if (upToDate) emptySet() else kinds.filter { it.predicts }
         val since = withContext(Dispatchers.IO) { store.seeInsights(named.keys, day, unknown) }
-        return Found(read.items.values.sumOf { it.size }, named.map { (name, one) -> Pointed(one, name.second, LocalDate.parse(since.getValue(name))) }, read.unread, read.links, signed)
+        return Found(read.items.mapValues { it.value.size }, named.map { (name, one) -> Pointed(one, name.second, LocalDate.parse(since.getValue(name))) }, read.unread, read.links, signed)
     }
 
     /** What was [signed] and is still true of what is [read] now, while the signs are drawn again: the same work left in a release due on the same day, or work items whose state, release and labels are the same. */

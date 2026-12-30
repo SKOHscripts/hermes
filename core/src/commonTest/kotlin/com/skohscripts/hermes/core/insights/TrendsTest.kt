@@ -229,6 +229,35 @@ class TrendsTest {
         assertEquals(mapOf<String?, Int>("app" to 6, "lib" to 5), rise.byTracker)
     }
 
+    /**
+     * insights R15: of a tracker that is only followed, K7 alone is looked for, by what comes in there. What its team opens, closes or leaves is no sign, and hides none of the others; a work item that
+     * one of theirs waits for is still waited for.
+     */
+    @Test
+    fun readsOnlyWhatComesInWhereItFollows() {
+        val followed = setOf<String?>("web")
+        fun signs(items: List<InsightItem>, vararg kinds: InsightKind) = trends(items, DAY, kinds.toSet(), followed)
+        fun List<InsightItem>.of(tracker: String) = map { it.copy(ref = ItemRef(tracker, it.ref.number)) }
+        val growth = quiet("app") + growing(1, tracker = "app")
+        // web closes more than app opens: together, nothing would grow.
+        val web = many(300) { work(400 + it % 7, 316 + it, tracker = "web") }.map { one -> one.copy(item = one.item.copy(closedAt = "${ago(1 + (one.ref.number % 84).toInt())}T08:00:00Z")) }
+        val alone = signs(growth + web, InsightKind.K5).single()
+        assertEquals(trends(growth, DAY, setOf(InsightKind.K5)).single().trend, alone.trend)
+        val theirs = (growing(3) + old(2, 30) + paces(8)).of("web")
+        assertEquals(3, trends(theirs, DAY, TRENDS - InsightKind.K7).map { it.fact }.distinct().size)
+        assertEquals(emptyList(), signs(quiet("app") + theirs, *(TRENDS - InsightKind.K7).toTypedArray()))
+        assertEquals(mapOf<String?, Int>("app" to 6, "web" to 5), signs(quiet("app") + rising(6, tracker = "app") + quiet("web") + rising(5, tracker = "web"), InsightKind.K7).single().byTracker)
+        // Of ours, one that theirs waits for is not one that nobody waits for.
+        val ours = old(2, 30).of("app")
+        val waits = work(20, tracker = "web").copy(blockers = listOf(ours.last().ref))
+        assertEquals(listOf(30, 29), listOf(ours, ours + waits).map { signs(it, InsightKind.K6).single().figure })
+        // The past cases and the time that is missing are those of ours too.
+        assertEquals(trendReplays(growth, DAY, TRENDS - InsightKind.K7), trendReplays(growth + theirs, DAY, TRENDS - InsightKind.K7, followed))
+        val young = many(60) { work(1 + it % 20, 1, tracker = "app") }
+        assertTrue(InsightKind.K5 in tooShort(young + quiet("web"), DAY, TRENDS, followed) && InsightKind.K5 !in tooShort(young + quiet("web"), DAY, TRENDS))
+        assertTrue(InsightKind.K7 !in tooShort(young + quiet("web"), DAY, TRENDS, followed))
+    }
+
     /** insights R18: a subject is a theme or a value of a criterion that says neither a state nor a priority, written and compared as the product does; what a person said of a label wins. */
     @Test
     fun readsTheSubjectsOfAWorkItem() {

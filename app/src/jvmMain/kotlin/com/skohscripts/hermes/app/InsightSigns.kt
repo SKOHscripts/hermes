@@ -39,7 +39,7 @@ import kotlinx.datetime.minus
 import java.time.LocalDate
 
 /** Why a kind that predicts is not checked in a tracker, for the releases of the product or in the whole product (insights R17). */
-internal enum class SignUnread { NOT_RECORDED, READING, YOUNG, NO_PAST, NO_PRODUCT_PAST, COMPUTING, NO_SUBJECT, TOO_SHORT, NO_PACE, END_OF_YEAR }
+internal enum class SignUnread { NOT_RECORDED, READING, YOUNG, NO_PAST, NO_PRODUCT_PAST, COMPUTING, NO_SUBJECT, TOO_SHORT, NO_PACE, END_OF_YEAR, FOLLOWED, NOTHING_WAITS }
 
 /**
  * What the signs say of the product (insights § The kinds): the [insights], the trackers where K4 is [unread], each with the reason, those where
@@ -59,16 +59,18 @@ internal class Signed(
 
 /**
  * The signs of the [kinds] that predict (insights § The kinds): K4, in each of the trackers of [all] whose releases HERMES shows and over those of the [product], K5 to K8 over all
- * of them, and K10 in each, on what [read] gives of their work items and of what they wait for. They are kept in memory until the cache of [store], the day or the past that their chances rest on
+ * of them, and K10 in each, less what asks something of those who work in the trackers that are only [followed] (insights R15), on what [read] gives of their work items and of what they wait for. They are kept in memory until the cache of [store], the day or the past that their chances rest on
  * changes, and are drawn in the background: no page waits for them (insights R6).
  */
-internal class Signs(private val product: List<Reached>, all: List<Reached>, kinds: Set<InsightKind>, private val store: LocalStore, private val today: () -> LocalDate, private val read: suspend () -> ItemsRead) {
+internal class Signs(private val product: List<Reached>, all: List<Reached>, private val followed: Set<Reached>, kinds: Set<InsightKind>, private val store: LocalStore, private val today: () -> LocalDate, private val read: suspend () -> ItemsRead) {
     /** Those where K4 is looked for. */
     val trackers: List<Reached> = if (InsightKind.K4 in kinds) all.filter { Part.RELEASES in it.profile.deliveryTracker.parts } else emptyList()
 
     /** The kinds that the cache alone tells, for the whole product, and whether K10 is looked for. */
     private val trends = kinds intersect publicWorth.keys - InsightKind.K10
     private val drops = InsightKind.K10 in kinds
+
+    private val namesFollowed = followed.map { it.name }.toSet()
 
     private val computing = Mutex()
 
@@ -93,7 +95,7 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
         val productChances = mutableMapOf<Long, Int>()
         val uncounted = mutableListOf<ReleaseCount>()
         val read = read()
-        for (one in trackers) {
+        for (one in trackers - followed) {
             val items = read.items.getValue(one)
             val (project, past) = one.record?.project to one.record?.past?.past
             val own = if (past == null || project == null) emptyList() else past.releases.filter { it.project == project }
@@ -121,11 +123,11 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
         }
         val notRight = withContext(Dispatchers.Default) {
             val items = read.items.values.flatten()
-            val worth = trendReplays(items, day, trends).mapValues { (kind, replays) -> reliability(replays, publicWorth.getValue(kind)) }
-            insights += trends(items, day, worth.filterValues { it.passes }.keys).map { it.copy(reliability = worth.getValue(it.fact.kind)) }
+            val worth = trendReplays(items, day, trends, namesFollowed).mapValues { (kind, replays) -> reliability(replays, publicWorth.getValue(kind)) }
+            insights += trends(items, day, worth.filterValues { it.passes }.keys, namesFollowed).map { it.copy(reliability = worth.getValue(it.fact.kind)) }
             worth.filterValues { !it.passes }.toMutableMap()
         }
-        val tooShort = withContext(Dispatchers.Default) { tooShort(read.items.values.flatten(), day, trends) }
+        val tooShort = withContext(Dispatchers.Default) { tooShort(read.items.values.flatten(), day, trends, namesFollowed) }
         val noPace = mutableMapOf<Reached?, SignUnread>()
         if (drops) {
             val (found, worth) = withContext(Dispatchers.Default) { drops(read, day, noPace) }
@@ -140,8 +142,9 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
         val worth = reliability(paces.flatMap { (_, day, pace) -> pace.replays(day) }, publicWorth.getValue(InsightKind.K10))
         if (isEndOfYear(today)) noPace[null] = SignUnread.END_OF_YEAR
         else for ((one, day, pace) in paces) if (isEndOfYear(day)) noPace[one] = SignUnread.END_OF_YEAR else if (!pace.isKnown(day)) noPace[one] = SignUnread.NO_PACE
+        else if (one in followed && read.waitingFor(one) == 0) noPace[one] = SignUnread.NOTHING_WAITS
         val checked = if (null in noPace) emptyList() else paces.filter { it.first !in noPace }
-        return checked.mapNotNull { (one, day, pace) -> pace.drop(day, one.profile.holidays(day), !one.profile.dependencies?.workflowStates.isNullOrEmpty())?.copy(reliability = worth) } to worth
+        return checked.mapNotNull { (one, day, pace) -> pace.drop(day, one.profile.holidays(day), !one.profile.dependencies?.workflowStates.isNullOrEmpty(), if (one in followed) read.waitingFor(one) else null)?.copy(reliability = worth) } to worth
     }
 
     /** K4 on [day]: the open releases of the tracker [of] that hold too much, by due date, among what is [read] of it, each with what the kind was [worth] for its chance; the [chances] of all of them are kept. */
@@ -200,7 +203,7 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
                 val left = count.left().map(known::getValue).sortedBy { places[it.ref] ?: Int.MAX_VALUE }
                 val waiting = dated.unheld.filter { it.planned != null }.mapNotNull { known[ItemRef(it.wait.tracker, it.wait.item.number)] }.distinct()
                 val release = LateRelease(null, line.release.name, count.due!!.date, chance, count.left(), corrected.p85, next, product = made, waiting = waiting)
-                holdsTooMuch(release, left, { it.ref !in brought }) { without -> dated.scenario(Asked(without = without.map { "$it" }))?.end?.chance }
+                holdsTooMuch(release, left, { it.ref !in brought && it.ref.tracker !in namesFollowed }) { without -> dated.scenario(Asked(without = without.map { "$it" }))?.end?.chance }
             }
         }
     }
@@ -208,6 +211,12 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
     /** The place of each open work item in the whole list of "To do" of these trackers [of], together: what waits comes after what can start, and what a label leaves out of the list has none. */
     private fun toDoOrder(of: List<Reached>, read: ItemsRead, day: String): Map<ItemRef, Int> =
         OneList(of.map { toDoModel(it, read.cached.getValue(it), read.links[it], store, oneOffLimit = 0, day) }, day).places
+}
+
+/** The open work items of the team that wait for an open one of the tracker [of], which is only followed (insights R15). */
+private fun ItemsRead.waitingFor(of: Reached): Int {
+    val open = items.getValue(of).filter { !it.lifted }.map { it.ref }.toSet()
+    return all.count { one -> !one.followed && !one.lifted && one.blockers.any { it in open } }
 }
 
 /** The day of the last refresh of the tracker [one], `null` when it was never read. */

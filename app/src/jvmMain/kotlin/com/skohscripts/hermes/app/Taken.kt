@@ -38,6 +38,9 @@ internal const val TAKEN_ANCHOR = "taken"
 /** Whether "To do" holds of this tracker only what a person takes there: its parts leave the queues out (work-queues R43). */
 internal val Reached.takenOnly: Boolean get() = Part.QUEUES !in profile.deliveryTracker.parts
 
+/** Those of the product where its team does not work (insights R15): not in "To do", when another tracker is. */
+internal val List<Reached>.onlyFollowed: Set<Reached> get() = filter { it.takenOnly }.toSet().takeIf { it.size < size }.orEmpty()
+
 /** Why a work item that was taken has left "To do" (work-queues R43): only [CLOSED] is what was expected, and is said once. */
 internal enum class Departure { CLOSED, MOVED, GONE, NOT_READ }
 

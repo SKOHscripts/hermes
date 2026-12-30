@@ -127,25 +127,42 @@ val publicWorth: Map<InsightKind, Reliability> = mapOf(
 
 /**
  * The signs of the [kinds] K5 to K8 that the [items] of a product show on [day] (insights R15): those of the whole, then those that only
- * some of its trackers show, one insight for the same sign.
+ * some of its trackers show, one insight for the same sign. Of the trackers that are only [followed], what comes in alone.
  */
-fun trends(items: List<InsightItem>, day: LocalDate, kinds: Set<InsightKind>): List<Insight> {
+fun trends(items: List<InsightItem>, day: LocalDate, kinds: Set<InsightKind>, followed: Set<String?> = emptySet()): List<Insight> =
+    if (followed.isEmpty()) signs(items, items, day, kinds)
+    else signs(items.worked(followed), items, day, kinds - InsightKind.K7) + signs(items, items, day, kinds intersect setOf(InsightKind.K7))
+
+private fun List<InsightItem>.worked(followed: Set<String?>) = filter { it.ref.tracker !in followed }
+
+/** The signs of the [kinds] that these [items] show, what waits for them being anywhere in the [product]. */
+private fun signs(items: List<InsightItem>, product: List<InsightItem>, day: LocalDate, kinds: Set<InsightKind>): List<Insight> {
+    if (kinds.isEmpty()) return emptyList()
     fun Insight.name() = fact to trend?.subject?.key
-    val whole = Past(items).signs(day.toEpochDays(), kinds)
+    val whole = Past(items, product).signs(day.toEpochDays(), kinds)
     val trackers = items.groupBy { it.ref.tracker }.values
     if (trackers.size < 2) return whole
     val said = whole.map { it.name() }.toSet()
-    val alone = trackers.flatMap { own -> Past(own, items).signs(day.toEpochDays(), kinds).filter { it.name() !in said }.map { it to own } }.groupBy { it.first.name() }
+    val alone = trackers.flatMap { own -> Past(own, product).signs(day.toEpochDays(), kinds).filter { it.name() !in said }.map { it to own } }.groupBy { it.first.name() }
     return whole + alone.flatMap { (name, those) ->
-        val joined = if (those.size < 2) null else Past(those.flatMap { it.second }, items).signs(day.toEpochDays(), kinds).firstOrNull { it.name() == name }
+        val joined = if (those.size < 2) null else Past(those.flatMap { it.second }, product).signs(day.toEpochDays(), kinds).firstOrNull { it.name() == name }
         if (joined != null) listOf(joined) else those.map { it.first }
     }
 }
 
-/** The past cases of the [kinds] K5 to K8 among the [items] of a product, up to [day] (insights R7). */
-fun trendReplays(items: List<InsightItem>, day: LocalDate, kinds: Set<InsightKind>): Map<InsightKind, List<Replay>> = Past(items).let { past ->
+/** The past that each of the kinds K5 to K8 reads in the [items] of a product: of the trackers that are only [followed], what comes in alone (insights R15). */
+private class Pasts(items: List<InsightItem>, followed: Set<String?>) {
+    private val all by lazy { Past(items) }
+    private val worked by lazy { if (followed.isEmpty()) all else Past(items.worked(followed), items) }
+
+    fun of(kind: InsightKind) = if (kind == InsightKind.K7) all else worked
+}
+
+/** The past cases of the [kinds] K5 to K8 among the [items] of a product, up to [day] (insights R7), some of its trackers being only [followed]. */
+fun trendReplays(items: List<InsightItem>, day: LocalDate, kinds: Set<InsightKind>, followed: Set<String?> = emptySet()): Map<InsightKind, List<Replay>> = Pasts(items, followed).let { pasts ->
     val today = day.toEpochDays()
     kinds.associateWith { kind ->
+        val past = pasts.of(kind)
         when (kind) {
             InsightKind.K5 -> past.replaysOfGrowth(today)
             InsightKind.K6 -> past.replaysOfNeverDone(today)
@@ -156,9 +173,9 @@ fun trendReplays(items: List<InsightItem>, day: LocalDate, kinds: Set<InsightKin
     }
 }
 
-/** The [kinds] K5 to K8 that the past of the [items] of a product is too short to check on [day] (insights R17), each with the first day on which it may be, `null` when these work items do not give one. */
-fun tooShort(items: List<InsightItem>, day: LocalDate, kinds: Set<InsightKind>): Map<InsightKind, LocalDate?> = Past(items).let { past ->
-    kinds.associateWith { past.readFrom(it, day.toEpochDays()) }.filterValues { it > day.toEpochDays() }.mapValues { (_, from) -> from.takeIf { it < Long.MAX_VALUE }?.let(LocalDate::fromEpochDays) }
+/** The [kinds] K5 to K8 that the past of the [items] of a product is too short to check on [day] (insights R17), each with the first day on which it may be, `null` when these work items do not give one; some of its trackers are only [followed]. */
+fun tooShort(items: List<InsightItem>, day: LocalDate, kinds: Set<InsightKind>, followed: Set<String?> = emptySet()): Map<InsightKind, LocalDate?> = Pasts(items, followed).let { pasts ->
+    kinds.associateWith { pasts.of(it).readFrom(it, day.toEpochDays()) }.filterValues { it > day.toEpochDays() }.mapValues { (_, from) -> from.takeIf { it < Long.MAX_VALUE }?.let(LocalDate::fromEpochDays) }
 }
 
 /** The days after which HERMES reads what came of an insight of this [kind] (insights R13): those that its replay reads, else those in which a work item is done soon. */

@@ -13,6 +13,7 @@ import com.skohscripts.hermes.core.product.LinkKind
 import com.skohscripts.hermes.core.product.PartKind
 import com.skohscripts.hermes.core.product.ProductRelease
 import com.skohscripts.hermes.core.product.ReleasePart
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
@@ -63,7 +64,7 @@ class LateProductReleasesPageTest {
      */
     private fun pages(
         app: Int = 8, lib: Int = 2, dues: List<String> = listOf(DUE, DUE), by: String? = null, delivered: List<Int> = (1..23 step 2).toList(), releases: Int = 24, weeks: (Int) -> Int = { 10 },
-        aWeek: (Int) -> Int = { 1 }, more: List<ReleasePart> = emptyList(), roles: (LocalStore) -> RoleStore? = { null }, readOnly: Set<String> = emptySet(), waits: Boolean = false,
+        aWeek: (Int) -> Int = { 1 }, more: List<ReleasePart> = emptyList(), roles: (LocalStore) -> RoleStore? = { null }, readOnly: Set<String> = emptySet(), waits: Boolean = false, follows: Set<String> = emptySet(),
         check: suspend (HttpClient, Insights, LocalStore) -> Unit,
     ) {
         val dir = createTempDirectory("late-product-releases-test")
@@ -73,7 +74,7 @@ class LateProductReleasesPageTest {
             number, "Work $number", if (open) WorkItemState.OPEN else WorkItemState.CLOSED, "https://gitlab.example.org/i/$number", labels = if (open) listOf("state::ready") else emptyList(),
             milestone = release, createdAt = "${created}T08:00:00Z", closedAt = closed?.let { "${it}T09:00:00Z" },
         )
-        val trackers = profiles.zip(listOf(app, lib)).mapIndexed { index, (profile, left) ->
+        val trackers = profiles.map { one -> one.deliveryTracker.let { if (it.name in follows) one.copy(deliveryTracker = it.copy(parts = it.parts - Part.QUEUES)) else one } }.zip(listOf(app, lib)).mapIndexed { index, (profile, left) ->
             val ends = (0 until releases).runningFold(1) { week, one -> week + weeks(one) }
             val done = (1 until ends.last()).flatMap { week ->
                 val release = ends.indexOfLast { it <= week }
@@ -194,6 +195,17 @@ class LateProductReleasesPageTest {
             insights.signs.compute()
             assertParts(client.page(), "Move app#4 , app#5 , app#6 to 1.1 · app. Take lib#1 , lib#2 out of Spring. Its chance becomes 100 %.")
         }
+    }
+
+    /**
+     * insights R15: a release of the product keeps its chance when one of its trackers is only followed, whose work items HERMES does not suggest to move; the releases of this one alone are not looked
+     * for, and the page says why.
+     */
+    @Test
+    fun movesNothingOfAFollowedTracker() = pages(follows = setOf("lib")) { client, _, _ ->
+        val html = client.page()
+        assertParts(html, "$late As planned, its cautious date is 2026-05-18, 10 days late. Move app#4 , app#5 , app#6 , app#7 , app#8 to 1.1 · app: its chance becomes 100 %. Or move its due date to 2026-05-18.", "lib: Not looked for: this tracker is not in “To do”, and only the team that works in it could act.")
+        assertFalse("Take lib#" in visible(html), visible(html))
     }
 
     /** insights R10: each tracker has its button, on its own list, then the form that holds the due dates: that of its milestones, or that of the release of the product when it was given by hand and no other moves, which comes back to the insights. */

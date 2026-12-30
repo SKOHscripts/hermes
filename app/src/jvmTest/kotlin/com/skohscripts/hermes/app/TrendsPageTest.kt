@@ -11,6 +11,7 @@ import com.skohscripts.hermes.core.dependencies.withBlockedBySection
 import com.skohscripts.hermes.core.guards.Markers
 import com.skohscripts.hermes.core.profile.Access
 import com.skohscripts.hermes.core.profile.InsightSettings
+import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.roles.Permission
@@ -274,6 +275,63 @@ class TrendsPageTest {
         pages(reached(steady(3), name = "app"), reached(steady(3), name = "lib")) { client -> assertEquals(2, facts(client.page()).count { "The pace drops in " in it }) }
         val weekly = (1 until 60).flatMap { week -> many(4) { work(7 * week + 5, 5) } }
         pages(reached(weekly)) { client -> assertInOrder(checked(client.page(), "The pace drops"), "51 without it. None now.") }
+    }
+
+    /**
+     * insights R15: of a tracker that is not in "To do" while another one is, the page says what the work items of the others wait for, a subject that rises, and a pace that drops when something waits
+     * for it, with what the person can do from here; the rest is not looked for there, and the page says why. Without any tracker in "To do", nothing says who works where, and every kind is looked for.
+     */
+    @Test
+    fun asksNothingOfAFollowedTeam() {
+        on(LocalDate.parse("2026-06-30"))
+        val follows = example.copy(deliveryTracker = example.deliveryTracker.copy(parts = Part.entries.toSet() - Part.QUEUES))
+        val theirs = steady(3) + growing() + old() + slow()
+        val held = work(200, null, "state::ready")
+        fun waits() = many(3) { work(30, null, "state::ready").copy(description = "## Blocked by\n\n- https://gitlab.example.org/group/lib/-/issues/${held.number}\n") }
+        val lib = "lib#${held.number}"
+        val notThere = "lib: Not looked for: this tracker is not in “To do”, and only the team that works in it could act."
+        val left = listOf("The release holds too much", "The open work grows", "Will not be done", "A subject takes longer")
+        pages(reached(quiet() + waits(), name = "app"), reached(theirs + held, follows, "lib")) { client ->
+            val html = client.page()
+            assertEquals(setOf("The pace drops in lib: no work item done in 3 weeks, for 13 usually.", "$lib holds 3 open work items: 3 in app."), facts(html).toSet())
+            val cards = cards(html).map(::said)
+            assertInOrder(cards.single { "holds 3" in it }, "Ask the team of $lib when it will be done, put it in “To do” if you do it yourselves, or remove the link if it no longer holds.", "Open $lib in the tracker")
+            assertInOrder(cards.single { "pace" in it }, "Expect less from it for the next 4 weeks: 3 of your open work items wait for one of its own.")
+            assertEquals(emptyList(), opened(html).filter { "/edit" in it })
+            for (kind in left) assertInOrder(checked(html, kind), notThere)
+            assertInOrder(checked(html, "The open work grows"), "A prediction.", "None now.", notThere)
+        }
+        pages(reached(quiet(), name = "app"), reached(quiet() + rising(), follows, "lib")) { client ->
+            assertEquals(listOf("\"login\" rises: 6 new work items in 4 weeks, for 0.9 usually. By tracker: 6 in lib."), facts(client.page()))
+        }
+        // Nothing of ours waits for it: its pace is its own affair.
+        pages(reached(quiet(), name = "app"), reached(theirs, follows, "lib")) { client ->
+            val html = client.page()
+            assertFalse("The pace drops in lib" in said(html), html)
+            assertInOrder(checked(html, "The pace drops"), "None now.", "lib: Not looked for: this tracker is not in “To do”, and none of your open work items waits for one of its own.")
+        }
+        // Too few of ours for a prediction, however many are read elsewhere.
+        pages(reached(waits(), name = "app"), reached(theirs + held, follows, "lib")) { client ->
+            assertInOrder(checked(client.page(), "Will not be done"), "Not checked: a prediction needs 60 work items at least.", notThere)
+        }
+        pages(reached(theirs + held, follows)) { client ->
+            val html = client.page()
+            assertFalse("Not looked for" in said(html), html)
+            assertEquals(4, facts(html).size, html)
+        }
+        try {
+            useLanguage("fr")
+            pages(reached(quiet() + waits(), name = "app"), reached(theirs + held, follows, "lib")) { client ->
+                val text = said(client.page()).replace(Regex("\\p{Z}+"), " ")
+                for (part in listOf(
+                    "Demandez à l’équipe de $lib quand elle sera faite, mettez-la dans « À faire » si vous la faites vous-même, ou retirez le lien s’il ne tient plus.",
+                    "Attendez-en moins pendant les 4 prochaines semaines : 3 de vos fiches ouvertes attendent une des siennes.",
+                    "lib : Non cherché : cet outil n’est pas dans « À faire », et seule l’équipe qui y travaille pourrait agir.",
+                )) assertTrue(part in text, "missing: $part\n$text")
+            }
+        } finally {
+            useLanguage("en")
+        }
     }
 
     /** insights R13: what was hoped for of a pace that drops is as much done as usual over the next 4 weeks. */
