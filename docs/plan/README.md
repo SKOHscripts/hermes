@@ -263,11 +263,18 @@ then shadow run with zero difference, then done.
   several of them, proposed and confirmed in HERMES (#422), one person for several accounts (#423), and the links that a
   person confirms, written in the trackers (#424). Done on 2026-12-30, of #259: the dates of these releases and the
   tracker that decides (#431), and dates that learn from the product first, or from the past of the tracker alone when the
-  product harms them (#436).
+  product harms them (#436), the past releases of a product made in one press (#448), and one form for its due dates (#465).
+- Done on 2026-12-30: the trackers of a product added, tried, changed and taken out from the page "Settings", each with the
+  uses that are chosen for it, by [decision 0024](../decisions/0024-a-tracker-is-added-from-the-settings.md) (#461): a
+  Redmine that another team works in, read with its whole history (#467), its relations and links (#474), one of its work
+  items put in "To do" (#469), the closest ones of every tracker (#476). No day of end holds for such a work item:
+  HERMES says "probably not before six months", where its past shows that it holds (#470). Not yet tried on a real Redmine;
+  Jira stays in #260.
 - The insights that predict, with the corrected dates, by
   [decision 0020](../decisions/0020-show-what-the-person-does-not-see.md) (#256); lot 2 of
   [`insights.md`](../spec/insights.md). Done on 2026-12-30: the release that will probably miss its date, and what to do
-  about it (#433).
+  about it (#433), what grows, rises, slows or will not be done (#441), what to move out of a release (#449), what came of
+  the suggestions (#453), and what moved since last time (#442).
 - [HERMES and Kairos working together](../decisions/0007-kairos-integration.md) (#200), once the contract is in
   SKOHscripts/wip.
 - [Machine-learning forecasts](../decisions/0008-ml-forecasting.md) (#30), on the code shared with Kairos (#277).
@@ -276,11 +283,12 @@ then shadow run with zero difference, then done.
   [`machine-learning.md`](../spec/machine-learning.md).
 - [The learning base recorded from now on and backed up, and proposals from the
   texts](../decisions/0013-learning-record-and-proposals.md) (#215): the comments read, the proposals a person
-  applies, the two drifts, the detected topics. The record and the backups come first, in Phase 6 (#218); then
+  applies, the two drifts. The record and the backups come first, in Phase 6 (#218); then
   one wave by issue, in the order of
   [decision 0018](../decisions/0018-corrected-dates-and-origin-of-figures.md): the forecasts, with the corrected
-  dates and the usual additions (#220), the proposals from the texts (#222), the flow and the detected topics (#221),
-  the load by person (#223). Closing and reopening a work item from HERMES, on its own, is done (#224).
+  dates and the usual additions (#220), the proposals from the texts (#222), the flow and the pace that drops (#221),
+  the load by person (#223). All are done on 2026-12-30 but the rest of #222: the values learned from the texts of the
+  project. Closing and reopening a work item from HERMES, on its own, is done (#224).
 
 ## Risks
 
