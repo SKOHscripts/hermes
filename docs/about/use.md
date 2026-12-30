@@ -738,8 +738,8 @@ notice is gone. The rules are in the [history specification](../spec/history.md)
 
 HERMES opens on "Today", its home page. Each heading of the navigation that has something to say has a card there: how
 many work items you can start, how many are blocked or not categorised, and the first thing that HERMES sees; the releases
-that are late or at risk, and the next due date with the end that HERMES projects; what a synchronisation in dry run would
-write, the requests that you have not rated, and the last synchronisation. Press a figure to open the page that shows
+that are late or at risk, and the next due date with the cautious date and the chance that the page of its release gives;
+what a synchronisation in dry run would write, the requests that you have not rated, and the last synchronisation. Press a figure to open the page that shows
 these very items. When nothing waits, the card says it in words, and what your profile does not name is not there.
 
 Under the cards, "All the pages" unfolds one tile per page, with what the page is for and the first things that you can

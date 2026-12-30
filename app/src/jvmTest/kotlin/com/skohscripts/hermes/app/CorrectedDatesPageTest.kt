@@ -74,9 +74,9 @@ class CorrectedDatesPageTest {
 
     /**
      * The [path] as it is served once the tracker was read, by a record or [recorded] by none, whose past was [replayed] or not
-     * yet, on a new installation, to a view [shared] by a link or not; [libDelivered] says what a second tracker of the product delivered, when it has one.
+     * yet, on a new installation, to a view [shared] by a link or not; [libDelivered] says what a second tracker of the product delivered, when it has one. The past is [forgotten] after a first reading of the page.
      */
-    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null, left: Long = 8, start: String? = null, products: (LocalStore) -> Unit = {}): String {
+    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null, left: Long = 8, start: String? = null, forgotten: Boolean = false, products: (LocalStore) -> Unit = {}): String {
         val dir = createTempDirectory("corrected-dates-test")
         val store = LocalStore.open(dir.resolve("hermes.db"), clock)
         val roles = RoleStore(store, rounds = 1000)
@@ -99,15 +99,22 @@ class CorrectedDatesPageTest {
                 sharePages(share, Notice())
                 milestonesPage(trackers, store, Notice(), err::add, today = { TODAY })
                 productPage(trackers, store, Notice()) { LocalDate.parse(TODAY) }
+                homePage({ installation() }, today = Today(trackers, store, LinkSync(profile, store, trackers.first().dryRun, tracker = trackers.first().tracker), Insights(trackers, store) { LocalDate.parse(TODAY) }, err::add) { LocalDate.parse(TODAY) })
             }
             for (one in trackers) refreshCache(one.tracker, store, one.profile.deliveryTracker, one.tracking(), if (replayed) one.record else null)
-            if (replayed) record?.replay()?.join()
             roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password")))
             share.create()
             // It keeps the cookie of the shared view.
             val client = createClient { install(HttpCookies) }
             if (shared) client.get("/shared/${share.token}")
-            html = client.get(path) { if (!shared) header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie("Admin")}") }.bodyAsText()
+            suspend fun read() = client.get(path) { if (!shared) header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie("Admin")}") }.bodyAsText()
+            if (replayed) record?.replay()?.join()
+            if (forgotten) {
+                read()
+                record!!.forget()
+                record.replay().join()
+            }
+            html = read()
         }
         record?.close()
         store.close()
@@ -121,6 +128,22 @@ class CorrectedDatesPageTest {
 
     /** The panel "Where this comes from" of a page, as a reader sees it once it is open; empty without one. */
     private fun panel(html: String) = visible(html.substringAfter(" id=\"origin\"", "").substringBefore("</details>"))
+
+    /**
+     * skeleton R36, R38: the next due date says the corrected cautious date and chance that the page of the release reads first; a shared view, a record turned off and a past
+     * that is not read yet leave it the projected end and the chance of the trials.
+     */
+    @Test
+    fun theHomePageSaysWhatThePageOfTheReleaseReadsFirst() {
+        fun note(html: String) = visible(html).substringAfter("next due date, 1.0 2026-06-30 ").substringBefore(" Links")
+        val corrected = "cautious date, corrected: 2026-06-01 (on time) · chance to be done by 2026-06-30, corrected: 87 %"
+        assertTrue(note(page("/", delivered = 5)).startsWith(corrected), note(page("/", delivered = 5)))
+        assertParts(page("/milestones/1.0", delivered = 5), "by 2026-06-01 to be cautious. 87 % chance to be done by its due date, 2026-06-30.")
+        for (html in listOf(page("/", delivered = 5, shared = true), page("/", delivered = 5, recorded = false), page("/", delivered = 5, replayed = false))) assertTrue(note(html).startsWith("projected end: "), note(html))
+        // What the page has counted follows the past of the releases, which changes nothing in the cache: without a delivered release, there is no corrected chance.
+        val forgotten = note(page("/", delivered = 5, forgotten = true))
+        assertTrue(forgotten.startsWith("cautious date, corrected: ") && "chance" !in forgotten.substringBefore("Nothing"), forgotten)
+    }
 
     /** The cautious date of the release 1.0 in the list. */
     private fun cautious(list: String) = rows(list).first { it[0] == "1.0" }[6]
