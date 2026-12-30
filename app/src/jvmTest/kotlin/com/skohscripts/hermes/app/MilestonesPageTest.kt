@@ -121,6 +121,26 @@ class MilestonesPageTest {
         assertEquals(listOf(null, null), texts(profile.forecast, example = null))
     }
 
+    /** forecast R16: when the first work item is younger than the weeks that the trials draw from, "Releases" and the page of a release say so; an older one, open or closed since, is not named. */
+    @Test
+    fun saysSinceWhenThePaceIsCounted() {
+        fun said(vararg first: WorkItem): List<String?> {
+            val texts = mutableListOf<String?>()
+            store.replaceProjectCache(API, PROJECT, items + first, milestones)
+            pages { client -> for (page in listOf("/milestones", "/milestones/0.2")) texts += Regex("The first work item dates from .*? without work done\\.").find(visible(client.get(page).bodyAsText()))?.value }
+            return texts
+        }
+        fun done(created: String, closed: String = "2026-03-02") = WorkItem(9, "Title 9", WorkItemState.CLOSED, "", milestone = "0.1", createdAt = "${created}T10:00:00Z", closedAt = "${closed}T10:00:00Z")
+        fun young(day: String) = List(2) { "The first work item dates from $day: of the weeks counted here, those before it count as weeks without work done." }
+        assertEquals(young("2026-02-18"), said(done("2026-02-18")))
+        // The oldest of the 26 weeks starts on 2025-09-18 and ends on 2025-09-24.
+        assertEquals(List(2) { null }, said(done("2025-09-24")))
+        // The 12 weeks of the pace are all after it: the sentence names no window.
+        assertEquals(young("2025-09-25"), said(done("2025-09-25")))
+        // One that was closed before its tracker created it, as after a move, is as old as its closing.
+        assertEquals(List(2) { null }, said(done("2026-02-18", closed = "2025-09-01")))
+    }
+
     /** backlog R15: the page lists the cached milestones in eight columns, open first then by due date, each with the menu of its edit form, and the creation form; an empty cache says so. */
     @Test
     fun listsTheMilestones() = pages { client ->

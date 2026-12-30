@@ -199,7 +199,9 @@ random computation owes its reader: the number of trials, the seed, the history 
   last 12 weeks.", or "…, since the first work item done: none was done in the last 12 weeks.", or "Team throughput:
   undetermined, no work item has a done day yet. No end is projected.". When a cautious date is shown, a sentence under
   the figures says what it rests on: "Cautious dates: 10000 trials with the seed 1234, drawn from the last 26 weeks, N
-  of them with work done.", followed under 4 such weeks by "Under 4 such weeks, they are not to be trusted." (R6). When
+  of them with work done.", followed under 4 such weeks by "Under 4 such weeks, they are not to be trusted." (R6). When the first work item
+  of the tracker is younger than these weeks, by a whole week or more, a sentence gives its day: "The first work item dates from 2026-12-02: of the weeks counted
+  here, those before it count as weeks without work done." It names no window, as the pace and the trials have each their own (R2, R3). When
   an end is projected and days off of the profile come from the example (`skeleton.md` R25), a last sentence names them:
   "The projected ends skip days off that come from the example profile: the public holidays of FR, 2026-05-15. Write
   yours on the page "Settings".". Under the cautious date stands
@@ -286,7 +288,7 @@ random computation owes its reader: the number of trials, the seed, the history 
     of R12, those that have one; "The projection starts on <date>, the start date of the milestone." when the start
     point of R11 is after the day; and the sentence of R32 on the scope margin. Then, folded under "How these figures
     are computed", the sentence of the team throughput (R16) and those of R32; when a cautious date is shown, the
-    sentence of R16 on the trials, which starts here with "Chances and cautious date:"; and the sentence of R16 on the
+    sentence of R16 on the trials, which starts here with "Chances and cautious date:"; the sentence of R16 on a first work item that is young; and the sentence of R16 on the
     days off of the example.
   - Under the card stand the block of the insights that the release holds (`insights.md` R3), then the folded panels "By
     when, really?", "What if" and "Where this comes from" (`machine-learning.md` R48, R49, R66).
@@ -562,7 +564,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   projected from its start with a holiday of the profile skipped, of an empty one, of one that only an item names, of
   a done one; the undetermined throughput and the one measured since the first work item done
   (`MilestonesPageTest.kt::showsTheReadiness`); the days off of the example named with the projected ends, not without
-  one nor once they are replaced (`MilestonesPageTest.kt::saysThatTheDaysOffComeFromTheExample`).
+  one nor once they are replaced (`MilestonesPageTest.kt::saysThatTheDaysOffComeFromTheExample`); the first work item of a young
+  tracker, and no word of it for an older one (`MilestonesPageTest.kt::saysSinceWhenThePaceIsCounted`).
 - R10 to R14: the fixtures `releaseReadiness` and `versionOverlaps`, replayed (the replay of `conformance.md`).
 - R35: the page of a release, its heading, its three ways out, a title with "&" and "/", the 404 of an unknown title
   and of a first reading, the refresh that returns to it (`ReleasePageTest.kt::answersOnePageForARelease`); one page
@@ -770,6 +773,13 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 
 ### Decisions and pitfalls
 
+- **The weeks before the first work item stay in the pace** (2026-12-30, #220, R2, R3): a tracker of 4 weeks that closed 179 work items reads
+  "14.6 a week", as its 12 weeks hold 8 without any. Starting both windows at the first work item was measured on the releases of 43 public projects,
+  replayed by the code of HERMES on the days when their tracker was younger than 26 weeks: 34 releases of 14 projects, 136 cases, one vote a release. The
+  rule was written before: change it if the error of the two dates of the trials falls by 5 % or more and the cautious one holds at least 80 times
+  in 100, or as often as now. The error rose by 23 % [7; 40], and the cautious date held 33 times in 100 in place of 56: a young project
+  starts fast, and its releases go on growing. The corrected dates (`machine-learning.md` R64) read neither window, and do not move. So the weeks stay,
+  and the pages say from which day the tracker has work items.
 - **One word for one state** (2026-12-30, #220, R28): the line of the roadmap said "1 late" of a release that was at risk and not due yet, by its projected
   end, beside a table and a home page that said "at risk", and in French the word was that of a due date that has passed. The line now counts the risks of
   the table, and the home page says "overdue" as the table does. The dashed line, "spills to" and the red bar stay on the projected end (FCS-29): they

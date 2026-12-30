@@ -58,7 +58,7 @@ import kotlinx.html.summary
 private class Reading(val of: Reached, val items: List<WorkItem>, val milestones: List<Milestone>, val durations: List<StateDuration>, val historyRead: Boolean, val refreshedAt: String?)
 
 /** What a tracker gives to the trials (product R33): its [pace], what its costs rest on, and the time it was read at. */
-internal class Measured(val pace: TrackerPace, val costs: StateCosts?, val refreshedAt: String?) {
+internal class Measured(val pace: TrackerPace, val costs: StateCosts?, val youngSince: LocalDate?, val refreshedAt: String?) {
     val activeWeeks: Int get() = pace.samples.count { it > 0 }
 }
 
@@ -81,7 +81,7 @@ internal class ProductDates(store: LocalStore, trackers: List<Reached>, items: M
     // The days off are a setting of the product, not of a tracker.
     private val holidays get() = paces.values.first().value.holidays
 
-    fun measured(tracker: String): Measured = paces.getValue(tracker).value.let { Measured(TrackerPace(it.samples, it.costs?.costs), it.costs, readings.getValue(tracker).refreshedAt) }
+    fun measured(tracker: String): Measured = paces.getValue(tracker).value.let { Measured(TrackerPace(it.samples, it.costs?.costs), it.costs, it.youngSince, readings.getValue(tracker).refreshedAt) }
 
     /** The dates of the product release of [line], with what its address [asked]. */
     fun of(line: ReleaseLine, asked: Asked = Asked()): DatedRelease {
@@ -287,7 +287,7 @@ internal fun FlowContent.productMethod(dated: DatedRelease, dates: ProductDates)
     if (trackers.isNotEmpty()) details {
         summary { +message("dashboard.method") }
         p { +message("productRelease.trials", "$FORECAST_TRIALS", "$FORECAST_SEED") }
-        for ((name, one) in trackers) p { +"$name${colon()}${message("origin.data.weeks", "${one.pace.samples.size}", "${one.activeWeeks}")}" }
+        for ((name, one) in trackers) p { +listOfNotNull("$name${colon()}${message("origin.data.weeks", "${one.pace.samples.size}", "${one.activeWeeks}")}", one.youngSince?.let(::youngText)).joinToString(" ") }
         for ((source, those) in trackers.filter { it.second.costs != null }.groupBy { it.second.costs!!.source }) {
             p { +"${those.joinToString(", ") { it.first }}${colon()}${message("readiness.costs.${source.name.lowercase()}", "$MIN_COST_SAMPLES")}" }
         }

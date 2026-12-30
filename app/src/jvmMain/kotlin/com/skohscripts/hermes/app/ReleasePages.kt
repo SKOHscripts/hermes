@@ -64,6 +64,7 @@ import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.profile.ExampleWord
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.queues.epochDay
 import com.skohscripts.hermes.providers.requestLink
 import com.skohscripts.hermes.providers.workItemLink
 import com.skohscripts.hermes.reports.plainText
@@ -106,7 +107,7 @@ internal val RELEASE_ORDER: Comparator<Readiness> = compareBy({ it.milestone?.op
 /** What the pages show of the releases on a day (forecast R16, R17), with the costs of the states, `null` without workflow, the scope growth (forecast R32), and the days off that come from the example. */
 internal class Releases(
     val throughput: Throughput, val rows: List<Readiness>, val overlaps: Map<String, Overlap>, val today: LocalDate, private val samples: List<Int>, val roadmap: Roadmap?,
-    val costs: StateCosts?, val scopeGrowth: Double, private val holidays: Set<LocalDate>, val exampleDays: List<ExampleWord>,
+    val costs: StateCosts?, val youngSince: LocalDate?, val scopeGrowth: Double, private val holidays: Set<LocalDate>, val exampleDays: List<ExampleWord>,
     private val flow: List<FlowItem>, private val standing: (Readiness) -> Standing, private val readiness: (List<FlowItem>, List<Milestone>) -> List<Readiness>,
 ) {
     val sampleWeeks: Int get() = samples.size
@@ -137,7 +138,13 @@ internal class TeamPace(profile: Profile, flow: List<FlowItem>, today: LocalDate
     val holidays: Set<LocalDate> = profile.holidays(today)
     val samples: List<Int> = weeklyThroughputSamples(flow, profile.dependencies?.nearFinalStates.orEmpty(), today.toString(), profile.forecast.sampleWeeks)
     val costs: StateCosts? = profile.dependencies?.workflowStates.orEmpty().let { states -> if (states.isEmpty()) null else stateCosts(durations, flow, states, today) }
+
+    /** The day of the first work item, when a whole one of the weeks drawn comes before it (forecast R16); `null` for an older tracker. */
+    val youngSince: LocalDate? = flow.flatMap { listOfNotNull(epochDay(it.createdAt), epochDay(it.closedAt)) }.minOrNull()?.takeIf { today.toEpochDays() - it < 7L * (samples.size - 1) }?.let(LocalDate::fromEpochDays)
 }
+
+/** Since when the pace of a young tracker is counted (forecast R16). */
+internal fun youngText(since: LocalDate): String = message("readiness.young", "$since")
 
 /**
  * The readiness of the releases on [today], from the whole cache whatever a page filters (forecast R11, R16), the
@@ -158,7 +165,7 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
     fun standing(row: Readiness) = standing(held[row.release].orEmpty(), nearFinal, row.startDate?.toEpochDays(), today)
     val rows = readiness(flow, milestones)
     val spans = rows.map { it.span }
-    return Releases(throughput, rows.sortedWith(RELEASE_ORDER), versionOverlaps(spans), today, samples, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, growth, holidays, profile.exampleDays(), flow, ::standing, ::readiness)
+    return Releases(throughput, rows.sortedWith(RELEASE_ORDER), versionOverlaps(spans), today, samples, releaseRoadmap(spans, today, throughput.perWeek, holidays), costs, pace.youngSince, growth, holidays, profile.exampleDays(), flow, ::standing, ::readiness)
 }
 
 /** The team throughput with its measurement period (forecast R16). */
@@ -183,6 +190,7 @@ internal fun FlowContent.methodLines(releases: Releases, cautious: Boolean, tria
             if (releases.activeWeeks < MIN_ACTIVE_WEEKS) +" ${message("readiness.unreliable", "$MIN_ACTIVE_WEEKS")}"
         }
     }
+    if (releases.throughput.basis != ThroughputBasis.NONE) releases.youngSince?.let { p { +youngText(it) } }
 }
 
 /** " (+12 d)" for a date [slip] days after the due date, " (on time)" for one that is not, nothing without a due date. */

@@ -426,11 +426,11 @@ class ProductReleasesPageTest {
         }
     }
 
-    /** A version 2.0 with 4 work items left in app, which did two a week over the last 26, and 5 in lib, which did one a week over the last [weeks]. */
-    private fun holdThePaces(weeks: Int = 26) {
-        fun done(name: String, weeks: Int, each: Int) = (1..weeks).flatMap { week -> List(each) { item(name, 100L * it + 100 + week, closed = "${LocalDate.parse(today).minusDays(7L * week - 3)}", created = "2025-01-05") } }
+    /** A version 2.0 with 4 work items left in app, which did two a week over the last 26, and 5 in lib, which did one a week over the last [weeks] and dates from [since]. */
+    private fun holdThePaces(weeks: Int = 26, since: String = "2025-01-05") {
+        fun done(name: String, weeks: Int, each: Int, since: String = "2025-01-05") = (1..weeks).flatMap { week -> List(each) { item(name, 100L * it + 100 + week, closed = "${LocalDate.parse(today).minusDays(7L * week - 3)}", created = since) } }
         hold("app", (1L..4L).map { item("app", it, "2.0") } + done("app", 26, 2), listOf(Milestone(11, "2.0", true, dueDate = "2026-04-30")))
-        hold("lib", (1L..5L).map { item("lib", it, "2.0") } + done("lib", weeks, 1), listOf(Milestone(21, "2.0", true)))
+        hold("lib", (1L..5L).map { item("lib", it, "2.0") } + done("lib", weeks, 1, since), listOf(Milestone(21, "2.0", true)))
         hold("site", listOf(item("site", 1), item("site", 2, "Autumn"), item("site", 3)), listOf(Milestone(31, "Autumn", true, dueDate = "2026-09-30")))
     }
 
@@ -449,7 +449,7 @@ class ProductReleasesPageTest {
             for (said in listOf(
                 "Probably done around 2026-04-23, and by 2026-04-23 to be cautious; it is lib that decides, last in 100 % of the trials. 100 % chance to be done by its due date, 2026-04-30.",
                 "Today, each tracker at its own pace progress 0 %", "median date (P50) 2026-04-23 on time cautious date (P85) 2026-04-23 on time chance to be done by 2026-04-30 100 %",
-                "50 % 2026-04-23 · 85 % 2026-04-23 · 95 % 2026-04-23", "Each draws the same past weeks for every tracker", "lib: The last 26 weeks, 26 of them with work done.",
+                "50 % 2026-04-23 · 85 % 2026-04-23 · 95 % 2026-04-23", "Each draws the same past weeks for every tracker", "app: The last 26 weeks, 26 of them with work done. lib: The last 26 weeks, 26 of them with work done. ",
             )) assertTrue(said in card, "$said\n$card")
             assertTrue("it is <strong>lib</strong> that decides" in html, html)
             assertFalse("projected end" in visible(html))
@@ -477,16 +477,18 @@ class ProductReleasesPageTest {
         }
     }
 
-    /** product R34, R67: with work left in a tracker that did fewer than 2 work items in the window, the page gives the dates of the others "at the earliest" and says who is missing and why; no chance, no scenario, no tracker that decides. */
+    /** product R34, R67: with work left in a tracker that did fewer than 2 work items in the window, the page gives the dates of the others "at the earliest" and says who is missing and why; no chance, no scenario, no tracker that decides; a young tracker gives the day of its first work item, an older one does not. */
     @Test
     fun saysWhichTrackerHasNoDate() {
-        holdThePaces(weeks = 1)
+        holdThePaces(weeks = 1, since = "2026-01-05")
         val id = release("Spring", milestone("app", 11, "2.0"), milestone("lib", 21, "2.0"))
         pages { client ->
             val html = client.read("/product/releases/$id")
             val card = card(html)
             val why = "fewer than 2 work items done in the last 26 weeks"
             for (said in listOf("At the earliest around 2026-04-01, and by 2026-04-01 to be cautious, without lib: $why.", "median date (P50) 2026-04-01 at the earliest cautious date (P85) 2026-04-01 at the earliest")) assertTrue(said in card, "$said\n$card")
+            val young = "app: The last 26 weeks, 26 of them with work done. lib: The last 26 weeks, 1 of them with work done. The first work item dates from 2026-01-05: of the weeks counted here, those before it count as weeks without work done."
+            assertTrue(young in card, "$young\n$card")
             for (none in listOf("chance to be done", "decides", "corrected")) assertFalse(none in card, "$none\n$card")
             assertFalse("id=\"what-if\"" in html || "id=\"by-when\"" in html, html)
             assertEquals(listOf(listOf("app", "4", "2026-04-01", "2026-04-01", "–"), listOf("lib $why", "5", "–", "–", "–")), table(html, "trackers"))

@@ -763,7 +763,7 @@ taken alone.
     no risk that rests on a date.
   - The words beside a date and the chance are those of R36 while a blocker keeps the date from holding.
   - Under the figures: what the correction rests on, the dates at 50, 85 and 95 %, how a work item is counted, and,
-    folded, how the trials are drawn.
+    folded, how the trials are drawn, with the first work item of a young tracker (`forecast.md` R16).
   - "Each tracker at its own pace" is a table of the trackers with a work item in the release: what remains, its median
     and its cautious date, and how often it ends last (R33); without a date, the reason of R34, or "nothing remains".
   - Then come, as on the page of a release of one tracker (`machine-learning.md` § The page of a release), the insight
