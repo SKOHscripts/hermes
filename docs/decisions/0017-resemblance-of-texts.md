@@ -5,6 +5,14 @@ Status: accepted on 2026-12-26. Issue: #222.
 It replaces decision [0014](0014-text-model.md), whose points 1 and 2 did not hold when they were measured. Its
 points 3 and 4 are kept, one part of the fourth reopened (§ Changes to earlier decisions).
 
+**Amended on 2026-12-30** (#222; the figures are in [`machine-learning.md`](../spec/machine-learning.md), § Decisions and pitfalls):
+
+- **The training starts without a pack** (points 2 and 3, and "Set aside"). Measured for the values suggested on a work item, and no longer for the links alone, vectors trained from nothing on the project give 27.4
+  good themes for 100 work items, against 19.4 by the words: +42 % [15; 103], right 85 % of the time, on 19 public projects. This start was tried after the projects of the measure had been opened; its own rule was written before its
+  figures were read. It serves the suggested values, never the search. The pack "Adjusted on your history" stays decided, as a second start of the same training.
+- **The two transformers are withdrawn, with the native runtime** (points 3 and 6). In English, one of them passes the letter of point 6 for the type: 59.8 good suggestions of 100 against 55.4, +8 % [2; 20]. It costs a native runtime
+  for each system, 0.7 GB of memory and bits that may change with the processor. The owner may reopen it.
+
 ## Context
 
 HERMES compares the texts of work items to propose similar items, links and probable duplicates (R30 to R32 of
@@ -138,7 +146,7 @@ suspected, are not the reason: without them, the words and the static model lose
 - **Weights learned for the mix** of the scores, with the age of an item, its number of links and its linked
   neighbours: better on five trackers, but on one it falls from 36 to 19. Weights learned on the other trackers do
   worse on average than equal ones. Equal weights stay.
-- **A model trained on the machine from nothing**: +0.7 [-0.6; +2.0] beside the words and characters. The published
+- **A model trained on the machine from nothing** (reopened on 2026-12-30 for the suggested values, see the note at the top): +0.7 [-0.6; +2.0] beside the words and characters, on the links. The published
   vectors are needed as the start, which agrees with point 3 of decision
   [0012](0012-machine-learning-across-steering.md).
 - **Vectors computed from the texts of the tracker alone** (latent semantic analysis): +0.8 [-0.9; +2.3].

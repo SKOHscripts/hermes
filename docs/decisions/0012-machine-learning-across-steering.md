@@ -2,6 +2,10 @@
 
 Status: accepted on 2026-12-24. Issue: #215.
 
+**Amended on 2026-12-30** (#222): point 3 rejected "models learned on the machine's own data only". One is now used, beside the words and never alone: vectors trained on the project itself, from nothing, give 27.4 good themes for 100
+work items against 19.4 by the words, +42 % [15; 103], on 19 public projects. It was tried after these projects had been opened for another measure, under a rule written before its figures were read. The package still ships no model:
+[0017](0017-resemblance-of-texts.md) holds the details.
+
 ## Context
 
 Decision [0008](0008-ml-forecasting.md) frames machine-learning **forecasts** (ML1 to ML6) for an advanced version,
