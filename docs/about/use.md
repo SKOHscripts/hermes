@@ -703,6 +703,7 @@ in the address of the report, and a shared view shows none.
 
 The "Load" page, from version 1.5.0, answers one question: can what is assigned fit in the next weeks, and if not, what can be
 taken out? It is off until you set `learning.load` to "yes" on the "Settings" page, with learning on, and it asks for a right of its own.
+When your product has several trackers, set it to `true` in the file of the profile, which that page names.
 Each person has one line, in alphabetical order: their open work items, the work that remains on them, in working days, and the
 working days they have in the next 4 weeks (`learning.loadWeeks`, from 1 to 12), without the holidays. Each work item
 counts for one ordinary stay in the state where somebody works on it, by the past ones of your project. "Above capacity" says
