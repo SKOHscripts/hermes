@@ -30,7 +30,6 @@ import com.skohscripts.hermes.core.product.Said
 import com.skohscripts.hermes.core.releasenotes.ReleaseNote
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.storage.db.HermesDatabase
-import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
@@ -506,12 +505,7 @@ class LocalStore private constructor(
         }
 
         /** The copy that this HERMES can go back to when a newer one upgraded [file] (storage R37); `null` when none did, or no copy is left. */
-        fun copyBefore(file: Path, key: ByteArray? = null): Path? {
-            if (!Files.isRegularFile(file)) return null
-            val known = HermesDatabase.Schema.version
-            val newer = runCatching { storeDriver(file, key).use { it.long("PRAGMA user_version") } > known }.getOrDefault(false)
-            return if (newer) UpgradeCopies.list(file).lastOrNull { it.version <= known }?.file else null
-        }
+        fun copyBefore(file: Path, key: ByteArray? = null): Path? = UpgradeCopies.before(file, HermesDatabase.Schema.version, key)
 
         private fun JdbcSqliteDriver.long(sql: String): Long =
             executeQuery(null, sql, { cursor -> QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L) }, 0).value

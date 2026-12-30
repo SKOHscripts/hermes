@@ -27,6 +27,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.LocalDate
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -476,13 +477,24 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
          * base of a newer HERMES ([NewerStoreException]), a file that is no learning base (the rules of
          * [LocalStore.open], storage R1 to R4), or a base that fails the check of SQLite (machine-learning R43). With
          * a [key], 32 bytes, the file is encrypted with it, and only so (encryption R7).
+         *
+         * The base of the installation is opened on the day [keeps]: a copy of what an older version held is kept before its
+         * upgrade (R41), and a base that is sound but cannot be copied or upgraded is left as it is ([NotUpgradedException]).
          */
-        fun open(file: Path, key: ByteArray? = null): LearningStore {
+        fun open(file: Path, key: ByteArray? = null, keeps: LocalDate? = null): LearningStore {
             val driver = storeDriver(file, key)
             try {
                 val database = LearningDatabase(driver)
                 val schema = LearningDatabase.Schema
-                database.transaction {
+                val held = driver.long("PRAGMA user_version")
+                val copy = if (keeps != null && held in 1 until schema.version) {
+                    // Damaged, it is set aside (R43): it is not one that waits for room on the disk.
+                    driver.check(file)
+                    UpgradeCopies.keep(file, held, key, keeps)
+                } else {
+                    null
+                }
+                fun upgraded() = database.transaction {
                     val version = driver.long("PRAGMA user_version")
                     when {
                         version > schema.version -> throw NewerStoreException(
@@ -498,14 +510,28 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
                         }
                     }
                 }
-                // SQLite's own check of the file, which reads it once: a quarter of a second for 100,000 work items.
-                val check = driver.text("PRAGMA quick_check(1)")
-                if (check != "ok") throw StoreOpenException("The learning base $file fails the check of SQLite: $check")
+                try {
+                    upgraded()
+                } catch (e: Exception) {
+                    if (copy == null) throw e
+                    throw NotUpgradedException("The learning base $file was not upgraded: ${e.message ?: e::class.java.simpleName}. Nothing was changed in it, and the copy $copy holds the same.")
+                }
+                driver.check(file)
+                if (copy != null) UpgradeCopies.prune(file, copy)
                 return LearningStore(driver, database)
             } catch (e: Throwable) {
                 driver.close()
                 throw e
             }
+        }
+
+        /** The copy that this HERMES can go back to when a newer one upgraded the base [file] (machine-learning R41); `null` when none did, or no copy is left. */
+        fun copyBefore(file: Path, key: ByteArray? = null): Path? = UpgradeCopies.before(file, LearningDatabase.Schema.version, key)
+
+        /** SQLite's own check of the [file], which reads it once: a quarter of a second for 100,000 work items. */
+        private fun JdbcSqliteDriver.check(file: Path) {
+            val check = text("PRAGMA quick_check(1)")
+            if (check != "ok") throw StoreOpenException("The learning base $file fails the check of SQLite: $check")
         }
 
         /**

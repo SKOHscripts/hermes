@@ -80,8 +80,8 @@ which HERMES never needs to work.
 
 - **R7.** When an installation is encrypted, every file of the data directory that holds what a tracker gave is
   written encrypted, and only so: the cache `hermes.db`, the learning base `learning.db`, a base set aside
-  (`machine-learning.md` R43), the automatic copies (R12), the copies of the cache kept before an upgrade
-  (`storage.md` R36), and whatever HERMES writes beside them while it works (journals, snapshots, files being
+  (`machine-learning.md` R43), the automatic copies (R12), the copies of these two files kept before an upgrade
+  (`storage.md` R36, `machine-learning.md` R41), and whatever HERMES writes beside them while it works (journals, snapshots, files being
   compressed). An encrypted file that was changed outside HERMES is refused when it is read, not read wrong.
 - **R8.** When the owner chooses the passphrase of an installation whose data directory holds files in clear,
   HERMES encrypts each of them, checks that each encrypted file opens with the key and holds what the clear one
@@ -340,8 +340,9 @@ which HERMES never needs to work.
   temporary files included; a byte changed in an encrypted file is refused; a store opens with its key and only so
   (`EncryptedStoreTest.kt::noTextIsReadableInAnyFile`, `EncryptedStoreTest.kt::refusesAFileChangedOutside`,
   `EncryptedStoreTest.kt::opensOnlyWithItsKey`); the same holds of a running HERMES, its copy of the day and a
-  base it sets aside included (`LockTest.kt::writesNothingReadableWhileItWorks`), and of the copy of an encrypted cache kept
-  before an upgrade (`UpgradeCopiesTest.kt::followsTheEncryptionOfTheInstallation`); a page and a refresh of 500 work
+  base it sets aside included (`LockTest.kt::writesNothingReadableWhileItWorks`), and of the copies of an encrypted cache and
+  of an encrypted base kept before an upgrade (`UpgradeCopiesTest.kt::followsTheEncryptionOfTheInstallation`, and the
+  criteria of `machine-learning.md` R41); a page and a refresh of 500 work
   items take at most 50 ms more than in clear (`EncryptionBudgetTest.kt::aPageAndARefreshCostLittleMore`).
 - R8: an installation in clear is encrypted file by file, each checked; a failure replaces nothing; a stop on the way
   leaves an installation in clear, or is finished at the next start; a copy of the cache kept before an upgrade follows it
@@ -447,7 +448,7 @@ Approved with decision 0015, whose trial of 2026-12-25 ran what follows on the l
   also leaves out the pages that hold what was deleted), the copy encrypted in place with the library's own re-keying
   (`PRAGMA rekey`, which takes the raw key), opened with the key and compared with the clear one by its schema
   version and the rows of each table; an automatic copy is read and written again as an encrypted installation
-  writes them; a copy of the cache kept before an upgrade (`storage.md` R36) is encrypted as the cache is, with its key; a
+  writes them; a copy of the cache or of the base kept before an upgrade (`storage.md` R36) is encrypted with the key of its file; a
   base set aside, which may not open at all, is sealed as it is, with what SQLite left beside it.
   Only then the key file is written, under a name of its own, the encrypted files take the names of those in
   clear, the files in clear that have no encrypted namesake are deleted, and the key file takes its name, last.

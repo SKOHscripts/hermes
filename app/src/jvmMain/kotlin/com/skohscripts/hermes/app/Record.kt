@@ -51,6 +51,7 @@ import com.skohscripts.hermes.storage.LearningCopies
 import com.skohscripts.hermes.storage.LearningStore
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.NewerStoreException
+import com.skohscripts.hermes.storage.NotUpgradedException
 import com.skohscripts.hermes.storage.ProjectCounts
 import com.skohscripts.hermes.storage.RecordCounts
 import com.skohscripts.hermes.storage.SavedBase
@@ -922,7 +923,7 @@ internal class Record private constructor(
         val deleted = turn.withLock {
             io {
                 base.forget()
-                copies.clear().size
+                copies.clear()
             }
         }
         copyFailure = null
@@ -983,8 +984,8 @@ private fun setAside(file: Path, day: String, seal: ByteArray? = null): Path {
 /**
  * Opens the record of [profile] in the data [directory] (machine-learning R38, R41, R43): `null` for a profile that
  * turns the record off, whose base is then left as it is. A base that a newer HERMES wrote is left as it is too,
- * and nothing is recorded during the run. A base that does not open otherwise, or that fails its check, is set
- * aside, unchanged, and an empty one records in its place. Each case is said on the error output. On an encrypted
+ * and nothing is recorded during the run; so is a sound base of an older version that cannot be copied or upgraded (R41). A base
+ * that does not open otherwise, or that fails its check, is set aside, unchanged, and an empty one records in its place. Each case is said on the error output. On an encrypted
  * installation the base opens with its key, drawn from the [key] of the installation, and a base set aside stays
  * encrypted as it was (encryption R7). The [milestones] of the cache say when the releases of the past started (R64).
  */
@@ -1002,15 +1003,18 @@ internal fun openRecord(
         return null
     }
     val baseKey = key?.of(KeyUse.LEARNING)
+    val today = LocalDate.now(clock.withZone(ZoneId.systemDefault()))
     val base = try {
         createDataDirectory(directory)
-        LearningStore.open(file, baseKey)
+        LearningStore.open(file, baseKey, keeps = today)
     } catch (e: NewerStoreException) {
+        return notRecorded(e).also { LearningStore.copyBefore(file, baseKey)?.let { err("To go back to this HERMES, put the copy $it in the place of that file: what was recorded since that copy is lost.") } }
+    } catch (e: NotUpgradedException) {
         return notRecorded(e)
     } catch (e: Exception) {
         if (!Files.isRegularFile(file)) return notRecorded(e)
         try {
-            val aside = setAside(file, LocalDate.now(clock.withZone(ZoneId.systemDefault())).toString(), key?.of(KeyUse.COPIES))
+            val aside = setAside(file, "$today", key?.of(KeyUse.COPIES))
             err("learning base $file: ${e.message}")
             err("The base was set aside as ${aside.fileName}, and an empty one records again; the copies of $COPIES_DIRECTORY/ are kept until it is dealt with.")
             LearningStore.open(file, baseKey)

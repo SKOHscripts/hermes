@@ -146,7 +146,7 @@ a person applies.
 - **R8.** When an event enters the base, it stays: the base has no age limit. When a project is excluded in the
   settings, or a learning source taken out of their list, its work items leave the base at the next refresh. When the
   administrator confirms "Forget what was learned", HERMES deletes the base, the models, the recorded predictions and
-  answers, and the automatic copies (R42), and nothing else: a file saved on request (R44) is the administrator's. A
+  answers, the automatic copies (R42) and those kept before an upgrade (R41), and nothing else: a file saved on request (R44) is the administrator's. A
   reading of the history that runs meanwhile (`storage.md` R30) brings nothing of it back: it records a work item only
   while the base holds it.
 - **R39.** When a refresh of a project ends and its tracker has comments, HERMES adds to the base the comments people
@@ -185,6 +185,15 @@ a person applies.
 
 - **R41.** The base lives in its own file of the data directory, `learning.db`, apart from the cache (`storage.md`
   R14): emptying or rebuilding the cache takes nothing from the base, and a damaged base stops no page (R43).
+  - When HERMES is about to upgrade the base to the version of its format, it first keeps a checked copy of the whole
+    file in `backups/`, `learning-v<version>-<day>.db`, by the rules of the cache (`storage.md` R36, R37): encrypted as
+    the base is, with its key, the 3 newest kept, apart from the automatic copies (R42) and from those of the cache.
+  - When that copy cannot be written, or when the upgrade fails, the base stays as it was, nothing is recorded during the
+    run, and the error output says why, "The learning base <file> was not upgraded: <what failed>. Nothing was changed
+    in it, and the copy <copy> holds the same.", or the sentence of `storage.md` R36: such a base is not damaged, and
+    is never set aside. An upgrade that the machine stopped halfway starts again from the rows as they were.
+  - When a newer HERMES upgraded the base, the error output names the newest copy that this one knows: "To go back to
+    this HERMES, put the copy <copy> in the place of that file: what was recorded since that copy is lost."
 - **R42.** When the first refresh of a day ends and the base has changed since its last copy, HERMES writes a
   compressed copy of the base, taken between two writes, into `backups/` of the data directory; it checks that the
   copy opens and counts the same work items, events, recorded forecasts, comments and predictions as the base, then
@@ -198,8 +207,8 @@ a person applies.
 - **R43.** When the base cannot be opened, or fails its check at start, HERMES moves it aside under a dated name,
   starts an empty base that records again, shows the current figures on every page, and says so on the learning
   page, where the administrator finds "Restore the copy of <day>" for each automatic copy. HERMES restores nothing
-  by itself, and deletes no automatic copy while a base set aside waits. A base that a newer HERMES wrote is not
-  damaged: it stays where it is, and nothing is recorded during the run (R41). On an encrypted installation the
+  by itself, and deletes no automatic copy while a base set aside waits. A base that a newer HERMES wrote, or that could
+  not be copied or upgraded, is not damaged: it stays where it is, and nothing is recorded during the run (R41). On an encrypted installation the
   base set aside stays encrypted as it was, and one found in clear is encrypted as it is set aside
   (`encryption.md` R7).
 - **R44.** When the administrator asks "Save the base to a file", HERMES answers the file
@@ -1305,7 +1314,12 @@ the others are planned.
   unchanged, a base of an older version is upgraded with what it held, and a base that fails stops neither a start
   nor a refresh (`BackupTest.kt::theCacheTakesNothingFromTheBase`, `LearningBaseTest.kt::refusesAFileItCannotRead`,
   `LearningBaseTest.kt::upgradesABaseOfTheFirstVersion`, `LearningBaseTest.kt::upgradesABaseOfTheSecondVersion`,
-  `RecordTest.kt::aBaseThatFailsStopsNothing`).
+  `RecordTest.kt::aBaseThatFailsStopsNothing`). Before its upgrade, one copy of a base of each older version, in clear and
+  encrypted, with every row, and none for a snapshot (`UpgradeCopiesTest.kt::keepsACopyOfTheBaseBeforeItsUpgrade`); a
+  folder that cannot be written, an upgrade that fails and one stopped halfway lose no row
+  (`UpgradeCopiesTest.kt::losesNothingWhenAnUpgradeOfTheBaseStops`); the 3 newest, apart from those of the cache, deleted
+  by "Forget what was learned" (`UpgradeCopiesTest.kt::keepsTheCopiesOfTheBaseApart`); a base that cannot be upgraded is
+  left where it is, and the copy to go back to is named (`BackupTest.kt::leavesABaseThatItCannotUpgrade`).
 - R42: one checked copy a day, the older ones pruned, a failure that stops nothing
   (`CopyRulesTest.kt::keepsTheLastDaysAndTheFirstCopyOfEachWeek`, `CopyRulesTest.kt::writesNoCopyThatItWouldNotKeep`,
   `LearningCopiesTest.kt::aCopyHoldsWhatTheBaseHolds`, `LearningCopiesTest.kt::knowsWhetherItChangedSinceItsLastCopy`,
@@ -1769,8 +1783,8 @@ author, and no identifier of the tracker's) and `learning_mention` (item, where 
 instant of the comment, day, kind, project and number of what is named, sentence). Version 3, which exists (`2.sqm`):
 `not_delivered` in `learning_item`, whether the item was closed without being done (`product.md` R12), false until the
 next refresh says it, and `corrected_p50` and `corrected_p85` in `learning_forecast` (R64), empty for the days before.
-A base of an older version is upgraded when it is opened, in one transaction, and keeps every row; no copy is made just
-before. An older HERMES does not open a base of a newer version: it leaves the file as it is and records nothing during
+A base of an older version is upgraded when it is opened, in one transaction, and keeps every row; HERMES keeps a copy of
+the file just before (R41). An older HERMES does not open a base of a newer version: it leaves the file as it is and records nothing during
 its run (R43). Planned, each in the migration of its wave: `learning_vector` (item, fingerprint of its text and of its
 pack, vector), `learning_model` (use, project, day, measures, state, and for R60 the vectors that moved),
 `learning_training` (project, use, instant, duration, what started it, pack and revision, seed, counts read, scores,
@@ -1824,7 +1838,7 @@ The first fourteen rows exist; the others are planned.
 | R5, R6, R8, R57 (the record of a refresh, the history of the tracker) | `core/learning/Record.kt`, `LearningStore.kt`, `app/Record.kt`, `Store.kt` | `RecordRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt`, `CatchUpTest.kt` |
 | R39, R40 (the comments, the mentions), R36 (the key `comments`) | `core/learning/Texts.kt`, `LearningStore.kt`, `Learning.sq`, `1.sqm`, `app/Record.kt`, `Store.kt`, `LearningPage.kt`, `GitLabTracker.kt`, `Profile.kt` | `TextRulesTest.kt`, `LearningBaseTest.kt`, `RecordTest.kt`, `CatchUpTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt` |
 | R7 (the learning sources), R8 (a source taken out), R36 (the key `sources`) | `app/Record.kt`, `ProductReader.kt`, `LearningStore.kt`, `Learning.sq`, `LearningPage.kt`, `HeldTracker.kt`, `Profile.kt` | `SourcesTest.kt`, `LearningBaseTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt` |
-| R38, R41 (the switch, the file) | `app/Record.kt`, `Main.kt`, `LearningStore.kt` | `RecordTest.kt`, `BackupTest.kt`, `LearningBaseTest.kt` |
+| R38, R41 (the switch, the file, its copy before an upgrade) | `app/Record.kt`, `Main.kt`, `LearningStore.kt`, `UpgradeCopies.kt` | `RecordTest.kt`, `BackupTest.kt`, `LearningBaseTest.kt`, `UpgradeCopiesTest.kt` |
 | R36 (the keys `record` and `excluded`) | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
 | R1 to R4, R38 | `core/learning/`, `app` (switches, pages) | `LearningSwitchTest.kt`, `RecordTest.kt`, `LearningPagesTest.kt`, `SuggestionsTest.kt` |
 | R9, R10 (the examples) | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |

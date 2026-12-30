@@ -205,6 +205,46 @@ class BackupTest {
         assertEquals(emptyList(), damaged())
     }
 
+    /**
+     * machine-learning R41: a sound base of an older version that cannot be copied is left as it is, never set aside: this run
+     * records nothing, and the next one upgrades it. A damaged one of an older version is set aside as any other. A base that a
+     * newer HERMES upgraded names the copy that goes back.
+     */
+    @Test
+    fun leavesABaseThatItCannotUpgrade() = runTest {
+        val base = dir.resolve("learning.db")
+        val item = com.skohscripts.hermes.core.learning.RecordedItem(1, "One", "Text ".repeat(9000), WorkItemState.OPEN)
+        LearningStore.open(base).use { it.recordRefresh(settings.apiUrl, settings.project, listOf(item), "2026-03-02", "2026-03-02T09:00:00Z") }
+        fun execute(sql: String) = java.sql.DriverManager.getConnection("jdbc:sqlite:$base").use { c -> c.createStatement().use { it.execute(sql) } }
+        val current = java.sql.DriverManager.getConnection("jdbc:sqlite:$base").use { c -> c.createStatement().use { s -> s.executeQuery("PRAGMA user_version").use { it.next(); it.getInt(1) } } }
+        // As its upgrade had never run: the version it says is older, and what the migration adds is there already.
+        execute("PRAGMA user_version = ${current - 1}")
+        val bytes = Files.readAllBytes(base)
+        val errors = mutableListOf<String>()
+        val backups = Files.writeString(dir.resolve("backups"), "a file where the folder should be")
+        repeat(2) { attempt ->
+            assertNull(openRecord(profile, dir, errors::add, noon("2026-03-03")))
+            assertTrue(errors[0].startsWith("learning base $base: The learning base $base was not upgraded"), errors[0])
+            assertEquals("The history of the work items is not recorded during this run.", errors[1])
+            assertContentEquals(bytes, Files.readAllBytes(base))
+            assertEquals(emptyList(), damaged())
+            if (attempt == 0) Files.delete(backups)
+            errors.clear()
+        }
+        val copy = dir.resolve("backups/learning-v${current - 1}-2026-03-03.db")
+        assertTrue(Files.exists(copy))
+
+        execute("PRAGMA user_version = 99")
+        assertNull(openRecord(profile, dir, errors::add, noon("2026-03-03")))
+        assertEquals("To go back to this HERMES, put the copy $copy in the place of that file: what was recorded since that copy is lost.", errors[2])
+
+        execute("PRAGMA user_version = ${current - 1}")
+        java.io.RandomAccessFile(base.toFile(), "rw").use { file -> file.seek(Files.size(base) - 4096); file.write(ByteArray(4096) { 0x5A }) }
+        openRecord(profile, dir, errors::add, noon("2026-03-04"))!!.close()
+        assertEquals(listOf("learning-damaged-2026-03-04.db"), damaged())
+        assertEquals(listOf(copy.fileName.toString()), Files.list(dir.resolve("backups")).use { files -> files.map { it.fileName.toString() }.toList() })
+    }
+
     private fun titles() = LearningStore.open(dir.resolve("learning.db")).use { base -> base.items(settings.apiUrl, settings.project).map { it.title } }
 
     private fun beside() = Files.list(dir).use { files -> files.map { it.fileName.toString() }.filter { "restor" in it }.sorted().toList() }

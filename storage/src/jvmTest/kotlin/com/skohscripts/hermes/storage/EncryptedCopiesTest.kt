@@ -91,7 +91,7 @@ class EncryptedCopiesTest {
         assertEquals(listOf("2026-03-17", "2026-03-18"), copies.list().map { it.day })
         Files.write(dir.resolve("backups/learning-2026-03-19.rows.gz.enc.partial"), ByteArray(3))
         assertEquals(listOf("2026-03-17"), copies.prune(setOf("2026-03-18")))
-        assertEquals(listOf("2026-03-18"), copies.clear())
+        assertEquals(1, copies.clear())
         assertEquals(emptyList(), names(dir.resolve("backups")))
     }
 

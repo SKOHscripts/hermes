@@ -128,14 +128,19 @@ class LearningCopies(private val directory: Path, private val keys: CopyKeys? = 
     /** Deletes the copies of the days that are not in [keep], and nothing else; the days deleted. */
     fun prune(keep: Set<String>): List<String> = list().filter { it.day !in keep }.map { Files.delete(it.file); it.day }.distinct()
 
+    /** The copies of the base kept before an upgrade (machine-learning R41). */
+    fun beforeUpgrades(): List<Path> = UpgradeCopies.list(directory, StoreFiles.LEARNING).map { it.file }
+
     /**
-     * Deletes every copy, and what a copy that did not end left beside them: its snapshot, with the journal SQLite
-     * may have left, and its compressed file (machine-learning R8). No other file of the directory is touched; the
-     * days of the copies deleted.
+     * Deletes every copy, those kept before an upgrade included, and what a copy that did not end left beside them: its
+     * snapshot, with the journal SQLite may have left, and its compressed file (machine-learning R8). No other file of the
+     * directory is touched; the number of copies deleted.
      */
-    fun clear(): List<String> {
+    fun clear(): Int {
         tidy()
-        return prune(emptySet())
+        val all = list().map { it.file } + beforeUpgrades()
+        all.forEach(Files::delete)
+        return all.size
     }
 
     /**

@@ -76,8 +76,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   - The copy of an encrypted file is encrypted with the same key, with nothing in clear on the way (`encryption.md` R7),
     and one in clear is encrypted with the installation (`encryption.md` R8).
 - **R37.** Once a file is upgraded, HERMES keeps the 3 newest of these copies and deletes the older ones. It counts them
-  apart from the automatic copies of the learning base (`machine-learning.md` R42): neither ever takes the place of the
-  other. When a file is refused because a newer HERMES wrote it (R3) and `backups/` has a copy of a version that this
+  apart from the copies of the learning base, automatic or kept before its own upgrade (`machine-learning.md` R41, R42):
+  none ever takes the place of another. When a file is refused because a newer HERMES wrote it (R3) and `backups/` has a copy of a version that this
   HERMES knows, HERMES names the newest: on the standard error after the message of R14, "To go back to this HERMES,
   put the copy <copy> in the place of that file: what was done since that copy is lost.", and on the unlock page
   (`encryption.md` R10). HERMES never puts a copy back by itself.
@@ -806,10 +806,11 @@ The version is SQLite's `PRAGMA user_version`.
   cache. No key of the profile: nobody asked for one, and an upgrade that changes the format is rare.
 - **A copy replaces none** (2026-12-29, #258, R36): somebody who starts again with an empty file on the day of an upgrade
   would otherwise replace the only copy of their data by a copy of nothing.
-- **`learning.db` has no such copy** (2026-12-29, #258, R36): its upgrade goes through the same function as the snapshots,
-  the restores and the copies being encrypted, and a base that does not open is set aside as damaged, which a full disk
-  must not cause. It has its copy of the day (`machine-learning.md` R42): what an older HERMES lacks when it restores it is
-  what was recorded since that copy.
+- **`learning.db` has its copy too** (2026-12-30, #220, `machine-learning.md` R41). On 2026-12-29 it had none: its upgrade
+  goes through the same function as the snapshots, the restores and the copies being encrypted, and a base that does not
+  open is set aside as damaged, which a full disk must not cause. Its copy of the day was held to be enough. But the
+  history it holds cannot be read again, and the format changes with version 4: the opening of the installation alone now
+  asks for the copy, and a base that cannot be copied is left as it is, never set aside.
 - **A link is kept as its tracker writes it** (2026-12-27, #257, R34): the web address, not the tracker and the number it
   leads to. Which tracker of the product an address names depends on the profile, which changes without a refresh: a
   tracker added to the product turns a link outside it into one inside. The pages resolve the address each time.
