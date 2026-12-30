@@ -411,6 +411,17 @@ to wait, or when you stop HERMES, the reading goes on by itself from where it wa
 requests of all your tools together: HERMES leaves the last fifth of them to the others, and the page says when it goes
 on. Trackers at one address are read one after the other. "Read the history", beside the title of the page, makes it go
 further, or reads it all again once it is done.
+
+**What will still be added to a release.** A release rarely ends with the work it holds today. Turn learning on, with one
+click on the page "Learning" or "Training", and the page of a release says under its answer: "2 to 11 more work items will
+probably be added before its end, 6 in the middle." It is marked "learned", and HERMES says how often such ranges held and
+what they rest on: the past releases of your project, from the first one, beside those of public projects. When the due date is at
+risk, the sentence reminds you that closing the release to new work is one way to hold it. The corrected dates already count
+these additions: do not add them again. HERMES computes this after each refresh, in the background, from the history recorded
+on your machine; nothing leaves it. While your project has fewer than 50 past cases, the page says that the figure was
+measured on public projects and not on yours. After that, HERMES shows it only if it beats the plain share that your past releases
+gained, and says so when it does not. "Training" gives both, measured on your own past. The same button turns learning off,
+and the pages are then what they were.
 Under the table, the folded panel "Roadmap" places the dated releases on one time axis
 and tells which ones overlap, as the table does, where a gap is left between two, and which release holds more than the
 team delivers in its window, with what to carry over to the next one; its line says how many releases are placed, and
@@ -618,7 +629,7 @@ From version 0.4.0, HERMES keeps the **history of your work items**. At each ref
 what changed since the refresh before: its release, its workflow state, whether it is blocked, its labels, its weight,
 its assignees, its blockers, its closing. It also records the forecast of each open release on that day, so that you can
 later see how a forecast moved. Nothing leaves your machine. The corrected dates of the releases rest on this
-history today, and the learned forecasts will read it when they arrive: what is not recorded now cannot be learned later.
+history, and so do the learned figures once you turn learning on: what is not recorded now cannot be learned later.
 After each
 refresh, HERMES also reads in the background the history that your tracker keeps of the work items it has not read yet,
 500 at most, the closed ones first: reads only, so that the days recorded are the real ones. It records the **comments**

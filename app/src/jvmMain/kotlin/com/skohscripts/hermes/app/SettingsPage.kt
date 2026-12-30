@@ -1,7 +1,5 @@
 package com.skohscripts.hermes.app
 
-import com.skohscripts.hermes.core.learning.Selection
-import com.skohscripts.hermes.core.learning.selection
 import com.skohscripts.hermes.core.product.Product
 import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.product.trackerBoxes
@@ -123,10 +121,10 @@ internal fun savedProduct(file: Path?, runs: Product): Product? = file?.let {
     runCatching { parseProduct(Files.readString(it)).served() }.getOrNull()?.let { read -> read.copy(trackers = read.trackers.map { one -> one.copy(example = runs.trackers.first().example, learning = one.learning.selecting(runs.trackers.first().learning)) }) }
 }
 
-/** These settings with the selection of those that [run]: one that was saved serves at once, and waits for no restart (machine-learning R67). */
+/** These settings with the selection of those that [run], and learning on or off as in them: what was saved serves at once, and waits for no restart (machine-learning R1, R67). */
 private fun LearningSettings?.selecting(run: LearningSettings?): LearningSettings? {
     val runs = run ?: LearningSettings()
-    return (this ?: LearningSettings()).copy(unselected = runs.unselected, datesReach = runs.datesReach).takeUnless { run == null && it == LearningSettings() }
+    return (this ?: LearningSettings()).copy(unselected = runs.unselected, datesReach = runs.datesReach, enabled = runs.enabled).takeUnless { run == null && it == LearningSettings() }
 }
 
 /** What the field of [rule] shows for the profile [json] (settings R2): a list as one text per line, nothing for a key the profile leaves out. */
@@ -549,7 +547,7 @@ internal fun Application.settingsPage(
     menu: MenuOffer? = null,
     live: Map<String, LiveSecret> = emptyMap(),
     restarts: Boolean = false,
-    select: (Selection) -> Unit = {},
+    serve: (LearningSettings?) -> Unit = {},
 ) {
     /** The product of the file, which the next start reads; `null` when it cannot be. */
     fun saved(): Product? = savedProduct(file, product)
@@ -785,7 +783,7 @@ internal fun Application.settingsPage(
                 if (sent != stored()) {
                     writeProfile(target, text)
                     written = true
-                    select(parseProduct(text).trackers.first().learning.selection())
+                    serve(parseProduct(text).trackers.first().learning)
                 }
             } catch (e: ProfileException) {
                 // An item of a list that is refused is a problem of the list.

@@ -48,6 +48,7 @@ import com.skohscripts.hermes.core.learning.EndKind
 import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.ReleaseEnd
 import com.skohscripts.hermes.core.learning.Selection
+import com.skohscripts.hermes.core.learning.Verdict
 import com.skohscripts.hermes.core.learning.WeekShare
 import com.skohscripts.hermes.core.learning.correctedDates
 import com.skohscripts.hermes.core.learning.correction
@@ -245,6 +246,9 @@ internal class VersionDashboard(
     override val dayWorth: ChanceWorth? = corrected?.let { dates -> asked.day?.let { learned!!.replayed!!.past.worth(learned.project!!, dates, it) } }
     override val end: ReleaseEnd? = releaseEnd(row, corrected)
     override val scenario: Scenario? = end?.let { now -> asked.change(row, left.map { it.item.number })?.let { releases.scenario(row, now, corrected?.correction, it) } }
+
+    /** What the release will probably gain (machine-learning R27). */
+    val added: ToBeAdded? = learned?.added(row, releases.today)
 }
 
 /** The dashboard of [release] on [today]; `null` when no milestone and no work item bears that title (forecast R17). */
@@ -336,6 +340,7 @@ private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section(
     val releases = dashboard.releases
     attributes["aria-label"] = message("dashboard.figures", row.release)
     p("answer") { +answerText(dashboard) }
+    toBeAdded(dashboard)
     if (row.forecastP50 != null && releases.activeWeeks < MIN_ACTIVE_WEEKS) p(SECONDARY) { +message("dashboard.answer.unreliable", "$MIN_ACTIVE_WEEKS", "${releases.sampleWeeks}") }
     note { +message("dashboard.kind.pace") }
     dl("figures") {
@@ -390,7 +395,7 @@ internal fun FlowContent.versionDashboard(address: String, dashboard: VersionDas
     insights?.invoke(this)
     byWhen(address, dashboard, asked)
     whatIf(address, dashboard, asked)
-    dashboard.learned?.let { originPanel(dashboard.releases, it, figuresOf(row, dashboard.corrected), dashboard.corrected?.correction, dashboard.corrected?.let { dates -> row to dates }) }
+    dashboard.learned?.let { originPanel(dashboard.releases, it, figuresOf(row, dashboard.corrected), dashboard.corrected?.correction, dashboard.corrected?.let { dates -> row to dates }, added = dashboard.added?.takeUnless { it.by.trial.verdict == Verdict.REFUSED }) }
 
     h2 { +message("dashboard.states") }
     if (row.breakdown.isEmpty()) {

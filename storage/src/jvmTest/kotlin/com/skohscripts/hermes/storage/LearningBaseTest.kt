@@ -158,13 +158,13 @@ class LearningBaseTest {
         val version = DriverManager.getConnection("jdbc:sqlite:${file()}").use { c ->
             c.createStatement().use { s -> s.executeQuery("PRAGMA user_version").use { it.next(); it.getLong(1) } }
         }
-        assertEquals(3, version)
+        assertEquals(4, version)
 
         val newer = file("newer.db")
         sql(newer, "CREATE TABLE learning_item (number INTEGER)", "PRAGMA user_version = 99")
         val bytes = newer.readBytes()
         val refused = assertFailsWith<StoreOpenException> { LearningStore.open(newer) }
-        assertTrue("schema version 99, newer than version 3" in refused.message!!, refused.message)
+        assertTrue("schema version 99, newer than version 4" in refused.message!!, refused.message)
         assertContentEquals(bytes, newer.readBytes())
 
         val foreign = file("foreign.db")
@@ -408,7 +408,7 @@ class LearningBaseTest {
     fun upgradesABaseOfTheFirstVersion() {
         LearningStore.open(file()).use { it.refresh(tracker, project, listOf(item(1)), "2026-03-10") }
         sql(
-            file(), "DROP TABLE learning_comment", "DROP TABLE learning_mention", "ALTER TABLE learning_item DROP COLUMN not_delivered",
+            file(), "DROP TABLE learning_prediction", "DROP TABLE learning_training", "DROP TABLE learning_comment", "DROP TABLE learning_mention", "ALTER TABLE learning_item DROP COLUMN not_delivered",
             "ALTER TABLE learning_forecast DROP COLUMN corrected_p50", "ALTER TABLE learning_forecast DROP COLUMN corrected_p85", "PRAGMA user_version = 1",
         )
         LearningStore.open(file()).use { base ->
@@ -416,7 +416,7 @@ class LearningBaseTest {
             assertEquals(1, base.recordComments(tracker, project, mapOf(1L to RecentComments(listOf(HumanComment("Ana Example", "Seen", "2026-03-10T09:00:00Z")))), "2026-03-11"))
             assertEquals(1, base.counts().comments)
         }
-        assertEquals(3, version(file()))
+        assertEquals(4, version(file()))
     }
 
     /** The rows of each of [tables], each column by its name, as SQLite holds them. */
@@ -461,7 +461,7 @@ class LearningBaseTest {
         LearningStore.open(file()).close()
         LearningStore.fromRows(file("restored.db"), saved.toByteArray().inputStream()).close()
         for (upgraded in listOf(file(), file("restored.db"))) {
-            assertEquals(3, version(upgraded))
+            assertEquals(4, version(upgraded))
             val after = rows(upgraded, tables)
             assertEquals(before, after.mapValues { (table, rows) -> rows.map { row -> row.filterKeys { it in before.getValue(table).first() } } })
             assertEquals(setOf<Any?>(0), after.getValue("learning_item").map { it["not_delivered"] }.toSet())
@@ -471,6 +471,55 @@ class LearningBaseTest {
             assertEquals(listOf(null, null), base.forecasts(tracker, project).map { it.correctedP50 })
             base.refresh(tracker, project, base.items(tracker, project).map { it.copy(notDelivered = it.number == 2L) }, "2026-03-11")
             assertEquals(listOf(1L), base.flow(tracker, project).map { it.id })
+        }
+    }
+
+    /**
+     * machine-learning R19: the base keeps the first thing a page said of a subject on a day, for any use, then what happened; a
+     * page read again changes nothing, and a copy is due only when something was added. They leave with their project (R8).
+     */
+    @Test
+    fun keepsWhatThePagesSaid() {
+        LearningStore.open(file()).use { base ->
+            base.refresh(tracker, project, listOf(item(1)), "2026-03-10")
+            fun said() = base.predictions(tracker, project, "ML5")
+            for ((day, said) in listOf("2026-03-10" to "a", "2026-03-10" to "b", "2026-03-11" to "c")) base.recordPrediction(tracker, project, "ML5", "1.0", day, said)
+            base.recordPrediction(tracker, project, "ML1", "1", "2026-03-10", "d")
+            assertEquals(listOf(Prediction("1.0", "2026-03-10", "a"), Prediction("1.0", "2026-03-11", "c")), said())
+            assertEquals(3, base.content().predictions)
+            val copied = base.snapshot(file("copy.db"))
+            base.copied(copied.revision)
+            assertEquals(3, copied.content.predictions)
+            base.recordPrediction(tracker, project, "ML5", "1.0", "2026-03-11", "e")
+            assertFalse(base.changedSinceCopy())
+            base.settle(tracker, project, "ML5", listOf(said().first().copy(outcome = "7")), "2026-04-01")
+            assertTrue(base.changedSinceCopy())
+            assertEquals(listOf("7", null), said().map { it.outcome })
+            base.removeProject(tracker, project)
+            assertEquals(emptyList(), said())
+        }
+    }
+
+    /**
+     * machine-learning R62: the last training that ended on each day is kept, for the 730 most recent days that have one, and the last
+     * one that failed until another ends; "Forget what was learned" deletes them (R8).
+     */
+    @Test
+    fun keepsTheTrainings() {
+        LearningStore.open(file()).use { base ->
+            base.refresh(tracker, project, listOf(item(1)), "2026-03-10")
+            fun train(at: String, failure: String? = null) = base.recordTraining(tracker, project, "ML5", TrainingRun(at, 12, "refresh", 1234, at.takeIf { failure == null }, failure))
+            fun kept() = base.trainings(tracker, project, "ML5").map { it.at to it.failure }
+            train("2026-03-10T09:00:00Z")
+            train("2026-03-10T10:00:00Z")
+            for (hour in 11..12) train("2026-03-10T$hour:00:00Z", failure = "no")
+            assertEquals(listOf("2026-03-10T12:00:00Z" to "no", "2026-03-10T10:00:00Z" to null), kept())
+            train("2026-03-11T09:00:00Z")
+            assertEquals(listOf("2026-03-11T09:00:00Z" to null, "2026-03-10T10:00:00Z" to null), kept())
+            for (day in 1L..730L) train("${java.time.LocalDate.parse("2026-03-11").plusDays(day)}T09:00:00Z")
+            assertEquals(730 to "2026-03-12T09:00:00Z", kept().size to kept().last().first)
+            base.forget()
+            assertEquals(emptyList(), kept())
         }
     }
 

@@ -40,6 +40,7 @@ class EncryptedCopiesTest {
         base.recordRefresh(tracker, project, (1L..items).map(::item), "2026-03-17", "2026-03-17T10:00:00Z")
         base.recordRefresh(tracker, project, (1L..items).map { item(it, if (it % 3 == 0L) WorkItemState.CLOSED else WorkItemState.OPEN) }, "2026-03-18", "2026-03-18T10:00:00Z")
         base.recordForecasts(tracker, project, listOf(RecordedForecast("1.0", "2026-03-18", "2026-04-01", "2026-04-08", null, 3, 1, "2026-04-30")))
+        base.recordPrediction(tracker, project, "ML5", "1.0", "2026-03-18", "{}")
         val comment = HumanComment("Ana Example", "A comment that a person wrote", "2026-03-17T09:00:00Z")
         base.recordComments(tracker, project, mapOf(1L to RecentComments(listOf(comment))), "2026-03-18")
     }
@@ -76,9 +77,9 @@ class EncryptedCopiesTest {
         assertTrue(copy.bytes <= clear.bytes * 1.05, "the encrypted copy has ${copy.bytes} bytes, and the compressed one in clear ${clear.bytes}")
 
         val read = copies.rows(copy).use { Rows.read(it) }
-        assertEquals(3L, read.version)
+        assertEquals(4L, read.version)
         assertEquals(
-            mapOf("learning_comment" to 1L, "learning_event" to content.events, "learning_forecast" to content.forecasts, "learning_item" to content.items, "learning_mention" to 0L),
+            mapOf("learning_comment" to 1L, "learning_event" to content.events, "learning_forecast" to content.forecasts, "learning_item" to content.items, "learning_mention" to 0L, "learning_prediction" to 1L, "learning_training" to 0L),
             read.rows - "learning_meta",
         )
         assertEquals(1L, content.comments)

@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.core.learning.ADDITIONS
 import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.learning.Brings
 import com.skohscripts.hermes.core.learning.Contribution
@@ -11,11 +12,10 @@ import com.skohscripts.hermes.core.learning.Reach
 import com.skohscripts.hermes.core.learning.Selection
 import com.skohscripts.hermes.core.learning.correction
 import com.skohscripts.hermes.core.learning.selection
-import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.Profile
-import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.LocalStore
+import com.skohscripts.hermes.storage.TrainingRun
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.application.Application
@@ -25,8 +25,6 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
-import java.io.IOException
-import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
 import java.util.Locale
@@ -62,7 +60,6 @@ import kotlinx.html.td
 import kotlinx.html.th
 import kotlinx.html.thead
 import kotlinx.html.tr
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -70,8 +67,8 @@ import kotlinx.serialization.json.JsonPrimitive
 /** The address of the page of what the models learn from (machine-learning R61, R67). */
 internal const val TRAINING_PAGE = "/learning/training"
 
-/** How long the answer waits for a measure: most have ended by then, and the page never loads itself again (machine-learning § Decisions and pitfalls). */
-private const val WAITS_MILLIS = 3_000L
+/** How long the answer waits for a measure or a training: most have ended by then, and the page never loads itself again (machine-learning § Decisions and pitfalls). */
+internal const val WAITS_MILLIS = 3_000L
 
 /** The open releases whose dates the page gives, for each project (machine-learning § The training page). */
 private const val RELEASES_SHOWN = 5
@@ -85,8 +82,8 @@ private class Listed(val id: String, val project: BaseProject?, val delivered: I
 /** An open release with its corrected dates, [now] and [before] the last change of the selection. */
 private class Moved(val release: String, val now: CorrectedDates, val before: CorrectedDates?)
 
-/** What the page knows of a project of the profile, which learns: [of] it, its [project] in the base, its open releases, the last measure and how many releases it delivered. */
-private class Learner(val of: Reached, val project: BaseProject, val moved: List<Moved>, val measure: Measure?, val delivered: Int, val rests: String) {
+/** What the page knows of a project of the profile, which learns: [of] it, its [project] in the base, its open releases, the last measure, how many releases it delivered and, with learning on, its trainings. */
+private class Learner(val of: Reached, val project: BaseProject, val moved: List<Moved>, val measure: Measure?, val delivered: Int, val rests: String, val trainings: List<TrainingRun>) {
     val record get() = of.record!!
 }
 
@@ -169,7 +166,7 @@ internal fun Application.trainingPage(trackers: List<Reached>, store: LocalStore
                 }.take(RELEASES_SHOWN).toList()
             }
             val rests = correctionText(correction(replayed.past.readBy(project), project, kotlinx.datetime.LocalDate.parse(today())))
-            Learner(of, project, moved, of.record.measured(), delivered[project] ?: 0, rests)
+            Learner(of, project, moved, of.record.measured(), delivered[project] ?: 0, rests, if (record.learns) of.record.trainings(ADDITIONS) else emptyList())
         }
         val known = held.map { one ->
             // The only project that learns has no box: it always reads its own past, and nobody else does.
@@ -181,23 +178,11 @@ internal fun Application.trainingPage(trackers: List<Reached>, store: LocalStore
 
     /** Saves in the profile what [change] makes of its selection, and has it serve at once; what the notice says. */
     suspend fun save(change: (Selection) -> Selection): Said = withContext(Dispatchers.IO) {
-        val target = file!!
-        val stored = runCatching { Json.parseToJsonElement(Files.readString(target)) as JsonObject to parseProduct(Files.readString(target)).served() }.getOrNull()
-            ?: return@withContext Said(message("settings.unreadable"), true)
-        val next = change(stored.second.trackers.first().learning.selection())
-        val sent = withSelection(stored.first, next)
-        try {
-            if (sent != stored.first) {
-                val text = profileText(sent)
-                // As a start reads it: HERMES would not start again on a file that it refuses.
-                parseProduct(text).served()
-                writeProfile(target, text)
-            }
-        } catch (e: ProfileException) {
-            return@withContext Said(message("settings.refused", e.problems.size) + " " + e.problems.joinToString(" "), true)
-        } catch (e: IOException) {
-            return@withContext Said(message("settings.notWritten", "$target", e.message ?: e::class.java.simpleName), true)
-        }
+        var next = Selection()
+        changeProfile(file!!) { json, product ->
+            next = change(product.trackers.first().learning.selection())
+            withSelection(json, next)
+        }?.let { return@withContext it }
         val record = learning().first().record!!
         val changed = next != record.selection
         record.select(next)
@@ -218,7 +203,8 @@ internal fun Application.trainingPage(trackers: List<Reached>, store: LocalStore
                 null
             }
             val viewer = call.viewer
-            call.respondHtml { training(profile, viewer, why, training, shown) }
+            val learns = trackers.any { it.record?.learns == true }
+            call.respondHtml { training(profile, viewer, why, training, shown, learns) }
         }
         post("$TRAINING_PAGE/selection") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
@@ -238,7 +224,7 @@ internal fun Application.trainingPage(trackers: List<Reached>, store: LocalStore
     }
 }
 
-private fun HTML.training(profile: Profile, viewer: Viewer?, why: String?, training: Training?, shown: Said?) {
+private fun HTML.training(profile: Profile, viewer: Viewer?, why: String?, training: Training?, shown: Said?, learns: Boolean) {
     pageHead(message("training.pageTitle"))
     page("/learning", viewer) {
         h1 { +message("training.heading") }
@@ -247,12 +233,14 @@ private fun HTML.training(profile: Profile, viewer: Viewer?, why: String?, train
             p { +why }
             return@page
         }
-        p { +message("training.none") }
+        p { +message(if (learns) "training.on" else "training.none") }
+        val administers = viewer == null || Permission.ADMIN_SETTINGS in viewer.permissions
+        learningSwitch(learns, administers, TRAINING_PAGE)
         if (training == null || training.listed.none { it.project != null }) {
             p { +message(if (training == null) "corrected.reading" else "learning.record.empty") }
             return@page
         }
-        val administers = viewer == null || Permission.ADMIN_SETTINGS in viewer.permissions
+        if (learns) measuredHere(training.learners.map { it.of to it.trainings })
         h2 {
             id = "selection"
             +message("training.selection.heading")
@@ -462,7 +450,7 @@ private fun FlowContent.figures(of: Reached, found: List<Contribution>) = fold("
     }
 }
 
-private fun score(value: Double) = "%.2f".format(Locale.ROOT, value)
+internal fun score(value: Double) = "%.2f".format(Locale.ROOT, value)
 
 /** By how much the dates are [closer], in words (machine-learning § What a project brings). */
-private fun gap(closer: Int) = if (closer < 0) message("training.further", -closer) else message("training.closer", closer)
+internal fun gap(closer: Int) = if (closer < 0) message("training.further", -closer) else message("training.closer", closer)

@@ -50,13 +50,16 @@ private const val LEFT_OUT = DRAWS / 40
 /** What a project brings to the dates of another (machine-learning R68), in a word. */
 enum class Brings { HELPS, HARMS, NOTHING, TOO_FEW }
 
-/** The mean loss of the corrected dates [with] a project and [without] it, lower being better, and the interval of the gap, from [low] to [high] (machine-learning R68). */
+/**
+ * The mean loss of the corrected dates [with] a project and [without] it, lower being better, and the interval of the gap, from [low] to
+ * [high] (machine-learning R68); or that of a learned figure and of the current one (R11).
+ */
 @Serializable
 data class Scores(val with: Double, val without: Double, val low: Double, val high: Double) {
-    /** By how much a [gap] brings the dates closer, as a percentage of what they missed without the project; under 0, they are further. */
+    /** By how much a [gap] brings the figure closer, as a percentage of what it missed without what is compared; under 0, it is further. */
     fun closer(gap: Double): Int = if (without == 0.0) 0 else (-100 * gap / without).roundToInt()
 
-    /** By how much the project brings the dates closer. */
+    /** By how much what is compared brings the figure closer. */
     val closer: Int get() = closer(with - without)
 }
 
@@ -78,10 +81,25 @@ data class Measure(val day: String, val unselected: List<String>, val dates: Rea
     val selection: Selection get() = Selection(unselected.toSet(), dates)
 }
 
+/** What a [given] median (0.5) or cautious (0.85, 0.9) value costs beside the [real] one, on their logarithm: a [share] of the real ones should not exceed it. */
+internal fun missed(given: Double, real: Double, share: Double): Double = (ln(real) - ln(given)).let { if (it > 0) share * it else (share - 1) * it }
+
+/** The means of the [gaps] of releases drawn again [DRAWS] times, in order: their ends give the interval of the mean. */
+private fun means(gaps: List<Double>): List<Double> {
+    val random = Random(FORECAST_SEED)
+    return List(DRAWS) { List(gaps.size) { gaps.random(random) }.average() }.sorted()
+}
+
+/** The mean losses of [pairs], one a release, [out] draws left out on each side of the interval of their gap. */
+internal fun scores(pairs: List<Pair<Double, Double>>, out: Int = LEFT_OUT): Scores {
+    val means = means(pairs.map { (with, without) -> with - without })
+    return Scores(pairs.map { it.first }.average(), pairs.map { it.second }.average(), means[out - 1], means[DRAWS - out - 1])
+}
+
 /** How far the dates of [release], corrected by the releases [read] on the day of [case], were from its end (machine-learning § What a project brings). */
 private fun loss(read: List<PastRelease>, release: PastRelease, case: PastCase): Double {
     val judged = Judged(release, case, correction(read, release.project, case.day))
-    fun missed(given: Int, share: Double) = (ln(case.took.toDouble()) - ln(given.toDouble())).let { if (it > 0) share * it else (share - 1) * it }
+    fun missed(given: Int, share: Double) = missed(given.toDouble(), case.took.toDouble(), share)
     return missed(judged.correctedP50, 0.5) + missed(judged.correctedP85, 0.85)
 }
 
@@ -102,10 +120,6 @@ fun contributions(past: Past, project: BaseProject): Sequence<Contribution> {
         if (cases.size < MEASURED_RELEASES) return@map Contribution(other.id, cases.size)
         val left = read.filter { it.project != other }
         val pairs = cases.map { (release, held) -> held.map { with.getValue(release).getValue(it) }.average() to held.map { loss(left, release, it) }.average() }
-        val gaps = pairs.map { (with, without) -> with - without }
-        val random = Random(FORECAST_SEED)
-        val means = List(DRAWS) { List(gaps.size) { gaps.random(random) }.average() }.sorted()
-        val out = LEFT_OUT / others.size
-        Contribution(other.id, cases.size, Scores(pairs.map { it.first }.average(), pairs.map { it.second }.average(), means[out - 1], means[DRAWS - out - 1]))
+        Contribution(other.id, cases.size, scores(pairs, LEFT_OUT / others.size))
     }
 }

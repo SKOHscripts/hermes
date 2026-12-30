@@ -303,9 +303,10 @@ internal fun Application.learningPage(
                             +message("learning.models.heading")
                         }
                         p {
-                            +"${message("learning.models.none")} "
+                            +"${message(if (record?.learns == true) "learning.models.on" else "learning.models.none")} "
                             a(href = TRAINING_PAGE) { +message("training.heading") }
                         }
+                        if (record != null) learningSwitch(record.learns, administers, "/learning")
 
                         if (record != null && held != null && administers) {
                             h2 {
@@ -364,7 +365,7 @@ internal fun Application.learningPage(
                                         input(type = InputType.checkBox, name = "confirm") { required = true }
                                         +" "
                                         if (held != null) {
-                                            +message("learning.forget.confirm", held.counts.items, held.counts.events, held.counts.comments, held.content.forecasts, deleted)
+                                            +message("learning.forget.confirm", held.counts.items, held.counts.events, held.counts.comments, held.content.forecasts, deleted, held.content.predictions)
                                         } else {
                                             +message("learning.forget.confirm.files", deleted)
                                         }

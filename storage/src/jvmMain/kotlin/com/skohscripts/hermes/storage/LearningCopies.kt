@@ -8,12 +8,12 @@ import java.util.zip.GZIPInputStream
 import kotlin.io.path.name
 
 /**
- * What a learning base holds of what cannot be computed again: its work items, its events, its recorded forecasts,
- * the day its record began and the day of its last refresh (machine-learning R42, R44).
+ * What a learning base holds of what cannot be computed again: its work items, its events, its recorded forecasts and
+ * predictions, the day its record began and the day of its last refresh (machine-learning R42, R44).
  */
-data class BaseContent(val items: Long, val events: Long, val forecasts: Long, val firstDay: String?, val lastDay: String?, val comments: Long = 0) {
+data class BaseContent(val items: Long, val events: Long, val forecasts: Long, val firstDay: String?, val lastDay: String?, val comments: Long = 0, val predictions: Long = 0) {
     /** The counts a copy must share with its base, in words. */
-    fun counts() = "$items work items, $events events, $comments comments and $forecasts forecasts"
+    fun counts() = "$items work items, $events events, $comments comments, $forecasts forecasts and $predictions predictions"
 }
 
 /**

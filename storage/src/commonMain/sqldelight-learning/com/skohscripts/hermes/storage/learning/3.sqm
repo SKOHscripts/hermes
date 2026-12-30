@@ -1,0 +1,31 @@
+-- Version 4: what a learned figure said and what happened, and the trainings (docs/spec/machine-learning.md R19, R62).
+-- One table for every use: what is particular to one is JSON, so that a new use needs no new column.
+
+-- What a page said of a subject, a release by its title or a work item by its number, the first time it showed a
+-- learned figure on a day; then what happened, and the day it was known, empty until then.
+CREATE TABLE learning_prediction (
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    use TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    day TEXT NOT NULL,
+    said TEXT NOT NULL,
+    outcome TEXT,
+    settled TEXT,
+    PRIMARY KEY (tracker, project, use, subject, day)
+);
+
+-- A training of a use for a project: its instant, its duration in milliseconds, what started it, its seed, and what it
+-- measured, or why it failed.
+CREATE TABLE learning_training (
+    tracker TEXT NOT NULL,
+    project TEXT NOT NULL,
+    use TEXT NOT NULL,
+    at TEXT NOT NULL,
+    took INTEGER NOT NULL,
+    cause TEXT NOT NULL,
+    seed INTEGER NOT NULL,
+    report TEXT,
+    failure TEXT,
+    PRIMARY KEY (tracker, project, use, at)
+);

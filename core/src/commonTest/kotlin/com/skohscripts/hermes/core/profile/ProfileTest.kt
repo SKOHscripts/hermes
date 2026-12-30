@@ -426,8 +426,8 @@ class ProfileTest {
     }
 
     /**
-     * machine-learning R36: the `learning` object of a profile is optional; its keys have their defaults, the record
-     * on, no project excluded, no learning source, the comments read and the copies of 7 days and 4 weeks, and a
+     * machine-learning R36, R38: the `learning` object of a profile is optional; its keys have their defaults, the record
+     * on, learning off, which needs the record, no project excluded, no learning source, the comments read and the copies of 7 days and 4 weeks, and a
      * value of another form, a number out of its bounds, more than 50 sources or an unknown key is refused, with the
      * key named. The dates learn from every project (R67) unless the profile leaves some out, 200 at most, or says how far
      * they reach.
@@ -471,6 +471,9 @@ class ProfileTest {
             ).sorted(),
             assertFailsWith<ProfileException> { parseProfile(with(""""unselected": ["lib"], "datesReach": "product", "textsReach": "project"""")) }.problems.sorted(),
         )
+        // Learning is off until it is turned on, and learns from what is recorded.
+        assertEquals(listOf(false, true), listOf("", """"enabled": true""").map { parseProfile(with(it)).learning!!.enabled })
+        assertEquals(listOf("learning.enabled: needs learning.record"), assertFailsWith<ProfileException> { parseProfile(with(""""enabled": true, "record": false""")) }.problems)
         val left = (1..201).joinToString { "\"tracker.example/group/p$it\"" }
         assertEquals(listOf("learning.unselected: must hold from 0 to 200 items"), assertFailsWith<ProfileException> { parseProfile(with(""""unselected": [$left]""")) }.problems)
     }

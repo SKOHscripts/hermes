@@ -11,6 +11,7 @@ import com.skohscripts.hermes.core.learning.CorrectedDates
 import com.skohscripts.hermes.core.learning.Correction
 import com.skohscripts.hermes.core.learning.DAYS_PER_WEEK
 import com.skohscripts.hermes.core.learning.FEW_RELEASES
+import com.skohscripts.hermes.core.learning.MIN_OPEN
 import com.skohscripts.hermes.core.learning.NotKnown
 import com.skohscripts.hermes.core.learning.OTHERS_WEIGHT
 import com.skohscripts.hermes.core.learning.Origin
@@ -18,11 +19,13 @@ import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.ReleaseFigure
 import com.skohscripts.hermes.core.learning.USUAL_DAYS
 import com.skohscripts.hermes.core.learning.WORTH_RELEASES
+import com.skohscripts.hermes.core.learning.additions
 import com.skohscripts.hermes.core.learning.chanceWorth
 import com.skohscripts.hermes.core.learning.multiplier
 import com.skohscripts.hermes.core.learning.origins
 import java.util.Locale
 import kotlinx.datetime.LocalDate
+import kotlinx.html.DL
 import kotlinx.html.FlowContent
 import kotlinx.html.a
 import kotlinx.html.dd
@@ -37,12 +40,19 @@ import kotlinx.html.p
  * `null` when nothing records it, and what the replay of the base gave, `null` while the first one runs. [ofProduct], it is the
  * past of the product releases, and the page says so (product R35).
  */
-internal class Learned(val project: BaseProject?, val replayed: Replayed?, val ofProduct: Boolean = false) {
+internal class Learned(val project: BaseProject?, val replayed: Replayed?, val ofProduct: Boolean = false, private val trained: Trained? = null) {
     /** The message [key] of a sentence about the past of the project, or about that of the product. */
     fun said(key: String) = if (ofProduct) "$key.product" else key
 
     /** The corrected dates of the release of [row] among [releases]; `null` without a record, a replay or a forecast. */
     fun corrected(releases: Releases, row: Readiness): CorrectedDates? = if (project == null || replayed == null) null else releases.corrected(row, replayed.past, project)
+
+    /** What the release of [row] will probably gain from [today] on (machine-learning R27); `null` with learning off, before its first training, and for a release that is over or has too little left to do for the replay to judge it. */
+    fun added(row: Readiness, today: LocalDate): ToBeAdded? {
+        if (trained == null || replayed == null || row.remaining < MIN_OPEN || row.milestone?.open == false) return null
+        val own = replayed.past.releases.filter { it.project == project }
+        return ToBeAdded(additions(own, today, row.release, row.remaining), own.count { it.end < today && it.title != row.release }, trained)
+    }
 
     /** What the page says of the corrected dates: what their [correction] rests on, or that they are still to come when it has a [forecast]. */
     fun sentence(correction: Correction?, forecast: Boolean): String? = when {
@@ -53,7 +63,7 @@ internal class Learned(val project: BaseProject?, val replayed: Replayed?, val o
 }
 
 /** What a page of [viewer] shows of what the [record] learned: nothing on a shared page (machine-learning R64, R66). */
-internal fun learned(record: Record?, viewer: Viewer?): Learned? = if (viewer?.shared == true) null else Learned(record?.project, record?.past)
+internal fun learned(record: Record?, viewer: Viewer?): Learned? = if (viewer?.shared == true) null else Learned(record?.project, record?.past, trained = record?.trained)
 
 /** What a correction rests on: the releases of the project and of the others, counted and never named, and the public projects (machine-learning R64). */
 internal fun correctionText(correction: Correction, said: (String) -> String = { it }): String {
@@ -91,16 +101,24 @@ private fun rightText(origin: Origin, learned: Learned): List<String> {
 private fun chanceText(worth: ChanceWorth) =
     if (worth.releases < WORTH_RELEASES) message("origin.right.worth.few", worth.releases) else message("origin.right.worth", worth.releases, message("origin.third.${worth.third}"), worth.held)
 
+/** One of the four lines of a figure in the panel (machine-learning R66). */
+private fun DL.line(name: String, sentences: List<String>) = div {
+    this@line.dt { +message("origin.$name") }
+    this@line.dd { for (sentence in sentences) p { +sentence } }
+}
+
 /**
  * The panel "Where this comes from" (machine-learning R66), closed when the page opens: for each of the [figures] of the
  * page, its method, its data, how often it was right here and what it does not know. [one] is the only release of the
- * page with its corrected dates: the panel then says how many days they start from. [tracker] names that of the panel.
+ * page with its corrected dates: the panel then says how many days they start from; [added] is what it will probably gain, when
+ * the page says it. [tracker] names that of the panel.
  * For a product release, [byTracker] says what the trials draw from in each one, in place of the [releases] of a project (product R42).
  */
 internal fun FlowContent.originPanel(
     releases: Releases?, learned: Learned, figures: List<ReleaseFigure>, correction: Correction?, one: Pair<Readiness, CorrectedDates>? = null, tracker: String? = null, byTracker: List<String> = emptyList(),
+    added: ToBeAdded? = null,
 ) {
-    if (figures.isEmpty()) return
+    if (figures.isEmpty() && added == null) return
     val replayed = learned.replayed
     val chance = one?.let { (row, corrected) -> replayed?.let { chanceWorth(row, corrected, it.past, learned.project!!) } }
     val origins = origins(figures, replayed?.past, learned.project ?: BaseProject("", ""), correction?.own == 0, waiting = replayed != null && learned.project in replayed.waits, chance)
@@ -112,10 +130,6 @@ internal fun FlowContent.originPanel(
         for (origin in origins) {
             h3 { +message("origin.figure.${origin.figure.name.lowercase()}") }
             dl("origin") {
-                fun line(name: String, sentences: List<String>) = div {
-                    this@dl.dt { +message("origin.$name") }
-                    this@dl.dd { for (sentence in sentences) p { +sentence } }
-                }
                 line(
                     "method",
                     when (origin.figure) {
@@ -144,6 +158,10 @@ internal fun FlowContent.originPanel(
                 line("right", rightText(origin, learned))
                 line("unknown", listOf(message(if (origin.notKnown == NotKnown.FEW_RELEASES) "origin.unknown.few_releases" else learned.said("origin.unknown.${origin.notKnown.name.lowercase()}"), "$FEW_RELEASES")))
             }
+        }
+        added?.let {
+            h3 { +message("origin.figure.additions") }
+            dl("origin") { for ((name, sentences) in additionsOrigin(it, waiting = learned.project in replayed!!.waits)) line(name, sentences) }
         }
         if (learned.project != null) p { a(href = TRAINING_PAGE) { +message("training.heading") } }
     }

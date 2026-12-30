@@ -84,7 +84,7 @@ class PastPart(
 fun pastRelease(title: String, parts: List<PastPart>): PastRelease? = delivered(
     PRODUCT, title, parts.flatMap { part -> part.own.map { it to part.nearFinalStates } }, { (item, states) -> isDone(item, states) }, { (item, states) -> doneDay(item, states) },
     parts.mapNotNull { it.started }.minOrNull(),
-) { day, took ->
+) { day, took, _ ->
     val work = parts.mapNotNull { it.work(day) }
     if (work.sumOf { it.effort } < MIN_OPEN || work.any { it.samples.sum() < MIN_CLOSINGS }) return@delivered null
     val forecast = productForecast(work, trials = REPLAY_TRIALS) { it.plus(1, DateTimeUnit.WEEK) }

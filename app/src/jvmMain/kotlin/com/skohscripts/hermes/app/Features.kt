@@ -324,6 +324,7 @@ internal val FEATURES: List<Feature> = listOf(
         "save-base", "/learning", "save-base", BASE, "POST /learning/save",
         listOf("GET /learning/restore", "POST /learning/restore").plus(listOf("file", "open", "confirm", "give-up").map { "POST /learning/restore/$it" }).toSet(),
     ),
+    Feature("learning", "/learning", "switch", BASE, "POST $LEARNING_SWITCH", since = "1.4.0"),
     Feature(
         "learned-from", "/learning", "training", BASE, "POST $TRAINING_PAGE/selection", setOf("GET $TRAINING_PAGE", "POST $TRAINING_PAGE/contributions"), since = "1.4.0",
     ),

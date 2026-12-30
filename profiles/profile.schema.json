@@ -814,6 +814,9 @@
         "record": {
           "type": "boolean"
         },
+        "enabled": {
+          "type": "boolean"
+        },
         "excluded": {
           "type": "array",
           "items": {

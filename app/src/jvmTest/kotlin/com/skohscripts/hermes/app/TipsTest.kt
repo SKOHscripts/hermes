@@ -231,6 +231,34 @@ class TipsTest {
         }
     }
 
+    /** feature-guide R16: with learning off, a project with an open release and at least five delivered ones known to the base gets the tip of the learned figures, which leads to its switch; learning on ends it. */
+    @Test
+    fun namesWhatLearningWouldAdd() {
+        fun done(release: Int, week: Long) = item(100L * release + week, "0.$release", "${today.minusWeeks(10 * release + week)}T10:00:00Z").copy(createdAt = "2020-01-01T10:00:00Z")
+        val open = Milestone(9, "1.0", open = true)
+        openRecord(profile, folder, {})!!.use { record ->
+            fun reads(releases: Int) = runBlocking {
+                refreshCache(InMemoryTracker((1..releases).flatMap { release -> (0L..9L).map { done(release, it) } }, listOf(open)), store, profile.deliveryTracker, profile.tracking(null), record)
+                record.replay().join()
+            }
+            val trackers = listOf(Reached(profile, InMemoryTracker(emptyList()), DryRun(store, profile.deliveryTracker, forced = false, byDefault = false), record))
+            answers("""{"step":"over","day":"2026-01-01","seen":"1.4.0"}""")
+            guided("1.4.0", CATALOGUE + FEATURES.single { it.id == "learning" }, trackers = trackers) { client ->
+                reads(4)
+                assertNull(client.tip())
+                reads(5)
+                assertEquals("Learn from your past releases HERMES knows 5 past releases of this project: it can learn from them how many work items will still be added to the next ones. Show me Later Do not show again", client.tip())
+                record.learn(true)!!.join()
+                assertNull(client.tip())
+                record.learn(false)
+                store.replaceProjectCache(api, project, emptyList(), listOf(open.copy(open = false)))
+                assertNull(client.tip())
+                store.replaceProjectCache(api, project, emptyList(), listOf(open))
+                assertEquals("/learning#switch", client.answer("learning", "show"))
+            }
+        }
+    }
+
     /** product R51: with several trackers, the tip of the dry run leads to the card of the tracker that it names. */
     @Test
     fun leadsToTheDryRunOfItsTracker() = several(byDefault = true).let { trackers ->

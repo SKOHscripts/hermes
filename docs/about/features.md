@@ -160,6 +160,8 @@ passwords, a role also needs the right that goes with a feature.
   Needs: your own project (not the demo), the record of the history (on by default).
 - **Save the base to a file, restore it**: A copy of the history that HERMES keeps, to put elsewhere or to take to another machine.\
   Needs: your own project (not the demo), the record of the history (on by default).
+- **Learn from your past releases** (since 1.4.0): How many work items will probably still be added to a release before its end: one click turns it on, and nothing leaves your machine.\
+  Needs: your own project (not the demo), the record of the history (on by default).
 - **Choose what the dates learn from** (since 1.4.0): The projects whose past corrects your dates, what a change does to your open releases, and whether each project helps or harms.\
   Needs: your own project (not the demo), the record of the history (on by default).
 - **Forget what was learned**: Deletes the history that HERMES keeps, with its copies; your project and your settings stay as they are.\
