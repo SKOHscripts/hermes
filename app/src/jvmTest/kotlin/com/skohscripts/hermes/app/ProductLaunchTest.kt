@@ -258,7 +258,7 @@ class ProductLaunchTest {
 
     /**
      * machine-learning R71: a Redmine that HERMES only follows, one request a day for so long that its past judges the word: beside the request that a work item waits for, "To do" says before
-     * which day it will probably not be closed, and "Product" gives its chance. HERMES only reads it, so the request has no form.
+     * which day it will probably not be closed, and "Product" gives its chance, as "Links" does of a linked one, with the button that puts it in "To do". HERMES only reads it, so the request has no form.
      */
     @Test
     fun saysBeforeWhenARequestWillNotBeClosed() = served { trackers ->
@@ -283,6 +283,9 @@ class ProductLaunchTest {
                 assertTrue(Regex("desk#9600.* learned Probably not closed before ${LocalDate.now().plusDays(180)}: \\d+ in 100 like it were still open six months later\\.").containsMatchIn(list), list)
                 val waits = page("/product")
                 assertTrue("Closed within 6 months" in visible(waits) && "desk#9600" in waits.substringAfter("id=\"waiting\"").substringBefore("</table>"), visible(waits))
+                send("/links", "request" to "9600", "workItems" to "1")
+                val links = page("/links")
+                assertTrue("Closed within 6 months" in visible(links) && "aria-label=\"Put in “To do”: desk#9600\"" in links, visible(links))
                 assertEquals(HttpStatusCode.NotFound, status("/work-items/desk/9600/edit"))
             }
         } finally {

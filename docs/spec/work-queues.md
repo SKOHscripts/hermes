@@ -140,9 +140,9 @@ the plan, where the product owner sets the initiatives and copies the list for t
   `parts` leave `queues` out (`product.md` R48), "To do" lists it with the others until it is closed or given back. HERMES alone
   keeps this choice: it writes nothing in the tracker, which may be one that it only reads (`product.md` R7).
   - **Where**: "Put in “To do”" stands on the form of such a work item (`backlog.md` R9), beside each one that the search of similar
-    work lists (`machine-learning.md` R30) and in the closest ones (`product.md` R22), beside each one that the page "Links" names (`links.md` R3), and at the end of
+    work lists (`machine-learning.md` R30) and in the closest ones (`product.md` R22), beside each one that the page "Links" names, a linked request that HERMES read whole included (`links.md` R3), and at the end of
     the panel below, beside a field that takes its name, "lib#12", or "12" when the product has one such tracker. One that is taken has
-    "in “To do”" in its place, which leads to that panel; a closed one has neither. The answer is the page where the button was,
+    "in “To do”" in its place, which leads to that panel; a closed one has neither. In a table, the words of the button stay on one line. The answer is the page where the button was,
     with "lib#12 is in “To do”.", or "HERMES knows no open work item lib#12 outside “To do”." for another name.
   - **Its place** is that of any other (R2 to R19), in the words of its tracker, on the common scale of several trackers
     (`product.md` R45). One that bears no workflow state of its profile is in "next to start", whatever `workQueues.withoutState`
@@ -534,7 +534,8 @@ the plan, where the product owner sets the initiatives and copies the list for t
   of the others (`WorkQueuesTest.kt::plansWhatWasTakenFromATracker`); what is kept, whatever is refreshed, and in which order
   (`StorageTest.kt::keepsWhatWasTaken`); taken from its form, listed, filtered, without capacity nor settings, given back, and the page as it was
   (`TakenTest.kt::takesOneWorkItemOfAnotherTracker`); its blockers (`TakenTest.kt::waitsForItsOwnTracker`); the button on the other pages, for a
-  tracker that is only read too (`TakenTest.kt::offersItWhereItIsNamed`); a wrong name, and a form of another site
+  tracker that is only read too (`TakenTest.kt::offersItWhereItIsNamed`), beside the requests of the page "Links"
+  (`TakenTest.kt::offersTheRequestsOfTheLinks`); a wrong name, and a form of another site
   (`TakenTest.kt::refusesWhatItCannotTake`); closed, gone, no longer read, in "To do" whole (`TakenTest.kt::saysWhatLeftTheList`); the rights and the
   role (`TakenTest.kt::asksForTheRightToWrite`); the home page and the insights (`TakenTest.kt::isCountedWhereToDoIs`); the load
   (`LoadTest.kt::countsWhatWasTaken`).

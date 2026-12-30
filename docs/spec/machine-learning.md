@@ -564,7 +564,7 @@ form of a blocker that is a work item gives its own days (R20).
   - **In a list**, never the sentence on each line: a column, "Closed within 6 months", gives the chance of each, in %, where the word on six
     months is shown for its tracker, with one line under the table that says that it is learned and what it counts. It stands beside each blocker
     of "Waiting for another tracker" on the page "Product" (`product.md` R26), and on "Work items" for who asks for it: the link "See
-    first those that have the best chance to be closed within 6 months" (`backlog.md` R2). The gate judges the word, so the chances of 20 in 100 or
+    first those that have the best chance to be closed within 6 months" (`backlog.md` R2), and beside each linked request on "Links" (`links.md` R10). The gate judges the word, so the chances of 20 in 100 or
     less; how often those above come true was not measured on the tracker, and the column serves to compare, not to promise.
   - A request tracker that is followed (`product.md` R77) has both beside its requests that a work item waits for. HERMES only reads it, so
     its requests have no form.
@@ -1811,7 +1811,8 @@ the others are planned.
 - R11, R61, R62: its measure on the pages (`RemainingTimesTest.kt::showsWhatWasProvenHere`).
 - R71: when each word is said (`RemainingTimeTest.kt::saysNotBefore`), and its gate on the past of a tracker
   (`RemainingTimeTest.kt::judgesAWordOnThePast`); on the form (`NotBeforeTest.kt::saysBeforeWhenOnTheForm`), in "To do"
-  (`NotBeforeTest.kt::saysItBesideWhatWaits`), its chances in the lists (`NotBeforeTest.kt::givesTheChancesInTheLists`), why it is not said
+  (`NotBeforeTest.kt::saysItBesideWhatWaits`), its chances in the lists (`NotBeforeTest.kt::givesTheChancesInTheLists`), on
+  "Links" (`NotBeforeTest.kt::givesTheChancesOfTheLinkedRequests`), why it is not said
   (`NotBeforeTest.kt::saysWhyItIsNotSaid`), on "Training" (`NotBeforeTest.kt::saysWhatItWasWorth`); what was said is judged on its day
   (`NotBeforeTest.kt::judgesTheWordOnItsDay`); a tracker where the team works (`NotBeforeTest.kt::leavesTheFormToTheDaysOfTheStates`); learning
   off, and a shared page (`NotBeforeTest.kt::saysNothingWithoutLearning`); a Redmine that is only followed
@@ -2398,7 +2399,7 @@ The first twenty rows exist; the others are planned.
 |------|------|-------|
 | R1 (the switch), R2, R11 to R13, R16, R18, R19, R27, R62 (the additions), R36 and R38 (the key `enabled`) | `ScopeGrowth.kt`, `PastReleases.kt`, `Selection.kt`, `Learning.sq`, `3.sqm`, `LearningStore.kt`, `app/Record.kt`, `Additions.kt`, `LearningSwitch.kt`, `OriginPanel.kt`, `ReleasePages.kt`, `ReleasePage.kt`, `TrainingPage.kt`, `LearningPage.kt`, `SettingsPage.kt`, `Profile.kt`, `Tips.kt`, `Features.kt` | `ScopeGrowthTest.kt`, `AdditionsParityTest.kt`, `PastReleasesTest.kt`, `LearningBaseTest.kt`, `LearnedAdditionsTest.kt`, `ProfileTest.kt`, `SettingsPageTest.kt`, `TipsTest.kt` |
 | R20, R14 and R17 to R19 (the time that remains), R11 to R13, R61, R62 (its measure) | `RemainingTime.kt`, `ScopeGrowth.kt`, `CorrectedDates.kt`, `Learning.sq`, `LearningStore.kt`, `app/Record.kt`, `RemainingTimes.kt`, `Additions.kt`, `BacklogEdit.kt`, `BacklogPage.kt`, `TeamFlowPanel.kt`, `ToDoPage.kt`, `ToDoView.kt`, `TrainingPage.kt` | `RemainingTimeTest.kt`, `RemainingParityTest.kt`, `PastBudgetTest.kt`, `LearningBaseTest.kt`, `RemainingTimesTest.kt` |
-| R71, R13, R18, R19, R61, R62 and R66 (the word on the closing) | `RemainingTime.kt`, `app/Record.kt`, `RemainingTimes.kt`, `Additions.kt`, `BacklogEdit.kt`, `BacklogPage.kt`, `ProductPage.kt`, `ToDoPage.kt`, `ToDoView.kt`, `Features.kt` | `RemainingTimeTest.kt`, `PastBudgetTest.kt`, `NotBeforeTest.kt` |
+| R71, R13, R18, R19, R61, R62 and R66 (the word on the closing) | `RemainingTime.kt`, `app/Record.kt`, `RemainingTimes.kt`, `Additions.kt`, `BacklogEdit.kt`, `BacklogPage.kt`, `ProductPage.kt`, `LinksPage.kt`, `ToDoPage.kt`, `ToDoView.kt`, `Features.kt` | `RemainingTimeTest.kt`, `PastBudgetTest.kt`, `NotBeforeTest.kt` |
 | R29, R52, R4, R11, R16, R18, R19, R47, R61 to R63 and R66 (the suggested values) | `Suggestions.kt`, `Classifier.kt`, `Resemblance.kt`, `ScopeGrowth.kt`, `app/Record.kt`, `SuggestionsPage.kt`, `CategorisationPage.kt`, `BacklogEdit.kt`, `Additions.kt`, `Features.kt` | `SuggestionsTest.kt`, `SuggestionsParityTest.kt`, `PastBudgetTest.kt`, `SuggestionsPageTest.kt`, `DryRunTest.kt` |
 | R64, R65, R10 (the weights of the releases), R15 | `PastReleases.kt`, `CorrectedDates.kt`, `Learning.sq`, `2.sqm`, `LearningStore.kt`, `app/Record.kt`, `OriginPanel.kt`, `ReleasePages.kt`, `ReleasePage.kt`, `MilestonesPage.kt` | `PastReleasesTest.kt`, `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt`, `LearningBaseTest.kt` |
 | R48 | `CorrectedDates.kt`, `ReleaseQuestions.kt`, `ReleasePages.kt`, `ReleasePage.kt` | `CorrectedDatesTest.kt`, `CorrectedDatesPageTest.kt` |

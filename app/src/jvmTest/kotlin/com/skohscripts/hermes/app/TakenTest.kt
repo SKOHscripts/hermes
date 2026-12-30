@@ -84,7 +84,7 @@ class TakenTest {
             homePage({ installation() }, notice, today = Today(trackers, store, sync, insights, {}) { today })
             backlogPage(trackers, store, notice, product.without(Part.BACKLOG)) { today }
             backlogEdit(trackers, store, notice, {}, insights.similar) { "$today" }
-            linksPage(desk.profile, store, notice, sync, of = desk)
+            linksPage(desk.profile, store, notice, sync, of = desk, desk = trackers.first { it.name == "lib" })
             similarWorkPage(insights.similar, store, notice, sync.links, insights.today)
             productPage(trackers, store, notice, insights) { today }
             insightsPage(insights, store, notice, product.without(Part.BACKLOG))
@@ -179,6 +179,27 @@ class TakenTest {
             client.take("desk#12")
             assertTrue("in “To do”" in visible(client.page("/links")) && offered(client.page("/links")).isEmpty(), client.page("/links"))
         }
+    }
+
+    /**
+     * work-queues R43: "Links" has the button beside each request too, in both views, when HERMES reads their tracker whole and it is not in "To do": not beside one that is closed, in the cache or by
+     * its last synchronisation, nor beside one that the last refresh did not read.
+     */
+    @Test
+    fun offersTheRequestsOfTheLinks() {
+        store.saveSetting(
+            "https://desk.example.org/api/v4", "group/desk", "links",
+            """[{"request": 12, "workItems": [13]}, {"request": 13, "workItems": [14], "closedAt": "2026-03-10T08:00:00Z"}, {"request": 14, "workItems": [14]}, {"request": 99, "workItems": [14]}]""",
+        )
+        fun offered(html: String) = Regex("aria-label=\"Put in “To do”: ([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toList()
+        pages { client ->
+            assertEquals(listOf("lib#12", "desk#13"), offered(client.page("/links")))
+            assertEquals(setOf("lib#12", "desk#13"), offered(client.page("/links?view=work-items")).toSet())
+            client.take("lib#12")
+            assertEquals(listOf("desk#13"), offered(client.page("/links")))
+            assertTrue("lib#12 Export the report" in panel(client.page()), panel(client.page()))
+        }
+        pages(productOf(app, lib.replace(""""backlog", """, """"backlog", "queues", """), desk)) { client -> assertEquals(listOf("desk#13"), offered(client.page("/links"))) }
     }
 
     /** work-queues R43: a name that is no open work item outside "To do" is refused with its name, an address of another site takes nobody there, and a form of another site is refused. */

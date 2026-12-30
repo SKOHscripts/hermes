@@ -384,6 +384,8 @@ internal fun Application.linksPage(
     share: ShareLink? = null,
     /** The delivery tracker the links are about, as the application reaches it (product R49). */
     of: Reached? = null,
+    /** The tracker of the requests, when HERMES reads it whole (product R77). */
+    desk: Reached? = null,
 ) {
     val delivery = profile.deliveryTracker
     val links = sync.links
@@ -423,8 +425,15 @@ internal fun Application.linksPage(
             }
             val suffix = profile.dependencies?.releaseSuffix.orEmpty()
             val releaseOf = { version: String -> version.takeIf { it in releases } ?: conventionRelease(version, suffix).takeIf { it in releases } }
-            val taking = of?.let { call.taking(listOf(it), store) }
-            val offer: FlowContent.(Long) -> Unit = { number -> taking?.offer(this, of.ref(number), cached[number]) }
+            // Those that the last refresh read too, by number: their tracker may hold tens of thousands (storage R38).
+            val known = desk?.profile?.deliveryTracker?.let { whole ->
+                withContext(Dispatchers.IO) { store.workItems(whole.apiUrl, whole.project, recorded.filter { it.closedAt == null }.map { it.request }.toSet()) }
+            }.orEmpty().filter { it.state == WorkItemState.OPEN }.associateBy { it.number }
+            val times = desk?.let { times(it, call.viewer, kotlinx.datetime.LocalDate.parse("${dayOf(now())}")) }
+            val chances = listed.mapNotNull { row -> known[row.link.request]?.let { times?.closesSoon(it) }?.let { row.link.request to it } }.toMap()
+            val taking = withContext(Dispatchers.IO) { call.taking(listOfNotNull(of, desk), store) }
+            val offer: FlowContent.(Long) -> Unit = { number -> of?.let { taking?.offer(this, it.ref(number), cached[number]) } }
+            val offerRequest: FlowContent.(Long) -> Unit = { number -> desk?.let { taking?.offer(this, it.ref(number), known[number]) } }
             call.respondHtml {
                 pageHead(message("links.pageTitle"))
                 page("/links", call.viewer) {
@@ -489,15 +498,16 @@ internal fun Application.linksPage(
                         if (query.view == LinkView.WORK_ITEMS) {
                             val targeted = linkedWorkItems(recorded, listed.map { it.link }, profile.requestTracker?.solvableStatuses.orEmpty())
                             if (targeted.isNotEmpty()) {
-                                workItemTable(targeted, cached, profile.dependencies?.requestAddress, offer)
+                                workItemTable(targeted, cached, profile.dependencies?.requestAddress, offer, offerRequest)
                             } else if (listed.isNotEmpty()) {
                                 empty(message("links.workItems.none"))
                             }
                         } else {
                             groupRows(listed, query.byVersion).forEachIndexed { index, (name, group) ->
                                 val caption = message("links.group", name ?: message(if (query.byVersion) "links.noVersion" else "links.noBatch"), group.size)
-                                linkTable(group, caption, cached, profile.dependencies?.requestAddress, query, requests != null, stakeholders, id = "links".takeIf { index == 0 }, releaseOf = releaseOf, tracker = of?.name, searches = Part.BACKLOG in delivery.parts && call.viewer.searches(), offer = offer)
+                                linkTable(group, caption, cached, profile.dependencies?.requestAddress, query, requests != null, stakeholders, id = "links".takeIf { index == 0 }, releaseOf = releaseOf, tracker = of?.name, searches = Part.BACKLOG in delivery.parts && call.viewer.searches(), offer = offer, offerRequest = offerRequest, chances = chances)
                             }
+                            if (chances.isNotEmpty()) chancesNote()
                         }
                     }
                     workbookSection(profile, importedAt, query.query, now())
@@ -736,7 +746,9 @@ private fun FlowOrPhrasingContent.subRequestMark() = span {
  * The view by work item (links R26): each work item that the listed links target, with every request that targets
  * it and what to check, after the sentence that says why. A row is a work item, so it has no form of a link.
  */
-private fun FlowContent.workItemTable(workItems: List<LinkedWorkItem>, cached: Map<Long, WorkItem>, requestAddress: String?, offer: FlowContent.(Long) -> Unit) {
+private fun FlowContent.workItemTable(
+    workItems: List<LinkedWorkItem>, cached: Map<Long, WorkItem>, requestAddress: String?, offer: FlowContent.(Long) -> Unit, offerRequest: FlowContent.(Long) -> Unit,
+) {
     note { +message("links.workItems.hint") }
     cardTable(message("links.workItems.caption", workItems.size)) {
         thead {
@@ -758,6 +770,7 @@ private fun FlowContent.workItemTable(workItems: List<LinkedWorkItem>, cached: M
                                 request(link.request, requestAddress)
                                 +" (${if (link.syncedAt == null) message("links.workItems.notSynced") else link.status})"
                                 link.parent?.let { +" · ${message("links.subRequest", "$it")}" }
+                                offerRequest(link.request)
                             }
                         }
                     }
@@ -791,16 +804,22 @@ private fun FlowContent.linkTable(
     tracker: String?,
     /** Whether a request without work item leads to the search of similar work (machine-learning R31). */
     searches: Boolean,
-    /** What puts a work item in "To do" (work-queues R43). */
+    /** What puts a work item in "To do", and a request (work-queues R43). */
     offer: FlowContent.(Long) -> Unit,
+    offerRequest: FlowContent.(Long) -> Unit,
+    /** The chance of each request to be closed within six months (machine-learning R71), in a column of its own when one of the page has any. */
+    chances: Map<Long, Int>,
 ) = cardTable(caption, id = id) {
     val owner = stakeholders.first { it.owner }.id
     val back = query.query
     thead {
         tr {
-            for (column in listOf("request", "status", if (query.byVersion) "batch" else "version", "fields", "synced", "workItems")) th(ThScope.col) { +message("links.column.$column") }
+            fun columns(vararg names: String) = names.forEach { th(ThScope.col) { +message("links.column.$it") } }
+            columns("request", "status")
+            if (chances.isNotEmpty()) th(ThScope.col) { +message("notBefore.chances") }
+            columns(if (query.byVersion) "batch" else "version", "fields", "synced", "workItems")
             for (stakeholder in stakeholders) th(ThScope.col) { +stakeholder.name }
-            for (column in listOf("priority", "edit")) th(ThScope.col) { +message("links.column.$column") }
+            columns("priority", "edit")
         }
     }
     tbody {
@@ -815,6 +834,7 @@ private fun FlowContent.linkTable(
                     for (stakeholder in stakeholders) {
                         link.reviews[stakeholder.id]?.comment?.takeIf(String::isNotEmpty)?.let { comment -> under { +"${stakeholder.name}: $comment" } }
                     }
+                    offerRequest(link.request)
                 }
                 td {
                     // The state of the request: its status, green once it is resolved, and the words that say nothing was read yet.
@@ -833,6 +853,7 @@ private fun FlowContent.linkTable(
                         under { +it }
                     }
                 }
+                if (chances.isNotEmpty()) td { span(MONO) { +(chances[link.request]?.let { message("notBefore.chance", it) } ?: NO_VALUE) } }
                 td {
                     if (query.byVersion) +link.batch else span(MONO) {
                         val version = link.version.orEmpty()

@@ -274,7 +274,7 @@ taken alone.
   - It has no form, no button and no dry run of its own, whatever its `access`. With the access `write`, the steering section of a linked request
     (`links.md` R24) is written as before, held back by the dry run of the tracker of "Links"; "Synchronise" then does not say that HERMES only reads it.
   - The page "Links" stays that of the first delivery tracker that has the part `links` (R49), and reads the requests one at a time
-    (`providers.md` R17). WALL-E reads and writes nothing of the request tracker. An address of an issue in a text is that of a request
+    (`providers.md` R17). It adds to each request what the last refresh read of it (`links.md` R3, R10). WALL-E reads and writes nothing of the request tracker. An address of an issue in a text is that of a request
     (`dependencies.md` R45), never of a work item: a blocker is counted once.
   - The page "Product" says, under "What a provider does not give", that the work items of the projects under it are read with its own, and
     that the past of the open ones only is read. While its first reading goes on, its line there says how far it is, "12,400 of 48,000 read".
