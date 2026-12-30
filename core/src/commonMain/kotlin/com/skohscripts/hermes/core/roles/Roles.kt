@@ -19,6 +19,8 @@ enum class Permission(val key: String, val gives: Permission? = null) {
     WORK_ITEMS_WRITE("workItems.write", DELIVERY_READ),
     PROJECT_MANAGE("project.manage", DELIVERY_READ),
     RELEASE_NOTES_WRITE("releaseNotes.write", RELEASE_NOTES_READ),
+    /** The page "Load", which measures people: no other right gives it (machine-learning R34). */
+    LOAD_READ("load.read"),
     OWN_SETTINGS("settings.own"),
     ADMIN_SETTINGS("settings.admin", OWN_SETTINGS),
 }
@@ -40,7 +42,7 @@ fun permissionsOf(name: String?, roles: Map<String, Role>): Set<Permission> = ro
 /** Whether an enabled role that administers the settings has a password (roles-permissions R4): without one the application is open. */
 fun adminConfigured(roles: Map<String, Role>): Boolean = roles.values.any { it.enabled && it.passwordHash.isNotEmpty() && Permission.ADMIN_SETTINGS in granted(it.permissions) }
 
-/** The rights of the reader (roles-permissions R13): every right to read, and its own settings. */
+/** The rights of the reader (roles-permissions R13): the four rights to read, and its own settings. */
 val READER: Set<Permission> = setOf(Permission.LINKS_READ, Permission.DELIVERY_READ, Permission.RELEASE_NOTES_READ, Permission.HISTORY_READ, Permission.OWN_SETTINGS)
 
 /** The presets of the role form, by key (roles-permissions R13). */

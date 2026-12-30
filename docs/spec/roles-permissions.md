@@ -12,7 +12,7 @@ Status: implemented on 2026-12-19 (#153). The application listens on the local m
 and a colleague's access rest on. The open application
 said by a chip of the header (the sentence of R4 as rewritten) implemented on 2026-12-25 (#245), the link back from the
 page of the first password (a part of R5) on 2026-12-27 (#353).
-Tickets: #23, #153, #245, #353.
+Tickets: #23, #153, #245, #353. The right "load by person", its line in the table of R10 and in the presets, on 2026-12-30 (#223).
 
 ## 1. Business need
 
@@ -33,9 +33,11 @@ set of rights, and a page that a role may not use says so instead of acting.
 
 #### Rights and roles
 
-- **R1.** HERMES knows ten rights: four to read (the links, the delivery pages, the release notes, the history),
-  four to write (the links, the work items, the management of the project, the release notes), "own settings"
-  and "settings and roles". A right to write gives the right to read the same pages: the links for the links,
+- **R1.** HERMES knows eleven rights: four to read (the links, the delivery pages, the release notes, the history),
+  four to write (the links, the work items, the management of the project, the release notes), "load by person", which
+  reads the page "Load" and nothing else (`machine-learning.md` R33, R34), "own settings"
+  and "settings and roles". No right gives "load by person": a role has it when somebody ticked it, or chose the preset of the
+  administrator, and a role that was there before this right does not have it, an administrator included. A right to write gives the right to read the same pages: the links for the links,
   the release notes for the release notes, the delivery pages for the work items and for the management of the
   project; "settings and roles" gives "own settings". A right that HERMES does not know gives nothing (CFG-07,
   CFG-14).
@@ -105,7 +107,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   needs a name and a password." A preset chosen in the form gives its rights instead of the boxes ticked; no
   box and no preset give the rights of the reader. A change that would leave no enabled administrator where
   there was one is refused: "The last administrator must keep the right "Settings and roles": nothing was
-  changed." The six presets are the reader (every right to read and
+  changed." The six presets are the reader (the four rights to read and
   "own settings"), the release notes writer, the links editor and the delivery editor (the reader plus the
   right to write of their name), the full editor (the reader plus the links, the work items and the management
   of the project) and the administrator (every right); none is a role until the form creates it (CFG-06,
@@ -131,7 +133,7 @@ set of rights, and a page that a role may not use says so instead of acting.
 
 - **The rights** and their keys, as the roles file writes them: `links.read`, `delivery.read`,
   `releaseNotes.read`, `history.read`, `links.write`, `workItems.write`, `project.manage`, `releaseNotes.write`,
-  `settings.own`, `settings.admin`.
+  `load.read`, `settings.own`, `settings.admin`.
 - **The right of an address** (R10), the first line that matches:
 
   | Address | Reading (`GET`) | Writing (`POST`) |
@@ -145,6 +147,7 @@ set of rights, and a page that a role may not use says so instead of acting.
   | `/roles` and under | `settings.admin` | `settings.admin` |
   | `/shared/<token>` | none | |
   | `/history` | `history.read` | |
+  | `/load` (`machine-learning.md` R33) | `load.read` | |
   | `/learning`, `/learning/training` (`machine-learning.md` R35, R61) | `delivery.read` | |
   | `/settings` | `settings.own` | |
   | `/settings/labels` (`label-words.md` R1) | `settings.admin` | `settings.admin` |
@@ -193,6 +196,9 @@ set of rights, and a page that a role may not use says so instead of acting.
 - R1, R2: the rights each right gives, an unknown key, a role that is not enabled or does not exist
   (`RolesTest.kt::givesTheRightsOfARole`); the fixtures `settings/capabilityMigration.json` and
   `settings/roleCapabilities.json`, replayed but for the cases that name the reference's older rights.
+- R1: "load by person" given by no other right (`RolesTest.kt::givesTheRightsOfARole`); an administrator stored before it,
+  refused on the page with its entry greyed: `machine-learning.md` § Success criteria, R34.
+- R13: "load by person" in no preset but the administrator's (`RolesPagesTest.kt::managesTheRoles`).
 - R3: a password checked against its hash, a wrong one, and two hashes of one password that differ
   (`RolesPagesTest.kt::hashesAPassword`).
 - R4: the fixture `settings/adminConfigured.json`, replayed (`RolesTest.kt::givesTheRightsOfARole` for the same
@@ -231,7 +237,7 @@ set of rights, and a page that a role may not use says so instead of acting.
 
 ### Design
 
-- `core`, package `roles`, `Roles.kt`: `Permission`, the ten rights with their keys and what each gives;
+- `core`, package `roles`, `Roles.kt`: `Permission`, the eleven rights with their keys and what each gives;
   `Role`, as it is kept; `granted`, the rights of a role, and `permissionsOf`, those of a name among the roles
   (R1, R2); `adminConfigured` (R4); `PRESETS` and `READER` (R13); `rolesOfFile`, the roles of a file or `null`
   (R16). All pure.
@@ -299,6 +305,12 @@ time).
 - **The sign-in page is not served to the gate's own redirection loop**: its three addresses and the sign-out
   ask for no right, signed in or not.
 - **A refusal names one right**, the one the address asks for: no address asks for one right among several.
+- **"Load by person" is a right that no other gives** (2026-12-30, #223): decision
+  [0012](../decisions/0012-machine-learning-across-steering.md) puts what measures people behind a right of its own. A role keeps the
+  list of its rights, so an upgrade gives it to nobody, the administrators included: they tick it for themselves, which is an act. The
+  administrator created from now on has every right, this one too, as the preset says; the page stays off until the profile turns it on.
+  Set aside: to give it with "settings and roles", which would open the page to every administrator without anybody choosing it; and to
+  leave it out of the preset, as "every right" would then be wrong.
 - **Greyed, never hidden** (owner's decision on CFG-08, `docs/inventory/settings.md`).
 
 ### Open questions

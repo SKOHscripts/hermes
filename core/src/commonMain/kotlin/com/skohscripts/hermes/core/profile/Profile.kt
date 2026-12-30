@@ -112,7 +112,8 @@ data class WeeklyReportSettings(val flagLabel: String? = null)
  * [comments] people wrote are read (R39), which they are without the key, the learning [sources], other projects of
  * the delivery tracker read for the base only (R7), and the automatic copies kept: those of [backupDays] days and
  * the first one of [backupWeeks] weeks; the projects [unselected], which teach nothing to the others, and how far the
- * dates look for their past, [datesReach] (R67).
+ * dates look for their past, [datesReach] (R67); whether the [load] by person is on (R34), the weeks it covers, and the share of
+ * full time of those who do not work full time, each "<username>=<share>" (R33).
  */
 @Serializable
 data class LearningSettings(
@@ -125,7 +126,14 @@ data class LearningSettings(
     val unselected: List<String> = emptyList(),
     val datesReach: String = Reach.SELECTED.key,
     val enabled: Boolean = false,
-)
+    val load: Boolean = false,
+    val loadWeeks: Int = 4,
+    val loadShares: List<String> = emptyList(),
+) {
+    /** The share of full time of the person whose [usernames] these are (machine-learning R33): the smallest one that is said, else 1. */
+    fun shareOf(usernames: Collection<String>): Double =
+        loadShares.filter { said -> usernames.any { it.equals(said.substringBefore('=').trim(), ignoreCase = true) } }.minOfOrNull { it.substringAfter('=').trim().toDouble() } ?: 1.0
+}
 
 /**
  * The holidays the projections skip: the national ones of a country of the shared module, and the team's own days (forecast
@@ -535,6 +543,13 @@ val PROFILE_RULES: List<ProfileRule> = listOf(
         minLength = 1, minItems = 0, maxItems = 200,
     ),
     ProfileRule("learning.datesReach", ValueType.STRING, required = false, allowed = Reach.entries.map { it.key }),
+    ProfileRule("learning.load", ValueType.BOOLEAN, required = false),
+    ProfileRule("learning.loadWeeks", ValueType.INTEGER, required = false, minimum = 1, maximum = 12),
+    ProfileRule(
+        "learning.loadShares", ValueType.STRINGS, required = false,
+        pattern = TextPattern("^[^=\\s]+\\s*=\\s*(0\\.[1-9][0-9]*|1(\\.0+)?)$", "a username, = and a share of full time from 0.1 to 1", "ana=0.5"),
+        minLength = 1, minItems = 0, maxItems = 200,
+    ),
     ProfileRule("weeklyReport", ValueType.OBJECT, required = false),
     ProfileRule("weeklyReport.flagLabel", ValueType.STRING, required = false, minLength = 1),
     ProfileRule("priorities", ValueType.OBJECT, required = false),

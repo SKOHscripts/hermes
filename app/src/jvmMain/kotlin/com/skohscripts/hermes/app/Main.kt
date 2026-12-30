@@ -573,6 +573,7 @@ private suspend fun serve(
             window = desktop.window
             this.demo = demo != null
             severalTrackers = ready.trackers.size > 1
+            load = { ready.trackers.loadIsOn }
             this.dryRun = { ready.trackers.saidInHeader(linkSync.requests) }
             reading = { one -> auto?.reading(one) == true }
             unread = { auto?.tell() }
@@ -606,6 +607,7 @@ private suspend fun serve(
         dryRunPages(ready.trackers, store, notice)
         historyPage(ready.trackers, store)
         productPage(ready.trackers, store, notice, insights)
+        loadPage(ready.trackers, store, product.without(Part.LOAD))
         learningPage(profile, record, dataFolder, saidOfTheBase, notice, door?.elsewhere ?: { false })
         trainingPage(ready.trackers, store, profileFile, notice)
         learningSwitch(record, profileFile, notice)

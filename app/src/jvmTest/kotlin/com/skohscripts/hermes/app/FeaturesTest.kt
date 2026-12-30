@@ -48,7 +48,7 @@ class FeaturesTest {
     fun saysTheFirstReason() {
         fun reason(id: String, here: Here, viewer: Viewer? = null) = here.refuses(FEATURES.single { it.id == id }, viewer)?.let { it.text to it.settings }
         // The boxes of the parts are those of a profile that lists its trackers (settings R14), which has no other form.
-        assertEquals(listOf("tracker-parts"), FEATURES.filter { installation(severalTrackers = true).refuses(it, null) != null }.map { it.id })
+        assertEquals(listOf("load", "tracker-parts"), FEATURES.filter { installation(severalTrackers = true).refuses(it, null) != null }.map { it.id })
         // With one tracker, the page "Product" is refused, and its feature is not listed at all (product R2).
         assertEquals("The profile has one delivery tracker" to null, reason("product", installation()))
         assertEquals(listOf("one-list", "subjects", "product", "product-release", "past-releases", "product-dates", "same-work", "people", "tracker-parts"), FEATURES.map { it.id } - installation().listed(FEATURES).map { it.id }.toSet())
@@ -76,6 +76,8 @@ class FeaturesTest {
         assertEquals("The profile has no dependencies.themes" to "/settings#has:dependencies", reason("themes", installation(bare)))
         assertEquals(null, reason("queues", installation(bare)))
         assertEquals("The record is off" to "/settings#v:learning.record", reason("record", installation(example.copy(learning = example.learning!!.copy(record = false)))))
+        assertEquals("The profile has no learning.load" to "/settings#v:learning.load", reason("load", installation()))
+        assertEquals(null, reason("load", installation(example.copy(learning = example.learning!!.copy(load = true)))))
         assertEquals("No key for the request tracker" to "/settings#secrets", reason("sync-requests", installation(requests = null)))
         assertEquals("The key of the request tracker is stored, and HERMES uses it once it restarts." to "/settings#secrets", reason("sync-requests", installation(requests = null, keyWaits = true)))
         assertEquals("Needs the right: Work items: write" to null, reason("edit-item", installation(), reader))
@@ -197,7 +199,7 @@ class FeaturesTest {
         Need.ANY_WRITES -> "a tracker or a request tracker that HERMES may write to"
         Need.HISTORY -> "a tracker that gives its history (GitLab and GitHub do)"
         Need.REQUESTS -> "a request tracker"
-        Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA -> "`${need.key}`"
+        Need.DEPENDENCIES, Need.HEADINGS, Need.THEMES, Need.CRITERIA, Need.LOAD -> "`${need.key}`"
         Need.RECORD -> "the record of the history (on by default)"
         Need.FORM -> null // Said once, above the table: without its form, a key is changed in the file.
         Need.REQUEST_KEY -> "an API key for the request tracker"

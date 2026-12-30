@@ -146,6 +146,11 @@ passwords, a role also needs the right that goes with a feature.
 - **Count one person once** (since 1.3.0): Join the accounts that one person has in several trackers: the report then counts their work together.\
   Needs: several delivery trackers in the profile.
 
+## Load
+
+- **See whether the assigned work fits** (since 1.5.0): For each person, the work that remains and the days they have in the next weeks, then what could wait. No ranking.\
+  Needs: your own project (not the demo), the record of the history (on by default), `learning.load`.
+
 ## Settings
 
 - **Change the settings of the project**: The words, the states and the rules of your project, each one explained, and checked before they are saved.\

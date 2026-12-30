@@ -357,14 +357,16 @@ class RolesPagesTest {
         assertEquals(
             listOf(
                 listOf("Role", "Rights", "State", "Delete"),
-                listOf("Boss", "Links: read Delivery pages: read Release notes: read Sync log: read Links: write Work items: write Project: manage the releases, the themes and the sync Release notes: write Own settings Settings and roles", "enabled", "Delete Boss Delete"),
+                listOf("Boss", "Links: read Delivery pages: read Release notes: read Sync log: read Links: write Work items: write Project: manage the releases, the themes and the sync Release notes: write Load by person: read Own settings Settings and roles", "enabled", "Delete Boss Delete"),
             ),
             rows(page).take(2),
         )
         val matrix = rows(page).dropWhile { it != listOf("Right", "Boss", "Editor", "Links", "Reader") }
         assertEquals(listOf("Links: read", "yes", "yes", "yes", "yes"), matrix[1])
         assertEquals(listOf("Links: write", "yes", "yes", "yes", "–"), matrix[5])
-        assertEquals(listOf("Settings and roles", "yes", "–", "–", "–"), matrix[10])
+        // No preset but the administrator's measures people (machine-learning R34).
+        assertEquals(listOf("Load by person: read", "yes", "–", "–", "–"), matrix[9])
+        assertEquals(listOf("Settings and roles", "yes", "–", "–", "–"), matrix[11])
         assertParts(
             page, "<h2>Who can do what</h2>", "<p>A role restricts this application only. Give a person who must only read a tracker token that can only read.</p>",
             "<a href=\"/roles/export.json\" class=\"button button-secondary\">Export the roles as a file</a>", "<form action=\"/roles/delete\" method=\"post\"><input type=\"hidden\" name=\"name\" value=\"Boss\">",

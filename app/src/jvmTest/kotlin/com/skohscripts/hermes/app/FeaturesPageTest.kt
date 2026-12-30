@@ -58,7 +58,7 @@ class FeaturesPageTest {
     fun listsEveryFeatureUnderItsPage() = table {
         val everybody = page()
         assertTrue("<title>Features · HERMES</title>" in everybody && "<h1>Features</h1>" in everybody, everybody)
-        assertEquals(PAGES.drop(1).map { message(it.second) } + listOf("Settings of the profile", "From a terminal"), lines(everybody).keys.toList())
+        assertEquals(PAGES.drop(1).flatMap { listOfNotNull(message(it.second), message("nav.load").takeIf { _ -> it.first == "/report" }) } + listOf("Settings of the profile", "From a terminal"), lines(everybody).keys.toList())
         assertEquals(LISTED.map { shown(it.id) }, names(everybody))
         assertEquals(LISTED.size, names(everybody).toSet().size)
         for ((feature, line) in LISTED.zip(lines(everybody).values.flatten())) assertTrue(line.second.startsWith(visible(feature.what)), "$line")

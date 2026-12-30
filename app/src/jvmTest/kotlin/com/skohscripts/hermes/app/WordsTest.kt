@@ -54,7 +54,7 @@ class WordsTest {
         val viewers = listOf(
             null,
             Viewer(null, Permission.entries.toSet(), open = true, shared = true),
-            Viewer(null, Permission.entries.toSet(), open = true, severalTrackers = true),
+            Viewer(null, Permission.entries.toSet(), open = true, severalTrackers = true, load = true),
         )
         try {
             for (language in listOf("en", "fr")) {

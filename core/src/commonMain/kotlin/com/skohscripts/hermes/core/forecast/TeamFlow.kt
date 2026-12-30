@@ -98,10 +98,10 @@ data class UsualStay(val count: Int, val open: Int, val median: Int?, val p85: I
 }
 
 /**
- * How long a stay lasts in each workflow state, named in lower case, that has [FEWEST_STAYS] past ones (forecast R23): the recorded [durations],
- * the [items] closed in a state over the days that those are kept, [today] included, and the open ones, whose stay goes on. One of 0 days counts for nothing.
+ * The stays in each workflow state, named in lower case, that has [FEWEST_STAYS] past ones (forecast R23): the recorded [durations], the [items]
+ * closed in a state over the days that those are kept, [today] included, and the open ones, whose stay goes on. One of 0 days counts for nothing.
  */
-fun usualStays(durations: List<StateDuration>, items: List<FlowItem>, today: LocalDate): Map<String, UsualStay> {
+fun staysByState(durations: List<StateDuration>, items: List<FlowItem>, today: LocalDate): Map<String, List<Survival.Life>> {
     val there = items.mapNotNull { item ->
         val state = item.workflowState ?: return@mapNotNull null
         val entered = day(item.stateSince) ?: return@mapNotNull null
@@ -111,13 +111,16 @@ fun usualStays(durations: List<StateDuration>, items: List<FlowItem>, today: Loc
         state to Survival.Life(entered.daysUntil(left), ended = true)
     }
     return (durations.map { it.state to Survival.Life(it.days, ended = true) } + there).filter { (_, stay) -> stay.days > 0 }.groupBy({ it.first.lowercase() }, { it.second })
-        .filterValues { stays -> stays.count { it.ended } >= FEWEST_STAYS }.mapValues { (_, stays) ->
-            val curve = Survival.curve(stays)
-            // 2 stays left of 20 are not quite 0.1 once multiplied.
-            fun by(percent: Int) = curve.firstOrNull { it.open <= 1 - percent / 100.0 + 1e-9 }?.days
-            val over = stays.count { it.ended }
-            UsualStay(over, stays.size - over, by(50), by(85), by(90))
-        }
+        .filterValues { stays -> stays.count { it.ended } >= FEWEST_STAYS }
+}
+
+/** How long a stay lasts in each of the states of [staysByState] (forecast R23). */
+fun usualStays(durations: List<StateDuration>, items: List<FlowItem>, today: LocalDate): Map<String, UsualStay> = staysByState(durations, items, today).mapValues { (_, stays) ->
+    val curve = Survival.curve(stays)
+    // 2 stays left of 20 are not quite 0.1 once multiplied.
+    fun by(percent: Int) = curve.firstOrNull { it.open <= 1 - percent / 100.0 + 1e-9 }?.days
+    val over = stays.count { it.ended }
+    UsualStay(over, stays.size - over, by(50), by(85), by(90))
 }
 
 /** An open upstream work item and the days since it entered its [state] (forecast R23), judged beside the [usual] stay there, or the delivery time without it. */

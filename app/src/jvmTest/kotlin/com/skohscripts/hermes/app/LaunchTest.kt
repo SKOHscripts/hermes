@@ -122,6 +122,8 @@ class LaunchTest {
                         "POST /learning/restore/confirm, POST /learning/restore/file, POST /learning/restore/give-up, POST /learning/restore/open, POST /learning/save, POST /learning/switch, POST /learning/training/contributions, POST /learning/training/selection, POST /product/people, POST /protect, " +
                         "POST /roles, POST /roles/delete, POST /roles/share, POST /settings/labels, POST /settings/parts, POST /settings/passphrase, POST /settings/profile",
                     Permission.HISTORY_READ to "GET /history",
+                    // What measures people has a right of its own (machine-learning R34).
+                    Permission.LOAD_READ to "GET /load",
                     Permission.LINKS_READ to "GET /links, GET /links/export.csv, GET /links/export.html, GET /links/export.pdf, GET /links/export.xlsx, GET /links/import",
                     Permission.LINKS_WRITE to "POST /links, POST /links/import, POST /links/{request}, POST /links/{request}/delete",
                     Permission.RELEASE_NOTES_READ to "GET /release-notes, GET /release-notes/{id}, GET /release-notes/{id}/export.pdf, GET /release-notes/{name}/{id}, GET /release-notes/{name}/{id}/export.pdf",
