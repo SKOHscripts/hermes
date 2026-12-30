@@ -415,11 +415,13 @@ private fun FlowContent.box(name: String, value: String, title: String, help: St
     }
 }
 
+/** How many requests the [memory] that Java has holds on the lists of HERMES, by 5,000: Java takes a little less than the quarter of a computer that it is told to. */
+internal fun requestsHeld(memory: Long = Runtime.getRuntime().maxMemory()): Int = (memory / (1L shl 30).toDouble() * REQUESTS_PER_GB / 5_000).roundToInt() * 5_000
+
 /** That the [memory] that Java has here is short for so many [requests] on the lists of HERMES (settings R20), `null` when it is not. */
 internal fun beyondMemory(requests: Int, memory: Long = Runtime.getRuntime().maxMemory()): String? {
     val gigabytes = memory / (1L shl 30).toDouble()
-    // By 5,000: Java takes a little less than the quarter of a computer that it is told to.
-    val held = (gigabytes * REQUESTS_PER_GB / 5_000).roundToInt() * 5_000
+    val held = requestsHeld(memory)
     return if (requests <= held) null else message("trackers.test.long", held, decimal(gigabytes, 1), ceil(requests / REQUESTS_PER_GB.toDouble()).toInt())
 }
 

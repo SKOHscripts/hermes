@@ -41,8 +41,8 @@ import kotlin.test.assertTrue
 private const val API = "https://gitlab.example.org/api/v4"
 private const val TITLE = "Keep the form when the session ends"
 private const val TEXT = "When the session of a person ends, the sign-in page says nothing and the form that they were filling is lost."
-private const val WORTH = "Of 100 known duplicates, 59 were in these five lines on public projects, 46 with a search of the words of the title."
-private const val TITLE_WORTH = "Of 100 known duplicates, 50 were in these five lines on public projects when a title was all there was, 59 with a description too."
+private const val WORTH = "Of 100 known duplicates, 59 were in the first five lines of their tracker on public projects, 46 with a search of the words of the title."
+private const val TITLE_WORTH = "Of 100 known duplicates, 50 were in the first five lines of their tracker on public projects when a title was all there was, 59 with a description too."
 private const val SAME_WORTH = "two work items like these were the same work 23 times out of 30"
 
 /** The search of similar work in one GitLab project, or in the two trackers of a product; nothing is recorded nor learned. */
@@ -112,9 +112,11 @@ class SimilarWorkPageTest {
     }
 
     private fun lines(html: String) = if ("id=\"similar-items\"" !in html) emptyList() else rows(html.substringAfter("id=\"similar-items\"").substringBefore("</table>")).drop(1)
+    /** The lists of a product, by the tracker that each names. */
+    private fun lists(html: String) = html.split("<caption>").drop(1).associate { it.substringBefore(':') to rows(it.substringBefore("</table>")).drop(1) }
     private fun answers() = store.proposalAnswers().map { "${it.one.number} ${it.said} ${it.other.number}" }
 
-    /** machine-learning R30: before one is created, a title finds the closest work items, open or closed, each with its state and its release, and what such lines are worth; no line claims a closeness, nor has an answer. */
+    /** machine-learning R30: before one is created, a title finds the closest work items, open, closed or both as asked, each with its state, its release, the day it was closed and how long it took, and what such lines are worth; no line claims a closeness, nor has an answer. */
     @Test
     fun findsFromATitle() = pages { client ->
         holdTheWork()
@@ -123,8 +125,13 @@ class SimilarWorkPageTest {
         val html = client.page("$SIMILAR_PAGE?title=feat:+keep+the+form+of+a+session")
         val lines = lines(html)
         assertEquals(setOf("#7 $TITLE", "#12 [Bug] $TITLE"), lines.take(2).map { it[0].substringBefore(" Release") }.toSet(), html)
-        assertEquals(listOf("closed", "2.0"), lines.first { it[0].startsWith("#7") }.subList(1, 3))
-        assertEquals(4, lines[0].size)
+        assertEquals(listOf("closed", "2.0", "2026-03-05", "4 days"), lines.first { it[0].startsWith("#7") }.subList(1, 5))
+        assertEquals(6, lines[0].size)
+        for ((state, found) in mapOf("closed" to setOf("closed"), "open" to setOf("open"), "gone" to setOf("open", "closed"))) client.page("$SIMILAR_PAGE?title=keep+the+form+of+a+session&state=$state").let { page ->
+            assertEquals(found, lines(page).map { it[1] }.toSet(), state)
+            // What was measured is a list of both.
+            assertEquals(found.size == 2, TITLE_WORTH in visible(page), state)
+        }
         assertTrue(TITLE_WORTH in visible(html) && WORTH !in visible(html), visible(html))
         assertTrue("No work item is close to it." in client.page("$SIMILAR_PAGE?title=giraffe"))
         assertTrue("No work item of the product is named 99." in client.page("$SIMILAR_PAGE?item=99"))
@@ -158,12 +165,14 @@ class SimilarWorkPageTest {
         }
     }
 
-    /** machine-learning R30: in a product, every tracker is searched or those that the filter keeps; a line of another tracker leads to the page that says what the two are, and an answer about one tracker is none of the product's. */
+    /** machine-learning R30: in a product, each tracker has its list, that of the work item first, or those alone that the filter keeps; a line of another tracker leads to the page that says what the two are, and an answer about one tracker is none of the product's. */
     @Test
     fun findsInTheProduct() = pages(two) { client ->
         holdTheWork()
         val html = client.page("$SIMILAR_PAGE?item=app%2312")
-        assertEquals(listOf("app#7 Link", "lib#3 Say what the two are", "app#13 Link"), lines(html).take(3).map { "${it[0].substringBefore(' ')} ${it.last()}" })
+        assertEquals(listOf("app", "lib"), lists(html).keys.toList())
+        assertEquals(listOf("app#7 Link", "app#13 Link", "lib#3 Link Say what the two are"), lists(html).values.flatten().map { "${it[0].substringBefore(' ')} ${it.last()}" })
+        assertTrue(WORTH in visible(html) && "nothing says that they are linked" in visible(html), visible(html))
         assertTrue("href=\"/product/closest?item=app%2312&amp;with=lib%233\"" in html, html)
         assertEquals(listOf("lib#3"), lines(client.page("$SIMILAR_PAGE?item=app%2312&tracker=lib")).map { it[0].substringBefore(' ') })
         assertEquals("/work-items/app/12/edit", client.answer("item" to "app#12", "item" to "app#7", "answer" to "refuse", "from" to "item").headers[HttpHeaders.Location])
@@ -175,8 +184,8 @@ class SimilarWorkPageTest {
     @Test
     fun searchesATrackerOfTheLinksAlone() {
         holdTheWork()
-        for ((parts, found) in mapOf("links" to listOf("lib#3"), "report" to emptyList())) pages(productOf(tracker("app"), tracker("lib", """, "parts": ["$parts"]"""))) { client ->
-            assertEquals(found, lines(client.page("$SIMILAR_PAGE?item=app%2312")).map { it[0].substringBefore(' ') }.filter { it.startsWith("lib#") }, parts)
+        for ((parts, found) in mapOf("links" to listOf("lib#3"), "report" to null)) pages(productOf(tracker("app"), tracker("lib", """, "parts": ["$parts"]"""))) { client ->
+            assertEquals(found, lists(client.page("$SIMILAR_PAGE?item=app%2312"))["lib"]?.map { it[0].substringBefore(' ') }, parts)
         }
     }
 

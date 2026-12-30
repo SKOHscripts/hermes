@@ -23,6 +23,7 @@ import java.nio.file.Files
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.util.Locale
 import kotlin.io.path.createTempDirectory
 import kotlin.math.pow
 import kotlin.random.Random
@@ -60,7 +61,8 @@ class FollowedBudgetTest {
                 val updated = minOf(created.plus(Duration.ofDays(n % 90)), Instant.now().minusSeconds(3_600 + n))
                 // One text in two names other requests, as people write them.
                 val names = if (n % 2 == 0L) "" else "\n\n# See #${n / 2 + 1}, then https://requests.invalid/issues/${n / 3 + 1}\n# Try again!"
-                put(RedmineIssue(n, text(8), "$updated".take(19) + "Z", 7, text(120) + names, if (open) 2 else 3, n % 3 + 1, n % 2 + 1, "c${n % 12}", n * 60 / count + 1, "p${n % 200}", "p${n % 30}", createdOn = "$created".take(19) + "Z", closedOn = if (open) null else "$updated".take(19) + "Z"))
+                // What comes back every week has one title.
+                put(RedmineIssue(n, if (n % 25 == 0L) "Send the weekly export of the readings" else text(8), "$updated".take(19) + "Z", 7, text(120) + names, if (open) 2 else 3, n % 3 + 1, n % 2 + 1, "c${n % 12}", n * 60 / count + 1, "p${n % 200}", "p${n % 30}", createdOn = "$created".take(19) + "Z", closedOn = if (open) null else "$updated".take(19) + "Z"))
             }
         }
         val own = FakeGitLab("token").apply {
@@ -121,14 +123,29 @@ class FollowedBudgetTest {
                         for (item in listOf(waited, "app#800")) append("item", item)
                         for ((name, value) in listOf("by" to "hand", "answer" to "confirm", "as" to "blocks")) append(name, value)
                     })
-                    for (path in listOf("/", "/work-items", search, "/to-do", "/milestones", "/product", "/product/closest?item=app%23800", "/report", "/themes", "/load", "/insights", "/links")) {
+                    // Beyond its bound, the search leaves out the oldest, and says so.
+                    val near = "/work-items/similar?item=app%23800"
+                    assertEquals(count + 800 > searchedAtMost(), "HERMES compares ${"%,d".format(Locale.US, searchedAtMost())} work items at most" in visible(page(near)), visible(page(near)))
+                    for (path in listOf("/", "/work-items", search, near, "$near&state=closed", "/work-items/similar?item=desk%23${count / 2 + 10}", "/to-do", "/milestones", "/product", "/product/closest?item=app%23800", "/report", "/themes", "/load", "/insights", "/links")) {
                         val times = List(3) { measureTimedValue { page(path) } }
                         measured("$path ${times.map { it.duration }}, ${times.last().value.length / 1_000} KB")
-                        if (!listed && path in setOf("/work-items", "/to-do", "/product")) assertTrue(times.last().duration < 1.seconds, "$path: ${times.last().duration}")
+                        if (!listed && path in setOf("/work-items", "/to-do", "/product") || "/similar?" in path) assertTrue(times.last().duration < 1.seconds, "$path: ${times.last().duration}")
                     }
                     val list = visible(page("/to-do"))
                     assertTrue(Regex("$waited.* learned Probably not closed before").containsMatchIn(list), list)
                     measured("Refresh ${measureTimedValue { client.submitForm("$host/refresh", parameters { }) }.duration}")
+                    // One text that changes: all are read again beside those of before, which the page gives meanwhile.
+                    far.put(RedmineIssue(count, text(8), "${Instant.now()}".take(19) + "Z", 7, text(120), createdOn = "${today.minusDays(2)}T08:00:00Z"))
+                    client.submitForm("$host/refresh", parameters { })
+                    peak = 0
+                    slowest = kotlin.time.Duration.ZERO
+                    val again = TimeSource.Monotonic.markNow()
+                    while (again.elapsedNow() < 60.seconds) {
+                        slowest = maxOf(slowest, measureTimedValue { page(near) }.duration)
+                        peak = maxOf(peak, heap())
+                        delay(500)
+                    }
+                    measured("the minute after a request changed: the search at most $slowest, heap at most $peak MB")
                     System.gc()
                     measured("heap after a collection ${heap()} MB")
                     for (name in listOf("hermes.db", LEARNING_FILE)) measured("$name ${Files.size(dataDirectory(env).resolve(name)) / 1_000_000} MB")

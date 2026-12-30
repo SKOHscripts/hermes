@@ -485,15 +485,18 @@ and a person applies.
   does (`categorisation.md` R8 and R11); several suggestions are applied or refused at once, each one ticked by the person, alone or with all those of its value. The vectors of a pack
   (R32) are to be measured with the packs.
 - **R30.** (ML9) When a person asks for the **similar work** of a work item, or of a title that they type before they create one,
-  HERMES lists the 5 work items whose texts are the closest to it, open or closed, the closest first, each with its state
-  and its release, in one tracker or in all those of the product. It asks for no level and claims nothing: the page says how often such
-  lines hold a known duplicate. These trackers are those that have the part `backlog` or `links` (`product.md` R48), and a request tracker that is read whole, whatever its parts (`product.md` R77). When an open work item has the **same title** as one created before it, by the rule of § Similar work, and the
+  HERMES lists the work items whose texts are the closest to it, the closest first: 5 for each tracker, and 10 of the other side when the requests
+  of one tracker are read whole (`product.md` R77), from a work item to these requests or from a request to the work of the team. The person
+  chooses the trackers, and the open ones, the closed ones or both. Each line has its state, its release, the day it was closed and how long it took, and says when the two are
+  linked already. It asks for no level and claims nothing: the page says how often such
+  lines hold a known duplicate, or the work item that people linked. These trackers are those that have the part `backlog` or `links` (`product.md` R48), and a request tracker that is read whole, whatever its parts (`product.md` R77). When an open work item has the **same title** as one created before it, by the rule of § Similar work, and the
   same title, HERMES says "Same title as #<n>" on its form and in "Categorise"; "Not the same" is remembered. Both
   compare texts and learn nothing: they are there with learning on or off. HERMES closes and merges nothing, and links two work items only
-  on "Link". A line has "Put in “To do”" too, when its tracker is not in "To do" (`work-queues.md` R43). It compares 10,000 texts at most, and
+  on "Link", also between two trackers, as "related" (`product.md` R24, R72). Under a list with 3 closed ones or more, a sentence says how long most of them took: it is a count, no forecast. A line has "Put in “To do”" too, when its tracker is not in "To do" (`work-queues.md` R43). It compares 50,000 texts at most, fewer with less memory than 1 GB, and
   says what it leaves out (`product.md` R77). (The list shown by itself and the "probable duplicate" by closeness were measured and not built: § Decisions and pitfalls.)
 - **R31.** (ML11) When a request has a subject and no work item, its row on the links page leads to the same search, "Look for
-  similar work", asked with its subject, in the tracker that this page covers (`product.md` R49). "Link" gives the work item to the
+  similar work", asked with its subject, in the tracker that this page covers (`product.md` R49). A request that HERMES reads whole (`product.md` R77) is asked with all its
+  text, in every tracker, as R30 does. "Link" beside a work item of the tracker of this page gives it to the
   request as the page does (`links.md` R5).
 - **R51.** (withdrawn on 2026-12-30: the blocker read in a mention, ML13. Of 10,570 mentions between open work items of 24 public projects,
   5 were followed by a declared blocker: § Decisions and pitfalls.)
@@ -1152,33 +1155,55 @@ or off, with or without a record, and in a demo.
 - **The text** of a work item is its title, without a start such as "[Bug]" or "feat:", then the lines of its description that at most
   5 work items of its tracker bear: the others are those of a form. What HERMES wrote itself is left out (R32). The comments are not read.
 - **How close** two texts are is the mean of two cosines, by words and by sequences of characters (R32), each term weighed by its
-  rarity among the work items of the product. The 100 closest by their words are compared by their characters too, and the 5 closest
-  are shown, each of which shares a word that tells something.
+  rarity among the work items of the product. In each tracker, the 100 closest by their words are compared by their characters too, and the closest
+  of these are shown, each of which shares a word that tells something.
 - **A word that tells something** is no word of the grammar of English or French ("the", "with", "de", "pour": a list in `Resemblance.kt`), and
   at most 3 work items in 10 of the product bear it, or 5 of them. A line that shares only other words is not shown, and the words
   of a line are never such ones; they count in the closeness. When no line is left, the page says "No work item is close to it."
-- **What is searched**: the work items, open and closed, of the trackers whose part `backlog` is on (`product.md` R48), but the one asked about.
-- **The page "Look for similar work"** has a field for a title and, in a product of several trackers, the filter "Tracker", all of
-  them by default (`product.md` R43). It is asked
+- **What is searched**: the work items of the trackers of R30, but the one asked about; open and closed, or one of the two when the filter "State" says so, which
+  is applied before the closest are chosen.
+- **The lists**: one for each tracker that is searched, with its name, so that a large one never hides another. In a product of one tracker, the only list has no name.
+  - From a work item: the requests of a tracker that is read whole first, 10 of them, then 5 of its own tracker, then 5 of each other one.
+  - From one of these requests: 10 of each tracker where the work is done first, then 5 of the requests.
+  - From a title: 10 of the requests, then 5 of each other tracker.
+  - A tracker that has nothing close says so in one line; when none has, the page says it once.
+- **The page "Look for similar work"** has a field for a title, the filter "State" and, in a product of several trackers, the filter "Tracker", all of
+  them by default (`product.md` R43). The name of a work item typed in the field, `desk#12`, asks for this one; what names none is a title. It is asked
   - with a title that a person types before they create a work item. HERMES creates none, so "Work items" leads there: "Before you create a
     work item, look for similar work";
-  - with a work item, from its form (`backlog.md` R8);
-  - with a request that has a subject and no work item, from its row on the links page (R31): only the tracker of that page is searched, as the links
+  - with a work item, from its form (`backlog.md` R8), or from its row in the list of a tracker that is left out of "Work items", which has no form (`product.md` R48);
+  - with a request that has a subject and no work item, from its row on the links page (R31): when HERMES does not read it whole, only the tracker of that page is searched, as the links
     name its work items alone.
-- **A line** gives the work item, linked to its tracker, with its title, "open" or "closed", its release, and the 3 words of
+- **A line** gives the work item, linked to its tracker, with its title, "open" or "closed", its release, the day it was closed and the whole days
+  from its creation to that day, these two when a line of the list is closed, and the 3 words of
   both texts that weigh most. It gives no closeness: a figure would read as a chance, and no level of it was right often enough.
+- **How long past ones took**: under a list with 3 closed work items or more, one sentence, "4 of these 5 closed ones were closed 3 to 9 weeks after
+  their creation: a fact about them, no forecast." It gives the shortest time that holds four in five of them, in days up to 14, in weeks up to 26, else in months of 30 days; its bounds are
+  whole, the first rounded down and the last up, and the ones that they hold are counted again. Those that a person says moved (`product.md` R71) are not counted.
+- **What is learned, what is counted, and what neither says**: nothing is learned. The closeness, and the days of the closed ones, are counted. Neither says that
+  two work items are linked, nor how long the one that is asked about will take.
+- **What is linked already** is said in place of "Link", "linked already", to whoever reads the page: a link or a mention that the last refresh read, in either of the two, a pair of the page
+  "Links", or an answer of a person. A work item of another tracker that a person said to be something else has no "Link".
 - **What a person does with a line**, when they may write:
-  - beside a request, "Link" adds the work item to those of the request;
+  - on the page of a request (R31), "Link" beside a work item of the tracker of the links adds it to those of the request, and "linked already" speaks of these alone;
   - beside a work item of the same tracker, "Link" writes the native "relates to" between the two, as `product.md` R24 writes one between two
     trackers: read again first, held back by the dry run, not sent twice. It is there when HERMES writes to the tracker and the
     tracker lets it write such a link, which GitHub does not (`providers.md` R9). Beside a request of a tracker that is read whole (`product.md` R77), a list
     stands before "Link": "related", chosen, or which of the two blocks the other, since a request has no form to say it;
-  - beside a work item of another tracker, "Say what the two are" leads to the two on the page of `product.md` R72: the same work, moved, related, or which
+  - beside a work item of another tracker of `product.md` R21, "Link" confirms that the two are related, as "Confirm" does on the page of `product.md` R72, with its guards, its dry run and its
+    place: under the list, "“Link” writes a line in the description of the work item of app.", "“Link” writes the link in app, desk." or "HERMES alone keeps what “Link” says.". It comes back to the search, with its filters,
+    and the notice says where the answer is taken back. "Say what the two are" leads to that page, for the same work, moved, or which
     one blocks the other;
   - beside a title, nothing: there is nothing to link yet.
-- **Under the lines**, what they are worth. For a work item: "Of 100 known duplicates, 59 were in these five lines on public projects, 46
-  with a search of the words of the title." For a title or a request, which bring no description: "Of 100 known duplicates, 50 were in these
-  five lines on public projects when a title was all there was, 59 with a description too."
+- **Under the lists**, once, what they are worth, when both the open and the closed ones are asked for:
+  - for a work item, with a list of requests that are read whole: "Of 100 work items linked to one of another tracker, 54 had it in the ten lines of that tracker on public
+    projects, 33 with a search of the words of the title.";
+  - for any other work item, and for a request, when its own tracker is searched: "Of 100 known duplicates, 59 were in the first five lines of their tracker on public projects, 46
+    with a search of the words of the title.";
+  - for a title, or a request known by its subject, which bring no description: "Of 100 known duplicates, 50 were in the first
+    five lines of their tracker on public projects when a title was all there was, 59 with a description too.".
+
+  In a product of several trackers it is followed by "A help to search: nothing says that they are linked.", whatever the state asked.
 - **The same title**: an open work item has the same title as another of its tracker when, among those created before it,
   - the closest to it has the same different words in its title, 3 or more, whatever their order and without the start of either title;
   - their closeness is 0.50 or more;
@@ -1929,17 +1954,17 @@ the others are planned.
 - R18, R29: the training in time (`PastBudgetTest.kt::trainsTheSuggestionsOfTenThousandWorkItems`).
 - R29: the work items whose words are counted (`SuggestionsTest.kt::readsTheLatestWorkItems`).
 - R18: when the suggested values that were learned still serve (`SuggestionsPageTest.kt::learnsAgainOnceItIsWorthIt`).
-- R30: the 5 closest, open or closed, by a work item or by a title, in one tracker or in all; a title that many bear still counts, a line of a
+- R30: the closest of each tracker, open, closed or both, by a work item or by a title, as many as asked; a title that many bear still counts, a line of a
   form does not, nor a word that tells nothing; no text read again when none has changed; each condition of the same title; the search and the lines with nothing recorded nor learned; "Link", held back by a dry run and
   not sent twice; "Not the same", remembered and taken back; what each right opens (`SimilarWorkTest.kt::findsTheClosestWork`, `SimilarWorkTest.kt::findsTheClosestOfOneTracker`,
   `SimilarWorkTest.kt::leavesOutWordsThatTellNothing`, `SimilarWorkTest.kt::readsTheTextsOnce`,
   `SimilarWorkTest.kt::keepsATitleThatManyBear`, `SimilarWorkTest.kt::saysTheSameTitle`, `SimilarWorkTest.kt::forgetsAnOldClosing`,
   `SimilarWorkTest.kt::saysNothingInACrowd`, `SimilarWorkPageTest.kt::findsFromATitle`, `SimilarWorkPageTest.kt::linksInTheTracker`,
-  `SimilarWorkPageTest.kt::findsInTheProduct`, `SimilarWorkPageTest.kt::searchesATrackerOfTheLinksAlone`, `SimilarWorkPageTest.kt::saysTheSameTitle`, `SimilarWorkPageTest.kt::opensToWhoMayRead`); in time, a page leaving many work items to the background
+  `SimilarWorkPageTest.kt::findsInTheProduct`, `RequestLinksTest.kt::findsFromEitherSide`, `RequestLinksTest.kt::linksFromTheSearch`, `SimilarWorkPageTest.kt::searchesATrackerOfTheLinksAlone`, `SimilarWorkPageTest.kt::saysTheSameTitle`, `SimilarWorkPageTest.kt::opensToWhoMayRead`); in time, a page leaving many work items to the background
   (`SimilarWorkPageTest.kt::leavesManyToTheBackground`) and
-  (`PastBudgetTest.kt::searchesAmongTenThousandWorkItems`).
+  (`PastBudgetTest.kt::searchesAmongTenThousandWorkItems`); how long most of the closed ones took, in days, weeks or months (`TimeTakenTest.kt::saysHowLongMostTook`).
 - R31: a request without work item leads to the search in the tracker of the links, and "Link" keeps the work items that it has
-  (`SimilarWorkPageTest.kt::linksARequest`).
+  (`SimilarWorkPageTest.kt::linksARequest`); one that is read whole is asked with its text (`RequestLinksTest.kt::searchesByTheWholeRequest`).
 - R32: `TextModelTest.kt::fallsBackToWords`, `TextModelTest.kt::readsTheCommentsWithTheDescription`,
   `ResemblanceTest.kt::comparesByWordsAndCharacters`, `TextModelTest.kt::usesAPackOnlyWhereItBeatsTheWords`; what HERMES wrote
   itself, by the default markers and by those of the profile (`ResemblanceTest.kt::leavesOutWhatHermesWrote`,
@@ -2405,9 +2430,10 @@ its format.
 - `GET /milestones/<title>` ("delivery", `forecast.md` R35) exists, and takes `by`, a day (R48), or `due`, a day, and
   `without`, the number of a work item, as many times as there are some to take out (R49): a read.
 - `GET /work-items/similar` ("delivery"), the page "Look for similar work" (R30, R31), which takes `title`, else `item`, the name of a work item, else
-  `request`, the number of a request, for who may read the links; and `tracker`, as many times as the filter keeps some. A shared view does not open it. `POST /work-items/similar` (the right to write the work
+  `request`, the number of a request, for who may read the links; `tracker`, as many times as the filter keeps some; and `state`, "open" or "closed". A shared view does not open it. `POST /work-items/similar` (the right to write the work
   items): `item`, twice, two work items of one tracker, the later one first; `answer`, "link", "refuse" (of a same title that HERMES says) or "back"; `from`, "item" or "categorisation", with the
-  filters of that page in `back`: it redirects (303) there, else to the search of the first one.
+  filters of that page in `back`: it redirects (303) there, else to the search that `back` asks for, of which it reads these keys alone, or to that of the first one. "Link" between two trackers is
+  `POST /product/same-work` (`product.md` § Interfaces), with `from`, "similar", and the same `back`.
 - The other proposals use the existing `POST /links` and `POST /to-do/initiatives`.
 - The profile: the `learning` object (§ Settings).
 
@@ -2437,7 +2463,7 @@ The first twenty rows exist; the others are planned.
 | R7 (the learning sources), R8 (a source taken out), R36 (the key `sources`) | `app/Record.kt`, `ProductReader.kt`, `LearningStore.kt`, `Learning.sq`, `LearningPage.kt`, `HeldTracker.kt`, `Profile.kt` | `SourcesTest.kt`, `LearningBaseTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt` |
 | R38, R41 (the switch, the file, its copy before an upgrade) | `app/Record.kt`, `Main.kt`, `LearningStore.kt`, `UpgradeCopies.kt` | `RecordTest.kt`, `BackupTest.kt`, `LearningBaseTest.kt`, `UpgradeCopiesTest.kt` |
 | R36 (the keys `record` and `excluded`) | `Profile.kt`, `profiles/profile.schema.json` | `ProfileTest.kt`, `ProfileFilesTest.kt` |
-| R30, R31 (the similar work, the same title) | `SimilarWork.kt`, `SameWork.kt`, `Suggestions.kt`, `app/SimilarWorkPage.kt`, `SameWorkPages.kt`, `ProductLinks.kt`, `BacklogEdit.kt`, `CategorisationPage.kt`, `LinksPage.kt` | `SimilarWorkTest.kt`, `SimilarWorkPageTest.kt`, `PastBudgetTest.kt` |
+| R30, R31 (the similar work, the same title) | `SimilarWork.kt`, `TimeTaken.kt`, `SameWork.kt`, `Suggestions.kt`, `app/SimilarWorkPage.kt`, `SameWorkPages.kt`, `ProductLinks.kt`, `BacklogEdit.kt`, `BacklogPage.kt`, `CategorisationPage.kt`, `LinksPage.kt` | `SimilarWorkTest.kt`, `TimeTakenTest.kt`, `SimilarWorkPageTest.kt`, `RequestLinksTest.kt`, `PastBudgetTest.kt` |
 | R3, R4 (the other proposals) | `core/learning/`, `app` (pages) | `LearningSwitchTest.kt` |
 | R9, R10 (the work items of other projects) | `storage` (the base), `Examples.kt` | `LearningBaseTest.kt`, `ExamplesTest.kt` |
 | R41 to R44 | `storage` (file, copies, restore), `app` (learning page) | `BackupTest.kt` |
@@ -2528,9 +2554,21 @@ The first twenty rows exist; the others are planned.
     lines was read beside the question, not judged by the rule.
   - *What the lines of another tracker are worth*: all titles together, on 423 cases, the five closest held it 48.8 % of the time [42.2; 54.0], against 29.5 %
     [23.8; 36.9] for a search of the title's words, and the ten closest 53.7 % [47.2; 58.4]. These are pairs that somebody linked, not known duplicates:
-    this is not the 59 of the page.
+    this is not the 59 of the page. **Ten lines are compared with ten**: a search of the title's words held it in its ten first lines 33.0 % of the time [26.3; 41.4], 20.6 points
+    less [11.5; 29.2]. The 29.5 is that of five lines, and would flatter the page.
+  - *What the page says, and where*: these cases go from the smaller tracker to one 3 times bigger or more, open and closed work items together. So the sentence stands under the search of a
+    work item whose requests are listed, without a filter of the state. The other way, from an issue of the bigger tracker, the ten closest of the smaller one held it 65.2 % of the time
+    [56.8; 73.0], on 448 cases; the search of the words was not measured there, so the page gives no figure of it. Nor was a title alone, between two trackers.
   - *Its cost*: 50,000 invented texts of some 150 words were read in 31 s and held in 71 MB. The five closest of one tracker took 124 ms, 201 at most; ten for
-    each tracker, 142 ms for two (244 at most), 237 for five (398 at most), 395 for ten (459 at most). HERMES compares 10,000 of them (`product.md` R77).
+    each tracker, 142 ms for two (244 at most), 237 for five (398 at most), 395 for ten (459 at most). The search reads 50,000 of them where the memory allows it (`product.md` R77).
+- **How long past ones took is a count, never a forecast** (2026-12-30, #461, R30). Five lines or ten say what happened to them; nobody measured that the one asked about
+  takes as long, so the sentence says "no forecast", and what is learned of the time that remains stays where it was measured (R18, R71).
+  - *Four in five*, the shortest time that holds them: one that took years, or that was closed on the day, says nothing of the others. Pitfall: the rounded bounds may hold one more, so
+    they are counted again; else "4 of these 5" would be false.
+  - *Three at least*: of two, "most" means nothing.
+- **"Link" says "related" and nothing else** (2026-12-30, #461, R30): of a pair of two trackers it is what is true the most often, and it asks for no choice. The same work, a move and a block change what HERMES counts;
+  they keep the page where each is read before it is chosen.
+- **What is linked already keeps its line** (2026-12-30, #461, R30): taken out, it would leave its place to a worse one, and a person would wonder why the work item they know is not there.
 - **What HERMES wrote is never compared** (2026-12-30, #461, R32). On invented work items, the request that goes with one was hidden by
   others that shared "blocking" and "Request": the words of the table that HERMES writes in both. This needs no measure of its worth: a
   text that the tool writes says nothing of the work. It costs 1 s for 50,000 descriptions that all hold a table and a steering block, beside

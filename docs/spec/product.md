@@ -216,6 +216,7 @@ taken alone.
       have neither box nor "Edit", even where HERMES may write.
     - Each has its chance to be closed within 6 months, with the short word (`machine-learning.md` R71), and "Put in “To do”" in a column "To do", when its tracker is not
       there (`work-queues.md` R43); under its title when the list also has the column "Edit", as the two would not hold in the window (`application-theme.md` R16).
+      "Similar work", under its title, leads to its search (`machine-learning.md` R30) for who may open it, when this tracker is searched.
     - A shared view does not offer it: who shares a page shows what the profile put there.
   - The past of a tracker feeds what its parts say and no more: its past releases correct dates with the part `releases` only (R37).
   - What a person takes in "To do" from a tracker that is not in it is there, on the home page, in "What HERMES sees" and in "Load", and
@@ -304,10 +305,10 @@ taken alone.
   - Its history is what finds the requests close to a work item, whatever its other parts: they are in the search of similar work
     (`machine-learning.md` R30) and, with the part `links`, in the same work to confirm (R21, R22). The insights (`insights.md` R14) and the lists count
     them with their own part only; without it, the page of the work items lists the open ones for who picks their tracker (R48).
-  - HERMES compares the texts of 10,000 work items at most (R21, R22, `machine-learning.md` R30): the trackers that hold few whole, a part of
-    each of the others, their open work items first, then the last closed. The pages that show close work items say so when some are left out: "HERMES
+  - HERMES compares the texts of 10,000 work items at most for the same work (R21, R22), and reads those of 50,000 at most for the search of similar work (`machine-learning.md` R30), or of as many as the memory that Java has here holds on the lists (`settings.md` R20), 25,000 for 512 MB, and never under 10,000: the trackers that hold few whole, a part of
+    each of the others, their open work items first, then the last closed. The pages that show close work items say so when some are left out, each with its own bound: "HERMES
     compares 10,000 work items at most: the open ones, then the last closed. It leaves out <n> older ones.". A work item that is left out and that somebody
-    names in the search is told so. This bound is that of any product.
+    names in the search is told so. These bounds are those of any product.
 
 #### Reading the trackers (lot 1)
 
@@ -523,7 +524,7 @@ taken alone.
   HERMES gives the 3 closest of each other tracker: their title, their state, their closeness, and the 3 words of both
   texts that weigh most. They are a help to search: nothing says they are linked, and the page says so. The page
   "Product" has a field that leads there, and a line of another tracker in "Look for similar work" a link, "Say what the two
-  are" (`machine-learning.md` R30). The form of a work item leads to that search only, which covers the whole product. A line shares a word that tells something, as
+  are", beside "Link", which confirms "related" at once (`machine-learning.md` R30). The form of a work item leads to that search only, which covers the whole product. A line shares a word that tells something, as
   there. An unknown work item, or none, gives the field with what is wrong.
 - **R23.** When a person who has the right `workItems.write` answers a proposal, HERMES keeps the answer in its own base,
   with its day, and writes in the trackers what R24 says, nothing else. For two work items, they choose what they are, "the same work", "moved"
@@ -548,11 +549,11 @@ taken alone.
     work", and a block in a tracker whose profile names no section of blockers (R71).
 
   And then:
-  - The page says the place **before the click**, in each choice of the answer that a tracker would hold: "written in <a>, <b>", the two trackers,
-    or "written in the description of <item>". One line under the list says it of the rest: "the others are known to HERMES only", or "known to
-    HERMES only" when no choice is written. When "related" may go to either description, it is there twice, that of the delivery tracker
+  - The page says the place **before the click**, in each choice of the answer that a tracker would hold: "related: written in <a>, <b>", the two trackers,
+    or "related: written in <item>", whose description holds the line: in few words, as a phone cuts a long choice, and two of them would look the same. One note under the table says it of the
+    rest: "a choice that says no place is kept by HERMES alone, and writes nothing". When "related" may go to either description, it is there twice, that of the delivery tracker
     first; beside a request of a tracker that is read whole (R77), "related" is chosen first. For three work items or more, a line above the
-    button says it of each pair that is written. The notice, then "Answers given" (R70), say it after.
+    button says it of each pair that is written, then "the other pairs are known to HERMES only". The notice, then "Answers given" (R70), say it after.
   - HERMES reads both work items and their links again before it writes. The link that is there already is not sent again,
     and is no error: "already written in …". For "related", one of the two descriptions that names the other one is enough, and one that
     blocks the other one already gets no line. When a link of another kind ties the two, which the tracker would refuse,
@@ -1670,7 +1671,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   the links (`ProductProfileTest.kt::followsARequestTrackerWithoutLinks`); a start with a GitLab project and a Redmine that is first in the file: the
   tokens, the names, every page, the addresses, "Links", and the one write there was, held back (`ProductLaunchTest.kt::followsARequestTracker`); a profile of
   1.4.0 whose requests are followed from the page of their tracker, HERMES started again, until the pages find them, with the link and the secrets of
-  before (`ProductLaunchTest.kt::followsTheRequestsOfAFormerProfile`); which texts are compared (`SameWorkPagesTest.kt::comparesTheLatest`), and what the
+  before (`ProductLaunchTest.kt::followsTheRequestsOfAFormerProfile`); which texts are compared (`SameWorkPagesTest.kt::comparesTheLatest`), each comparison with its bound (`SameWorkPagesTest.kt::leavesOutWhatItsBoundDoes`), and what the
   pages say until they are (`SameWorkPagesTest.kt::comparesAgainOnceATrackerIsRead`); a request that a section names by its address, one blocker with its
   state (`CrossLinksTest.kt::readsARequestAsOneWorkItem`), the row that HERMES writes for it (`DependenciesTest.kt::writesTheRowOfARequest`) and the page
   after it (`RequestLinksTest.kt::blocksBetweenAWorkItemAndARequest`); what is written there and what is not
@@ -2000,7 +2001,8 @@ Routes: `GET /product`; `POST /product/same-work`, with the fields `item`, once 
 "refuse", "back", or the place that the button of an answer names, "tracker" or "description" (R24), `as`, "same",
 "moved", "moved-back", "related", "blocks" or "blocked", what the first is for the second (R23, R70), then the place shown,
 "blocks tracker", when it is not HERMES only (R24), `place`, "<item> <item> tracker", for each pair of a group that the
-page says is written (R24), and `by`, "hand" for what HERMES did not propose (R72); `GET /product/closest`, with `item`
+page says is written (R24), `by`, "hand" for what HERMES did not propose (R72), and `from`, "similar", with the query of the search of similar work in `back`, which it then goes back to
+(`machine-learning.md` R30); `GET /product/closest`, with `item`
 (R22) and `with` (R72);
 `GET /product/subjects/<name>`, with `tracker=<name>` for the filter; `POST /product/subjects/<name>` with the fields
 `label`, "<name of the tracker> <label>", and `in`, "yes" or "no" (R65); `POST /product/people`, with the field `account`
@@ -2385,7 +2387,11 @@ repeated for several.
 - **Two trackers, so two names** (2026-12-30, #461, R77): one delivery tracker, with a request tracker whose requests are read one at a time, keeps `#12`; setting `history` brings
   `app#12`, as adding a second delivery tracker does. An exception for this case would give a number two meanings.
 - **The texts of 10,000 work items** (2026-12-30, #461, R77): the closeness took 13 to 28 s at 10,000 work items each time a text changed, and grows with their
-  number. The closed ones of long ago are the least likely to be the same work; the search says that it leaves them out.
+  number. The closed ones of long ago are the least likely to be the same work; the page says that it leaves them out.
+- **50,000 for the search** (2026-12-30, #461, R77): it asks for the closeness of one text at a time, not of each to each, and what somebody looks for in a long past is often old: with 10,000,
+  four in five requests of a Redmine of 50,000 were out of its reach. Pitfall: the search holds the texts of before until it has read the new ones. With 512 MB and
+  50,000 requests that are only followed, one text that changed used up the memory, and pages failed; so its bound follows the memory. The search of the same title (`machine-learning.md` R30) reads as many: with 2,000 requests of one title, 500 of
+  them open, all the texts take 70 s in place of 50, in the background, and no more memory. What it costs is in `storage.md` § Performance.
 - **`history` and `dates` say what they do, or are refused** (2026-12-30, #461, R76, decision 0024): as for the parts, a key taken and
   ignored would look like something that HERMES forgets. So `history` on a tracker of the role "delivery" is refused, as `dates` and
   `refreshAfterHours` are on a request tracker without `history`, and `dates: false` hides the days that the pages give today. What a tracker

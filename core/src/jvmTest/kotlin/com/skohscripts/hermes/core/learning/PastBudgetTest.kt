@@ -115,7 +115,7 @@ class PastBudgetTest {
         // Their work items are counted too: HERMES reads them for it.
         val (similar, reading) = items().let { measureTimedValue { SimilarWork(it) } }
         val held = (used() - before) / 1_000_000
-        val searches = (1L..20L).map { measureTimedValue { similar.closest(ItemRef(null, it * 500)) } }
+        val searches = (1L..20L).map { measureTimedValue { similar.closestIn(null, ItemRef(null, it * 500)) } }
         assertTrue(searches.all { it.value.size == 5 })
         val slowest = searches.drop(5).maxOf { it.duration }
         val (edited, again) = items().mapValues { it.value.copy(labels = listOf("bug")) }.let { measureTimedValue { SimilarWork(it, similar) } }

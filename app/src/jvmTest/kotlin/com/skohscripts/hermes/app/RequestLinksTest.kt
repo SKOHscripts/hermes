@@ -144,8 +144,8 @@ class RequestLinksTest {
             val similar = client.page("/work-items/similar?item=app%2312")
             assertTrue("desk#13" in similar && "/product/closest?item=app%2312&amp;with=desk%2313" in similar, visible(similar))
             val choices = client.choices()
-            assertEquals("related-back description" to "related: written in the description of app#12", choices.first())
-            assertTrue("related description" to "related: written in the description of desk#13" in choices, "$choices")
+            assertEquals("related-back description" to "related: written in app#12", choices.first())
+            assertTrue("related description" to "related: written in desk#13" in choices, "$choices")
             assertEquals("app#12, desk#13: answer kept, written in the description of app#12.", client.confirm("related-back description"))
             assertEquals("$TEXT\n\nRelated to $REDMINE/issues/13\n", text())
             assertEquals(1, writes())
@@ -213,7 +213,7 @@ class RequestLinksTest {
             // The page "Product" says what "To do" says: the work item waits for the request.
             val waits = client.page("/product").substringAfter("id=\"waiting\"").substringBefore("</table>")
             assertTrue(visible(waits).let { "app#12 $TITLE" in it && "desk#14 Request 14" in it }, visible(waits))
-            assertTrue(client.choices().any { it == "blocked description" to "desk#13 blocks app#12: written in the description of app#12" }, "${client.choices()}")
+            assertTrue(client.choices().any { it == "blocked description" to "desk#13 blocks app#12: written in app#12" }, "${client.choices()}")
             assertEquals("app#12, desk#13: answer kept, written in the description of app#12.", client.confirm("blocked description"))
             assertEquals("$TEXT\n\n## Blocked by\n\n- [#13]($REDMINE/issues/13)\n- [#14]($REDMINE/issues/14)\n", text())
             assertEquals(listOf("desk#13", "desk#14") to emptyList(), blockers())
@@ -232,6 +232,88 @@ class RequestLinksTest {
                 assertEquals("## Blocked by\n\n- https://gitlab.example.org/group/app/-/issues/12\n", desk.description(14))
                 assertEquals(listOf("app#12"), store.linksOf(reached)[reached[2]]!!.blockers.getValue(14).elsewhere.map { it.name })
             }
+        }
+    }
+
+    /** The words that app#12 and its closest requests share, each in few of them. */
+    private val shared = listOf("keep", "form", "session", "ends", "person", "page", "nothing", "filling", "lost")
+
+    /** desk#13, then twelve requests that each share a word with app#12, the first four closed. */
+    private val many = arrayOf(close13, *(14L..25L).map { request(it, "The ${shared[it.toInt() % shared.size]} of colour${it}x", closed = it < 18) }.toTypedArray())
+
+    /** The lists of the search, by the tracker that each names. */
+    private fun lists(html: String) = html.split("<caption>").drop(1).associate { it.substringBefore(':') to rows(it.substringBefore("</table>")).drop(1) }
+    private fun List<List<String>>.names() = map { it[0].substringBefore(' ') }
+
+    /**
+     * machine-learning R30: from a work item, or its name typed in the field, ten requests come first, then those of its own tracker, then of the others, open, closed or both as asked, each with its day and its
+     * days, and how long most of the closed ones took; from a request, the work of the team comes first.
+     */
+    @Test
+    fun findsFromEitherSide() = with(World()) {
+        hold(requests = many)
+        pages { client ->
+            val html = client.page("/work-items/similar?item=app%2312")
+            val said = visible(html)
+            assertTrue(Regex("desk: the closest work items .* app: no work item is close to it\\. lib: no work item is close to it\\.").containsMatchIn(said), said)
+            val near = lists(html).getValue("desk")
+            assertEquals(10, near.size)
+            assertEquals(listOf("desk#13", "closed", "2026-02-20", "19 days", "Link Say what the two are"), near.first().let { listOf(it[0].substringBefore(' '), it[1], it[3], it[4], it.last()) })
+            assertEquals(1, Regex("54 had it in the ten lines of that tracker on public projects, 33 with a search").findAll(said).count(), said)
+            val closed = client.page("/work-items/similar?item=app%2312&state=closed&tracker=desk")
+            assertEquals(setOf("desk#13", "desk#14", "desk#15", "desk#16", "desk#17"), lists(closed).getValue("desk").names().toSet())
+            assertTrue("5 of these 5 closed ones were closed 2 to 3 weeks after their creation: a fact about them, no forecast." in visible(closed) && "app: no work item" !in visible(closed) && "54 had it" !in visible(closed), visible(closed))
+            assertTrue("closed ones" !in visible(client.page("/work-items/similar?item=app%2312&state=open")))
+            assertEquals(lists(html), lists(client.page("/work-items/similar?title=app%2312")))
+            // What is typed and names nothing is a title.
+            assertEquals(10, lists(client.page("/work-items/similar?title=app%2399+keep+the+form+of+a+session+ends+person+page+nothing+filling+lost")).getValue("desk").size)
+            val back = client.page("/work-items/similar?item=desk%2313")
+            assertEquals(listOf("app", "desk"), lists(back).keys.toList())
+            assertEquals(listOf("app#12") to 5, lists(back).getValue("app").names() to lists(back).getValue("desk").size)
+            assertTrue("54 had it" !in visible(back))
+        }
+    }
+
+    /**
+     * machine-learning R30: "Link" beside a line of another tracker writes what the page of the same work writes, where the page of the search says, comes back to the search with its filters, and
+     * says how to take it back; what is linked already is said and offered no more, nor what a person said to be something else.
+     */
+    @Test
+    fun linksFromTheSearch() = with(World()) {
+        hold(requests = arrayOf(close13, request(14, TITLE, TEXT)))
+        pages { client ->
+            val path = "/work-items/similar?item=app%2312&tracker=desk&state=closed"
+            val form = client.page(path).split("<form ").first { "value=\"desk#13\"" in it }.substringBefore("</form>")
+            val fields = Regex("name=\"([^\"]*)\"[^>]* value=\"([^\"]*)\"").findAll(form).map { it.groupValues[1] to it.groupValues[2].replace("&amp;", "&") }.toList()
+            assertEquals(listOf("app#12", "desk#13", "hand", "related-back description", "similar", "item=app%2312&tracker=desk&state=closed", "confirm"), fields.map { it.second })
+            assertTrue("action=\"/product/same-work\"" in form && "“Link” writes a line in the description of the work item of app." in visible(client.page(path)), form)
+            val answer = client.post("/product/same-work") { setBody(FormDataContent(Parameters.build { fields.forEach { (name, value) -> append(name, value) } })) }
+            assertEquals(path, answer.headers["Location"])
+            assertEquals("$TEXT\n\nRelated to $REDMINE/issues/13\n" to 1, text() to writes())
+            val after = client.page(path)
+            assertEquals("app#12, desk#13: written in the description of app#12. “Answers given”, on the page “Product”, takes it back.", noticeOf(after))
+            assertEquals("linked already Say what the two are", lists(after).getValue("desk").single().last())
+            client.send("/product/same-work", "item" to "app#12", "item" to "desk#14", "by" to "hand", "answer" to "refuse")
+            assertEquals("Say what the two are Put in “To do”", lists(client.page("/work-items/similar?item=app%2312")).getValue("desk").first { it[0].startsWith("desk#14") }.last())
+            // The other side knows it too, and an address of the form's choice leads nowhere.
+            assertEquals("linked already Say what the two are", lists(client.page("/work-items/similar?item=desk%2313")).getValue("app").single().last())
+            val elsewhere = client.post("/product/same-work") { setBody(FormDataContent(Parameters.build { append("from", "similar"); append("back", "https://other.example/?next=1") })) }
+            assertEquals("/work-items/similar", elsewhere.headers["Location"])
+        }
+    }
+
+    /** machine-learning R31: a request of the page "Links" that HERMES reads whole is searched by its whole text, and "Link" there keeps the work items that it has, whatever its text names. */
+    @Test
+    fun searchesByTheWholeRequest() = with(World()) {
+        hold(requests = arrayOf(request(13, "Lost", "$TEXT Seen by a customer, see https://gitlab.example.org/group/app/-/issues/12"), request(14, TITLE, TEXT)))
+        store.saveSetting(GITLAB, "group/app", "links", Json.encodeToString(listOf(RequestLink(13, listOf(11), subject = "Lost"))))
+        pages { client ->
+            val html = client.page("/work-items/similar?request=13")
+            assertEquals(listOf("app", "desk"), lists(html).keys.toList())
+            assertEquals("app#12" to "Link Say what the two are", lists(html).getValue("app").single().let { it[0].substringBefore(' ') to it.last() })
+            assertTrue("action=\"/links/13\"" in html && "name=\"workItems\" value=\"11, 12\"" in html, html)
+            store.saveSetting(GITLAB, "group/app", "links", Json.encodeToString(listOf(RequestLink(13, listOf(11, 12), subject = "Lost"))))
+            assertEquals("linked already Say what the two are", lists(client.page("/work-items/similar?request=13")).getValue("app").single().last())
         }
     }
 
@@ -260,7 +342,7 @@ class RequestLinksTest {
         with(World(access = "read")) {
             hold(requests = arrayOf(close13, request(14, TITLE, TEXT)))
             pages { client ->
-                assertEquals(listOf("related: written in the description of app#12"), client.choices().map { it.second }.filter { it.startsWith("related") })
+                assertEquals(listOf("related: written in app#12"), client.choices().map { it.second }.filter { it.startsWith("related") })
                 assertTrue("app#12 blocks desk#13" in client.choices().map { it.second })
                 assertTrue("value=\"blocked\"" !in client.page("/work-items/similar?item=desk%2313"))
             }

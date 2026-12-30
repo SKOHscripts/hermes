@@ -58,6 +58,16 @@ class SameWorkPagesTest {
         assertEquals(listOf(2, 2), listOf(large, large).latest(4).map { it.size })
     }
 
+    /** product R77: each of the two comparisons has its own bound, and says how many work items it leaves out. */
+    @Test
+    fun leavesOutWhatItsBoundDoes() = runBlocking {
+        hold("app", *(1L..4L).map { item("app", it, "Work $it", closed = "2026-03-0$it") }.toTypedArray())
+        val drawn = Drawn(trackers.take(1), store, { today }, most = 3) { items, _, _: Set<String>? -> items.keys.map { "$it" }.toSet() }
+        assertEquals(setOf("app#4", "app#3", "app#2") to 1, drawn.now() to drawn.older)
+        // The search holds what it reads: its bound follows the memory, down to that of the same work.
+        assertEquals(listOf(10_000, 25_000, 50_000, 50_000), listOf(128L, 512L, 1_020L, 4_096L).map { searchedAtMost(it shl 20) })
+    }
+
     private val store = LocalStore.open(createTempDirectory("same-work").resolve("local.db"))
     private val notice = Notice()
     private val gitLab = FakeGitLab("token")

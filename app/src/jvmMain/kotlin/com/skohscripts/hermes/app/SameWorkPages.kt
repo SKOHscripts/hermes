@@ -23,6 +23,7 @@ import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.storage.LocalStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.http.parseQueryString
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.respond
@@ -59,7 +60,7 @@ import kotlinx.html.ul
 import java.time.LocalDate
 
 /** The addresses of the answers and of the closest work items (product § Interfaces). */
-private const val SAME_WORK_PAGE = "/product/same-work"
+internal const val SAME_WORK_PAGE = "/product/same-work"
 internal const val CLOSEST_PAGE = "/product/closest"
 
 /** The place of the proposals on "Product". */
@@ -88,6 +89,9 @@ internal class Proposed(val work: SameWork, val items: List<Pair<ItemRef, WorkIt
 /** The texts that HERMES compares at most: their closeness takes seconds for each ten thousand (product R77). */
 internal const val COMPARED_AT_MOST = 10_000
 
+/** The texts that the search of similar work reads at most: it asks for the closeness of one text at a time, and holds them all, so fewer with little [memory] (product R77). */
+internal fun searchedAtMost(memory: Long = Runtime.getRuntime().maxMemory()): Int = requestsHeld(memory).coerceIn(COMPARED_AT_MOST, 50_000)
+
 /** Of these lists, [most] work items at most: the small ones whole, then a part of each of the others, their open work items first, then the last closed. */
 internal fun List<List<WorkItem>>.latest(most: Int = COMPARED_AT_MOST): List<List<WorkItem>> {
     var left = most
@@ -99,14 +103,14 @@ internal fun List<List<WorkItem>>.latest(most: Int = COMPARED_AT_MOST): List<Lis
     return mapIndexed { at, items -> if (shares[at] == items.size) items else items.sortedWith(compareBy<WorkItem> { it.state != WorkItemState.OPEN }.thenByDescending { it.closedAt }).take(shares[at]) }
 }
 
-/** That HERMES does not compare the [older] work items of a page of close ones; nothing when it compares them all. */
-internal fun FlowContent.leftOut(older: Int) {
-    if (older > 0) note { +message("closest.leftOut", COMPARED_AT_MOST, older) }
+/** That HERMES does not compare the [older] work items of a page of close ones, over [most] of them; nothing when it compares them all. */
+internal fun FlowContent.leftOut(older: Int, most: Int = COMPARED_AT_MOST) {
+    if (older > 0) note { +message("closest.leftOut", most, older) }
 }
 
-/** What [draw] makes of the cached work items of the [trackers], [COMPARED_AT_MOST] of them, kept in memory until the cache of [store] or the day changes (product R21, machine-learning R30), from what it made of them before. */
+/** What [draw] makes of the cached work items of the [trackers], [most] of them, kept in memory until the cache of [store] or the day changes (product R21, machine-learning R30), from what it made of them before. */
 internal class Drawn<T : Any>(
-    private val trackers: List<Reached>, private val store: LocalStore, private val today: () -> LocalDate, private val draw: suspend CoroutineScope.(Map<ItemRef, WorkItem>, LocalDate, T?) -> T,
+    private val trackers: List<Reached>, private val store: LocalStore, private val today: () -> LocalDate, private val most: Int = COMPARED_AT_MOST, private val draw: suspend CoroutineScope.(Map<ItemRef, WorkItem>, LocalDate, T?) -> T,
 ) {
     private val drawing = Mutex()
     private var seen: Pair<Long, LocalDate>? = null
@@ -148,7 +152,7 @@ internal class Drawn<T : Any>(
         // Many are not even read by a page: their number is that of the last reading.
         if (asked == seen || size > atMost) return last
         val trackersRead = trackersRead()
-        val items = withContext(Dispatchers.IO) { trackers.map(store::cachedItems).let { all -> older = all.sumOf { it.size }; all.latest().also { kept -> older -= kept.sumOf { it.size } } }.flatMapIndexed { at, all -> all.map { trackers[at].ref(it.number) to it } }.toMap() }
+        val items = withContext(Dispatchers.IO) { trackers.map(store::cachedItems).let { all -> older = all.sumOf { it.size }; all.latest(most).also { kept -> older -= kept.sumOf { it.size } } }.flatMapIndexed { at, all -> all.map { trackers[at].ref(it.number) to it } }.toMap() }
         size = items.size
         val given = asked.second to items.hashCode()
         if (given != read) {
@@ -305,7 +309,7 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
         if (said == Said.REFUSED) return Told(message("sameWork.done.refused", named))
         val outcomes = pairs.zip(places) { (one, other), place -> links.write(said, one, other, place) }
         val words = if (pairs.size == 1) outcomes.single().words else pairs.zip(outcomes).joinToString("; ") { (pair, outcome) -> "${pair.first}, ${pair.second}${colon()}${outcome.words}" }
-        return told("sameWork.done.kept", outcomes, words)
+        return told(if (form["from"] == FROM_SEARCH) "similar.done" else "sameWork.done.kept", outcomes, words)
     }
 
     post(SAME_WORK_PAGE) {
@@ -314,7 +318,7 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
         val form = call.receiveParameters()
         val done = answering.withLock { withContext(Dispatchers.IO) { answer(form) } }
         if (done == null) notice.set(message("productRelease.answered"), failed = true) else notice.set(done.text, done.failed)
-        call.seeOther("/product#$PROPOSALS")
+        call.seeOther(if (form["from"] == FROM_SEARCH) similarAddress(parseQueryString(form["back"].orEmpty())) else "/product#$PROPOSALS")
     }
 
     get(CLOSEST_PAGE) {
@@ -408,7 +412,8 @@ private fun FlowContent.closestTable(ref: ItemRef, item: WorkItem, near: List<Cl
         },
     )
     dataTable(columns, near.filter { it.ref in cached }, name = message("closest.heading"), id = "closest-items")
-    note { +message("closest.note") }
+    val asks = links != null && near.any { one -> one.ref in cached && answers.none { one.ref in it.pair } }
+    note { +listOfNotNull(message("closest.note"), message("sameWork.note.writes").takeIf { asks }).joinToString(" ") }
 }
 
 /** What "Product" shows of the same work in several trackers (product R44): the [proposals], `null` while HERMES compares the texts, the field of R22, and the [answers] given, where the trackers [hold][held] them, with the forms to who may write, for whom [links] says where. */
@@ -500,7 +505,7 @@ private fun FlowContent.answerForm(one: Proposed, name: String, links: Confirmed
 }
 
 /**
- * What the work item [first] is for the [second], one to choose, each with where the [links] write it, then what stays in HERMES, once (product R23, R24): the [chosen] one first,
+ * What the work item [first] is for the [second], one to choose, each with where the [links] write it, in few words as a phone cuts a long choice (product R23, R24): the [chosen] one first,
  * else "related" beside a request, which is seldom the very same work.
  */
 private fun FORM.pairAnswer(first: ItemRef, second: ItemRef, chosen: String?, links: ConfirmedLinks) {
@@ -509,7 +514,7 @@ private fun FORM.pairAnswer(first: ItemRef, second: ItemRef, chosen: String?, li
     fun choice(value: String, said: Said, one: ItemRef, other: ItemRef): Pair<String, String> {
         val text = message("sameWork.as.${said.name.lowercase().substringBefore('_')}", "$one", "$other")
         val place = links.places(said, one, other).firstOrNull()
-        return listOfNotNull(value, place?.name?.lowercase()).joinToString(" ") to if (place == null) text else "$text${colon()}${placeWords(place, one, other)}"
+        return listOfNotNull(value, place?.name?.lowercase()).joinToString(" ") to if (place == null) text else "$text${colon()}${message("link.written.TRACKER", placeName(place, one, other))}"
     }
     val related = links.related(first, second).map { (one, other) -> choice(if (one == first) "related" else "related-back", Said.RELATED, one, other) }
     val choices = listOf(choice("same", Said.SAME_WORK, first, second), choice("moved", Said.MOVED, first, second), choice("moved-back", Said.MOVED, second, first)) +
@@ -524,8 +529,5 @@ private fun FORM.pairAnswer(first: ItemRef, second: ItemRef, chosen: String?, li
             +text
         }
     }
-    // The value of a choice that is written names its place.
-    val written = choices.count { ' ' in it.first }
-    if (written < choices.size) span(SECONDARY) { +message(if (written == 0) "link.hermes" else "link.others") }
     answerButton("confirm", message("sameWork.confirm"), refs)
 }

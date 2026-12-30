@@ -1573,7 +1573,7 @@ class ProductPagesTest {
 
     /**
      * product R48, R43: a tracker left out of the page of the work items is listed there for who picks it, with its open work items alone, in the list and in the export: it has no panel, misses
-     * nothing and has no form, even where HERMES may write, but the button that puts one in "To do", which stands out of the form of the selection. "Product" leads there, and "Refresh" comes back there.
+     * nothing and has no form, even where HERMES may write, but the button that puts one in "To do", which stands out of the form of the selection, and the way to the search of similar work. "Product" leads there, and "Refresh" comes back there.
      */
     @Test
     fun listsATrackerLeftOutForWhoPicksIt() {
@@ -1598,6 +1598,7 @@ class ProductPagesTest {
                 assertEquals(listOf("app" to false, "lib" to false, "site" to true), boxes(alone))
                 for (none in listOf("class=\"insights\"", "class=\"segmented\"", "missing", "/edit", "id=\"bulk-edit\"", "name=\"item\" value=\"site#12\" aria-label=\"Select")) assertFalse(none in alone, "$none\n$alone")
                 assertEquals(listOf("Put in “To do”", "Put in “To do”"), list(alone).map { it.getValue("To do") })
+                assertTrue("href=\"/work-items/similar?item=site%2312\" aria-label=\"Look for work similar to site#12\"" in alone && "similar?item=" !in plain, alone)
             }
 
             val both = client.page("?state=all&tracker=app&tracker=site")

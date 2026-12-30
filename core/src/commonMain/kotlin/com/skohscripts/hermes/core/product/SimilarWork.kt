@@ -10,8 +10,9 @@ import com.skohscripts.hermes.core.learning.titleAlone
 import com.skohscripts.hermes.core.learning.wordsOf
 import com.skohscripts.hermes.core.queues.epochDay
 
-/** How many work items a search gives (machine-learning R30). */
+/** How many work items a search gives of a tracker, and of the other side of one whose requests are read whole (machine-learning R30). */
 const val SIMILAR_LISTED = 5
+const val SIMILAR_ACROSS = 10
 
 /** The same title (machine-learning § Similar work, and the same title): its different words, the closeness of the texts, how close another one is as close, among how many, and the days since a closing. */
 private const val TITLE_WORDS = 3
@@ -59,16 +60,15 @@ class SimilarWork(items: Map<ItemRef, WorkItem>, before: SimilarWork? = null, wr
     /** The older work item that has the same title, by the open one that was created after it. */
     val sameTitles: Map<ItemRef, ItemRef> = sameTitles()
 
-    /** The closest work items to that one, [among] the others. */
-    fun closest(ref: ItemRef, among: (ItemRef) -> Boolean = { true }): List<Close> = search(texts.written.getValue(ref)) { it != ref && among(it) }
+    /** The [count] closest work items to that one in one [tracker], [among] its own, which those of another tracker cannot hide (machine-learning § Similar work, and the same title). */
+    fun closestIn(tracker: String?, ref: ItemRef, count: Int = SIMILAR_LISTED, among: (WorkItem) -> Boolean = { true }): List<Close> =
+        search(texts.written.getValue(ref), count) { it != ref && it.tracker == tracker && among(items.getValue(it)) }
 
-    /** The [count] closest work items to that one in one [tracker], which those of another cannot hide (machine-learning § Similar work, and the same title). */
-    fun closestIn(tracker: String?, ref: ItemRef, count: Int): List<Close> = search(texts.written.getValue(ref), count) { it != ref && it.tracker == tracker }
+    /** The same for a [title] that names none of them. */
+    fun closestIn(tracker: String?, title: String, count: Int = SIMILAR_LISTED, among: (WorkItem) -> Boolean = { true }): List<Close> =
+        search(titleAlone(title), count) { it.tracker == tracker && among(items.getValue(it)) }
 
-    /** The closest work items to a [title] that names none of them. */
-    fun closest(title: String, among: (ItemRef) -> Boolean = { true }): List<Close> = search(titleAlone(title), among = among)
-
-    private fun search(text: String, count: Int = SIMILAR_LISTED, among: (ItemRef) -> Boolean) = texts.resemblance.let { by ->
+    private fun search(text: String, count: Int, among: (ItemRef) -> Boolean) = texts.resemblance.let { by ->
         nearest(by.read(text), texts.words.filter { among(it.first) }, count, by.telling(text), texts::characters).map { (ref, close) -> Close(ref, close, by.shared(text, texts.written.getValue(ref), 3)) }
     }
 
