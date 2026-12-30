@@ -194,6 +194,14 @@ internal fun LocalStore.tiedItems(one: Reached, product: List<Profile>, numbers:
 }
 
 /**
+ * The work items of each tracker of the [product] as a page that covers them all reads them: whole when a page lists them, else those alone that
+ * something ties to another tracker, and the [named] ones (storage R38).
+ */
+internal fun LocalStore.itemsOf(product: List<Reached>, named: Set<ItemRef> = emptySet()): Map<Reached, List<WorkItem>> = product.associateWith { one ->
+    if (one.isListed) workItemsOf(one) else one.counted(tiedItems(one, product.map { it.profile }, named.filter { it.tracker == one.name }.map { it.number }.toSet()))
+}
+
+/**
  * What the cached work items of each tracker of the [product] have with those of other projects (product R18 to R20); nothing with one
  * tracker (R2). [read] holds those that the caller has already taken from the cache. Without the [answers] of a person, known to HERMES
  * only, what is written in a tracker rests on what the trackers say (R71).

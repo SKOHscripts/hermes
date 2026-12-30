@@ -108,10 +108,9 @@ class FollowedBudgetTest {
                     val compared = TimeSource.Monotonic.markNow()
                     while ("HERMES is comparing" in page(search)) delay(500)
                     while ("HERMES is comparing" in page("/product")) delay(500)
-                    // The closing of the work items is the last use that is learned of a followed tracker.
-                    while ("desk: Time until a work item is closed: not measured yet" in visible(page("/learning/training"))) delay(200)
-                    measured("the learned figures after ${compared.elapsedNow()}")
-                    measured("the texts compared after ${compared.elapsedNow()}")
+                    // The last use that is learned of a followed tracker.
+                    while ("Work items that will probably not be closed soon: not measured yet" in visible(page("/learning/training")).substringAfter("Measures · desk")) delay(200)
+                    measured("the texts compared and the figures learned after ${compared.elapsedNow()}")
                     if (!listed) client.submitForm("$host/to-do/taken", parameters {
                         append("item", "desk#$count")
                         append("answer", "take")
@@ -125,7 +124,7 @@ class FollowedBudgetTest {
                     for (path in listOf("/", "/work-items", search, "/to-do", "/milestones", "/product", "/product/closest?item=app%23800", "/report", "/themes", "/load", "/insights", "/links")) {
                         val times = List(3) { measureTimedValue { page(path) } }
                         measured("$path ${times.map { it.duration }}, ${times.last().value.length / 1_000} KB")
-                        if (!listed && path in setOf("/work-items", "/to-do")) assertTrue(times.last().duration < 1.seconds, "$path: ${times.last().duration}")
+                        if (!listed && path in setOf("/work-items", "/to-do", "/product")) assertTrue(times.last().duration < 1.seconds, "$path: ${times.last().duration}")
                     }
                     val list = visible(page("/to-do"))
                     assertTrue(Regex("$waited.* learned Probably not closed before").containsMatchIn(list), list)

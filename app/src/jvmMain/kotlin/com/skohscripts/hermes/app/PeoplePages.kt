@@ -108,7 +108,7 @@ internal fun Route.peoplePages(trackers: List<Reached>, store: LocalStore, notic
             trackers.firstOrNull { it.name == value.substringBefore(' ') }?.let { Account(it.profile.deliveryTracker.apiUrl, value.substringAfter(' ')) }
         }
         val (one, other) = accounts.takeIf { it.size == 2 } ?: return "gone" to accounts
-        val who = store.whoIsWho(trackers.associateWith { store.workItemsOf(it) })
+        val who = store.whoIsWho(store.itemsOf(trackers))
         val same = form["answer"] == "same"
         val done = when (form["answer"]) {
             "back" -> if (who.answers.none { it.pair == accounts.toSet() }) "gone" else "back".also { store.forgetPerson(one, other) }

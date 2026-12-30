@@ -189,6 +189,9 @@ internal class SameWorks(private val product: List<Reached>, private val store: 
     /** What is known now, `null` before the first comparison. */
     suspend fun now(): Compared? = if (compares) texts.now() else null
 
+    /** Those that look like one of another tracker: what a page reads of a tracker whose work items it does not list. */
+    suspend fun found(): Set<ItemRef> = now()?.found.orEmpty().flatMap { listOf(it.one, it.other) }.toSet()
+
     /** What HERMES proposes among the cached [items], tied by their [links], the closest first (product R21); `null` while it compares them for the first time. */
     suspend fun proposals(items: Map<Reached, List<WorkItem>>, links: Map<Reached, TrackerLinks>): List<Proposed>? {
         val compared = now() ?: return null
@@ -238,7 +241,7 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
     val answering = Mutex()
     val profiles = trackers.map { it.profile }
 
-    /** Every cached work item of the product, by its name. */
+    /** These work items of the product, by their names. */
     fun cached(items: Map<Reached, List<WorkItem>>) = items.flatMap { (one, all) -> all.map { one.ref(it.number) to it } }.toMap()
 
     /**
@@ -250,7 +253,7 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
         val named = refs.joinToString(", ")
         val answers = store.answersOf(profiles)
         val given = answers.firstOrNull { it.pair == refs.toSet() }
-        val items = trackers.associateWith { store.workItemsOf(it) }
+        val items = store.itemsOf(trackers, same.found() + refs)
         fun told(key: String, sent: List<LinkOutcome>, words: String): Told {
             val text = message(key, named, words)
             // A dry run says that nothing was sent: so it must be.
@@ -316,12 +319,14 @@ internal fun Route.sameWorkPages(trackers: List<Reached>, store: LocalStore, not
         if (trackers.size < 2) return@get call.respond(HttpStatusCode.NotFound)
         val asked = call.request.queryParameters["item"].orEmpty().trim()
         val ref = ItemRef.parse(asked)
-        val cached = withContext(Dispatchers.IO) { cached(trackers.associateWith { store.workItemsOf(it) }) }
-        fun known(one: ItemRef?) = cached[one]?.takeIf { compared(trackers).any { it.name == one!!.tracker } }
-        val item = known(ref)
         val with = call.request.queryParameters["with"].orEmpty().trim()
+        suspend fun read(refs: Collection<ItemRef>) = withContext(Dispatchers.IO) { cached(store.itemsOf(trackers, refs.toSet())) }
+        val asCached = read(listOfNotNull(ref, ItemRef.parse(with)))
+        fun known(one: ItemRef?) = asCached[one]?.takeIf { compared(trackers).any { it.name == one!!.tracker } }
+        val item = known(ref)
         val named = ItemRef.parse(with)?.takeIf { known(it) != null && it.tracker != ref?.tracker }
         val near = item?.let { same.closest(ref!!, named) }
+        val cached = near.orEmpty().map { it.ref }.let { close -> if (asCached.keys.containsAll(close)) asCached else read(asCached.keys + close) }
         val answers = if (item == null) emptyList() else withContext(Dispatchers.IO) { store.answersOf(profiles) }.filter { ref in it.pair }
         val held = withContext(Dispatchers.IO) { links.held(answers, cached) }
         val taking = call.taking(trackers, store)

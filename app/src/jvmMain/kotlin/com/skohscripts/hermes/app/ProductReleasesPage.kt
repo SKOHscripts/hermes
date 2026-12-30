@@ -138,7 +138,7 @@ internal class ReleaseBook(val sources: List<ReleaseSource>, all: List<ProductRe
 /** The product releases over all the [trackers] of the product, from the cache (product R29 to R31); `null` with one tracker (R2). [read] holds the work items that the caller has already taken from it. */
 internal fun LocalStore.releaseBook(trackers: List<Reached>, read: Map<Reached, List<WorkItem>> = emptyMap()): ReleaseBook? {
     if (trackers.size < 2) return null
-    val items = trackers.associateWith { read[it] ?: workItemsOf(it) }
+    val items = if (read.keys.containsAll(trackers)) read else itemsOf(trackers) + read
     val links = linksOf(trackers, items)
     val profiles = trackers.map { it.profile }
     val sources = trackers.map { one ->
@@ -191,7 +191,7 @@ internal fun Route.productReleasePages(trackers: List<Reached>, store: LocalStor
     val writing = Mutex()
 
     get("$PRODUCT_RELEASES/{id}") {
-        val items = withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) } }
+        val items = withContext(Dispatchers.IO) { store.itemsOf(trackers) }
         val (book, release) = withContext(Dispatchers.IO) { store.releaseBook(trackers, items).let { book -> book to book?.known?.firstOrNull { "${it.id}" == call.parameters["id"] } } }
         if (book == null || release == null) return@get call.respond(HttpStatusCode.NotFound)
         val asked = Asked(call.parameters["by"], call.parameters["due"], call.parameters.getAll("without").orEmpty())

@@ -223,8 +223,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   - It waits as long as a busy tracker asks (`product.md` R9), five times in a row at most, a minute when the tracker does not say. Another error is
     said once, as in R29, and the reading goes on by itself after the 15 minutes of R28.
   - A page on which none of its work items can appear does not read them all: those alone that a link, an answer or "To do" (`work-queues.md` R43) names, by
-    their number. So do the links of a tracker whose requests are only followed (`product.md` R77), whatever the page. The list that somebody asks for of such a tracker
-    (`product.md` R48) reads its open work items alone.
+    their number. So do the links of a tracker whose requests are only followed (`product.md` R77), whatever the page. The pages that cover the
+    whole product, "Product", "Releases", "Report" and the closest work items among them, read such a tracker so too: what they show of it is tied to a work item of another one.
+    The list that somebody asks for of such a tracker (`product.md` R48) reads its open work items alone.
   - A large project takes seconds to write, during which SQLite lets nobody read the file: a page asked meanwhile waits, 30 s at most, in place of the
     3 s of the driver, after which it failed.
   - With `refreshAfterHours` at 0, a whole reading that is due starts at a "Refresh", and at nothing else; HERMES being stopped, the next "Refresh" goes on
@@ -478,27 +479,31 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     meanwhile answers in 1.7 s at most;
   - `hermes.db` weighs 109 to 143 MB, twice the project, as its whole reading stood beside the cache, and `learning.db` 61 to 73 MB;
   - in the background, with learning on, the texts are compared and the learned figures are there 15 to 44 s after the first reading, the pages saying meanwhile that HERMES compares;
-  - "Refresh" takes 5 to 9 s when nothing changed there, half of the texts naming other work items or not.
+  - "Refresh" takes 5 to 11 s when nothing changed there, half of the texts naming other work items or not.
 
   The pages depend on the parts of the tracker (`product.md` R77), whose requests are on the lists or are only followed, one of them taken in "To do":
 
   | Page | Only followed | On the lists |
   | --- | --- | --- |
-  | "/" | 25 ms | 40 ms, 1.7 s the first time after a refresh |
-  | "To do", "Work items" | 60 to 140 ms; the bound is 1 s | 1.3 to 2.2 s |
-  | "Releases", "Report", "Themes" | 25 to 150 ms | 0.6 to 3.3 s |
-  | "Product", the similar work of a work item | 0.7 to 1.8 s | 0.7 to 1.6 s |
-  | the similar work of a title, "Load", "Links", "What HERMES sees" | 10 to 60 ms | 10 to 60 ms |
+  | "/" | 30 ms, 0.2 s the first time after a refresh | 40 ms, 1.7 to 3.4 s the first time |
+  | "To do", "Work items" | 60 to 180 ms; the bound is 1 s | 1.3 to 2.8 s |
+  | "Releases", "Report", "Themes" | 25 to 180 ms | 0.6 to 3.7 s |
+  | "Product" | 95 to 130 ms; the bound is 1 s | 1.3 to 1.6 s |
+  | the closest work items of one | 0.5 to 0.6 s | 0.8 to 1.1 s |
+  | the similar work of a title, "Load", "Links", "What HERMES sees" | 10 to 80 ms | 10 to 70 ms |
+
+  These times are those of the pages once HERMES has learned what it can. While it still learns, or beside other work of the machine, they were up to three
+  times as long: 0.3 s for "Product", 0.5 s for "To do", 0.9 s for "Releases" and 1.3 s for the closest work items.
 
 - **The memory for the requests of a project** (R38), by the heap; what is held was measured after a collection, on 2026-12-30:
 
   | Heap | Only followed | On the lists |
   | --- | --- | --- |
   | 512 MB | 50,000, 200 MB held | 25,000, 184 MB held; with 50,000 the pages run out of memory |
-  | 1 GB | 100,000, 305 MB held | 50,000, 286 MB held; 100,000 are read, then the pages run out of memory |
+  | 1 GB | 100,000, 305 MB held | 50,000, 286 to 367 MB held; 100,000 are read, then the pages run out of memory |
   | 2 GB | not measured | 100,000, 556 MB held |
 
-  With 100,000 requests the first reading asks 1,000 times, so 9 to 18 minutes on such a tracker, "Product" takes 3 to 5.5 s and "Refresh" 17 s. The test of a tracker says what the
+  With 100,000 requests the first reading asks 1,000 times, so 9 to 18 minutes on such a tracker, the pages take no longer when they are only followed, and "Refresh" takes 15 to 17 s. The test of a tracker says what the
   memory of the computer holds (`settings.md` R20).
 
 ### Success criteria
@@ -813,9 +818,9 @@ The version is SQLite's `PRAGMA user_version`.
 | `addStateDurations` | `tracker`, `project`, `stays: List<Stay>` | nothing; those left more than 550 days ago are left out (R25, R27) |
 | `addSnapshot` | `tracker`, `project`, `day`, `release`, `open`, `closed` | nothing; throws when the release has a snapshot of that day (R27) |
 | `descriptionBackups` | `tracker`, `project`, `item` | `List<DescriptionBackup>`, newest first |
+| `hasDescriptionBackups` | `tracker`, `project` | whether the project has a backup |
 | `reading` | none | the rank of a reading, a `Long` to take before the tracker is read (R16, R18) |
 | `replaceProjectCache` | `tracker`, `project`, `items: List<WorkItem>`, `milestones: List<Milestone>`, `track: EntryTracking = NO_TRACKING`, `since: Long`, the rank of the reading, a new one without it | the pruned count, `null` when a reading that began later was kept already (R16); throws on failure (R11) |
-| `hasDescriptionBackups` | `tracker`, `project` | whether the project has a backup |
 | `saveWorkItem` | `tracker`, `project`, `item: WorkItem`, `track: EntryTracking = NO_TRACKING` | nothing; throws on failure (R18) |
 | `stateDurations` | `tracker`, `project` | `List<StateDuration>`, oldest record first (R20) |
 | `releaseSnapshots` | `tracker`, `project`, `release` | `List<BurnPoint>`, one for each day that has a snapshot, oldest first (R23) |
