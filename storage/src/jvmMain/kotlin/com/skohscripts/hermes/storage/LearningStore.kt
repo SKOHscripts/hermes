@@ -9,6 +9,8 @@ import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.learning.BaseProject
 import com.skohscripts.hermes.core.learning.DESCRIPTION
 import com.skohscripts.hermes.core.learning.EventKind
+import com.skohscripts.hermes.core.learning.FORECAST_METHOD
+import com.skohscripts.hermes.core.learning.MOVED_KINDS
 import com.skohscripts.hermes.core.learning.Mention
 import com.skohscripts.hermes.core.learning.MentionKind
 import com.skohscripts.hermes.core.learning.MentionRules
@@ -17,6 +19,7 @@ import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.RecordedForecast
 import com.skohscripts.hermes.core.learning.RecordedItem
 import com.skohscripts.hermes.core.learning.RecordedMention
+import com.skohscripts.hermes.core.learning.Timeline
 import com.skohscripts.hermes.core.learning.TrackerHistory
 import com.skohscripts.hermes.core.learning.afterHistory
 import com.skohscripts.hermes.core.learning.afterRefresh
@@ -293,6 +296,7 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         database.learningQueries.deleteMeta("$COMMENTS_READ $tracker $project")
         database.learningQueries.deleteMeta("$FOLLOWED $tracker $project")
         database.learningQueries.deleteMeta("$ALONE $tracker $project")
+        database.learningQueries.deleteMeta("$METHOD $tracker $project")
         database.learningQueries.deleteItemsOfProject(tracker, project)
         if (held > 0) {
             // What was measured with the project names it, and it is new if it comes back (R67, R68).
@@ -361,11 +365,33 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
 
     /**
      * Records the forecasts of the releases of a project on a day, in one transaction (machine-learning R19): the
-     * forecast of a release replaces the one the base held for the same day.
+     * forecast of a release replaces the one the base held for the same day. The base keeps since when they are counted as they
+     * are now (R50), which starts again once with the [historyRead] whole: the dates counted before were counted on less.
      */
-    fun recordForecasts(tracker: String, project: String, forecasts: List<RecordedForecast>) = database.transaction {
+    fun recordForecasts(tracker: String, project: String, forecasts: List<RecordedForecast>, historyRead: Boolean = false) = database.transaction {
         for (f in forecasts) database.learningQueries.saveForecast(tracker, project, f.release, f.day, f.p50, f.p85, f.p95, f.scope.toLong(), f.done.toLong(), f.dueDate, f.correctedP50, f.correctedP85)
-        if (forecasts.isNotEmpty()) changed()
+        if (forecasts.isEmpty()) return@transaction
+        val kept = database.learningQueries.meta("$METHOD $tracker $project").executeAsOneOrNull()?.split(' ').orEmpty()
+        if (kept.firstOrNull() != "$FORECAST_METHOD" || historyRead && READ !in kept) {
+            database.learningQueries.saveMeta("$METHOD $tracker $project", "$FORECAST_METHOD ${forecasts.first().day}" + if (historyRead) " $READ" else "")
+        }
+        changed()
+    }
+
+    /**
+     * What the base holds of a project over time, for what moved (machine-learning R50), from its first forecast on: only the work items
+     * that something happened to since. `null` without a forecast, or before the first one whose dates are counted as they are now.
+     */
+    fun timeline(tracker: String, project: String): Timeline? = database.transactionWithResult {
+        val since = database.learningQueries.meta("$METHOD $tracker $project").executeAsOneOrNull()?.split(' ')?.takeIf { it.first() == "$FORECAST_METHOD" }?.get(1)
+        val forecasts = forecasts(tracker, project)
+        val first = forecasts.minOfOrNull { it.day }
+        if (since == null || first == null) return@transactionWithResult null
+        val events = events(tracker, project, MOVED_KINDS).filter { it.day > first }
+        val moved = events.map { it.number }.toSet()
+        val done = flow(tracker, project).map { it.id }.toSet()
+        val items = flow(tracker, project, refused = true).filter { it.id in moved || it.createdAt.orEmpty().take(10) > first }
+        Timeline(forecasts, since, items, events, items.map { it.id }.toSet() - done, database.learningQueries.blockedOfProject(tracker, project).executeAsList().toSet())
     }
 
     /** The forecasts recorded for a project, by release then by day. */
@@ -527,6 +553,10 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
 
         // The day since when a tracker of a product learns from its own past alone (product R39), by tracker and project.
         private const val ALONE = "aloneSince"
+
+        // The way the dates of the forecasts are counted, the day since when, and [READ] once the history is whole (machine-learning R50), by tracker and project.
+        private const val METHOD = "forecastMethod"
+        private const val READ = "read"
 
         // The day a selection was last saved while the base held a project, by tracker and project of the profile, then tracker and project (machine-learning R67).
         private const val SEEN = "selectionSeen"

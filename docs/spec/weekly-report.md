@@ -89,6 +89,10 @@ look back at an old period. The reference is the report of the Python HERMES, in
   "Closed (<n>)": each work item with its number, in the monospace and linked to the tracker, its title, the day it
   was created or closed, in the monospace, and its release; 12 at most, then "and <n> others"; "None." when empty
   (RPT-12).
+  Above the essentials stands what moved in the period (`machine-learning.md` R50), under the heading and with the lines
+  that the home page gives (`skeleton.md` R35), without a choice of day: the period is that choice. It compares the last
+  day recorded in the period with the last one before it, so that what moved on its first day counts, as in the figures;
+  without a day recorded in the period, nothing is said. A shared view, which has nothing of the record, does not have it.
 - **R8.** When the page shows a period, HERMES lists "New blockages (<n>)", each work item with "blocked since
   <day>", and "Release entries (<n>)", each with "entered <release> on <day>", as the lists of R7: 12 at most,
   then the rest counted, "None." when empty (RPT-13).
@@ -207,6 +211,8 @@ look back at an old period. The reference is the report of the Python HERMES, in
 - R7, R8: the figures of the essentials with and without delivery time, the name of "to raise" as a link, each list
   with its details and its day in the monospace, "None.", 12 items then "and 2 others", "and 1 other"
   (`ReportPageTest.kt::listsWhatHappenedInThePeriod`).
+- R7: what moved in the period, a past one too, and never on a shared view
+  (`MovedTest.kt::theReportSaysWhatMovedInItsPeriod`).
 - R9: the order, the label in another case, a longer label, no label (`WeeklyReportTest.kt::ordersTheFlaggedItems`);
   the panel with its chips, its figure in the essentials, neither without the key, "None."
   (`ReportPageTest.kt::showsTheFlaggedItems`); the key of the profile, optional, refused empty or misnamed
@@ -274,7 +280,7 @@ None: the report reads the cache of `storage.md`, with the entry days and the da
 | R1 | `ReportPage.kt` (`report`, `reportPage`), `WeeklyReport.kt` (`reportWindow`) | `ReportPageTest.kt`, `WeeklyReportTest.kt` |
 | R2 | `WeeklyReport.kt` (`reportWindow`) | `WeeklyReportTest.kt`, `ConformanceReplayTest.kt` |
 | R3 to R6 | `WeeklyReport.kt` (`reportPeriodStats`), `ReportPage.kt` | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ConformanceReplayTest.kt` |
-| R7, R8 | `ReportPage.kt` | `ReportPageTest.kt` |
+| R7, R8 | `ReportPage.kt`, `Moved.kt` | `ReportPageTest.kt`, `MovedTest.kt` |
 | R9 | `WeeklyReport.kt` (`flaggedItems`), `ReportPage.kt`, `Profile.kt` | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt` |
 | R10 | `ReportPage.kt`, `ReleasePages.kt` (`releases`), `UnknownWords.kt` (`exampleDaysOff`) | `ReportPageTest.kt` |
 | R12 | `WeeklyReport.kt` (`KnownFrom`, `reportWindow`, `reportPeriodStats`), `ReportPage.kt` (`knownFrom`, `notKnown`), `LocalStore.kt` (`firstReadOn`) | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ProductPagesTest.kt` |

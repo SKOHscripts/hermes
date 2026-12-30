@@ -1,6 +1,10 @@
 package com.skohscripts.hermes.app
 
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
 import java.text.MessageFormat
+import java.time.DayOfWeek
+import java.time.format.TextStyle
 import java.util.Locale
 import java.util.ResourceBundle
 
@@ -57,6 +61,9 @@ internal fun catalogueText(key: String, vararg arguments: Any): String {
  * a narrow no-break space before it.
  */
 internal fun colon(): String = if (CATALOGUE.locale.language == "fr") "\u202F: " else ": "
+
+/** The name of the day of the week of [day], in the language of the pages. */
+internal fun weekday(day: LocalDate): String = DayOfWeek.of(day.dayOfWeek.isoDayNumber).getDisplayName(TextStyle.FULL, if (CATALOGUE.locale.language == "fr") Locale.FRENCH else Locale.ENGLISH)
 
 /** Every key of the catalogue. */
 internal fun messageKeys(): Set<String> = CATALOGUE.keySet()

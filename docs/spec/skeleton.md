@@ -14,6 +14,7 @@ project, the application lists them on a page, and native WALL-E reads the same 
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/HomePage.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Today.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Moved.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Token.kt`,
 `profiles/profile.schema.json`,
 `profiles/example.json`, `app/src/jvmMain/resources/simplelogger.properties`. Tests: `ProfileTest.kt`,
@@ -139,11 +140,15 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   of its pages only (`exports-and-sharing.md` R11). Under the title, who may read the work items reads the project, its
   tracker and the last refresh (`application-theme.md` R10), one line for each tracker of a product, then those read long
   before the others (`product.md` R10). Beside the title stands a link to the table of all the features
-  (`feature-guide.md` R1), and above the cards the banner of `desktop.md` R5, when it applies, then the card of the
-  guided tour, when it is offered or waits, or a tip (`feature-guide.md` R15).
+  (`feature-guide.md` R1), and above the cards what moved (R35), then the banner of `desktop.md` R5, when it applies, then
+  the card of the guided tour, when it is offered or waits, or a tip (`feature-guide.md` R15).
   The navigation of every page starts with "Today". Any path or
   method that no page answers gets 404 (CFG-12, CFG-33). The version stands at the foot of the page (R28).
-- **R35.** The home page has a card for each heading of the navigation that has something to say, in the order of the
+- **R35.** The home page starts, under its title and before anything it offers, with what moved since last time
+  (`machine-learning.md` R50): "What moved since <day of the week> <day>", then its lines. Last time is the last day on which
+  HERMES recorded a forecast before the last one; under the lines, two links ask for another day, "last Friday" (`/?since=friday`) and "a week ago" (`/?since=week`),
+  whose address can be kept. Anything else in `since` is last time.
+  The home page then has a card for each heading of the navigation that has something to say, in the order of the
   navigation and named as it is, with the figures of R36, four at most. Each figure is a link to the place that shows the
   items it counts, and that place counts as many. A figure of zero is said in words under the figures of its card: "Nothing
   is late or at risk.". What the profile or the project cannot tell is neither a figure nor a sentence, and a heading that
@@ -176,8 +181,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
     done by the due date; without a pace, that the end is not determined, and without a trial, no chance.
   - "last synchronisation" says when the last one started and, in red, how many of its lines failed.
 - **R37.** A figure whose page the viewer may not read, or that a shared view does not have, is not there, nor is its
-  sentence. In a product of several trackers, a figure adds up those of the trackers that its page covers (`product.md`
-  R43, R48), and those of "To do" are the counts of its one list (R45 there): "to start" when the profile of one of
+  sentence; so is what moved, whose pages one right opens, and which a shared view does not have. In a product of several
+  trackers, a figure adds up those of the trackers that its page covers (`product.md` R43, R48), and those of "To do" are the counts of its one list (R45 there): "to start" when the profile of one of
   these trackers says what is ready, "blocked" when one has conventions of dependencies or something is blocked,
   "without a state" for the work items of the trackers that ask for a state and have a work item that bears one, on the
   list of these trackers alone when there are others. A figure of "To do" leads to the part of the list that it counts
@@ -393,6 +398,10 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   (`HomePageTest.kt::showsTheHomePage`) and closed under the cards, with the line under the title
   (`TodayTest.kt::everyFigureIsTheOneOfItsPage`); the unknown paths
   (`BacklogPageTest.kt::othersAreNotFound`).
+- R35: what moved, above the cards, by the day that the address asks, neither for a role that may not read the releases nor
+  on a shared view (`MovedTest.kt::theHomePageStartsWithWhatMoved`); a product of two trackers
+  (`MovedTest.kt::namesTheTrackersOfWhatMoved`); a first day, and a base that counted otherwise
+  (`MovedTest.kt::saysWhyNothingIsCompared`).
 - R35, R36: the link of every figure is followed, and the place it names counts as many: on a profile that says
   everything (`TodayTest.kt::everyFigureIsTheOneOfItsPage`) and on one of a name and a tracker
   (`TodayTest.kt::aShortProfileHasItsFigures`); zero in words, and what is not said without a due date or before the
@@ -555,7 +564,7 @@ None: nothing is stored.
 | Route | Answer |
 |---|---|
 | `GET /work-items` | The page of work items (`backlog.md` R1). |
-| `GET /` | The home page (R11, R35 to R38). |
+| `GET /` | The home page (R11, R35 to R38); `since`, `friday` or `week`: the day that what moved is told from (R35). |
 | Anything else | 404. |
 | Any route, `Host` not loopback | 403 (R21). |
 
@@ -581,8 +590,9 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
 | R10, R14, R24, R26 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` | `LaunchTest.kt`, `DemoTest.kt` |
 | R28 | `Theme.kt` (`versionFoot`), `app.css`, `messages.properties`, `messages_fr.properties` | `HomePageTest.kt` |
 | R11 | `HomePage.kt`, `ToDoView.kt`, `Features.kt` | `HomePageTest.kt`, `TodayTest.kt`, `BacklogPageTest.kt` |
+| R35 (what moved) | `Moved.kt`, `HomePage.kt` | `MovedTest.kt` |
 | R35, R36 | `Today.kt`, `ToDoPage.kt`, `ToDoView.kt`, `CategorisationPage.kt`, `ReleasePages.kt`, `InsightsPage.kt`, `LinksPage.kt` | `TodayTest.kt` |
-| R37 | `Today.kt`, `HomePage.kt` | `TodayTest.kt` |
+| R37 | `Today.kt`, `HomePage.kt`, `Moved.kt` | `TodayTest.kt`, `MovedTest.kt` |
 | R38 | `Today.kt`, `Insights.kt` (`followInsights`) | `TodayTest.kt` |
 | R21, R23 | `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Main.kt` (`KnownHosts`) | `LaunchTest.kt` |
 | R15 to R17 | moved to `ci-robot.md` | |
@@ -758,6 +768,8 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   would differ one day. The next due date did, from the day the page of a release read the corrected dates first: "on
   time, 34 %" here, 24 % there (2026-12-30). So "without a priority" has no figure of its own: no place shows those
   items alone, unless the priority is a criterion of the profile, which "to categorise" counts.
+- **What moved comes first** (2026-12-30, #221): the cards say how things are, which one knows already; what changed is why one
+  comes back. It is a card of its own and no figure of "Deliver": it holds blocked work items too.
 - **Zero is said in words, and what the profile cannot tell is not said**: a card of zeros says nothing, and "no states
   in your profile" every morning is a reproach. "Nothing is late" asks for a release that has work left and a due date.
 - **The sentence about the labels gives way to a tip**: a tip is answered once, the sentence stays until the labels are

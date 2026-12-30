@@ -743,7 +743,13 @@ with their labels and their description, the refresh, and every write of the dep
 what HERMES read by itself. The entries are grouped by run, the last one open; a failure stays there after its
 notice is gone. The rules are in the [history specification](../spec/history.md).
 
-HERMES opens on "Today", its home page. Each heading of the navigation that has something to say has a card there: how
+HERMES opens on "Today", its home page. It starts with what moved since last time, in five lines at most, the one that matters
+most first: a release that no longer holds its due date or holds it again, a cautious date that moved by 5 working days or
+more, the work items that came into a release, left it, or were blocked. Each line leads to its page, and you can ask for what
+moved since last Friday or for a week. HERMES compares the dates that it recorded at each refresh; it leaves
+aside those of a version that counted them in another way, and says since when it can compare.
+
+Each heading of the navigation that has something to say has a card there: how
 many work items you can start, how many are blocked or not categorised, and the first thing that HERMES sees; the releases
 that are late or at risk, and the next due date with the cautious date and the chance that the page of its release gives;
 what a synchronisation in dry run would write, the requests that you have not rated, and the last synchronisation. Press a figure to open the page that shows

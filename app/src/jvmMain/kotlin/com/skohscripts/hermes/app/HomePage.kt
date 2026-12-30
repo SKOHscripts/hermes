@@ -46,6 +46,8 @@ internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notic
             val (cards, bearsNoState) = today?.cards(call) ?: (emptyList<TodayCard>() to null)
             // One thing asked at a time (skeleton R37): the sentence, which stays until it is dealt with, gives way to a tip, which is answered once.
             val asksForLabels = bearsNoState?.takeIf { quiet && walk == null && proposed == null && tip == null && !installation.noToken && !installation.neverRead && today!!.trackers.first().profile.changedBy(viewer) }
+            val since = call.request.queryParameters["since"].takeIf { it == "friday" || it == "week" }.orEmpty()
+            val moved = today?.moved(viewer, since)
             val read = if (today == null || !viewer.mayRead("/work-items")) emptyList() else today.trackers.map { it to today.refreshedAt(it) }
             val old = if (read.isEmpty()) emptyList() else today!!.oldReadings()
             call.respondHtml {
@@ -59,6 +61,8 @@ internal fun Application.homePage(here: suspend (ApplicationCall) -> Here, notic
                     lastNotice(shown)
                     // It names a profile file: for the machine itself, never a shared view (desktop R16).
                     if (viewer?.shared != true && !fromAnotherMachine(call)) lastNotice(other()?.let { Said(it, failed = false) })
+                    // Why one comes back stands before what HERMES offers or asks (R35).
+                    moved?.let { movedCard(it, since) }
                     proposed?.let { menuProposal(it) }
                     walk?.let { tourOffer(it) }
                     tip?.let { tipCard(it) }

@@ -191,6 +191,9 @@ internal class Today(val trackers: List<Reached>, private val store: LocalStore,
         otherwise
     }
 
+    /** What moved since last time, or since the day that the address asks by the word [since] (skeleton R35), as the [viewer] may read it. */
+    fun moved(viewer: Viewer?, since: String): WhatMoved? = whatMoved(trackers, viewer, movedSince(since, kotlinx.datetime.LocalDate.parse("${today()}")))
+
     /** The cards that the viewer of [call] may read (skeleton R35, R37), and the sentence of "To do" when no open work item bears a state of the profile. */
     suspend fun cards(call: ApplicationCall): Pair<List<TodayCard>, String?> {
         val viewer = call.viewer

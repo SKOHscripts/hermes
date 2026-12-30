@@ -30,6 +30,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -167,6 +168,31 @@ class HistoryReadingTest {
     /** The same, once the history of [numbers] was read. */
     private fun settled(vararg numbers: Long) =
         numbers.map { Triple(it, "2026-02-01", "${LocalDate.of(2026, 2, 2).plusDays(it)}") } to numbers.map { StateDuration("state::doing", it.toInt()) }
+
+    /**
+     * machine-learning R19, R50: once the whole history was read, the forecasts of the day are recorded again, and the dates are compared
+     * with those of that day on; a project that no refresh read that day gets no forecast of it.
+     */
+    @Test
+    fun recordsTheForecastsOfTheDayAgain() = runTest {
+        val past = Past((1L..3L).map(::item))
+        val (profile, other) = listOf("app", "lib").map { name -> reached(past, name = name).profile }
+        openRecord(profile, createTempDirectory("history-reading"), err::add, time)!!.use { record ->
+            val ones = listOf(Reached(profile, past, DryRun(store, profile.deliveryTracker), record), Reached(other, past, DryRun(store, other.deliveryTracker), record.of(other)))
+            suspend fun refresh(one: Reached) = refreshCache(past, store, one.profile.deliveryTracker, one.profile.tracking(), one.record)
+            ones.forEach { refresh(it) }
+            time += 1.days
+            refresh(ones.first())
+            assertEquals("2026-03-10", record.timeline?.since)
+            assertEquals("2026-03-10", record.timeline?.dayFor(null))
+            HistoryReading(ones, store, err::add) { time.now }.use {
+                it.ask()
+                until("the forecasts of the day, again") { record.timeline?.since == "2026-03-11" }
+            }
+            assertEquals(null, ones.last().record!!.timeline?.dayFor(null))
+        }
+        assertEquals(emptyList(), err)
+    }
 
     /**
      * storage R30: once HERMES has refreshed a project for the first time, it reads its history by itself, before any page is asked;

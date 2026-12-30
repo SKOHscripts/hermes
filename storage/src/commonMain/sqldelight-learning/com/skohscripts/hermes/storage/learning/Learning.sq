@@ -11,6 +11,10 @@ WHERE tracker = :tracker AND project = :project AND not_delivered <= :refused
     AND seen_at = (SELECT max(seen_at) FROM learning_item WHERE tracker = :tracker AND project = :project)
 ORDER BY number;
 
+-- The open work items that are blocked, for what moved (R50).
+blockedOfProject:
+SELECT number FROM learning_item WHERE tracker = ? AND project = ? AND state = 'OPEN' AND blocked = 1;
+
 insertItem:
 INSERT INTO learning_item (tracker, project, number, title, description, state, labels, assignees, weight, author, release, parent, created_at, closed_at, due_date, workflow_state, blocked, blockers, not_delivered, first_seen, seen_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);

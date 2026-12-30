@@ -122,6 +122,8 @@ passwords, a role also needs the right that goes with a feature.
 ## Report
 
 - **Read the report of the week**: What was created, closed and blocked lately, beside the days before, with the part of each tracker when there are several.
+- **See what moved since last time** (since 1.5.0): On the home page and in the report: the dates that no longer hold or moved, and the work items that came in, went out or got blocked.\
+  Needs: the record of the history (on by default).
 
 ## Product
 
