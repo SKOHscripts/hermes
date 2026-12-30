@@ -208,7 +208,7 @@ taken alone.
 - **R49.** (lot 1) When the product has several delivery trackers, the page "Links" (`links.md`) covers one of them: the
   first, in the order of the profile, that has the part `links`. The links, their ratings, their exports, their
   workbook and its tip, the requests that a synchronisation reads, what it writes in them (`links.md` R28) and the dry
-  run that holds it are those of this tracker. Putting another tracker first moves the page to it, and each tracker
+  run that holds it, and the releases that the versions of the requests lead to, are those of this tracker. Putting another tracker first moves the page to it, and each tracker
   keeps the links recorded for it.
   - The dependency run of a tracker that the page does not cover takes the links recorded for it while the page did, and
     never those of the page, whose numbers are of another tracker (R8).
@@ -1561,6 +1561,7 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   (`WorkQueuesTest.kt::takesAnItemWithoutStateForAReadyOne`, `BacklogPageTest.kt::missesNoStateWhereNoneMeansReady`,
   `ThemesTest.kt::asksForNoState`).
 - R49: the tracker of the links, by the order and by the parts (`ProductProfileTest.kt::saysWhichTrackerTheLinksCover`);
+  the release that the version of a request leads to (`ProductLaunchTest.kt::leadsToTheReleaseOfTheTrackerOfTheLinks`);
   a synchronisation when it is not the first of the profile, the links recorded for another one, and the dry run that
   holds what is written in the requests (`ProductPagesTest.kt::synchronisesTheLinksOfTheirTracker`); the links kept
   when the order changes (`ProductLaunchTest.kt::losesNothingFromOneToSeveralAndBack`).

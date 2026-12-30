@@ -288,6 +288,17 @@ class ProductLaunchTest {
         running(env = env + ("HERMES_TOKEN_SITE" to "token-site")) { assertTrue("value=\"3\"" in page("/to-do") && "value=\"7\"" in page("/to-do")) }
     }
 
+    /** product R49: on "Links", the version of a request leads to the release of the tracker that the page covers, also when the first one takes no part in the links. */
+    @Test
+    fun leadsToTheReleaseOfTheTrackerOfTheLinks() = served { trackers ->
+        product(trackers.site.replace("}", ", \"parts\": [\"backlog\", \"releases\"]}"), trackers.app, trackers.requests)
+        openStore(env, err::add)!!.use { store ->
+            for ((address, project) in listOf(trackers.gitHub.apiUrl to "acme/site", trackers.gitLab.apiUrl to "group/app")) store.replaceProjectCache(address, project, items("app"), listOf(Milestone(1, "1.0", true)))
+            store.saveSetting(trackers.gitLab.apiUrl, "group/app", "links", """[{"request": 205, "workItems": [1], "version": "1.0"}]""")
+        }
+        running { page("/links").let { assertTrue("href=\"/milestones/app/1.0\"" in it, it) } }
+    }
+
     /** A page without its times, and without the notice that it says once. */
     private fun String.steady() = replace(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}"), "TIME").replace(Regex("<p role=\"status\">[^<]*</p>"), "")
 }
