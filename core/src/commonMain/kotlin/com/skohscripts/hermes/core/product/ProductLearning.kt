@@ -12,6 +12,7 @@ import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.PastCase
 import com.skohscripts.hermes.core.learning.PastRelease
 import com.skohscripts.hermes.core.learning.REPLAY_TRIALS
+import com.skohscripts.hermes.core.learning.Reading
 import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.Selection
 import com.skohscripts.hermes.core.learning.Standing
@@ -30,11 +31,11 @@ val PRODUCT = BaseProject("product", "")
 
 /**
  * What the dates of a product release learn from (product R35): the delivered product releases [ofProduct], and those of the [past]
- * that one of its [projects] learns from by the [selection] (machine-learning R67), but the [milestones] that make [ofProduct], by
+ * that one of its [projects] learns from by the [reading] (machine-learning R67), but the [milestones] that make [ofProduct], by
  * project and title, whose work counts there. A product release teaches no project.
  */
-fun productPast(past: List<PastRelease>, ofProduct: List<PastRelease>, milestones: Set<Pair<BaseProject, String>>, projects: Set<BaseProject>, selection: Selection): Past =
-    Past(ofProduct + past.filter { one -> (one.project to one.title) !in milestones && projects.any { selection.teaches(one.project, it) } }, Selection(unselected = setOf(PRODUCT.id)))
+fun productPast(past: List<PastRelease>, ofProduct: List<PastRelease>, milestones: Set<Pair<BaseProject, String>>, projects: Set<BaseProject>, reading: Reading): Past =
+    Past(ofProduct + past.filter { one -> (one.project to one.title) !in milestones && projects.any { reading.teaches(one.project, it) } }, Selection(unselected = setOf(PRODUCT.id)))
 
 /** The title of a product [release] among the past ones (product R35): two may have the same name. */
 fun pastTitle(release: ProductRelease): String = "${release.id}"

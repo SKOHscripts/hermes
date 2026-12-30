@@ -42,15 +42,81 @@ class SelectionTest {
         assertEquals(listOf(9, 6), listOf(chances(Selection()), chances(past.selection)))
     }
 
-    /** machine-learning R67: the reach says where a project looks for the past of the others: nowhere, in its tracker, or in every selected project, which is the default. */
+    /**
+     * machine-learning R67: the reach says where a project looks for the past of the others: nowhere, in its product, which a project alone has not, in its
+     * tracker, or in every selected project, which is the default.
+     */
     @Test
     fun readsWithinItsReach() {
         val releases = delivered(app, 3, 2.0) + delivered(lib, 4, 2.0) + delivered(far, 5, 2.0)
-        assertEquals(listOf(3, 7, 12), Reach.entries.map { Past(releases, Selection(dates = it)).readBy(app).size })
+        assertEquals(listOf(3, 3, 7, 12), Reach.entries.map { Past(releases, Selection(dates = it), setOf(app)).readBy(app).size })
         assertEquals(12, Past(releases).readBy(app).size)
         // The corrected dates of a past release are judged with what its project reads.
         val alone = Past(releases, Selection(dates = Reach.PROJECT))
         assertEquals(Past(delivered(app, 3, 2.0)).worth(app) { it.correctedP85 }, alone.worth(app) { it.correctedP85 })
+    }
+
+    /** product R38: "the projects of the product" are its trackers, whatever their address, but for those that are not selected; one that is no tracker of it reads its own past alone. */
+    @Test
+    fun reachesTheProduct() {
+        val releases = delivered(app, 3, 2.0) + delivered(lib, 4, 2.0) + delivered(far, 5, 2.0)
+        fun read(by: BaseProject, vararg unselected: String) = Past(releases, Selection(unselected.toSet(), Reach.PRODUCT), setOf(app, far)).readBy(by).size
+        assertEquals(listOf(8, 8, 4, 3), listOf(read(app), read(far), read(lib), read(app, far.id)))
+    }
+
+    /**
+     * product R37: the past of a tracker is completed by the rest of its product, then by the others in what is left of their bound, 5 releases
+     * for a date and 30 examples for a duration, then by the public releases. Without a product, nothing changes.
+     */
+    @Test
+    fun theProductComesFirst() {
+        assertEquals(listOf(listOf(1.0, 0.75, 0.0), listOf(0.25, 0.0), listOf(1.0, 0.5)), listOf(boundedWeights(5, 2, 4, 9), boundedWeights(5, 20, 3), boundedWeights(5, 0, 10)))
+        assertEquals(listOf(0.75, 0.0), boundedWeights(30, 40, 10))
+        val day = LocalDate(2026, 1, 1)
+        fun corrected(near: Int, elsewhere: Int, product: Set<BaseProject> = setOf(app, lib)) =
+            Past(delivered(app, 4, 1.0) + delivered(lib, near, 4.0) + delivered(far, elsewhere, 9.0), product = product).run { reading.correction(releases, app, day) }
+        fun said(of: Correction) = listOf(of.own, of.product, of.others, of.projects, of.trackers, of.shippedReleases)
+        assertEquals(listOf(4, mapOf(lib to 2), 10, 1, 1, 0), said(corrected(2, 10)))
+        assertEquals(listOf(4, mapOf(lib to 2), 1, 1, 1, 2), said(corrected(2, 1)))
+        // The product fills the bound: the others teach nothing, and are not counted.
+        assertEquals(listOf(4, mapOf(lib to 20), 0, 0, 0, 0), said(corrected(20, 10)))
+        assertEquals(corrected(20, 0).chance { it < 5 }, corrected(20, 10).chance { it < 5 })
+        // Four of nine took the usual time and five four times that, then two four times and three nine times that.
+        assertEquals(listOf(44, 100, 66), listOf(corrected(20, 10).chance { it < 2 }, corrected(20, 10).chance { it < 5 }, corrected(2, 10).chance { it < 5 }))
+        fun same(product: Set<BaseProject>) = corrected(3, 9, product).run { listOf(half, cautious, early, chance { it < 5 }, beside, projects, trackers) }
+        assertEquals(same(emptySet()), same(setOf(app)))
+    }
+
+    /**
+     * product R37, R39: a product of three trackers. The first delivered 20 releases; the young one, with 2, reads them, and is not checked yet; the last one,
+     * whose releases took twenty times as long, is harmed by them and learns alone. It goes on teaching the others, comes back once the
+     * first no longer teaches, and what each project brings to it is still measured. A profile of one tracker leaves nothing out.
+     */
+    @Test
+    fun goesBackToItsOwnPast() {
+        val slow = BaseProject(far.tracker, "group/slow")
+        val later = LocalDate(2024, 11, 1)
+        val releases = delivered(app, 20, 1.0) + (1..2).map { past(lib, it, 1.0, LocalDate(2027, 1, 1)) } + (1..20).map { past(slow, it, 20.0, later) }
+        val product = setOf(app, lib, slow)
+        val past = Past(releases, product = product)
+        assertEquals(setOf(slow), past.reading.alone)
+        assertEquals(listOf(20, Brings.HARMS), past.brought.getValue(slow).let { listOf(it.releases, it.brings) })
+        assertTrue(past.brought.getValue(slow).scores!!.closer < 0)
+        assertEquals(listOf(null, Brings.TOO_FEW), listOf(past.brought[app]?.brings, past.brought[lib]?.brings))
+        fun read(of: Past, by: BaseProject) = of.reading.correction(of.releases, by, LocalDate(2028, 1, 1)).let { listOf(it.own, it.product, it.shippedReleases) }
+        assertEquals(listOf(2, mapOf(app to 20, slow to 20), 0), read(past, lib))
+        assertEquals(listOf(20, emptyMap<BaseProject, Int>(), 5), read(past, slow))
+        // What its dates were worth is that of the dates shown.
+        assertEquals(Past(releases, Selection(dates = Reach.PROJECT)).worth(slow) { it.correctedP85 }, past.worth(slow) { it.correctedP85 })
+        assertEquals(past.brought, Past(releases, product = product).brought)
+        assertEquals(listOf(app.id to Brings.HARMS), contributions(past, slow).map { it.project to it.brings }.toList().filter { it.first == app.id })
+        assertEquals(listOf(20, mapOf(lib to 2), 3), read(Past(releases, Selection(setOf(app.id)), product), slow))
+        // The others took as long as it did: nothing harms it.
+        assertEquals(emptySet(), Past(releases.filter { it.project == slow } + delivered(app, 20, 20.0), product = product).reading.alone)
+        assertEquals(emptySet(), Past(releases, Selection(dates = Reach.PROJECT), product).reading.alone)
+        // Fourteen releases are too few to decide, and without a product nothing is.
+        assertEquals(emptySet(), Past(releases.filterNot { it.project == slow && it.title.toInt() > 14 }, product = product).reading.alone)
+        for (one in listOf(emptySet(), setOf(slow))) assertEquals(emptyMap<BaseProject, Contribution>() to emptySet(), Past(releases, product = one).run { brought to reading.alone })
     }
 
     /**

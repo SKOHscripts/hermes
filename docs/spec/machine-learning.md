@@ -46,7 +46,9 @@ nor what the page says of a model, as none exists. The same day, learning turned
 predictions (R19) and what they were worth (R13): § What will still be added says exactly what; and the time that
 remains of a work item (R20), with the same gate, trainings and predictions: § The time that remains says exactly
 what. The same day too, the corrected dates read the open work items of the release, its age and what it finished
-lately (R64), in place of its forecast, and the learned end of a release is withdrawn (R21). The second, on 2026-12-24 (#218): the base in its own
+lately (R64), in place of its forecast, and the learned end of a release is withdrawn (R21); and, in a product, they
+learn from its other trackers first, the reach "the projects of the product" (R67) and the return of a tracker to its
+own past being `product.md` R37 to R39 (#259). The second, on 2026-12-24 (#218): the base in its own
 file (R41), the work items and the events that a refresh shows (R5, R6), the history of the tracker with its real days
 and its first reading in the background, the closed work items first (R6, R57), the comments people wrote and what the
 texts mention (R39, R40), the learning sources (R7), the forecast of each open release at each refresh (the second
@@ -192,8 +194,8 @@ a person applies.
   other projects within its reach (R67) are added, each weighing 0.5 of an example of its own, while its project has
   fewer than the minimum of examples (300 by default, at least 30). For what is learned on releases (R27, R64), a
   release of another project weighs 1, as one of the project does, and those of all the other projects weigh 5 in all at
-  most, however many they are (`product.md` R37). For the corrected dates (R64), the public releases that HERMES ships
-  complete them up to 5: they weigh 5 for a base of one project, and nothing once the other projects have 5 releases.
+  most, however many they are, those of the other trackers of the product first (`product.md` R37). For the corrected
+  dates (R64), the public releases that HERMES ships complete them up to 5: they weigh 5 for a base of one project, and nothing once the other projects have 5 releases.
   The time that remains of a work item (R20) reads the stays of its own project alone, beside public ones that weigh 10 at each
   age: other projects of the base were not measured for it.
   The figure says how many examples it rests on and how many come from
@@ -569,7 +571,9 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
     public releases that HERMES ships (R10). There is no number of releases from which one replaces the other: a release
     more weighs 1 more. The page says it: "Corrected by what the past releases of this project really took: <n>
     releases.", or "Corrected by what the past releases really took: <n> of this project, and <m> of <p> other projects
-    in <t> trackers.", followed, while the public releases count, by "Public projects count beside them, as much as <k>
+    in <t> trackers.", or, in a product of several trackers, "Corrected by what the past releases really took: <n> of this
+    project, and <m> of the other projects of the product (<name>: <m>)." with "…, and <o> of <p> other projects in <t>
+    trackers." after them when some count; followed, while the public releases count, by "Public projects count beside them, as much as <k>
     releases in all." The other projects are those within reach (R67). When the base holds no delivered
     release, they are alone: "Corrected by public projects: HERMES knows no delivered release of this project yet."
   - **A project without a delivered release** has the least sure dates: on 52 public projects, its cautious date held 74
@@ -623,7 +627,8 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
     corrected dates and chance of a product release, it adds that they were measured on releases of projects, never on
     those of a product (`product.md` R35).
 
-  A work item of another project is counted and never named. The panel ends with the link "Training" (R61) for a
+  A work item of another project is counted and never named; the other trackers of the product are named with what their past
+  counts for (`product.md` R42). The panel ends with the link "Training" (R61) for a
   project that HERMES records. The exports and the shared pages hold no panel. In a product of several trackers, the
   list "Releases" has a panel by tracker, which bears its name. When none of the releases listed has a date, it says
   "No date is given for these releases yet: there is nothing to explain."
@@ -635,8 +640,8 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
   which is what it can teach to the dates, and, for a tracker of two boxes or more, a box that selects or unselects all
   of its projects. An unselected project **teaches nothing to the others**: it stays in the base, is still recorded,
   and goes on learning from its own past. A choice, the **reach**, says where a project looks for the past of others
-  for the dates: "this project only", "the projects of the same tracker", offered once the base holds two trackers,
-  "every selected project". The texts and the labels get a reach of their own with the first use that reads it (#222).
+  for the dates: "this project only", "the projects of the product" (`product.md` R38), offered once it has several
+  trackers, "the projects of the same tracker", offered once the base holds two, "every selected project". The texts and the labels get a reach of their own with the first use that reads it (#222).
   By default every project is selected, the dates reach every selected project, and the texts and the labels stay in
   this project. The administrator (the right "settings and roles") saves the selection with "Save"; other readers see
   it without boxes.
@@ -659,7 +664,8 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
   their gap with its interval (95 % for all the projects of a measure together), and a word: "helps" when the whole
   interval is in favour of the project, "harms" when it is against it, "no measurable effect" otherwise, "too few cases" under 50 cases, or 15 releases for the dates
   (§ What a project brings). It unticks nothing by itself (R4): when a project harms, one sentence above the boxes says
-  it, with its figure and what to do. The result is kept, with its day, until the next one; when the selection has
+  it, with its figure and what to do. For a tracker that learns alone (`product.md` R39), the sentence of R39 takes its place,
+  and what is measured is what the reach would give it. The result is kept, with its day, until the next one; when the selection has
   changed since, or another project can teach since, the page says so. The page has the button only when the measure
   can say something: a project within reach that has a delivered release, and 15 delivered releases of the project that
   learns; under these, it says how many are known and how many are needed.
@@ -807,7 +813,8 @@ Under "Learning", with the right "delivery", in this order.
 
 **Today** (#220), as no text is learned yet, the page holds this: what learns, in one sentence ("Learning is off: only the
 dates of the releases learn, from the time that past releases really took."); the switch of R1; with learning on, **"What
-was measured here"**; then "What the models learn from" (R67), the corrected dates of the open releases, 5 at most for each
+was measured here"**; then "What the models learn from" (R67), with what was decided for each tracker of a product
+(`product.md` R39), the corrected dates of the open releases, 5 at most for each
 project, "What each project brings" (R68), and their figures in a folded panel. "What was measured here" has one line for
 each use and tracker, from its last training (R62): the verdict in words ("better here", "not shown", or "shown" while the
 measure is that of public projects), the releases and the cases, how much closer the learned figure was than the current
@@ -858,7 +865,8 @@ What R24, R27, R64 and R65 read in the base. Implemented for R64 and R65 (#220),
 - **The product releases** (`product.md` R35) are replayed after the projects, and again once a person makes, changes, sets
   aside or takes back one. They correct the dates of a product release alone.
 - **The weights**: a release weighs 1, shared between its cases, so that a long release counts no more than a short
-  one. Those of the other projects of the base, of the product or not, weigh as much, and 5 in all at most; the public
+  one. Those of the other projects of the base weigh as much, and 5 in all at most: those of the other trackers of the
+  product first, then those of the others in what is left of these 5 (`product.md` R37); the public
   releases complete them up to 5 (R10). Only the
   releases that ended before the day of a figure count for it.
 - **What a figure was worth** (R45, R65, R66) is read on one forecast a release, that of the middle of its life (the
@@ -882,6 +890,9 @@ What R68 measures for the dates. Implemented (#220), in `Selection.kt` of `core/
   the 2.5th to the 97.5th percentile, by nearest rank, when one project is compared. With several, the 5 % left out are
   shared between them, 10 projects leaving 0.25 % on each side. A gap under 0 is in favour of the project.
 - **In words**, the gap is a share of the score without the project: "dates 8 % closer" or "dates 8 % further".
+- **The return of a tracker to its own past** (`product.md` R39) reads the same score, with all that the reach gives and with
+  the past of the tracker alone, on one case a release, the middle one, when another project had delivered a release
+  before that day. The interval is shared in the same way between the trackers that have 15 such releases.
 
 #### What will still be added
 
@@ -1254,7 +1265,7 @@ nothing is not accepted.
 | `backupWeeks` | weeks whose first copy is kept (R42) | 4 | 0 to 52 |
 | `minimumExamples` | examples below which other projects help (R10) and a use waits | 300 | 30 or more |
 | `unselected` | projects that teach nothing to the others (R67), each "<host of the tracker>/<path>", the host with its port when its address has one | none | 200 at most |
-| `datesReach` | reach of the dates and the durations (R67) | `selected` | `project`, `tracker`, `selected` |
+| `datesReach` | reach of the dates and the durations (R67) | `selected` | `project`, `product`, `tracker`, `selected` |
 | `textsReach` | reach of the texts and the labels (R67) | `project` | `project`, `tracker`, `selected` |
 | `replay` | resolved cases replayed (R11) | 300 | 50 or more |
 | `margin` | how much better the learned method must be (R11) | 0.05 | 0 to 0.5 |
@@ -1395,7 +1406,8 @@ nothing is not accepted.
   60 s; the learned figures of 10,000 open work items in less than 1 s once the model is trained; 10,000 trials of
   R70 on 500 work items in less than 2 s; a scenario of R49 in less than 200 ms; the replay of 200 delivered releases
   (§ The past of the releases) in less than 60 s, in the background, after a refresh that changed their project; what the
-  forecasts of 2,000 past releases were worth in less than 30 s and 50 MB of memory
+  forecasts of 2,000 past releases were worth in less than 30 s and 50 MB of memory, with their 20 projects compared as
+  the trackers of a product too (`product.md` R39)
   (`PastBudgetTest.kt::holdsThePastOfTwoThousandReleases`); the training of the additions of a project that delivered 2,000
   in less than 10 s (`PastBudgetTest.kt::trainsTheAdditionsOfTwoThousandReleases`); that of the time that remains of 100,000 work
   items that went through four states in less than 20 s (`PastBudgetTest.kt::trainsTheTimeThatRemains`); a pack reads 20 work items or more a
@@ -1602,7 +1614,8 @@ the others are planned.
   `SelectionPageTest.kt::marksANewProject`). A save serves at once, with the dates before and after, from "Settings"
   too; what the page did not show stays; a lone project has a short page (`SelectionPageTest.kt::servesAtOnce`,
   `SettingsPageTest.kt::usesTheSelectionAtOnce`, `SelectionPageTest.kt::keepsWhatThePageDidNotShow`,
-  `SelectionPageTest.kt::savesTheSelectionOfAProduct`, `SelectionPageTest.kt::isShortForOneProject`). The base keeps
+  `SelectionPageTest.kt::savesTheSelectionOfAProduct`, `SelectionPageTest.kt::isShortForOneProject`). The projects of the
+  product, and the tracker that goes back to its own past: `product.md` § Success criteria (R37 to R39). The base keeps
   what a profile saw at its last save (`LearningBaseTest.kt::keepsWhatASelectionSawAndMeasured`).
 - R68, R69: a project that adds noise harms, one alike helps, and no box moves; the record names the projects
   (`SelectionTest.kt::saysWhatAProjectBrings`, `SelectionTest.kt::countsTheReleasesThatAProjectCouldTeach`,
@@ -1728,12 +1741,15 @@ planned.
   `correctedFigures` and `originPanel` write it. `ReleaseQuestions.kt`: `Asked` is what the address asks, `byWhen` and
   `whatIf` write the panels of R48 and R49. `versionDashboard` and the page "Releases" compute the corrected dates with the
   readiness, on `Dispatchers.Default`, as the scenario that the address asks (`Releases.scenario`).
-- `Selection.kt` of `core/learning/` (R67, R68): `Selection` says who teaches whom (`teaches`, `read`), a project being
-  named by its `BaseProject.id`; `Past` holds one, and `Past.readBy(project)` is the only past that a correction or the
-  worth of a figure reads. `contributions(past, project)` gives what each project brings, one `Contribution` after the
-  other, and `Measure` is what the base keeps of them.
+- `Selection.kt` of `core/learning/` (R67, R68): `Selection` is what a person chose, a project being named by its
+  `BaseProject.id`; `Reading` says who teaches whom with it (`teaches`, `read`), knowing the trackers of the product and
+  those that learn alone (`product.md` R37 to R39). `Past` holds one, which it settles from the forecasts it judges
+  (`Past.brought`), and `Reading.correction` is the only way that a correction of a tracker or the worth of a figure
+  reads the past. `boundedWeights` of `CorrectedDates.kt` shares a bound between levels, that of the dates today; the
+  time that remains (R20) reads its own project alone, so it needs none. `contributions(past, project)` gives what each
+  project brings, one `Contribution` after the other, and `Measure` is what the base keeps of them.
 - `Record.select(selection)` reads the past again by another selection, at once and under the lock of the replay, and
-  `Record.former` is the one before it. `Record.measure()` measures in the background, one measure at a time for each
+  `Record.former` is what was read before it. `Record.measure()` measures in the background, one measure at a time for each
   project, and `Record.measured()` gives the last one.
 - `TrainingPage.kt` of `app` serves the page and its two forms. A save changes the keys of `learning` alone in the
   file, checks it as a start reads it, then writes it as "Settings" does (`settings.md` R3), and does so for a profile
@@ -1996,8 +2012,8 @@ refresh recorded, the count of the writes of the base and its value at the last 
 signature of the rule that read the mentions of the descriptions and of the comments of each project; without a new
 version, the day of the last refresh of each project a profile follows, and the day each learning source was last read,
 under the project of the profile that lists it; and, for each project a profile follows, the projects that the base
-held when its selection was last saved, a row each, R67, and its last measure as JSON, its day and selection included,
-R68). Version 2, which exists (`1.sqm`): `learning_comment` (item, the instant the tracker gives the comment, text; no
+held when its selection was last saved, a row each, R67, its last measure as JSON, its day and selection included,
+R68, and the day since when it learns alone, `product.md` R39). Version 2, which exists (`1.sqm`): `learning_comment` (item, the instant the tracker gives the comment, text; no
 author, and no identifier of the tracker's) and `learning_mention` (item, where it was read, `description` or the
 instant of the comment, day, kind, project and number of what is named, sentence). Version 3, which exists (`2.sqm`):
 `not_delivered` in `learning_item`, whether the item was closed without being done (`product.md` R12), false until the

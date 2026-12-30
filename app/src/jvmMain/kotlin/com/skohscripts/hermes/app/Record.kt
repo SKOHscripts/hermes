@@ -23,6 +23,7 @@ import com.skohscripts.hermes.core.learning.Measure
 import com.skohscripts.hermes.core.learning.Past
 import com.skohscripts.hermes.core.learning.PastRelease
 import com.skohscripts.hermes.core.learning.REPLAYED_KINDS
+import com.skohscripts.hermes.core.learning.Reading
 import com.skohscripts.hermes.core.learning.RecordedEvent
 import com.skohscripts.hermes.core.learning.Selection
 import com.skohscripts.hermes.core.learning.StayTrial
@@ -203,9 +204,9 @@ internal const val STARTED = "start"
 
 /**
  * What the replay of the past of the releases gave (machine-learning R64): their [past], and the projects of the base whose history [waits] to be read in part;
- * [ofProduct] adds the delivered product releases, for the dates of a product release alone (product R35).
+ * [ofProduct] adds the delivered product releases, for the dates of a product release alone (product R35), and [names] are those of the trackers of the product.
  */
-internal class Replayed(val past: Past, val waits: Set<BaseProject>, ofProduct: () -> Past = { past }) {
+internal class Replayed(val past: Past, val waits: Set<BaseProject>, val names: Map<BaseProject, String> = emptyMap(), ofProduct: () -> Past = { past }) {
     // Judged when a page of the product first asks: a product of one tracker never does.
     val ofProduct: Past by lazy(ofProduct)
 }
@@ -256,9 +257,9 @@ private class SharedBase(
     var past: Replayed? = null
     var replaying: Job? = null
 
-    /** The selection in use before the last one saved, `null` when none was saved during the run (machine-learning R67). */
+    /** What was read before the last selection saved, `null` when none was saved during the run (machine-learning R67). */
     @Volatile
-    var former: Selection? = null
+    var former: Reading? = null
 
     // Read and written by the replay alone, one at a time.
     var replays = emptyMap<BaseProject, ReplayedProject>()
@@ -272,9 +273,12 @@ private class SharedBase(
 
     /** What a replay gave, [past] and the product releases, as the selection has them read now (machine-learning R67). */
     fun replayed(past: List<PastRelease>, waits: Set<BaseProject>): Replayed {
-        val own = profiles.filter { (project, profile) -> project == profile.deliveryTracker.let { BaseProject(it.apiUrl, it.project) } }.keys.toSet()
-        val (products, chosen) = productReplays.values.filter { it.releases.isNotEmpty() } to selection
-        return Replayed(Past(past, chosen), waits) { productPast(past, products.flatMap { it.releases }, products.flatMap { it.milestones }.toSet(), own, chosen) }
+        val own = learners.toSet()
+        val products = productReplays.values.filter { it.releases.isNotEmpty() }
+        val read = Past(past, selection, own)
+        return Replayed(read, waits, own.associateWith { profiles.getValue(it).deliveryTracker.name.ifEmpty { it.project } }) {
+            productPast(past, products.flatMap { it.releases }, products.flatMap { it.milestones }.toSet(), own, read.reading)
+        }
     }
 
     // One restore is prepared at a time.
@@ -348,18 +352,28 @@ internal class Record private constructor(
     /** What the last replay of the past of the releases gave (machine-learning R64); `null` until the first one of the run ends. */
     val past: Replayed? get() = shared.past
 
-    /** The projects that teach the others, now and before the last change of the run, `null` without one (machine-learning R67). */
+    /** The projects that teach the others, and what was read before the last change of the run, `null` without one (machine-learning R67). */
     val selection: Selection get() = shared.selection
-    val former: Selection? get() = shared.former
+    val former: Reading? get() = shared.former
 
     /** Has the past read by another [selection] from now on (machine-learning R67): on the releases already replayed, so that no page waits. */
     fun select(selection: Selection) = synchronized(shared) {
         if (selection != shared.selection) {
-            shared.former = shared.selection
+            shared.former = shared.past?.past?.reading ?: Reading(shared.selection, shared.learners.toSet())
             shared.selection = selection
             shared.past = shared.past?.let { shared.replayed(it.past.releases, it.waits) }
+            background.launch { noteAlone() }
         }
     }
+
+    /** Notes since when each tracker of the product learns alone, or that it does no more (product R39). */
+    private suspend fun noteAlone() = written {
+        val alone = past?.past?.reading?.alone
+        if (alone != null) for (one in shared.learners) if (base.holds(one)) base.learnsAlone(one.tracker, one.project, one in alone, today())
+    }
+
+    /** The day since when the project learns alone (product R39): today when nothing noted it yet. */
+    suspend fun aloneSince(): String = project?.let { own -> turn.withLock { io { base.aloneSince(own.tracker, own.project) } } } ?: today()
 
     /** Whether learning is on (machine-learning R1), and then what the last training of the run gave the project, `null` before it. */
     val learns: Boolean get() = shared.learns
@@ -565,6 +579,7 @@ internal class Record private constructor(
         synchronized(shared) {
             shared.past = shared.replayed(past, held.filter { it.waits }.map { it.project }.toSet())
         }
+        noteAlone()
         if (shared.learns) for (one in held) if (one.project in shared.learners) {
             val dependencies = shared.profiles[one.project]?.dependencies
             train(
@@ -688,7 +703,11 @@ internal class Record private constructor(
 
     /** Runs [write] on the base in its turn, off the caller's thread, unless the project is excluded; a failure is said and stops nothing. */
     private suspend fun writing(write: () -> Unit) {
-        if (delivery.project in excluded) return
+        if (delivery.project !in excluded) written(write)
+    }
+
+    /** Runs [write], which may be about every project of the base, as [writing] does. */
+    private suspend fun written(write: () -> Unit) {
         turn.withLock {
             withContext(Dispatchers.IO) {
                 try {

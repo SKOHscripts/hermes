@@ -292,6 +292,7 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         database.learningQueries.deleteMeta("$DESCRIPTIONS_READ $tracker $project")
         database.learningQueries.deleteMeta("$COMMENTS_READ $tracker $project")
         database.learningQueries.deleteMeta("$FOLLOWED $tracker $project")
+        database.learningQueries.deleteMeta("$ALONE $tracker $project")
         database.learningQueries.deleteItemsOfProject(tracker, project)
         if (held > 0) {
             // What was measured with the project names it, and it is new if it comes back (R67, R68).
@@ -333,6 +334,16 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
     /** Keeps the [measure] of what each project brings to [project], in place of the one before (machine-learning R68). */
     fun saveMeasure(tracker: String, project: String, measure: String) = database.transaction {
         database.learningQueries.saveMeta("$MEASURE $tracker $project", measure)
+        changed()
+    }
+
+    /** The day since when [project], a tracker of a product, learns from its own past alone (product R39); `null` when it learns from the others. */
+    fun aloneSince(tracker: String, project: String): String? = database.learningQueries.meta("$ALONE $tracker $project").executeAsOneOrNull()
+
+    /** Notes on [day] whether [project] learns [alone] (product R39): the first day of a time that lasts is kept. */
+    fun learnsAlone(tracker: String, project: String, alone: Boolean, day: String) = database.transaction {
+        if (alone == (aloneSince(tracker, project) != null)) return@transaction
+        if (alone) database.learningQueries.saveMeta("$ALONE $tracker $project", day) else database.learningQueries.deleteMeta("$ALONE $tracker $project")
         changed()
     }
 
@@ -513,6 +524,9 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
 
         // The last measure of what each project brings (machine-learning R68), by tracker and project that learns.
         private const val MEASURE = "contributions"
+
+        // The day since when a tracker of a product learns from its own past alone (product R39), by tracker and project.
+        private const val ALONE = "aloneSince"
 
         // The day a selection was last saved while the base held a project, by tracker and project of the profile, then tracker and project (machine-learning R67).
         private const val SEEN = "selectionSeen"

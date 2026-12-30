@@ -317,6 +317,15 @@ same past weeks for every tracker, and the release ends with the last of them. T
 
 "Product", "Releases" and the report give the same dates, in the table "Releases of the product".
 
+From version 1.4.0, a young tracker learns from the rest of the product: the corrected dates of its releases read its own
+past first, then that of the other trackers of the product, then that of your other projects, then public projects. All
+that is not its own past counts for no more than 5 of its releases, and "Where this comes from" names the trackers that
+count. A tracker that works in another way may be harmed by the others: once it has 15 releases to compare, HERMES checks it
+after each refresh. When the past of the others surely puts its dates further from the real ones, this tracker learns from
+its own past alone. "Training", under "Learning", then says "learns alone", since when, by how much and over how many
+releases. To find the project that harms, use "Measure what each project brings" there, then clear its box: the tracker
+learns from the others again.
+
 From version 1.3.0, HERMES finds the same work opened in two trackers or more. On "Product", under "The same work in
 several trackers, to confirm", it proposes the work items created within 30 days of each other whose texts are close, with
 the reason. On public projects, 9 proposals in 10 were right, and it does not see every pair. Say what they are, then
@@ -400,7 +409,8 @@ it comes closer as yours add up. For a project without a delivered release, the 
 100, not 85, and the page says so. The releases of your other projects, and those of your learning sources, help too: they
 take the place of the public ones, and together count for no more than 5 of the project's own. The page "Training",
 under "Learning", lists these projects with a box each, and shows what a change does to your open releases as soon as you
-save it: leave out a project that works in another way, or keep to those of the same tracker. Once your project has 15
+save it: leave out a project that works in another way, or keep to those of the same tracker, or of the product when it has
+several trackers. Once your project has 15
 delivered releases, "Measure what each project brings" says of each one whether it helps, harms or changes nothing.
 Under the table, the folded panel "Where this comes from" says for each figure how it was computed, on
 which data, how often it was right in this project, and what it does not know. The corrected dates need the record of the

@@ -26,6 +26,15 @@ const val WORTH_RELEASES = 5
 const val OTHERS_WEIGHT = 5
 
 /**
+ * What one example of each level weighs, when so many of each, the [counts], complete the past of a tracker and weigh [bound] in all at
+ * most (product R37): 1, or an equal part of what the levels before left; 0 when nothing is left.
+ */
+fun boundedWeights(bound: Int, vararg counts: Int): List<Double> {
+    var left = bound
+    return counts.map { count -> (if (count <= left) 1.0 else left.toDouble() / count).also { left = maxOf(0, left - count) } }
+}
+
+/**
  * The misses of the releases of 43 public projects (machine-learning § The past of the releases): what 5, 10, … 100 % of
  * them did not exceed. Measured once, on 2026-12-30, with [Standing.counts]: to change them is to measure again (machine-learning § Decisions and pitfalls).
  */
@@ -67,15 +76,18 @@ fun standing(held: List<FlowItem>, nearFinalStates: List<String>, start: Long?, 
 
 /**
  * By how much reality exceeded the forecasts of the past (machine-learning R64): the [read] misses of the [own] releases of
- * the project and of [others], which come from [projects] other projects in [trackers] trackers, beside those of the
- * public releases that HERMES ships.
+ * the project, of those of each other tracker of its [product] (product R37), and of [others], which come from [projects] other
+ * projects in [trackers] trackers, beside those of the public releases that HERMES ships.
  */
-class Correction(read: List<Percentiles.Sample>, val own: Int, val others: Int = 0, val projects: Int = 0, val trackers: Int = 0) {
+class Correction(read: List<Percentiles.Sample>, val own: Int, val others: Int = 0, val projects: Int = 0, val trackers: Int = 0, val product: Map<BaseProject, Int> = emptyMap()) {
+    /** The releases that count beside those of the project, but for the public ones. */
+    val beside: Int = product.values.sum() + others
+
     /** The releases that the public ones count for: they complete those of the other projects (machine-learning R10). */
-    val shippedReleases: Int = maxOf(0, OTHERS_WEIGHT - others)
+    val shippedReleases: Int = maxOf(0, OTHERS_WEIGHT - beside)
 
     /** The base holds no delivered release: the public ones are alone. */
-    val shipped: Boolean get() = own + others == 0
+    val shipped: Boolean get() = own + beside == 0
 
     /** The misses that 10 % of the past, then half and 85 % of it, did not exceed: they multiply what the public releases took. */
     val early: Double
@@ -117,15 +129,20 @@ private fun corrected(standing: Standing, miss: Double): Int = maxOf(1, round(st
 /**
  * The correction of a forecast made on [day] for a release of [project], from the releases of [past] that ended before
  * that day (machine-learning R10, R64). A release of the project weighs 1, those of the other projects as much, and 5 in
- * all at most, whatever the number of days each was replayed on; the public ones complete these 5. The [release] to
- * correct never counts for itself: 90 % of its work items may be done already.
+ * all at most, whatever the number of days each was replayed on: those of the [product] first (product R37), and the public ones
+ * complete these 5. The [release] to correct never counts for itself: 90 % of its work items may be done already.
  */
-fun correction(past: List<PastRelease>, project: BaseProject, day: LocalDate, release: String? = null): Correction {
+fun correction(past: List<PastRelease>, project: BaseProject, day: LocalDate, release: String? = null, product: Set<BaseProject> = emptySet()): Correction {
     val ended = past.filter { it.end < day && !(it.project == project && it.title == release) }
-    val (own, others) = ended.partition { it.project == project }
+    val (own, beside) = ended.partition { it.project == project }
+    val (near, far) = beside.partition { it.project in product }
+    val (weight, left) = boundedWeights(OTHERS_WEIGHT, near.size, far.size)
+    val others = if (left > 0) far else emptyList()
     fun misses(releases: List<PastRelease>, weight: Double) = releases.flatMap { release -> release.cases.map { Percentiles.Sample(it.took / it.standing.counts, weight / release.cases.size) } }
     val projects = others.map { it.project }.distinct()
-    return Correction(misses(own, 1.0) + misses(others, minOf(1.0, OTHERS_WEIGHT.toDouble() / others.size)), own.size, others.size, projects.size, projects.distinctBy { it.tracker }.size)
+    return Correction(
+        misses(own, 1.0) + misses(near, weight) + misses(others, left), own.size, others.size, projects.size, projects.distinctBy { it.tracker }.size, near.groupingBy { it.project }.eachCount(),
+    )
 }
 
 /**
@@ -217,16 +234,32 @@ class Judged(val release: PastRelease, val case: PastCase, val correction: Corre
 
 /**
  * The past of the [releases] of the base, and what their forecasts were worth, one forecast a release (machine-learning R65, R66),
- * each project learning from those that the [selection] gives it (R67).
+ * each project learning from those that the [selection] gives it (R67), and those of the other trackers of its [product] first (product R37).
  */
-class Past(val releases: List<PastRelease>, val selection: Selection = Selection()) {
-    private val judged = releases.map { release ->
-        val case = release.cases[(release.cases.size - 1) / 2]
-        Judged(release, case, correction(readBy(release.project), release.project, case.day))
+class Past(val releases: List<PastRelease>, val selection: Selection = Selection(), product: Set<BaseProject> = emptySet()) {
+    /** What the others bring to the dates of each tracker of a product of several, once one of them can teach it (product R39). */
+    val brought: Map<BaseProject, Contribution>
+
+    /** Who learns from whom: the trackers of a product that the others harm learn alone (product R39). */
+    val reading: Reading
+    private val judged: List<Judged>
+
+    init {
+        fun judge(release: PastRelease, reading: Reading): Judged {
+            val case = release.cases[(release.cases.size - 1) / 2]
+            return Judged(release, case, reading.correction(releases, release.project, case.day))
+        }
+        // The reach in place is always what is compared, so that a tracker learns from the others again once they no longer harm it.
+        val reach = Reading(selection, product)
+        val reached = releases.map { judge(it, reach) }
+        val apart = reach.copy(alone = product)
+        brought = if (product.size < 2) emptyMap() else brought(reached.filter { it.release.project in product }) { judge(it.release, apart) }
+        reading = reach.copy(alone = brought.filterValues { it.brings == Brings.HARMS }.keys)
+        judged = reached.map { if (it.release.project in reading.alone) judge(it.release, reading) else it }
     }
 
     /** The releases that [project] learns from, its own and those of the projects within its reach (machine-learning R67). */
-    fun readBy(project: BaseProject): List<PastRelease> = selection.read(releases, project)
+    fun readBy(project: BaseProject): List<PastRelease> = reading.read(releases, project)
 
     /** What the date that [gave] gives, in days from the forecast, was worth on the releases of [project]; `null` without one. */
     fun worth(project: BaseProject, gave: (Judged) -> Int?): Worth? {
@@ -256,7 +289,7 @@ class Past(val releases: List<PastRelease>, val selection: Selection = Selection
 
     /** What the chances of the third of [said], for as many [days], were worth on the releases that [project] learns from (machine-learning R65). */
     fun worth(project: BaseProject, said: Int, days: Int): ChanceWorth {
-        val alike = judged.filter { one -> selection.teaches(one.release.project, project) && one.chance(days)?.let { third(it) == third(said) } == true }
+        val alike = judged.filter { one -> reading.teaches(one.release.project, project) && one.chance(days)?.let { third(it) == third(said) } == true }
         return ChanceWorth(alike.count { it.case.took <= days }, alike.size, third(said))
     }
 }

@@ -56,7 +56,7 @@ internal class Learned(val project: BaseProject?, val replayed: Replayed?, val o
 
     /** What the page says of the corrected dates: what their [correction] rests on, or that they are still to come when it has a [forecast]. */
     fun sentence(correction: Correction?, forecast: Boolean): String? = when {
-        correction != null -> correctionText(correction, ::said)
+        correction != null -> correctionText(correction, replayed?.names.orEmpty(), ::said)
         project != null && replayed == null && forecast -> message("corrected.reading")
         else -> null
     }
@@ -65,10 +65,14 @@ internal class Learned(val project: BaseProject?, val replayed: Replayed?, val o
 /** What a page of [viewer] shows of what the [record] learned: nothing on a shared page (machine-learning R64, R66). */
 internal fun learned(record: Record?, viewer: Viewer?): Learned? = if (viewer?.shared == true) null else Learned(record?.project, record?.past, trained = record?.trained)
 
-/** What a correction rests on: the releases of the project and of the others, counted and never named, and the public projects (machine-learning R64). */
-internal fun correctionText(correction: Correction, said: (String) -> String = { it }): String {
+/** What a correction rests on: the releases of the project, those of the other trackers of its product, by their [names] (product R42), those of the others, counted and never named, and the public projects (machine-learning R64). */
+internal fun correctionText(correction: Correction, names: Map<BaseProject, String>, said: (String) -> String = { it }): String {
+    val near = correction.product.map { (project, releases) -> "${names[project] ?: project.project}${colon()}$releases" }.sorted().joinToString(", ")
+    val ofProduct = correction.product.values.sum()
     val read = when {
         correction.shipped -> message(said("corrected.shipped"))
+        ofProduct > 0 && correction.others == 0 -> message("corrected.near", correction.own, ofProduct, near)
+        ofProduct > 0 -> message("corrected.near.base", correction.own, ofProduct, near, correction.others, correction.projects, correction.trackers)
         correction.others == 0 -> message(said("corrected.own"), correction.own)
         else -> message(said("corrected.base"), correction.own, correction.others, correction.projects, correction.trackers)
     }
@@ -119,6 +123,17 @@ private fun rightText(origin: Origin, learned: Learned): List<String> {
 private fun chanceText(worth: ChanceWorth) =
     if (worth.releases < WORTH_RELEASES) message("origin.right.worth.few", worth.releases) else message("origin.right.worth", worth.releases, message("origin.third.${worth.third}"), worth.held)
 
+/** What the releases of the others weigh once they are more than their bound, those of the product first (product R37); `null` under it. */
+private fun othersText(correction: Correction, learned: Learned): String? = when {
+    correction.product.isNotEmpty() && correction.beside >= OTHERS_WEIGHT -> message("origin.data.others.near", "$OTHERS_WEIGHT")
+    correction.others > OTHERS_WEIGHT -> message(learned.said("origin.data.others"), "$OTHERS_WEIGHT")
+    else -> null
+}
+
+/** Why a tracker of the product learns alone (product R39, R42); `null` for a [project] that learns from the others. */
+private fun aloneText(past: Past, project: BaseProject?): String? =
+    past.brought[project]?.takeIf { project in past.reading.alone }?.let { message("origin.data.alone", -it.scores!!.closer, it.releases) }
+
 /** One of the four lines of a figure in the panel (machine-learning R66). */
 internal fun DL.line(name: String, sentences: List<String>) = div {
     this@line.dt { +message("origin.$name") }
@@ -167,7 +182,7 @@ internal fun FlowContent.originPanel(
                         ReleaseFigure.PROJECTED_END -> listOfNotNull(releases?.throughput?.let(::throughputText))
                         ReleaseFigure.FORECAST, ReleaseFigure.CHANCE -> weeks
                         ReleaseFigure.CORRECTED_DATES, ReleaseFigure.CORRECTED_CHANCE ->
-                            listOfNotNull(correctionText(correction!!, learned::said), message(learned.said("origin.data.others"), "$OTHERS_WEIGHT").takeIf { correction.others > OTHERS_WEIGHT })
+                            listOfNotNull(correctionText(correction!!, replayed?.names.orEmpty(), learned::said), othersText(correction, learned), replayed?.past?.let { aloneText(it, learned.project) })
                     },
                 )
                 line("right", rightText(origin, learned))

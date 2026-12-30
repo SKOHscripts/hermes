@@ -53,13 +53,13 @@ class SelectionPageTest {
 
     /** A project of the base: it did a work item of its release and as many of none as [elsewhere] each week, for as many releases of so many [weeks] as [delivered], the last one [ended] weeks ago. */
     private inner class Project(path: String, val delivered: Int, val elsewhere: Int = 1, val ended: Int = 1, val weeks: Int = 10, apiUrl: String = profile.deliveryTracker.apiUrl) {
-        val of: Profile = profile.copy(deliveryTracker = profile.deliveryTracker.copy(apiUrl = apiUrl, project = path))
+        val of: Profile = profile.copy(deliveryTracker = profile.deliveryTracker.copy(apiUrl = apiUrl, project = path, name = path.substringAfterLast('-')))
         val id = "${apiUrl.substringAfter("://").substringBefore('/')}/$path"
 
         fun tracker(): GitLabTracker {
             fun weeksAgo(weeks: Int) = "${LocalDate.parse(TODAY).minusWeeks(weeks.toLong())}"
             fun done(week: Int, number: Int, release: String?) =
-                WorkItem(number.toLong(), "Done $number", WorkItemState.CLOSED, "", milestone = release, createdAt = "${weeksAgo(400)}T09:00:00Z", closedAt = "${weeksAgo(week)}T09:00:00Z")
+                WorkItem(number.toLong(), "Done $number", WorkItemState.CLOSED, "", milestone = release, createdAt = "${weeksAgo(1000)}T09:00:00Z", closedAt = "${weeksAgo(week)}T09:00:00Z")
             val done = (0 until weeks * maxOf(delivered, 3)).flatMap { week ->
                 listOf(done(week + ended, 1000 + week, (week / weeks).takeIf { it < delivered }?.let { "0.${40 - it}" })) + (1..elsewhere).map { done(week + ended, 1000 * (it + 1) + week, null) }
             }
@@ -75,7 +75,7 @@ class SelectionPageTest {
     private val far = Project("example-group/example-far", 3, apiUrl = "https://other.example.com:8443/api/v4")
 
     /** What a test asks of the running pages. */
-    private inner class Pages(val client: HttpClient, val file: Path, val record: Record, private val store: LocalStore, private val roles: RoleStore) {
+    private inner class Pages(val client: HttpClient, val file: Path, val record: Record, private val read: suspend (Project) -> Unit, private val roles: RoleStore) {
         suspend fun get(path: String = TRAINING_PAGE, role: String = "Admin") = client.get(path) { header(HttpHeaders.Cookie, "$SESSION_COOKIE=${roles.cookie(role)}") }.bodyAsText()
 
         suspend fun post(address: String, vararg fields: Pair<String, String>, role: String = "Admin"): HttpStatusCode =
@@ -83,7 +83,7 @@ class SelectionPageTest {
 
         /** Reads [project] into the base. */
         suspend fun reads(project: Project) {
-            refreshCache(project.tracker(), store, project.of.deliveryTracker, project.of.tracking(null), record.of(project.of))
+            read(project)
             record.replay().join()
         }
 
@@ -92,26 +92,30 @@ class SelectionPageTest {
         fun unselected() = saved()["unselected"]?.jsonArray?.map { it.jsonPrimitive.content }
     }
 
-    /** Runs [check] on the pages of an installation whose project delivered as many releases as [own], once it and the [others] are read; these are trackers of the [product], when its file is given. */
-    private fun pages(own: Int = 5, others: List<Project> = listOf(lib), product: String? = null, check: suspend Pages.() -> Unit) {
+    /** Runs [check] on the pages of an installation whose project is [mine], once it and the [others] are read; these are trackers of the [product], when its file is given. */
+    private fun pages(own: Int = 5, others: List<Project> = listOf(lib), product: String? = null, mine: Project = Project(app, own), check: suspend Pages.() -> Unit) {
         val dir = createTempDirectory("selection-page-test")
         val file = dir.resolve("profile.json").also { Files.writeString(it, product ?: text) }
         val store = LocalStore.open(dir.resolve("hermes.db"), clock)
         val roles = RoleStore(store, rounds = 1000)
         val record = openRecord(profile, dir, err::add, clock, milestones = store::milestones)!!
-        val mine = Project(app, own)
         val trackers = listOf(Reached(profile, mine.tracker(), writing(profile, store), record, "app".takeIf { product != null })) +
-            others.filter { product != null }.map { Reached(it.of, it.tracker(), writing(it.of, store), record.of(it.of), "lib") }
+            others.filter { product != null }.map { Reached(it.of, it.tracker(), writing(it.of, store), record.of(it.of), it.of.deliveryTracker.name) }
+        suspend fun Project.into(record: Record) = refreshCache(tracker(), store, of.deliveryTracker, of.tracking(null), record)
+        // One that the profile does not follow was read by another record: it is no tracker of a product.
+        suspend fun read(one: Project) {
+            if (one == mine || product != null) one.into(record.of(one.of)) else openRecord(one.of, dir, err::add, clock, milestones = store::milestones)!!.use { one.into(it) }
+        }
         testApplication {
             application {
                 install(RoleGate) { this.roles = roles }
                 milestonesPage(trackers, store, Notice(), err::add, today = { TODAY })
                 trainingPage(trackers, store, file, Notice(), today = { TODAY })
             }
-            for (one in listOf(mine) + others) refreshCache(one.tracker(), store, one.of.deliveryTracker, one.of.tracking(null), record.of(one.of))
+            for (one in others + mine) read(one)
             record.replay().join()
             roles.save(mapOf("Admin" to roles.role(Permission.entries, "admin-password"), "Reader" to roles.role(listOf(Permission.DELIVERY_READ), "reader-password")))
-            Pages(createClient { followRedirects = false }, file, record, store, roles).check()
+            Pages(createClient { followRedirects = false }, file, record, ::read, roles).check()
         }
         record.close()
         store.close()
@@ -124,6 +128,7 @@ class SelectionPageTest {
     private fun assertParts(html: String, vararg parts: String) = visible(html).let { shown -> parts.forEach { assertTrue(it in shown, "missing: $it\n$shown") } }
 
     private val fromBoth = "Corrected by what the past releases really took: 5 of this project, and 5 of 1 other project in 1 tracker."
+    private fun ofProduct(name: String) = "Corrected by what the past releases really took: 5 of this project, and 5 of the other projects of the product ($name)."
     private val own = "Corrected by what the past releases of this project really took: 5 releases."
 
     /**
@@ -220,15 +225,63 @@ class SelectionPageTest {
         pages(product = product) {
             val html = get()
             assertEquals(listOf("tracker ${lib.id.substringBefore('/')}" to true, "teaches ${lib.id.replace("example-lib", app.substringAfter('/'))}" to true, "teaches ${lib.id}" to true).toSet(), boxes(html).toSet())
-            assertParts(html, "app: $fromBoth", "lib: $fromBoth", "1.0 · app", "1.0 · lib")
+            assertParts(html, "app: ${ofProduct("lib: 5")}", "lib: ${ofProduct("project: 5")}", "1.0 · app", "1.0 · lib", "the projects of the product")
+            assertParts(html, "lib: HERMES has not checked yet whether the past of the other projects helps the dates of this one: ")
             val shown = boxes(html).map { it.first }.filter { it.startsWith("teaches ") }.map { "shown" to it.removePrefix("teaches ") }.toTypedArray()
             post("selection", *shown, "was" to lib.id.substringBefore('/'), "tracker" to lib.id.substringBefore('/'), "teaches" to shown.first { it.second != lib.id }.second, "reach" to "selected")
             assertEquals(listOf(lib.id), unselected())
             val saved = Json.parseToJsonElement(Files.readString(file)).jsonObject
             assertEquals(Json.parseToJsonElement(product).jsonObject.getValue("product"), saved.getValue("product"))
-            assertParts(get(), "app: $own", "lib: $fromBoth")
+            assertParts(get(), "app: $own", "lib: ${ofProduct("project: 5")}")
             val runs = parseProduct(product)
             assertEquals(runs, savedProduct(file, runs))
+        }
+    }
+
+    /**
+     * product R37, R38, R39, R42: a product of three trackers: app delivered 20 releases, young 2, and slow 17, which took far longer. young reads app; slow is harmed
+     * by it, and goes back to its own past: the page says it, since when and by how much, as "Where this comes from" does. Another replay keeps the day, and
+     * clearing the box of the one that harms brings slow back to the others.
+     */
+    @Test
+    fun saysWhoLearnsAlone() {
+        fun tracker(name: String, path: String) = """{"name": "$name", "provider": "gitlab", "apiUrl": "${profile.deliveryTracker.apiUrl}", "project": "$path"}"""
+        val (young, slow) = Project("example-group/example-young", 2) to Project("example-group/example-slow", 17, weeks = 30)
+        val product = """{"name": "team", "product": {"trackers": [${tracker("app", app)}, ${tracker("young", young.of.deliveryTracker.project)}, ${tracker("slow", slow.of.deliveryTracker.project)}]}}"""
+        pages(others = listOf(young, slow), product = product, mine = Project(app, 20, ended = 511, weeks = 8)) {
+            val html = get()
+            assertParts(
+                html, "young: Corrected by what the past releases really took: 2 of this project, and 37 of the other projects of the product (project: 20, slow: 17).",
+                "slow: Corrected by what the past releases of this project really took: 17 releases. Public projects count beside them, as much as 5 releases in all.",
+                "learns alone slow: Since $TODAY, the dates of this project learn from its own past alone: with that of the other projects, they were ", "% further from the real ones (from ", "over 17 releases. To have it learn",
+                "young: HERMES has not checked yet whether the past of the other projects helps the dates of this one: it needs 15 releases of this one delivered after the first one of another project, and knows 2.",
+            )
+            assertParts(get("/milestones/slow/1.0"), "HERMES leaves out the past of the other projects: with it, the dates of this one were ")
+            assertFalse("HERMES leaves out" in get("/milestones/young/1.0"))
+            reads(slow)
+            assertParts(get(), "slow: Since $TODAY")
+            try {
+                useLanguage("fr")
+                assertParts(get(), "apprend seul", "les dates de ce projet n’apprennent que de son propre passé", "HERMES n’a pas encore vérifié si le passé des autres projets aide les dates de ce projet")
+                assertParts(get("/milestones/slow/1.0"), "HERMES écarte le passé des autres projets")
+            } finally {
+                useLanguage("en")
+            }
+            assertEquals(HttpStatusCode.SeeOther, post("selection", *(boxes(html).map { it.first }.filter { it.startsWith("teaches ") }.map { "shown" to it.removePrefix("teaches ") }).toTypedArray(), "teaches" to young.id, "teaches" to slow.id, "was" to slow.id.substringBefore('/'), "tracker" to slow.id.substringBefore('/'), "reach" to "product"))
+            val without = get()
+            assertFalse("learns alone" in without, visible(without))
+        }
+        // Two alike: the past of the other stays, and the page says what it brings.
+        pages(others = listOf(Project("example-group/example-lib", 17)), product = """{"name": "team", "product": {"trackers": [${tracker("app", app)}, ${tracker("lib", "example-group/example-lib")}]}}""", mine = Project(app, 17)) {
+            val html = get()
+            assertParts(html, "app: The past of the other projects is kept for the dates of this one: with it, they were ", "over 16 releases. HERMES leaves it out when it surely harms.")
+            assertFalse("learns alone" in html)
+            try {
+                useLanguage("fr")
+                assertParts(get(), "Le passé des autres projets reste pris en compte pour les dates de ce projet", "des projets du produit")
+            } finally {
+                useLanguage("en")
+            }
         }
     }
 
