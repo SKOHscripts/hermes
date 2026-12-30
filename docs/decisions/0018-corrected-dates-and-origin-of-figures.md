@@ -119,7 +119,8 @@ forecasts, which public trackers do not give. Only the base of an installation c
    _Withdrawn on 2026-12-30 (#220) as a model that an installation trains: what it was to read is in the corrected dates
    of point 1, with constants measured on public projects, and training them on the spot added nothing, +9.1 % of loss
    [-2.6; 20.8] alone and +2.2 % [-1.1; 5.7] beside 3 other projects
-   ([`machine-learning.md`](../spec/machine-learning.md) R21)._
+   ([`machine-learning.md`](../spec/machine-learning.md) R21). The trials by work item are withdrawn the same day: on 50
+   public projects, the work item they named was among the last ones closed no more often than the oldest open one (R70)._
 3. **A classifier joins the similar items for the labels** (ML8): a logistic regression on the words, with the
    trained model where there is one. The replay chooses the method criterion by criterion.
 4. **No text is read for a duration** (ML1, ML2, ML4, ML5): the state, the age and the project.
@@ -138,6 +139,8 @@ forecasts, which public trackers do not give. Only the base of an installation c
    then the labels, the duplicates and the links, ML8, ML9 and ML11 (#222); then ML4, ML7, ML10 and ML17, when the
    base holds enough history (#221). ML6, ML13, ML14 and ML15 show only where they pass the gate on the installation.
    ML12 (#223) and ML16 do not change.
+   _Changed on 2026-12-30 (#220): ML3 is the corrected chance of point 1 and nothing more, and ML16 keeps the detected
+   topics without the suggested order ([`machine-learning.md`](../spec/machine-learning.md) R22, R56)._
 
 ## Set aside
 
@@ -176,5 +179,6 @@ forecasts, which public trackers do not give. Only the base of an installation c
 ## Deferred
 
 - The levels of ML4, ML7, ML13 and ML17: to measure on the reference base (#221, #222).
-- The share of the trials in which a release waits for an item (ML16): to measure before its code (#221).
+- The share of the trials in which a release waits for an item (ML16): to measure before its code (#221). _Measured on
+  2026-12-30, and withdrawn (point 2)._
 - What names a source on another tracker than the one of the profile: with the second provider (#46).

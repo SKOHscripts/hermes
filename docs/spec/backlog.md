@@ -317,7 +317,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
 - **R15.** When `GET /milestones` is requested, HERMES answers the page "Milestones · HERMES": the navigation
   (`application-theme.md` R4); the heading with the project line and the last refresh and, beside them, "Refresh",
   which returns to this page, and "Read the history" when the tracker has one (`storage.md` R26); the notice; a
-  block of the insights about the releases (`insights.md` R3); a card of figures (`application-theme.md` R11); what the
+  block of the insights about the releases (`insights.md` R3); the releases to close, when there are some
+  (`machine-learning.md` R54); a card of figures (`application-theme.md` R11); what the
   corrected dates rest on (`machine-learning.md` R64); the cached milestones in a table; then three folded panels, "Where
   this comes from" (`machine-learning.md` R66), "Roadmap" (`forecast.md` R28) and "New milestone". In a product of several trackers, it covers them, and its forms write to
   them, as `product.md` R43 and R4 say. The figures are the team throughput (`forecast.md` R16); "units of
@@ -365,7 +366,8 @@ Once an administrator exists, reading the inventory and changing an item each ne
   the dry run and the other origin are those of R16; an ID that is not a cached milestone gets 404 (BKL-32).
   - From an insight that moves the due date of a release (`insights.md` R10), the page shows this form above its list,
     under "Edit <title>", with the date filled in, the line that says so and the link back to the insights, where the
-    form then leads.
+    form then leads. From the line of the releases to close (`machine-learning.md` R54), it shows it in the same place, with
+    "close" chosen; the form then leads to the page.
 
 ### Business rules and data
 

@@ -221,6 +221,20 @@ class ReadinessTest {
         assertEquals(Risk.OK, risk("2026-03-19", items = items.take(2)))
     }
 
+    /** machine-learning R54: an open milestone is to close once its work items are all closed, and none entered it for 7 days or its due date has passed; an empty one never is. */
+    @Test
+    fun saysWhichReleasesToClose() {
+        fun toClose(due: String? = null, open: Boolean = true, items: List<FlowItem>) = readiness(listOf(Milestone(14, "v1.4.0", open, null, due)), items).single().toClose
+        fun closed(since: String?) = this.items.take(1).map { it.copy(releaseSince = since) }
+        assertEquals(listOf(true, true, false), listOf(null, "2026-03-11", "2026-03-12").map { toClose(items = closed(it)) })
+        assertEquals(listOf(true, false), listOf("2026-03-17", "2026-03-18").map { toClose(it, items = closed("2026-03-12")) })
+        assertEquals(false, toClose(open = false, items = closed(null)))
+        assertEquals(false, toClose("2026-03-17", items = emptyList()))
+        // One in a near-final state is still open: closing its release would leave it there.
+        assertEquals(false, toClose("2026-03-17", items = items.take(2)))
+        assertEquals(false, readiness(emptyList(), closed(null)).single().toClose)
+    }
+
     /** forecast R14: a projected end after the declared start of the next version flags both, in the order of the versions, and moves no date. */
     @Test
     fun flagsOverlaps() {

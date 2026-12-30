@@ -14,6 +14,7 @@ import com.skohscripts.hermes.core.learning.ReleaseFigure
 import com.skohscripts.hermes.core.learning.figuresOf
 import com.skohscripts.hermes.core.product.ProductRelease
 import com.skohscripts.hermes.core.profile.Part
+import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.reports.plainText
 import com.skohscripts.hermes.storage.LocalStore
@@ -139,9 +140,10 @@ internal fun Application.milestonesPage(
                     notInThisPage(notHere)
                     lastNotice(said, call.viewer)
                     if (shown.isEmpty()) return@page
-                    filledForm(shown, call.request.queryParameters)
+                    filledForm(shown, kept, call.request.queryParameters)
                     trackerForm("/milestones", names, kept)
                     block?.invoke(this)
+                    toClose(shown, call.viewer)
                     if (shown.all { it.releases.rows.isEmpty() }) {
                         for (one in shown) one.history?.let { p(SECONDARY) { +one.of.said(it) } }
                         empty(message(if (shown.any { it.refreshedAt == null }) "milestones.empty" else "milestones.none"), id = "releases")
@@ -344,24 +346,49 @@ private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<St
     dataTable(columns, rows, caption = message("milestones.caption", shown.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }), id = "releases")
 }
 
-/** The form of the release that the address [asked] by its number, with the due date that an insight fills in (insights R10): nothing without both. */
-private fun FlowContent.filledForm(shown: List<TrackerReleases>, asked: Parameters) {
-    val due = asked["fill-dueDate"]?.takeIf { asked["from"] == FROM_INSIGHTS && DATE.matches(it) } ?: return
+/** The most releases to close that the page names at once (machine-learning R54). */
+private const val TO_CLOSE = 5
+
+/** The releases still open whose work items are all closed, each with the button that opens its form, "close" chosen (machine-learning R54); nothing for a [viewer] who may not send it. */
+private fun FlowContent.toClose(shown: List<TrackerReleases>, viewer: Viewer?) {
+    if (viewer != null && Permission.PROJECT_MANAGE !in viewer.permissions) return
+    val done = shown.filter { it.of.tracker.writes }.flatMap { one -> one.releases.rows.filter { it.toClose }.map { one.of to it.milestone!! } }
+    if (done.isEmpty()) return
+    p("actions") {
+        id = "to-close"
+        span { +message("milestones.toClose", done.size) }
+        for ((of, milestone) in done.take(TO_CLOSE)) {
+            // Two trackers may have a milestone of that number: the page it opens keeps this one alone.
+            val page = keeping(listOfNotNull(of.name))
+            a(href = "$page${if ('?' in page) "&" else "?"}edit=${milestone.id}&fill-state=close#filled", classes = LINK_BUTTON) { +message("milestones.closeOne", of.named(milestone.title)) }
+        }
+    }
+}
+
+/** The form of the release that the address [asked] by its number, with what its link fills in: the due date of an insight (insights R10), or its closing (machine-learning R54). Nothing without both. */
+private fun FlowContent.filledForm(shown: List<TrackerReleases>, kept: List<String>, asked: Parameters) {
+    val due = asked["fill-dueDate"]?.takeIf { asked["from"] == FROM_INSIGHTS && DATE.matches(it) }
+    val closing = asked["fill-state"] == "close"
+    if (due == null && !closing) return
     val (one, milestone) = shown.filter { it.of.tracker.writes }.firstNotNullOfOrNull { one -> one.releases.rows.firstNotNullOfOrNull { row -> row.milestone?.takeIf { "${it.id}" == asked["edit"] } }?.let { one to it } } ?: return
     section("card") {
         id = "filled"
         h2 { +message("milestones.editOne", one.of.named(milestone.title)) }
         note {
             +message("insights.filled")
-            +" "
-            a(href = INSIGHTS_PAGE) { +message("insights.back") }
+            if (due != null) {
+                +" "
+                a(href = INSIGHTS_PAGE) { +message("insights.back") }
+            }
         }
-        milestoneForm("${one.of.at("/milestones")}/${milestone.id}".fromInsights(), milestone.copy(dueDate = due), one.of.tracker)
+        val action = "${one.of.at("/milestones")}/${milestone.id}"
+        if (due != null) milestoneForm(action.fromInsights(), milestone.copy(dueDate = due), one.of.tracker)
+        else milestoneForm(keeping(kept, action), milestone, one.of.tracker, closing = true)
     }
 }
 
-/** The form of a creation, or of the change of [milestone]. */
-private fun FlowContent.milestoneForm(action: String, milestone: Milestone?, tracker: DeliveryTracker) = form(action = action, method = FormMethod.post) {
+/** The form of a creation, or of the change of [milestone], with its [closing] chosen when it is open. */
+private fun FlowContent.milestoneForm(action: String, milestone: Milestone?, tracker: DeliveryTracker, closing: Boolean = false) = form(action = action, method = FormMethod.post) {
     fun field(name: String, type: InputType, value: String?) = p {
         label {
             +message("milestones.$name")
@@ -401,6 +428,7 @@ private fun FlowContent.milestoneForm(action: String, milestone: Milestone?, tra
                     val event = if (milestone.open) "close" else "reopen"
                     option {
                         value = event
+                        if (closing && milestone.open) selected = true
                         +message("milestones.$event")
                     }
                 }

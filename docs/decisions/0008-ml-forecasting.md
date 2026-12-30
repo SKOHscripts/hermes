@@ -41,6 +41,10 @@ from another: theme, type, priority, importance, size of the description, depend
 | ML5 | **Scope growth** | Milestone forecasts account for the work that usually arrives during the milestone | Model of additions per week while a milestone is open, from milestone entry dates (FCS-10). |
 | ML6 | **Effort estimate** of an item without weight or points | Shown as a suggestion with its range; **never written** to the tracker, since weight belongs to the team (GRD-08) | Similarity on title, description, labels and theme, like the Kairos estimator. |
 
+_ML3 changed on 2026-12-30 (#220): the chance of a release is the corrected one, and the criticality index is withdrawn. On
+50 public projects, the work item it named was among the last ones closed no more often than the oldest open one
+([`machine-learning.md`](../spec/machine-learning.md) R22, R70)._
+
 Later candidates, not forecasts strictly speaking: theme or label suggestions on the categorisation page, and smarter
 suggested themes in WALL-E reminders (BOT-04).
 
