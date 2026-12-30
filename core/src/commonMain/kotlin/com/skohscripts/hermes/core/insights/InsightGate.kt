@@ -1,5 +1,6 @@
 package com.skohscripts.hermes.core.insights
 
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** The past cases from which a project measures a kind, or its control, by itself (insights R8). */
@@ -10,6 +11,9 @@ private const val AT_95 = 1.96
 
 /** How often a statement was right (insights R7): [right] times of [cases]. */
 data class Right(val right: Int, val cases: Int) {
+    /** The same, said for 100 cases (insights R8). */
+    val of100: Right get() = Right((right * 100.0 / cases).roundToInt(), 100)
+
     /** The interval at 95 % of its share (Wilson): it stays between 0 and 1, and holds for few cases. */
     internal val interval: ClosedFloatingPointRange<Double> get() {
         val square = AT_95 * AT_95

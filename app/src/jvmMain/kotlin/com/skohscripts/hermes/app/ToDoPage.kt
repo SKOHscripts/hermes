@@ -203,8 +203,8 @@ internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, no
             }
             page.list?.let { list -> list.remaining.entries.groupBy({ list.of(it.key).of }) { it.value }.forEach { (of, times) -> of.showed(times) } }
             val rows = page.shown.map { it.of.name }.toSet()
-            // A release that ends before the one that waits is for "Releases" (insights § Where an insight is shown).
-            val block = insights.block(call, store) { insight -> !insight.ofReleases && insight.trackers.any { it in rows } }
+            // A release that ends before the one that waits is for "Releases", and what is counted over many work items for the pages of the product (insights § Where an insight is shown).
+            val block = insights.block(call, store) { insight -> insight.ofWorkItems && !insight.ofReleases && insight.trackers.any { it in rows } }
             call.respondHtml { toDoView(page, call.viewer, block) }
         }
         for (one in covered) settingRoutes(one, names, store)

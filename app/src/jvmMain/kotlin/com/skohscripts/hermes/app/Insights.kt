@@ -3,12 +3,14 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.insights.Insight
 import com.skohscripts.hermes.core.insights.InsightItem
 import com.skohscripts.hermes.core.insights.InsightKind
+import com.skohscripts.hermes.core.insights.LateRelease
 import com.skohscripts.hermes.core.insights.LinksUnread
 import com.skohscripts.hermes.core.insights.byWeight
 import com.skohscripts.hermes.core.insights.facts
 import com.skohscripts.hermes.core.insights.insightItems
 import com.skohscripts.hermes.core.insights.kinds
 import com.skohscripts.hermes.core.insights.linksUnread
+import com.skohscripts.hermes.core.insights.themeKey
 import com.skohscripts.hermes.core.product.TrackerLinks
 import com.skohscripts.hermes.core.product.sameWorks
 import com.skohscripts.hermes.core.profile.InsightSettings
@@ -59,8 +61,8 @@ internal class Insights(private val product: List<Reached>, private val store: L
     /** The same work in several trackers, which K3 reads (insights K3). */
     val same = SameWorks(product, store, today)
 
-    /** What predicts, in the background (insights R6), none when the profile hides it. */
-    val signs = Signs(if (InsightKind.K4 in kinds) trackers else emptyList(), store, today, ::itemsRead)
+    /** What predicts, in the background (insights R6), less what the profile hides. */
+    val signs = Signs(trackers, kinds, store, today, ::itemsRead)
 
     private val computing = Mutex()
     private var kept: Pair<List<Any?>, Found>? = null
@@ -80,9 +82,10 @@ internal class Insights(private val product: List<Reached>, private val store: L
             val cached = trackers.associateWith { store.workItemsOf(it) }
             Triple(cached, store.linksOf(product, cached), trackers.mapNotNull { one -> one.profile.linksUnread(store.keepsLinks(one))?.let { one to it } }.toMap())
         }
+        val said = withContext(Dispatchers.IO) { trackers.associateWith(store::subjectLabels) }
         val together = trackers.map { it.name }.toSet()
         val items = cached.mapValues { (one, items) ->
-            insightItems(items, one.profile, one.name, one.profile.deliveryTracker.workItemLink, one.profile.requestLink, links[one], one !in unread, together)
+            insightItems(items, one.profile, one.name, one.profile.deliveryTracker.workItemLink, one.profile.requestLink, links[one], one !in unread, together, said.getValue(one))
         }
         return ItemsRead(items, unread, links)
     }
@@ -93,30 +96,44 @@ internal class Insights(private val product: List<Reached>, private val store: L
         val items = read.items.values.flatten()
         val works = sameWorks(compared?.found.orEmpty(), items.associate { it.ref to it.item }, answers.apart, answers.same)
         val named = byWeight(facts(items, day, settings.holdsAtLeast, kinds, works) + stillHeld(signed, read)).associateBy { it.fact.kind to subjectOf(it) }
-        // Until the texts are compared, a K3 that is not found is not one that left; nor is a K4 until the signs are drawn on what is read now.
-        val unknown = setOfNotNull(InsightKind.K3.takeIf { compared == null && same.compares }, InsightKind.K4.takeIf { !upToDate || signed?.unread.orEmpty().containsValue(SignUnread.READING) })
+        // Until the texts are compared, a K3 that is not found is not one that left; nor is a sign until the signs are drawn on what is read now.
+        val unknown = setOfNotNull(InsightKind.K3.takeIf { compared == null && same.compares }, InsightKind.K4.takeIf { signed?.unread.orEmpty().containsValue(SignUnread.READING) }) + if (upToDate) emptySet() else kinds.filter { it.predicts }
         val since = withContext(Dispatchers.IO) { store.seeInsights(named.keys, day, unknown) }
         return Found(items.size, named.map { (name, one) -> Pointed(one, name.second, LocalDate.parse(since.getValue(name))) }, read.unread, read.links, signed)
     }
 
-    /** What was [signed] and is still true of what is [read] now, while the signs are drawn again: the same work left in a release due on the same day. */
-    private suspend fun stillHeld(signed: Signed?, read: ItemsRead): List<Insight> = signed?.insights.orEmpty().mapNotNull { one ->
-        val release = one.release!!
+    /** What was [signed] and is still true of what is [read] now, while the signs are drawn again: the same work left in a release due on the same day, or work items whose state, release and labels are the same. */
+    private suspend fun stillHeld(signed: Signed?, read: ItemsRead): List<Insight> {
+        val now by lazy { read.items.values.flatten().associateBy { it.ref } }
+        fun InsightItem.told() = Triple(item.state, item.milestone, item.labels)
+        return signed?.insights.orEmpty().mapNotNull { one ->
+            val release = one.release
+            if (release != null) stillLate(one, release, read)
+            else if (one.others.all { now[it.ref]?.told() == it.told() }) one.copy(others = one.others.map { now.getValue(it.ref) })
+            else null
+        }
+    }
+
+    private suspend fun stillLate(one: Insight, release: LateRelease, read: ItemsRead): Insight? {
         val of = trackers.first { it.name == release.tracker }
         val left = read.items.getValue(of).leftIn(release.title).associateBy { it.ref }
         val due = withContext(Dispatchers.IO) { store.milestones(of.profile.deliveryTracker.apiUrl, of.profile.deliveryTracker.project) }.firstOrNull { it.title == release.title }?.dueDate ?: left.values.firstNotNullOfOrNull { it.item.milestoneDueDate }
-        if (left.keys.map { it.number }.toSet() == release.left && due?.take(DAY_LENGTH) == "${release.due}") one.copy(others = one.others.map { left.getValue(it.ref) }) else null
+        return if (left.keys.map { it.number }.toSet() == release.left && due?.take(DAY_LENGTH) == "${release.due}") one.copy(others = one.others.map { left.getValue(it.ref) }) else null
     }
 
     /** Whether the last refresh read the links that the tracker of [one] holds (product R18). */
     private fun LocalStore.keepsLinks(one: Reached) = one.takesLinks && linksRead(one.profile.deliveryTracker)
 
-    /** What names [one] from one computation to the next: its fact and the work items or the release it is about, by the address of their tracker, which outlives the name that the profile gives it. */
+    /** What names [one] from one computation to the next: its fact and the work items or the release it is about, or the trackers it was read in and its theme or type, by the address of their tracker, which outlives the name that the profile gives it. */
     private fun subjectOf(one: Insight): String {
         fun at(tracker: String?) = trackers.first { it.name == tracker }.profile.deliveryTracker.let { "${it.apiUrl} ${it.project}" }
+        one.trend?.let { trend -> return (listOf("${one.fact}") + trend.byTracker.keys.map(::at).sorted() + listOfNotNull(trend.subject?.key)).joinToString(" ") }
         return one.release?.let { "${one.fact} ${at(it.tracker)} ${it.title}" } ?: one.about.joinToString(" ", "${one.fact} ") { "${at(it.ref.tracker)}#${it.ref.number}" }
     }
 }
+
+/** Whether it is a K7 or a K8 of the theme of that [name], in one of the [trackers] (insights § Where an insight is shown). */
+internal fun Insight.isOfTheme(name: String, trackers: Collection<String?>): Boolean = trend?.subject?.key == themeKey(name) && this.trackers.any { it in trackers }
 
 /** Computes the [insights], and what is counted [with] them (skeleton R38), again in the background, soon after the cache or the day has changed (insights R6), until the application stops. */
 // shortcut: it looks at a counter every [pause]; have the store tell its changes once more than the insights follow them.

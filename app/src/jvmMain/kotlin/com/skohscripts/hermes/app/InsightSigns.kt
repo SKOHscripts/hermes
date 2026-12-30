@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.forecast.VERSION_ORDER
 import com.skohscripts.hermes.core.insights.Insight
 import com.skohscripts.hermes.core.insights.InsightItem
+import com.skohscripts.hermes.core.insights.InsightKind
 import com.skohscripts.hermes.core.insights.LateRelease
 import com.skohscripts.hermes.core.insights.Reliability
 import com.skohscripts.hermes.core.insights.Replay
@@ -12,7 +13,10 @@ import com.skohscripts.hermes.core.insights.SIGN_ITEMS
 import com.skohscripts.hermes.core.insights.UNLIKELY
 import com.skohscripts.hermes.core.insights.holdsTooMuch
 import com.skohscripts.hermes.core.insights.publicLate
+import com.skohscripts.hermes.core.insights.publicWorth
 import com.skohscripts.hermes.core.insights.reliability
+import com.skohscripts.hermes.core.insights.trendReplays
+import com.skohscripts.hermes.core.insights.trends
 import com.skohscripts.hermes.core.learning.Change
 import com.skohscripts.hermes.core.learning.releaseEnd
 import com.skohscripts.hermes.core.product.TrackerLinks
@@ -24,19 +28,26 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-/** Why a kind that predicts is not checked in a tracker (insights R17). */
-internal enum class SignUnread { NOT_RECORDED, READING, YOUNG, NO_PAST }
-
-/** What the signs say of the product (insights § The kinds): the [insights], the trackers where they are [unread], each with the reason, and those where K4 did not pass its gate, [hidden], with what it was worth there (R9). */
-internal class Signed(val insights: List<Insight>, val unread: Map<Reached, SignUnread>, val hidden: Map<Reached, Reliability>)
+/** Why a kind that predicts is not checked in a tracker, or in the whole product (insights R17). */
+internal enum class SignUnread { NOT_RECORDED, READING, YOUNG, NO_PAST, COMPUTING, NO_SUBJECT }
 
 /**
- * The signs that predict (insights § The kinds): K4, in each of the [trackers] whose releases HERMES shows, over what [read] gives of their work
- * items and of what they wait for. They are kept in memory until the cache of [store], the day or the past that their chances rest on
+ * What the signs say of the product (insights § The kinds): the [insights], the trackers where K4 is [unread], each with the reason, those where
+ * it did not pass its gate, [hidden], with what it was worth there (R9), and the kinds that did not pass theirs over the whole product, [notRight].
+ */
+internal class Signed(val insights: List<Insight>, val unread: Map<Reached, SignUnread>, val hidden: Map<Reached, Reliability>, val notRight: Map<InsightKind, Reliability>)
+
+/**
+ * The signs of the [kinds] that predict (insights § The kinds): K4, in each of the trackers of [all] whose releases HERMES shows, and K5 to K8 over all
+ * of them, on what [read] gives of their work items and of what they wait for. They are kept in memory until the cache of [store], the day or the past that their chances rest on
  * changes, and are drawn in the background: no page waits for them (insights R6).
  */
-internal class Signs(trackers: List<Reached>, private val store: LocalStore, private val today: () -> LocalDate, private val read: suspend () -> ItemsRead) {
-    val trackers: List<Reached> = trackers.filter { Part.RELEASES in it.profile.deliveryTracker.parts }
+internal class Signs(all: List<Reached>, kinds: Set<InsightKind>, private val store: LocalStore, private val today: () -> LocalDate, private val read: suspend () -> ItemsRead) {
+    /** Those where K4 is looked for. */
+    val trackers: List<Reached> = if (InsightKind.K4 in kinds) all.filter { Part.RELEASES in it.profile.deliveryTracker.parts } else emptyList()
+
+    /** The kinds that the cache alone tells, for the whole product. */
+    private val trends = kinds intersect publicWorth.keys
 
     private val computing = Mutex()
 
@@ -75,7 +86,13 @@ internal class Signs(trackers: List<Reached>, private val store: LocalStore, pri
                 }
             }
         }
-        last = asked to Signed(insights, unread, hidden)
+        val notRight = withContext(Dispatchers.Default) {
+            val items = read.items.values.flatten()
+            val worth = trendReplays(items, day, trends).mapValues { (kind, replays) -> reliability(replays, publicWorth.getValue(kind)) }
+            insights += trends(items, day, worth.filterValues { it.passes }.keys).map { it.copy(reliability = worth.getValue(it.fact.kind)) }
+            worth.filterValues { !it.passes }
+        }
+        last = asked to Signed(insights, unread, hidden, notRight)
     }
 
     /** K4 on [day]: the open releases of the tracker [of] that hold too much, by due date, among its work items [known] and their [links], each with what the kind was [worth] for its chance. */

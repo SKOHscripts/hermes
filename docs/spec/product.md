@@ -586,7 +586,8 @@ taken alone.
   nothing in a tracker and asks none. With one tracker, it answers 404, as R65 does.
   - The work items of a subject are those that bear exactly one of its labels at least, as those of a theme
     (`themes.md` R6), the ones closed without being done left out (R12). One that bears two of its labels counts once.
-  - First comes the block of the insights about these work items (`insights.md` R3), then a card of figures: those of
+  - First comes the block of the insights about these work items, and of what HERMES sees of the subject itself
+    (`insights.md` R3), then a card of figures: those of
     the report of a theme (`themes.md` R8), over the trackers shown. The counts (work items, closed, open, must-have,
     optional, without state, blocked) add up, and the part of each tracker stands beside the work items, the open ones
     and the progress when several are shown: "app 3 · lib 2". The progress is that of all the work items, each read in

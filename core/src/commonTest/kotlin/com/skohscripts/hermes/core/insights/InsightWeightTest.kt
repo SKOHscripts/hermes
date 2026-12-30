@@ -34,6 +34,17 @@ class InsightWeightTest {
         assertEquals(listOf("B", "A", "E", "D", null, "C"), byWeight(all).map { it.release?.title })
     }
 
+    /** insights R5: of the subjects that rise, the heaviest alone has the place of its weight, and the next ones come after everything else, so that they do not push the facts out of the page; so do those that take longer. */
+    @Test
+    fun saysOneSubjectBeforeTheRest() {
+        fun subject(name: String) = InsightSubject(themeKey(name), name, name, theme = true)
+        fun rise(name: String, count: Int) = Insight(Fact.RISES, emptyList(), trend = Rise(mapOf(null to count), subject(name), count, 1.0, emptyList()))
+        fun slow(name: String, open: Int) = Insight(Fact.SLOW, emptyList(), trend = Slow(mapOf(null to 10), subject(name), 2, 20, 90, 100, open))
+        val holds = Insight(Fact.HOLDS, listOf(item(1)), (2L..5L).map { item(it) })
+        val grows = Insight(Fact.GROWS, emptyList(), trend = Growth(mapOf(null to 7), 20, 13, 40, emptyList()))
+        assertEquals(listOf("api", "login", null, null, "admin", "export"), byWeight(listOf(rise("export", 5), rise("login", 9), holds, slow("api", 30), slow("admin", 8), grows)).map { it.trend?.subject?.name })
+    }
+
     /** insights R5: the same work items on the same day give the same insights, in the same order. */
     @Test
     fun isReproducible() = assertEquals(facts(items, TODAY), facts(items.map { it.copy() }, TODAY))

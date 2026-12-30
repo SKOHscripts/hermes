@@ -620,9 +620,13 @@ for a work item put off, or closed without being done; work items that wait for 
 probably go wrong: a release with less than one chance in two to be done by its due date, by what your past releases
 really took. HERMES then names the fewest work items to move to the next release for a chance of 85 %, from the end of
 "To do", when half of the work left is enough, which is rare, and the date to give the release otherwise. This one needs
-a delivered release and 60 work items in the history that HERMES records. It says how often such a sign was right, on your project
-once HERMES has seen 20 cases there, on public projects before; it is not shown where it is right less than once in two,
-or no more often than without the sign. Each insight
+a delivered release and 60 work items in the history that HERMES records. From version 1.5.0, four other signs need 60 work items only: more
+is opened than closed for 12 weeks; open work items are so old that yours are hardly ever done from that age on; a theme
+or a type brings far more new work items than usual in 4 weeks; the work items of a theme or a type are done within 90
+days less often than the others. Their buttons open the list of the work items to look at, or tick the oldest ones, for you to
+give them a release. HERMES says how often each sign was right, on your project
+once it has seen 20 cases there, on public projects before; a sign is not shown where it is right less than once in two,
+or no more often than without it. Each insight
 gives the fact with its figure, what it changes, what HERMES suggests, and the work items that it comes from. Its button
 opens the form that makes the change, filled in: nothing is written until you save. "Put aside" hides it for four weeks
 ("Later"), or until its figure grows by half ("Not useful"), with a reason if you like, which stays on your machine. The
@@ -631,8 +635,9 @@ page ends with what HERMES checks, and says what it could not check and why. It 
 how many insights the page shows, and the checks to leave out. The rules are in the
 [insights specification](../spec/insights.md).
 
-"To do", "Releases", the page of a release, the report of a theme, the page of a subject and "Product" show, above
-their list or under the figures of the release, the insights that are about what they list ("Product": those about two trackers or more): two at most, or
+"To do", "Releases", the page of a release, "Themes", the report of a theme, the page of a subject and "Product" show, above
+their list or under the figures of the release, the insights that are about what they list ("Themes": the themes that rise
+or take longer; "Product": those about two trackers or more): two at most, or
 what `insights.perPage` says (0 for none), each with its fact, what HERMES suggests and its first button. The weekly
 report proposes the 3 heaviest, each with a link "Remove": the choice is in the address of the report, and a shared
 view shows none.

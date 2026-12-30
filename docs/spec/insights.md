@@ -6,21 +6,23 @@ answer. Files covered: `core/src/commonMain/kotlin/com/skohscripts/hermes/core/i
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/insights/Facts.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/insights/InsightAnswers.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/insights/Signs.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/insights/Trends.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/insights/InsightGate.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/insights/InsightWeight.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Insights.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/InsightSigns.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/InsightsPage.kt`; § Design names the planned ones. Tests:
 `InsightKindsTest.kt`, `InsightsTest.kt`, `InsightWeightTest.kt`, `InsightAnswerTest.kt`, `InsightsBudgetTest.kt`,
-`InsightsPageTest.kt`, `InsightGateTest.kt`, `SignsTest.kt`, `LateReleasesPageTest.kt`; § Success criteria names the
-planned ones._
+`InsightsPageTest.kt`, `InsightGateTest.kt`, `SignsTest.kt`, `LateReleasesPageTest.kt`, `TrendsTest.kt`,
+`TrendsPageTest.kt`; § Success criteria names the planned ones._
 
 Status: approved by the owner on 2026-12-26; not implemented, except:
 
 - lot 1, on 2026-12-27 (#273): the facts K1 to K3, their page, their weight by the number of work items, and their
   answers (R1 to R6, R10 to R12, R14 to R18);
 - of lot 2, on 2026-12-30 (#256): K4 for the releases of a tracker, the gate and the reliability (R7 to R9), and the
-  weight by the chance of a release (R5).
+  weight by the chance of a release (R5); then K5 to K8. K9 was measured the same day and is not shown: it was right
+  less than once in two (§ The kinds).
 
 Of lot 1, two things wait for another change:
 
@@ -29,8 +31,9 @@ Of lot 1, two things wait for another change:
 - On a GitHub repository that HERMES only reads, alone in its product, K1 and K2 are not checked: a refresh reads the
   links of the trackers in a product of several only (`product.md` R18). The page says so (R17).
 
-Of lot 2, there remain K5 to K10, K4 for a release of the product (`product.md` R67), the weight by the days that a P85
-date moves (R5), and R13. Tickets: #256, #273 (lot 1).
+Of lot 2, there remain K4 for a release of the product (`product.md` R67), the weight by the days that a P85 date moves
+(R5), and R13. K10 waits for the reasons of `machine-learning.md` R28, most of which are not built, and comes with them
+(#221). Tickets: #256, #273 (lot 1).
 
 Decisions: [0020](../decisions/0020-show-what-the-person-does-not-see.md),
 [0018](../decisions/0018-corrected-dates-and-origin-of-figures.md) (origin of the figures),
@@ -78,7 +81,7 @@ changes, what to do, and how often it was right. The person reads five lines, an
   - In lot 1 they are those of § The sentences of the facts. Under the fact stands the title of the work item it is
     about, and each reference in a sentence leads to that work item in its tracker.
   - "Where this comes from" is a folded panel. Each work item has its title, its release, and what it waits for among
-    those of the insight.
+    those of the insight. For a kind that predicts, it starts with what was counted (§ The sentences of the signs).
 - **R3.** When a page of HERMES holds the subject of an insight, it shows it above its list, 2 at most by page (key
   `insights.perPage`), with a link to the others; the page of a release, which has no list, shows it under the card of
   its figures, which starts with the answer that the insight qualifies (`forecast.md` R17). "To do", "Releases", the
@@ -121,6 +124,8 @@ changes, what to do, and how often it was right. The person reads five lines, an
   - Today K4 is the only kind that the trials weigh: the chance that its suggestion gives, less the present one. The
     cautious date that it suggests counts as a chance of 85 %. The second rank, the days of a P85 date, comes with the
     effect of K2 and K3 on the dates (lot 2).
+  - Of the K7, the heaviest alone has the place of its weight, and the next ones come after all the other insights; likewise
+    for the K8. A project where several subjects rise says so once, then what else is worth a line.
 - **R6.** When a refresh ends, the insights are computed again, in the background. One that no longer holds leaves by
   itself. One that stays says since when: "seen for 3 weeks". Two insights with the same work item and the same
   suggestion make one, with both facts.
@@ -129,6 +134,8 @@ changes, what to do, and how often it was right. The person reads five lines, an
   - In the background, HERMES looks every 10 seconds whether the cache or the day has changed, or the past of the
     releases that K4 rests on, from its start: what it reads by itself (`storage.md` R28) and an edit count as a refresh
     does. A failure is written once on the standard error, after "insights: ", and the next look tries again.
+  - Likewise, a K5 to K8 stays while it is computed again, as long as its work items keep their state, their release and
+    their labels: giving a release to those of a K6 takes it away at once.
   - The age is counted from the first day HERMES saw the insight, in days up to 6, then in whole weeks. An insight that
     left and comes back starts again.
   - The kinds that predict are computed in the background only, and no page waits for them: until they are, their line
@@ -146,11 +153,16 @@ changes, what to do, and how often it was right. The person reads five lines, an
   - K4 is replayed on the past releases of the project, once each, at the middle of their life (`machine-learning.md`
     R65), for one due date: the median of the days that they still took. The sign is there when the chance that HERMES
     would have given is under 50 %; the statement, "it will be late", came true when the release ended after that day.
+  - K5 to K8 are replayed on past days, with the work items opened by then, on the days that § The kinds gives: they are
+    far enough apart for two outcomes never to share a day, since cases that overlap would make the interval too narrow.
+    A day on which the project had fewer than 60 work items is no case.
 - **R8.** When the project has 20 past cases or more of a kind, its gate and its reliability come from them: "right 31
   times of 40 here; without this sign, the same came true 14 times of 40". Below 20, they come from the measures on
   public projects, and HERMES says so: "right 69 times of 100 on public projects; without this sign, the same came true
   34 times of 100: not measured here yet". A fact says "read in the trackers on <day>".
   - With 20 cases with the sign and fewer than 20 without, the control stays the public one, and HERMES says so.
+  - K5 to K8 have one gate for the whole product, whose trackers bring their cases together.
+  - The public measure is said for 100 cases, whatever their number; the gate reads the numbers.
 - **R9.** When a kind fails its gate here, it is no longer shown for this project, and its line under "What HERMES
   checks" says "Not shown: right <x> times of <y> here, no better than without the sign, <z> of <n>.", or "less than
   once in two." It is measured again each time that HERMES reads the past again (`machine-learning.md` R64), learning on
@@ -169,6 +181,8 @@ changes, what to do, and how often it was right. The person reads five lines, an
     Without one of them, the link to the work item in its tracker takes its place. The button that changes the due date
     of a release asks for the right `project.manage` too; without any button, K4 has the link to the page of its
     release.
+  - Where no form makes the change, for K5, K7 and K8, the button opens the list of the work items to look at. It asks
+    for the right to answer only; who may not answer has the link to that list in its place.
   - Pressing the button is the answer "applied" (R12). It does not hide the insight, which leaves when it no longer
     holds.
 - **R11.** When the person answers "Later", the insight comes back after 4 weeks if it still holds. When they answer
@@ -202,6 +216,10 @@ changes, what to do, and how often it was right. The person reads five lines, an
   - A blocker that the page does not read, outside the product or in a tracker that it leaves out, makes wait as a
     request does, as long as it is open.
   - In lot 1, K3 is the kind that needs two trackers.
+  - K5 to K8 are computed over the work items of the whole product first. A sign that the whole does not show is looked
+    for in each tracker, and those that show it make one insight, over them alone, or one each where they do not show it together; the others
+    are not in it. Each insight gives the figure of each tracker that it covers. A theme or a type of two trackers is the same one as `product.md`
+    R27, its answers included, and R16 say.
 
 #### Bounds (lots 1 and 2)
 
@@ -222,6 +240,11 @@ changes, what to do, and how often it was right. The person reads five lines, an
     (`machine-learning.md` R65).
   - With several trackers, the line names those that were not checked. A kind that none of them allows is not counted
     among those that were checked (R4).
+  - K5 to K8 need the work items of the cache alone: they are there with the learning and its record off. Their line says
+    that a prediction needs 60 work items at least, in the whole product, or, until they are computed for the first time,
+    that HERMES is computing it.
+  - K7 and K8 need the themes or the types. Where the profile names neither, their line says "Not checked: the profile
+    names no theme nor criterion (key dependencies.themes).", with the link to that setting.
   - Without a label in `insights.postponed`, the line of K2 says that HERMES does not know which work items are put off,
     with the link to that setting.
   - The object belongs to the product: the `context` of a tracker may not hold it (`product.md` § Interfaces).
@@ -232,7 +255,8 @@ changes, what to do, and how often it was right. The person reads five lines, an
 
 #### The kinds
 
-Bounds in brackets are the lowest values accepted; the figures are those of decision 0020.
+Bounds in brackets are the lowest values accepted. The figures of K3 are those of decision 0020; those of K4 to K9 were
+measured with the conditions written here.
 
 | Kind | Nature | Lot | When it holds | What HERMES suggests | Right, against the control |
 |---|---|---|---|---|---|
@@ -240,12 +264,12 @@ Bounds in brackets are the lowest values accepted; the figures are those of deci
 | K2. The plan contradicts itself | fact | 1 | A work item is planned in a release that ends before the one of its open blocker; or its blocker is marked as postponed and it is not; or its blocker was closed without being done (`product.md` R12); or open work items wait for each other | "Move <item> after <blocker>, or remove the link." for the first; § The sentences of the facts gives the others | |
 | K3. Already done elsewhere | fact | 1 | Two work items of two trackers are the same work (`product.md` R21), one is done for a day or more, the other is open | "Take what was done in <item>, or close this one." | open 90 days later: 34 of 100 |
 | K4. The release holds too much | predicts | 2 | The corrected chance of the due date (`machine-learning.md` R65) is under 50 % | "Move <n> work items to the next release, or the date to <P85>": the smallest number that brings the chance to 85 %, taken from the end of the order of "To do", among those that hold nothing in this release | late 69 of 100 under 33 %, 52 from 33 to 49 %, 34 from 50 % on |
-| K5. The open work grows | predicts | 2 | Over 12 weeks, the mean of what is opened minus what is closed, by week, is 2 standard errors or more above 0 | "Sort what comes in, or close what will not be done." | 89 of 100, 67 |
-| K6. Will not be done | predicts | 2 | 10 open work items or more have an age at which 15 % or fewer were closed within 180 days here; one insight for all | "Go through these <n> work items: close, or give them a release." | 94 of 100, 72 |
-| K7. A subject rises | predicts | 2 | A theme or a type has 4 new work items or more in 4 weeks, twice its mean of the 26 weeks before or more, with a probability under 1 % for that mean | "Look for one cause behind these <n> work items." | 71 of 100, 35 |
-| K8. A subject takes longer | predicts | 2 | Over 2 years, a theme or a type with 20 work items or more has a share done within 90 days lower than the others, by 3 standard errors or more | "Cut the work items of <subject> smaller, or plan them earlier." | 92 of 100, 68 |
-| K9. A work comes back | predicts | 2 | 3 work items or more, opened in 3 different fortnights within a year, have close texts (0.55 on the scale of decision 0019, to be measured again on that of `product.md` § Business rules) | "Automate <title>, or treat its cause." | 58 of 100, 0.3 |
-| K10. Unusual | predicts | 2 | A reason of `machine-learning.md` R28 holds, except the criterion that is missing, the blocker suggested and the item that looks finished, which are proposals and stay on their pages | that of the reason | its own gate |
+| K5. The open work grows | predicts | 2 | Over 12 weeks, the mean of what is opened minus what is closed, by week, is 2 standard errors or more above 0 | "Sort what comes in, or close what will not be done." | 78 of 100, 68 |
+| K6. Will not be done | predicts | 2 | 10 open work items or more, that nobody planned, have an age at which 15 % or fewer were done within 180 days here; one insight for all | "Go through them: close them, or give them a release." | 93 of 100, 75 |
+| K7. A subject rises | predicts | 2 | A theme or a type has 4 new work items or more in 4 weeks, twice its mean of the 26 weeks before or more, with a probability under 1 % for that mean | "Look for one cause behind these <n> work items." | 66 of 100, 43 |
+| K8. A subject takes longer | predicts | 2 | Over 2 years, a theme or a type with 20 work items or more has a share done within 90 days lower than the others, by 3 standard errors or more | "Cut the work items of <subject> smaller, or plan them earlier." | 87 of 100, 72 |
+| K9. A work comes back | predicts | 2 | Not shown: right less than once in two. 3 work items or more, opened in 3 different fortnights within a year, have close texts | | 39 of 100, 1 |
+| K10. Unusual | predicts | 2 | A reason of `machine-learning.md` R28 holds, except the criterion that is missing, the blocker suggested and the item that looks finished, which are proposals and stay on their pages | that of the reason | its own gate; comes with those reasons (#221) |
 
 - "In progress" is a workflow state of the queues "development" to "almost finished" (`work-queues.md` R2).
 - "Postponed" is a label of the key `insights.postponed`, none by default, compared without case.
@@ -283,13 +307,59 @@ Bounds in brackets are the lowest values accepted; the figures are those of deci
   33 to 49 % (209), and 34 [30; 38] from 50 % on (345), which is the measure without the sign. HERMES gives the measure
   of the band that the chance falls in. The band from 33 to 49 % is the least sure. On the due dates that GitHub gives
   today, which some projects moved since, the same three are 53, 42 and 33 times of 100 (335 releases of 38 projects).
-- K5 and K6 are not computed for a project whose oldest work items were not read.
+- **K5 to K8 read the cache**: when each work item was opened and closed, its labels of today, its release. A refresh reads
+  every work item of a project, closed ones included, so that nothing of the past is missing. One without a day of
+  opening is not counted; one closed on an unknown day counts as closed since it was opened.
+- **K5**: a week is 7 days, the last one ending on the day of the check, and the project has its first work item 12 weeks
+  ago at least. Closed counts whatever the reason. The statement, "it still grows", came true when more was opened than
+  closed over the next 12 weeks. It is replayed every 12 weeks.
+- **K6**: of the work items that reached an age here, 180 days ago or more, the share done within the next 180 days, one
+  closed without being done (`product.md` R12) counting as not done. The age is the lowest one, by steps of 30 days from
+  180, from which on this share is 15 % or less at every age that 20 work items or more reached. **That nobody planned**:
+  without a release, not in progress, not marked as postponed: these were decided. The statement, "it will not be done",
+  is replayed once, 180 days ago, on every work item open that day, planned or not, the release of that day not being
+  known: the sign is an age from that one on, when 10 or more have it. It came true when the work item is not done since.
+- **A subject** of K7 and K8 is a theme (`dependencies.themes`), or a value of a criterion of the profile
+  (`categorisation.md` R1), such as its type, that says neither a state, a priority, an importance, an acceptance nor that
+  the work is put off or left out of "To do". Of two subjects whose work items are all in one, the one with more of them
+  is said; with the same ones, the more precise, whose name is longer.
+- **K7**: the 4 weeks end on the day of the check. The usual number is the mean of the 26 weeks before, for 4 weeks; the
+  probability is that of a Poisson law of that mean to give as many or more. A subject without any work item in these 26
+  weeks is new, and has no usual number: HERMES says nothing of it. The first work item of the project is 30 weeks old at
+  least. The statement, "it stays above its usual number", came true when more than that number came in the next 4 weeks.
+  It is replayed every 4 weeks. The control is made of the subjects with 4 new work items or more in 4 weeks that do not
+  show the sign: with quiet subjects in it, any sign would beat it.
+- **K8**: the work items are those opened in the 2 years that end 90 days before the check, so that each had its 90 days;
+  those closed without being done are left out, and the others, those without this subject, are 20 at least too. One at
+  least of the subject is open. The statement, "it is still slower", came true when the share done within 90 days of the
+  subject was lower than that of the others among the work items opened in the next year, 5 at least on each side. It is
+  replayed every year. The control is made of the subjects that were slower by less than 3 standard errors.
+- **A burst**: the work items opened on a day when one account opened 30 or more within an hour are left out of K5 and K7,
+  and the panel of the insight says which day.
 - K8 warns, in its origin, that the labels are those of today: a label put on because the work dragged on makes its
   subject look slower than it is.
-- What each kind changes, before R5 can use the trials: K1, the number of work items held; K2 and K3, the work items
-  concerned; K5, the open work in 12 weeks at this pace; K6, the share of the open work; K7, the new work items
-  expected in the next 4 weeks, beside the usual number; K8, the share done within 90 days, beside that of the others;
-  K9, how many a year.
+- **What K5 to K8 change, and weigh** (R5): K5, the open work in 12 weeks at this pace; it weighs what the 12 weeks added.
+  K6, its share of the open work; it weighs its work items. K7, the new work items expected in the next 4 weeks, 2.5 times
+  the usual number, which is what followed the sign on public projects; it weighs those of the last 4 weeks. K8, how many
+  more would have been done within 90 days at the pace of the others; it weighs its open work items. The figure that "Not
+  useful" watches (R11) is the weight, and for K8 the points between the two shares.
+- The measures of K5 to K8 are those of 32 public projects and 87,016 work items, read by the conditions above on
+  2026-12-30; an interval is at 95 %, by projects drawn again. A public project has no profile: its subjects are its labels,
+  less those whose name says a state, a priority, a wait, a review, a size, a call for help or a planned release. These
+  files name no author either: a burst was read over all accounts together.
+
+  | Kind | With the sign | Without it | Decision 0020, on 8 to 16 projects |
+  |---|---|---|---|
+  | K5 | 186 of 237, 78 of 100 [70; 85] | 637 of 937, 68 [63; 73] | 89 [73; 95], 67 |
+  | K6 | 10,289 of 11,043, 93 [86; 97] | 2,456 of 3,259, 75 [64; 84] | 94 [91; 97], 72 |
+  | K7 | 885 of 1,332, 66 [60; 72] | 1,607 of 3,703, 43 [42; 45] | 71 [67; 74], 35 |
+  | K8 | 202 of 232, 87 [82; 92] | 240 of 334, 72 [69; 76] | 92 [85; 97], 68 |
+
+- **K9 did not pass.** Decision 0020 gave 58 of 100, on a closeness that HERMES does not have. With the one of
+  `product.md` § Business rules, the bar was chosen on 8 projects, 0.65, where the sign was right 15 times of 25, then read
+  once on 24 others: another work item as close came within 90 days 66 times of 168, 39 of 100 [32; 45], for 1 of 100
+  without the sign. What it finds is real, such as the checklist of each release or the same crash, but it comes back
+  later than that as often as not.
 
 #### The sentences of the facts
 
@@ -321,11 +391,32 @@ number of the others.
 | K4, no release follows | the same | the same | Take #12, #15 out of it: its chance becomes 85 %. Or move its due date to 2027-04-11. |
 | K4, half of the work is not enough | the same | … Taking work out is not enough: without the 4 work items that could move, its chance would be 46 %. | Move its due date to 2027-04-11. |
 | K4, no date within 10 years | the same | As planned, its cautious date is more than 10 years away. | Take work out of it, or give it another due date. |
+| K5 | The open work grows: 38 work items opened in 12 weeks, 21 closed. | At this pace, 142 work items will be open in 12 weeks, for 125 today. | Sort what comes in, or close what will not be done. |
+| K6 | 34 open work items that nobody planned are 14 months old or more: at that age, 6 of 100 were done within the next 6 months here. | They are 41 % of the open work. | Go through them: close them, or give them a release. |
+| K7 | "login" rises: 8 new work items in 4 weeks, for 1.5 usually. | Expect about 4 more in the next 4 weeks. | Look for one cause behind these 8 work items. |
+| K8 | "reports" takes longer: 28 % of its work items are done within 90 days, for 64 % of the others. | At the pace of the others, 15 more of its 42 work items of the last 2 years would have been done within 90 days. | Cut the work items of "reports" smaller, or plan them earlier. |
 
 The release is a link to its page, and bears the name of its tracker when the product has several, on the buttons too: the
 releases of one version often have the same name in each tracker.
 
-"Where this comes from" says that the chance is the one of the page of the release, with the link to it, which compares
+Over several trackers (R15), the fact of a K5 to K8 ends with the figure of each: "By tracker: +12 in hermes, +5 in
+kairos." for K5, what was opened less what was closed; the number of work items for K6 and K7; the share for K8.
+
+"Where this comes from" of K5 to K8 starts with what was counted:
+
+- K5: "Counted by week: over these 12 weeks, more was opened than closed, beyond chance."
+- K6: "Of the 63 work items that reached 14 months here, 4 were done within the 180 days that followed. Those in a
+  release, in progress or put off are not counted." An age is in months of 30 days.
+- K7: "Usually: the mean of the 26 weeks before. By chance, so many would come less than once in 100. The labels are those
+  of today."
+- K8: "Over the work items opened in the 2 years that end 90 days ago: 12 of 42 of this subject, 88 of 137 of the others.
+  The labels are those of today: one put on because the work dragged on makes its subject look slower than it is."
+- K5 and K7, after a burst: "Not counted: what one account opened in a burst on 2026-12-01."
+
+Then come the work items: the oldest first for K6, those that rise for K7, the open ones of the subject for K8, none for
+K5.
+
+"Where this comes from" of K4 says that the chance is the one of the page of the release, with the link to it, which compares
 the release as it is with what HERMES suggests ("What if"), then the work items to move. Where the links were not read
 (R17), it says that HERMES does not know what waits for what, and to check before moving.
 
@@ -341,15 +432,21 @@ wait for: one change then ends the insight for all of them.
 | K2, postponed | 'Mark #9 "deferred"'; "Take #8 up again" for several | the label to add; the label to remove |
 | K2, not done, and a circle | "Remove the link", for each work item that waits | the box of its blocker, not ticked (`backlog.md` R13) |
 | K3 | "Close app#12" | its state, closed (`backlog.md` R22); its links and the rest stay |
-
 | K4 | "Move 4 work items to 1.5.0", or "Move #12 to 1.5.0"; "Take 4 work items out of 1.4.0" | on "Work items", the list of the release, those work items ticked, and the release of the form of the selection (`backlog.md` R11) |
 | K4 | "Move the due date of 1.4.0 to 2027-04-11" | on "Releases", the form of the release, above the list, with this due date (`backlog.md` R17) |
+| K5 | "Open the open work items" | nothing: on "Work items", the open ones |
+| K6 | "Tick these 34 work items", or "Tick the 50 oldest" from 51 on | on "Work items", the open ones, with these ticked, for the release of the form of the selection (`backlog.md` R11), left to choose |
+| K7, K8 | 'Open the work items "login"', for each tracker that has some | nothing: on "Work items", the open ones with this label |
 
 "Remove the link" stands in "Where this comes from", beside each work item that waits directly for another one of the
 insight, whatever the fact, when the form can remove the link: HERMES may write descriptions there, and that of the work
 item names the blocker, of the same tracker. The panel is open when it holds the only buttons. Where no form can be sent
 (R10), the link "Open #8 in the tracker" takes the place of the button; for K2, not done, and a circle, it stands above
 the panel and leads to the first work item that waits.
+
+K6 ticks the work items of the trackers that HERMES may write to; without one, or without the right, the link to the list
+takes the place of its button. No form closes several work items at once: each line of the list leads to the form that
+closes one.
 
 #### Where an insight is shown
 
@@ -358,12 +455,14 @@ the panel and leads to the first work item that waits.
 | "To do" | K1, K2 except a release that ends before, K3 |
 | "Releases" | K2, a release that ends before; K4 |
 | the page of a release (`forecast.md` R17) | its own K4, and the facts that are about a work item of this release, or concern one |
-| the page of a product release (`product.md` R67) | those that are about a work item that it counts, or concern one |
-| the report of a theme (`themes.md` R8) | those that are about a work item of this theme, or concern one |
-| the page of a subject (`product.md` R64) | those that are about a work item of this subject, or concern one |
-| "Themes" | none in lot 1: it holds the themes, which K7 and K8 are about |
-| "Product" (`product.md` R44) | those about work items of two trackers or more |
+| the page of a product release (`product.md` R67) | K1 to K3 that are about a work item that it counts, or concern one |
+| the report of a theme (`themes.md` R8) | K1 to K3 that are about a work item of this theme, or concern one; its own K7 and K8 |
+| the page of a subject (`product.md` R64) | K1 to K3 that are about a work item of this subject, or concern one; its own K7 and K8 |
+| "Themes" | K7 and K8 about a theme |
+| "Product" (`product.md` R44) | those about work items of two trackers or more, a K5 to K8 that covers two or more included |
 | the weekly report (`weekly-report.md` R1) | all |
+
+K5 and K6 are about the open work as a whole: "To do", which is a list to follow, does not hold them, nor a K7 or a K8.
 
 #### Example
 
@@ -375,12 +474,13 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 
 ### Errors and edge cases
 
-- *First start, or a project of under 60 work items*: only the facts are computed. The line of a kind that predicts says
+- *First start, or a project of under 60 work items*: only the facts are computed. For K5 to K8, the 60 work items are
+  those of the whole product. The line of a kind that predicts says
   "Not checked: a prediction needs 60 work items at least."
 - *A tracker could not be read*: its insights keep the day of its last reading. One that was never read is named after
   the day: "Read in the trackers on 2026-03-18, without web".
-- *A burst of imported work items* (lot 2): a day with 30 new work items or more by the same account within an hour is
-  left out of K5 and K7, and said in the origin.
+- *A burst of imported work items*: a day with 30 new work items or more by the same account of a tracker within an hour
+  is left out of K5 and K7, and said in the origin.
 - *A cycle of blockers*: K1 counts each work item once. The cycle itself is a K2: "These <n> work items wait for each
   other."
 - *A hundred insights in force*: the page shows 5 and folds the rest; no page shows more than its bound.
@@ -409,30 +509,41 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 ### Success criteria
 
 - R1, R2, R4: the page, its five parts, its empty state, its bound (`InsightsPageTest.kt::showsTheHeaviestFirst`,
-  `InsightsPageTest.kt::showsTheFiveParts`, `InsightsPageTest.kt::saysThatThereIsNothing`).
+  `InsightsPageTest.kt::showsTheFiveParts`, `InsightsPageTest.kt::saysThatThereIsNothing`); what K5 to K8 counted
+  (`TrendsPageTest.kt::saysWhatItCounted`, `TrendsPageTest.kt::saysItInFrench`).
 - R3: two at most by page, three in the report (`InsightsPageTest.kt::showsTwoOnAPage`,
   `InsightsPageTest.kt::showsOnAPageWhatItHolds`, `InsightsPageTest.kt::showsNoBlockToWhoMayNotSee`,
-  `InsightsPageTest.kt::showsTheTrackersOfThePage`, `InsightsPageTest.kt::keepsThePageWithoutTheBlock`; in the report, `InsightsPageTest.kt::proposesThreeInsights`).
+  `InsightsPageTest.kt::showsTheTrackersOfThePage`, `InsightsPageTest.kt::keepsThePageWithoutTheBlock`), the pages of a
+  subject that rises or takes longer (`TrendsPageTest.kt::showsASubjectWhereItIs`; in the report, `InsightsPageTest.kt::proposesThreeInsights`).
 - R5: the heaviest first on the page (`InsightsPageTest.kt::showsTheHeaviestFirst`); the order by the number of work
   items, the same twice (`InsightWeightTest.kt::ordersByWhatItChanges`, `InsightWeightTest.kt::isReproducible`); what
-  changes the chance of a release first (`InsightWeightTest.kt::putsTheChancesFirst`); later in lot 2, the second rank.
+  changes the chance of a release first (`InsightWeightTest.kt::putsTheChancesFirst`); one subject that rises and one that
+  takes longer before the rest (`InsightWeightTest.kt::saysOneSubjectBeforeTheRest`); later in lot 2, the second rank.
 - R6: an insight leaves and joins another (`InsightsTest.kt::leavesWhenItNoLongerHolds`,
   `InsightsTest.kt::joinsTwoFacts`); the first day that it was seen is kept, and the changes of the cache are counted
   (`StorageTest.kt::keepsTheFirstDayOfAnInsight`, `StorageTest.kt::countsTheChangesOfTheCache`); a change computes them
   again, and the page says since when (`InsightsPageTest.kt::followsTheCache`, `InsightsPageTest.kt::saysSinceWhen`); a
   release pointed out stays until its work or its date changes
-  (`LateReleasesPageTest.kt::keepsAReleaseWhileItIsReadAgain`), and the signs follow the past of the releases by
+  (`LateReleasesPageTest.kt::keepsAReleaseWhileItIsReadAgain`), a K5 to K8 until its work items do
+  (`TrendsPageTest.kt::leavesWhatHasChanged`), what predicts is computed in its budget
+  (`InsightsBudgetTest.kt::replaysTenTrackersInTime`), and the signs follow the past of the releases by
   themselves (`LateReleasesPageTest.kt::followsThePastOfTheReleases`).
 - R7, R8, R9: a sign with the control's score is not shown; under 20 cases, the public measure is said
   (`InsightGateTest.kt::hidesASignNoBetterThanItsControl`, `InsightGateTest.kt::saysThePublicMeasure`); the past
   releases on which K4 is replayed (`CorrectedDatesTest.kt::saysWhichChancesHeld`); the page says what each figure rests
   on, and why a kind is hidden (`LateReleasesPageTest.kt::saysWhatToMove`,
   `LateReleasesPageTest.kt::saysWhyAKindIsHidden`).
+- R7, R8, R9: K5 to K8, each replayed as its condition is written, on the days it says, with its control
+  (`TrendsTest.kt::replaysWhatGrows`, `TrendsTest.kt::replaysWhatIsNotDone`, `TrendsTest.kt::replaysWhatRises`,
+  `TrendsTest.kt::replaysWhatTakesLonger`); the past of the product replaces the public measure from 20 cases, and hides a
+  kind alone (`TrendsPageTest.kt::hidesTheKindThatIsNotRight`); each is said for 100 cases of the public projects
+  (`TrendsPageTest.kt::saysWhatItCounted`).
 - R10: the form is filled, nothing is written before it is sent, the link takes the place of the button
   (`InsightsPageTest.kt::opensTheFormFilled`, `InsightsPageTest.kt::writesNothingByItself`,
   `InsightsPageTest.kt::leadsToTheTrackerThatItCannotWrite`,
   `InsightsPageTest.kt::showsNoBlockToWhoMayNotSee`); the two forms of K4, and the right that each asks for
-  (`LateReleasesPageTest.kt::fillsTheFormsOfARelease`, `LateReleasesPageTest.kt::givesTheButtonsOfTheRole`).
+  (`LateReleasesPageTest.kt::fillsTheFormsOfARelease`, `LateReleasesPageTest.kt::givesTheButtonsOfTheRole`); the lists
+  and the ticks of K5 to K8 (`TrendsPageTest.kt::opensTheWorkItemsToLookAt`).
 - R11, R12: the three answers, the kind that folds (`InsightAnswerTest.kt::comesBackAfterFourWeeks`,
   `InsightAnswerTest.kt::neverRepeatsADismissal`, `InsightAnswerTest.kt::foldsAKindRarelyFollowed`); the last answer to
   each insight is kept (`StorageTest.kt::keepsTheLastAnswerToEachInsight`); what the page makes of them
@@ -445,10 +556,12 @@ On the suite, on the morning of 2026-12-26, K1 gives:
 - R15: `InsightsTest.kt::readsTheLinksOfTheProduct`, `InsightsPageTest.kt::followsTheLinksBetweenTrackers`,
   `InsightsTest.kt::groupsTheTrackers`, `InsightsTest.kt::hidesTheKindsOfSeveralTrackers`; the page over several
   trackers (`InsightsPageTest.kt::coversTheTrackers`), and a release named with its own
-  (`LateReleasesPageTest.kt::namesTheTrackerOfARelease`).
+  (`LateReleasesPageTest.kt::namesTheTrackerOfARelease`); a sign of the whole product, and one that a tracker shows alone
+  (`TrendsTest.kt::readsTheProductThenItsTrackers`, `TrendsPageTest.kt::givesTheFigureOfEachTracker`).
 - R17: the page is the same without learning (`InsightsPageTest.kt::worksWithoutLearning`); what was not checked
   (`InsightsPageTest.kt::saysWhatWasNotChecked`, `InsightsPageTest.kt::followsTheLinksBetweenTrackers`,
-  `InsightsTest.kt::saysWhyTheLinksAreNotKnown`, `LateReleasesPageTest.kt::saysWhyNothingIsPredicted`); the kinds that
+  `InsightsTest.kt::saysWhyTheLinksAreNotKnown`, `LateReleasesPageTest.kt::saysWhyNothingIsPredicted`,
+  `TrendsPageTest.kt::saysWhyNothingIsPredicted`); the kinds that
   the profile hides (`InsightsTest.kt::hidesTheKindsOfSeveralTrackers`); the keys and their bounds
   (`ProfileTest.kt::readsWhatTheInsightsWatch`).
 - R18: each kind has one test where it holds and one just under its threshold: K1
@@ -462,7 +575,13 @@ On the suite, on the morning of 2026-12-26, K1 gives:
   `SignsTest.kt::movesNothingWhenItIsNotEnough`); what it promises is what "What if" answers
   (`LateReleasesPageTest.kt::saysWhatToMove`); its other sentences
   (`LateReleasesPageTest.kt::saysWhenMovingIsNotEnough`), with the tracker of the release
-  (`LateReleasesPageTest.kt::namesTheTrackerOfARelease`). `InsightsTest.kt::everyPredictingKindHasAControl`.
+  (`LateReleasesPageTest.kt::namesTheTrackerOfARelease`). `InsightsTest.kt::everyPredictingKindHasAControl`. K5
+  (`TrendsTest.kt::saysThatTheOpenWorkGrows`), K6 (`TrendsTest.kt::saysWhatWillNotBeDone`,
+  `TrendsTest.kt::leavesOutWhatIsPlanned`), K7 (`TrendsTest.kt::saysThatASubjectRises`,
+  `TrendsTest.kt::saysTheMostPreciseSubject`), K8 (`TrendsTest.kt::saysThatASubjectTakesLonger`); a burst
+  (`TrendsTest.kt::leavesOutABurst`, `TrendsPageTest.kt::saysWhichDayIsLeftOut`); what a subject is (`TrendsTest.kt::readsTheSubjectsOfAWorkItem`); their sentences,
+  their weight and their pages (`TrendsPageTest.kt::saysWhatItCounted`,
+  `TrendsPageTest.kt::showsASubjectWhereItIs`); their budget (`InsightsBudgetTest.kt::replaysTenTrackersInTime`).
 
 Acceptance, by the owner:
 
@@ -490,14 +609,18 @@ Acceptance, by the owner:
   - `InsightAnswers.kt`: later, not useful, rarely followed (R11, R12), and in lot 2 what came of it (R13);
   - `Signs.kt`: `holdsTooMuch`, K4 for a release whose chance is given, which looks for the fewest work items by halves,
     as less work never ends later (`machine-learning.md` R49), and `publicLate`, what it was worth on public projects;
-    K5 to K10 later in lot 2;
+  - `Trends.kt`: `trends`, K5 to K8 over the work items of the product, then of each tracker (R15), and
+    `trendReplays`, which asks the same functions about past days; `subjectReader`, what a label says that a work item
+    is about;
   - `InsightGate.kt`: `Reliability`, how often a kind was right with its sign and without it, whose `passes` is the
     gate, and `reliability`, which chooses between the past of the project and the public measure (R7 to R9);
+    `publicWorth` in `Trends.kt` holds that of K5 to K8;
   - `InsightWeight.kt`: `byWeight`, the order of R5.
 - `app/InsightSigns.kt` draws the signs in the background, tracker by tracker: `Signs.compute` reads the releases and
   their corrected dates as the page "Releases" does, and asks `Releases.scenario`, which "What if" reads, for each
   number of work items tried. What it gave is kept in memory until the cache, the day or the past changes. The replay
-  reads the chances that `Past.chancesHeld` gives (`machine-learning.md` § The corrected dates, as built).
+  reads the chances that `Past.chancesHeld` gives (`machine-learning.md` § The corrected dates, as built). K5 to K8 are
+  replayed and computed there too, in one pass over the work items of the product.
 - A kind reads the state of a day and never the clock, so the replay calls the same code as the page.
 - The core gives data, without a sentence: `app/InsightsPage.kt` writes them in the language of the pages. It holds the
   page and the block that the other pages show.
@@ -516,8 +639,9 @@ The local database has two tables for the insights (`storage.md` § Data model a
   given; a row without a subject is the "Show again" of a kind (R12). In lot 2, the forecast of the day joins it (R13).
 
 The subject is made of the fact and of what the insight is about: the address of the tracker, the project and the number
-of each work item, a theme or a release. Nothing is added to the learning base: the replay reads what it holds, or the
-cache when the record is off.
+of each work item, a theme or a release. Nothing is added to the learning base: K4 is replayed on the past
+releases that it holds, K5 to K8 on the cache. The subject of a K5 or a K6 is its trackers, and that of a K7 or a K8 has the
+name of the theme or of the type too: which work items they list changes from day to day, and an answer must hold.
 
 ### Interfaces
 
@@ -527,7 +651,7 @@ cache when the record is off.
 | `perPage` | insights at most on another page than the report (R3), 0 for none | 2 | 0 to 5 |
 | `holdsAtLeast` | open work items held (K1) | 3 | 2 to 50 |
 | `postponed` | labels that mean "postponed" (K2) | none | |
-| `hidden` | kinds never shown, `K1` to `K4` today | none | |
+| `hidden` | kinds never shown, `K1` to `K8` | none | |
 
 | Route | What it reads | What it answers |
 |---|---|---|
@@ -539,7 +663,8 @@ The form of a work item (`backlog.md` R8) takes from an insight `from=insights`,
 what it fills in, `fill-` before the name of the field: `fill-state`, `fill-milestone`, `fill-closing`, `fill-addLabels`
 (a label of `insights.postponed`), `fill-removeLabels` (a label that the work item has), and `fill-unblock` (a blocker).
 The two pages that K4 opens take `from=insights` too. `GET /work-items` reads with it `select`, repeated, the work items
-ticked, and `fill-milestone`, the release of the form of the selection, or "-" for none; `GET /milestones` reads `edit`,
+ticked, and `fill-milestone`, the release of the form of the selection, or "-" for none, which the button of K6 leaves
+to choose; `GET /milestones` reads `edit`,
 the ID of the release whose form it shows above the list, and `fill-dueDate`, a day. What the page does not offer is
 left out, and the form sent brings back to `/insights`.
 
@@ -547,12 +672,12 @@ left out, and the form sent brings back to `/insights`.
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R4, R10, R14 | `app/InsightsPage.kt`, `app/ReleasePage.kt`, `app/BacklogEdit.kt`, `app/ToDoView.kt`, `app/MilestonesPage.kt`, `app/BacklogPage.kt`, `app/ThemesPage.kt`, `app/SubjectPage.kt`, `app/ProductPage.kt`, `app/ReportPage.kt` | `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `ReportPageTest.kt` |
+| R1 to R4, R10, R14 | `app/InsightsPage.kt`, `app/ReleasePage.kt`, `app/BacklogEdit.kt`, `app/ToDoView.kt`, `app/MilestonesPage.kt`, `app/BacklogPage.kt`, `app/ThemesPage.kt`, `app/SubjectPage.kt`, `app/ProductPage.kt`, `app/ReportPage.kt` | `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `ReportPageTest.kt`, `TrendsPageTest.kt` |
 | R5 | `core/insights/InsightWeight.kt` | `InsightWeightTest.kt`, `InsightsBudgetTest.kt` |
-| R6 | `app/Insights.kt`, `app/InsightSigns.kt`, `storage/LocalStore.kt` | `InsightsTest.kt`, `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `StorageTest.kt` |
-| R7 to R9 | `core/insights/InsightGate.kt`, `core/learning/CorrectedDates.kt`, `app/InsightSigns.kt` | `InsightGateTest.kt`, `CorrectedDatesTest.kt`, `LateReleasesPageTest.kt` |
+| R6 | `app/Insights.kt`, `app/InsightSigns.kt`, `storage/LocalStore.kt` | `InsightsTest.kt`, `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `TrendsPageTest.kt`, `StorageTest.kt` |
+| R7 to R9 | `core/insights/InsightGate.kt`, `core/insights/Trends.kt`, `core/learning/CorrectedDates.kt`, `app/InsightSigns.kt` | `InsightGateTest.kt`, `TrendsTest.kt`, `CorrectedDatesTest.kt`, `LateReleasesPageTest.kt`, `TrendsPageTest.kt` |
 | R11 to R13 | `core/insights/InsightAnswers.kt`, `storage/LocalStore.kt`, `app/InsightsPage.kt` | `InsightAnswerTest.kt`, `StorageTest.kt`, `InsightsPageTest.kt` |
-| R15 to R18 | `core/insights/Insight.kt`, `core/insights/Facts.kt`, `core/insights/Signs.kt`, `app/InsightSigns.kt` | `InsightsTest.kt`, `InsightKindsTest.kt`, `SignsTest.kt`, `InsightsPageTest.kt`, `LateReleasesPageTest.kt` |
+| R15 to R18 | `core/insights/Insight.kt`, `core/insights/Facts.kt`, `core/insights/Signs.kt`, `core/insights/Trends.kt`, `app/InsightSigns.kt` | `InsightsTest.kt`, `InsightKindsTest.kt`, `SignsTest.kt`, `TrendsTest.kt`, `InsightsPageTest.kt`, `LateReleasesPageTest.kt`, `TrendsPageTest.kt` |
 
 ### Decisions and pitfalls
 
@@ -563,7 +688,7 @@ left out, and the form sent brings back to `/insights`.
 - **Two thresholds in the gate, the control and one in two** (2026-12-26). The two in three first considered would have
   dropped the work that comes back (58 of 100), which is almost 200 times its control.
 - **The dismissal has a memory, with a way back** (2026-12-26): a figure that grows by half is a new fact.
-- **Counts rather than models** (2026-12-26): K5 to K9 pass with means, proportions and close texts. A model would have
+- **Counts rather than models** (2026-12-26): K5 to K8 pass with means and proportions. A model would have
   to beat them.
 - **An insight is not a proposal.** A proposal fills a field of one work item (`machine-learning.md` R29 to R31, R51 to
   R53) and stays where the field is. An insight is about the steering.
@@ -626,6 +751,28 @@ left out, and the form sent brings back to `/insights`.
   be true. On a tracker of 5,000 work items, with 500 left in one release and 90 past releases, the signs took 0.2 s.
 - **Whole releases only, and those of a tracker** (2026-12-30, #256): the work items of a product release are in several
   trackers, whose forms cannot move them at once. Its K4 comes later in lot 2.
+- **K5 to K8 were measured again with their written conditions** (2026-12-30, #256). The scripts of decision 0020 are
+  lost, and its table left choices open: the days of the replay, the control, the smallest numbers. Read on 32 projects
+  instead of 8 to 16, K6 to K8 give the same order of figures; K5 gives 78 of 100 and not 89, still above its control for
+  certain. HERMES shows what the shipped code does, not the better figure. With every label as a subject, "stale" and
+  "waiting for" included, K7 gave 68 of 100, 43 without the sign, and K8 89 and 71: a label put on what drags on proves
+  little, and these are not the figures shown.
+- **K9 is not built** (2026-12-30, #256): a kind right 39 times of 100 fails the second threshold of the gate. Set aside:
+  counting a return within a longer time chosen after reading the figures, which only new projects could confirm.
+- **From 6 months on, and nothing that was decided** (2026-12-30, #256, K6): on 7 of the 32 projects, the rule held from an
+  age of 30 to 90 days, and the insight was the whole open work. "Will not be done" is not said of a month-old work item.
+  A release, a start or a "postponed" label is the answer that the insight asks for: it ends it.
+- **Closed without being done is not done** (2026-12-30, #256, K6): counted as done, a clean-up that follows the suggestion
+  would make the sign wrong, and hide it.
+- **The control has the size of the sign** (2026-12-30, #256, K7, K8): a quiet subject almost never rises. With all of them
+  as a control, K7 had 21 of 100 in place of 43, and nothing could fail.
+- **One kind of subject for K7 and K8** (2026-12-30, #256): a type is one criterion among those of the profile, under the
+  name that the team gives it. Asking for a criterion named "Type" would be a rule of one team.
+- **One subject of each kind before the rest** (2026-12-30, #256): on an invented project of 300 work items with every
+  trouble at once, two subjects that rise took the places left by the other signs, and a fact was folded away. On the 32
+  public projects, one shows nine subjects that take longer.
+- **The page of insights, not "To do"** (2026-12-30, #256): K5 and K6 weigh tens of work items, and would take the two lines
+  that "To do" has from the work item to take first.
 - **The demo holds an insight** (2026-12-27, #273): its work item 8 holds three others. A page that says "Nothing to
   point out" shows nobody what it is for.
 
@@ -636,7 +783,7 @@ with the corrected dates; five insights on their page and two on another.
 
 ### Impacts on existing specs
 
-Those of lot 1 and of K4 are reported (`backlog.md` R11, R12, R15, R17; `machine-learning.md` § The corrected dates, as
+Those of lot 1 and of K4 to K8 are reported (`backlog.md` R11, R12, R15, R17; `themes.md` R4, R8; `machine-learning.md` § The corrected dates, as
 built). Still to come:
 
 - [`machine-learning.md`](machine-learning.md): R28 (its reasons feed K10, and its list leaves the report and "To do"),

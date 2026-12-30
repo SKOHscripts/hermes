@@ -9,6 +9,7 @@ import com.skohscripts.hermes.core.dependencies.sectionFormat
 import com.skohscripts.hermes.core.insights.ANSWERS_READ
 import com.skohscripts.hermes.core.insights.Answered
 import com.skohscripts.hermes.core.insights.Fact
+import com.skohscripts.hermes.core.insights.Growth
 import com.skohscripts.hermes.core.insights.Insight
 import com.skohscripts.hermes.core.insights.InsightAnswer
 import com.skohscripts.hermes.core.insights.InsightItem
@@ -16,8 +17,14 @@ import com.skohscripts.hermes.core.insights.InsightKind
 import com.skohscripts.hermes.core.insights.LATER_DAYS
 import com.skohscripts.hermes.core.insights.LateRelease
 import com.skohscripts.hermes.core.insights.LinksUnread
+import com.skohscripts.hermes.core.insights.NeverDone
 import com.skohscripts.hermes.core.insights.Reliability
+import com.skohscripts.hermes.core.insights.Rise
 import com.skohscripts.hermes.core.insights.SIGN_ITEMS
+import com.skohscripts.hermes.core.insights.Slow
+import com.skohscripts.hermes.core.insights.Trend
+import com.skohscripts.hermes.core.insights.namesSubjects
+import com.skohscripts.hermes.core.insights.publicWorth
 import com.skohscripts.hermes.core.insights.putsAside
 import com.skohscripts.hermes.core.insights.rarelyFollowed
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
@@ -82,6 +89,9 @@ internal fun String.fromInsights(): String = this + (if ('?' in this) "&" else "
 private const val LISTED = 20
 private const val NAMED = 5
 
+/** The work items that a button ticks at most: they stand in an address, which the server reads up to 8 KB. */
+private const val TICKED = 50
+
 /** The longest reason kept with an answer (insights R11). */
 private const val REASON_LENGTH = 500
 
@@ -95,9 +105,10 @@ private val PLACE = Regex("""\{(\d+)\}""")
 
 /**
  * A button of an insight (insights § What each button opens): what it says, the work item whose form it opens, or [at] which page it
- * opens that of a release, and the fields that HERMES fills in there; `null` when that cannot be changed so.
+ * opens that of a release, and the fields that HERMES fills in there; `null` when that cannot be changed so. The address of a [list] of work items
+ * to look at is what it opens without a form, or in its place.
  */
-private class Act(val label: String, val item: InsightItem?, val fill: List<Pair<String, String>>?, val at: FormPage? = null)
+private class Act(val label: String, val item: InsightItem?, val fill: List<Pair<String, String>>?, val at: FormPage? = null, val list: String? = null)
 
 /** The page of the tracker [of], at that [address], that holds a form about a release, in its element [id], and the right that it [needs]. */
 private class FormPage(val of: Reached, val address: String, val id: String, val needs: Permission)
@@ -130,14 +141,24 @@ private class Sight(
 
     fun ofRare(kind: InsightKind): List<Pointed> = inSight.filter { it.kind == kind }
 
-    /** The trackers where [kind] could not be checked, each with the reason (R17); what predicts is not until the signs are drawn. */
-    fun unchecked(kind: InsightKind): List<Pair<Reached, Enum<*>>> = when {
+    /** The trackers where [kind] could not be checked, `null` for the whole product, each with the reason (R17); what predicts is not until the signs are drawn. */
+    fun unchecked(kind: InsightKind): List<Pair<Reached?, Enum<*>>> = when {
         kind.needsLinks -> found.unread.toList()
+        kind in publicWorth -> listOfNotNull(
+            if (kind.needsSubjects && insights.trackers.none { it.profile.namesSubjects() }) SignUnread.NO_SUBJECT else if (found.read < SIGN_ITEMS) SignUnread.YOUNG else if (found.signed == null) SignUnread.COMPUTING else null,
+        ).map { null to it }
         kind.predicts -> insights.signs.trackers.mapNotNull { one -> (if (one.record?.project == null) SignUnread.NOT_RECORDED else if (found.signed == null) SignUnread.READING else found.signed.unread[one])?.let { one to it } }
         else -> emptyList()
     }
 
-    val checked: List<InsightKind> = insights.kinds.filter { kind -> unchecked(kind).size < (if (kind.predicts) insights.signs.trackers else insights.trackers).size }
+    val checked: List<InsightKind> = insights.kinds.filter { kind ->
+        val not = unchecked(kind)
+        if (kind in publicWorth) not.isEmpty() else not.size < (if (kind.predicts) insights.signs.trackers else insights.trackers).size
+    }
+
+    /** What [kind] was worth here where it did not pass its gate (R9), in a tracker, or `null` for the whole product. */
+    fun hidden(kind: InsightKind): List<Pair<Reached?, Reliability>> =
+        if (kind in publicWorth) listOfNotNull(found.signed?.notRight?.get(kind)?.let { null to it }) else if (kind.predicts) found.signed?.hidden.orEmpty().toList() else emptyList()
 
     /** The day that those [trackers] were read on, the oldest of theirs, and the names of those that never were (R1, § Errors). */
     fun readOn(trackers: Collection<Reached> = insights.trackers): String {
@@ -160,6 +181,7 @@ private class Sight(
     /** The buttons of [one] beside "Put aside" (§ What each button opens); those of a link to remove stand beside it, in the panel. */
     fun acts(one: Insight): List<Act> {
         one.release?.let { return acts(it, one.others) }
+        one.trend?.let { return acts(it, one) }
         val about = one.about.first()
         val alone = one.others.singleOrNull()
         return when (one.fact) {
@@ -172,7 +194,7 @@ private class Sight(
                 listOf(if (alone != null) Act(message("insight.do.putOff", "${alone.ref}", label), alone, listOf("addLabels" to label)) else Act(message("insight.do.takeUp", "${about.ref}"), about, listOf("removeLabels" to label)))
             }
             Fact.DONE_ELSEWHERE -> one.about.map { Act(message("insight.do.close", "${it.ref}"), it, listOf("closing" to "close")) }
-            Fact.TOO_MUCH -> emptyList()
+            Fact.TOO_MUCH, Fact.GROWS, Fact.NEVER_DONE, Fact.RISES, Fact.SLOW -> emptyList()
             // Without a link that can be removed here, the way is the tracker of the first one that waits.
             Fact.BLOCKER_NOT_DONE, Fact.CIRCLE -> if (links(one).any { address(it) != null }) emptyList() else listOf(Act("", one.others.firstOrNull() ?: about, null))
         }
@@ -192,6 +214,25 @@ private class Sight(
             Act(message("insight.do.date", release.named, "$day"), null, milestone?.let { listOf("edit" to "${it.id}", "fill-dueDate" to "$day") }, FormPage(of, keeping(listOfNotNull(of.name)), "filled", Permission.PROJECT_MANAGE))
         }
         return listOfNotNull(move, date)
+    }
+
+    /** The buttons of what K5 to K8 counted: the list of the work items to look at, with the oldest of a K6 ticked where HERMES may write. */
+    private fun acts(trend: Trend, one: Insight): List<Act> {
+        fun open(names: Collection<String?>, label: String? = null) = address(BacklogFilter(WorkItemState.OPEN, label = label, trackers = if (names.size == insights.trackers.size && label == null) emptyList() else names.filterNotNull()))
+        trend.subject?.let { subject ->
+            return one.others.filter { it.item.state == WorkItemState.OPEN }.flatMap { item -> item.subjects.filter { it.key == subject.key }.map { insights.of(item) to it.label } }.distinct()
+                .map { (of, label) -> Act(message("insight.do.openSubject", of.named(subject.name)), null, null, list = open(listOf(of.name), label)) }
+        }
+        val list = open(one.trackers)
+        val writable = one.others.filter { insights.of(it).tracker.writes }
+        if (writable.isEmpty()) return listOf(Act(message("insight.do.openWork"), null, null, list = list))
+        val ticked = writable.take(TICKED)
+        return listOf(
+            Act(
+                message(if (ticked.size < writable.size) "insight.do.tickOldest" else "insight.do.tick", ticked.size), null, ticked.map { "select" to insights.of(it).value(it.ref.number) },
+                FormPage(insights.of(ticked.first()), open(ticked.map { it.ref.tracker }.distinct()), "bulk-edit", Permission.WORK_ITEMS_WRITE), list,
+            ),
+        )
     }
 
     /** The state that starts [item]: the first one that feeds the queue "Development" among those that its form offers. */
@@ -224,6 +265,7 @@ private class Sight(
     /** The form that [act] opens (R10); `null` when nobody may send it: the link to the work item in its tracker then takes its place. */
     fun address(act: Act): String? {
         val page = act.at
+        if (page == null && act.list != null) return act.list.takeIf { mayAnswer }
         val of = page?.of ?: insights.of(act.item!!)
         if (act.fill == null || !mayAnswer || !of.tracker.writes || page != null && viewer != null && page.needs !in viewer.permissions) return null
         if (page != null) return "${page.address.fromInsights()}&${act.fill.formUrlEncode()}#${page.id}"
@@ -443,24 +485,33 @@ private fun FlowContent.checks(sight: Sight) {
             list.dd {
                 +message("insight.$kind.what", insights.settings.holdsAtLeast)
                 if (kind in sight.checked) {
-                    val hidden = if (kind.predicts) sight.found.signed?.hidden.orEmpty() else emptyMap()
+                    val hidden = sight.hidden(kind)
+                    val public = publicWorth[kind]
                     val shown = sight.found.insights.count { it.kind == kind }
-                    under { +listOfNotNull(if (kind.predicts) message("insight.$kind.public") else message("insight.isFact", sight.readOn()), message("insight.count", shown).takeIf { shown > 0 || hidden.isEmpty() }).joinToString(" ") }
-                    for ((one, worth) in hidden) under { +one.said(message(if (worth.oftenRight) "insight.hidden" else "insight.hidden.wrong", worth.sign.right, worth.sign.cases, worth.control.right, worth.control.cases)) }
+                    under { +listOfNotNull(if (public != null) message("insight.predicted", public.sign.of100.right, public.control.of100.right) else if (kind.predicts) message("insight.$kind.public") else message("insight.isFact", sight.readOn()), message("insight.count", shown).takeIf { shown > 0 || hidden.isEmpty() }).joinToString(" ") }
+                    for ((one, worth) in hidden) under { +of(one, message(if (worth.oftenRight) "insight.hidden" else "insight.hidden.wrong", *worth.said())) }
                 }
                 if (kind == InsightKind.K2 && kind in sight.checked && insights.settings.postponed.isEmpty()) under {
                     +message("insight.K2.noLabel")
                     settingLink(insights.trackers.first().profile, "insights.postponed", sight.viewer)
                 }
                 for ((one, why) in sight.unchecked(kind)) under {
-                    +one.said(message("insight.unchecked.$why", "$SIGN_ITEMS"))
-                    if (why == LinksUnread.NOT_DESCRIBED) settingLink(one.profile, "dependencies.headings", sight.viewer)
-                    if (why == SignUnread.NOT_RECORDED) settingLink(one.profile, "learning.record", sight.viewer)
+                    +of(one, message("insight.unchecked.$why", "$SIGN_ITEMS"))
+                    val key = when (why) {
+                        LinksUnread.NOT_DESCRIBED -> "dependencies.headings"
+                        SignUnread.NOT_RECORDED -> "learning.record"
+                        SignUnread.NO_SUBJECT -> "dependencies.themes"
+                        else -> null
+                    }
+                    if (key != null) settingLink((one ?: insights.trackers.first()).profile, key, sight.viewer)
                 }
             }
         }
     }
 }
+
+/** [text] as a page says it of the tracker [one], or of the whole product. */
+private fun of(one: Reached?, text: String): String = one?.said(text) ?: text
 
 /** An insight in its five parts, and its buttons (insights R2, R10, R11). */
 private fun FlowContent.insight(one: Pointed, sight: Sight) = section("card") {
@@ -493,6 +544,7 @@ private fun FlowContent.insight(one: Pointed, sight: Sight) = section("card") {
         open = acts.isEmpty()
         summary { +message("insights.origin") }
         insight.release?.let { chanceOrigin(it, insight.others, sight) }
+        insight.trend?.let { for (line in it.origin()) p { +line } }
         if (insight.items.isNotEmpty()) ul {
             for (item in insight.items.take(LISTED)) li {
                 div("actions") {
@@ -517,7 +569,21 @@ private fun FlowContent.insight(one: Pointed, sight: Sight) = section("card") {
 /** How often a kind that predicts was right with its sign and without it, here or on public projects (insights R8). */
 private fun worthText(worth: Reliability): String {
     val place = if (!worth.signHere) "public" else if (worth.controlHere) "here" else "control"
-    return message("insight.worth.$place", worth.sign.right, worth.sign.cases, worth.control.right, worth.control.cases)
+    return message("insight.worth.$place", *worth.said())
+}
+
+/** The numbers of a sentence that says what a kind was worth: those of the project as they are, those of the public projects for 100 cases (insights R8). */
+private fun Reliability.said(): Array<Any> = listOf(if (signHere) sign else sign.of100, if (controlHere) control else control.of100).flatMap { listOf(it.right, it.cases) }.toTypedArray()
+
+/** What K5 to K8 counted, at the start of "Where this comes from" (insights § The sentences of the signs). */
+private fun Trend.origin(): List<String> {
+    val counted = when (this) {
+        is Growth -> message("insight.GROWS.origin")
+        is NeverDone -> message("insight.NEVER_DONE.origin", reached, months, done)
+        is Rise -> message("insight.RISES.origin")
+        is Slow -> message("insight.SLOW.origin", done, read, othersDone, othersRead)
+    }
+    return listOf(counted) + listOfNotNull(bursts.joinToString(", ").ifEmpty { null }?.let { message("insight.bursts", it) })
 }
 
 /** What the chance of a [release] that holds too much rests on (insights K4): its page explains it, and shows there what it becomes without the work items [moved]. */
@@ -535,7 +601,7 @@ private fun FlowContent.chanceOrigin(release: LateRelease, moved: List<InsightIt
 private fun FlowContent.act(one: Pointed, act: Act, sight: Sight, spoken: String? = null, orElse: Boolean = false) {
     val opens = sight.address(act)
     if (opens == null) {
-        if (orElse) act.item?.let { linked(message("insight.open", "${it.ref}"), it.item.webUrl) } ?: one.insight.release?.let { a(href = releaseAddress(it.title, it.tracker)) { +message("insight.openRelease", it.named) } }
+        if (orElse) act.list?.let { a(href = it) { +if (act.fill == null) act.label else message("insight.do.openWork") } } ?: act.item?.let { linked(message("insight.open", "${it.ref}"), it.item.webUrl) } ?: one.insight.release?.let { a(href = releaseAddress(it.title, it.tracker)) { +message("insight.openRelease", it.named) } }
         return
     }
     answer(one.kind, one.subject) {
@@ -566,6 +632,7 @@ private fun FlowContent.answers(label: String, answer: InsightAnswer, spoken: St
 /** What this insight says, what it changes, and what HERMES suggests (insights § The sentences of the facts), each in pieces: texts, and work items to link. */
 private fun Insight.sentences(): List<List<Any>> {
     release?.let { return it.sentences(others) }
+    trend?.let { return it.sentences(fact, byTracker) }
     val subject = about.first()
     val concerned = if (fact == Fact.CIRCLE || fact == Fact.DONE_ELSEWHERE) about else others
     val who = concerned.singleOrNull() ?: concerned.size
@@ -576,11 +643,29 @@ private fun Insight.sentences(): List<List<Any>> {
         Fact.BLOCKER_POSTPONED, Fact.BLOCKER_NOT_DONE -> listOf(who, subject, label)
         Fact.CIRCLE -> listOf(who, about)
         Fact.DONE_ELSEWHERE -> listOf(who, others)
-        Fact.TOO_MUCH -> emptyList()
+        Fact.TOO_MUCH, Fact.GROWS, Fact.NEVER_DONE, Fact.RISES, Fact.SLOW -> emptyList()
     }
     val several = if (fact != Fact.HOLDS && who is Int) ".several" else ""
     val holds = if (fact != Fact.HOLDS) "" else (if (label.isEmpty()) "" else ".postponed") + if (byTracker.keys == setOf(subject.ref.tracker)) "" else ".trackers"
     return listOf("insight.$fact$holds$several", "insight.$fact.changes$several", "insight.$fact.suggests$several").map { pieces(it, arguments) }
+}
+
+/** The sentences of what K5 to K8 counted, with the figure of each tracker of a product of several (insights § The sentences of the signs). */
+private fun Trend.sentences(fact: Fact, byTracker: Map<String?, Int>): List<List<Any>> {
+    val arguments: List<Any> = when (this) {
+        is Growth -> listOf(opened, closed, then, open)
+        is NeverDone -> listOf(count, months, rate, share)
+        is Rise -> listOf(subject.name, count, decimal(usual), expected)
+        is Slow -> listOf(subject.name, share, othersShare, lost, read)
+    }
+    fun figure(of: Int) = when (this) {
+        is Growth -> if (of > 0) "+$of" else "$of"
+        is Slow -> "$of %"
+        else -> "$of"
+    }
+    val trackers = byTracker.entries.mapNotNull { (tracker, of) -> tracker?.let { message("insight.HOLDS.tracker", figure(of), it) } }
+    val (said, changes, suggests) = listOf("", ".changes", ".suggests").map { pieces("insight.$fact$it", arguments) }
+    return listOf(if (trackers.isEmpty()) said else said + " " + message("insight.byTracker", trackers.joinToString(", ")), changes, suggests)
 }
 
 /** The sentences of a release that holds too much, out of which HERMES suggests to move the work items [moved], when they are enough (insights § The sentences of the signs). */

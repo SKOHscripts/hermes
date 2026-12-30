@@ -19,6 +19,10 @@ class CriteriaTracker(val criteria: List<Criterion>, val equivalents: Map<String
  */
 class CriterionTable(val name: String, val total: Int, val shares: List<Share>, val parts: List<List<Int>>, val without: List<Int>)
 
+/** What the values of the criterion of that [name] count as in the product, by what they are compared by, as the [equivalents] of a tracker say (product R16). */
+internal fun sameValues(equivalents: Map<String, Map<String, String>>, name: String): Map<String, String> =
+    equivalents.entries.firstOrNull { compared(it.key) == compared(name) }?.value.orEmpty().mapKeys { compared(it.key) }
+
 /** One table for each criterion of the [trackers], two of the same name being one (product R16, R46). */
 fun criterionShares(trackers: List<CriteriaTracker>): List<CriterionTable> =
     trackers.flatMap { it.criteria }.distinctBy { compared(it.name) }.map { first ->
@@ -29,7 +33,7 @@ fun criterionShares(trackers: List<CriteriaTracker>): List<CriterionTable> =
         var total = 0
         trackers.forEachIndexed { place, tracker ->
             val criterion = tracker.criteria.firstOrNull { compared(it.name) == name } ?: run { without += place; return@forEachIndexed }
-            val same = tracker.equivalents.entries.firstOrNull { compared(it.key) == name }?.value.orEmpty().mapKeys { compared(it.key) }
+            val same = sameValues(tracker.equivalents, first.name)
             for (item in tracker.items) {
                 total++
                 val values = item.labels.filter(criterion::fills).map(criterion::value).map { value ->
