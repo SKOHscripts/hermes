@@ -242,7 +242,7 @@ a person applies.
   releases, or work items (<measure>: <learned> against <current>, over <n> cases)." or "Learned figure not shown: its ranges held <x> % of the
   <n> past cases, under the 70 % asked." **With fewer cases than the minimum**, a use whose method was measured on public
   projects that gave it none of its constants is shown, and says so: "Measured on 26 public projects, not here yet: <n>
-  of <minimum> cases."; from the minimum on, the measure made here decides alone. Any other use then says "Learned figure
+  of <minimum> cases, <r> of 10 releases."; from both minimums on, the measure made here decides alone. Any other use then says "Learned figure
   not shown: not enough history (<n> of <minimum> examples)."
 - **R12.** When a learned figure is shown, it is a range and never a single value: P50 · P85 for a duration or a
   date, P10–P90 for a quantity or a share. With it come the number of examples (R10), the day of the model, the
@@ -1953,7 +1953,7 @@ The first sixteen rows exist; the others are planned.
 - **A learned figure shows before it is measured here** (2026-12-30, #220), when its method was measured on public projects
   that gave it none of its constants, and it says where it was measured (R11). A project with few releases would otherwise
   wait months for the figure it needs most, while the measure of 26 projects says more than its own few cases; it is what
-  `insights.md` R8 does already (decision 0020). From 50 cases on, the project's own measure decides alone, and can refuse.
+  `insights.md` R8 does already (decision 0020). From 50 cases and 10 releases on, the project's own measure decides alone, and can refuse.
 - **The additions read the open work items alone** (2026-12-30, #220): neither the age of the release, nor what is done, nor
   what entered lately made the range better on the public projects. The other projects of the base were not measured, so
   they are not read, whatever the selection of R67 says. The work items that were already closed when they entered count
@@ -1961,9 +1961,9 @@ The first sixteen rows exist; the others are planned.
 - **The current method of R27 is the share that past releases gained** (2026-12-30, #220), and not the growth of `forecast.md`
   R30: without a start date, that growth missed by 182 work items a release, where "nothing will be added" missed by 18.
   To beat it would have proven nothing.
-- **50 cases may come from few releases** (2026-12-30, #220): a long release is replayed every 14 days. Of 49 public
-  projects that reach 50 cases, 10 do so with 4 releases at most, and their verdict says little. The page and "Training" give
-  the number of releases for this reason.
+- **50 cases do not judge a figure of a release, without 10 releases** (2026-12-30, #220): a long release is replayed every
+  14 days, so that one alone may give 50 cases. Of 49 public projects that reach 50 cases, 10 do so with 4 releases at most,
+  and their verdict would change with the next release. Until the tenth, the measure of the public projects stands.
 - **A prediction is settled when the milestone is closed** (2026-12-30, #220), and not when 90 % of the release is done: until
   then, work can still be added to it. A release without a milestone settles none.
 - **The verdict and the range serve from memory** (2026-12-30, #220): the training follows the replay, which each start does

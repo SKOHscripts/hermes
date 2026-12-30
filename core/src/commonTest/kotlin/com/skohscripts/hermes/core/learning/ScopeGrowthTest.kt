@@ -54,6 +54,8 @@ class ScopeGrowthTest {
         assertTrue(refused.scores!!.closer < 5, "$refused")
         assertEquals(Verdict.REFUSED, proven.copy(inside = 69).verdict)
         assertEquals(listOf(48, 50).map { it to if (it < 50) Verdict.PUBLIC else Verdict.PROVEN }, listOf(24, 25).map { additionsTrial(releases(it) { 5 }).run { cases to verdict } })
+        // One long release gives as many cases, and one opinion.
+        assertEquals(listOf(9 to Verdict.PUBLIC, 10 to Verdict.PROVEN), listOf(9, 10).map { it to proven.copy(releases = it).verdict })
         assertEquals(Trial(0, 0, 0, 0, null) to Verdict.PUBLIC, additionsTrial(emptyList()).let { it to it.verdict })
         // The last 300 cases, by whole releases.
         assertEquals(300 to 150, additionsTrial(releases(160) { 5 }).run { cases to releases })

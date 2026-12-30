@@ -183,7 +183,7 @@ class LearnedAdditionsTest {
             val html = get()
             assertEquals(
                 "learned 2 to 23 more work items will probably be added before its end, 3 in the middle. Its due date is at risk: closing the release to new work is one way to hold it. " +
-                    "Measured on 26 public projects, not here yet: 15 of 50 cases. There, such ranges held 83 times out of 100. " +
+                    "Measured on 26 public projects, not here yet: 15 of 50 cases, 5 of 10 releases. There, such ranges held 83 times out of 100. " +
                     "They rest on 5 past releases of this project, and on public projects, which count as much as 5 releases in all.",
                 said(html).substringBefore(" Today, at the pace"),
             )

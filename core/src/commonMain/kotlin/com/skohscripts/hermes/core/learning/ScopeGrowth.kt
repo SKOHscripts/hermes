@@ -52,9 +52,10 @@ fun additions(releases: List<PastRelease>, day: LocalDate, release: String, open
 private fun shares(releases: List<PastRelease>, day: LocalDate, release: String, total: Int): Additions =
     range(before(releases, day, release), PUBLIC_SHARES, { it.added.toDouble() / it.total }) { it * total }
 
-/** The cases that a replay reads, the latest releases first, and the fewest that judge a figure (machine-learning R11). */
+/** The cases that a replay reads, the latest releases first, and the fewest, with the releases they come from, that judge a figure (machine-learning R11): a long release alone gives 50. */
 private const val REPLAYED = 300
 const val FEWEST_CASES = 50
+const val FEWEST_JUDGED = 10
 
 /** By how much a learned figure must be better, and how many of the real values its range must hold, in % (machine-learning R11, R13). */
 private const val MARGIN = 0.05
@@ -73,7 +74,7 @@ enum class Verdict { PROVEN, PUBLIC, REFUSED }
 data class Trial(val cases: Int, val releases: Int, val held: Int, val inside: Int, val scores: Scores?) {
     val verdict: Verdict
         get() = when {
-            cases < FEWEST_CASES -> Verdict.PUBLIC
+            cases < FEWEST_CASES || releases < FEWEST_JUDGED -> Verdict.PUBLIC
             scores!!.with <= (1 - MARGIN) * scores.without && inside >= LEAST_HELD -> Verdict.PROVEN
             else -> Verdict.REFUSED
         }

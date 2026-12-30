@@ -6,6 +6,7 @@ import com.skohscripts.hermes.core.forecast.FlowItem
 import com.skohscripts.hermes.core.forecast.Risk
 import com.skohscripts.hermes.core.learning.Additions
 import com.skohscripts.hermes.core.learning.FEWEST_CASES
+import com.skohscripts.hermes.core.learning.FEWEST_JUDGED
 import com.skohscripts.hermes.core.learning.FEW_RELEASES
 import com.skohscripts.hermes.core.learning.LEAST_HELD
 import com.skohscripts.hermes.core.learning.OTHERS_WEIGHT
@@ -57,7 +58,7 @@ private fun worthText(by: Trained): String = when {
     else -> message("additions.held", by.trial.held, by.trial.releases)
 }
 
-private fun publicText(trial: Trial) = message("additions.public", trial.cases, FEWEST_CASES)
+private fun publicText(trial: Trial) = message("additions.public", trial.cases, FEWEST_CASES, trial.releases, FEWEST_JUDGED)
 
 private fun restsText(releases: Int) = if (releases == 0) message("additions.rests.public") else message("additions.rests", releases, OTHERS_WEIGHT)
 
@@ -123,7 +124,7 @@ internal fun FlowContent.measuredHere(trainings: List<Pair<Reached, List<Trainin
             +of.said(
                 "${message("training.additions")}${colon()}" + when (trial?.verdict) {
                     null -> message("training.waits")
-                    Verdict.PUBLIC -> message("training.public", trial.cases, FEWEST_CASES)
+                    Verdict.PUBLIC -> message("training.public", trial.cases, FEWEST_CASES, trial.releases, FEWEST_JUDGED)
                     else -> trial.scores!!.let { message("training.measured", trial.releases, trial.cases, gap(it.closer), gap(it.closer(it.high)), gap(it.closer(it.low)), trial.held) + if (trial.inside < LEAST_HELD) " " + message("training.measured.held", trial.inside, LEAST_HELD) else "" }
                 },
             )
