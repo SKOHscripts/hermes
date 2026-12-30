@@ -587,7 +587,8 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
     releases really took", gives "median date, corrected", "cautious date, corrected", each with its slip, and the
     chance of R65; the first line under the figures says what the correction rests on. **In the list "Releases"**
     (`forecast.md` R16), "corrected: <day>" stands under the cautious date, and the same sentence under the card of the
-    figures, by tracker when the product has several (`product.md` R43).
+    figures, by tracker when the product has several (`product.md` R43). **In the weekly report**, it stands under the
+    cautious date of each ongoing release with its slip, and the chance of R65 under the risk (`weekly-report.md` R10).
   - **The past of the project counts from its first delivered release**, beside the other projects of the base and the
     public releases that HERMES ships (R10). There is no number of releases from which one replaces the other: a release
     more weighs 1 more. The page says it: "Corrected by what the past releases of this project really took: <n>
@@ -617,7 +618,7 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
   to end **in as many days**, how many did: "of <n> past releases given under 33 %, <k> ended in time",
   "none" for 0, or "too few past releases to say what it is worth" under 5 of them. A due date that has passed gives 0 %, and nothing beside it. A project
   without a delivered release has no corrected chance, whatever the other projects of its base. The risk of
-  `forecast.md` R13 reads neither.
+  `forecast.md` R13 reads the corrected median date, which is after the due date exactly when this chance is under 50 %.
 
 #### Where a figure comes from (every wave)
 

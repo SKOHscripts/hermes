@@ -9,7 +9,8 @@ and the ongoing releases, on the page "Report". Files covered:
 
 Status: implemented on 2026-12-19 (#135); the days off of the example (the end of R10) on 2026-12-27 (#345); a block for each
 tracker of a product (R11) on 2026-12-28 (#257), replaced on 2026-12-29 by one report of the product (#258, `product.md`
-R46); no figure for the days that HERMES does not know (R12) on 2026-12-29 (#258). Tickets: #19, #135, #257, #258, #345.
+R46); no figure for the days that HERMES does not know (R12) on 2026-12-29 (#258); the corrected dates of the releases (a
+part of R10) on 2026-12-30 (#220). Tickets: #19, #135, #220, #257, #258, #345.
 
 ## 1. Business need
 
@@ -113,7 +114,9 @@ look back at an old period. The reference is the report of the Python HERMES, in
 - **R10.** When the page shows a period, HERMES ends with "Ongoing releases": the releases of the readiness
   (`forecast.md` R16) that are neither done nor empty, each with its title, which leads to the page of the release (`forecast.md` R36; its tracker's, `product.md` R43), its due date with the days left, its projected end with its slip, its
   cautious date, what remains and its risk, written as on the page "Releases"; "No ongoing release." when there is
-  none (RPT-14). When one has a projected end, the sentence of `forecast.md` R16 on the days off of the example follows.
+  none (RPT-14). When the release has corrected dates (`machine-learning.md` R64), which are those of its page,
+  "corrected: <day>" stands under the cautious date with its slip, and "N % chance to hold its due date", the corrected
+  chance (R65 there), under the risk, unless there is none or the due date has passed. A shared view has neither. When one has a projected end, the sentence of `forecast.md` R16 on the days off of the example follows.
 
 #### A product of several trackers
 
@@ -218,7 +221,10 @@ look back at an old period. The reference is the report of the Python HERMES, in
   (`ReportPageTest.kt::showsTheFlaggedItems`); the key of the profile, optional, refused empty or misnamed
   (`ProfileTest.kt::readsTheWeeklyReportSettings`).
 - R10: one ongoing release among a closed and an empty one, its link, and none; the days off of the example, said with a
-  projected end alone (`ReportPageTest.kt::showsTheOngoingReleases`).
+  projected end alone (`ReportPageTest.kt::showsTheOngoingReleases`); the corrected date, chance and risk of the page of
+  the release, with the history of the tracker read or not, for one tracker and for a product, no chance for a project
+  without a delivered release, and none of them on a shared view
+  (`CorrectedDatesPageTest.kt::theReportGivesTheDatesOfThePageOfTheRelease`).
 - R11: the block of the one tracker that the filter keeps, with its headings and numbers, one never read and one
   without workflow states, the filter and the period kept by each form (`ProductPagesTest.kt::reportsEachTracker`);
   several trackers are `product.md` R46; the page of one tracker is unchanged, byte for byte
@@ -282,7 +288,7 @@ None: the report reads the cache of `storage.md`, with the entry days and the da
 | R3 to R6 | `WeeklyReport.kt` (`reportPeriodStats`), `ReportPage.kt` | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ConformanceReplayTest.kt` |
 | R7, R8 | `ReportPage.kt`, `Moved.kt` | `ReportPageTest.kt`, `MovedTest.kt` |
 | R9 | `WeeklyReport.kt` (`flaggedItems`), `ReportPage.kt`, `Profile.kt` | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ProfileTest.kt`, `ConformanceReplayTest.kt` |
-| R10 | `ReportPage.kt`, `ReleasePages.kt` (`releases`), `UnknownWords.kt` (`exampleDaysOff`) | `ReportPageTest.kt` |
+| R10 | `ReportPage.kt`, `ReleasePages.kt` (`releases`), `OriginPanel.kt` (`learned`), `UnknownWords.kt` (`exampleDaysOff`) | `ReportPageTest.kt`, `CorrectedDatesPageTest.kt` |
 | R12 | `WeeklyReport.kt` (`KnownFrom`, `reportWindow`, `reportPeriodStats`), `ReportPage.kt` (`knownFrom`, `notKnown`), `LocalStore.kt` (`firstReadOn`) | `WeeklyReportTest.kt`, `ReportPageTest.kt`, `ProductPagesTest.kt` |
 | R11 | `ReportPage.kt`, `Theme.kt` (`trackerForm`, `projectLines`, `notInThisPage`) | `ProductPagesTest.kt`, `ReportPageTest.kt` |
 
@@ -310,7 +316,13 @@ None: the report reads the cache of `storage.md`, with the entry days and the da
   made of buttons. Each one sends `days`, so the address stays `/report?days=<n>`, and the free range keeps a form
   of its own, as its first day is required.
 - **Pitfall: the delivery time of the essentials is the whole cache's**, as in the reference, not the period's:
-  the lead-time line of R4 is the period's. The two differ on purpose.
+  the line of R4 is the period's. The two differ on purpose.
+- **One word for one thing: "delivery time"** (2026-12-30, #220, R3, R4, R7): the statistics said "lead time", counted
+  from the creation to the closing like the delivery time of the essentials and of the team flow. As one word now names a
+  figure of the period and one of the whole cache, the second says "over all time".
+- **The releases ahead say what their page says** (2026-12-30, #220, R10): the table said "ok" and "on time" of a release
+  that the insight above it gave a chance of 24 %. The corrected date and the chance stand under values that were there:
+  the table already scrolls sideways on a phone, and a column more would push the risk further out.
 - **Pitfall: a sliding window of 7 days has two slices**, since it covers 8 days: the second holds the last day.
 
 - **A report of several trackers had no total** (2026-12-28, #257, R11); replaced on 2026-12-29 by the report of the

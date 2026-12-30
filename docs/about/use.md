@@ -405,7 +405,8 @@ change its dates and its description, close it or reopen it. When every work ite
 is still open, a line above the list says so, with a button that opens its form, ready to close it: once no work item
 was added to it for 7 days, or once its due date has passed. For each release it shows where it stands: the progress,
 what is done and what remains, the end projected from the pace of the team, counted in working days, and how late or
-early that is against the due date; a cautious date, which 85 % of the simulated futures meet; a risk; and a warning
+early that is against the due date; a cautious date, which 85 % of the simulated futures meet; a risk, read from version 1.5.0
+on what past releases really took when HERMES knows it, so that it says what the page of the release says; and a warning
 when a version would still be running at the start of the next one. The figures above the table give the pace of the
 team and how it was measured, the effort that remains in all the releases, and how many releases are open and dated.
 What remains is weighed: a work item far in the workflow counts for less than one that has not started, by the days
@@ -501,7 +502,7 @@ item, and the images of the tracker, embedded so that the file reads without acc
 and counts the pages. Nothing is written to the tracker. The page "Report" tells what moved over the last 7, 14 or 30
 days, or between two dates. It opens on the figures of the period: what was created and closed, what got blocked, what
 joined a release, and the delivery time of the team. Under them, each figure is compared with the previous period,
-then come the releases still ahead. A label named in the profile lists the work items to raise at another meeting.
+then come the releases still ahead: from version 1.5.0, each with the corrected date and the chance that its page gives. A label named in the profile lists the work items to raise at another meeting.
 HERMES notes, at each refresh, the day a work item entered its release, its workflow state and its blocked state: the
 first refresh starts from the dates of the tracker, and the ages get exact from then on. Until the report knows these
 days for a period, it writes "–" in place of what got blocked or joined a release, and says from which day the figure

@@ -55,6 +55,7 @@ import com.skohscripts.hermes.core.learning.WeekShare
 import com.skohscripts.hermes.core.learning.correctedDates
 import com.skohscripts.hermes.core.learning.figuresOf
 import com.skohscripts.hermes.core.learning.releaseEnd
+import com.skohscripts.hermes.core.learning.riskOf
 import com.skohscripts.hermes.core.learning.scenario
 import com.skohscripts.hermes.core.learning.standing
 import com.skohscripts.hermes.core.learning.withEntryDays
@@ -222,8 +223,10 @@ internal fun tone(risk: Risk): String? = when (risk) {
     Risk.EMPTY, Risk.OK -> null
 }
 
-internal fun FlowOrPhrasingContent.risk(row: Readiness, overlap: Overlap?) {
-    chip(message("readiness.risk.${row.risk.name.lowercase()}"), tone(row.risk))
+/** The risk of the release of [row], which its [corrected] dates decide when the page has some (forecast R13), and its [overlap]. */
+internal fun FlowOrPhrasingContent.risk(row: Readiness, corrected: CorrectedDates?, overlap: Overlap?) {
+    val risk = riskOf(row, corrected)
+    chip(message("readiness.risk.${risk.name.lowercase()}"), tone(risk))
     overlap?.next?.let { +" · ${message("readiness.overlapsNext", it, overlap.nextDays!!)}" }
     overlap?.previous?.let { +" · ${message("readiness.overlapsPrevious", it, overlap.previousDays!!)}" }
 }
@@ -386,7 +389,7 @@ internal fun FlowContent.versionDashboard(
     val milestone = row.milestone
     // The line under the title: the risk first, then the dates of the milestone and the way to the tracker.
     p(SECONDARY) {
-        risk(row, dashboard.releases.overlaps[row.release])
+        risk(row, dashboard.corrected, dashboard.releases.overlaps[row.release])
         row.startDate?.let {
             +" · ${message("dashboard.start")} "
             span(MONO) { +"$it" }

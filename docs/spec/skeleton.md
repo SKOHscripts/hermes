@@ -175,7 +175,9 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   - Under the figures of "Steer", the fact of the first insight is said in one sentence, as "What HERMES sees" says
     it, one that counts over many work items only when there is no other (`insights.md` R3). Who may not read the work
     items has neither this figure nor this fact (`insights.md` R14).
-  - "late" and "at risk" say the names of their releases, three at most, and leave out a closed release.
+  - "late" and "at risk" say the names of their releases, three at most, and leave out a closed release. The risk is the
+    one that the page of the release says: read on the corrected dates when there are any, never on a shared view
+    (`forecast.md` R13).
   - The next due date says what the page of the release reads first (`forecast.md` R17): the corrected cautious date with
     its slip and the corrected chance, under the names that they have there (`machine-learning.md` R64, R65). Without
     corrected dates, and on a shared view, it says the projected end, with its slip, and the chance of the trials to be
@@ -410,8 +412,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   (`TodayTest.kt::severalReleasesLeadToTheirList`).
 - R36: what waits after unblocking counted as blocked, in its own block or with the waiting list
   (`TodayTest.kt::countsWhatIsAfterUnblockingAsBlocked`, `TodayTest.kt::followsTheSettingsOfToDo`); the next due date with
-  the corrected date and chance of the page of the release, once its past is read, and never on a shared view
-  (`CorrectedDatesPageTest.kt::theHomePageSaysWhatThePageOfTheReleaseReadsFirst`).
+  the corrected date and chance of the page of the release, once its past is read, and never on a shared view, and the
+  releases at risk by the same dates (`CorrectedDatesPageTest.kt::theHomePageSaysWhatThePageOfTheReleaseReadsFirst`).
 - R37: the same for a product of two trackers (`TodayTest.kt::severalTrackersAreAddedUp`), one of which has
   no work item that bears a state (`TodayTest.kt::countsWhatLacksAStateWhereOneIsBorne`), and for a role of each right
   and a shared view, which has nothing of what HERMES sees (`TodayTest.kt::aViewerHasTheFiguresOfTheirPages`); the

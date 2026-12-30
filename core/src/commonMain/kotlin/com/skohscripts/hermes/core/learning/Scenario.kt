@@ -2,7 +2,9 @@ package com.skohscripts.hermes.core.learning
 
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.forecast.FlowItem
+import com.skohscripts.hermes.core.forecast.NEAR_DUE_DAYS
 import com.skohscripts.hermes.core.forecast.Readiness
+import com.skohscripts.hermes.core.forecast.Risk
 import kotlinx.datetime.LocalDate
 
 /** What the end of a release is read on (machine-learning R49): the past releases, the trials, or the throughput alone. */
@@ -20,6 +22,16 @@ fun releaseEnd(row: Readiness, corrected: CorrectedDates?, kind: EndKind? = null
     (kind == null || kind == EndKind.FORECAST) && row.forecastP50 != null -> ReleaseEnd(EndKind.FORECAST, row.forecastP50, row.forecastP85, row.onTimeChance)
     (kind == null || kind == EndKind.PROJECTED) && row.projectedEnd != null -> ReleaseEnd(EndKind.PROJECTED, row.projectedEnd, null, row.onTimeChance)
     else -> null
+}
+
+/**
+ * The risk of the release of [row] by the dates that its page reads first (forecast R13): once it has [corrected] ones, their
+ * median takes the place of the projected end in the rule of the slip. Beyond the horizon, it is after the due date.
+ */
+fun riskOf(row: Readiness, corrected: CorrectedDates?): Risk {
+    val due = row.dueDate
+    if (corrected == null || due == null || row.daysRemaining!! < NEAR_DUE_DAYS) return row.risk
+    return if (corrected.p50.let { it == null || it > due }) Risk.AT_RISK else Risk.OK
 }
 
 /** One change of a release (machine-learning R49): [without] these work items, and with another [due] date, `null` for its own. */

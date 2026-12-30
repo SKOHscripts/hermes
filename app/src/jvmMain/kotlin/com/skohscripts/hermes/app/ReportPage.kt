@@ -29,6 +29,7 @@ import com.skohscripts.hermes.core.forecast.Readiness
 import com.skohscripts.hermes.core.forecast.Risk
 import com.skohscripts.hermes.core.forecast.deliveryTime
 import com.skohscripts.hermes.core.forecast.flowItems
+import com.skohscripts.hermes.core.learning.CorrectedDates
 import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.queues.workflowState
 import com.skohscripts.hermes.core.profile.ExampleWord
@@ -105,21 +106,27 @@ internal class Report(
     val delivery: DeliveryTime,
     val flagged: List<WorkItem>?,
     val releases: Releases,
+    /** The releases that are neither done nor empty (weekly-report R10), with the corrected dates of their page, `null` without (machine-learning R64). */
+    val ongoing: List<Pair<Readiness, CorrectedDates?>>,
 )
 
 /**
  * The report on [today] for the period the address asks (weekly-report R1): a free range from [since], capped at
- * today, when that day reads; else a sliding window of [days], 7 by default, from 1 to 3650.
+ * today, when that day reads; else a sliding window of [days], 7 by default, from 1 to 3650. Its releases have the corrected dates
+ * of what HERMES [learned] of the past, `null` on a shared view, which count their age from the entry days once the [historyRead].
  */
 internal fun report(
     profile: Profile, items: List<WorkItem>, milestones: List<Milestone>, durations: List<StateDuration>, today: LocalDate, days: String?, since: String?, until: String?, known: KnownFrom = KnownFrom(),
+    historyRead: Boolean = false, learned: Learned? = null,
 ): Report {
     val window = window(items, today, days, since, until, listOf(known))
     val free = since?.let { runCatching { LocalDate.parse(it) }.getOrNull() } != null
     val states = profile.dependencies?.workflowStates.orEmpty()
+    val releases = releases(profile, items, milestones, today, durations, historyRead)
     return Report(
         profile, today, slidingDays(days).takeUnless { free }, window, reportPeriodStats(items, window, states), deliveryTime(flowItems(items, states)),
-        profile.weeklyReport?.flagLabel?.let { flaggedItems(items, it) }, releases(profile, items, milestones, today, durations, historyRead = false),
+        profile.weeklyReport?.flagLabel?.let { flaggedItems(items, it) }, releases,
+        releases.rows.filter { it.risk != Risk.DONE && it.risk != Risk.EMPTY }.map { it to learned?.corrected(releases, it) },
     )
 }
 
@@ -168,7 +175,7 @@ private fun productReport(read: List<TrackerReport>, days: String?, since: Strin
     val delivery = deliveryTime(read.flatMap { flowItems(it.items, it.of.profile.dependencies?.workflowStates.orEmpty()) })
     val report = Report(
         first.profile, first.today, first.days, window, reportPeriodStats(items, window, emptyList(), stateOf, releaseOf, assigneesOf), delivery,
-        first.profile.weeklyReport?.flagLabel?.let { flaggedItems(items, it) }, first.releases,
+        first.profile.weeklyReport?.flagLabel?.let { flaggedItems(items, it) }, first.releases, first.ongoing,
     )
     val criteria = criterionShares(
         read.map { one ->
@@ -237,9 +244,10 @@ internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, 
                 val (items, milestones, refreshedAt) = withContext(Dispatchers.IO) {
                     Triple(store.workItemsOf(of), store.milestones(delivery.apiUrl, delivery.project), store.refreshTime(delivery))
                 }
-                val (durations, known) = withContext(Dispatchers.IO) { store.stateDurations(delivery.apiUrl, delivery.project) to store.knownFrom(of.profile) }
+                val (durations, known, historyReadAt) = withContext(Dispatchers.IO) { Triple(store.stateDurations(delivery.apiUrl, delivery.project), store.knownFrom(of.profile), store.historyReadAt(delivery.apiUrl, delivery.project)) }
+                val learned = learned(of.record, call.viewer)
                 // The forecast of the releases is computed off the request thread (forecast § Non-functional requirements).
-                TrackerReport(of, refreshedAt, items, withContext(Dispatchers.Default) { report(of.profile, items, milestones, durations, day, query["days"], query["since"], query["until"], known) })
+                TrackerReport(of, refreshedAt, items, withContext(Dispatchers.Default) { report(of.profile, items, milestones, durations, day, query["days"], query["since"], query["until"], known, historyReadAt != null, learned) })
             }
             // Figures that are all 0 would read as a quiet week: a tracker never read is in no total (product R46).
             val several = shown.size > 1
@@ -281,7 +289,7 @@ internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, 
                         report(all.report, all.trackers.first(), all)
                         waitingTable(waits.filter { it.wait.tracker in named }, shown.map { it.of }.let { of -> of - listed(of).toSet() }.mapNotNull { it.name })
                         if (dated.isNotEmpty()) productReleaseTable(dated)
-                        releases(null, all.parts.flatMapIndexed { place, part -> ongoing(part).map { all.trackers[place] to it } }, all.report.today, all.parts.first().releases.exampleDays)
+                        releases(null, all.parts.flatMapIndexed { place, part -> part.ongoing.map { (row, corrected) -> Triple(all.trackers[place], row, corrected) } }, all.report.today, all.parts.first().releases.exampleDays)
                     }
                     for (one in shown.takeUnless { several }.orEmpty()) {
                         val name = one.of.name
@@ -563,7 +571,7 @@ private fun FlowContent.report(report: Report, of: Reached, product: ProductRepo
     itemList(tracker, ::at, "report.releaseEntries", window.releaseEntries, true in window.entriesKnown) { listOf(message("report.entered", it.milestone.orEmpty(), it.releaseSince.orEmpty())) }
 
     // The releases of the product follow what waits for another tracker (product R46).
-    if (product == null) releases(of, ongoing(report).map { of to it }, report.today, report.releases.exampleDays)
+    if (product == null) releases(of, report.ongoing.map { (row, corrected) -> Triple(of, row, corrected) }, report.today, report.releases.exampleDays)
 }
 
 /** The tables of the criteria of the product, each followed by the trackers without it (product R16, R46). */
@@ -604,10 +612,8 @@ private fun FlowContent.weights(product: ProductReport) {
     }
 }
 
-private fun ongoing(report: Report) = report.releases.rows.filter { it.risk != Risk.DONE && it.risk != Risk.EMPTY }
-
-/** The ongoing releases (weekly-report R10) of the tracker [alone]; without it, those of the product, each with its tracker (product R46). */
-private fun FlowContent.releases(alone: Reached?, ongoing: List<Pair<Reached, Readiness>>, today: LocalDate, exampleDays: List<ExampleWord>) {
+/** The [ongoing] releases (weekly-report R10) of the tracker [alone], with their corrected dates; without it, those of the product, each with its tracker (product R46). */
+private fun FlowContent.releases(alone: Reached?, ongoing: List<Triple<Reached, Readiness, CorrectedDates?>>, today: LocalDate, exampleDays: List<ExampleWord>) {
     val column = alone == null
     blockHeading(alone?.name, message("report.releases"))
     if (ongoing.isEmpty()) return empty(message("report.releases.none"))
@@ -620,16 +626,22 @@ private fun FlowContent.releases(alone: Reached?, ongoing: List<Pair<Reached, Re
             }
         }
         tbody {
-            for ((of, row) in ongoing) {
+            for ((of, row, corrected) in ongoing) {
                 tr {
                     if (column) td { span(MONO) { +of.name.orEmpty() } }
                     // The row counts what remains: its link lists the open items (backlog R2).
                     td { span(MONO) { releaseName(row.release, of) { inventory(row.release, of) } } }
                     td { dated(dueText(row)) }
                     td { dated(projectedText(row, today)) }
-                    td { dated(cautiousText(row)) }
+                    td {
+                        dated(cautiousText(row))
+                        corrected?.let { under { dated(message("corrected.under", correctedDate(it.p85) + slipText(row.slip(it.p85)))) } }
+                    }
                     td { span(MONO) { +"${row.remaining}" } }
-                    td { risk(row, null) }
+                    td {
+                        risk(row, corrected, null)
+                        corrected?.chance?.takeIf { row.daysRemaining!! >= 0 }?.let { under { +message("report.chance", "$it") } }
+                    }
                 }
             }
         }

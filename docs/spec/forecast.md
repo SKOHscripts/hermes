@@ -29,7 +29,8 @@ dashboard and the team flow of a profile that does not describe its workflow (pa
 of the description of a milestone (a part of R17, #353), as are the releases that nothing compares (parts of R26 and
 R28, #353, then #246), and the page of a release (R17, R35, R36, #246). The corrected dates beside these forecasts, and
 where their figures come from (parts of R16 and R17), on 2026-12-29 (#220). The answer that the page of a release starts
-with (a part of R17), on 2026-12-30 (#220). A stuck work item judged by its state (R23, R24), on 2026-12-30 (#221).
+with (a part of R17), on 2026-12-30 (#220), as are the risk read on the corrected dates (a part of R13) and what is done
+and still open (a part of R17). A stuck work item judged by its state (R23, R24), on 2026-12-30 (#221).
 Tickets: #18, #38, #103, #123, #126, #129, #131, #204, #220, #221, #245, #246, #277, #343, #345, #349, #353.
 
 ## 1. Business need
@@ -165,7 +166,10 @@ random computation owes its reader: the number of trials, the seed, the history 
 - **R13.** When HERMES rates the risk of a release, it takes the first rule that matches: "empty" without work
   item; "done" without open item; "overdue" when the due date is before the day; "at risk" when the due date is
   in under 7 days and items remain; with a slip (R11), "at risk" when it is above 0 and "ok" otherwise; "at risk"
-  when items remain, the throughput is 0 and a due date exists; "ok" in every other case (FCS-15).
+  when items remain, the throughput is 0 and a due date exists; "ok" in every other case (FCS-15). When the page shows
+  corrected dates of the release (`machine-learning.md` R64), the corrected median date takes the place of the projected
+  end in the rule of the slip, as it is the one that the page of the release reads first (R17): "at risk" when it is
+  after the due date or beyond the horizon (R6), "ok" otherwise.
 - **R14.** When HERMES looks for versions that overlap, it takes the releases in the order of their versions (R7), two
   of the same version by due date, the one without last, and compares each with the next: when the projected end of
   one is after the start date declared for the next, both are flagged, the first as overlapping the next and the next
@@ -543,7 +547,10 @@ random computation owes its reader: the number of trials, the seed, the history 
   without a due date, without samples or without item remaining
   (`ReadinessTest.kt::givesTheChanceToBeDoneByTheDueDate`).
 - R13: each rule, in order, with the 7th day and the open items that are all near-final
-  (`ReadinessTest.kt::ratesTheRisk`).
+  (`ReadinessTest.kt::ratesTheRisk`); with corrected dates, a median after the due date, on it, before it and beyond the
+  horizon, a chance under 50 % exactly when at risk, and the rules that it leaves alone
+  (`ScenarioTest.kt::ratesTheRiskByTheCorrectedMedian`); the same word on every page, and that of the pace on a shared
+  view and without a record (`CorrectedDatesPageTest.kt::everyPageRatesTheRiskAsThePageOfTheReleaseReads`).
 - R14: an overlap flagged on both releases, the order of the versions, two releases of the same version, an end on
   the start day, the missing dates, and a maintenance release that starts before and after the last day of the later
   version (`ReadinessTest.kt::flagsOverlaps`).
@@ -745,7 +752,7 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 | R5, R6, R33 | `Forecast.kt` | `ForecastTest.kt` |
 | R7, R8 | `Forecast.kt` | `ForecastTest.kt`, `ConformanceReplayTest.kt` |
 | R9 | `core/build.gradle.kts` | `WorkingDaysTest.kt`, `ConformanceReplayTest.kt` |
-| R10 to R14 | `Readiness.kt` | `ReadinessTest.kt`, `ConformanceReplayTest.kt` |
+| R10 to R14 | `Readiness.kt`; R13 with corrected dates, `Scenario.kt` (`riskOf`) | `ReadinessTest.kt`, `ConformanceReplayTest.kt`, `ScenarioTest.kt`, `CorrectedDatesPageTest.kt` |
 | R15 | `Profile.kt` | `ProfileTest.kt` |
 | R16 | `MilestonesPage.kt`, `ReleasePages.kt`, `UnknownWords.kt` | `MilestonesPageTest.kt` |
 | R17 | `ReleasePages.kt`, `ReleasePage.kt`, `UnknownWords.kt`, `ReleaseNotePdf.kt` (`plainText`) | `ReleasePageTest.kt`, `MilestonesPageTest.kt` |
@@ -761,6 +768,19 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
 
 ### Decisions and pitfalls
 
+- **The risk reads the corrected median when there is one** (2026-12-30, #220, R13): this reopens the rule of 2026-12-24
+  below, by which nothing but the projected end fed the risk. With an invented product, the report said "ok" and "on time"
+  of a release that its own top gave a chance of 24 %, and the home page did the same (#439). The corrected dates are the
+  better ones: on 26 public projects that gave no constant, the cautious one held 85 times out of 100 (#434). The median
+  is after the due date when the corrected chance is under 50 %, where the insight on a release that holds too much starts
+  too (`insights.md` K4): of 737 public releases, 69 in 100 ended late under 33 %, 52 from 33 to 49 %, 34 from 50 % on.
+  The rule goes both ways: a release that the pace calls late, and the past does not, is "ok".
+  Set aside: the chance itself, which a project without a delivered release does not have; the cautious date, which would
+  call at risk every release under 85 %; and the median of the trials where there is no corrected date, as no measure says
+  that it rates better than the projected end, whose rules the parity fixtures pin.
+- **What is done and still open is said, not counted otherwise** (2026-12-30, #220, R17): "7 of 15 done" stood beside a
+  burn-up that says 5 delivered and a go/no-go that says 10 open. A projection needs the first (R1), the closing of a
+  release the others. Set aside: one count for all.
 - **The burn-up always holds the day** (2026-12-28, #264, R19): its window was 365 days before the latest date, so a
   forecast years away showed neither the past nor the due date. It now grows instead, with fewer marks of the months;
   a window that needs no growth is drawn as before. Set aside: a second chart, or cutting the far forecast.
@@ -783,7 +803,8 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   equal when its inputs are. Kairos counts the late draws of a task against its deadline the same way
   (`DeadlineOutlook`), on its effort model; the count, one line in each tool, is not shared. Rejected: a normal
   approximation from the P50 and the P85, which the weeks at 0 make wrong; and a chance that feeds the risk of R13,
-  whose rules are the reference's and are pinned by the parity fixtures.
+  whose rules are the reference's and are pinned by the parity fixtures (reopened on 2026-12-30 for the corrected dates,
+  above).
 - **The dashboard of a version is a line and a card of figures, not a table of eight rows** (2026-12-24, #204): the
   approved screen opens a release on its key numbers. The risk, the start date and the due date say where the
   release stands before any number: they go on the line under the title, with the way to the tracker. Five figures
