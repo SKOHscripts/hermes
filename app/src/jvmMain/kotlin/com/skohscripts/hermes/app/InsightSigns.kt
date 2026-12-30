@@ -39,7 +39,11 @@ internal enum class SignUnread { NOT_RECORDED, READING, YOUNG, NO_PAST, NO_PRODU
  * What the signs say of the product (insights § The kinds): the [insights], the trackers where K4 is [unread], each with the reason, those where
  * it did not pass its gate, [hidden], with what it was worth there (R9), `null` standing for the releases of the product, and the kinds that did not pass theirs over the whole product, [notRight].
  */
-internal class Signed(val insights: List<Insight>, val unread: Map<Reached?, SignUnread>, val hidden: Map<Reached?, Reliability>, val notRight: Map<InsightKind, Reliability>)
+internal class Signed(
+    val insights: List<Insight>, val unread: Map<Reached?, SignUnread>, val hidden: Map<Reached?, Reliability>, val notRight: Map<InsightKind, Reliability>,
+    /** The corrected chance of each release that was read, held or not, by its tracker and its title, and that of each release of the product (R13). */
+    val chances: Map<Pair<String?, String>, Int>, val productChances: Map<Long, Int>,
+)
 
 /**
  * The signs of the [kinds] that predict (insights § The kinds): K4, in each of the trackers of [all] whose releases HERMES shows and over those of the [product], and K5 to K8 over all
@@ -72,6 +76,8 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
         val insights = mutableListOf<Insight>()
         val unread = mutableMapOf<Reached?, SignUnread>()
         val hidden = mutableMapOf<Reached?, Reliability>()
+        val chances = mutableMapOf<Pair<String?, String>, Int>()
+        val productChances = mutableMapOf<Long, Int>()
         val read = read()
         for (one in trackers) {
             val items = read.items.getValue(one)
@@ -86,12 +92,12 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
                     // The statement is that a release will be late: it came true when the chance did not hold.
                     val replays = past.chancesHeld(project).map { (chance, held) -> Replay(chance < UNLIKELY, !held) }
                     val here = reliability(replays, publicLate(0))
-                    if (here.signHere && !here.passes) hidden[one] = here else insights += withContext(Dispatchers.Default) { late(one, read, day) { reliability(replays, publicLate(it)) } }
+                    if (here.signHere && !here.passes) hidden[one] = here else insights += withContext(Dispatchers.Default) { late(one, read, day, chances) { reliability(replays, publicLate(it)) } }
                 }
             }
         }
         val pastOfProduct = trackers.firstNotNullOfOrNull { it.record?.past }?.ofProduct
-        val ofProduct = if (read.items.values.sumOf { it.size } < SIGN_ITEMS) emptyList() else lateProduct(read, day) { if (pastOfProduct?.releases.orEmpty().none { it.project == PRODUCT }) unread[null] = SignUnread.NO_PRODUCT_PAST }
+        val ofProduct = if (read.items.values.sumOf { it.size } < SIGN_ITEMS) emptyList() else lateProduct(read, day, productChances) { if (pastOfProduct?.releases.orEmpty().none { it.project == PRODUCT }) unread[null] = SignUnread.NO_PRODUCT_PAST }
         val replays = pastOfProduct?.chancesHeld(PRODUCT).orEmpty().map { (chance, held) -> Replay(chance < UNLIKELY, !held) }
         val worth = reliability(replays, publicLate(0))
         if (worth.signHere && !worth.passes) hidden[null] = worth else {
@@ -105,11 +111,11 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
             insights += trends(items, day, worth.filterValues { it.passes }.keys).map { it.copy(reliability = worth.getValue(it.fact.kind)) }
             worth.filterValues { !it.passes }
         }
-        last = asked to Signed(insights, unread, hidden, notRight)
+        last = asked to Signed(insights, unread, hidden, notRight, chances, productChances)
     }
 
-    /** K4 on [day]: the open releases of the tracker [of] that hold too much, by due date, among what is [read] of it, each with what the kind was [worth] for its chance. */
-    private suspend fun late(of: Reached, read: ItemsRead, day: kotlinx.datetime.LocalDate, worth: (Int) -> Reliability): List<Insight> {
+    /** K4 on [day]: the open releases of the tracker [of] that hold too much, by due date, among what is [read] of it, each with what the kind was [worth] for its chance; the [chances] of all of them are kept. */
+    private suspend fun late(of: Reached, read: ItemsRead, day: kotlinx.datetime.LocalDate, chances: MutableMap<Pair<String?, String>, Int>, worth: (Int) -> Reliability): List<Insight> {
         val delivery = of.profile.deliveryTracker
         val known = read.items.getValue(of)
         val (milestones, releases) = withContext(Dispatchers.IO) { store.milestones(delivery.apiUrl, delivery.project) to store.releasesOf(of, read.cached.getValue(of), day) }
@@ -119,7 +125,7 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
             // Once the due date has passed, nothing is left to predict.
             val due = row.dueDate?.takeIf { it >= day && row.milestone?.open != false } ?: return@mapNotNull null
             val dates = learned.corrected(releases, row) ?: return@mapNotNull null
-            val chance = dates.chance?.takeIf { it < UNLIKELY } ?: return@mapNotNull null
+            val chance = dates.chance?.also { chances[of.name to row.release] = it }?.takeIf { it < UNLIKELY } ?: return@mapNotNull null
             val left = known.leftIn(row.release).sortedBy { places[it.ref] ?: Int.MAX_VALUE }
             val end = releaseEnd(row, dates)!!
             val next = milestones.after(row.release, row.milestone?.dueDate)
@@ -130,9 +136,9 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
 
     /**
      * K4 on [day] for the releases of the product (insights § The kinds): those that hold too much among what is [read], in the order they were made.
-     * [noPast] is told when one could be checked and had no chance, for want of a delivered one.
+     * The [chances] of all of them are kept, and [noPast] is told when one could be checked and had no chance, for want of a delivered one.
      */
-    private suspend fun lateProduct(read: ItemsRead, day: kotlinx.datetime.LocalDate, noPast: () -> Unit): List<Insight> {
+    private suspend fun lateProduct(read: ItemsRead, day: kotlinx.datetime.LocalDate, chances: MutableMap<Long, Int>, noPast: () -> Unit): List<Insight> {
         val known = trackers.flatMap { read.items.getValue(it) }.associateBy { it.ref }
         val (lines, dates) = withContext(Dispatchers.IO) {
             val book = store.keptReleases(product, read.cached)
@@ -148,7 +154,7 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
                 val count = line.count
                 val dated = dates!!.of(line)
                 val corrected = dated.corrected ?: return@mapNotNull null
-                val chance = (corrected.chance ?: return@mapNotNull null.also { noPast() }).takeIf { it < UNLIKELY } ?: return@mapNotNull null
+                val chance = (corrected.chance ?: return@mapNotNull null.also { noPast() }).also { chances[line.release.id] = it }.takeIf { it < UNLIKELY } ?: return@mapNotNull null
                 val parts: List<Pair<String?, TrackerRelease>> = count.milestones.map { it.source!!.name to it.release!! }
                 // What a parent brings stays under it, whatever release its tracker gives it.
                 val brought = count.parts.filter { it.release == null }.flatMap { it.items }.map { it.ref }.toSet()

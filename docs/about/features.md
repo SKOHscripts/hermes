@@ -38,6 +38,7 @@ passwords, a role also needs the right that goes with a feature.
   Needs: your own project (not the demo), the record of the history (on by default).
 - **See where the work is going** (since 1.5.0): The open work that grows, what will not be done, a theme that rises or takes longer: the figures, and what to do.
 - **Follow a suggestion, or put it aside** (since 1.2.0): A button opens the form that makes the change, filled in; "Put aside" hides it for a while, with your reason.
+- **See what came of the suggestions** (since 1.5.0): For each suggestion you followed or put aside, what HERMES said that day, then what happened; and how often what was hoped for came.
 
 ## Work items
 

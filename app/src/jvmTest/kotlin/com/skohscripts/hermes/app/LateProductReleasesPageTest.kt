@@ -43,6 +43,8 @@ class LateProductReleasesPageTest {
     private val errors = mutableListOf<String>()
     private val clock = Clock.fixed(Instant.parse("${TODAY}T09:00:00Z"), ZoneOffset.UTC)
 
+    private var day = LocalDate.parse(TODAY)
+
     private fun weeksAgo(weeks: Int) = "${LocalDate.parse(TODAY).minusWeeks(weeks.toLong())}"
     private fun part(name: String, number: Long, title: String, kind: PartKind = PartKind.MILESTONE) = ReleasePart(example.deliveryTracker.apiUrl, "group/$name", kind, number, title)
 
@@ -80,7 +82,7 @@ class LateProductReleasesPageTest {
         for (one in delivered) store.saveProductRelease(ProductRelease(0, "Old ${100 - one}", listOf("app", "lib").map { part(it, 100L - one, "0.${100 - one}") }))
         store.saveProductRelease(ProductRelease(0, "Spring", listOf("app", "lib").map { part(it, 300, "1.0") } + more, by))
         record.products = { store.releaseBook(trackers)?.counts.orEmpty() }
-        val insights = Insights(trackers, store) { LocalDate.parse(TODAY) }
+        val insights = Insights(trackers, store) { day }
         val kept = roles(store)
         testApplication {
             application {
@@ -92,7 +94,8 @@ class LateProductReleasesPageTest {
                 productPage(trackers, store, notice, insights) { LocalDate.parse(TODAY) }
             }
             for (one in trackers) refreshCache(one.tracker, store, one.profile.deliveryTracker, one.tracking(), one.record)
-            record.replay().join()
+            // The first readings end with a replay, which would draw the signs again at any moment.
+            for (one in trackers) one.record!!.catchUp(one.tracker, store).join()
             insights.signs.compute()
             check(createClient { followRedirects = false }, insights, store)
         }
@@ -148,16 +151,35 @@ class LateProductReleasesPageTest {
         useLanguage("en")
     }
 
-    /** insights R18: what a parent brings to a release of the product stays in it, and what the chance of 85 % does without stays in its tracker. */
+    /** insights R13: a release of the product is followed once work left it in one of its trackers, with its own chance, and is judged on what is left in all of them on its due date. */
+    @Test
+    fun saysWhatCameOfAProductRelease() = pages { client, insights, store ->
+        suspend fun told() = client.page().substringAfter("id=\"insights-outcomes\"").substringBefore("</details>")
+        suspend fun change(change: (WorkItem) -> WorkItem) = profiles.map { it.deliveryTracker }.forEach { of -> store.replaceProjectCache(of.apiUrl, of.project, store.workItems(of.apiUrl, of.project).map(change), store.milestones(of.apiUrl, of.project)) }
+        val html = client.page()
+        client.form("/insights/answer", "insight" to Regex("name=\"insight\" value=\"([^\"]*)\"").find(html)!!.groupValues[1], "answer" to "applied", "open" to opened(html).first())
+        change { if (it.milestone == "1.0" && it.number > 5) it.copy(milestone = "1.1", milestoneDueDate = "2027-06-30") else it }
+        insights.signs.compute()
+        insights.outcomes.follow()
+        val chance = insights.signs.now().first!!.productChances.values.max()
+        assertTrue(chance > 45, "$chance")
+        assertParts(told(), "$late As planned, its cautious date is 2026-05-18, 10 days late. 3 work items had left it on 2026-03-18. Its chance was then $chance %.")
+        change { if (it.milestone == "1.0" && it.number > 1) it.copy(state = WorkItemState.CLOSED, closedAt = "2026-05-02T09:00:00Z") else it }
+        day = LocalDate.parse(DUE).plusDays(1)
+        insights.outcomes.follow()
+        assertParts(told(), "Followed: 0 of 1.", "On its due date, 2026-05-08, 2 work items were left in it. Not as hoped.")
+    }
+
+    /** insights R18, R6: what a parent brings to a release of the product stays in it, as soon as the hierarchy is read, and what the chance of 85 % does without stays in its tracker. */
     @Test
     fun leavesWhatAParentBrings() {
         pages(app = 12, lib = 12, dues = listOf("2026-05-22", "2026-05-22")) { client, _, _ ->
             assertParts(client.page(), "Take lib#2 , lib#3 , lib#4 , lib#5 , lib#6 and 6 more out of it: its chance becomes 100 %. Or move its due date to 2026-06-05.")
         }
         pages(more = listOf(part("app", 1001, "Work 1001", PartKind.PARENT))) { client, insights, store ->
-            store.saveSetting(example.deliveryTracker.apiUrl, "group/app", "hierarchy", """{"parents": {"7": 1001, "8": 1001}}""")
-            for (name in listOf("app", "lib")) store.saveSetting(example.deliveryTracker.apiUrl, "group/$name", "links.failure", "")
-            store.saveSetting(example.deliveryTracker.apiUrl, "group/lib", "hierarchy", """{"parents": {}}""")
+            store.saveRead(example.deliveryTracker.apiUrl, "group/app", "hierarchy", """{"parents": {"7": 1001, "8": 1001}}""")
+            for (name in listOf("app", "lib")) store.saveRead(example.deliveryTracker.apiUrl, "group/$name", "links.failure", "")
+            store.saveRead(example.deliveryTracker.apiUrl, "group/lib", "hierarchy", """{"parents": {}}""")
             insights.signs.compute()
             assertParts(client.page(), "Move app#4 , app#5 , app#6 to 1.1 · app. Take lib#1 , lib#2 out of Spring. Its chance becomes 100 %.")
         }

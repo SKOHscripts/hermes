@@ -59,7 +59,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - **R3.** When the file holds a version newer than the one HERMES knows (it was written by a newer HERMES), HERMES
   refuses to open it, with "The local database <file> has schema version <n>, newer than version <m> that this HERMES
   knows: open it with a newer HERMES.", and changes nothing in the file. In a file that it opens, the rows of a kind of
-  insight that it does not know are shown on no page.
+  insight that it does not know, or of an outcome that it cannot read, are shown on no page.
 - **R4.** When the file is a SQLite database that holds tables but no schema version (another application's
   database), HERMES refuses to open it, with "The file <file> is not a HERMES database: it holds tables but no schema
   version.", and changes nothing in the file.
@@ -169,6 +169,8 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   the dry run (key `dryRun`, `dry-run.md` R2), the hierarchy that the last refresh read (key `hierarchy`,
   `backlog.md` R19), how long its last synchronisations lasted (key `sync.durations`, `dependencies.md` R43), the events
   that the readings of the history gave, and how far one that stopped is (keys `history.events` and `history.cut`, R25).
+  What a refresh reads beside the work items (the hierarchy, `links.moved` and `links.failure`, R34) is a change of the
+  cache when it is another text than the one kept (`insights.md` R6); the other settings are none.
   The settings of the application itself, which belong to no project, are kept the same way under an empty tracker and
   an empty project (`roles-permissions.md` § Data model and migrations; key `guide:<role>`, `feature-guide.md` R21).
 - **R18.** When the application saves one work item of a project, after it changed it in the tracker (`backlog.md`
@@ -439,10 +441,11 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`StorageTest.kt::upgradesAVersionFiveFileKeepingItsCache`); a file at
   version 4 with a cached item opens at the current version with it, without entry days and without durations
   (`StorageTest.kt::upgradesAVersionFourFileKeepingItsCache`);
-  a file at version 10, one at version 11, one at version 12, one at version 13 and one at version 14, with rows in each
-  of their tables, open at the current version with every row as it was (`StorageTest.kt::losesNothingWhenTheSubjectsCome`,
-  `StorageTest.kt::losesNothingWhenTheReleasesCome`, `StorageTest.kt::losesNothingWhenTheAnswersCome`,
-  `StorageTest.kt::losesNothingWhenThePeopleCome`).
+  a file at version 10, one at version 11, one at version 12, one at version 13, one at version 14, one at version 15 and one at
+  version 16, with rows in each of their tables, open at the current version with every row as it was
+  (`StorageTest.kt::losesNothingWhenTheSubjectsCome`, `StorageTest.kt::losesNothingWhenTheReleasesCome`,
+  `StorageTest.kt::losesNothingWhenTheAnswersCome`, `StorageTest.kt::losesNothingWhenThePeopleCome`,
+  `StorageTest.kt::losesNothingWhenTheOutcomesCome`).
 - R36: a file in clear and an encrypted one, each with rows in every table, give one copy that holds them and opens with
   the key of the file only, a second start, a new file and a current one none
   (`UpgradeCopiesTest.kt::keepsACopyBeforeAnUpgrade`); each version from the first gives its copy
@@ -633,10 +636,12 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   - `workItems(tracker, project)` and `milestones(tracker, project)` (R9, R13): the cache of a project, as the core's
     `WorkItem` and `Milestone`. Labels and assignees are each one column, a JSON array of texts.
   - `refreshedAt(tracker, project)` (R12): the time of the project's last refresh, or `null`.
-  - `setting(tracker, project, key)` and `saveSetting(tracker, project, key, value)` (R17).
+  - `setting(tracker, project, key)`, `saveSetting(tracker, project, key, value)`, and `saveRead`, the same for what a
+    refresh read beside the work items (R17).
   - `changes`, `seeInsights`, `insightAnswers`, `answerInsight` and `forgetAnswer`: how often the cached work items and
     their links have changed, the insights in force with the day each was first seen, and the last answer to each (`insights.md` R6, R11,
-    R12).
+    R12); `outcomes`, `keepOutcome`, `saveOutcome` and `forgetOutcome`: what came of the answers (R13 there), which move
+    `changes` by nothing.
   - `close()`: closes the driver. `StoreOpenException` carries the messages of R3 and R4; `NewerStoreException`,
     one of them, is what the learning base throws for a file of a newer HERMES (`machine-learning.md` R43).
 - `UpgradeCopies.kt`, same package (R36, R37): `keep` reads the content of the file through a connection of its own, which
@@ -706,6 +711,7 @@ version is the number of migration files.
 | 14 | `13.sqm` | `proposal_answer` (`id` integer, the key, in the order given; `tracker`, `project` texts, `number` integer; `other_tracker`, `other_project` texts, `other_number` integer; `answer` (`SAME_WORK`, `MOVED`, `RELATED`, `BLOCKS` or `REFUSED`), `day` texts; one row for the two work items, in either order): what a person said of two work items, what the first is for the other (`product.md` R23) |
 | 15 | `14.sqm` | `person_answer` (`id` integer, the key, in the order given; `tracker`, `username`, `other_tracker`, `other_username` texts; `same` 1 or 0; `day` text; one row for the two accounts, in either order): what the administrator said of two accounts, one person or two (`product.md` R74) |
 | 16 | `15.sqm` | nothing: HERMES 1.4.0 writes in `insight_seen` and `insight_answer` a kind of insight that HERMES 1.3.0 fails on (§ Decisions and pitfalls) |
+| 17 | `16.sqm` | `insight_outcome` (`id` integer, the key, in the order given and never given twice; `kind`, `subject` texts; `document`, the outcome as JSON): what an answer to an insight became, one row at most without an outcome for a `kind` and a `subject` (`insights.md` R13) |
 
 The version is SQLite's `PRAGMA user_version`.
 
@@ -746,7 +752,8 @@ The version is SQLite's `PRAGMA user_version`.
 | `refreshedAt` | `tracker`, `project` | `Instant?` |
 | `setting` | `tracker`, `project`, `key` | `String?` |
 | `saveSetting` | `tracker`, `project`, `key`, `value` | nothing |
-| `changes` | none | `Long`, one more once the work items of a project were replaced (R9), one was saved (R18), their links were replaced (R34), what a person said of two work items changed (`product.md` R23), or a product release was saved (`product.md` R68) |
+| `saveRead` | `tracker`, `project`, `key`, `value` | nothing; `changes` moves when the text is another one (R17) |
+| `changes` | none | `Long`, one more once the work items of a project were replaced (R9), one was saved (R18), what was read beside them is another text (R17), their links were replaced (R34), what a person said of two work items changed (`product.md` R23), or a product release was saved (`product.md` R68) |
 | `seeInsights` | `inForce: Set<Pair<InsightKind, String>>`, a kind and a subject, `today`, `unknown`: the kinds that are not known for now | the day each of them was first seen; those that are not in force any more are forgotten, but for the kinds `unknown` |
 | `subjectLabels` | `tracker`, `project` | `Map<String, String>`: the subject that a person gave to a label, empty for none (`product.md` R65) |
 | `saveSubjectLabels` | `tracker`, `project`, `said: Map<String, String?>`: the subject of each label, `null` to forget what was said of it | nothing; one transaction (`product.md` R65) |
@@ -761,6 +768,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `recordRelease` | `id`, `point: BurnPoint`, `items`: the numbers of its work items by tracker and project | nothing; the day replaces the one it had, and a work item keeps its first day; one transaction (`product.md` R69) |
 | `releaseDays`, `releaseEntries` | `id`; `id`, `tracker`, `project` | `List<BurnPoint>`, oldest first; `Map<Long, LocalDate>`, the first day of each work item (`product.md` R69) |
 | `insightAnswers`, `answerInsight`, `forgetAnswer` | none; an `Answered`; `kind`, `subject` | the answers in the order given; nothing |
+| `outcomes`, `keepOutcome`, `saveOutcome`, `forgetOutcome` | none; an `InsightOutcome`; one of those given, read again; `kind`, `subject` | the outcomes in the order given, those that only a newer HERMES can read left out; nothing: `keepOutcome` takes the place of an open case with another answer whose change was not seen, and is dropped beside any other open one, `forgetOutcome` removes an open case whose change was not seen; one transaction (`insights.md` R13) |
 | `refreshCache` (application) | the `DeliveryTracker`, the store, the profile's `DeliveryTrackerSettings`, its tracking, the record of the learning base or `null` | `RefreshCounts`; throws `TrackerException` when a read fails, or the store's error (R11) |
 
 | Constant | Value |
@@ -774,7 +782,7 @@ The version is SQLite's `PRAGMA user_version`.
 
 | Req. | Code | Tests |
 |------|------|-------|
-| R1 to R4 | `LocalStore.kt` (`open`), `0.sqm`, `1.sqm`, `2.sqm`, `11.sqm`, `12.sqm`, `13.sqm`, `14.sqm`, `15.sqm` | `StorageTest.kt` |
+| R1 to R4 | `LocalStore.kt` (`open`), `0.sqm`, `1.sqm`, `2.sqm`, `11.sqm`, `12.sqm`, `13.sqm`, `14.sqm`, `15.sqm`, `16.sqm` | `StorageTest.kt` |
 | R36 | `UpgradeCopies.kt`, `LocalStore.kt` (`open`), `Encrypting.kt` | `UpgradeCopiesTest.kt` |
 | R37 | `UpgradeCopies.kt` (`prune`), `LocalStore.kt` (`copyBefore`), `Store.kt` (`openStore`), `Lock.kt` (`lockPages`) | `UpgradeCopiesTest.kt`, `StoreTest.kt`, `LockTest.kt` |
 | R5 to R8 | `LocalStore.kt`, `DescriptionBackup.sq` | `StorageTest.kt` |
@@ -799,6 +807,12 @@ The version is SQLite's `PRAGMA user_version`.
 
 ### Decisions and pitfalls
 
+- **What a refresh reads beside the work items is a change too** (2026-12-30, #256, R17): the hierarchy and the moves
+  are kept after the work items, as settings, which nothing counted. A refresh that reads the links replaces them last,
+  which counts. One that does not, after a write or for a tracker without the part `links`, could leave the insights on the
+  hierarchy of before until the replay that ends it, and "None now." said of a product release that was not counted
+  whole. Counting every setting was set aside: a run, a share or a page of the history would have the insights computed
+  again for nothing.
 - **HERMES copies the file before it changes its format** (2026-12-29, #258, R36). The documentation asked the user to
   copy the folder first; whoever forgot had no way back, as an older HERMES refuses the upgraded file. Set aside: a copy of
   the bytes, which misses what a journal holds; the compressed copy of the learning base, which only a restore opens,
@@ -813,7 +827,9 @@ The version is SQLite's `PRAGMA user_version`.
   table of `hermes.db`, so no copy was kept, and HERMES 1.3.0 opened the file again: its page "What HERMES sees" then
   failed on the first row of the kind K4. Version 16 changes no table either; it makes HERMES 1.3.0 refuse the file, and
   keeps the copy that it opens. From 1.4.0 on, HERMES leaves out a kind that it does not know, so that a new kind of
-  insight alone asks for no new version.
+  insight alone asks for no new version. Version 17 adds a table that HERMES 1.4.0 does not have: it refuses the file, and
+  the copy of version 16 is its way back. An outcome that a newer HERMES wrote with a word that this one does not know is
+  read by no page, and its row stays.
 - **`learning.db` has its copy too** (2026-12-30, #220, `machine-learning.md` R41). On 2026-12-29 it had none: its upgrade
   goes through the same function as the snapshots, the restores and the copies being encrypted, and a base that does not
   open is set aside as damaged, which a full disk must not cause. Its copy of the day was held to be enough. But the

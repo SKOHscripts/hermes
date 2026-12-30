@@ -265,7 +265,7 @@ private suspend fun readLinks(tracker: DeliveryTracker, patience: Patience): Lin
 internal suspend fun ProjectRead.keep(store: LocalStore, settings: DeliveryTrackerSettings, track: EntryTracking, record: Record?, since: Long, andLinks: () -> Unit = {}): RefreshCounts {
     val pruned = withContext(Dispatchers.IO) {
         store.replaceProjectCache(settings.apiUrl, settings.project, items, milestones, track, since)?.also {
-            if (hierarchy != null) store.saveSetting(settings.apiUrl, settings.project, HIERARCHY_SETTING, Json.encodeToString(hierarchy))
+            if (hierarchy != null) store.saveRead(settings.apiUrl, settings.project, HIERARCHY_SETTING, Json.encodeToString(hierarchy))
             andLinks()
         }
     }

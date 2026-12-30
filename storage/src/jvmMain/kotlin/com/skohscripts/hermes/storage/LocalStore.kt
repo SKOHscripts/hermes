@@ -17,6 +17,7 @@ import com.skohscripts.hermes.core.history.Outcome
 import com.skohscripts.hermes.core.insights.Answered
 import com.skohscripts.hermes.core.insights.InsightAnswer
 import com.skohscripts.hermes.core.insights.InsightKind
+import com.skohscripts.hermes.core.insights.InsightOutcome
 import com.skohscripts.hermes.core.product.Account
 import com.skohscripts.hermes.core.product.AnsweredAccounts
 import com.skohscripts.hermes.core.product.AnsweredPair
@@ -280,6 +281,13 @@ class LocalStore private constructor(
         database.settingQueries.save(tracker, project, key, value)
     }
 
+    /** [saveSetting] of what a refresh read beside the work items: another text than the one kept is a change of the cache (insights R6). */
+    fun saveRead(tracker: String, project: String, key: String, value: String) {
+        if (setting(tracker, project, key) == value) return
+        saveSetting(tracker, project, key, value)
+        changed.incrementAndGet()
+    }
+
     /**
      * Keeps [note] as a new draft of a project and returns its number, from 1 and never given twice (storage R21);
      * the two times, in milliseconds, are given for a draft that another application kept (storage R27).
@@ -325,7 +333,7 @@ class LocalStore private constructor(
     /** How many entries the project has (storage R22). */
     fun historySize(tracker: String, project: String): Long = database.historyQueries.countOfProject(tracker, project).executeAsOne()
 
-    /** How often the cached work items, their links, what a person said of two of them or a product release have changed since the store was opened (insights R6, product R23, R68): it moves once a change is written. */
+    /** How often the cached work items, what a refresh read beside them, their links, what a person said of two of them or a product release have changed since the store was opened (insights R6, product R23, R68): it moves once a change is written. */
     val changes: Long get() = changed.get()
 
     /** The day, `YYYY-MM-DD`, on which HERMES first saw each insight [inForce] on [today], by kind and subject (insights R6): those that left are forgotten, but for the kinds [unknown] for now. */
@@ -451,6 +459,34 @@ class LocalStore private constructor(
         database.insightQueries.forgetAnswer(kind.name, subject)
     }
 
+    /** What came of the answers to the insights, in the order they were given (insights R13); one that only a newer HERMES can read is left out (storage R3). */
+    fun outcomes(): List<InsightOutcome> = database.insightQueries.outcomes().executeAsList().mapNotNull { row ->
+        // A newer HERMES may name a kind, a fact or an outcome that this one does not know.
+        runCatching { OUTCOMES.decodeFromString(InsightOutcome.serializer(), row.document).copy(id = row.id) }.getOrNull()
+    }
+
+    private fun openOutcome(kind: InsightKind, subject: String) = outcomes().firstOrNull { it.kind == kind && it.subject == subject && it.end == null }
+
+    /** Keeps [one], what an insight said on the day of an answer (insights R13), in place of the case still open for it, unless this one has the same answer or its change was seen. */
+    fun keepOutcome(one: InsightOutcome) = transaction {
+        val open = openOutcome(one.kind, one.subject)
+        if (open == null || open.change == null && open.answer != one.answer) {
+            if (open != null) database.insightQueries.deleteOutcome(open.id)
+            database.insightQueries.addOutcome(one.kind.name, one.subject, OUTCOMES.encodeToString(InsightOutcome.serializer(), one))
+        }
+    }
+
+    /** Keeps what was read of [one] since (insights R13). */
+    fun saveOutcome(one: InsightOutcome) {
+        database.insightQueries.saveOutcome(OUTCOMES.encodeToString(InsightOutcome.serializer(), one), one.id)
+    }
+
+    /** Forgets the open case of an insight that was put aside and is shown again (insights R13), unless its change was seen. */
+    fun forgetOutcome(kind: InsightKind, subject: String) = transaction {
+        openOutcome(kind, subject)?.takeIf { it.change == null }?.let { database.insightQueries.deleteOutcome(it.id) }
+        Unit
+    }
+
     private fun releaseNote(id: Long, document: String, createdAt: Long, updatedAt: Long): ReleaseNote =
         Json.decodeFromString(ReleaseNote.serializer(), document).copy(id = id, createdAt = createdAt, updatedAt = updatedAt)
 
@@ -459,6 +495,8 @@ class LocalStore private constructor(
     companion object {
         /** Backups kept per item, as in the reference (GRD-07, GRD-14). */
         const val BACKUPS_KEPT = 20
+
+        private val OUTCOMES = Json { ignoreUnknownKeys = true }
 
         /** The setting of a project that keeps the day of its first refresh (storage R19). */
         private const val FIRST_READ_ON = "firstReadOn"

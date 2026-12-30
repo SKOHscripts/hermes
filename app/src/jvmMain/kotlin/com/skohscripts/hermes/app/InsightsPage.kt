@@ -15,6 +15,7 @@ import com.skohscripts.hermes.core.insights.Insight
 import com.skohscripts.hermes.core.insights.InsightAnswer
 import com.skohscripts.hermes.core.insights.InsightItem
 import com.skohscripts.hermes.core.insights.InsightKind
+import com.skohscripts.hermes.core.insights.InsightOutcome
 import com.skohscripts.hermes.core.insights.LATER_DAYS
 import com.skohscripts.hermes.core.insights.LateRelease
 import com.skohscripts.hermes.core.insights.LinksUnread
@@ -408,9 +409,10 @@ internal fun Application.insightsPage(insights: Insights, store: LocalStore, not
     routing {
         get(INSIGHTS_PAGE) {
             val sight = insights.sight(call, store)
+            val outcomes = if (sight.mayRead) withContext(Dispatchers.IO) { store.outcomes() } else emptyList()
             call.respondHtml {
                 pageHead(message("insights.title"))
-                page(INSIGHTS_PAGE, call.viewer) { insights(sight, notice.take(), notHere) }
+                page(INSIGHTS_PAGE, call.viewer) { insights(sight, outcomes, notice.take(), notHere) }
             }
         }
         post("$INSIGHTS_PAGE/answer") {
@@ -423,7 +425,10 @@ internal fun Application.insightsPage(insights: Insights, store: LocalStore, not
             val subject = name.substringAfter(' ', "")
             if (answer == InsightAnswer.AGAIN) {
                 // Of an insight, its answer goes; of a kind, the count of its answers starts again (R11, R12).
-                withContext(Dispatchers.IO) { if (subject.isEmpty()) store.answerInsight(Answered(kind, subject, answer, "${insights.today()}")) else store.forgetAnswer(kind, subject) }
+                withContext(Dispatchers.IO) { if (subject.isEmpty()) store.answerInsight(Answered(kind, subject, answer, "${insights.today()}")) else {
+                    store.forgetAnswer(kind, subject)
+                    store.forgetOutcome(kind, subject)
+                } }
                 notice.set(message("insights.said.$answer"))
                 return@post call.seeOther(INSIGHTS_PAGE)
             }
@@ -434,14 +439,18 @@ internal fun Application.insightsPage(insights: Insights, store: LocalStore, not
                 notice.set(message("insights.gone"), failed = true)
                 return@post call.seeOther(INSIGHTS_PAGE)
             }
-            withContext(Dispatchers.IO) { store.answerInsight(Answered(kind, subject, answer, "${sight.day}", one.insight.figure, form["reason"].orEmpty().trim().take(REASON_LENGTH))) }
+            withContext(Dispatchers.IO) {
+                store.answerInsight(Answered(kind, subject, answer, "${sight.day}", one.insight.figure, form["reason"].orEmpty().trim().take(REASON_LENGTH)))
+                // The fact and what it changes, with the chance and the cautious date of that day.
+                insights.outcomes.keep(one, answer, one.insight.sentences().take(2).joinToString(" ") { it.joinToString("", transform = ::text) })
+            }
             if (answer != InsightAnswer.APPLIED) notice.set(message("insights.said.$answer", "${sight.day.plusDays(LATER_DAYS.toLong())}"))
             call.seeOther(leadsTo)
         }
     }
 }
 
-private fun MAIN.insights(sight: Sight, said: Said?, notHere: List<String>) {
+private fun MAIN.insights(sight: Sight, outcomes: List<InsightOutcome>, said: Said?, notHere: List<String>) {
     val insights = sight.insights
     val settings = insights.settings
     pageTitle(
@@ -472,6 +481,7 @@ private fun MAIN.insights(sight: Sight, said: Said?, notHere: List<String>) {
     if (sight.mayRead) {
         putAside(sight)
         rarelyFollowed(sight)
+        cameOfIt(outcomes)
     }
     checks(sight)
 }

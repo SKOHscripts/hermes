@@ -50,6 +50,9 @@ class LateReleasesPageTest {
     private val errors = mutableListOf<String>()
     private val clock = Clock.fixed(Instant.parse("${TODAY}T09:00:00Z"), ZoneOffset.UTC)
 
+    private var day = LocalDate.parse(TODAY)
+    private lateinit var store: LocalStore
+
     private fun weeksAgo(weeks: Int) = "${LocalDate.parse(TODAY).minusWeeks(weeks.toLong())}"
 
     /** The titles of the release that takes what is moved out of 1.0. */
@@ -66,7 +69,7 @@ class LateReleasesPageTest {
     ) {
         val dir = createTempDirectory("late-releases-test")
         val delivery = profile.deliveryTracker
-        val store = LocalStore.open(dir.resolve("hermes.db"), clock)
+        val store = LocalStore.open(dir.resolve("hermes.db"), clock).also { store = it }
         val record = if (recorded) openRecord(profile, dir, {}, clock, milestones = store::milestones) else null
         fun done(week: Int, number: Long, release: String?) =
             WorkItem(number, "Done $number", WorkItemState.CLOSED, "", milestone = release, createdAt = "${weeksAgo(900)}T09:00:00Z", closedAt = "${weeksAgo(week)}T09:00:00Z")
@@ -80,7 +83,7 @@ class LateReleasesPageTest {
         val fake = FakeGitLab(TEST_TOKEN).apply { addProject(delivery.project, done + open + more, milestones, listOf(Member(1, "ana", "Ana Example"))) }
         val tracker = GitLabTracker(delivery.apiUrl, delivery.project, TEST_TOKEN, mockClient(fake), descriptionWrites(profile, store), retries = 0)
         val trackers = listOf(Reached(profile, tracker, writing(profile, store), record, name))
-        val insights = Insights(trackers, store, limit) { LocalDate.parse(TODAY) }
+        val insights = Insights(trackers, store, limit) { day }
         val kept = roles(store)
         testApplication {
             application {
@@ -247,6 +250,50 @@ class LateReleasesPageTest {
         assertEquals("/insights", answer.headers[HttpHeaders.Location])
         assertParts(client.page(), "Changed: 27.", "Nothing to point out.")
         assertEquals("/insights", client.form("/milestones/300?from=insights", "title" to "1.0", "dueDate" to "2026-07-01").headers[HttpHeaders.Location])
+    }
+
+    /**
+     * insights R13: a suggestion whose button was pressed is followed once the tracker shows that work left the release, with the chance of the day of the answer and that of the day it was seen; the day after its
+     * due date, the page says when it was done and counts it. One put aside is judged in the same way, on what was left that day.
+     */
+    @Test
+    fun saysWhatCameOfARelease() {
+        suspend fun HttpClient.told() = page().substringAfter("id=\"insights-outcomes\"", "").substringBefore("</details>")
+        suspend fun HttpClient.answer(answer: String, vararg more: Pair<String, String>) = form("/insights/answer", "insight" to Regex("name=\"insight\" value=\"([^\"]*)\"").find(page())!!.groupValues[1], "answer" to answer, *more)
+        val delivery = profile.deliveryTracker
+        /** The cache on the [now], once the work items left in 1.0 that are [done] were closed on 2026-06-10. */
+        suspend fun Insights.later(now: String, done: (Long) -> Boolean) {
+            store.replaceProjectCache(
+                delivery.apiUrl, delivery.project, store.workItems(delivery.apiUrl, delivery.project).map { if (it.milestone == "1.0" && done(it.number)) it.copy(state = WorkItemState.CLOSED, closedAt = "2026-06-10T09:00:00Z") else it },
+                store.milestones(delivery.apiUrl, delivery.project),
+            )
+            day = LocalDate.parse(now)
+            outcomes.follow()
+        }
+        val said = "2026-03-18 · The release holds too much 1.0 has a chance of 38 % to be done by its due date, 2026-06-12. As planned, its cautious date is 2026-07-01, 19 days late."
+        pages { client, insights ->
+            assertEquals("", client.told())
+            client.answer("applied", "open" to opened(client.page()).first())
+            insights.outcomes.follow()
+            assertParts(client.told(), "$said The form was opened that day. HERMES will say after 2026-06-12 what came of it.")
+            assertFalse("Hoped for" in client.told() || " open=" in client.told().substringBefore(">"), "nothing is known yet")
+            client.form("/work-items/bulk", *((34..60).map { "item" to "$it" } + ("milestone" to "1.1")).toTypedArray())
+            insights.signs.compute()
+            insights.outcomes.follow()
+            assertParts(client.told(), "$said 27 work items had left it on 2026-03-18. Its chance was then 86 %. HERMES will say")
+            insights.later("2026-06-13") { true }
+            assertParts(
+                client.told(), "Hoped for: nothing is left in the release on its due date. Followed: 1 of 1. This says what came after, not why:",
+                "Its chance was then 86 %. It was done on 2026-06-10, by its due date, 2026-06-12. As hoped.",
+            )
+            assertTrue(" open=" in client.told().substringBefore(">"), client.told())
+        }
+        day = LocalDate.parse(TODAY)
+        pages { client, insights ->
+            client.answer("later")
+            insights.later("2026-06-13") { it > 2 }
+            assertParts(client.told(), "Put aside: 0 of 1.", "$said Put aside, \"Later\". On its due date, 2026-06-12, 2 work items were left in it. Not as hoped.")
+        }
     }
 
     /** insights R10: whoever may not change the releases does not have the button of the date, and has that of the work items. */
