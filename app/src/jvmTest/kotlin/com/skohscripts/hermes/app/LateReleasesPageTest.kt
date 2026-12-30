@@ -330,7 +330,7 @@ class LateReleasesPageTest {
         // The base holds nothing of the project: its past is read, and empty.
         insights.trackers[0].record!!.replay().join()
         withContext(Dispatchers.Default) { withTimeout(20.seconds) { while (SignUnread.READING in insights.signs.now().first!!.unread.values) delay(5.milliseconds) } }
-        assertTrue(checked(client.page()).startsWith("Not checked: this project has no delivered release yet."))
+        assertTrue(checked(client.page()).startsWith("Not checked: this project has no past release to learn from yet, of 8 work items at least done over 14 days at least."))
     }
 
     /** insights R17: a prediction needs the history of the work items, 60 of them, a delivered release, and the reading of the past: without one of them the page says which. */
@@ -339,7 +339,7 @@ class LateReleasesPageTest {
         pages(recorded = false) { client, _ -> assertEquals("Not checked: HERMES does not record the work items of this project, so it knows no past release (key learning.record). Settings", checked(client.page())) }
         pages(replayed = false) { client, _ -> assertEquals("Not checked yet: HERMES is reading the past releases again.", checked(client.page())) }
         pages(delivered = 1, left = 5, history = 10) { client, _ -> assertEquals("Not checked: a prediction needs 60 work items at least.", checked(client.page())) }
-        pages(delivered = 0) { client, _ -> assertEquals("Not checked: this project has no delivered release yet. The chance to hold a date comes with the first one.", checked(client.page())) }
+        pages(delivered = 0) { client, _ -> assertEquals("Not checked: this project has no past release to learn from yet, of 8 work items at least done over 14 days at least. The chance to hold a date comes with the first one.", checked(client.page())) }
     }
 
     /** insights R7, R9: in a project whose big releases were done in two weeks and the small ones in ten, the chances say the reverse of what happened: the kind is not shown there, and the page says what it was worth. */

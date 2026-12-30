@@ -261,7 +261,7 @@ class LateProductReleasesPageTest {
     @Test
     fun saysWhyTheyAreNotChecked() {
         pages(delivered = emptyList()) { client, _, _ ->
-            assertTrue(checked(client.page()).endsWith("None now. The product releases are not checked: none is delivered yet. The chance to hold a date comes with the first one."), checked(client.page()))
+            assertTrue(checked(client.page()).endsWith("None now. The product releases are not checked: there is no past one to learn from yet, of 8 work items at least done over 14 days at least. The chance to hold a date comes with the first one."), checked(client.page()))
         }
         // Its big releases were done in four weeks and the small ones in twenty.
         pages(releases = 60, delivered = (0 until 60).toList(), weeks = { if (it < 48) 4 else 20 }, aWeek = { if (it < 48) 20 else 1 }) { client, _, _ ->
