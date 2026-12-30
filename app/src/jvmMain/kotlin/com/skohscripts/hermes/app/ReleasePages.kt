@@ -164,7 +164,7 @@ internal fun releases(profile: Profile, items: List<WorkItem>, milestones: List<
 /** The team throughput with its measurement period (forecast R16). */
 internal fun throughputText(throughput: Throughput): String {
     // Two decimals under one item a week, where one would hide a slow team behind "0.0".
-    val perWeek = (if (throughput.perWeek < 1) "%.2f" else "%.1f").format(Locale.ROOT, throughput.perWeek)
+    val perWeek = decimal(throughput.perWeek, if (throughput.perWeek < 1) 2 else 1)
     return message("readiness.throughput.${throughput.basis.name.lowercase()}", perWeek, "${throughput.weeks}")
 }
 
@@ -204,8 +204,8 @@ internal fun projectedText(row: Readiness, today: LocalDate): String = when {
 
 /** The remaining count, followed by the effort it weighs when the two differ (forecast R32). */
 internal fun remainingText(row: Readiness): String {
-    val units = "%.1f".format(Locale.ROOT, row.remainingEffort)
-    return "${row.remaining}" + if (units == "${row.remaining}.0") "" else " (${message("readiness.effort", units)})"
+    val units = decimal(row.remainingEffort)
+    return "${row.remaining}" + if (units == decimal(row.remaining.toDouble())) "" else " (${message("readiness.effort", units)})"
 }
 
 /** The projected end of [projectedText], followed by the end with the scope margin when it is another day (forecast R32). */
@@ -352,8 +352,8 @@ private fun FlowContent.dashboardFigures(dashboard: VersionDashboard) = section(
     note { +message("dashboard.kind.pace") }
     dl("figures") {
         figure(message("dashboard.figure.progress"), message("readiness.percent", "${row.progressPercent}"), message("dashboard.figure.done", "${row.done}", "${row.total}", row.done - row.closed))
-        val units = "%.1f".format(Locale.ROOT, row.remainingEffort)
-        figure(message("dashboard.figure.remaining", row.remaining), "${row.remaining}", message("readiness.effort", units).takeIf { units != "${row.remaining}.0" })
+        val units = decimal(row.remainingEffort)
+        figure(message("dashboard.figure.remaining", row.remaining), "${row.remaining}", message("readiness.effort", units).takeIf { units != decimal(row.remaining.toDouble()) })
         dateFigure("dashboard.figure.projectedEnd", row, row.projectedEnd, message("readiness.undetermined").takeIf { row.remaining > 0 })
         dateFigure("dashboard.figure.cautious", row, row.forecastP85)
         row.onTimeChance?.let { figure(message("dashboard.figure.chance", "${row.dueDate}"), message("readiness.percent", "$it")) }

@@ -26,7 +26,6 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import java.nio.file.Path
 import java.time.LocalDate
-import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.joinAll
@@ -479,7 +478,7 @@ private fun FlowContent.figures(of: Reached, found: List<Contribution>) = fold("
     }
 }
 
-internal fun score(value: Double) = "%.2f".format(Locale.ROOT, value)
+internal fun score(value: Double) = decimal(value, 2)
 
 /** By how much the dates are [closer], in words (machine-learning § What a project brings). */
 internal fun gap(closer: Int) = if (closer < 0) message("training.further", -closer) else message("training.closer", closer)

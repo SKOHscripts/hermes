@@ -64,7 +64,6 @@ import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.html.ul
 import kotlinx.html.unsafe
-import java.util.Locale
 
 // The copied list carries its styles on each element: a mail client drops style sheets and classes (work-queues R33).
 // Its colours are the light ones of the suite theme, by the name of their token (application-theme R14).
@@ -414,9 +413,6 @@ private fun FlowContent.settingsPanel(shown: List<ToDoModel>, kept: List<String>
 }
 
 private fun limited(limit: Int) = if (limit > 0) message("limit.limited", limit) else message("limit.all")
-
-/** A figure with one decimal, as the fixtures of the plan write it. */
-internal fun decimal(value: Double) = "%.1f".format(Locale.ROOT, value)
 
 /**
  * The capacity panel (work-queues R38): the team throughput and, for each release that has open items, its load

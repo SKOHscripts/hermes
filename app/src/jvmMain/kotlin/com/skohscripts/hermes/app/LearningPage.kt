@@ -61,15 +61,14 @@ import kotlinx.html.tr
 import java.nio.CharBuffer
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.Locale
 import kotlinx.html.id
 
 /** A size of file as a page shows it, in units of a thousand: "512 B", "2.1 kB", "16.0 MB". */
 internal fun fileSize(bytes: Long): String = when {
     bytes < 1_000 -> message("size.B", "$bytes")
-    bytes < 1_000_000 -> message("size.kB", String.format(Locale.ROOT, "%.1f", bytes / 1e3))
-    bytes < 1_000_000_000 -> message("size.MB", String.format(Locale.ROOT, "%.1f", bytes / 1e6))
-    else -> message("size.GB", String.format(Locale.ROOT, "%.1f", bytes / 1e9))
+    bytes < 1_000_000 -> message("size.kB", decimal(bytes / 1e3))
+    bytes < 1_000_000_000 -> message("size.MB", decimal(bytes / 1e6))
+    else -> message("size.GB", decimal(bytes / 1e9))
 }
 
 /** What the files of a base that no record holds open are, in the data [directory]: the base and what SQLite left beside it. */

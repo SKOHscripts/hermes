@@ -864,7 +864,7 @@ private fun FlowContent.linkTable(
                 for (stakeholder in stakeholders) td { span(MONO) { +(link.reviews[stakeholder.id]?.priority?.toString() ?: "·") } }
                 td {
                     // The final priority (collaborative-priorities R4), and what it comes from.
-                    val mean = shownPriority(weightedMean(link.reviews, stakeholders))
+                    val mean = localDecimal(shownPriority(weightedMean(link.reviews, stakeholders)))
                     val arbitration = link.arbitration
                     if (arbitration == null && mean.isEmpty()) {
                         +NO_VALUE
