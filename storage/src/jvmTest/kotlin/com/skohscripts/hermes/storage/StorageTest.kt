@@ -193,7 +193,9 @@ class StorageTest {
                 store.saveDescriptionBackup(tracker, "group/lib", "12", "lib $n")
                 store.saveDescriptionBackup(otherTracker, "group/app", "12", "other $n")
             }
+            assertFalse(store.hasDescriptionBackups(tracker, ""))
             store.saveDescriptionBackup(tracker, "", "4321", "request")
+            assertEquals(listOf(true, false), listOf(tracker, otherTracker).map { store.hasDescriptionBackups(it, "") })
             fun texts(tracker: String, project: String) = store.descriptionBackups(tracker, project, "12").map { it.text }
             assertEquals((21 downTo 2).map { "app $it" }, texts(tracker, "group/app"))
             assertEquals((21 downTo 2).map { "lib $it" }, texts(tracker, "group/lib"))

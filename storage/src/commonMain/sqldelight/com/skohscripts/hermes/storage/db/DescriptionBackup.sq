@@ -16,3 +16,6 @@ ofItem:
 SELECT description, saved_at FROM description_backup
 WHERE tracker = ? AND project = ? AND item = ?
 ORDER BY id DESC;
+
+anyOf:
+SELECT EXISTS (SELECT 1 FROM description_backup WHERE tracker = ? AND project = ?);

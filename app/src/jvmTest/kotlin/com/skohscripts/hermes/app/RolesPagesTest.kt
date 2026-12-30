@@ -235,7 +235,7 @@ class RolesPagesTest {
         val refused = mutableListOf<String>()
         val notice = Notice()
         val dryRun = writing(profile, store)
-        val sync = LinkSync(profile, store, dryRun, requests, tracker = tracker)
+        val sync = LinkSync(profile, store, dryRun, requests, tracker = tracker, requestsAt = requestsOf(profile, tracker, DryRun(store, example.deliveryTracker.copy(project = ""), byDefault = false)))
         application {
             install(RoleGate) { roles = this@RolesPagesTest.roles }
             rolesPages(roles, notice)

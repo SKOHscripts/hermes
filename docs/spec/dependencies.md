@@ -300,8 +300,8 @@ reference's order and applies them, so that native WALL-E replaces the generated
   propagation, <e> blocked-by sections, <g> derived states)." or "Dependency run: nothing to write." (the summary of
   DEP-28). A form sent from another origin gets 403. `GET /sync` is the page of the operation: beside its title
   (`application-theme.md` R10), "Synchronise everything", the main button of the page, and "Preview the
-  synchronisation", a neutral button, when the dry run is off and the profile has dependency settings or a request
-  tracker; then the state of the dry run in its card (`dry-run.md` R4); under "What it does", the three steps in
+  synchronisation", a neutral button, when the dry run of a tracker that it writes to is off and the profile has dependency settings or a
+  request tracker; then the state of the dry run in its card (`dry-run.md` R4); under "What it does", the three steps in
   order, the requests, the refresh and the run, a step that the profile leaves out saying why on a line under it, in
   the secondary colour: "No key for the request tracker: …" and its link (`links.md` R7) or "The profile names no
   request tracker: the requests are left out." for the first, "The profile has no dependency settings: the dependency

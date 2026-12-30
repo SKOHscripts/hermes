@@ -290,15 +290,17 @@ class ImportCommandTest {
         }
     }
 
-    /** dry-run R2: an import that writes turns the dry run on, whatever was chosen before; one that only says what it would do leaves the choice. */
+    /** dry-run R2: an import that writes turns the dry run on, that of the requests too, whatever was chosen before; one that only says what it would do leaves the choice. */
     @Test
     fun turnsTheDryRunOn() {
         refreshed()
-        store { it.saveSetting(api, project, DRY_RUN, "off") }
+        val modes = listOf(api to project, "https://requests.example.org" to "")
+        fun kept() = modes.map { (tracker, of) -> store { it.setting(tracker, of, DRY_RUN) } }
+        for ((tracker, of) in modes) store { it.saveSetting(tracker, of, DRY_RUN, "off") }
         assertEquals(0, run(export()))
-        assertEquals("off", store { it.setting(api, project, DRY_RUN) })
+        assertEquals(listOf("off", "off"), kept())
         assertEquals(0, run(export(), "--write"))
-        assertEquals("on", store { it.setting(api, project, DRY_RUN) })
+        assertEquals(listOf("on", "on"), kept())
     }
 
     /**

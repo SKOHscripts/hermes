@@ -15,6 +15,7 @@ import com.skohscripts.hermes.core.product.parseProduct
 import com.skohscripts.hermes.core.profile.Part
 import com.skohscripts.hermes.core.roles.Permission
 import com.skohscripts.hermes.storage.Encrypting
+import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.ProtectionFile
 import kotlinx.coroutines.CoroutineScope
 import io.ktor.client.HttpClient
@@ -36,6 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
+import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -188,8 +190,14 @@ class ProductLaunchTest {
                 val held = visible(page("/sync/held"))
                 for (said in listOf("sections of the requests 1", "#11 steering section written", "request blockers from the links: +#11")) assertTrue(said in held, "$said: $held")
                 assertTrue("desk: HERMES only reads" !in visible(page("/sync")) + held, held)
+                // Each has its dry run: once the work items are written, the requests are still held back.
+                send("/sync/dry-run/app", "state" to "off", "confirm" to "on")
+                send("/sync")
+                withTimeout(30.seconds) { while (gitLab.writes.isEmpty()) delay(20) }
+                withTimeout(30.seconds) { while ("steering section" !in page("/sync/held") || "request blockers" in page("/sync/held")) delay(20) }
+                assertTrue("Dry run · app off" in visible(page("/sync")) && "Dry run · desk on" in visible(page("/sync")), visible(page("/sync")))
                 val written = listOf("/work-items", "/to-do", "/milestones", "/sync").flatMap { Regex("action=\"([^\"]*)\"").findAll(page(it)).map { form -> form.groupValues[1] } }
-                assertEquals(emptyList(), written.filter { "desk" in it })
+                assertEquals(listOf("/sync/dry-run/desk"), written.filter { "desk" in it })
                 assertEquals(HttpStatusCode.NotFound, status("/work-items/desk/11/edit"))
             }
             assertEquals(0, requests.writeAttempts)
@@ -197,6 +205,39 @@ class ProductLaunchTest {
         } finally {
             desk.stop()
         }
+    }
+
+    /**
+     * dry-run R2: a profile of 1.4.0, in either form, whose steering sections HERMES wrote while the dry run of the work items was off: started by this version, HERMES goes on writing them.
+     * Where it had written none, that tracker is new: nothing is sent to it before a person turns its dry run off, whatever that of the work items says.
+     */
+    @Test
+    fun keepsWritingTheSectionsOfAFormerVersion() = served { trackers ->
+        val section = """"steeringSection": {"markers": {"start": "[s]", "end": "[e]"}, "finishedStatuses": ["Closed"]}"""
+        for (listed in listOf(false, true)) for (wrote in listOf(true, false)) {
+            val requests = FakeRedmine("key").apply { addRequest(Request(11, "Request 11", "New", "desk", null, description = "Before")) }
+            val desk = FakeRedmineServer.start(requests)
+            try {
+                if (listed) product(trackers.app, """{"name": "desk", "provider": "redmine", "apiUrl": "${desk.apiUrl}", "role": "requests", "access": "write", "context": {$section}}""")
+                else profile(trackers.alone.replace(""""https://requests.example.org"""", """"${desk.apiUrl}", $section"""))
+                dataDirectory(env).createDirectories()
+                LocalStore.open(dataDirectory(env).resolve("hermes.db")).use { store ->
+                    store.saveSetting(trackers.gitLab.apiUrl, "group/app", DRY_RUN, "off")
+                    if (wrote) store.saveDescriptionBackup(desk.apiUrl, "", "11", "Before")
+                }
+                running(env = env + mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to "token-app", "HERMES_REQUEST_TRACKER_KEY" to "key")) {
+                    send("/links", "request" to "11", "workItems" to "1")
+                    send("/links/sync")
+                    val cards = visible(page("/sync"))
+                    assertTrue("Dry run · work items off" in cards && "Dry run · ${if (listed) "desk" else "requests"} ${if (wrote) "off" else "on"}" in cards, cards)
+                    assertEquals(wrote, "[s]" in requests.description(11), requests.description(11))
+                    if (!wrote) assertEquals(0, requests.writeAttempts)
+                }
+            } finally {
+                desk.stop()
+            }
+        }
+        assertEquals(emptyList(), err)
     }
 
     /**

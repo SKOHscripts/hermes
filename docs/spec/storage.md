@@ -91,7 +91,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - **R5.** When a write path hands the store the previous text of a description it is about to rewrite, HERMES saves
   that text with the time of the save, and keeps the 20 newest backups of that item, deleting the older ones in the
   same transaction (GRD-07 for a work item, GRD-14 for a request). Every text handed is saved, an empty one or one
-  equal to the newest backup included.
+  equal to the newest backup included. Whether a project has backups tells that HERMES wrote its descriptions (`dry-run.md` R2).
 - **R6.** When two items have the same number in two projects, or the same project path on two trackers, HERMES keeps
   their backups apart: an item is identified by its tracker, its project and its reference in that project.
 - **R7.** When the application reads the backups of an item, HERMES returns them newest first, each with its text and
@@ -579,7 +579,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
 - R5: 25 saves of one item keep the 20 newest; an empty text and a text equal to the newest one are saved, in the
   order of saving when they share an instant; the time comes from the store's clock (`StorageTest.kt::keepsTheTwentyNewestBackupsOfAnItem`).
 - R6: the same number in two projects, and the same project on two trackers, keep separate backups and separate
-  counts of 20 (`StorageTest.kt::keepsBackupsApartByTrackerProjectAndItem`).
+  counts of 20, and only the project that has backups says so (`StorageTest.kt::keepsBackupsApartByTrackerProjectAndItem`).
 - R7: backups read newest first; an unknown item has none
   (`StorageTest.kt::keepsTheTwentyNewestBackupsOfAnItem`).
 - R8: a save that fails while deleting the oldest backup raises, and the 20 backups of the item are unchanged
@@ -815,6 +815,7 @@ The version is SQLite's `PRAGMA user_version`.
 | `descriptionBackups` | `tracker`, `project`, `item` | `List<DescriptionBackup>`, newest first |
 | `reading` | none | the rank of a reading, a `Long` to take before the tracker is read (R16, R18) |
 | `replaceProjectCache` | `tracker`, `project`, `items: List<WorkItem>`, `milestones: List<Milestone>`, `track: EntryTracking = NO_TRACKING`, `since: Long`, the rank of the reading, a new one without it | the pruned count, `null` when a reading that began later was kept already (R16); throws on failure (R11) |
+| `hasDescriptionBackups` | `tracker`, `project` | whether the project has a backup |
 | `saveWorkItem` | `tracker`, `project`, `item: WorkItem`, `track: EntryTracking = NO_TRACKING` | nothing; throws on failure (R18) |
 | `stateDurations` | `tracker`, `project` | `List<StateDuration>`, oldest record first (R20) |
 | `releaseSnapshots` | `tracker`, `project`, `release` | `List<BurnPoint>`, one for each day that has a snapshot, oldest first (R23) |

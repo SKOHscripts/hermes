@@ -228,8 +228,8 @@ taken alone.
     leaves the list as it is (`settings.md` R2). The box "History" of a tracker of requests says where they are listed, and that "Work items" counts them with the others.
 - **R49.** (lot 1) When the product has several delivery trackers, the page "Links" (`links.md`) covers one of them: the
   first, in the order of the profile, that has the part `links`. The links, their ratings, their exports, their
-  workbook and its tip, the requests that a synchronisation reads, what it writes in them (`links.md` R28) and the dry
-  run that holds it, and the releases that the versions of the requests lead to, are those of this tracker. Putting another tracker first moves the page to it, and each tracker
+  workbook and its tip, the requests that a synchronisation reads, what it writes in them (`links.md` R28), under a dry run
+  of their own (`dry-run.md` R2), and the releases that the versions of the requests lead to, are those of this tracker. Putting another tracker first moves the page to it, and each tracker
   keeps the links recorded for it.
   - The dependency run of a tracker that the page does not cover takes the links recorded for it while the page did, and
     never those of the page, whose numbers are of another tracker (R8).
@@ -289,8 +289,8 @@ taken alone.
     `context`. The page of the label words (`label-words.md`) does not change it.
   - It has no form, whatever its `access`. With the access `write`, HERMES writes there two things: the steering section of a linked request
     (`links.md` R24), as before, and what a person confirms of two work items, a relation or a line in a description (R24, R73, `providers.md` R62). No status,
-    no assignee and no day is ever sent. The one **dry run** of the tracker of "Links" holds back both: its card on "Synchronise" says "It is also
-    that of desk, where HERMES writes the links that you confirm.", and nothing there says that HERMES only reads this tracker.
+    no assignee and no day is ever sent. A **dry run** of its own holds back both, on when the tracker is new or gets that access (`dry-run.md` R2): it has its card on
+    "Synchronise" as any other tracker (R4), and nothing there says that HERMES only reads this tracker.
   - An **address of one of its issues**, in a description or a comment, names that request, as the address of any work item of the product (R18, R20).
     In a blocked-by section too: a request that HERMES holds is one blocker, with its title and its state, in place of a number, and blocks no more once
     it is closed, once its status is one of the `solvableStatuses` or once its row says so. One that HERMES does not hold stays a number. What a synchronisation
@@ -2051,7 +2051,7 @@ repeated for several.
 | R49, R50 | `core/product/Product.kt` (`linked`, `served`, `single`), `app/Main.kt`, `app/ProductReader.kt`, `app/SyncPage.kt`, `app/DryRun.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `ProductLaunchTest.kt` |
 | R51, R52 | `app/Features.kt` (`Here`), `app/FeaturesPage.kt`, `app/Tips.kt`, `app/AutoRefresh.kt`, `app/RoleGate.kt`, `app/ToDoPage.kt`, `app/BacklogPage.kt` | `FeaturesTest.kt`, `HomePageTest.kt`, `TipsTest.kt`, `AutoRefreshTest.kt`, `ProductPagesTest.kt` |
 | R48 | `core/product/Product.kt`, `core/profile/Profile.kt` (`Part`), `profiles/profile.schema.json`, the current pages, `app/BacklogPage.kt` (`aside`), `app/Theme.kt` (`trackerFilter`), `app/RefreshRoute.kt`, `storage/LocalStore.kt` (`openWorkItems`), `app/SettingsPage.kt` | `ProductProfileTest.kt`, `ProductPagesTest.kt`, `SettingsPageTest.kt` |
-| R77 | `core/product/Product.kt` (`followed`, `read`), `core/product/CrossLinks.kt` (`placeOf`, `crossLinks`), `app/ProductReader.kt` (`reach`), `app/ProductLinks.kt` (`recordedPairs`), `app/DryRun.kt` (`heldWithLinks`), `app/Main.kt`, `app/ProductPage.kt`, `app/SameWorkPages.kt` (`latest`), `app/SimilarWorkPage.kt`, `app/PagedReading.kt` | `ProductProfileTest.kt`, `ProductLaunchTest.kt`, `SameWorkPagesTest.kt`, `CrossLinksTest.kt`, `DependenciesTest.kt`, `RequestLinksTest.kt` |
+| R77 | `core/product/Product.kt` (`followed`, `read`), `core/product/CrossLinks.kt` (`placeOf`, `crossLinks`), `app/ProductReader.kt` (`reach`), `app/ProductLinks.kt` (`recordedPairs`), `app/DryRun.kt` (`requestDryRun`), `app/Main.kt`, `app/ProductPage.kt`, `app/SameWorkPages.kt` (`latest`), `app/SimilarWorkPage.kt`, `app/PagedReading.kt` | `ProductProfileTest.kt`, `ProductLaunchTest.kt`, `SameWorkPagesTest.kt`, `CrossLinksTest.kt`, `DependenciesTest.kt`, `RequestLinksTest.kt` |
 | R76 | `core/product/Product.kt` (`trackerBoxes`), `core/profile/Profile.kt`, `profiles/profile.schema.json`, `app/RemainingTimes.kt` (`times`), `app/LoadPage.kt` | `ProductProfileTest.kt`, `ProfileFilesTest.kt`, `RemainingTimesTest.kt`, `NotBeforeTest.kt`, `LoadTest.kt` |
 
 ### Decisions and pitfalls
@@ -2372,8 +2372,8 @@ repeated for several.
 - **"Related" between two trackers is a line of the description** (2026-12-30, #461, R24, R73): no other place shows it to who reads the ticket, the need of
   a team that looks for what was asked before. "The same work" stays native or in HERMES: in a text, nothing would tell it from "related". The person chooses the
   description, as one of the two trackers is often that of another team.
-- **One dry run for the requests and for "Links"** (2026-12-30, #461, R77): the steering section of the requests follows the one of the tracker of "Links"
-  (`links.md` R28). A second one for the relations would leave the same tracker written to by one and held back by the other.
+- **One dry run for all that is written in the requests** (2026-12-30, #461, R77): the steering section and the relations have the same one, or the
+  tracker would be written to by one and held back by the other. It is not that of the page "Links", which was off long before the tracker of the requests came (`dry-run.md`).
 - **The page "Links" reads the requests one at a time, even when HERMES holds them** (2026-12-30, #461, R77): what is held of a request has neither the name of its batch
   nor the fields that the profile follows (`links.md` R8), so a row made from it would lose them; to be opened again when the list gives them.
 - **A request tracker read whole is a tracker of the product, not a third kind** (2026-12-30, #461, R77, decision 0024): every page, figure and

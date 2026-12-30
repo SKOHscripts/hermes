@@ -233,6 +233,10 @@ internal fun Application.syncPage(
         val stopped = between(reading)
         // What a person said of two work items is known to HERMES only: the run writes in the trackers (product R71).
         val across = withContext(Dispatchers.IO) { store.linksOf(trackers, answers = false) }
+        val sections = reading?.sections.orEmpty()
+        val desk = sync.desk
+        // The requests that HERMES does not read whole come last: their sections are written after the work items (links R29).
+        val others = listOfNotNull(desk).filter { reading != null && it !in trackers }.map { Whole(it, null, null, Planned(sections = sections), reading) }
         return planning.map { (of, on) ->
             val writes = of.tracker.writes
             val runs = writes && of !in stopped
@@ -250,8 +254,8 @@ internal fun Application.syncPage(
                 null to why
             }
             val read = reading.takeIf { of === ofLinks }
-            Whole(of, read, run, Planned(read?.sentence, read?.failures.orEmpty(), changed, read?.sections.orEmpty(), planned, noRun))
-        }
+            Whole(of, read, run, Planned(read?.sentence, read?.failures.orEmpty(), changed, if (of === desk) sections else emptyList(), planned, noRun), reading.takeIf { of === desk })
+        } + others
     }
 
     /**
@@ -285,8 +289,11 @@ internal fun Application.syncPage(
      * it is about, and answers how it ends, of which kind it was, and whether every refresh succeeded (R42, R43).
      */
     suspend fun everything(confirmed: Int?, entries: Map<Reached, Journal.Run>, step: (SyncStep, List<Reached>) -> Unit): Triple<SyncEnd, String, Boolean> {
-        val dry = trackers.held(sync.requests)
+        val desk = sync.desk
+        // A request tracker that would receive nothing holds nothing back: its page would say nothing of what the others received.
+        val dry = trackers.held(desk)
         val sentences = mutableListOf<String>()
+        val ofTheLinks = mutableListOf<String>()
         val advice = mutableListOf<Advice>()
         var fresh = false
         // Whether a step failed: a request or a work item of the links, a refresh, a run or one of its writes (application-theme R27).
@@ -305,8 +312,9 @@ internal fun Application.syncPage(
         // The writes of all the trackers that would receive some are counted together (dry-run R9, product R4).
         val total = wholes.sumOf { if (it.of in dry) 0 else it.planned.size }
         val (held, sent) = wholes.partition { one ->
-            val note = one.of.dryRun.hold(operation, one.planned, dry = one.of in dry, confirmed, total)
-            if (note != null && one.planned.size > 0) entries.getValue(one.of).info(note)
+            val note = one.of.dryRun.hold(operation, one.planned, dry = one.of in dry && (one.of.tracker.writes || one.planned.size > 0), confirmed, total)
+            // The sections are told in the history of the links, as when they are written (links R29).
+            if (note != null && one.planned.size > 0) if (one.sections == null) entries.getValue(one.of).info(note) else entries.getValue(ofLinks).info(one.of.said(note))
             note != null
         }
         val wrote = mutableListOf<Reached>()
@@ -314,10 +322,11 @@ internal fun Application.syncPage(
             val planned = one.planned
             if (planned.sections.isNotEmpty() || (one.of.tracker.writes && (one.reading != null || planned.run != null))) step(SyncStep.SEND, listOf(one.of))
             one.reading?.let {
-                val (sentence, refused) = sync.send(it, entries.getValue(one.of))
-                sentences.add(0, one.of.said(sentence))
+                val (sentence, refused) = sync.sendItems(it, entries.getValue(one.of))
+                ofTheLinks += sentence
                 failed = failed || refused
             }
+            one.sections?.let { ofTheLinks += listOfNotNull(sync.sendSections(it, entries.getValue(ofLinks))) }
             if (one.run != null) {
                 // A run that could not be planned says why in place of its counts.
                 val (sentence, some, refused) = planned.run?.let { apply(one.of, one.run, it, entries.getValue(one.of)) } ?: Triple(planned.noRun.orEmpty(), false, true)
@@ -326,6 +335,7 @@ internal fun Application.syncPage(
                 if (some) wrote += one.of
             }
         }
+        if (ofTheLinks.isNotEmpty()) sentences.add(0, ofLinks.said(ofTheLinks.joinToString(" ")))
         // The pages show the cache: read again what the runs wrote.
         if (wrote.isNotEmpty()) {
             step(SyncStep.REREAD, wrote)
@@ -338,7 +348,7 @@ internal fun Application.syncPage(
             }
         }
         val kind = if (held.isNotEmpty() && sent.all { it.planned.size == 0 }) PLANNED_RUN else SENT_RUN
-        return Triple(SyncEnd(sentences.joinToString(" "), held = held.isNotEmpty(), failed = failed, advice), kind, fresh)
+        return Triple(SyncEnd(sentences.joinToString(" "), held = held.isNotEmpty(), failed = failed, advice, sent = sent.any { it.of.tracker.writes || it.reading != null || it.planned.size > 0 }), kind, fresh)
     }
 
     /** How long the synchronisations lasted, the oldest first (R43); none when the setting cannot be read. */
@@ -350,8 +360,8 @@ internal fun Application.syncPage(
      * long it lasted when it went to its end (R43), then leaves its notice and says where it ended.
      */
     suspend fun start(confirmed: Int?): Running {
-        val held = trackers.held(sync.requests)
-        val kind = if (held.isNotEmpty() && held.size == trackers.writtenTo(sync.requests).size) PLANNED_RUN else SENT_RUN
+        val held = trackers.held(sync.desk)
+        val kind = if (held.isNotEmpty() && held.size == trackers.writtenTo(sync.desk).size) PLANNED_RUN else SENT_RUN
         val running = Running(withContext(Dispatchers.IO) { runEstimate(durations(), kind) })
         // The rights of who asked go with it: the write lock reads them (roles-permissions R10).
         running.job = background.launch(currentCoroutineContext()[CurrentRole] ?: EmptyCoroutineContext, CoroutineStart.LAZY) {
@@ -374,7 +384,7 @@ internal fun Application.syncPage(
                 SyncEnd(message("sync.stopped", e.message ?: message("error.unexpected")), held = false, failed = true)
             }
             // The page of what was held back says what the other trackers received (product R4), and what to do about one that was not read (dry-run R7).
-            if (!end.held || ofLinks.name != null || end.advice.isNotEmpty()) notice.set(Said(end.text, end.failed, end.advice))
+            if (end.sent || ofLinks.name != null || end.advice.isNotEmpty()) notice.set(Said(end.text, end.failed, end.advice))
             running.ended = if (end.held) HELD_PAGE else "/sync"
         }
         // Its page knows it before its first step runs, which would find no synchronisation otherwise.
@@ -386,10 +396,10 @@ internal fun Application.syncPage(
     routing {
         get("/sync") {
             val shown = notice.take()
-            val written = trackers.writtenTo(sync.requests)
-            val dry = trackers.held(sync.requests)
-            val sections = sync.requests?.writes == true
-            val words = written.wordsWritten(store, ofLinks)
+            val desk = sync.desk
+            val written = trackers.writtenTo(desk)
+            val dry = trackers.held(desk)
+            val words = written.wordsWritten(store, ofLinks, desk)
             val running = last.get()?.job?.isActive == true
             call.respondHtml {
                 syncHead("sync.pageTitle")
@@ -407,14 +417,14 @@ internal fun Application.syncPage(
                             } else {
                                 form(action = "/sync", method = FormMethod.post) { button(type = ButtonType.submit, classes = MAIN_BUTTON) { +message("sync.button") } }
                                 // In a dry run the button does as the preview, and keeps what it reads (dry-run R4).
-                                val sends = (written - dry).any { (it === ofLinks && sync.requests != null) || (it.tracker.writes && it.profile.dependencies != null) }
+                                val sends = (written - dry).any { it === desk || (it.tracker.writes && ((it === ofLinks && sync.requests != null) || it.profile.dependencies != null)) }
                                 if (sends) a(href = "/sync/preview", classes = LINK_BUTTON) { +message("sync.preview") }
                             }
                         },
                     )
                     lastNotice(shown, call.viewer)
                     // The option of the command line holds them all: one card says it (dry-run R3).
-                    for (one in if (ofLinks.dryRun.forced) written.take(1) else written) dryRunState(one, one in dry, words.getValue(one), call.viewer, if (one === ofLinks) trackers.heldWithLinks else emptyList())
+                    for (one in if (ofLinks.dryRun.forced) written.take(1) else written) dryRunState(one, one in dry, words.getValue(one), call.viewer, beside = written.size > 1)
                     for (one in trackers - written) if (one.onlyRead) p { +one.said(message("sync.readOnly")) }
                     h2 { +message("sync.does") }
                     // The steps in their order, each one that this profile leaves out with its reason.
@@ -422,7 +432,7 @@ internal fun Application.syncPage(
                         li {
                             +message(if (ofLinks.tracker.writes) "sync.step.requests" else "sync.step.requestsOnly")
                             if (sync.requests == null) under { if (ofLinks.profile.requestTracker == null) +message("sync.noRequests") else keyless(sync, call.viewer) }
-                            if (sections) under { +message("sync.step.sections") }
+                            if (desk != null) under { +message("sync.step.sections") }
                         }
                         li { +message("sync.step.refresh") }
                         val runs = trackers.filter { it.tracker.writes }
@@ -481,7 +491,7 @@ internal fun Application.syncPage(
         }
         get("/sync/preview") {
             // Nothing is sent, and nothing read is kept.
-            val blocks = plan().map { one -> one.of.cached(store).let { Triple(one.of, one.planned.checked(one.of.tracker, it), it) } }
+            val blocks = plan().filter { it.of in trackers || it.planned.size > 0 }.map { one -> one.of.cached(store).let { Triple(one.of, one.planned.checked(one.of.tracker, it), it) } }
             call.respondHtml {
                 syncHead("preview.pageTitle")
                 page("/sync/preview", call.viewer) {
@@ -497,8 +507,8 @@ internal fun Application.syncPage(
     }
 }
 
-/** A whole synchronisation as planned for the tracker [of]: what the sync of the links read for it, the dependency run, `null` without one, and what both would write. */
-private class Whole(val of: Reached, val reading: LinkSync.Reading?, val run: DependencyRun?, val planned: Planned)
+/** A whole synchronisation as planned for the tracker [of]: what the sync of the links read for it, the dependency run, `null` without one, what both would write, and the [sections] of its requests when it is their tracker (links R28). */
+private class Whole(val of: Reached, val reading: LinkSync.Reading?, val run: DependencyRun?, val planned: Planned, val sections: LinkSync.Reading? = null)
 
 private fun HTML.syncHead(titleKey: String) {
     pageHead(message(titleKey))

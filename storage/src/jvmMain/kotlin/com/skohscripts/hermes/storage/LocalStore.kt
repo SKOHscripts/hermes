@@ -100,6 +100,9 @@ class LocalStore private constructor(
             DescriptionBackup(text, Instant.ofEpochMilli(savedAt))
         }.executeAsList()
 
+    /** Whether HERMES wrote a description of this project (storage R5): it saves the one before each time. */
+    fun hasDescriptionBackups(tracker: String, project: String): Boolean = database.descriptionBackupQueries.anyOf(tracker, project).executeAsOne()
+
     /**
      * Replaces the cache of a project with what a refresh read, in one transaction, records the time of the refresh
      * and the snapshot of the day, and returns the number of cached items that are no longer listed (storage R9 to

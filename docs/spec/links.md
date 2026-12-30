@@ -307,9 +307,9 @@ Once an administrator exists, reading the links and changing them each need thei
   "sync: section of request #<n>: <message>" and as a note of the history (`history.md` R2); it does not stop the
   others, its link is not in error and the sync has not failed (GRD-22). The notice of R8 goes on with "Steering
   sections of the requests: <w> written, <e> failed.", and the time of the last sync of a link moves when its section
-  was written. When HERMES only reads the delivery tracker (`product.md` R7), the sections are written all the same: the
-  dry run holds them back, the page "Synchronise" has the card of the mode, and says, under the reading of the requests,
-  "Then writes, at the end of the description of each linked request that is not finished, its final priority and the
+  was written. When HERMES only reads the delivery tracker (`product.md` R7), the sections are written all the same. The dry run
+  of the requests, which is not that of the work items (`dry-run.md` R2, R4), holds them back; the page "Synchronise" has its card, and says, under the
+  reading of the requests, "Then writes, at the end of the description of each linked request that is not finished, its final priority and the
   opinions of the stakeholders."
 
 ### Business rules and data
@@ -440,7 +440,8 @@ Once an administrator exists, reading the links and changing them each need thei
   request that was not read, a request without work item (`SteeringSectionTest.kt::plansOnlyWhatSaysSomethingNew`); a
   second sync that writes nothing though each write moved the time of its request
   (`LinkSyncTest.kt::writesTheSectionsOnce`); the sync of one link, of every link and of everything
-  (`DryRunTest.kt::writesTheSectionsOfTheRequests`).
+  (`DryRunTest.kt::writesTheSectionsOfTheRequests`); held back while the work items are written, and written while these are held back, by the test of
+  `dry-run.md` R7.
 - R29: a text typed since the plan kept, a failure that stops no other (`LinkSyncTest.kt::writesTheSectionsOnce`); the
   notice, the history, the link without error (`DryRunTest.kt::writesTheSectionsOfTheRequests`); a delivery tracker that
   HERMES only reads (`DryRunTest.kt::holdsTheSectionsBack`).

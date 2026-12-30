@@ -66,8 +66,9 @@ class RequestLinksTest {
                     {"name": "desk", "provider": "redmine", "role": "requests", "apiUrl": "$REDMINE", "project": "desk", "access": "$access", "history": $history, "context": {"solvableStatuses": ["Closed"]$steering}}]}""",
             )))}",
         )
-        private val own = product.trackers.map { DryRun(store, it.deliveryTracker, byDefault = dry) }
-        val reached = reach(product, listOf("token", "token", "key").take(product.read.size).map { LiveSecret(it) }, own + product.followed.map { own.first() }, Stores(store, null, emptyList())) { api ->
+        private val own = product.trackers.map { DryRun(store, it.deliveryTracker, byDefault = false) }
+        private val ofDesk = requestDryRun(product.requestTrackers.single(), access == "write", store, own.first(), forced = false, byDefault = dry)
+        val reached = reach(product, listOf("token", "token", "key").take(product.read.size).map { LiveSecret(it) }, own + product.followed.map { ofDesk }, Stores(store, null, emptyList())) { api ->
             HttpClient(MockEngine { request ->
                 val (method, path, query) = Triple(request.method.value, request.url.encodedPath, request.url.parameters.names().associateWith { request.url.parameters[it]!! })
                 val body = (request.body as? TextContent)?.text
@@ -184,6 +185,9 @@ class RequestLinksTest {
         fun blockers() = store.linksOf(reached)[reached.first()]!!.blockers.getValue(12).let { it.elsewhere.map { one -> one.name } to it.requests }
         assertEquals(listOf("desk#14") to emptyList(), blockers())
         pages { client ->
+            // The page "Product" says what "To do" says: the work item waits for the request.
+            val waits = client.page("/product").substringAfter("id=\"waiting\"").substringBefore("</table>")
+            assertTrue(visible(waits).let { "app#12 $TITLE" in it && "desk#14 Request 14" in it }, visible(waits))
             assertTrue(client.choices().any { it == "blocked description" to "desk#13 blocks app#12: written in the description of app#12" }, "${client.choices()}")
             assertEquals("app#12, desk#13: answer kept, written in the description of app#12.", client.confirm("blocked description"))
             assertEquals("$TEXT\n\n## Blocked by\n\n- [#13]($REDMINE/issues/13)\n- [#14]($REDMINE/issues/14)\n", text())
@@ -225,7 +229,7 @@ class RequestLinksTest {
         assertEquals(setOf(Triple(ItemRef("desk", 15), LinkKind.BLOCKS, ItemRef("desk", 13))), store.keptTies(reached.map { it.profile }))
     }
 
-    /** product R77: a request that is only read is offered no write, and the dry run of the tracker of "Links" holds back what a person confirms on a request, a relation included. */
+    /** product R77: a request that is only read is offered no write, and the dry run of the requests holds back what a person confirms on one, a relation included, while the work items are written. */
     @Test
     fun holdsBackWhatIsNotToBeWritten() {
         with(World(access = "read")) {
@@ -245,7 +249,9 @@ class RequestLinksTest {
                 assertTrue("would be written in the tracker" in relation, relation)
                 assertEquals(0, writes())
                 val card = visible(client.page("/sync"))
-                assertTrue("It is also that of desk, where HERMES writes the links that you confirm." in card, card)
+                assertTrue("Dry run · app off" in card && "Dry run · desk on" in card && "what HERMES writes on the requests goes to desk.example.org, and" in card, card)
+                assertEquals("app#12, desk#14: answer kept, written in the description of app#12.", client.confirm("related-back description", "desk#14"))
+                assertEquals(1, writes())
             }
         }
     }
