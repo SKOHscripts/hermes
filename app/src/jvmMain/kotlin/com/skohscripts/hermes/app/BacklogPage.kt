@@ -141,6 +141,9 @@ private class BacklogModel(
     }
 }
 
+/** What HERMES filled in the form of the selection (insights R10): the boxes [selected], by the value of each, and the [milestone] chosen. */
+private class Filled(val selected: List<String>, val milestone: String?)
+
 /** The page of work items over the trackers it covers (product R43): no card of figures, the counts are on the segments of the state and above the list (backlog R3). */
 private class Inventory(
     val notice: Said?,
@@ -157,6 +160,8 @@ private class Inventory(
     val reading: Boolean,
     /** What the page says of a tracker read long before the others (product R10). */
     val old: List<String>,
+    /** What an insight asks of the form of the selection (insights R10); `null` when none opened the page. */
+    val filled: Filled? = null,
 ) {
     /** The items of the trackers shown, one tracker after the other, a child under its parent whichever tracker holds it (backlog R20, product R18). */
     val order = run {
@@ -270,7 +275,8 @@ internal fun Application.backlogPage(trackers: List<Reached>, store: LocalStore,
             val day = today()
             val (cached, links) = withContext(Dispatchers.IO) { covered.map { it to store.workItemsOf(it) }.let { it to store.linksOf(trackers, it.toMap()) } }
             val shown = cached.filter { (one) -> one.keptBy(filter.trackers) }.map { (one, items) -> modelOf(one, items, links[one], filter, store, day) }
-            val model = Inventory(notice.take(), filter, names, notHere, cached.flatMap { it.second }, shown, reading, withContext(Dispatchers.IO) { store.oldReadings(shown.map { it.of }) })
+            val model = Inventory(notice.take(), filter, names, notHere, cached.flatMap { it.second }, shown, reading, withContext(Dispatchers.IO) { store.oldReadings(shown.map { it.of }) },
+                call.request.queryParameters.let { asked -> if (asked["from"] == FROM_INSIGHTS) Filled(asked.getAll("select").orEmpty(), asked["fill-milestone"]) else null })
             // Nobody types in a page without a work item: it comes back until there are some, but not over a notice, shown once,
             // nor over the card of the tour, whose buttons would lose the focus (storage R29).
             val reloads = reading && model.cached.isEmpty() && model.notice == null && call.viewer?.tour == null
@@ -399,6 +405,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
                 cell = ofItem { one, item ->
                     if (one.writes) input(type = InputType.checkBox, name = "item") {
                         value = one.of.value(item.number)
+                        checked = model.filled?.selected?.contains(value) == true
                         attributes["aria-label"] = message("bulk.select", "${one.of.ref(item.number)}")
                     }
                 },
@@ -477,6 +484,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
         // The form of the selection: a folded panel that stays at the bottom of the window while the list scrolls (backlog R11, application-theme R28).
         if (written.isNotEmpty()) details("fold stay") {
             id = "bulk-edit"
+            open = model.filled != null
             summary {
                 +message("bulk.heading")
                 +" "
@@ -485,7 +493,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
                     id = "selected-count"
                     attributes["data-text"] = message("bulk.count")
                     attributes["data-pending"] = message("bulk.pending")
-                    +message("bulk.count", 0)
+                    +message("bulk.count", model.filled?.selected.orEmpty().intersect(model.rows.filter { it.task == null }.map { it.of.of.value(it.item.number) }.toSet()).size)
                 }
             }
             fun P.choice(name: String, first: String, values: List<Pair<String, String>>) = label {
@@ -500,6 +508,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
                     for ((value, text) in values) {
                         option {
                             this.value = value
+                            if (name == "milestone" && model.filled?.milestone == value) selected = true
                             +text
                         }
                     }
@@ -511,6 +520,11 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
                 +" "
                 input(type = InputType.text, name = name)
                 +" "
+            }
+            if (model.filled != null) note {
+                +message("insights.filled")
+                +" "
+                a(href = INSIGHTS_PAGE) { +message("insights.back") }
             }
             fieldSet {
                 p {
@@ -530,7 +544,7 @@ private fun MAIN.backlog(model: Inventory, viewer: Viewer?) {
         }
     }
     if (written.isEmpty()) return list()
-    form(action = address(filter, "/work-items/bulk"), method = FormMethod.post) {
+    form(action = address(filter, "/work-items/bulk").let { if (model.filled == null) it else it.fromInsights() }, method = FormMethod.post) {
         id = "work-items"
         list()
     }

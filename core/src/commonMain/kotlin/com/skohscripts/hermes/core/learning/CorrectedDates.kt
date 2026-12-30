@@ -220,6 +220,17 @@ class Past(val releases: List<PastRelease>, val selection: Selection = Selection
         return dates.from.daysUntil(day).takeIf { it > 0 }?.let { worth(project, said, it) }
     }
 
+    /**
+     * The chances that the releases of [project] had, on their forecast, to end within the days that half of them took from there, each with
+     * whether it did (insights R8): one question for all, which no open release changes. Those that had no chance are left out.
+     */
+    fun chancesHeld(project: BaseProject): List<Pair<Int, Boolean>> {
+        val own = judged.filter { it.release.project == project }
+        if (own.isEmpty()) return emptyList()
+        val days = own.map { it.case.took }.sorted()[Percentiles.rank(own.size, 50) - 1]
+        return own.mapNotNull { one -> one.chance(days)?.let { it to (one.case.took <= days) } }
+    }
+
     /** What the chances of the third of [said], for as many [days], were worth on the releases that [project] learns from (machine-learning R65). */
     fun worth(project: BaseProject, said: Int, days: Int): ChanceWorth {
         val alike = judged.filter { one -> selection.teaches(one.release.project, project) && one.chance(days)?.let { third(it) == third(said) } == true }

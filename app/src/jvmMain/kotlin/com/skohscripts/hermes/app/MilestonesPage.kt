@@ -22,7 +22,6 @@ import io.ktor.http.Parameters
 import io.ktor.http.formUrlEncode
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
-import com.skohscripts.hermes.core.insights.Fact
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.respond
@@ -39,6 +38,7 @@ import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
 import kotlinx.html.InputType
 import kotlinx.html.ThScope
+import kotlinx.html.a
 import kotlinx.html.body
 import kotlinx.html.button
 import kotlinx.html.caption
@@ -48,6 +48,7 @@ import kotlinx.html.div
 import kotlinx.html.dl
 import kotlinx.html.form
 import kotlinx.html.h1
+import kotlinx.html.h2
 import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
@@ -127,7 +128,7 @@ internal fun Application.milestonesPage(
             val book = withContext(Dispatchers.IO) { store.keptReleases(trackers) }
             val lines = withContext(Dispatchers.IO) { book?.counts.orEmpty().filter { one -> one.parts.any { it.source?.name in rows } }.map { book!!.line(it, day) } }
             val dated = if (lines.isEmpty()) emptyList() else store.datedReleases(trackers, withContext(Dispatchers.IO) { trackers.associateWith { store.workItemsOf(it) } }, lines, day, call.viewer)
-            val block = insights.block(call, store) { insight -> insight.fact == Fact.RELEASE_ENDS_BEFORE && insight.about.any { it.ref.tracker in rows } }
+            val block = insights.block(call, store) { insight -> insight.ofReleases && insight.trackers.any { it in rows } }
             call.respondHtml {
                 pageHead(message("milestones.pageTitle"))
                 page("/milestones", call.viewer, WIDE) {
@@ -138,6 +139,7 @@ internal fun Application.milestonesPage(
                     notInThisPage(notHere)
                     lastNotice(said, call.viewer)
                     if (shown.isEmpty()) return@page
+                    filledForm(shown, call.request.queryParameters)
                     trackerForm("/milestones", names, kept)
                     block?.invoke(this)
                     if (shown.all { it.releases.rows.isEmpty() }) {
@@ -203,7 +205,7 @@ private fun Route.writeRoutes(of: Reached, names: List<String>, store: LocalStor
                 notice.set(failed, failed = true)
             }
         }
-        call.seeOther(keeping(call.keptTrackers(names)))
+        call.seeOther(if (call.request.queryParameters["from"] == FROM_INSIGHTS) INSIGHTS_PAGE else keeping(call.keptTrackers(names)))
     }
 
     post(of.at("/milestones")) {
@@ -340,6 +342,22 @@ private fun FlowContent.releaseTable(shown: List<TrackerReleases>, kept: List<St
     )
     val rows = shown.flatMap { one -> one.releases.rows.map { ReleaseRow(one, it) } }.sortedWith(compareBy(RELEASE_ORDER) { it.row })
     dataTable(columns, rows, caption = message("milestones.caption", shown.joinToString(", ") { it.of.name ?: it.of.profile.deliveryTracker.project }), id = "releases")
+}
+
+/** The form of the release that the address [asked] by its number, with the due date that an insight fills in (insights R10): nothing without both. */
+private fun FlowContent.filledForm(shown: List<TrackerReleases>, asked: Parameters) {
+    val due = asked["fill-dueDate"]?.takeIf { asked["from"] == FROM_INSIGHTS && DATE.matches(it) } ?: return
+    val (one, milestone) = shown.filter { it.of.tracker.writes }.firstNotNullOfOrNull { one -> one.releases.rows.firstNotNullOfOrNull { row -> row.milestone?.takeIf { "${it.id}" == asked["edit"] } }?.let { one to it } } ?: return
+    section("card") {
+        id = "filled"
+        h2 { +message("milestones.editOne", one.of.named(milestone.title)) }
+        note {
+            +message("insights.filled")
+            +" "
+            a(href = INSIGHTS_PAGE) { +message("insights.back") }
+        }
+        milestoneForm("${one.of.at("/milestones")}/${milestone.id}".fromInsights(), milestone.copy(dueDate = due), one.of.tracker)
+    }
 }
 
 /** The form of a creation, or of the change of [milestone]. */

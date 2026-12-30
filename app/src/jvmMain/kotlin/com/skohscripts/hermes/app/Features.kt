@@ -250,6 +250,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("queue-lines", "/to-do", "to-do-settings", action = "POST /to-do/limit"),
 
     Feature("insights", INSIGHTS_PAGE, since = "1.2.0"),
+    Feature("late-releases", INSIGHTS_PAGE, needs = BASE, since = "1.4.0"),
     Feature("insight-answers", INSIGHTS_PAGE, action = "POST $INSIGHTS_PAGE/answer", since = "1.2.0"),
 
     Feature("backlog", "/work-items"),

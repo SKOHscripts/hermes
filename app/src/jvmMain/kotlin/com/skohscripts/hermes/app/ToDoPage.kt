@@ -4,7 +4,6 @@ import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.forecast.Throughput
 import com.skohscripts.hermes.core.forecast.flowItems
 import com.skohscripts.hermes.core.forecast.teamThroughput
-import com.skohscripts.hermes.core.insights.Fact
 import com.skohscripts.hermes.core.product.FarItem
 import com.skohscripts.hermes.core.product.SubjectSource
 import com.skohscripts.hermes.core.product.TrackerLinks
@@ -193,7 +192,7 @@ internal fun Application.toDoPage(trackers: List<Reached>, store: LocalStore, no
             }
             val rows = page.shown.map { it.of.name }.toSet()
             // A release that ends before the one that waits is for "Releases" (insights § Where an insight is shown).
-            val block = insights.block(call, store) { insight -> insight.fact != Fact.RELEASE_ENDS_BEFORE && insight.about.any { it.ref.tracker in rows } }
+            val block = insights.block(call, store) { insight -> !insight.ofReleases && insight.trackers.any { it in rows } }
             call.respondHtml { toDoView(page, call.viewer, block) }
         }
         for (one in covered) settingRoutes(one, names, store)

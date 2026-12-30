@@ -1,0 +1,229 @@
+package com.skohscripts.hermes.app
+
+import com.skohscripts.hermes.conformance.FakeGitLab
+import com.skohscripts.hermes.core.Member
+import com.skohscripts.hermes.core.Milestone
+import com.skohscripts.hermes.core.WorkItem
+import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.profile.parseProfile
+import com.skohscripts.hermes.core.roles.Permission
+import com.skohscripts.hermes.providers.gitlab.GitLabTracker
+import com.skohscripts.hermes.storage.LocalStore
+import io.ktor.client.HttpClient
+import io.ktor.client.request.forms.submitForm
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.Parameters
+import io.ktor.server.application.install
+import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.server.testing.testApplication
+import java.io.File
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+
+private const val TODAY = "2026-03-18"
+
+class LateReleasesPageTest {
+    private val profile = parseProfile(File("../profiles/example.json").readText())
+    private val notice = Notice()
+    private val errors = mutableListOf<String>()
+    private val clock = Clock.fixed(Instant.parse("${TODAY}T09:00:00Z"), ZoneOffset.UTC)
+
+    private fun weeksAgo(weeks: Int) = "${LocalDate.parse(TODAY).minusWeeks(weeks.toLong())}"
+
+    /** The titles of the release that takes what is moved out of 1.0. */
+    private val after = Milestone(301, "1.1", true, null, "2027-06-30")
+
+    /**
+     * An application on a team that does two work items a week, one of them in a release of [weeks], or [aWeek] of them, for as many releases as it
+     * [delivered], and whose release 1.0, [due] on a day, has [left] work items to do.
+     */
+    private fun pages(
+        delivered: Int = 12, due: String = "2026-09-15", left: Long = 60, weeks: (Int) -> Int = { 10 }, aWeek: (Int) -> Int = { 1 }, history: Int = 30, next: Milestone? = after,
+        recorded: Boolean = true, replayed: Boolean = true, roles: (LocalStore) -> RoleStore? = { null }, check: suspend ApplicationTestBuilder.(HttpClient, Insights) -> Unit,
+    ) {
+        val dir = createTempDirectory("late-releases-test")
+        val delivery = profile.deliveryTracker
+        val store = LocalStore.open(dir.resolve("hermes.db"), clock)
+        val record = if (recorded) openRecord(profile, dir, {}, clock, milestones = store::milestones) else null
+        fun done(week: Int, number: Long, release: String?) =
+            WorkItem(number, "Done $number", WorkItemState.CLOSED, "", milestone = release, createdAt = "${weeksAgo(900)}T09:00:00Z", closedAt = "${weeksAgo(week)}T09:00:00Z")
+        val ends = (0 until delivered).runningFold(1) { week, one -> week + weeks(one) }
+        val done = (1..maxOf(ends.last(), history)).flatMap { week ->
+            val release = ends.indexOfLast { it <= week }.takeIf { it < delivered }
+            listOf(done(week, 1000L + week, null)) + (0 until (release?.let(aWeek) ?: 1)).map { done(week, 10_000L * (it + 1) + week, release?.let { "0.${100 - it}" }) }
+        }
+        val milestones = (0 until delivered).map { Milestone(100 - it.toLong(), "0.${100 - it}", false, weeksAgo(ends[it]), null) } + listOfNotNull(Milestone(300, "1.0", true, null, due), next)
+        val open = (1L..left).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "https://gitlab.example.org/i/$it", labels = listOf("state::ready"), milestone = "1.0", milestoneDueDate = due, createdAt = "${TODAY}T08:00:00Z") }
+        val fake = FakeGitLab(TEST_TOKEN).apply { addProject(delivery.project, done + open, milestones, listOf(Member(1, "ana", "Ana Example"))) }
+        val tracker = GitLabTracker(delivery.apiUrl, delivery.project, TEST_TOKEN, mockClient(fake), descriptionWrites(profile, store), retries = 0)
+        val trackers = listOf(Reached(profile, tracker, writing(profile, store), record))
+        val insights = Insights(trackers, store) { LocalDate.parse(TODAY) }
+        val kept = roles(store)
+        testApplication {
+            application {
+                kept?.let { install(RoleGate) { this.roles = it } }
+                insightsPage(insights, store, notice)
+                backlogEdit(trackers, store, notice, errors::add)
+                milestonesPage(trackers, store, notice, errors::add, insights = insights, today = { TODAY })
+                backlogPage(trackers, store, notice) { LocalDate.parse(TODAY) }
+                toDoPage(trackers, store, notice, insights = insights) { LocalDate.parse(TODAY) }
+            }
+            refreshCache(tracker, store, delivery, trackers[0].tracking(), if (replayed) record else null)
+            if (replayed) record?.replay()?.join()
+            insights.signs.compute()
+            check(createClient { followRedirects = false }, insights)
+        }
+        record?.close()
+        store.close()
+        assertEquals(emptyList(), errors)
+    }
+
+    private suspend fun HttpClient.page(path: String = "/insights", cookie: String? = null) = get(path) { if (cookie != null) header(HttpHeaders.Cookie, cookie) }.bodyAsText()
+
+    private suspend fun HttpClient.form(path: String, vararg fields: Pair<String, String>) = submitForm(path, Parameters.build { fields.forEach { (name, value) -> append(name, value) } })
+
+    /** The addresses of the forms that the buttons of a page open. */
+    private fun opened(html: String) = Regex("name=\"open\" value=\"([^\"]*)\"").findAll(html).map { it.groupValues[1].replace("&amp;", "&") }.toList()
+
+    private fun assertParts(html: String, vararg parts: String) = visible(html).let { text -> parts.forEach { assertTrue(it in text, "missing: $it\n$text") } }
+
+    /** The answers of the check that predicts, at the end of the page. */
+    private fun checked(html: String) = visible(html).substringAfterLast("The release holds too much").substringAfter("for a chance of 85 %. ").substringBefore(" HERMES 1.")
+
+    /**
+     * insights R8: a release that will probably be late is pointed out with its chance, how late its cautious date is, the fewest work items to move, from
+     * the end of "To do", and the other date; it says how often such a sign was right, and where. What it promises is what "What if" of the
+     * release answers for the same work items. The pages of the releases show it, and "To do" does not.
+     */
+    @Test
+    fun saysWhatToMove() = pages { client, insights ->
+        val html = client.page()
+        assertParts(
+            html, "1.0 has a 41 % chance to be done by its due date, 2026-09-15.", "As planned, its cautious date is 2026-11-09, 55 days late.",
+            "Move #45 , #46 , #47 , #48 , #49 and 11 more to 1.1: its chance becomes 85 %. Or move its due date to 2026-11-09.",
+            "Right 55 times of 100 on public projects, 30 of 100 without the sign: not measured here yet", "Move 16 work items to 1.1", "Move the due date of 1.0 to 2026-11-09",
+        )
+        assertEquals((45L..60).toList(), insights.current().insights.single().insight.others.map { it.ref.number })
+        assertTrue(checked(html).startsWith("A prediction. On public projects, ") && checked(html).endsWith(" 1 now."), checked(html))
+        val whatIf = Regex("href=\"(/milestones/1.0[?]without[^\"]*)\"").find(html)!!.groupValues[1].replace("&amp;", "&")
+        assertParts(client.page(whatIf), "Without these 16 work items: 46 days earlier, 85 % chance to be on time instead of 41 %.")
+        for (path in listOf("/milestones", "/milestones/1.0")) assertParts(client.page(path), "What HERMES sees 1.0 has a 41 % chance")
+        assertFalse("What HERMES sees" in visible(client.page("/to-do").substringAfter("<main")))
+    }
+
+    /** insights R18: without a release that follows, the work is taken out; when half of it is not enough, HERMES says so and gives the date alone, and neither when no date holds within ten years. */
+    @Test
+    fun saysWhenMovingIsNotEnough() {
+        pages(next = null) { client, _ -> assertParts(client.page(), "Take #45 , #46 , #47 , #48 , #49 and 11 more out of it: its chance becomes 85 %.", "Take 16 work items out of 1.0") }
+        pages(delivered = 5, due = "2026-04-20", left = 8) { client, _ ->
+            val html = client.page()
+            assertParts(html, "Taking work out is not enough: without the 4 work items that could move, its chance would be 46 %. Move its due date to 2026-07-07.", "Open 1.0")
+            assertEquals(1, opened(html).size)
+        }
+        pages(delivered = 5, left = 800) { client, _ ->
+            val html = client.page()
+            assertParts(html, "its cautious date is more than 10 years away.", "Take work out of it, or give it another due date.", "Open 1.0")
+            assertEquals(emptyList(), opened(html))
+        }
+    }
+
+    /**
+     * insights R10: the first button opens the list of the release, its work items ticked and the next release chosen, and the second one the
+     * form of the release with the date. Each comes back to the insights once saved, where the release that changed is pointed out no more. A value that the form does not offer is not filled in.
+     */
+    @Test
+    fun fillsTheFormsOfARelease() = pages { client, _ ->
+        val (bulk, date) = opened(client.page())
+        assertEquals("/milestones?from=insights&edit=300&fill-dueDate=2026-11-09#filled", date)
+        val filled = client.page(date)
+        val form = filled.substringAfter(" id=\"filled\"").substringBefore("</form>")
+        assertParts(form, "HERMES filled this form in: nothing is written until you save.")
+        assertTrue("name=\"dueDate\" value=\"2026-11-09\"" in form && "action=\"/milestones/300?from=insights\"" in form, form)
+        for (other in listOf("/milestones?edit=300&fill-dueDate=2026-11-09", "/milestones?from=insights&edit=300&fill-dueDate=soon", "/milestones?from=insights&edit=9&fill-dueDate=2026-11-09")) assertFalse("id=\"filled\"" in client.page(other), other)
+
+        val list = client.page(bulk)
+        fun ticked(html: String) = Regex("<input[^>]*name=\"item\" value=\"([0-9]+)\"[^>]*checked").findAll(html).map { it.groupValues[1].toLong() }.toList()
+        assertEquals((45L..60).toList(), ticked(list).sorted())
+        val panel = list.substringAfter(" id=\"bulk-edit\"")
+        assertTrue(panel.substringBefore(">").contains("open") && "<option value=\"1.1\" selected=\"selected\">" in panel, panel)
+        assertParts(panel, "16 selected", "HERMES filled this form in: nothing is written until you save.")
+        assertTrue(ticked(client.page(bulk.replace("from=insights&", ""))).isEmpty())
+        assertFalse("selected=\"selected\"" in client.page("/work-items?from=insights&fill-milestone=9.9").substringAfter(" id=\"bulk-edit\""))
+
+        val sent = Regex("<form action=\"(/work-items/bulk[^\"]*)\"").find(list)!!.groupValues[1].replace("&amp;", "&")
+        val answer = client.form(sent, *(ticked(list).map { "item" to "$it" } + ("milestone" to "1.1")).toTypedArray())
+        assertEquals("/insights", answer.headers[HttpHeaders.Location])
+        assertParts(client.page(), "Changed: 16.", "Nothing to point out.")
+        assertEquals("/insights", client.form("/milestones/300?from=insights", "title" to "1.0", "dueDate" to "2026-11-09").headers[HttpHeaders.Location])
+    }
+
+    /** insights R10: whoever may not change the releases does not have the button of the date, and has that of the work items. */
+    @Test
+    fun givesTheButtonsOfTheRole() {
+        lateinit var kept: RoleStore
+        val planner = listOf(Permission.DELIVERY_READ, Permission.WORK_ITEMS_WRITE)
+        pages(roles = { store -> RoleStore(store, rounds = 1).also { kept = it }.apply { save(mapOf("Admin" to role(Permission.entries, "a"), "Planner" to role(planner, "p"))) } }) { client, _ ->
+            assertEquals(listOf(2, 1), listOf("Admin", "Planner").map { opened(client.page(cookie = "$SESSION_COOKIE=${kept.cookie(it)}")).size })
+        }
+    }
+
+    /** insights R6: a release stays pointed out, since the same day, while the signs are drawn again, and leaves at once when its work is no longer the same. */
+    @Test
+    fun keepsAReleaseWhileItIsReadAgain() = pages { client, insights ->
+        suspend fun late() = insights.current().insights.map { it.insight.release!!.title to it.since }
+        val seen = listOf("1.0" to LocalDate.parse(TODAY))
+        assertEquals(seen, late())
+        client.form("/work-items/1001", "addLabels" to "docs")
+        assertFalse(insights.signs.now().second)
+        assertEquals(seen, late())
+        client.form("/work-items/bulk", "item" to "7", "milestone" to "1.1")
+        assertEquals(emptyList(), late())
+        insights.signs.compute()
+        assertEquals(seen, late())
+        assertEquals(59, insights.current().insights.single().insight.release!!.left.size)
+    }
+
+    /** insights R6: a past that is read again once the pages are open draws the signs again by itself, without a change of the cache. */
+    @Test
+    fun followsThePastOfTheReleases() = pages(replayed = false) { client, insights ->
+        application { followInsights(insights, errors::add, 1.milliseconds) }
+        assertEquals("Not checked yet: HERMES is reading the past releases again.", checked(client.page()))
+        // The base holds nothing of the project: its past is read, and empty.
+        insights.trackers[0].record!!.replay().join()
+        withContext(Dispatchers.Default) { withTimeout(20.seconds) { while (SignUnread.READING in insights.signs.now().first!!.unread.values) delay(5.milliseconds) } }
+        assertTrue(checked(client.page()).startsWith("Not checked: this project has no delivered release yet."))
+    }
+
+    /** insights R17: a prediction needs the history of the work items, 60 of them, a delivered release, and the reading of the past: without one of them the page says which. */
+    @Test
+    fun saysWhyNothingIsPredicted() {
+        pages(recorded = false) { client, _ -> assertEquals("Not checked: HERMES does not record the work items of this project, so it knows no past release (key learning.record). Settings", checked(client.page())) }
+        pages(replayed = false) { client, _ -> assertEquals("Not checked yet: HERMES is reading the past releases again.", checked(client.page())) }
+        pages(delivered = 1, left = 5, history = 10) { client, _ -> assertEquals("Not checked: a prediction needs 60 work items at least.", checked(client.page())) }
+        pages(delivered = 0) { client, _ -> assertEquals("Not checked: this project has no delivered release yet. The chance to hold a date comes with the first one.", checked(client.page())) }
+    }
+
+    /** insights R7, R9: in a project whose big releases were done in two weeks and the small ones in ten, the chances say the reverse of what happened: the kind is not shown there, and the page says what it was worth. */
+    @Test
+    fun saysWhyAKindIsHidden() = pages(delivered = 60, weeks = { if (it % 2 == 0) 4 else 10 }, aWeek = { if (it % 2 == 0) 10 else 1 }) { client, _ ->
+        val html = client.page()
+        assertFalse("% chance to be done by" in visible(html), html)
+        assertTrue(checked(html).endsWith("those above 30 times. Not shown: right 29 times of 59 here, less than once in two."), checked(html))
+    }
+}

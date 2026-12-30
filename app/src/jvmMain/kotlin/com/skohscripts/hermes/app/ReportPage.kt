@@ -259,7 +259,7 @@ internal fun Application.reportPage(trackers: List<Reached>, store: LocalStore, 
             // The period and the trackers stay in the address of each "Remove" (insights R3).
             val removed = query.getAll("remove").orEmpty()
             val asked = listOf("days", "since", "until").mapNotNull { key -> query[key]?.let { key to it } }
-            val proposals = insights.proposals(call, store, removed, { insight -> insight.about.any { it.ref.tracker in named } }) { name ->
+            val proposals = insights.proposals(call, store, removed, { insight -> insight.trackers.any { it in named } }) { name ->
                 "/report?" + (asked + kept.map { "tracker" to it } + (removed + name).map { "remove" to it }).formUrlEncode()
             }
             call.respondHtml {

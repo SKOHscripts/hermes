@@ -93,7 +93,7 @@ private fun Parameters.itemEdit() = ItemEdit(
     open = asksOpen(this["closing"]),
 )
 
-/** Where the form that has these parameters in its address comes back to: the insight that opened it (insights R10), or the list as it was filtered (backlog R8). */
+/** Where the form that has these parameters in its address comes back to: the insight that opened it (insights R10), or the list as it was filtered (backlog R8, R11). */
 private fun Parameters.comesBackTo(): String = if (this["from"] == FROM_INSIGHTS) INSIGHTS_PAGE else address(backlogFilter())
 
 /** What the address of a form that an insight opened fills in, by field (insights R10): only what an insight changes, and what the form of [item] offers. */
@@ -310,7 +310,7 @@ private class BulkPlan(val of: Reached, val edit: ItemEdit, val planned: List<Pa
 /** The same change on several work items (backlog R11, R12), each written to its own tracker (product R4). */
 private fun Route.bulkEdit(trackers: List<Reached>, store: LocalStore, notice: Notice, err: (String) -> Unit) = post("/work-items/bulk") {
     if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-    val back = address(call.request.queryParameters.backlogFilter())
+    val back = call.request.queryParameters.comesBackTo()
     val form = call.receiveParameters()
     val selected = form.getAll("item").orEmpty().mapNotNull(ItemRef::parse).toSet()
     val plans = withContext(Dispatchers.IO) { trackers.map { it.bulkPlan(form, selected, store) } }

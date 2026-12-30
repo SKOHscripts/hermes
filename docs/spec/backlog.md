@@ -259,17 +259,20 @@ Once an administrator exists, reading the inventory and changing an item each ne
   that runs scripts, a box in the header selects or clears every row, and the closed line of the panel says "<n>
   selected" as the boxes change (BKL-30), then "change pending" while a field of the closed panel asks for something; the
   page is written with "0 selected", what it holds when it opens.
+  - From an insight that moves work out of a release (`insights.md` R10), the page opens with the boxes of those work
+    items ticked, their number on the line of the panel, the panel open with the release chosen, the line "HERMES filled
+    this form in: nothing is written until you save." and the link back to the insights.
 - **R12.** When `POST /work-items/bulk` is requested, HERMES plans for each selected cached item, open or closed, the
   change of R9 that the form gives (BKL-29): the milestone set, or removed when the form says so, an unknown title
   changing nothing; the labels added and removed; the theme added with its ancestors; the theme removed, that label
   only, neither its sub-themes nor its ancestors. It sends one write for each item whose change is not empty, in the
-  order of the numbers, replaces each cached item with the tracker's answer, and goes on after a failure. It
-  redirects (303) to the inventory with the filters of the request, where the notice says "Changed: <n>. Already as
-  asked: <k>." and, when writes failed, "Failed: #<number> (<message>), …", each failure also written on the standard
-  error after "edit: ". When no cached item is selected or the form asks nothing, nothing is sent and the notice says
-  "Nothing to change: select work items and say what to change.". While the dry run is on, nothing is sent and the
-  redirect goes to the page of what was held back (`dry-run.md` R12). A form sent from another origin gets 403
-  (`work-queues.md` R34).
+  order of the numbers, replaces each cached item with the tracker's answer, and goes on after a failure. It redirects
+  (303) to the inventory with the filters of the request, or to the insights that opened the form (`insights.md` R10),
+  where the notice says "Changed: <n>. Already as asked: <k>." and, when writes failed, "Failed: #<number> (<message>),
+  …", each failure also written on the standard error after "edit: ". When no cached item is selected or the form asks
+  nothing, nothing is sent and the notice says "Nothing to change: select work items and say what to change.". While the
+  dry run is on, nothing is sent and the redirect goes to the page of what was held back (`dry-run.md` R12). A form sent
+  from another origin gets 403 (`work-queues.md` R34).
 
 #### The blockers of one work item
 
@@ -359,6 +362,9 @@ Once an administrator exists, reading the inventory and changing an item each ne
   when the tracker's `parts` hold `backlog` and the viewer may read that page. Nothing is asked: it can be reopened. The
   dates, the failures,
   the dry run and the other origin are those of R16; an ID that is not a cached milestone gets 404 (BKL-32).
+  - From an insight that moves the due date of a release (`insights.md` R10), the page shows this form above its list,
+    under "Edit <title>", with the date filled in, the line that says so and the link back to the insights, where the
+    form then leads.
 
 ### Business rules and data
 
@@ -613,14 +619,14 @@ None: the page reads the cache of `storage.md` R13.
 
 | Route | Answer |
 |---|---|
-| `GET /work-items[?state=&milestone=&label=&type=]` | 200, the inventory (R1 to R6, R18). |
+| `GET /work-items[?state=&milestone=&label=&type=]` | 200, the inventory (R1 to R6, R18). From an insight, `from=insights`, `select` and `fill-milestone` (`insights.md` § Interfaces). |
 | `GET /work-items.csv[?state=&milestone=&label=&type=]` | 200, the export (R7). |
 | `GET /work-items/<number>/edit[?…filters]` | 200, the edit form; 404 (R8). From an insight, `from=insights` and the fields filled in, `fill-…`, instead of the filters (`insights.md` § Interfaces). |
 | `POST /work-items/<number>[?…filters]` | 303 to the inventory with the filters, or to `/insights` with `from=insights`; 404; 403 (R10). The state: `closing`, empty, "close" or "reopen" (R22). The blockers: `shownBlockers` (one per box shown), `blockedBy` (one per box ticked), `addBlockers` and `manageBlockers` (R13, R14). |
-| `GET /milestones[?tracker=]` | 200, the page of the milestones (R15). |
+| `GET /milestones[?tracker=]` | 200, the page of the milestones (R15). From an insight, `from=insights`, `edit` and `fill-dueDate` (`insights.md` § Interfaces). |
 | `POST /milestones`, or `/milestones/<name>` with several trackers | 303 to the page; 403 (R16). Fields: `title`, `startDate`, `dueDate`, `description`. |
-| `POST /milestones/<id>`, or `/milestones/<name>/<id>` with several trackers | 303 to the page; 404; 403 (R17). Fields: those of the creation, and `state`, empty, "close" or "reopen". |
-| `POST /work-items/bulk[?…filters]` | 303 to the inventory with the filters; 403 (R12). Fields: `item` (one per selected row), `milestone` (a title, or "-" to remove it), `addLabels`, `removeLabels`, `addTheme`, `removeTheme`. |
+| `POST /milestones/<id>`, or `/milestones/<name>/<id>` with several trackers | 303 to the page, or to `/insights` with `from=insights`; 404; 403 (R17). Fields: those of the creation, and `state`, empty, "close" or "reopen". |
+| `POST /work-items/bulk[?…filters]` | 303 to the inventory with the filters, or to `/insights` with `from=insights`; 403 (R12). Fields: `item` (one per selected row), `milestone` (a title, or "-" to remove it), `addLabels`, `removeLabels`, `addTheme`, `removeTheme`. |
 
 ```kotlin
 data class BacklogFilter(val state: WorkItemState? = null, val milestone: String? = null, val label: String? = null)
@@ -666,10 +672,10 @@ catalogue.
 | R10 | `BacklogEdit.kt` | `BacklogEditTest.kt` |
 | R22 | `Edit.kt`, `BacklogEdit.kt` | `BacklogTest.kt`, `BacklogEditTest.kt` |
 | R23 | `BacklogPage.kt`, `ReleasePages.kt` | `BacklogPageTest.kt` |
-| R11 | `BacklogPage.kt`, `bulk.js`, `assets/app.css` (`.stay`) | `BacklogEditTest.kt`, `tools/test_application_theme.py` |
+| R11 | `BacklogPage.kt`, `bulk.js`, `assets/app.css` (`.stay`) | `BacklogEditTest.kt`, `LateReleasesPageTest.kt`, `tools/test_application_theme.py` |
 | R12 | `BacklogEdit.kt`, `Edit.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R13 | `BacklogEdit.kt` (`editForm`, `blockerDelta`, `withBlockers`) | `BacklogEditTest.kt` |
-| R15 to R17 | `MilestonesPage.kt`, `RefreshRoute.kt`, `ReleaseNotePdf.kt` (`plainText`) | `MilestonesPageTest.kt` |
+| R15 to R17 | `MilestonesPage.kt`, `RefreshRoute.kt`, `ReleaseNotePdf.kt` (`plainText`) | `MilestonesPageTest.kt`, `LateReleasesPageTest.kt` |
 | R14 | `BacklogEdit.kt`, `Edit.kt`, `Main.kt` | `BacklogEditTest.kt`, `BacklogTest.kt` |
 | R18 | `Backlog.kt` (`itemType`), `BacklogPage.kt`, `LinksPage.kt` (`LinkStore`) | `BacklogTest.kt`, `BacklogPageTest.kt` |
 | R19 | `Hierarchy.kt` (`projectHierarchy`), `Store.kt` (`refreshCache`) | `HierarchyTest.kt`, `StoreTest.kt` |
