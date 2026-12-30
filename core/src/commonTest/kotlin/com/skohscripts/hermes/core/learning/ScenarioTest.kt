@@ -30,7 +30,7 @@ class ScenarioTest {
         return now to releaseEnd(then, dates(then), now.kind)
     }
 
-    /** machine-learning R49, R16: a scenario that changes nothing gives the same figures, whatever the dates it reads, and whether the due date is that of a milestone or of the work items. */
+    /** machine-learning R49: a scenario that changes nothing gives the same figures, whatever the dates it reads, and whether the due date is that of a milestone or of the work items. */
     @Test
     fun changesNothingWhenNothingChanges() {
         val dated = listOf(Milestone(1, "0.9", true, "2026-03-09", "2026-06-30"))

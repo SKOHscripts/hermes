@@ -396,11 +396,15 @@ and tells which ones overlap, as the table does, where a gap is left between two
 team delivers in its window, with what to carry over to the next one; its line says how many releases are placed, and
 how many are overloaded or late. "New release", folded under it, creates one. The title of a release opens its
 page, as its name does wherever HERMES says it, and the list of work items filtered on a release has a line that leads
-there. The page says its risk and its dates under its title, then its figures: the
+there. The page says its risk and its dates under its title, then answers in one sentence: when the release is probably
+done, the cautious date, and the chance to hold its due date. Under it stand the figures at the pace of the team: the
 progress, what remains, the projected end, the cautious date and, when the release has a due date, the chance to be
-done by it, counted on the same simulations as the cautious date. A second row gives the two corrected dates, the median one, which half
+done by it, counted on the same simulations as the cautious date. A second row, "With what past releases really took", gives the two corrected dates, the median one, which half
 of the past releases held, and the cautious one, and the chance that they give, with how many past releases that had such a
-chance did end in as many days. Under them, after the panel "Where this comes from", come the open items by workflow state, a
+chance did end in as many days. Three folded panels follow. "By when, really?" shows the share of the outcomes that ends each
+week, and tells your chances to be done by a day that you type. "What if" compares the release with itself without the work
+items that you tick, or with another due date: nothing is written, and you can send the address of the comparison. "Where
+this comes from" explains each figure. Then come the open items by workflow state, a
 burn-up chart of the scope and of what is delivered with the projection, drawn from what
 each refresh saw of the release from the first one on, and a go/no-go list of six checks before the release. The panel
 "Team flow" of the page of work items gives the pace of the team, its delivery time (the days within which 85 % of the
@@ -560,7 +564,7 @@ how many insights the page shows, and the checks to leave out. The rules are in 
 [insights specification](../spec/insights.md).
 
 "To do", "Releases", the page of a release, the report of a theme, the page of a subject and "Product" show, above
-their list, the insights that are about what they list ("Product": those about two trackers or more): two at most, or
+their list or under the figures of the release, the insights that are about what they list ("Product": those about two trackers or more): two at most, or
 what `insights.perPage` says (0 for none), each with its fact, what HERMES suggests and its first button. The weekly
 report proposes the 3 heaviest, each with a link "Remove": the choice is in the address of the report, and a shared
 view shows none.

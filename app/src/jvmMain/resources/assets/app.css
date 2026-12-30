@@ -194,6 +194,10 @@ html:has(.stay) { scroll-padding-bottom: calc(var(--target) + var(--space-5)); }
 td > svg { width: 100%; min-width: var(--card-min); height: var(--line-body-m); overflow: visible; }
 /* A day as a figure is never cut in two (R11); the narrow screen gives it the room, with the tables below. */
 .figures .figure-day { white-space: nowrap; }
+/* The answer of a card, before its figures (docs/spec/forecast.md R17), and the name of the kind of dates of a row, close to it. */
+.answer { font-size: var(--type-headline-xs); line-height: var(--line-headline-xs); font-weight: var(--weight-medium); max-width: none; }
+.answer ~ .note { margin-top: var(--space-4); }
+.answer ~ .note + .figures { margin-top: var(--space-1); }
 /* What the figures of a card rest on, under them: quieter, after a separator (R11). */
 .method { margin-top: var(--space-4); padding-top: var(--space-3); border-top: var(--line-width) solid var(--separator); }
 .method p { margin: 0; max-width: var(--measure); }

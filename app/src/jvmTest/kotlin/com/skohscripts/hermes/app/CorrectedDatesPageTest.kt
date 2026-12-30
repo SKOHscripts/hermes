@@ -48,9 +48,9 @@ class CorrectedDatesPageTest {
 
     /**
      * A project that did two work items a week, one of its release and one of none, for as many releases of ten weeks as
-     * [delivered], the last one ended the week before today; and the release 1.0, with eight open work items and its [due] date.
+     * [delivered], the last one ended the week before today; and the release 1.0, with the work items that are [left], eight or more, and its [due] date.
      */
-    private fun tracker(settings: DeliveryTrackerSettings, delivered: Int, due: String?): GitLabTracker {
+    private fun tracker(settings: DeliveryTrackerSettings, delivered: Int, due: String?, left: Long = 8): GitLabTracker {
         fun weeksAgo(weeks: Int) = "${LocalDate.parse(TODAY).minusWeeks(weeks.toLong())}"
         fun done(week: Int, number: Long, release: String?) =
             WorkItem(number, "Done $number", WorkItemState.CLOSED, "", milestone = release, createdAt = "${weeksAgo(400)}T09:00:00Z", closedAt = "${weeksAgo(week)}T09:00:00Z")
@@ -59,7 +59,7 @@ class CorrectedDatesPageTest {
             listOf(done(week, 1000L + week, null), done(week, 2000L + week, release))
         }
         val milestones = (0 until delivered).map { Milestone(LAST - it.toLong(), "0.${LAST - it}", false, weeksAgo(10 * (it + 1)), null) } + Milestone(50, "1.0", true, null, due)
-        val open = (1L..8L).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "", milestone = "1.0", createdAt = "${TODAY}T08:00:00Z") }
+        val open = (1L..left).map { WorkItem(it, "Open $it", WorkItemState.OPEN, "", milestone = "1.0", createdAt = "${TODAY}T08:00:00Z") }
         val fake = FakeGitLab(TEST_TOKEN).apply { addProject(settings.project, done + open, milestones) }
         return GitLabTracker(settings.apiUrl, settings.project, TEST_TOKEN, mockClient(fake), retries = 0)
     }
@@ -68,7 +68,7 @@ class CorrectedDatesPageTest {
      * The [path] as it is served once the tracker was read, by a record or [recorded] by none, whose past was [replayed] or not
      * yet, on a new installation, to a view [shared] by a link or not; [libDelivered] says what a second tracker of the product delivered, when it has one.
      */
-    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null): String {
+    private fun page(path: String, delivered: Int, due: String? = "2026-06-30", recorded: Boolean = true, replayed: Boolean = true, shared: Boolean = false, libDelivered: Int? = null, left: Long = 8): String {
         val dir = createTempDirectory("corrected-dates-test")
         val store = LocalStore.open(dir.resolve("hermes.db"), clock)
         val roles = RoleStore(store, rounds = 1000)
@@ -76,7 +76,7 @@ class CorrectedDatesPageTest {
         val record = if (recorded) openRecord(profile, dir, err::add, clock, milestones = store::milestones) else null
         val several = libDelivered != null
         val trackers = listOfNotNull(
-            Reached(profile, tracker(delivery, delivered, due), writing(profile, store), record, "app".takeIf { several }),
+            Reached(profile, tracker(delivery, delivered, due, left), writing(profile, store), record, "app".takeIf { several }),
             libDelivered?.let { Reached(lib, tracker(lib.deliveryTracker, it, due), writing(lib, store), record?.of(lib), "lib") },
         )
         lateinit var html: String
@@ -131,6 +131,24 @@ class CorrectedDatesPageTest {
         val list = page("/milestones", delivered = 5)
         assertTrue(cautious(list).endsWith("corrected: 2026-07-07"), cautious(list))
         assertParts(list, own)
+    }
+
+    /**
+     * forecast R17: the card of a release starts with its answer, from its corrected dates and chance, and names each row of its
+     * figures. Beyond ten years, it gives no date, nor do the panels. Without a corrected chance, that of the trials does not stand beside a corrected date.
+     */
+    @Test
+    fun answersFromTheCorrectedDates() {
+        assertParts(
+            page("/milestones/1.0", delivered = 5), "With what past releases really took median date, corrected",
+            "Probably done around 2026-04-28, and by 2026-07-07 to be cautious. 82 % chance to be done by its due date, 2026-06-30. Today, at the pace of the team progress",
+        )
+        assertParts(page("/milestones/1.0", delivered = 5, left = 800), "; the cautious date is more than 10 years away. 0 % chance", "in half of them; in 15 out of 100, it takes more than 10 years.")
+        assertParts(
+            page("/milestones/1.0?without=1", delivered = 1, left = 1000), "No date within 10 years at this pace. 0 % chance to be done by its due date, 2026-06-30.",
+            "it takes more than 10 years in half of the cases.", "Without this work item: still more than 10 years away, still 0 % chance to be on time.",
+        )
+        assertParts(page("/milestones/1.0", delivered = 0), "Probably done around 2026-05-11, and by 2026-10-19 to be cautious. That holds its due date, 2026-06-30.")
     }
 
     /**

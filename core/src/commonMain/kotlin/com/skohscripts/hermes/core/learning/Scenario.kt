@@ -13,12 +13,12 @@ data class ReleaseEnd(val kind: EndKind, val median: LocalDate?, val cautious: L
 
 /**
  * The end of the release of [row] (machine-learning R49): of the [kind] asked, else of the first that it has, the [corrected]
- * dates, those of the trials, then that of the throughput, which has neither a cautious date nor a chance. `null` without it.
+ * dates, those of the trials, then that of the throughput when half of the trials do not end, which has no cautious date. `null` without it.
  */
 fun releaseEnd(row: Readiness, corrected: CorrectedDates?, kind: EndKind? = null): ReleaseEnd? = when {
     kind != EndKind.FORECAST && kind != EndKind.PROJECTED && corrected != null -> ReleaseEnd(EndKind.CORRECTED, corrected.p50, corrected.p85, corrected.chance)
     (kind == null || kind == EndKind.FORECAST) && row.forecastP50 != null -> ReleaseEnd(EndKind.FORECAST, row.forecastP50, row.forecastP85, row.onTimeChance)
-    (kind == null || kind == EndKind.PROJECTED) && row.projectedEnd != null -> ReleaseEnd(EndKind.PROJECTED, row.projectedEnd, null, null)
+    (kind == null || kind == EndKind.PROJECTED) && row.projectedEnd != null -> ReleaseEnd(EndKind.PROJECTED, row.projectedEnd, null, row.onTimeChance)
     else -> null
 }
 

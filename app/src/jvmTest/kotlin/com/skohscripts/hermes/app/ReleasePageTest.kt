@@ -186,12 +186,15 @@ class ReleasePageTest {
             // Under the title: the risk, the dates of the milestone and the way to the tracker.
             "<p class=\"muted\"><span class=\"chip chip-watch\">at risk</span> · starts on <span class=\"mono\">2026-03-02</span> · due on <span class=\"mono\">2026-04-15</span> (in 28 days) · " +
                 "<a href=\"https://gitlab.example.org/$PROJECT/-/milestones/2\">Open in the tracker</a></p>",
-            "<section class=\"card\" aria-label=\"Figures of 0.2\"><dl class=\"figures\">", "<span class=\"figure figure-day\">$end</span>",
-            // Under the figures: the dates of the trials, then what the figures rest on.
+            // The answer first, then what makes it doubtful, then the figures.
+            "<section class=\"card\" aria-label=\"Figures of 0.2\"><p class=\"answer\">Probably done around ${after(forecast.p50!!)}, and by $cautious to be cautious. ${forecast.chance} % chance to be done by its due date, 2026-04-15.</p>" +
+                "<p class=\"muted\">Fewer than 4 of the last 26 weeks had work done: do not trust these dates yet.</p><p class=\"note\">Today, at the pace of the team</p><dl class=\"figures\">",
+            "<span class=\"figure figure-day\">$end</span>",
+            // Under the figures: the dates of the trials, then what the figures rest on, folded.
             "</dl><div class=\"method muted\"><p>Chance to be done by a date: 50 % <span class=\"mono\">${after(forecast.p50!!)}</span> · 85 % <span class=\"mono\">$cautious</span> · " +
-                "95 % <span class=\"mono\">${after(forecast.p95!!)}</span></p><p>Team throughput: 0.17 work items a week, over the last 12 weeks.</p>",
+                "95 % <span class=\"mono\">${after(forecast.p95!!)}</span></p><details><summary>How these figures are computed</summary><p>Team throughput: 0.17 work items a week, over the last 12 weeks.</p>",
             "<p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>",
-            "<p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p></div></section>",
+            "<p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p></details></div></section>",
         )) assertTrue(part in flat, "$part\n$flat")
         assertEquals(3, inTime)
         assertEquals(
@@ -221,7 +224,39 @@ class ReleasePageTest {
             "<li>ok: every work item of the release is closed</li>", "<li>no: the release has a due date</li>", "<li>ok: no projected slip</li>",
         )) assertTrue(part in empty, "$part\n$empty")
         assertEquals(listOf("progress: 0 % (0 of 0 done)", "work items remaining: 0", "projected end: –", "cautious date (P85): –"), dashboardFigures(empty))
+        assertTrue("<p class=\"answer\">This release has no work item yet: there is no date to give.</p>" in empty, empty)
         assertFalse("<svg" in empty || "Open in the tracker" in empty || "Chance to be done" in empty, empty)
+    }
+
+    /**
+     * forecast R17: the card of a release starts with its answer, in one sentence: without anything left or
+     * anything done, without a cautious date, and against a due date that holds, that does not, or that has passed.
+     */
+    @Test
+    fun startsWithTheAnswer() {
+        // Of a project whose `done` work items were closed on [day], the release 1.0 with `left` ones open, due on [due].
+        fun answer(left: Int, due: String? = null, done: Int = 6, day: String = "2026-01-05"): String {
+            val items = (1L..left).map { item(it, milestone = "1.0") } + (1L..done).map { item(1000 + it, open = false).copy(closedAt = "${day}T09:00:00Z") } + item(5000, open = false, milestone = "1.0")
+            store.replaceProjectCache(API, PROJECT, items, listOf(Milestone(1, "1.0", true, null, due)))
+            var html = ""
+            pages(example.copy(dependencies = null, workQueues = null)) { html = it.get("/milestones/1.0").bodyAsText() }
+            return html.substringAfter("<p class=\"answer\">").substringBefore("</p>")
+        }
+        assertEquals("Nothing remains to do in this release.", answer(0))
+        assertEquals("No date yet: HERMES needs a work item done to measure the pace of the team.", answer(3, done = 0))
+        // One week of work in 26: half of the trials end, 85 % of them do not.
+        val far = answer(100)
+        assertTrue(Regex("Probably done around 20[0-9-]{8}; the cautious date is more than 10 years away\\.").matches(far), far)
+        assertTrue(Regex("Probably done around 20[0-9-]{8}, and by 20[0-9-]{8} to be cautious\\. Its due date, 2026-03-10, passed 8 days ago\\.").matches(answer(1, "2026-03-10")))
+        // Half of the trials do not end: the average pace alone gives a date, and they still give a chance.
+        val slow = answer(25, done = 1)
+        assertTrue(Regex("Around 20[0-9-]{8} at the average pace of the team, but the last 26 weeks say more than 10 years\\.").matches(slow), slow)
+        assertEquals("$slow 0 % chance to be done by its due date, 2026-04-15.", answer(25, "2026-04-15", done = 1))
+        // No trial without work done in their weeks: the due date stands beside the date alone.
+        val idle = answer(1, day = "2025-06-02")
+        val end = LocalDate.parse(Regex("Around (20[0-9-]{8}) at the average pace of the team, but nothing was done in the last 26 weeks: there is no cautious date\\.").matchEntire(idle)?.groupValues?.get(1) ?: error(idle))
+        assertEquals("$idle That holds its due date, $end.", answer(1, "$end", day = "2025-06-02"))
+        assertEquals("$idle That is 1 day after its due date, ${end.minusDays(1)}.", answer(1, "${end.minusDays(1)}", day = "2025-06-02"))
     }
 
     /** forecast R17: without the `dependencies` of the profile, or when they are empty, no state is read; there is no go/no-go without the workflow states or without a heading of the blocked-by section. */

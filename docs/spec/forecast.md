@@ -28,7 +28,8 @@ module `forecast` on 2026-12-27 (#277). One definition of an overlap for the tab
 dashboard and the team flow of a profile that does not describe its workflow (parts of R17 and R24, #349) and the words
 of the description of a milestone (a part of R17, #353), as are the releases that nothing compares (parts of R26 and
 R28, #353, then #246), and the page of a release (R17, R35, R36, #246). The corrected dates beside these forecasts, and
-where their figures come from (parts of R16 and R17), on 2026-12-29 (#220). Tickets: #18, #38, #103, #123, #126, #129,
+where their figures come from (parts of R16 and R17), on 2026-12-29 (#220). The answer that the page of a release starts
+with (a part of R17), on 2026-12-30 (#220). Tickets: #18, #38, #103, #123, #126, #129,
 #131, #204, #220, #245, #246, #277, #343, #345, #349, #353.
 
 ## 1. Business need
@@ -225,8 +226,7 @@ random computation owes its reader: the number of trials, the seed, the history 
   page "<title> · HERMES", under "Releases" in the navigation (`application-theme.md` R4): the heading
   "Release <title>" with the project line and the last refresh and, beside them, "Refresh", which returns to this page
   (`work-queues.md` R25), "All releases", which leads to the page "Releases", and "Its work items", which leads to
-  the page of work items filtered on the release, with every state (`backlog.md` R2); the notice; the block of the
-  insights that the release holds (`insights.md` R3); then its dashboard (R17).
+  the page of work items filtered on the release, with every state (`backlog.md` R2); the notice; then its dashboard (R17).
   - The title is one part of the address, whatever its characters: that of "r&d/2.0" is `/milestones/r&d%2F2.0`.
   - In a product of several trackers, the address is `/milestones/<name>/<title>`, and the heading "Release <title> ·
     <name>": two trackers with a release of one title have a page each (`product.md` R4, R43). A tracker whose `parts`
@@ -248,29 +248,46 @@ random computation owes its reader: the number of trials, the seed, the history 
   a tracker whose `parts` do not hold `releases`, the name stays what it was without this page. A copy to
   paste in a mail keeps the name without its link (`work-queues.md` R33): an address of HERMES opens for nobody else.
 - **R17.** When the page of a release is shown (R35), it holds, on the current day and over the whole release whatever
-  another page filters (FCS-07): under the title, a line in the secondary
-  colour: the risk in its chip, with the overlaps of R16, "starts on <start date>" when the milestone has one, "due
-  on <due date>" with the days as in R16, or "no due date", and "Open in the tracker" linked to the address of the
-  milestone; the words of its description, without the marks of their Markdown; and a card
-  of its figures on the current day (`application-theme.md`
-  R11, FCS-20): "progress", the percentage of R10, with "<done> of <total> done"; "work items remaining" ("work item
-  remaining" for one), with "≈ N units" when the effort is not the count (R32); "projected end", the day of R11, or
-  a dash, with "undetermined" when items remain; "cautious date (P85)", the day of R12, or a dash; and, when the
-  release has one, "chance to be done by <due date>", the percentage of R34. A day that has a slip is followed by
-  "+N d" in an amber chip when it is late, by "on time" otherwise. A second row gives the corrected dates and chance, the
-  first line under the figures says what the correction rests on, and the folded panel "Where this comes from" stands
-  under the card (`machine-learning.md` R64 to R66). Under the figures, after a separator and in
-  the secondary colour: "Chance to be done by a date:" followed by "50 %", "85 %" and "95 %" each with its date of
-  R12, those that have one; "The projection starts on <date>, the start date of the milestone." when the start point
-  of R11 is after the day; the sentence of R32 on the scope margin; the sentence of the team throughput (R16) and
-  those of R32; when a cautious date is shown, the sentence of R16 on the trials, which starts here with "Chances and
-  cautious date:"; and the sentence of R16 on the days off of the example. Then "Open work items by state", one row per
-  workflow state that has open items (R10), a near-final one marked "(near-final)", with its count and its share of the
-  open items as a bar and a whole percentage, or "No open work item has a workflow state." (FCS-24); "Burn-up", the
-  chart of R19 drawn from the series of R31, or "No work item of this version has a creation date: no burn-up." when the
-  series is empty; and, when the profile names the workflow states and the headings of the blocked-by section, "Go /
-  no-go" (R20). The milestone comes from the cache, which a refresh fills with the work items: nothing is read from the
-  tracker to show the dashboard (FCS-37).
+  another page filters (FCS-07): under the title, a line in the secondary colour: the risk in its chip, with the
+  overlaps of R16, "starts on <start date>" when the milestone has one, "due on <due date>" with the days as in R16, or
+  "no due date", and "Open in the tracker" linked to the address of the milestone; the words of its description, without
+  the marks of their Markdown; and a card of its figures on the current day (`application-theme.md` R11, FCS-20). Under
+  it come the insights, the folded panels, the open work items by state (FCS-24), the burn-up and the go/no-go. The
+  milestone comes from the cache, which a refresh fills with the work items: nothing is read from the tracker to show
+  the dashboard (FCS-37).
+  - The card starts with the answer of the page, larger than the rest. It reads one kind of dates, the first that the
+    release has: the corrected ones (`machine-learning.md` R64), those of the trials (R12), the projected end (R11).
+    "Probably done around <P50>, and by <P85> to be cautious.", "Probably done around <P50>; the cautious date is more
+    than 10 years away." or "No date within 10 years at this pace."; and with the projected end alone, "Around <day> at
+    the average pace of the team, but nothing was done in the last 26 weeks: there is no cautious date.", or "…, but the
+    last 26 weeks say more than 10 years.".
+  - With a due date, it goes on: "Its due date, <day>, passed N days ago.", else the chance of the same kind, "N %
+    chance to be done by its due date, <day>.", else, without one, "That is N days after its due date, <day>." or "That
+    holds its due date, <day>.".
+  - "This release has no work item yet: there is no date to give.", "Nothing remains to do in this release." and "No
+    date yet: HERMES needs a work item done to measure the pace of the team." take its place when there is no end.
+  - When the trials give a P50 and fewer than 4 of their weeks had work done, "Fewer than 4 of the last 26 weeks had
+    work done: do not trust these dates yet." stands under it.
+  - Then the figures, under the words "Today, at the pace of the team": "progress", the percentage of R10, with "<done>
+    of <total> done"; "work items remaining" ("work item remaining" for one), with "≈ N units" when the effort is not
+    the count (R32); "projected end", the day of R11, or a dash, with "undetermined" when items remain; "cautious date
+    (P85)", the day of R12, or a dash; and, when the release has one, "chance to be done by <due date>", the percentage
+    of R34. A day that has a slip is followed by "+N d" in an amber chip when it is late, by "on time" otherwise. A
+    second row gives the corrected dates and chance (`machine-learning.md` R64, R65).
+  - Under the figures, after a separator and in the secondary colour: what the correction rests on
+    (`machine-learning.md` R64); "Chance to be done by a date:" followed by "50 %", "85 %" and "95 %" each with its date
+    of R12, those that have one; "The projection starts on <date>, the start date of the milestone." when the start
+    point of R11 is after the day; and the sentence of R32 on the scope margin. Then, folded under "How these figures
+    are computed", the sentence of the team throughput (R16) and those of R32; when a cautious date is shown, the
+    sentence of R16 on the trials, which starts here with "Chances and cautious date:"; and the sentence of R16 on the
+    days off of the example.
+  - Under the card stand the block of the insights that the release holds (`insights.md` R3), then the folded panels "By
+    when, really?", "What if" and "Where this comes from" (`machine-learning.md` R48, R49, R66).
+  - Then "Open work items by state", one row per workflow state that has open items (R10), a near-final one marked
+    "(near-final)", with its count and its share of the open items as a bar and a whole percentage, or "No open work
+    item has a workflow state."; "Burn-up", the chart of R19 drawn from the series of R31, or "No work item of this
+    release has a creation date: no burn-up." when the series is empty; and, when the profile names the workflow states
+    and the headings of the blocked-by section, "Go / no-go" (R20).
 - **R18.** When HERMES rebuilds the burn-up of a release on a day, it gives one point a day from the earliest
   creation day of its work items to that day: the items created by that day, counted as delivered from the day
   they were closed and as open before, the scope being their sum. A work item without creation date is in no
@@ -520,7 +537,8 @@ random computation owes its reader: the number of trials, the seed, the history 
   of the trials and the sentences under them, its states, its chart and its failed checks; the same figures under
   a filter of another page; a release without work item, with its dashes (`ReleasePageTest.kt::showsTheDashboardOfAVersion`); a profile without `dependencies`, with empty
   ones, without workflow states or without heading, and the projected end that nothing gives
-  (`ReleasePageTest.kt::showsTheDashboardWithoutWorkflow`); the days off of the example
+  (`ReleasePageTest.kt::showsTheDashboardWithoutWorkflow`); the answer, in each of its cases
+  (`ReleasePageTest.kt::startsWithTheAnswer`, `CorrectedDatesPageTest.kt::answersFromTheCorrectedDates`); the days off of the example
   (`MilestonesPageTest.kt::saysThatTheDaysOffComeFromTheExample`). The corrected figures of R16 and R17 have their
   tests in `machine-learning.md` (R64 to R66).
 - R18: a point a day, an item without creation date, a long history sampled, a release born on the day, no
@@ -735,6 +753,9 @@ one of `ALL_CLOSED`, `MUST_HAVE_CLOSED`, `NO_BLOCKED_ITEM`, `REMAINING_NEAR_FINA
   is a chip beside its date only when it is late, as a chip tells what needs attention (`application-theme.md` R8).
   Rejected: the risk as a figure, a word among numbers; and the chance in the table of the milestones, a twelfth
   column on a page that is too wide on a phone.
+- **The page starts with its answer in words** (2026-12-30, #220): with two rows of figures and up to eight dates, nothing
+  said which one to read. The answer reads the best kind of dates that the page has, and only one; the figures stay under it
+  as they were. The order of the page is in `machine-learning.md` § The page of a release.
 - **The dates of the three percentiles are a line under the figures** (2026-12-24, #204): the P85 is the figure, as
   the date to commit to; the P50 and the P95 say how wide the forecast is and stand under it with the same P85,
   written as chances ("50 %", "85 %", "95 %"), which is what a percentile means to who reads the page. The sentence

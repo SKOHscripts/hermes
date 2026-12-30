@@ -68,8 +68,7 @@ internal fun Application.releasePages(
                     p { +message(if (reading && shown?.second == null) "refresh.first" else "releasePage.unknown") }
                     return@page
                 }
-                block?.invoke(this)
-                versionDashboard(address, dashboard, asked)
+                versionDashboard(address, dashboard, asked, block)
             }
         }
     }

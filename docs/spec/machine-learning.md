@@ -11,23 +11,26 @@ refresh, the copies of the base and the corrected dates: `core/src/commonMain/ko
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/PastReleases.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/CorrectedDates.kt`,
 `core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Origin.kt`,
+`core/src/commonMain/kotlin/com/skohscripts/hermes/core/learning/Scenario.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningStore.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/LearningCopies.kt`,
 `storage/src/jvmMain/kotlin/com/skohscripts/hermes/storage/SavedBase.kt`, the migrations and queries of
 `storage/src/commonMain/sqldelight-learning/`, `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Record.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/LearningPage.kt`,
-`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/OriginPanel.kt`; § Design names the planned ones. Tests:
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/OriginPanel.kt`,
+`app/src/jvmMain/kotlin/com/skohscripts/hermes/app/ReleaseQuestions.kt`; § Design names the planned ones. Tests:
 `RecordRulesTest.kt`, `CopyRulesTest.kt`, `TextRulesTest.kt`, `LearningBaseTest.kt`, `LearningCopiesTest.kt`,
 `SavedBaseTest.kt`, `RecordTest.kt`, `SourcesTest.kt`,
 `CatchUpTest.kt`, `BackupTest.kt`, `LearningPageTest.kt`, `ProfileTest.kt`, `PastReleasesTest.kt`,
-`CorrectedDatesTest.kt`, `OriginTest.kt`, `CorrectedDatesPageTest.kt`; § Success criteria names the planned
+`CorrectedDatesTest.kt`, `OriginTest.kt`, `ScenarioTest.kt`, `CorrectedDatesPageTest.kt`; § Success criteria names the planned
 ones._
 
 Status: approved by the owner on 2026-12-24 (decision 0013); not implemented, except the corrected dates and the record
 of a refresh with the history of the tracker. The first, on 2026-12-29 (#220): the corrected dates and chance of a
 release (R64, R65), beside its forecasts on the page of a release and in the list "Releases", recorded at each refresh
 (R19), and "Where this comes from" for the figures of a release (R66, not yet for the scope growth nor for a proposal);
-§ The past of the releases says exactly what. The second, on 2026-12-24 (#218): the base in its own file (R41), the work
+§ The past of the releases says exactly what; on 2026-12-30, the share by week and the chance by a day (R48) and "What if"
+(R49), on these dates until the learned end exists. The second, on 2026-12-24 (#218): the base in its own file (R41), the work
 items and the events that a refresh shows (R5, R6), the history of the tracker with its real days and its first reading
 in the background, the closed work items first (R6, R57), the comments people wrote and what the texts mention (R39,
 R40), the learning sources (R7), the forecast of each open release at each refresh (the second sentence of R19), the
@@ -491,11 +494,11 @@ tracker takes part in. They show a figure and make a proposal; by themselves the
   the miss that half of the past cases did not exceed, for the corrected P50, and by the miss that 85 % of them did not
   exceed, for the corrected P85 (§ The past of the releases). The P50 it reads is the one that counts each open work item
   as one. The current dates stay in their place, unchanged.
-  - **On the page of a release** (`forecast.md` R17), a second row under the figures gives "median date, corrected",
-    "cautious date, corrected", each with its slip, and the chance of R65; the first line under the figures says what the
-    correction rests on. **In the list "Releases"** (`forecast.md` R16), "corrected: <day>" stands under the cautious
-    date, and the same sentence under the card of the figures, by tracker when the product has several
-    (`product.md` R43).
+  - **On the page of a release** (`forecast.md` R17), a second row under the figures, under the words "With what past
+    releases really took", gives "median date, corrected", "cautious date, corrected", each with its slip, and the
+    chance of R65; the first line under the figures says what the correction rests on. **In the list "Releases"**
+    (`forecast.md` R16), "corrected: <day>" stands under the cautious date, and the same sentence under the card of the
+    figures, by tracker when the product has several (`product.md` R43).
   - **The past of the project counts from its first delivered release**, beside the other projects of the base and the
     public releases that HERMES ships (R10). There is no number of releases from which one replaces the other: a release
     more weighs 1 more. The page says it: "Corrected by what the past releases of this project really took: <n>
@@ -1453,8 +1456,9 @@ planned.
   until the first one ends. A hash of what the replay reads of a project says whether it changed. `openRecord` takes what
   reads the milestones in the cache.
 - `OriginPanel.kt` of `app`: `learned(record, viewer)` is what a page knows of the past, nothing for a shared view;
-  `correctedFigures` and `originPanel` write it, and `byWhen` and `whatIf` of `ReleaseQuestions.kt` the panels of R48 and R49. `versionDashboard` and the page "Releases" compute the corrected dates
-  with the readiness, on `Dispatchers.Default`.
+  `correctedFigures` and `originPanel` write it. `ReleaseQuestions.kt`: `Asked` is what the address asks, `byWhen` and
+  `whatIf` write the panels of R48 and R49. `versionDashboard` and the page "Releases" compute the corrected dates with the
+  readiness, on `Dispatchers.Default`, as the scenario that the address asks (`Releases.scenario`).
 
 ### The record of a refresh, as built
 
@@ -1586,7 +1590,7 @@ planned.
   comparable items (`Resemblance.kt`), the stays with censored observations (`Survival.kt`), the replay, the gate and
   the adjustment of the ranges (`Gate.kt`, `Calibration.kt`), the relative error and the two drifts
   (`RelativeError.kt`, `Drift.kt`), the mentions read in a text (`Mentions.kt`), the answers and the share they set
-  (`Answers.kt`), and one file by use (`RemainingTime.kt`, `ReleaseEnd.kt`, `EffortForecast.kt`, `Scenario.kt`,
+  (`Answers.kt`), and one file by use (`RemainingTime.kt`, `ReleaseEnd.kt`, `EffortForecast.kt`,
   `Progress.kt`, `Stuck.kt`, `ScopeGrowth.kt`, `EffortEstimate.kt`, `Unusual.kt`, `Suggestions.kt`, `Finished.kt`,
   `Order.kt`, `Load.kt`).
 - **Remaining time** (R20): a Kaplan–Meier curve of the stays in the workflow state of the same rank, in the project
@@ -1632,6 +1636,42 @@ planned.
   R26), the weighed percentile of the misses (R21, R27, R64, R65), the generator drawn from an identity (R70) and the
   rank of a percentile. The method (a gate on the person's own history, ranges checked against reality, a Monte Carlo by
   effort) is the one of Kairos's duration model; what reads the data of one tool stays in that tool.
+
+### The page of a release
+
+Settled on 2026-12-30, before the code of R48 and R49, and written here with that code. It answers three questions, in
+this order: by when, really; what are my chances by a given day; what if. Whoever reads its first line and stops there
+has the right answer.
+
+- **Order of the blocks**, on every screen:
+  1. The line under the title: risk, dates of the milestone, way to the tracker; then the description.
+  2. The card (`forecast.md` R17). First, **the answer**, in one or two sentences larger than the rest: "Probably done
+     around …, and by … to be cautious. 71 % chance to be done by its due date, ….". Then, when the last weeks had too little
+     work done, the sentence that says not to trust the dates. Then the rows of figures.
+  3. "What HERMES sees" (`insights.md` R3): what threatens this answer.
+  4. The folded panels, from the question asked most to the one asked least: "By when, really?" (R48), "What if" (R49),
+     "Where this comes from" (R66). The items that the release waits for (R22) will be a panel after "What if".
+  5. "Open work items by state", "Burn-up", "Go / no-go": what the release is made of.
+- **Always visible**: the answer, every figure, the sentence on the correction, the dates at 50, 85 and 95 %, the start of
+  the projection and its scope margin. **Folded**: what is asked for (the panels), and how the figures are computed (the
+  throughput, the costs of the states, the growth, the trials, the days off of the example), under the figures in the same
+  card. No figure of the page before leaves it.
+- **Three kinds of dates**, told apart by the words over their row, never by a colour alone or by a name to learn:
+  "Today, at the pace of the team" (current, `forecast.md` R11, R12), first and unchanged as R64 asks; "With what past
+  releases really took" (corrected, R64), whose figures all bear "corrected"; and the learned end (R21), when it exists, in a
+  third row, under words that say it reads the work items of this release. The learned row comes last, and the answer reads it
+  first: the rows go from what is counted to what is learned, the answer takes the best that the page has.
+- **One kind of dates by sentence**: the answer and a scenario take their dates and their chance from one kind. Without a
+  corrected chance, the answer says how the median date stands to the due date.
+- **In the bars** (R48), the same three: dotted lines for the current dates, thick lines for the corrected ones, a dashed
+  line for the due date as on the burn-up, each with its name and its day.
+- **On a phone** (360 px): the same order, one column. The figures stand two by two and a day takes the width of two
+  (`application-theme.md` R11). The names of the lines of the bars have a line each, so they never meet; over 10 bars, the
+  values over the bars leave and the table has them. The tables of the panels scroll in their card or fold their columns, as
+  every table does.
+- **Places kept** for the slices to come, not their code: the learned row in the card; "The items it waits for" (R22)
+  after "What if"; the work still to come (R23) as a line of the comparison of "What if" and of the sentence under the rows.
+- **Without script**: a question is a form whose answer is the same page, opened on its panel. Its address can be sent.
 
 ### Data model and migrations
 
@@ -2158,6 +2198,13 @@ The first thirteen rows exist; the others are planned.
   them. A release that ended within as many days answers the same question with days that the base knows.
 - **A release never corrects itself** (2026-12-29): once 90 % of its items are done it is a delivered release, while it
   is still open. Its own misses would then judge the forecast they come from.
+- **The current dates stay the first row, and the answer reads the corrected ones** (2026-12-30, R48, R64): the corrected
+  dates are the better answer, and R64 keeps the current ones in their place, unchanged. A sentence over both rows gives the
+  answer without moving a figure. Set aside: the corrected row first, which changes what people read every day; and the
+  three kinds in one table of dates by kind, seven columns that a phone cannot hold.
+- **How the figures are computed is folded in their card** (2026-12-30): five sentences on the throughput, the costs and the
+  trials stood between the figures and the rest of the page, and "Where this comes from" says most of it for each figure.
+  The dates at 50, 85 and 95 % stay visible, as they are figures.
 - **The corrected figures have a row of their own** (2026-12-29): R64 put the current ones "under Before correction",
   which would have moved figures that people read every day. Each corrected figure is named "corrected" instead. In the
   list, a column more would not hold on a screen: the corrected date is under the cautious one.

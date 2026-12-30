@@ -278,6 +278,8 @@
         <p class="muted"><span class="chip chip-done">done</span> · starts on <span class="mono">2026-01-01</span> · due on <span class="mono">2026-03-10</span> (8 days ago)</p>
         <p>First</p>
         <section class="card" aria-label="Figures of 0.1">
+          <p class="answer">Nothing remains to do in this release.</p>
+          <p class="note">Today, at the pace of the team</p>
           <dl class="figures">
             <div>
               <dt>progress</dt>
@@ -297,8 +299,10 @@
             </div>
           </dl>
           <div class="method muted">
-            <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
-            <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
+            <details><summary>How these figures are computed</summary>
+              <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
+              <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
+            </details>
           </div>
         </section>
         <h2>Open work items by state</h2>
@@ -333,6 +337,9 @@
         <p class="muted"><span class="chip">ok</span> · starts on <span class="mono">2026-03-02</span> · due on <span class="mono">2026-04-15</span> (in 28 days) · <a href="https://gitlab.example.org/example-group/example-project/-/milestones/2">Open in the tracker</a></p>
         <p>Second release</p>
         <section class="card" aria-label="Figures of 0.2">
+          <p class="answer">Probably done around 2026-05-28, and by 2026-09-18 to be cautious. 21 % chance to be done by its due date, 2026-04-15.</p>
+          <p class="muted">Fewer than 4 of the last 26 weeks had work done: do not trust these dates yet.</p>
+          <p class="note">Today, at the pace of the team</p>
           <dl class="figures">
             <div>
               <dt>progress</dt>
@@ -357,9 +364,11 @@
           </dl>
           <div class="method muted">
             <p>Chance to be done by a date: 50 % <span class="mono">2026-05-28</span> · 85 % <span class="mono">2026-09-18</span> · 95 % <span class="mono">2026-12-21</span></p>
-            <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
-            <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
-            <p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>
+            <details><summary>How these figures are computed</summary>
+              <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
+              <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
+              <p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>
+            </details>
           </div>
         </section>
         <details class="fold" id="what-if"><summary>What if <span class="muted">this release without some of its work items, or with another due date</span></summary>
@@ -531,6 +540,9 @@
       <section class="dashboard">
         <p class="muted"><span class="chip">ok</span> · no due date</p>
         <section class="card" aria-label="Figures of Later">
+          <p class="answer">Probably done around 2026-05-28, and by 2026-09-18 to be cautious.</p>
+          <p class="muted">Fewer than 4 of the last 26 weeks had work done: do not trust these dates yet.</p>
+          <p class="note">Today, at the pace of the team</p>
           <dl class="figures">
             <div>
               <dt>progress</dt>
@@ -551,9 +563,11 @@
           </dl>
           <div class="method muted">
             <p>Chance to be done by a date: 50 % <span class="mono">2026-05-28</span> · 85 % <span class="mono">2026-09-18</span> · 95 % <span class="mono">2026-12-21</span></p>
-            <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
-            <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
-            <p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>
+            <details><summary>How these figures are computed</summary>
+              <p>Team throughput: 0.67 work items a week, over the last 12 weeks.</p>
+              <p>Remaining effort: an open work item weighs the share of the workflow still ahead of it, every state costing the same, for want of recorded durations.</p>
+              <p>Chances and cautious date: 10000 trials with the seed 1234, drawn from the last 26 weeks, 2 of them with work done. Under 4 such weeks, they are not to be trusted.</p>
+            </details>
           </div>
         </section>
         <details class="fold" id="what-if"><summary>What if <span class="muted">this release without some of its work items, or with another due date</span></summary>

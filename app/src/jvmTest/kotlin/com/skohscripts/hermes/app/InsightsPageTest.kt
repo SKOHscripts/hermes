@@ -568,6 +568,9 @@ class InsightsPageTest {
             assertEquals(listOf(ends), held(client.at("/milestones")))
             assertEquals(listOf(holds, ends), held(client.at("/milestones/0.2")))
             assertEquals(listOf(holds, ends), held(client.at("/milestones/0.1")))
+            // Under the card of its figures, whose answer is read first.
+            val release = client.at("/milestones/0.2")
+            assertTrue("class=\"answer\"" in release.substringBefore("insights-block"), release)
             assertEquals(emptyList(), held(client.at("/work-items?milestone=0.2")))
             assertEquals(listOf(holds), held(client.at("/themes/export")))
             assertEquals(emptyList(), held(client.at("/themes/other")))
